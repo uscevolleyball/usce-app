@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.6.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -220,26 +220,29 @@ let benutzer = null;
 
 const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
-  termine: { titel: 'Termine', sichtbar: (b) => hatRolle(b, 'trainer') || hatRolle(b, 'obmann'), zeichnen: seiteTermine },
+  termine: { titel: 'Termine', sichtbar: (b) => ANSICHTEN.some((r) => hatRolle(b, r)), zeichnen: seiteTermine },
   prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
   eingaben: { titel: 'Eingaben', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann }
 };
 
-/** Aktuelle Ansicht: wer beide Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
+const ANSICHTEN = ['trainer', 'obmann', 'spieler'];
+const ANSICHT_NAME = { trainer: 'Trainer:in', obmann: 'Obmann', spieler: 'Spieler:in' };
+
+/** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
-  const hatT = hatRolle(b, 'trainer'), hatO = hatRolle(b, 'obmann');
-  if (hatT && hatO) return lesen('usce.ansicht') === 'obmann' ? 'obmann' : 'trainer';
-  return hatO ? 'obmann' : 'trainer';
+  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  const gewaehlt = lesen('usce.ansicht');
+  return moeglich.indexOf(gewaehlt) >= 0 ? gewaehlt : (moeglich[0] || 'trainer');
 }
 
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
-  if (!(hatRolle(b, 'trainer') && hatRolle(b, 'obmann'))) { bar.hidden = true; return; }
+  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  if (moeglich.length < 2) { bar.hidden = true; return; }
   const a = ansicht(b);
   bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
-      <button type="button" data-ansicht="trainer" class="${a === 'trainer' ? 'aktiv' : ''}" aria-pressed="${a === 'trainer'}">Trainer:in</button>
-      <button type="button" data-ansicht="obmann" class="${a === 'obmann' ? 'aktiv' : ''}" aria-pressed="${a === 'obmann'}">Obmann</button>
+      ${moeglich.map((r) => `<button type="button" data-ansicht="${r}" class="${a === r ? 'aktiv' : ''}" aria-pressed="${a === r}">${ANSICHT_NAME[r]}</button>`).join('')}
     </div>`;
   bar.hidden = false;
   bar.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => {
@@ -282,7 +285,7 @@ function seiteZeichnen() {
 
 window.addEventListener('hashchange', seiteZeichnen);
 
-const ROLLEN_NAME = { obmann: 'Obmann / Vorstand', trainer: 'Trainer:in' };
+const ROLLEN_NAME = { obmann: 'Obmann / Vorstand', trainer: 'Trainer:in', spieler: 'Spieler:in' };
 
 function seiteStart(b) {
   const rollen = (b.rollen || []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r] || r)}</span>`).join(' ');
@@ -346,51 +349,115 @@ function kurzDatum(iso) {
 }
 
 const STATUS_KLASSE = { geplant: 'ok', entfällt: 'aus', abgesagt: 'aus', verschoben: 'warn' };
+const GRUND_MARKE = { kader: 'gewählter Kader', ersatz: 'Vertretung', assistenz: 'Assistenz', verantwortlich: 'Verantwortlich' };
+
+/** Trainer:innen eines Termins: Vertretung hervorgehoben (Haupttrainer:in durchgestrichen), Assistenz hervorgehoben. */
+function trainerZeilen(t) {
+  const liste = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name);
+  const ist = !!t.gefuehrtVon || (t.assistenz || []).length > 0;
+  const teile = liste.map((x) => {
+    const vertreten = t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in';
+    const leitet = !t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in' && ist;
+    const klasse = vertreten ? 'trainer-vertreten' : leitet ? 'trainer-ist' : ist ? 'trainer-plan' : '';
+    const name = vertreten ? `<s>${esc(x.name)}</s>` : esc(x.name);
+    return `<span class="leise trainer-zeile ${klasse}"><em>${esc(x.funktion)}</em> ${name}</span>`;
+  });
+  if (t.gefuehrtVon) teile.unshift(`<span class="trainer-zeile trainer-ist"><em>Vertretung</em> ${esc(t.gefuehrtVon)}</span>`);
+  if ((t.assistenz || []).length) teile.push(`<span class="trainer-zeile trainer-ist"><em>Assistenz</em> ${t.assistenz.map(esc).join(', ')}</span>`);
+  return teile.join('');
+}
+
+function zusagenZeile(t) {
+  const z = t.zusagen;
+  if (!z || (!z.zu.length && !z.ab.length)) return '';
+  return `<details class="zusagen"><summary><span class="zu">✓ ${z.zu.length}</span> <span class="ab">✗ ${z.ab.length}</span></summary>
+      ${z.zu.length ? `<p class="klein"><strong>Zugesagt:</strong> ${z.zu.map(esc).join(', ')}</p>` : ''}
+      ${z.ab.length ? `<p class="klein"><strong>Abgesagt:</strong> ${z.ab.map(esc).join(', ')}</p>` : ''}</details>`;
+}
 
 function terminZeile(t, mitAktionen) {
   const aus = t.status === 'entfällt' || t.status === 'abgesagt';
-  const trainer = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name)
-    .map((x) => `<span class="leise trainer-zeile"><em>${esc(x.funktion)}</em> ${esc(x.name)}</span>`).join('');
-  const marke = t.grundAnzeige === 'kader' ? '<span class="marke marke-klein">gewählter Kader</span>'
-    : t.grundAnzeige === 'co' ? `<span class="marke marke-klein">${esc(t.meineFunktion)}</span>` : '';
+  const markeText = t.grundAnzeige === 'co' ? t.meineFunktion : GRUND_MARKE[t.grundAnzeige];
+  const marke = markeText && t.grundAnzeige !== 'haupt' ? `<span class="marke marke-klein">${esc(markeText)}</span>` : '';
+  const antwort = t.meineAntwort ? `<span class="marke marke-klein antwort-${t.meineAntwort}">${t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt'}</span>` : '';
   return `<li class="termin${aus ? ' termin-aus' : ''}${t.meins === false ? ' termin-fremd' : ''}">
       <div class="termin-zeit">${esc(t.beginn)}<span>${esc(t.ende)}</span></div>
       <div class="termin-text">
-        <strong>${esc(t.training)}</strong>${marke}
+        <strong>${esc(t.training)}</strong>${marke}${antwort}
         <span>${esc(t.ort)}${t.halle ? ' · ' + esc(t.halle) : ''}${t.kader && t.kader !== t.training ? ' · ' + esc(t.kader) : ''}</span>
-        ${trainer}
+        ${trainerZeilen(t)}
         ${t.grund ? `<span class="${aus ? 'grund' : 'hinweis-text'}">${esc(t.grund)}</span>` : ''}
         ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
+        ${zusagenZeile(t)}
       </div>
       ${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}
       ${mitAktionen ? terminAktionen(t) : ''}
     </li>`;
 }
 
-function termineListe(r, mitAktionen) {
-  if (!r.termine.length) return '<p class="hinweis">Keine Trainings in diesem Zeitraum.</p>';
+function termineListe(r, mitAktionen, liste, leer) {
+  liste = liste || r.termine;
+  if (!liste.length) return `<p class="hinweis">${leer || 'Keine Trainings in diesem Zeitraum.'}</p>`;
   const tage = {};
-  r.termine.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
+  liste.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
   return Object.keys(tage).map((d) => `<h3 class="tag">${esc(datumText(d))}</h3>
       <ul class="termine">${tage[d].map((t) => terminZeile(t, mitAktionen)).join('')}</ul>`).join('');
 }
 
-/** Absagen (eigenes Training als Haupttrainer:in) bzw. eigene Absage zurücknehmen. */
+/** Liste aller aktiven Trainer:innen (für Vertretung und Assistenz), kommt mit den Terminen. */
+let trainerListe = [];
+
+/** Aktionen je Termin: Zu-/Absage, Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
   const teile = [];
+  if (t.kannZusagen) {
+    teile.push(`<form class="zusage" data-id="${esc(t.id)}">
+        <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
+          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}">Zusagen</button>
+          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab'}">Absagen</button>
+        </div>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  }
   if (t.kannTrotzdem || t.trotzdemGesetzt) {
     teile.push(`<form class="trotzdem" data-id="${esc(t.id)}" data-wert="${t.kannTrotzdem ? '1' : ''}">
         <button type="submit" class="knopf ${t.kannTrotzdem ? '' : 'knopf-leise '}knopf-klein">${t.kannTrotzdem ? 'Findet trotzdem statt' : 'Doch nicht – fällt aus'}</button>
         <p class="hinweis klein">Deine Entscheidung: setzt bzw. entfernt den Haken „Training trotzdem“ in deiner Trainerdatei.</p>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
   }
+  if (t.kannErsatz && trainerListe.length) {
+    const optionen = trainerListe.filter((n) => n !== t.haupt)
+      .map((n) => `<option${n === t.gefuehrtVon ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    teile.push(`<details class="aktion aktion-neutral"><summary>${t.gefuehrtVon ? 'Vertretung ändern' : 'Vertretung'}</summary>
+        <form class="ersatz" data-id="${esc(t.id)}">
+          <label>Wer übernimmt?<select name="ersatz" required><option value="">– bitte wählen –</option>${optionen}</select></label>
+          <p class="hinweis klein">Du wirst durchgestrichen, die Vertretung hervorgehoben. Die Stunden kommen in deren Trainerdatei, bei dir fällt nur dieses Training weg.</p>
+          <button type="submit" class="knopf knopf-klein">Vertretung eintragen</button>
+          <p class="meldung" role="status" aria-live="polite"></p>
+        </form></details>`);
+  }
+  if (t.kannErsatzEntfernen) {
+    teile.push(`<form class="ersatz-weg" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Vertretung entfernen</button>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  }
   if (t.kannAbsagen) {
+    const mitStunden = !t.spielerTraining;
     teile.push(`<details class="aktion"><summary>Absagen</summary>
         <form class="absage" data-id="${esc(t.id)}">
           <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
-          <label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
-          <p class="hinweis klein">Nur dieses Training fällt in deiner Trainerdatei aus. Deine anderen Gruppen an diesem Tag zählen weiter (Haken „Training trotzdem“).</p>
+          ${mitStunden ? `<label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
+          <p class="hinweis klein">Nur dieses Training fällt in deiner Trainerdatei aus. Deine anderen Gruppen an diesem Tag zählen weiter (Haken „Training trotzdem“).</p>` : ''}
           <button type="submit" class="knopf knopf-warn">Training absagen</button>
+          <p class="meldung" role="status" aria-live="polite"></p>
+        </form></details>`);
+  }
+  if (t.kannAssistenz && trainerListe.length) {
+    const boxen = trainerListe.filter((n) => n !== (t.gefuehrtVon || t.haupt))
+      .map((n) => `<label class="auswahl"><input type="checkbox" name="assistenz" value="${esc(n)}"${(t.assistenz || []).indexOf(n) >= 0 ? ' checked' : ''}> ${esc(n)}</label>`).join('');
+    teile.push(`<details class="aktion aktion-neutral"${(t.assistenz || []).length ? '' : ' open'}><summary>Wer hat assistiert? ${(t.assistenz || []).length ? '(' + t.assistenz.length + ')' : ''}</summary>
+        <form class="assistenz" data-id="${esc(t.id)}">
+          <div class="auswahl-gitter">${boxen}</div>
+          <p class="hinweis klein">Höchstens 2. Damit wird die Einheit für deren PRAE freigeschaltet (Stunden in ihrer Trainerdatei).</p>
+          <button type="submit" class="knopf knopf-klein">Speichern</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
   }
@@ -445,48 +512,93 @@ function auswahlKarte(r) {
     </details></section>`;
 }
 
+/** Auswahl für die Spieler-Ansicht: in welchen Gruppen ich spiele. Gespeichert im Tab App-Benutzer (Spalte „Spielt in“). */
+function spielerAuswahlKarte(r) {
+  const gewaehlt = (r.auswahl && r.auswahl.spielt) || [];
+  const boxen = (r.kaderListe || []).map((k) => `<label class="auswahl"><input type="checkbox" name="spielt" value="${esc(k)}"${gewaehlt.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('');
+  return `<section class="karte"><details id="auswahlDetails"${gewaehlt.length ? '' : ' open'}>
+      <summary>Wo ich spiele${gewaehlt.length ? ' · ' + gewaehlt.map(esc).join(', ') : ''}</summary>
+      <div class="auswahl-gitter">${boxen || '<span class="hinweis">Keine Gruppen gefunden.</span>'}</div>
+      <button type="button" class="knopf" id="auswahlSpeichern">Speichern</button>
+      <p class="meldung" id="auswahlMeldung" role="status" aria-live="polite"></p>
+    </details></section>`;
+}
+
+/** Abfrage-Parameter der Termine je Ansicht. */
+function termineAnfrage(b) {
+  const a = ansicht(b);
+  if (a === 'obmann') return { schluessel: 'termine-alle', daten: { alle: true, tage: 42 } };
+  if (a === 'spieler') return { schluessel: 'termine-spieler', daten: { spieler: true, tage: 42 } };
+  return { schluessel: 'termine', daten: { tage: 42 } };
+}
+
 function termineLaden(b) {
-  const alle = ansicht(b) === 'obmann';
-  const schluessel = 'termine' + (alle ? '-alle' : '');
-  datenLaden(schluessel, 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
+  const a = ansicht(b);
+  const { schluessel, daten } = termineAnfrage(b);
+  datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
     const ziel = $('termineInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    trainerListe = r.trainerListe || [];
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
-    ziel.innerHTML = `${alle ? '' : auswahlKarte(r)}${hinweiseSperrenFerien(r)}
-      <section class="karte">
-        <h2>${r.alle ? 'Alle Trainings' : 'Meine Trainings'} · 6 Wochen</h2>
-        ${termineListe(r, !alle && !ausGeraet)}
-        ${standZeile(r, ausGeraet)}
+    const mitAktionen = !ausGeraet && a !== 'obmann';
+    const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
+    const rb = r.rueckblick || [];
+    const rueckblick = a === 'spieler' || !rb.length ? '' : `<section class="karte">
+        <h2>${a === 'obmann' ? 'Rückblick · 14 Tage' : 'Zuletzt geleitet · Assistenz eintragen'}</h2>
+        ${a === 'obmann' ? '<p class="hinweis klein">Hervorgehoben: wer das Training tatsächlich geführt bzw. assistiert hat.</p>' : ''}
+        ${termineListe(r, mitAktionen, rb)}
       </section>`;
-    if (alle) return;
-    if (offen) $('auswahlDetails').open = true;
+    const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
+    ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
+      <section class="karte">
+        <h2>${titel} · 6 Wochen</h2>
+        ${termineListe(r, mitAktionen, null, a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '')}
+        ${standZeile(r, ausGeraet)}
+      </section>${rueckblick}`;
+    if (a === 'obmann') return;
+    if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
     const neuLaden = (antwort) => {
-      cacheVerwerfen('termine', 'termine-alle', 'prae', 'eingaben');
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
       setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
       return antwort;
     };
-    ziel.querySelectorAll('form.absage').forEach((f) => f.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
+    binden('absage', (f) => {
       const grund = f.grund.value.trim();
       if (!grund) return;
-      schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: f.ausfall.checked }, neuLaden);
+      schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: !!(f.ausfall && f.ausfall.checked) }, neuLaden);
+    });
+    binden('trotzdem', (f) => schreibAnfrage(f, 'trotzdem', { id: f.dataset.id, wert: f.dataset.wert === '1' }, neuLaden));
+    binden('zuruecknehmen', (f) => schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden));
+    binden('ersatz', (f) => { if (f.ersatz.value) schreibAnfrage(f, 'terminErsatz', { id: f.dataset.id, ersatz: f.ersatz.value }, neuLaden); });
+    binden('ersatz-weg', (f) => schreibAnfrage(f, 'ersatzEntfernen', { id: f.dataset.id }, neuLaden));
+    binden('assistenz', (f) => {
+      const namen = Array.from(f.querySelectorAll('input[name=assistenz]:checked')).map((x) => x.value);
+      if (namen.length > 2) { const m = f.querySelector('.meldung'); m.textContent = 'Höchstens 2 Personen.'; m.classList.add('fehler'); return; }
+      schreibAnfrage(f, 'assistenz', { id: f.dataset.id, namen }, neuLaden);
+    });
+    // Assistenz: mehr als 2 Haken gar nicht erst zulassen
+    ziel.querySelectorAll('form.assistenz').forEach((f) => f.addEventListener('change', () => {
+      const boxen = Array.from(f.querySelectorAll('input[name=assistenz]'));
+      const voll = boxen.filter((x) => x.checked).length >= 2;
+      boxen.forEach((x) => { x.disabled = voll && !x.checked; });
     }));
-    ziel.querySelectorAll('form.trotzdem').forEach((f) => f.addEventListener('submit', (e) => {
-      e.preventDefault();
-      schreibAnfrage(f, 'trotzdem', { id: f.dataset.id, wert: f.dataset.wert === '1' }, neuLaden);
-    }));
-    ziel.querySelectorAll('form.zuruecknehmen').forEach((f) => f.addEventListener('submit', (e) => {
-      e.preventDefault();
-      schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden);
-    }));
+    ziel.querySelectorAll('form.assistenz').forEach((f) => f.dispatchEvent(new Event('change')));
+    binden('zusage', (f, e) => {
+      const wahl = e.submitter && e.submitter.value;
+      const bisher = f.querySelector('.gewaehlt');
+      const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
+      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, neuLaden);
+    });
     $('auswahlSpeichern').addEventListener('click', async () => {
-      const kader = Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
-      const coTrainings = $('auswahlCo').checked;
       const knopf = $('auswahlSpeichern');
+      const daten = a === 'spieler'
+        ? { spielt: Array.from(ziel.querySelectorAll('input[name=spielt]:checked')).map((x) => x.value) }
+        : { kader: Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value), coTrainings: $('auswahlCo').checked };
       knopf.disabled = true;
       $('auswahlMeldung').textContent = 'Wird gespeichert …';
-      const antwort = await api('einstellungen', { token: lesen(SPEICHER.token), kader, coTrainings });
+      const antwort = await api('einstellungen', Object.assign({ token: lesen(SPEICHER.token) }, daten));
       knopf.disabled = false;
       if (!antwort.ok) {
         $('auswahlMeldung').textContent = antwort.text || 'Speichern hat nicht geklappt.';
@@ -494,7 +606,7 @@ function termineLaden(b) {
         return;
       }
       schreiben(DATEN_PREFIX + schluessel, null);
-      benutzer = Object.assign({}, benutzer, { kader: antwort.auswahl.kader, coTrainings: antwort.auswahl.coTrainings });
+      benutzer = Object.assign({}, benutzer, antwort.auswahl);
       schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
       seiteZeichnen();
     });
@@ -502,15 +614,16 @@ function termineLaden(b) {
 }
 
 function startLaden(b) {
-  if (!hatRolle(b, 'trainer') && !hatRolle(b, 'obmann')) return;
-  const alle = ansicht(b) === 'obmann';
-  datenLaden('termine' + (alle ? '-alle' : ''), 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
+  if (!ANSICHTEN.some((r) => hatRolle(b, r))) return;
+  const { schluessel, daten } = termineAnfrage(b);
+  datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
     const ziel = $('startNaechste');
     if (!ziel) return;
-    if (!r) { ziel.innerHTML = `<h2>Nächste Trainings</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    const titel = ansicht(b) === 'spieler' ? 'Nächste Termine' : 'Nächste Trainings';
+    if (!r) { ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
     const naechste = r.termine.slice(0, 3);
-    ziel.innerHTML = `<h2>Nächste Trainings</h2>
-      ${naechste.length ? `<ul class="termine">${naechste.map((t) => terminZeile(Object.assign({}, t, { training: datumText(t.datum) + ' · ' + t.training }))).join('')}</ul>` : '<p class="hinweis">Keine Trainings in den nächsten Wochen.</p>'}
+    ziel.innerHTML = `<h2>${titel}</h2>
+      ${naechste.length ? `<ul class="termine">${naechste.map((t) => terminZeile(Object.assign({}, t, { training: datumText(t.datum) + ' · ' + t.training }))).join('')}</ul>` : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
       <p><a href="#termine">Alle Termine</a></p>`;
   });
 }

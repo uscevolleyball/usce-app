@@ -50,3 +50,27 @@ Was 0.5.0 schreibt (immer nur für die angemeldete Person):
 Übermittelte und freigegebene Monate sind gesperrt – wie das onEdit der Trainerdatei, nur hier im Skript geprüft.
 Die Monatsansicht der Gesamtübersicht wird für die PRAE kurz auf den Monat gestellt und danach zurückgestellt.
 Die Übermitteln-Knöpfe in der Trainerdatei aktualisieren sich beim nächsten Öffnen (onOpen).
+
+## Update auf 0.6.0 (Vertretung, Assistenz, Spieler:innen)
+
+1. Im Vereinskonto den Inhalt von `App.gs` im Editor komplett durch die neue Version ersetzen, speichern.
+2. Einmal **AppEinrichten** ausführen: legt die Tabs **App-Einsätze** und **App-Zusagen** an, ergänzt in
+   „App-Benutzer“ die Spalte **Spielt in** und erweitert die Rollen-Auswahl um „Spieler“. Bestehende Zeilen bleiben.
+3. In „App-Benutzer“ bei dir die Rollen auf **Obmann, Trainer, Spieler** stellen. Die Gruppen, in denen du spielst,
+   wählst du danach in der App unter Spieler:in → Termine → „Wo ich spiele“.
+4. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+5. Erst danach den Pull Request mergen.
+
+Was 0.6.0 zusätzlich schreibt:
+
+| Aktion | Ziel |
+|---|---|
+| Vertretung (nur Haupttrainer:in, künftige Termine) | Tab App-Einsätze „Geführt von“; Tab Termine „geändert von/am“ (Zeile bleibt bei TermineErzeugen erhalten); Trainerdatei der Vertretung: Beginn/Ende im Gruppenblatt des Trainings (nur wenn leer); eigene Trainerdatei: Vermerk „Vertretung: …“ im Personal Calender, nur diese Gruppe fällt weg |
+| Vertretung entfernen | alles davon zurück (nur Zellen, die die App selbst geschrieben hat) |
+| Assistenz (wer das Training geführt hat, ab Trainingsbeginn, bis 14 Tage zurück, höchstens 2) | Tab App-Einsätze „Assistenz 1/2“; Trainerdatei der Assistenz: Beginn/Ende im Gruppenblatt (nur wenn leer, bei Urlaub/Feiertag mit Haken „Training trotzdem“) → zählt in deren PRAE; Haken weg → wieder entfernt; gesperrte Monate bleiben unverändert |
+| Zu-/Absage (Rolle Spieler, bis Trainingsbeginn) | Tab App-Zusagen, eine Zeile je Person und Termin |
+| Kraiwiesen-Verantwortliche | dürfen ihr Training absagen (ohne Trainerdatei-Vermerk); keine Vertretung/Assistenz |
+
+Welches Gruppenblatt: das Blatt, in dem die Haupttrainerin bzw. der Haupttrainer an dem Tag dieselben Zeiten hat, sonst
+ein Blatt mit dem Namen des Trainings bzw. Kaders. Steht im Ziel schon ein anderes Training, wird nichts überschrieben
+(Hinweis in der App).

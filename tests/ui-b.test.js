@@ -60,7 +60,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });
     ok(txt.includes('2. Trainer:in') && txt.includes('Zöschg Jakob'), name + ': Trainer:innen mit Funktion');
     ok(txt.includes('gewählter Kader'), name + ': Termin aus gewähltem Kader markiert');
-    ok(aufrufe.every(a => a.aktion !== 'termine' || a.alle === false), name + ': Trainer-Ansicht fragt nur eigene an');
+    ok(aufrufe.every(a => a.aktion !== 'termine' || !a.alle), name + ': Trainer-Ansicht fragt nur eigene an');
     // Auswahl speichern
     await page.click('#auswahlDetails summary');
     ok(await page.isChecked('input[name=kader][value=U18]'), name + ': gespeicherte Kader angehakt');

@@ -435,3 +435,26 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .frei-trainings { grid-column: 1 / -1; }
 .frei-trainings .auswahl { min-height: 36px; font-size: 0.92rem; }
 .termin .trotzdem { flex-basis: 100%; margin: 4px 0 0 62px; }
+
+/* 0.6.0: Vertretung, Assistenz, Zu-/Absagen */
+.trainer-ist { color: var(--text); font-weight: 600; opacity: 1; }
+.trainer-ist em { color: var(--gold); opacity: 1; }
+.trainer-ist::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-right: 6px; vertical-align: middle; }
+.trainer-plan { opacity: 0.55; }
+.trainer-vertreten { opacity: 0.6; }
+.trainer-vertreten s { text-decoration-thickness: 2px; }
+.zusagen { margin-top: 4px; }
+.zusagen summary { cursor: pointer; font-size: 0.85rem; }
+.zusagen .zu { color: #43a047; font-weight: 600; }
+.zusagen .ab { color: #e53935; font-weight: 600; margin-left: 6px; }
+.zusagen p { margin: 4px 0 0; }
+.zusage-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+.zusage-knoepfe { flex-wrap: nowrap; }
+.zusage-knoepfe .knopf { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.knopf.gewaehlt { box-shadow: 0 0 0 2px var(--gold) inset; }
+.antwort-zu { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+.antwort-ab { background: #c62828; color: #fff; border-color: #c62828; }
+.termin form.zusage, .termin form.ersatz-weg { flex-basis: 100%; margin: 8px 0 0 62px; }
+.termin .aktion-neutral summary { color: var(--gold); }
+form.assistenz .auswahl-gitter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+form.assistenz input:disabled + * , form.assistenz label:has(input:disabled) { opacity: 0.5; }
