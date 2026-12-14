@@ -15,7 +15,7 @@ Die Oberfläche liegt hier und wird über GitHub Pages ausgeliefert; Daten und L
 | `backend/App.gs` | Apps-Script-Schnittstelle, Einrichtung siehe `backend/EINRICHTUNG.md` |
 | `manifest.webmanifest` | macht die Seite am Handy installierbar |
 | `sw.js` | Service Worker: Offline-Start, Cache |
-| `icons/` | App-Symbole (Platzhalter, bis das echte Emblem als Symbol hinterlegt ist) |
+| `icons/` | App-Symbole aus dem Standard-Emblem (Vorlage `quelle-standard.png`, kommt per `EmblemIconQuelleHochladen` aus dem Obmann-Skript) |
 | `emblem/aktuell.png` | **stabile Bildadresse** für das aktuelle Saisonemblem |
 | `.nojekyll` | GitHub Pages liefert die Dateien unverändert aus |
 
