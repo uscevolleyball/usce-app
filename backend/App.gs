@@ -9,6 +9,7 @@
  * Phase A: Login per Einmalcode, Sitzungen, Benutzerprofil mit Rollen.
  * Phase B: lesend – Termine/Sperren/Ferien, Stunden und PRAE (Trainerdatei), Obmann-Übersicht.
  * Phase C: Trainer schreibend – Sondertage, eigenes Training absagen, PRAE übermitteln, Belege hochladen.
+ * 0.7.0: Hallensperren (Obmann), Turniertage bestätigen, Mitglieder/Kader, E-Mail-Verteiler-Entwürfe.
  * 0.6.0: Vertretung, Assistenz (Stunden in deren Trainerdatei), Spieler:innen mit Zu-/Absage (Tabs App-Einsätze, App-Zusagen).
  * Daten liegen in der Obmann-Datei: Tabs "App-Benutzer" (sichtbar) und "App-Sitzungen" (ausgeblendet).
  * Geschrieben wird nur in die eigene Trainerdatei und in Spalten Status/Grund/geändert von/am im Tab Termine.
@@ -18,7 +19,7 @@
  */
 
 var APP = {
-  VERSION: '0.6.0',
+  VERSION: '0.7.0',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -85,6 +86,15 @@ function appVerarbeiten_(a) {
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
     case 'zusage':        return appMitSitzung_(a.token, function (b) { return appZusage_(b, a); });
+    case 'sperren':       return appMitSitzung_(a.token, function (b) { return appSperrenListe_(b); });
+    case 'sperreSpeichern': return appMitSitzung_(a.token, function (b) { return appSperreSpeichern_(b, a); });
+    case 'sperreLoeschen': return appMitSitzung_(a.token, function (b) { return appSperreLoeschen_(b, a); });
+    case 'sperrePruefen': return appMitSitzung_(a.token, function (b) { return appSperrePruefen_(b, a); });
+    case 'turnierAbsolviert': return appMitSitzung_(a.token, function (b) { return appTurnierAbsolviert_(b, a); });
+    case 'mitglieder':    return appMitSitzung_(a.token, function (b) { return appMitglieder_(b, a); });
+    case 'mitgliedBezahlt': return appMitSitzung_(a.token, function (b) { return appMitgliedBezahlt_(b, a); });
+    case 'verteiler':     return appMitSitzung_(a.token, function (b) { return appVerteiler_(b); });
+    case 'verteilerEntwurf': return appMitSitzung_(a.token, function (b) { return appVerteilerEntwurf_(b, a); });
     case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -341,6 +351,12 @@ function appTermine_(b, a) {
       return false;
     }
     return zeigen;
+  });
+  // Turniertage aus dem Jahreskalender
+  var modus = alle ? 'obmann' : spieler ? 'spieler' : 'trainer';
+  appTurniere_(o, b, ab, bis, einsaetze, modus).forEach(function (t) {
+    if (!t.vergangen) termine.push(t);
+    else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz'))) rueckblick.push(t);
   });
   var sortieren = function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); };
   termine.sort(sortieren);
@@ -674,6 +690,7 @@ function appEingaben_(b) {
 function appSondertag_(b, a) {
   var art = APP_SONDER[a.art] ? a.art : '';
   if (!art) return appFehler_('EINGABE', 'Bitte die Art wählen.');
+  if (art === 'turnier') return appFehler_('ROLLE', 'Turniertage trägt der Obmann im Jahreskalender ein. Du bestätigst sie unter Termine.');
   var datum = appIsoDatum_(a.datum);
   if (!datum) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
   var text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -717,6 +734,7 @@ function appSondertagEntfernen_(b, a) {
   var art = APP_SONDER[a.art] ? a.art : '';
   var datum = appIsoDatum_(a.datum);
   if (!art || !datum) return appFehler_('EINGABE', 'Ungültige Angabe.');
+  if (art === 'turnier') return appFehler_('ROLLE', 'Turniertage ändert nur der Obmann.');
   var t = appTrainerdatei_(b);
   if (!t.ok) return t;
   var ss = t.ss;
@@ -1255,7 +1273,7 @@ function appEuro_(x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; }
 function appCacheNachSchreiben_(b) {
   var c = CacheService.getScriptCache();
   c.removeAll(['pr:' + appHash_(b.email), 'obm']);
-  c.put('gen', String(Date.now()), 21600);
+  c.put('gen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
 }
 
 function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
@@ -1272,7 +1290,7 @@ function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
 // Verantwortliche mit Hallenschlüssel: dürfen absagen, keine Vertretung/Assistenz/PRAE.
 
 var APP_RUECKBLICK_TAGE = 14;
-var APP_SPIELER_RE = /kraiwiesen/i;
+var APP_SPIELER_RE = /kraiwies/i;      // Tab-Name ist „Hobby Kraiwiesn“
 var APP_TAB_EINSATZ = 'App-Einsätze';
 var APP_KOPF_EINSATZ = ['Termin-ID', 'Datum', 'Training', 'Geplant (Haupttrainer:in)', 'Geführt von', 'Assistenz 1', 'Assistenz 2', 'Geändert von', 'Geändert am', 'Stunden eingetragen'];
 var APP_TAB_ZUSAGEN = 'App-Zusagen';
@@ -1563,6 +1581,419 @@ function appDarfAbsagen_(o, w, b) {
   var f = appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];
   return f.concat(appListe_(w[10]).map(function (n) { return { name: n }; }))
     .some(function (x) { return appNorm_(x.name) === appNorm_(b.name); });
+}
+
+
+// ───────────────────────────── Hallensperren (Obmann) ─────────────────────────────
+//
+// Tab "Sperren" (Datum, Halle, Von, Bis, Grund, Quelle, Eingetragen am) – dieselbe Quelle wie TermineErzeugen.
+// Ganztägige Sperren aus dem Jahreskalender (JK-Daten Spalte D) werden nur angezeigt.
+// "Abhaken" = geprüft: Präfix in der Spalte Quelle (keine neue Spalte, TermineEinrichten würde sie löschen).
+// Nach jeder Änderung werden die Termine des Tages wie in TermineErzeugen nachgezogen (nur Zeilen ohne "geändert von").
+
+var APP_HALLEN = ['VSE', 'MSE', 'VSK'];
+var APP_GEPRUEFT = '✓ geprüft';
+
+function appSperrenListe_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), heute = appHeute_(), bis = new Date(heute.getTime() + 180 * 86400000);
+  var sperren = appSperrenZeilen_(o).filter(function (s) { return s.d >= heute && s.d <= bis; }).map(function (s) {
+    return { zeile: s.zeile, datum: appIso_(s.d), halle: s.halle, von: s.von, bis: s.bis, grund: s.grund, quelle: s.quelle.replace(/^✓ geprüft[^·]*· ?/, ''),
+      geprueft: s.quelle.indexOf(APP_GEPRUEFT) === 0, ausMail: /E-Mail/.test(s.quelle) };
+  });
+  var jk = appJkDaten_(o).filter(function (j) { return j.hallen.length && j.d >= heute && j.d <= bis; })
+    .map(function (j) { return { datum: appIso_(j.d), hallen: j.hallen }; });
+  return { ok: true, sperren: sperren, jahreskalender: jk, hallen: APP_HALLEN, stand: new Date().toISOString() };
+}
+
+function appSperrenZeilen_(o) {
+  return appZeilenWerte_(o, 'Sperren', 7).map(function (z, i) {
+    var d = z[0] instanceof Date ? new Date(z[0].getFullYear(), z[0].getMonth(), z[0].getDate()) : appPraeDatum_(z[0]);
+    return { zeile: APP.R0 + i, d: d, halle: String(z[1] || '').trim().toUpperCase(), von: appZeitText_(z[2]), bis: appZeitText_(z[3]),
+      grund: String(z[4] || ''), quelle: String(z[5] || '') };
+  }).filter(function (s) { return s.d && s.halle; });
+}
+
+/** JK-Daten: Zeile je Tag – Datum, Turnier-Kader, Bezeichnung, Halle gesperrt (ganzer Tag). */
+function appJkDaten_(o) {
+  var s = o.getSheetByName('JK-Daten');
+  if (!s || s.getLastRow() < 2) return [];
+  return s.getRange(2, 1, s.getLastRow() - 1, 4).getDisplayValues().map(function (z) {
+    var iso = appIsoAusDe_(z[0]);
+    var sp = String(z[3] || '');
+    return { d: iso ? appDatum_(iso) : null, kader: String(z[1] || '').trim(), bezeichnung: String(z[2] || '').trim(),
+      hallen: /alle/i.test(sp) ? APP_HALLEN.slice() : APP_HALLEN.filter(function (h) { return sp.indexOf(h) >= 0; }) };
+  }).filter(function (j) { return j.d; });
+}
+
+/** Neue Sperre(n) anlegen oder eine bestehende ändern (Zeit begrenzen, Grund). Von/Bis leer = ganzer Tag. */
+function appSperreSpeichern_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var datum = appIsoDatum_(a.datum);
+  if (!datum) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
+  if (datum < appHeute_()) return appFehler_('EINGABE', 'Vergangene Tage bitte nicht mehr ändern.');
+  var von = String(a.von || '').trim(), bis = String(a.bis || '').trim();
+  if ((von && appZeitAnteil_(von) === null) || (bis && appZeitAnteil_(bis) === null)) return appFehler_('EINGABE', 'Zeiten bitte als hh:mm.');
+  if (von && bis && appZeitAnteil_(bis) <= appZeitAnteil_(von)) return appFehler_('EINGABE', '„Bis“ muss nach „Von“ liegen.');
+  var grund = String(a.grund || '').replace(/\s+/g, ' ').trim().slice(0, 150);
+  var hallen = (Array.isArray(a.hallen) ? a.hallen : [a.halle]).map(function (h) { return String(h || '').toUpperCase(); })
+    .filter(function (h) { return APP_HALLEN.indexOf(h) >= 0; });
+  if (!hallen.length) return appFehler_('EINGABE', 'Bitte mindestens eine Halle wählen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Sperren');
+  if (!s) return appFehler_('DATEI', 'Tab „Sperren“ fehlt in der Obmann-Datei.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var tage = [datum];
+  try {
+    von = von ? appZeitText_(von) : ''; bis = bis ? appZeitText_(bis) : '';
+    if (a.zeile) {
+      var alt = appSperrenZeilen_(o).filter(function (x) { return x.zeile === Number(a.zeile); })[0];
+      if (!alt || appIso_(alt.d) !== String(a.altDatum || appIso_(alt.d)) || alt.halle !== String(a.altHalle || alt.halle)) return appFehler_('EINGABE', 'Sperre nicht gefunden. Bitte neu laden.');
+      tage.push(alt.d);
+      s.getRange(alt.zeile, 1, 1, 5).setValues([[datum, hallen[0], von, bis, grund]]);
+    } else {
+      var start = Math.max(s.getLastRow() + 1, APP.R0);
+      s.getRange(start, 1, hallen.length, 7).setValues(hallen.map(function (h) {
+        return [datum, h, von, bis, grund, APP_GEPRUEFT + ' (' + b.vorname + ') · App: ' + b.name, new Date()];
+      }));
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  var n = 0;
+  tage.forEach(function (d) { n += appSperrenAufTermine_(o, d); });
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: (a.zeile ? 'Sperre geändert.' : hallen.length + ' Sperre(n) eingetragen.') + (n ? ' ' + n + ' Termin(e) angepasst.' : '') };
+}
+
+function appSperreLoeschen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Sperren');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var alt;
+  try {
+    alt = appSperrenZeilen_(o).filter(function (x) { return x.zeile === Number(a.zeile); })[0];
+    if (!alt || appIso_(alt.d) !== String(a.datum) || alt.halle !== String(a.halle)) return appFehler_('EINGABE', 'Sperre nicht gefunden. Bitte neu laden.');
+    s.deleteRow(alt.zeile);
+  } finally {
+    lock.releaseLock();
+  }
+  var n = appSperrenAufTermine_(o, alt.d);
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Sperre entfernt.' + (n ? ' ' + n + ' Termin(e) wieder geplant.' : '') };
+}
+
+/** Abhaken: Sperre als geprüft markieren (oder wieder offen). */
+function appSperrePruefen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Sperren');
+  var alt = appSperrenZeilen_(o).filter(function (x) { return x.zeile === Number(a.zeile); })[0];
+  if (!alt || appIso_(alt.d) !== String(a.datum) || alt.halle !== String(a.halle)) return appFehler_('EINGABE', 'Sperre nicht gefunden. Bitte neu laden.');
+  var rein = alt.quelle.replace(/^✓ geprüft[^·]*· ?/, '');
+  s.getRange(alt.zeile, 6).setValue(a.wert ? APP_GEPRUEFT + ' (' + b.vorname + ') · ' + rein : rein);
+  return { ok: true, text: a.wert ? 'Als geprüft abgehakt.' : 'Wieder offen.' };
+}
+
+/** Termine eines Tages an die Sperren anpassen – Regel wie TermineErzeugen; manuell geänderte Zeilen bleiben. */
+function appSperrenAufTermine_(o, d) {
+  var tm = o.getSheetByName('Termine');
+  if (!tm || tm.getLastRow() < APP.R0) return 0;
+  var iso = appIso_(d);
+  var sperren = appSperrenZeilen_(o).filter(function (s) { return appIso_(s.d) === iso; });
+  var jk = appJkDaten_(o).filter(function (j) { return appIso_(j.d) === iso; })[0];
+  var ganz = jk ? jk.hallen : [];
+  var w = tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues(), n = 0;
+  var min = function (t) { var m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  w.forEach(function (z, i) {
+    if (!(z[1] instanceof Date) || appIso_(z[1]) !== iso || String(z[15] || '').trim()) return;
+    var halle = String(z[8] || '').trim().toUpperCase(), st = String(z[11] || 'geplant'), gr = String(z[12] || '');
+    var vonSperre = st === 'entfällt' && /^(Sperre |Halle gesperrt \()/.test(gr);
+    if (st !== 'geplant' && !vonSperre) return;
+    var b0 = min(appZeitText_(z[3])), e0 = min(appZeitText_(z[4])), neu = '';
+    if (ganz.indexOf(halle) >= 0) neu = 'Halle gesperrt (' + halle + ')';
+    else sperren.some(function (s) {
+      if (s.halle !== halle) return false;
+      if ((!s.von && !s.bis) || (b0 < min(s.bis || '23:59') && e0 > min(s.von || '00:00'))) {
+        neu = 'Sperre ' + halle + (s.von ? ' ' + s.von + '–' + s.bis : '') + (s.grund ? ': ' + s.grund : '');
+        return true;
+      }
+      return false;
+    });
+    if (neu && (st !== 'entfällt' || gr !== neu)) { tm.getRange(APP.R0 + i, 12, 1, 2).setValues([['entfällt', neu]]); n++; }
+    else if (!neu && vonSperre) { tm.getRange(APP.R0 + i, 12, 1, 2).setValues([['geplant', '']]); n++; }
+  });
+  return n;
+}
+
+// ───────────────────────────── Turniertage ─────────────────────────────
+//
+// Turniere stehen im Jahreskalender (JK-Daten: Kader + Bezeichnung) und werden nur dort vom Obmann gepflegt.
+// Die Haupttrainerin / der Haupttrainer des Kaders bestätigt in der App „absolviert“ und wählt bis zu 2 Assistent:innen;
+// dann kommt der Turniertag in den Personal Calender (Spalte C) der jeweiligen Trainerdatei → PRAE-Turnierpauschale.
+// Festgehalten in "App-Einsätze" mit ID T|<Datum>|<Kader>.
+
+function appTurnierId_(iso, kader) { return 'T|' + iso + '|' + kader; }
+
+/** Haupttrainer:innen je Kader (aus allen Terminen). */
+function appKaderHaupt_(o) {
+  var m = {};
+  appZeilen_(o, 'Termine', 10).forEach(function (z) {
+    if (!z[9]) return;
+    appListe_(z[6]).forEach(function (k) { (m[k] = m[k] || []).indexOf(z[9]) < 0 && m[k].push(z[9]); });
+  });
+  return m;
+}
+
+/** Turniere im Zeitraum als Termin-Objekte (für appTermine_). */
+function appTurniere_(o, b, ab, bis, einsaetze, modus) {
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name), heute = appHeute_(), out = [];
+  appJkDaten_(o).forEach(function (j) {
+    if (!j.kader || j.d < ab || j.d > bis) return;
+    appListe_(j.kader).forEach(function (k) {
+      var iso = appIso_(j.d), id = appTurnierId_(iso, k), e = einsaetze[id] || {};
+      var hl = haupt[k] || [];
+      var binHaupt = hl.some(function (n) { return appNorm_(n) === name; });
+      var binAss = (e.assistenz || []).some(function (n) { return appNorm_(n) === name; });
+      var binLeitung = appNorm_(e.gefuehrtVon) === name;
+      var meins = modus === 'obmann' || (modus === 'spieler' ? b.spielt.indexOf(k) >= 0 : binHaupt || binAss || binLeitung || b.kader.indexOf(k) >= 0);
+      if (!meins) return;
+      var vergangen = j.d < heute;
+      out.push({ id: id, typ: 'turnier', datum: iso, tag: '', beginn: '', ende: '', training: 'Turnier' + (j.bezeichnung && !/^turnier$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
+        kader: k, ort: '', halle: '', haupt: hl.join(', '), status: 'geplant', grund: '', hinweis: '',
+        trainer: hl.map(function (n) { return { funktion: 'Haupttrainer:in', name: n }; }),
+        gefuehrtVon: e.gefuehrtVon || '', assistenz: e.assistenz || [], absolviert: !!e.gefuehrtVon,
+        leitung: e.gefuehrtVon || '', meins: true, vergangen: vergangen,
+        grundAnzeige: binHaupt ? 'haupt' : binAss ? 'assistenz' : modus === 'trainer' ? 'kader' : '',
+        meineFunktion: binAss ? 'Assistenz' : '',
+        kannAbsolviert: modus === 'trainer' && (binHaupt || binLeitung) && j.d <= heute && j.d >= new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000) });
+    });
+  });
+  return out;
+}
+
+/** Turnier bestätigen (absolviert + Assistenz) oder Bestätigung zurücknehmen. */
+function appTurnierAbsolviert_(b, a) {
+  var teile = String(a.id || '').split('|');
+  if (teile.length !== 3 || teile[0] !== 'T') return appFehler_('EINGABE', 'Turnier nicht gefunden.');
+  var datum = appIsoDatum_(teile[1]), kader = teile[2];
+  if (!datum) return appFehler_('EINGABE', 'Turnier nicht gefunden.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o);
+  var j = appJkDaten_(o).filter(function (x) { return appIso_(x.d) === teile[1] && appListe_(x.kader).indexOf(kader) >= 0; })[0];
+  if (!j) return appFehler_('EINGABE', 'Turnier steht nicht (mehr) im Jahreskalender.');
+  var es = appEinsaetze_(o), alt = es[a.id] || { gefuehrtVon: '', assistenz: [], stunden: [] };
+  var hl = appKaderHaupt_(o)[kader] || [];
+  var darf = hl.concat([alt.gefuehrtVon]).some(function (n) { return n && appNorm_(n) === appNorm_(b.name); });
+  if (!darf) return appFehler_('ROLLE', 'Bestätigen kann die Haupttrainerin bzw. der Haupttrainer des Kaders.');
+  var heute = appHeute_();
+  if (datum > heute) return appFehler_('ZU_FRUEH', 'Erst am Turniertag oder danach bestätigen.');
+  if (datum < new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000)) return appFehler_('STATUS', 'Liegt zu weit zurück. Bitte beim Obmann melden.');
+  var namen = [], ungueltig = false;
+  (Array.isArray(a.namen) ? a.namen : []).forEach(function (n) { var x = td.namen[appNorm_(n)]; if (!x) ungueltig = true; else if (namen.indexOf(x) < 0 && appNorm_(x) !== appNorm_(b.name)) namen.push(x); });
+  if (ungueltig) return appFehler_('EINGABE', 'Bitte nur Personen aus der Liste wählen.');
+  if (namen.length > 2) return appFehler_('EINGABE', 'Höchstens 2 Assistent:innen.');
+  var leitung = a.absolviert ? (alt.gefuehrtVon || b.name) : '';
+  var personen = a.absolviert ? [leitung].concat(namen) : [];
+  var text = 'Turnier: ' + (j.bezeichnung || 'Turnier') + ' (' + kader + ')';
+  var hinweise = [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var bleiben = [];
+    (alt.stunden || []).forEach(function (e) {
+      if (personen.some(function (p) { return appNorm_(p) === appNorm_(e.name); })) { bleiben.push(e); return; }
+      var h = appTurniertagEntfernen_(td, e.name, datum, e.turnier);
+      if (h) hinweise.push(h);
+    });
+    personen.forEach(function (p) {
+      if (bleiben.some(function (e) { return appNorm_(e.name) === appNorm_(p); })) return;
+      var r = appTurniertagEintragen_(td, p, datum, text);
+      if (r.eintrag) bleiben.push(r.eintrag);
+      if (r.text) hinweise.push(r.text);
+    });
+    appEinsatzSchreiben_(o, a.id, [a.id, datum, '', '', '', text, kader, '', '', hl.join(', ')],
+      { gefuehrtVon: leitung, assistenz: a.absolviert ? namen : [], stunden: bleiben }, b.name);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: (a.absolviert ? 'Turnier bestätigt' + (namen.length ? ', Assistenz: ' + namen.join(', ') : '') + '.' : 'Bestätigung zurückgenommen.')
+    + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
+}
+
+function appTurniertagEintragen_(td, person, datum, text) {
+  var id = td.dateien[appNorm_(person)];
+  if (!id) return { text: person + ' hat keine Trainerdatei – Turniertag nicht eingetragen.' };
+  try {
+    var ss = SpreadsheetApp.openById(id);
+    if (appMonatGesperrt_(ss, datum)) return { text: 'Turniertag für ' + person + ' nicht eingetragen (Monat bereits übermittelt).' };
+    var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!z) return { text: 'Turniertag für ' + person + ' nicht eingetragen (Datum nicht in der Trainerdatei).' };
+    var c = pc.getRange(z, APP_SONDER.turnier.spalte), alt = String(c.getValue() || '').trim();
+    if (alt) return { eintrag: null, text: '' };              // Tag zählt schon als Turniertag
+    c.setValue(text);
+    return { eintrag: { name: person, turnier: text } };
+  } catch (x) { return { text: 'Trainerdatei von ' + person + ' nicht erreichbar.' }; }
+}
+
+function appTurniertagEntfernen_(td, person, datum, text) {
+  try {
+    var ss = SpreadsheetApp.openById(td.dateien[appNorm_(person)]);
+    if (appMonatGesperrt_(ss, datum)) return 'Turniertag von ' + person + ' bleibt (Monat bereits übermittelt).';
+    var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!z) return '';
+    var c = pc.getRange(z, APP_SONDER.turnier.spalte);
+    if (String(c.getValue() || '').trim() === text) c.clearContent();
+    return '';
+  } catch (x) { return 'Turniertag von ' + person + ' bitte in deren Trainerdatei prüfen.'; }
+}
+
+// ───────────────────────────── Mitglieder, Kader, E-Mail-Verteiler ─────────────────────────────
+//
+// Quelle: Tab "Memberlist …" (Kopfzeile mit Vorname/Kader, darunter Mitglieder). Obmann sieht alles,
+// Trainer:innen nur Mitglieder ihrer Kader und nur Name, Geburtsdatum, Jahrgang, Telefon (Bastis Vorgabe 14.12.).
+
+var APP_ML_FELDER = { status: 'Status', vorname: 'Vorname', nachname: 'Nachname', jahrgang: 'Jahrgang', geburtsdatum: 'Geburts datum',
+  kader: 'Kader', mobil: 'Mobilnummer', email: 'E-Mail', ort: 'Ort', plz: 'PLZ', strasse: 'Straße / Hausnummer', sonder: 'Sonder regelung',
+  sem1: '1. · Sep–Feb', sem2: '2. · Mär–Aug', camp: 'Camp angemeldet', campAnz: 'Camp Anzahlung bezahlt', campRest: 'Camp Rest bezahlt',
+  id: 'Mitglieds-ID', klubraum: 'Klubraum' };
+var APP_ML_TRAINER = ['vorname', 'nachname', 'jahrgang', 'geburtsdatum', 'mobil', 'kader'];
+
+function appMemberBlatt_(o) {
+  var s = o.getSheets().filter(function (x) { return /^Memberlist/i.test(x.getName()); })[0];
+  if (!s) return null;
+  var kopf = s.getRange(1, 1, Math.min(10, s.getLastRow()), Math.min(30, s.getLastColumn())).getDisplayValues(), kz = -1;
+  for (var i = 0; i < kopf.length; i++) if (kopf[i].indexOf('Vorname') >= 0 && kopf[i].indexOf('Kader') >= 0) { kz = i; break; }
+  if (kz < 0) return null;
+  var norm = function (t) { return String(t).replace(/\s+/g, ' ').trim(); };
+  var h = kopf[kz].map(norm), sp = {};
+  Object.keys(APP_ML_FELDER).forEach(function (k) { sp[k] = h.indexOf(norm(APP_ML_FELDER[k])); });
+  return { s: s, r0: kz + 2, sp: sp, n: h.length };
+}
+
+/** Alle Mitglieder (aktiv, mit Namen) als Objekte mit allen Feldern. */
+function appMitgliederAlle_(o) {
+  var m = appMemberBlatt_(o);
+  if (!m || m.s.getLastRow() < m.r0) return { liste: [], m: m };
+  var n = m.s.getLastRow() - m.r0 + 1;
+  var w = m.s.getRange(m.r0, 1, n, m.n).getValues(), d = m.s.getRange(m.r0, 1, n, m.n).getDisplayValues();
+  var liste = [];
+  w.forEach(function (z, i) {
+    var f = function (k) { return m.sp[k] >= 0 ? d[i][m.sp[k]] : ''; };
+    var b = function (k) { return m.sp[k] >= 0 ? z[m.sp[k]] === true : false; };
+    if (!f('vorname') && !f('nachname')) return;
+    if (f('vorname') === 'Vorname') return;
+    liste.push({ zeile: m.r0 + i, id: f('id'), status: f('status'), vorname: f('vorname'), nachname: f('nachname'), jahrgang: f('jahrgang'),
+      geburtsdatum: f('geburtsdatum'), kader: appListe_(f('kader')), mobil: f('mobil'), email: f('email'), ort: f('ort'), plz: f('plz'),
+      strasse: f('strasse'), sonder: f('sonder'), sem1: b('sem1'), sem2: b('sem2'), camp: b('camp'), campAnz: b('campAnz'), campRest: b('campRest'),
+      klubraum: b('klubraum') });
+  });
+  return { liste: liste, m: m };
+}
+
+/** Kader, die eine Trainerin / ein Trainer sieht: alle Kader der Trainings, in denen sie/er eingetragen ist, plus gewählte. */
+function appMeineKader_(o, b) {
+  var name = appNorm_(b.name), k = {};
+  b.kader.forEach(function (x) { k[x] = true; });
+  var funktionen = appTrainingsFunktionen_(o);
+  appZeilen_(o, 'Termine', 11).forEach(function (z) {
+    var tr = (funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])] || []).map(function (x) { return x.name; }).concat([z[9]], appListe_(z[10]));
+    if (tr.some(function (n) { return appNorm_(n) === name; })) appListe_(z[6]).forEach(function (x) { k[x] = true; });
+  });
+  return k;
+}
+
+function appMitglieder_(b, a) {
+  var obmann = appHatRolle_(b, 'obmann') && a.ansicht !== 'trainer';
+  if (!obmann && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen und Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var alle = appMitgliederAlle_(o);
+  if (!alle.m) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
+  var aktiv = alle.liste.filter(function (x) { return x.status === 'Aktiv'; });
+  var erlaubt = obmann ? null : appMeineKader_(o, b);
+  var zaehler = {};
+  aktiv.forEach(function (x) { x.kader.forEach(function (k) { if (!erlaubt || erlaubt[k]) zaehler[k] = (zaehler[k] || 0) + 1; }); });
+  var kaderListe = Object.keys(zaehler).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); })
+    .map(function (k) { return { name: k, anzahl: zaehler[k] }; });
+  var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
+  if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
+  var kader = String(a.kader || '');
+  if (kader) {
+    if (!zaehler[kader] && !(obmann && kader === '–')) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
+    r.kader = kader;
+    r.mitglieder = aktiv.filter(function (x) { return kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
+      .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
+      .map(function (x) {
+        if (obmann) return x;
+        var t = {};
+        APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
+        return t;
+      });
+  }
+  return r;
+}
+
+/** Obmann: Beitrag bezahlt (1. / 2. Semester) in der Mitgliederliste abhaken. */
+function appMitgliedBezahlt_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var feld = a.feld === 'sem1' || a.feld === 'sem2' ? a.feld : '';
+  if (!feld) return appFehler_('EINGABE', 'Ungültiges Feld.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), m = appMemberBlatt_(o);
+  if (!m || m.sp[feld] < 0) return appFehler_('DATEI', 'Spalte in der Mitgliederliste nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var z = Number(a.zeile);
+    if (!(z >= m.r0)) return appFehler_('EINGABE', 'Mitglied nicht gefunden.');
+    var d = m.s.getRange(z, 1, 1, m.n).getDisplayValues()[0];
+    var passt = a.id ? d[m.sp.id] === String(a.id) : (d[m.sp.vorname] === String(a.vorname) && d[m.sp.nachname] === String(a.nachname));
+    if (!passt) return appFehler_('EINGABE', 'Mitgliederliste hat sich geändert. Bitte neu laden.');
+    m.s.getRange(z, m.sp[feld] + 1).setValue(!!a.wert);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, text: (feld === 'sem1' ? '1. Semester' : '2. Semester') + (a.wert ? ' als bezahlt markiert.' : ' wieder offen.') };
+}
+
+/** E-Mail-Verteiler: aktive Mitglieder je Kader mit gültiger, eindeutiger Adresse. */
+function appVerteilerAdressen_(o) {
+  var m = { 'all Members': {} };
+  appMitgliederAlle_(o).liste.forEach(function (x) {
+    if (x.status !== 'Aktiv') return;
+    var e = appEmail_(x.email);
+    m['all Members'][e || ('–' + x.zeile)] = !!e;
+    x.kader.forEach(function (k) { m[k] = m[k] || {}; m[k][e || ('–' + x.zeile)] = !!e; });
+  });
+  return m;
+}
+
+function appVerteiler_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var m = appVerteilerAdressen_(SpreadsheetApp.openById(APP.OBMANN_ID));
+  var liste = Object.keys(m).sort(function (x, y) { return x === 'all Members' ? -1 : y === 'all Members' ? 1 : x.localeCompare(y, 'de', { numeric: true }); })
+    .map(function (k) {
+      var a = Object.keys(m[k]);
+      return { kader: k, mitglieder: a.length, mitMail: a.filter(function (e) { return m[k][e]; }).length };
+    });
+  return { ok: true, verteiler: liste, stand: new Date().toISOString() };
+}
+
+/** Entwurf(e) im Vereins-Gmail: An = Vereinsadresse, Mitglieder in BCC, je Entwurf höchstens 49. Es wird nichts gesendet. */
+function appVerteilerEntwurf_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var betreff = String(a.betreff || '').trim().slice(0, 150), text = String(a.text || '').slice(0, 20000);
+  if (!betreff) return appFehler_('EINGABE', 'Bitte einen Betreff eingeben.');
+  var m = appVerteilerAdressen_(SpreadsheetApp.openById(APP.OBMANN_ID))[String(a.kader || '')];
+  if (!m) return appFehler_('EINGABE', 'Verteiler nicht gefunden.');
+  var adressen = Object.keys(m).filter(function (e) { return m[e]; });
+  if (!adressen.length) return appFehler_('EINGABE', 'Keine gültigen Adressen in diesem Verteiler.');
+  var an = Session.getEffectiveUser().getEmail();
+  var teile = [];
+  for (var i = 0; i < adressen.length; i += 49) teile.push(adressen.slice(i, i + 49));
+  teile.forEach(function (bcc, n) {
+    GmailApp.createDraft(an, betreff + (teile.length > 1 ? ' (' + (n + 1) + '/' + teile.length + ')' : ''), text, { bcc: bcc.join(','), name: APP.ABSENDER });
+  });
+  return { ok: true, text: teile.length + ' Entwurf' + (teile.length > 1 ? 'e' : '') + ' mit ' + adressen.length + ' Adressen im Vereins-Gmail erstellt. Bitte dort prüfen und selbst senden.' };
 }
 
 

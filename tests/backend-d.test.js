@@ -56,9 +56,9 @@ P['Kleinfeld'].setze(grZeile(plus(-1)), 8, 'Urlaub');
 const T = ['Titel'], K = ['Kopf'];
 const obmann = {
   'App-Benutzer': blatt([T, K,
-    [true, 'Ibertsberger Sebastian', 'basti@example.org', 'Obmann, Trainer, Spieler', 'DATEI-S', '', '', false, 'Hobby Kraiwiesen'],
+    [true, 'Ibertsberger Sebastian', 'basti@example.org', 'Obmann, Trainer, Spieler', 'DATEI-S', '', '', false, 'Hobby Kraiwiesn'],
     [true, 'Bammer Philipp', 'philipp@example.org', 'Obmann, Trainer', 'DATEI-P', '', '', false, ''],
-    [true, 'Huber Sepp', 'sepp@example.org', 'Spieler', '', '', '', false, 'Hobby Kraiwiesen']]),
+    [true, 'Huber Sepp', 'sepp@example.org', 'Spieler', '', '', '', false, 'Hobby Kraiwiesn']]),
   'App-Sitzungen': blatt([T, K]),
   'Trainer': blatt([['Status', 'Funktion', 'Rolle', 'Name', 'E-Mail', 'Datei-ID'],
     ['Aktiv', '', '', 'Ibertsberger Sebastian', '', 'DATEI-S'], ['Aktiv', '', '', 'Bammer Philipp', '', 'DATEI-P'],
@@ -67,7 +67,7 @@ const obmann = {
     ['e1', plus(1), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['e2', plus(-1), 'So', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['e3', plus(3), 'Do', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
-    ['k1', plus(2), 'Di', '19:00', '21:00', 'Hobby Kraiwiesen', 'Hobby Kraiwiesen', 'VS Kraiwiesen', 'VSK', 'Huber Sepp', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k1', plus(2), 'Di', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', 'Huber Sepp', '', 'geplant', '', '', 'Regel', '', ''],
     ['alt', plus(-30), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', '']]),
   'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in']]),
   'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
@@ -97,7 +97,7 @@ const termin = (r, id) => r.termine.concat(r.rueckblick || []).find(t => t.id ==
 // ── Profil und Rollen ──
 let r = call({ aktion: 'ich', token: basti });
 assert.deepStrictEqual(r.benutzer.rollen, ['obmann', 'trainer', 'spieler']);
-assert.deepStrictEqual(r.benutzer.spielt, ['Hobby Kraiwiesen']);
+assert.deepStrictEqual(r.benutzer.spielt, ['Hobby Kraiwiesn']);
 
 // ── Trainer-Ansicht: Flags, Rückblick, Trainerliste ──
 r = call({ aktion: 'termine', token: basti });
@@ -199,8 +199,8 @@ assert.strictEqual(obmann['Termine'].zelle(6, 12), 'abgesagt');
 assert.strictEqual(call({ aktion: 'zusage', token: basti, id: 'k1', antwort: 'zu' }).fehler, 'STATUS');
 assert.ok(call({ aktion: 'terminZuruecknehmen', token: sepp, id: 'k1' }).ok);
 // Spieler-Auswahl speichern (nur bekannte Gruppen), Trainer-Auswahl bleibt
-r = call({ aktion: 'einstellungen', token: basti, spielt: ['Hobby Kraiwiesen', 'Erfunden'] });
-assert.deepStrictEqual(r.auswahl, { kader: [], coTrainings: false, spielt: ['Hobby Kraiwiesen'] });
-assert.strictEqual(obmann['App-Benutzer'].zelle(3, 9), 'Hobby Kraiwiesen');
+r = call({ aktion: 'einstellungen', token: basti, spielt: ['Hobby Kraiwiesn', 'Erfunden'] });
+assert.deepStrictEqual(r.auswahl, { kader: [], coTrainings: false, spielt: ['Hobby Kraiwiesn'] });
+assert.strictEqual(obmann['App-Benutzer'].zelle(3, 9), 'Hobby Kraiwiesn');
 
 console.log('Backend 0.6.0 (Vertretung, Assistenz, Spieler:innen): alle Prüfungen bestanden');

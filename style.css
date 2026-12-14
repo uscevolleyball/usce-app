@@ -458,3 +458,65 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .termin .aktion-neutral summary { color: var(--gold); }
 form.assistenz .auswahl-gitter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 form.assistenz input:disabled + * , form.assistenz label:has(input:disabled) { opacity: 0.5; }
+
+/* 0.7.0: Terminansicht, Hallen, Mitglieder */
+.navi a { min-width: 0; padding: 0 2px; text-align: center; }
+@media (max-width: 430px) { .navi a { font-size: 0.82rem; } }
+textarea {
+  width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--rand); border-radius: 10px;
+  background: var(--grund-2); color: var(--text); font-size: 1.05rem; font-family: inherit; resize: vertical;
+}
+fieldset.hallen-wahl { border: 0; padding: 0; margin: 0 0 8px; display: flex; gap: 16px; flex-wrap: wrap; }
+fieldset.hallen-wahl legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.rot { color: #e53935; }
+.sicht-umschalter { margin-bottom: 12px; }
+.umschalter-klein button { min-height: 38px; font-size: 0.9rem; }
+.blaettern { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
+.blaettern strong { color: var(--gold); text-align: center; flex: 1; }
+.blaettern .knopf-mini { min-width: 44px; min-height: 40px; font-size: 1.3rem; }
+.blaettern .knopf-mini:disabled { opacity: 0.3; }
+.woche-tag.heute h3 { color: var(--gold-hell); }
+.woche-tag.heute h3::after { content: ' · heute'; font-weight: 400; }
+@media (min-width: 1000px) {
+  .woche { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .woche-tag { border-left: 1px solid var(--rand); padding-left: 6px; min-width: 0; }
+  .woche .termin { flex-direction: column; }
+  .woche .termin .aktion, .woche .termin form { margin-left: 0 !important; }
+}
+.monat-gitter { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.monat-kopfzelle { text-align: center; font-size: 0.78rem; color: var(--text-leise); padding: 2px 0; }
+.monat-zelle {
+  min-height: 52px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund-2); color: var(--text);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 4px 0; cursor: pointer; font: inherit;
+}
+.monat-zelle .zahl { font-weight: 600; font-size: 0.95rem; }
+.monat-zelle.fremd { opacity: 0.35; }
+.monat-zelle.heute { border-color: var(--gold); }
+.monat-zelle.gewaehlt { background: var(--gold-flaeche); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.punkte { display: flex; gap: 3px; font-size: 0.7rem; font-weight: 700; }
+.punkt-ok:not(:empty) { background: var(--gold); color: var(--auf-gold); border-radius: 8px; padding: 0 5px; }
+.punkt-aus { background: #c62828; color: #fff; border-radius: 8px; padding: 0 5px; }
+.monat-detail { margin-top: 12px; }
+.sperren, .mitglieder { list-style: none; margin: 0; padding: 0; }
+.sperre { border-bottom: 1px solid var(--rand); padding: 10px 0; display: flex; flex-direction: column; gap: 2px; }
+.sperre-offen .sperre-kopf strong { color: var(--gold); }
+.sperre-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sperre-knoepfe { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.sperre-knoepfe .knopf { margin: 0; }
+.sperre-knoepfe details.aktion summary { color: var(--gold); min-height: 36px; }
+.klein { font-size: 0.82rem; }
+.kader-liste { display: flex; flex-wrap: wrap; gap: 8px; }
+.kader-knopf {
+  border: 1px solid var(--gold); background: transparent; color: var(--gold); border-radius: 18px; padding: 6px 12px;
+  font: inherit; font-weight: 600; font-size: 0.92rem; cursor: pointer; min-height: 40px;
+}
+.kader-knopf span { opacity: 0.7; font-weight: 400; margin-left: 4px; }
+.kader-knopf.aktiv { background: var(--gold); color: var(--auf-gold); }
+.mitglied { border-bottom: 1px solid var(--rand); }
+.mitglied summary { padding: 10px 0; cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 44px; }
+.mitglied-karte { background: var(--grund-2); border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.karte-zeile { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--rand); }
+.karte-zeile span:first-child { color: var(--text-leise); flex-shrink: 0; }
+.karte-zeile span:last-child { text-align: right; overflow-wrap: anywhere; }
+.karte-zeile a { color: var(--gold); }
+.bezahlt { margin-top: 8px; }

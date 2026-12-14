@@ -12,19 +12,19 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesen'], hatTrainerdatei: true };
+const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesn'], hatTrainerdatei: true };
 const HT = (n) => [{ funktion: 'Haupttrainer:in', name: n }, { funktion: '2. Trainer:in', name: 'Bammer Philipp' }];
 const LISTE = ['Bammer Philipp', 'Ibertsberger Sebastian', 'Huber Sepp', 'Zöschg Jakob'];
 let ersatz = '', antwort = '';
-const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['Hobby Kraiwiesen', 'Kleinfeld', 'U18'] };
+const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['Hobby Kraiwiesn', 'Kleinfeld', 'U18'] };
 const e1 = () => ({ id: 'e1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'Kleinfeld', ort: 'VS Eugendorf', halle: 'VSE', haupt: B.name,
   status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', trainer: HT(B.name), gefuehrtVon: ersatz, assistenz: [],
   kannAbsagen: !ersatz, kannErsatz: true, kannErsatzEntfernen: !!ersatz });
 const e2 = (obm) => ({ id: 'e2', datum: iso(-1), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'Kleinfeld', ort: 'VS Eugendorf', halle: 'VSE', haupt: B.name,
   status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', trainer: HT(B.name), gefuehrtVon: '', assistenz: ['Zöschg Jakob'], vergangen: true, kannAssistenz: !obm });
 const termine = (a) => {
-  if (a.spieler) return Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['Hobby Kraiwiesen'] }, rueckblick: [], termine: [
-    { id: 'k1', datum: iso(2), beginn: '19:00', ende: '21:00', training: 'Hobby Kraiwiesen', kader: 'Hobby Kraiwiesen', ort: 'VS Kraiwiesen', halle: 'VSK', haupt: 'Huber Sepp',
+  if (a.spieler) return Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['Hobby Kraiwiesn'] }, rueckblick: [], termine: [
+    { id: 'k1', datum: iso(2), beginn: '19:00', ende: '21:00', training: 'Hobby Kraiwiesn', kader: 'Hobby Kraiwiesn', ort: 'VS Kraiwiesen', halle: 'VSK', haupt: 'Huber Sepp',
       status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich (Schlüssel)', name: 'Huber Sepp' }], spielerTraining: true,
       meineAntwort: antwort, kannZusagen: true, zusagen: { zu: antwort === 'zu' ? ['Ibertsberger Sebastian', 'Huber Sepp'] : ['Huber Sepp'], ab: antwort === 'ab' ? ['Ibertsberger Sebastian'] : [] } }] });
   if (a.alle) return Object.assign({}, basis, { alle: true, rueckblick: [e2(true)], termine: [e1()] });
@@ -115,7 +115,7 @@ const termine = (a) => {
     ok(aufrufe.filter(a => a.aktion === 'zusage').pop().antwort === '', name + ': nochmal tippen nimmt Antwort zurück');
     await page.click('#auswahlDetails summary').catch(() => {});
     if (!(await page.$eval('#auswahlDetails', d => d.open))) await page.click('#auswahlDetails summary');
-    await page.uncheck('input[name=spielt][value="Hobby Kraiwiesen"]');
+    await page.uncheck('input[name=spielt][value="Hobby Kraiwiesn"]');
     await page.check('input[name=spielt][value="U18"]');
     await page.click('#auswahlSpeichern');
     await page.waitForFunction(() => true);
