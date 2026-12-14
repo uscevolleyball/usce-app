@@ -41,7 +41,9 @@ var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zule
 
 // ───────────────────────────── Einstieg ─────────────────────────────
 
-function doGet() {
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.ics) return appIcsAntwort_(String(p.ics));
   return appJson_({ ok: true, dienst: 'USCE App API', version: APP.VERSION });
 }
 
@@ -80,6 +82,7 @@ function appVerarbeiten_(a) {
     case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
+    case 'kalenderAbo':   return appMitSitzung_(a.token, function (b) { return appKalenderAbo_(b, !!a.neu); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -1318,4 +1321,82 @@ function appBlatt_(o, name, untertitel, kopf, breiten) {
   breiten.forEach(function (w, i) { s.setColumnWidth(i + 1, w); });
   s.getRange(APP.R0, 1, Math.max(s.getMaxRows() - 2, 1), kopf.length).setFontFamily('Calibri').setFontSize(10).setVerticalAlignment('middle');
   return s;
+}
+
+// ───────────────────────────── Kalender-Abo (.ics) ─────────────────────────────
+// Jede Person bekommt einen eigenen, geheimen Abo-Link (doGet ?ics=<Abo-Token>). Der Link zeigt
+// dieselben Termine wie die App (eigene Trainings, 120 Tage) und gilt, bis ein neuer erzeugt wird.
+// Ablage in den Skripteigenschaften: 'icsTok:<email>' = Token, 'ics:<sha256(Token)>' = E-Mail.
+
+var APP_ICS_TAGE = 120;
+
+/** Liefert (oder erneuert mit neu=true) den persönlichen Abo-Token. */
+function appKalenderAbo_(b, neu) {
+  var props = PropertiesService.getScriptProperties();
+  var alt = props.getProperty('icsTok:' + b.email);
+  if (alt && !neu) return { ok: true, abo: alt };
+  if (alt) props.deleteProperty('ics:' + appHash_(alt));
+  var tok = appZufallsToken_();
+  props.setProperty('icsTok:' + b.email, tok);
+  props.setProperty('ics:' + appHash_(tok), b.email);
+  return { ok: true, abo: tok, neu: true };
+}
+
+function appIcsAntwort_(tok) {
+  return ContentService.createTextOutput(appIcsText_(tok)).setMimeType(ContentService.MimeType.ICAL);
+}
+
+/** Kalendertext zum Abo-Token; unbekannter/gesperrter Token → leerer Kalender (verrät nichts). */
+function appIcsText_(tok) {
+  var email = tok.length >= 32 ? PropertiesService.getScriptProperties().getProperty('ics:' + appHash_(tok)) : null;
+  var b = email ? appBenutzer_(email) : null;
+  var termine = b ? appTermine_(b, { tage: APP_ICS_TAGE }).termine : [];
+  var stempel = appIcsZeitUtc_(new Date());
+  var z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//USC Eugendorf Volleyball//Vereinsapp//DE', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', 'X-WR-CALNAME:USCE Trainings', 'X-WR-TIMEZONE:Europe/Vienna',
+    'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'].concat(APP_ICS_VTIMEZONE);
+  termine.forEach(function (t) {
+    var von = appIcsLokal_(t.datum, t.beginn), bis = appIcsLokal_(t.datum, t.ende || t.beginn);
+    if (!von) return;
+    var aus = t.status !== 'geplant';
+    var beschr = (t.trainer || []).map(function (x) { return x.funktion + ': ' + x.name; });
+    if (t.grund) beschr.unshift((aus ? 'Status: ' + t.status + ' – ' : '') + t.grund);
+    if (t.hinweis) beschr.push('Hinweis: ' + t.hinweis);
+    z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id || (t.datum + t.beginn + t.training)) + '@usce-app', 'DTSTAMP:' + stempel,
+      'DTSTART;TZID=Europe/Vienna:' + von, 'DTEND;TZID=Europe/Vienna:' + (bis && bis > von ? bis : von),
+      'SUMMARY:' + appIcsText_esc_((aus ? 'ENTFÄLLT: ' : '') + (t.training || 'Training')),
+      'LOCATION:' + appIcsText_esc_([t.ort, t.halle].filter(String).join(' · ')),
+      'DESCRIPTION:' + appIcsText_esc_(beschr.join('\n')),
+      'STATUS:' + (aus ? 'CANCELLED' : 'CONFIRMED'), 'END:VEVENT');
+  });
+  z.push('END:VCALENDAR');
+  return z.map(appIcsFalten_).join('\r\n') + '\r\n';
+}
+
+var APP_ICS_VTIMEZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/Vienna',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+  'END:VTIMEZONE'];
+
+/** '2026-12-14' + '18:00' → '20261214T180000' (Ortszeit Wien) */
+function appIcsLokal_(iso, zeit) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(String(zeit || ''));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '') || !m) return '';
+  return iso.replace(/-/g, '') + 'T' + ('0' + m[1]).slice(-2) + m[2] + '00';
+}
+
+function appIcsZeitUtc_(d) {
+  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+
+function appIcsText_esc_(t) {
+  return String(t == null ? '' : t).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+
+/** Zeilen länger als 75 Zeichen falten (RFC 5545). */
+function appIcsFalten_(zeile) {
+  if (zeile.length <= 74) return zeile;
+  var teile = [zeile.slice(0, 74)];
+  for (var i = 74; i < zeile.length; i += 73) teile.push(' ' + zeile.slice(i, i + 73));
+  return teile.join('\r\n');
 }

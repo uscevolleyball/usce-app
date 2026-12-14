@@ -31,7 +31,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
       const antw = { codeAnfordern: { ok: true, minuten: 10 },
         codePruefen: a.code === '123456' ? { ok: true, token: TOK, benutzer: b } : { ok: false, fehler: 'CODE', text: 'Code falsch. Noch 4 Versuche.' },
         ich: sitzungGueltig ? { ok: true, benutzer: b } : { ok: false, fehler: 'SITZUNG', text: 'Bitte neu anmelden.' },
-        abmelden: { ok: true } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
+        abmelden: { ok: true }, kalenderAbo: { ok: true, abo: (a.neu ? 'B' : 'A').repeat(64), neu: !!a.neu } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8765/');
@@ -67,6 +67,34 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.click('#menueKnopf'); await page.click('#menue button[data-thema=dunkel]');
     await page.click('#menueHintergrund', { position: { x: 5, y: 400 } });
     ok(!(await page.isVisible('#menue')) && await page.evaluate(() => document.documentElement.dataset.thema) === 'dunkel', name + ': zurück auf Dunkel, Menü schließt');
+    // Startseite, Ansicht beim Öffnen, Kalender-Abo, App-Info, Daten neu laden
+    await page.click('#menueKnopf');
+    const optS = await page.$$eval('#wahlStartseite option', o => o.map(x => x.value));
+    ok(optS.includes('termine') && optS.includes('obmann') && optS.includes('prae'), name + ': Startseiten aus beiden Ansichten ' + optS.join(','));
+    ok(await page.isVisible('#wahlStartansicht'), name + ': Ansicht beim Öffnen wählbar (2 Rollen)');
+    await page.selectOption('#wahlStartseite', 'termine');
+    await page.selectOption('#wahlStartansicht', 'obmann');
+    await page.click('#menueKalender summary');
+    await page.waitForSelector('#kalenderKopieren');
+    const webcal = await page.getAttribute('#kalenderInhalt a.knopf', 'href');
+    ok(webcal.startsWith('webcal://script.google.com/') && webcal.endsWith('?ics=' + 'A'.repeat(64)), name + ': Abo-Link webcal');
+    await page.click('#kalenderNeu'); ok((await page.textContent('#kalenderNeu')).includes('Wirklich'), name + ': Neuer Link fragt nach');
+    await page.click('#kalenderNeu'); await page.waitForSelector('#kalenderMeldung:has-text("Neuer Link")');
+    ok((await page.getAttribute('#kalenderInhalt a.knopf', 'href')).endsWith('B'.repeat(64)), name + ': neuer Link erzeugt');
+    await page.screenshot({ path: `${OUT}/${name}-3c-kalender.png` });
+    await page.click('#menueInfo summary');
+    ok((await page.textContent('#infoVersion')).length > 0, name + ': App-Info mit Version');
+    await page.click('#knopfUpdate'); await page.waitForTimeout(200);
+    ok((await page.textContent('#updateMeldung')).length > 0, name + ': Update-Suche meldet sich');
+    await page.evaluate(() => localStorage.setItem('usce.daten.test', '1'));
+    await page.click('#knopfNeuLaden');
+    ok(!(await page.isVisible('#menue')) && await page.evaluate(() => !localStorage.getItem('usce.daten.test')), name + ': Daten neu laden leert Gerätespeicher');
+    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
+    await page.goto('http://localhost:8765/'); await page.waitForSelector('#navi:not([hidden])'); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => document.getElementById('seite').dataset.seite) === 'termine', name + ': gewählte Startseite');
+    ok(await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'obmann', name + ': Ansicht beim Öffnen angewendet');
+    await page.evaluate(() => { localStorage.removeItem('usce.startseite'); localStorage.removeItem('usce.startansicht'); localStorage.setItem('usce.ansicht', 'trainer'); });
+    await page.goto('http://localhost:8765/#start'); await page.waitForSelector('#navi:not([hidden])');
     await page.screenshot({ path: `${OUT}/${name}-3-obmann.png` });
     await page.reload(); await page.waitForSelector('#navi:not([hidden])');
     await page.waitForTimeout(300);

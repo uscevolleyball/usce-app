@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.5.3';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -100,6 +100,103 @@ menue.querySelectorAll('[data-thema]').forEach((b) => b.addEventListener('click'
 if (systemHell && systemHell.addEventListener) systemHell.addEventListener('change', themaAnwenden);
 themaAnwenden();
 
+// Startseite und Ansicht beim Öffnen (am Gerät gespeichert)
+const ANSICHT_NAMEN = { trainer: 'Trainer:in', obmann: 'Obmann', spieler: 'Spieler:in' };
+
+/** Seiten, die die Person in irgendeiner ihrer Ansichten sieht. */
+function startseitenFuer(b) {
+  const alt = lesen('usce.ansicht'), sichtbar = new Set();
+  Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a)).concat([null]).forEach((a) => {
+    if (a) schreiben('usce.ansicht', a);
+    Object.keys(SEITEN).forEach((k) => { if (SEITEN[k].sichtbar(b)) sichtbar.add(k); });
+  });
+  schreiben('usce.ansicht', alt);
+  return Object.keys(SEITEN).filter((k) => sichtbar.has(k));
+}
+
+/** Beim App-Start: gewählte Ansicht einmal setzen ('zuletzt' = nichts ändern). */
+function startansichtAnwenden(b) {
+  const w = lesen('usce.startansicht');
+  if (w && w !== 'zuletzt' && hatRolle(b, w)) schreiben('usce.ansicht', w);
+}
+
+function menueBenutzer(b) {
+  ['menueStart', 'menueKalender', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  if (!b) return;
+  const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
+  const wahlS = document.getElementById('wahlStartseite');
+  wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].titel)}</option>`).join('');
+  const ansichten = Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a));
+  document.getElementById('menueAnsichtWahl').hidden = ansichten.length < 2;
+  const aktA = lesen('usce.startansicht') || 'zuletzt';
+  document.getElementById('wahlStartansicht').innerHTML = ['zuletzt'].concat(ansichten)
+    .map((a) => `<option value="${a}"${a === aktA ? ' selected' : ''}>${a === 'zuletzt' ? 'Zuletzt verwendet' : ANSICHT_NAMEN[a]}</option>`).join('');
+}
+document.getElementById('wahlStartseite').addEventListener('change', (e) => schreiben('usce.startseite', e.target.value));
+document.getElementById('wahlStartansicht').addEventListener('change', (e) => schreiben('usce.startansicht', e.target.value));
+
+// Daten neu laden: Gerätespeicher leeren, aktuelle Seite frisch vom Server
+document.getElementById('knopfNeuLaden').addEventListener('click', () => {
+  menueOeffnen(false);
+  datenLoeschen();
+  seiteZeichnen();
+});
+
+// Kalender-Abo: persönlicher Link (Apps Script liefert .ics)
+const kalender = document.getElementById('menueKalender');
+let kalenderErneuern = false;
+async function kalenderLaden(neu) {
+  const ziel = document.getElementById('kalenderInhalt');
+  ziel.innerHTML = '<p class="hinweis">Wird geladen …</p>';
+  const r = await api('kalenderAbo', { token: lesen(SPEICHER.token), neu: !!neu });
+  if (!r.ok) {
+    ziel.innerHTML = `<p class="meldung fehler">${esc(r.fehler === 'NETZ' ? r.text : 'Das Kalender-Abo ist noch nicht freigeschaltet.')}</p>`;
+    return;
+  }
+  const https = API_URL + '?ics=' + encodeURIComponent(r.abo);
+  const webcal = https.replace(/^https:/, 'webcal:');
+  const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
+  ziel.innerHTML = `<p class="hinweis">Deine Trainings der nächsten 4 Monate im Handykalender. Der Kalender aktualisiert sich von selbst (meist alle paar Stunden).</p>
+    <a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
+    <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
+    <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>
+    <p class="hinweis">Der Link ist persönlich, bitte nicht weitergeben.</p>
+    <button type="button" class="knopf knopf-leise knopf-klein" id="kalenderNeu">Neuen Link erzeugen</button>
+    <p id="kalenderMeldung" class="hinweis" role="status" aria-live="polite">${r.neu && neu ? 'Neuer Link erstellt. Der alte zeigt ab jetzt keine Termine mehr.' : ''}</p>`;
+  document.getElementById('kalenderKopieren').addEventListener('click', async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
+    document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
+  });
+  kalenderErneuern = false;
+  document.getElementById('kalenderNeu').addEventListener('click', (e) => {
+    if (!kalenderErneuern) {
+      kalenderErneuern = true;
+      e.target.textContent = 'Wirklich? Alter Link hört auf zu funktionieren';
+      return;
+    }
+    kalenderLaden(true);
+  });
+}
+kalender.addEventListener('toggle', () => { if (kalender.open) kalenderLaden(false); });
+
+// App-Info: Version, nach Update suchen
+document.getElementById('infoVersion').textContent = APP_VERSION;
+document.getElementById('knopfUpdate').addEventListener('click', async () => {
+  const m = document.getElementById('updateMeldung');
+  m.textContent = 'Suche nach Updates …';
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (!reg) { m.textContent = 'Hier nicht möglich. Seite neu laden holt die neueste Version.'; return; }
+    await reg.update();
+    m.textContent = reg.installing || reg.waiting
+      ? 'Neue Version gefunden, sie wird gleich geladen …'
+      : 'Du hast die aktuelle Version (' + APP_VERSION + ').';
+  } catch (e) {
+    m.textContent = 'Keine Verbindung. Bitte später nochmals versuchen.';
+  }
+});
+
 // ───────────── Anmeldung und Sitzung (Phase A) ─────────────
 
 const API_URL = ((window.USCE_CONFIG || {}).apiUrl || '').trim();
@@ -143,7 +240,7 @@ function benutzerAusSpeicher() {
 function loginZeigen() {
   $('ansichtApp').hidden = true;
   $('navi').hidden = true;
-  $('knopfAbmelden').hidden = true;
+  menueBenutzer(null);
   $('ansichtLogin').hidden = false;
   $('loginNichtBereit').hidden = !!API_URL;
   $('formEmail').hidden = !API_URL;
@@ -259,7 +356,7 @@ function appZeigen(b) {
   navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
-  $('knopfAbmelden').hidden = false;
+  menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
   seiteZeichnen();
@@ -267,7 +364,7 @@ function appZeigen(b) {
 
 function seiteZeichnen() {
   if (!benutzer) return;
-  let name = (location.hash || '#start').slice(1);
+  let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.dataset.seite === name;
@@ -833,6 +930,7 @@ async function starten() {
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }
+  startansichtAnwenden(gespeichert);
   appZeigen(gespeichert);
   const r = await api('ich', { token });
   $('offlineHinweis').hidden = r.fehler !== 'NETZ';
