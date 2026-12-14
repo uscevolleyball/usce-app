@@ -399,12 +399,14 @@ function appZahlungsEntwurf_(o, x, beitrag) {
 /** Eigene Zeile der Mitgliederliste: über Mitglieds-ID, sonst eindeutige E-Mail. */
 function appMeinMitglied_(o, b) {
   var alle = appMitgliederAlle_(o);
-  var m = b.mitgliedsId ? alle.liste.filter(function (x) { return x.id === b.mitgliedsId; })[0] : null;
+  var ids = appListe_(b.mitgliedsId);   // Familien: mehrere IDs mit Komma, die erste ist die eigene Karte
+  var meine = ids.map(function (id) { return alle.liste.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+  var m = meine[0] || null;
   if (!m) {
     var gleich = alle.liste.filter(function (x) { return x.status === 'Aktiv' && appEmail_(x.email) === b.email; });
     if (gleich.length === 1) m = gleich[0];
   }
-  return { m: m, blatt: alle.m };
+  return { m: m, blatt: alle.m, weitere: meine.slice(1) };
 }
 
 function appMeinProfil_(b) {
@@ -423,6 +425,10 @@ function appMeinProfil_(b) {
     p.mobil = e ? e.mobil.replace(/^'/, '') : ''; p.geburtsdatum = e && e.geb instanceof Date ? Utilities.formatDate(e.geb, 'Europe/Vienna', 'dd.MM.yyyy') : '';
     p.kader = b.spielt;
   }
+  p.weitere = (r.weitere || []).map(function (x) {
+    return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
+      beitrag: appBeitragFuer_(o, x.kader) };
+  });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
   return p;
@@ -1160,4 +1166,81 @@ function appTelefon_(t) {
   if (/^00/.test(s)) s = '+' + s.slice(2);
   if (/^0/.test(s)) s = '+43' + s.slice(1);
   return /^\+\d{8,15}$/.test(s) ? s : '';
+}
+
+
+// ───────────────────────────── 9. Mitgliederkarten aus der Mitgliederliste ─────────────────────────────
+
+/**
+ * Obmann: für alle aktiven Mitglieder der Memberlist eine Mitgliedskarte anlegen.
+ * – fehlende Mitglieds-IDs vergeben (Memberlist, Spalte „Mitglieds-ID“)
+ * – je E-Mail-Adresse ein App-Zugang mit Rolle Spieler, „Spielt in“ = Kader, Mitglieds-ID(s) (Geschwister mit gleicher Adresse teilen sich einen Zugang)
+ * – bestehende Zugänge ohne Mitglieds-ID werden verknüpft
+ * Es wird nichts gesendet; anmelden können sich die Mitglieder dann mit E-Mail-Code. a.ausfuehren = false → nur Vorschau.
+ */
+function appKartenAnlegen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), bl = appMemberBlatt_(o);
+  if (!bl) return appFehler_('DATEI', 'Tab „Memberlist…“ nicht gefunden.');
+  var los = !!a.ausfuehren;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var aktiv = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv'; });
+    // 1) Mitglieds-IDs
+    var ohneId = aktiv.filter(function (x) { return !x.id; });
+    if (los && ohneId.length && bl.sp.id >= 0) {
+      var n = bl.s.getLastRow() - bl.r0 + 1, spalte = bl.s.getRange(bl.r0, bl.sp.id + 1, n, 1), w = spalte.getValues(), max = 0;
+      w.forEach(function (z) { var m = String(z[0]).match(/^M(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
+      ohneId.forEach(function (x) { x.id = 'M' + ('000' + (++max)).slice(-4); w[x.zeile - bl.r0][0] = x.id; });
+      spalte.setValues(w);
+    }
+    // 2) App-Zugänge je E-Mail
+    var gruppen = {}, ohneMail = [];
+    aktiv.forEach(function (x) {
+      var e = appEmail_(x.email);
+      if (!e) { ohneMail.push(x.nachname + ' ' + x.vorname); return; }
+      (gruppen[e] = gruppen[e] || []).push(x);
+    });
+    var benutzer = {};
+    appAlleBenutzer_().forEach(function (u) { if (u.email) benutzer[u.email] = u; });
+    var neu = [], verknuepft = 0, familien = 0, heute = Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy');
+    var s = appTab_(APP.TAB_BENUTZER);
+    Object.keys(gruppen).sort().forEach(function (email) {
+      var g = gruppen[email], kader = [];
+      g.forEach(function (x) { x.kader.forEach(function (k) { if (kader.indexOf(k) < 0) kader.push(k); }); });
+      var ids = g.map(function (x) { return x.id; }).filter(String).join(', ');
+      if (g.length > 1) familien++;
+      var u = benutzer[email];
+      if (u) {
+        if (u.mitgliedsId || !ids) return;
+        verknuepft++;
+        if (!los) return;
+        s.getRange(u.zeile, 10).setValue(ids);
+        if (u.rollen.indexOf('spieler') >= 0 && !u.spielt.length) s.getRange(u.zeile, 9).setValue(kader.join(', '));
+        return;
+      }
+      neu.push([true, g[0].nachname + ' ' + g[0].vorname, email, 'Spieler', '', '',
+        'Mitgliedskarte aus Mitgliederliste ' + heute + (g.length > 1 ? ' · gleiche E-Mail: ' + g.map(function (x) { return x.vorname; }).join(', ') : ''),
+        false, kader.join(', '), ids, APP_SICHTBAR_VORSTAND, '']);
+    });
+    if (los && neu.length) {
+      appKopfSpalte_(s, 12, APP_KOPF_BENUTZER[11]);
+      appKopfSpalte_(s, 11, APP_KOPF_BENUTZER[10]);
+      appKopfSpalte_(s, 10, APP_KOPF_BENUTZER[9]);
+      var z = Math.max(s.getLastRow() + 1, APP.R0);
+      s.getRange(z, 1, neu.length, APP_KOPF_BENUTZER.length).setValues(neu);
+      s.getRange(z, 1, neu.length, 1).insertCheckboxes();
+      s.getRange(z, 8, neu.length, 1).insertCheckboxes();
+    }
+    if (los) CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+    var r = { ok: true, vorschau: !los, aktiv: aktiv.length, idsNeu: ohneId.length, neu: neu.length, verknuepft: verknuepft, familien: familien,
+      ohneMail: ohneMail.length, ohneMailNamen: ohneMail.slice(0, 30) };
+    r.text = (los ? 'Erledigt: ' : 'Vorschau: ') + aktiv.length + ' aktive Mitglieder · ' + ohneId.length + ' neue Mitglieds-IDs · ' + neu.length + ' neue App-Zugänge'
+      + (verknuepft ? ' · ' + verknuepft + ' bestehende Zugänge verknüpft' : '') + (familien ? ' · ' + familien + '× gleiche E-Mail (Geschwister teilen einen Zugang)' : '')
+      + (ohneMail.length ? ' · ' + ohneMail.length + ' ohne E-Mail (nur ID, kein Zugang)' : '') + '.' + (los ? ' Es wurde nichts gesendet.' : '');
+    return r;
+  } finally {
+    lock.releaseLock();
+  }
 }

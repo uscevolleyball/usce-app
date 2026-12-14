@@ -388,4 +388,38 @@ assert.strictEqual(call({ aktion: 'praeEntscheiden', token: basti, name: 'Iberts
 props.KASSIER_MAIL = 'test@example.org';
 assert.strictEqual(ctx.appKassier_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc')).mail, 'test@example.org');
 
-console.log('Backend 0.8.0 (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier): alle Prüfungen bestanden');
+// ── 0.8.1: Mitgliederkarten aus der Mitgliederliste ──
+ML.appendRow(['Aktiv', true, 'Lisa', 'Sommer', 2015, '05.05.2015', 'Kleinfeld', '0660 7', 'sommer@example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
+ML.appendRow(['Aktiv', true, 'Tom', 'Sommer', 2012, '06.06.2012', 'U18', '0660 7', 'Sommer@Example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
+ML.appendRow(['Aktiv', true, 'Otto', 'Ohne', 2011, '', 'U18', '', '', '', '', '', '', false, false, false, false, false, '', '']);
+ML.appendRow(['Ausgetreten', true, 'Alt', 'Weg', 2000, '', 'U18', '', 'weg@example.org', '', '', '', '', false, false, false, false, false, '', '']);
+const vorher = B.getLastRow();
+assert.strictEqual(call({ aktion: 'kartenAnlegen', token: toni }).fehler, 'ROLLE');
+r = call({ aktion: 'kartenAnlegen', token: basti });
+assert.ok(r.ok && r.vorschau && r.ohneMail === 1 && r.familien === 1 && r.neu >= 1, JSON.stringify(r));
+assert.strictEqual(B.getLastRow(), vorher, 'Vorschau schreibt nichts');
+assert.strictEqual(ML.zelle(zeileVon(ML, z => z[2] === 'Lisa'), 19), '');
+r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
+assert.ok(r.ok && !r.vorschau && /nichts gesendet/.test(r.text), r.text);
+const lisaId = ML.zelle(zeileVon(ML, z => z[2] === 'Lisa'), 19), tomId = ML.zelle(zeileVon(ML, z => z[2] === 'Tom'), 19);
+assert.ok(/^M\d{4}$/.test(lisaId) && /^M\d{4}$/.test(tomId) && lisaId !== tomId);
+assert.ok(/^M\d{4}$/.test(ML.zelle(zeileVon(ML, z => z[2] === 'Otto'), 19)), 'auch ohne E-Mail eine ID');
+assert.strictEqual(ML.zelle(zeileVon(ML, z => z[2] === 'Alt'), 19), '', 'Ausgetretene bleiben unberührt');
+const sz = zeileVon(B, z => z[2] === 'sommer@example.org');
+assert.ok(sz > 0 && B.zelle(sz, 4) === 'Spieler' && B.zelle(sz, 9) === 'Kleinfeld, U18' && B.zelle(sz, 10) === lisaId + ', ' + tomId, JSON.stringify(B.z[sz - 1]));
+assert.ok(!zeileVon(B, z => z[2] === 'weg@example.org'));
+const anzahl = B.getLastRow();
+r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
+assert.ok(r.ok && r.neu === 0 && r.idsNeu === 0 && B.getLastRow() === anzahl, 'zweiter Lauf legt nichts doppelt an');
+const sommer = ctx.appSitzungAnlegen_('sommer@example.org', 'test').token;
+r = call({ aktion: 'profil', token: sommer });
+assert.ok(r.ok && r.mitglied && r.vorname === 'Lisa' && r.weitere.length === 1 && r.weitere[0].vorname === 'Tom' && r.weitere[0].beitrag.summe === 160, JSON.stringify(r));
+assert.ok(entwuerfe.length >= 0 && !mails.some(m => m.to === 'sommer@example.org'), 'nichts gesendet');
+
+// Termine: ganze Saison ab 1. September
+r = call({ aktion: 'termine', token: basti, saison: true, tage: 70 });
+const sb = heute.getMonth() >= 8 ? heute.getFullYear() : heute.getFullYear() - 1;
+assert.ok(r.ok && r.saison && r.rueckblickAb === sb + '-09-01', JSON.stringify({ ok: r.ok, ab: r.rueckblickAb, t: r.text }));
+assert.ok(call({ aktion: 'termine', token: basti, tage: 70 }).rueckblickAb > sb + '-09-01' || heute.getMonth() === 8);
+
+console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');

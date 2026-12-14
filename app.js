@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.8.1';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -707,7 +707,7 @@ async function schreibAnfrage(form, aktion, daten, danach, wartezeit = 60000) {
   return r;
 }
 
-function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => schreiben(DATEN_PREFIX + k, null)); }
+function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => { schreiben(DATEN_PREFIX + k, null); schreiben(DATEN_PREFIX + k + '-saison', null); }); }
 
 function hinweiseSperrenFerien(r) {
   const teile = [];
@@ -751,11 +751,14 @@ function spielerAuswahlKarte(r) {
 }
 
 /** Abfrage-Parameter der Termine je Ansicht. */
+/** Rückblick: 14 Tage (Standard) oder ganze Saison ab 1. September – Wahl bleibt am Gerät. */
+const termineSaison = () => lesen('usce.termineSaison') === '1';
+
 function termineAnfrage(b) {
-  const a = ansicht(b);
-  if (a === 'obmann') return { schluessel: 'termine-alle', daten: { alle: true, tage: 70 } };
-  if (a === 'spieler') return { schluessel: 'termine-spieler', daten: { spieler: true, tage: 70 } };
-  return { schluessel: 'termine', daten: { tage: 70 } };
+  const a = ansicht(b), saison = termineSaison(), zusatz = saison ? '-saison' : '';
+  if (a === 'obmann') return { schluessel: 'termine-alle' + zusatz, daten: { alle: true, tage: 70, saison } };
+  if (a === 'spieler') return { schluessel: 'termine-spieler' + zusatz, daten: { spieler: true, tage: 70, saison } };
+  return { schluessel: 'termine' + zusatz, daten: { tage: 70, saison } };
 }
 
 // ── Terminansicht: Liste, Woche, Monat (Wahl bleibt am Gerät) ──
@@ -856,10 +859,14 @@ function termineLaden(b) {
     const sicht = terminSicht();
     const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const rb = r.rueckblick || [];
-    const rueckblick = a === 'spieler' || !rb.length ? '' : `<section class="karte">
-        <h2>${a === 'obmann' ? 'Rückblick · 14 Tage' : 'Zuletzt geleitet · Assistenz eintragen'}</h2>
+    const saison = termineSaison();
+    const saisonKnopf = `<button type="button" class="knopf knopf-leise knopf-klein" id="knopfSaison">${saison ? 'Nur die letzten 14 Tage zeigen' : 'Alle Termine ab 1. September zeigen'}</button>`;
+    const rueckblick = (a === 'spieler' && !saison) ? `<section class="karte">${saisonKnopf}</section>` : `<section class="karte">
+        <h2>${saison ? 'Rückblick ab 1. September' : a === 'obmann' ? 'Rückblick · 14 Tage' : 'Zuletzt geleitet · Assistenz eintragen'}</h2>
+        ${saisonKnopf}
+        ${rb.length ? '' : '<p class="hinweis">Keine vergangenen Termine.</p>'}
         ${a === 'obmann' ? '<p class="hinweis klein">Hervorgehoben: wer das Training tatsächlich geführt bzw. assistiert hat.</p>' : ''}
-        ${termineListe(r, mitAktionen, rb)}
+        ${rb.length ? termineListe(r, mitAktionen, rb) : ''}
       </section>`;
     const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
     const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
@@ -872,6 +879,7 @@ function termineLaden(b) {
         ${standZeile(r, ausGeraet)}
       </section>${sicht === 'liste' ? rueckblick : ''}`;
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
+    if ($('knopfSaison')) $('knopfSaison').addEventListener('click', () => { schreiben('usce.termineSaison', saison ? null : '1'); kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); });
     ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
       kalenderVersatz[sicht] = (kalenderVersatz[sicht] || 0) + Number(k.dataset.blaettern); kalenderTag = ''; termineNeuZeichnen();
     }));
@@ -1287,7 +1295,7 @@ function hallenLaden() {
 let mitgliederKader = '', mitgliederAnfrage = 0;
 
 function seiteMitglieder() {
-  return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + probeKarteHtml() + '<div id="anmeldungImport"></div>';
+  return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + probeKarteHtml() + '<div id="kartenAnlegen"></div><div id="anmeldungImport"></div>';
 }
 
 async function mitgliederLaden(b) {
@@ -1345,6 +1353,7 @@ async function mitgliederLaden(b) {
   if (r.obmann) {
     verteilerLaden();
     if ($('anmeldungImport') && !$('anmImportDatei')) anmeldungImportKarte(r.kaderListe.map((k) => k.name));
+    if ($('kartenAnlegen') && !$('formKarten')) kartenAnlegenKarte();
   }
 }
 
@@ -1698,6 +1707,12 @@ async function profilLaden(b) {
       ${r.mitglied ? `<div class="karte-zeile"><span>Beitrag 1. Semester</span><span>${r.sem1 ? '✓ bezahlt' : 'offen'}</span></div><div class="karte-zeile"><span>Beitrag 2. Semester</span><span>${r.sem2 ? '✓ bezahlt' : 'offen'}</span></div>` : ''}
       ${beitrag}
     </section>
+    ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte">
+      <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
+      ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
+      <div class="karte-zeile"><span>Beitrag 1. Semester</span><span>${w.sem1 ? '✓ bezahlt' : 'offen'}</span></div><div class="karte-zeile"><span>Beitrag 2. Semester</span><span>${w.sem2 ? '✓ bezahlt' : 'offen'}</span></div>
+      ${w.beitrag && w.beitrag.posten.length ? w.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('') : ''}
+    </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     <section class="karte"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
@@ -1916,6 +1931,26 @@ async function anmeldungImportKarte(kaderAlle) {
         mobil: f.mobil.value.trim(), email: f.email.value.trim(), strasse: f.strasse.value.trim(), plz: f.plz.value.trim(), ort: f.ort.value.trim(),
         kader, notiz: f.notiz.value, pdf: b64 }, () => { f.querySelector('button').hidden = true; }, 90000);
     });
+  });
+}
+
+// ── Obmann: Mitgliederkarten aus der Mitgliederliste anlegen ──
+
+function kartenAnlegenKarte() {
+  const ziel = $('kartenAnlegen');
+  ziel.innerHTML = `<section class="karte"><h2>Mitgliederkarten anlegen</h2>
+    <p class="hinweis klein">Für alle aktiven Mitglieder der Mitgliederliste: fehlende Mitglieds-IDs vergeben und je E-Mail-Adresse einen App-Zugang als Spieler:in mit ihrem Kader anlegen. Geschwister mit derselben Adresse teilen sich einen Zugang und sehen alle ihre Karten. Es wird nichts gesendet – Mitglieder melden sich später selbst mit E-Mail-Code an.</p>
+    <form id="formKarten" class="formular"><button type="submit" class="knopf knopf-leise">Vorschau</button><p class="meldung" role="status" aria-live="polite"></p></form></section>`;
+  const f = $('formKarten');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const los = f.dataset.bereit === '1';
+    const r = await schreibAnfrage(f, 'kartenAnlegen', { ausfuehren: los }, null, 120000);
+    if (!r.ok) return;
+    const k = f.querySelector('button');
+    if (!los && (r.neu || r.idsNeu || r.verknuepft)) { f.dataset.bereit = '1'; k.textContent = 'Jetzt anlegen'; k.classList.remove('knopf-leise'); }
+    else { k.hidden = true; }
+    if (r.ohneMail) f.querySelector('.meldung').insertAdjacentHTML('afterend', `<details><summary>Ohne E-Mail (${r.ohneMail})</summary><p class="hinweis klein">${r.ohneMailNamen.map(esc).join(', ')}${r.ohneMail > r.ohneMailNamen.length ? ' …' : ''}</p></details>`);
   });
 }
 

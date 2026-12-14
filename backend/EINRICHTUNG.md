@@ -100,6 +100,15 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.8.1 (Termine ab 1. September, Mitgliederkarten)
+
+1. Im Projekt „USCE App API“ die Datei **Code.gs** (entspricht `backend/App.gs`) komplett ersetzen, ebenso **Verein.gs** mit `backend/Verein.gs`. Speichern.
+2. Bereitstellen → **Bereitstellungen verwalten** → bestehende Bereitstellung mit dem Stift bearbeiten → Version „Neue Version“ → Bereitstellen. *Nicht* „Neue Bereitstellung“ (die hätte eine neue Adresse).
+3. Prüfen: die Web-App-Adresse im Browser öffnen, dort muss `"version":"0.8.1"` stehen.
+4. Erst danach mergen.
+
+Neu: Termine → „Alle Termine ab 1. September zeigen“ (Wahl bleibt am Gerät). Mitglieder → „Mitgliederkarten anlegen“ (erst Vorschau, dann anlegen): fehlende Mitglieds-IDs in der Memberlist, je E-Mail-Adresse ein App-Zugang als Spieler:in mit Kader (Geschwister mit gleicher Adresse teilen sich einen Zugang und sehen alle Karten). Es wird nichts gesendet.
+
 ## Update auf 0.8.0 – alles in einem Schritt
 
 Eine Reihenfolge für alles, was seit 0.5.0 dazugekommen ist (0.6.0, 0.7.0, 0.8.0, Kalender-Abo, Push):
