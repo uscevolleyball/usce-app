@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>USC Eugendorf Volleyball</title>
+  <meta name="description" content="Vereinsapp des USC Eugendorf Volleyball">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="USCE">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="kopf">
+    <img class="emblem" src="emblem/aktuell.png" alt="Emblem USC Eugendorf"
+         onerror="this.onerror=null;this.src='icons/icon-512.png'">
+    <div>
+      <h1>USC Eugendorf</h1>
+      <p class="untertitel">Volleyball · Vereinsapp</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="karte">
+      <h2>Die App ist im Aufbau</h2>
+      <p>Hier entsteht die eigene Vereinsapp des USC Eugendorf: Trainingstermine,
+         Zu- und Absagen und Vereinsinfos an einem Ort, kostenlos für alle Mitglieder,
+         Eltern und Trainer:innen.</p>
+      <p class="hinweis">Anmelden ist noch nicht möglich. Sobald es losgeht, informiert
+         euch der Verein.</p>
+    </section>
+
+    <section class="karte" id="installieren">
+      <h2>Auf den Startbildschirm legen</h2>
+      <button id="installKnopf" class="knopf" hidden>App installieren</button>
+      <details>
+        <summary>iPhone / iPad (Safari)</summary>
+        <ol>
+          <li>Diese Seite in <strong>Safari</strong> öffnen.</li>
+          <li>Unten auf das Teilen-Symbol tippen (Quadrat mit Pfeil nach oben).</li>
+          <li><strong>„Zum Home-Bildschirm“</strong> wählen und bestätigen.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Android (Chrome)</summary>
+        <ol>
+          <li>Diese Seite in <strong>Chrome</strong> öffnen.</li>
+          <li>Oben rechts auf die drei Punkte tippen.</li>
+          <li><strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“ wählen.</li>
+        </ol>
+      </details>
+    </section>
+  </main>
+
+  <footer class="fuss">
+    <p>USC Eugendorf · Sektion Volleyball</p>
+    <p class="version">Version <span id="version"></span></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

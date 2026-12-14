@@ -1,0 +1,127 @@
+:root {
+  --schwarz: #000000;
+  --flaeche: #141414;
+  --rand: #2a2a2a;
+  --gold: #d5ae49;
+  --gold-hell: #e8c96f;
+  --text: #f2f2f2;
+  --text-leise: #a8a8a8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--schwarz);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 2px solid var(--gold);
+}
+
+.emblem {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+
+.untertitel {
+  margin: 2px 0 0;
+  color: var(--text-leise);
+  font-size: 0.95rem;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.karte {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: var(--gold);
+}
+
+p { margin: 0 0 10px; }
+p:last-child { margin-bottom: 0; }
+
+.hinweis { color: var(--text-leise); font-size: 0.95rem; }
+
+details {
+  border-top: 1px solid var(--rand);
+  padding: 10px 0;
+}
+details:last-child { padding-bottom: 0; }
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+summary::marker, summary::-webkit-details-marker { color: var(--gold); }
+
+ol { margin: 6px 0 0; padding-left: 22px; }
+li { margin-bottom: 4px; }
+
+.knopf {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--schwarz);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.knopf:hover, .knopf:focus-visible { background: var(--gold-hell); }
+
+.fuss {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-leise);
+  font-size: 0.85rem;
+  border-top: 1px solid var(--rand);
+}
+.fuss p { margin: 0; }
+.version { opacity: 0.7; }
