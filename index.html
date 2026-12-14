@@ -6,6 +6,14 @@
   <title>USC Eugendorf Volleyball</title>
   <meta name="description" content="Vereinsapp des USC Eugendorf Volleyball">
   <meta name="theme-color" content="#000000">
+  <script>
+    // Darstellung vor dem ersten Zeichnen setzen (kein Aufblitzen)
+    (function () {
+      var t = 'dunkel'; try { t = localStorage.getItem('usce.thema') || 'dunkel'; } catch (e) {}
+      if (t === 'system') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'hell' : 'dunkel';
+      document.documentElement.dataset.thema = t;
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,7 +31,43 @@
       <h1>USC Eugendorf</h1>
       <p class="untertitel">Volleyball · Vereinsapp</p>
     </div>
+    <button id="menueKnopf" class="menue-knopf" type="button" aria-label="Menü öffnen"
+            aria-haspopup="true" aria-expanded="false" aria-controls="menue">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
   </header>
+
+  <div id="menueHintergrund" class="menue-hintergrund" hidden></div>
+  <nav id="menue" class="menue" aria-label="Menü" hidden>
+    <p class="menue-titel">Einstellungen</p>
+    <div class="menue-gruppe">
+      <span class="menue-label">Darstellung</span>
+      <div class="umschalter menue-thema" role="group" aria-label="Darstellung">
+        <button type="button" data-thema="dunkel">Dunkel</button>
+        <button type="button" data-thema="hell">Hell</button>
+        <button type="button" data-thema="system">Wie Gerät</button>
+      </div>
+    </div>
+
+    <details class="menue-eintrag" id="installieren">
+      <summary>Auf den Startbildschirm legen</summary>
+      <button id="installKnopf" class="knopf" hidden>App installieren</button>
+      <p class="menue-unter">iPhone / iPad (Safari)</p>
+      <ol>
+        <li>Diese Seite in <strong>Safari</strong> öffnen.</li>
+        <li>Unten auf das Teilen-Symbol tippen (Quadrat mit Pfeil nach oben).</li>
+        <li><strong>„Zum Home-Bildschirm“</strong> wählen und bestätigen.</li>
+      </ol>
+      <p class="menue-unter">Android (Chrome)</p>
+      <ol>
+        <li>Diese Seite in <strong>Chrome</strong> öffnen.</li>
+        <li>Oben rechts auf die drei Punkte tippen.</li>
+        <li><strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“ wählen.</li>
+      </ol>
+    </details>
+
+    <button type="button" class="menue-eintrag menue-abmelden" id="knopfAbmelden" hidden>Abmelden</button>
+  </nav>
 
   <main>
     <p id="offlineHinweis" class="leiste" hidden>Offline · zeige zuletzt geladene Daten</p>
@@ -59,26 +103,6 @@
       <div id="seite"></div>
     </div>
 
-    <section class="karte" id="installieren">
-      <h2>Auf den Startbildschirm legen</h2>
-      <button id="installKnopf" class="knopf" hidden>App installieren</button>
-      <details>
-        <summary>iPhone / iPad (Safari)</summary>
-        <ol>
-          <li>Diese Seite in <strong>Safari</strong> öffnen.</li>
-          <li>Unten auf das Teilen-Symbol tippen (Quadrat mit Pfeil nach oben).</li>
-          <li><strong>„Zum Home-Bildschirm“</strong> wählen und bestätigen.</li>
-        </ol>
-      </details>
-      <details>
-        <summary>Android (Chrome)</summary>
-        <ol>
-          <li>Diese Seite in <strong>Chrome</strong> öffnen.</li>
-          <li>Oben rechts auf die drei Punkte tippen.</li>
-          <li><strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“ wählen.</li>
-        </ol>
-      </details>
-    </section>
   </main>
 
   <nav class="navi" id="navi" hidden aria-label="Hauptmenü"></nav>

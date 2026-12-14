@@ -97,7 +97,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     offline = true; await page.reload(); await page.waitForSelector('.matrix');
     await page.waitForTimeout(300);
     ok(await page.isVisible('#offlineHinweis') && (await page.textContent('#obmannInhalt')).includes('Gespeichert'), name + ': offline aus dem Gerät');
-    offline = false; await page.click('#navi a[data-seite=start]'); await page.waitForSelector('#knopfAbmelden'); await page.click('#knopfAbmelden');
+    offline = false; await page.click('#navi a[data-seite=start]'); await page.click('#menueKnopf'); await page.click('#knopfAbmelden');
     ok(await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('usce.daten.'))), name + ': Abmelden leert Daten am Gerät');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));
     await ctx.close();
