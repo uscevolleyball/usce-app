@@ -1,15 +1,42 @@
 // USCE Vereinsapp – Grundgerüst (Startseite + Installation)
 'use strict';
 
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 document.getElementById('version').textContent = APP_VERSION;
 
-// Service Worker registrieren (Offline-Fähigkeit, Installierbarkeit)
+// Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
+// (iPhone setzt Home-Bildschirm-Apps oft nur fort, ohne neu zu laden)
+const emblemBild = document.querySelector('.emblem');
+function emblemNeuLaden() {
+  emblemBild.src = 'emblem/aktuell.png?t=' + Date.now();
+}
+emblemNeuLaden();
+
+// Service Worker registrieren und regelmäßig nach Updates fragen
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((err) => {
-      console.warn('Service Worker nicht registriert:', err);
-    });
+  let registrierung = null;
+  const hatteController = !!navigator.serviceWorker.controller;
+
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then((r) => { registrierung = r; })
+    .catch((err) => console.warn('Service Worker nicht registriert:', err));
+
+  // Neue Version aktiv → Seite einmal neu laden, damit sie sofort sichtbar ist
+  let neuGeladen = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hatteController || neuGeladen) return;
+    neuGeladen = true;
+    window.location.reload();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    emblemNeuLaden();
+    if (registrierung) registrierung.update().catch(() => {});
+  });
+} else {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') emblemNeuLaden();
   });
 }
 
