@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Grundgerüst (Startseite + Installation)
 'use strict';
 
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
