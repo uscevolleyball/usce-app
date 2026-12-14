@@ -1,11 +1,41 @@
 :root {
   --schwarz: #000000;
+  --grund: #000000;          /* Seitenhintergrund */
+  --grund-2: #000000;        /* Felder in Karten */
   --flaeche: #141414;
   --rand: #2a2a2a;
   --gold: #d5ae49;
   --gold-hell: #e8c96f;
+  --auf-gold: #000000;       /* Text auf goldenen Flächen */
+  --gold-flaeche: #1f1a0c;
+  --gold-flaeche-2: #2a2208;
+  --hinweis-rand: #5c4a14;
+  --hinweis-grund: #1c170a;
+  --rot: var(--rot);
+  --gruen: var(--gruen);
   --text: #f2f2f2;
   --text-leise: #a8a8a8;
+  color-scheme: dark;
+}
+
+/* Hell-Modus: Kopfzeile bleibt dunkel (Widderbild), Rest hell */
+:root[data-thema="hell"] {
+  --grund: #f4f3ef;
+  --grund-2: #f4f3ef;
+  --flaeche: #ffffff;
+  --rand: #dedbd2;
+  --gold: #8a6a12;
+  --gold-hell: #6e540d;
+  --auf-gold: #ffffff;
+  --gold-flaeche: #f3ead2;
+  --gold-flaeche-2: #f3ead2;
+  --hinweis-rand: #d9c48a;
+  --hinweis-grund: #fbf6e8;
+  --rot: #c62828;
+  --gruen: #2e7d32;
+  --text: #1b1b1b;
+  --text-leise: #5e5e5e;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -13,7 +43,7 @@
 
 html, body {
   margin: 0;
-  background: var(--schwarz);
+  background: var(--grund);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.5;
@@ -24,22 +54,89 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .kopf {
+  /* fixierte Kopfzeile mit Widderaugen (wie Nachwuchs-Anmeldeformular) */
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 20px;
+  gap: 14px;
+  min-height: 92px;
+  padding: calc(env(safe-area-inset-top) + 12px) 18px 12px;
+  margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+  background-color: #000;
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,.3) 40%, rgba(0,0,0,0) 75%),
+    url("bilder/kopf-widder.jpg");
+  background-size: cover;
+  background-position: center, 15% 55%;
   border-bottom: 2px solid var(--gold);
+  box-shadow: 0 4px 14px rgba(0,0,0,.6);
 }
 
+.kopf h1, .kopf .untertitel { text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.9); }
+.kopf .untertitel { color: #e6e6e6; }
+.kopf h1 { color: #d5ae49; }
+.kopf > div { flex: 1; min-width: 0; }
+
+/* ── Menü in der Kopfzeile ── */
+.menue-knopf {
+  flex-shrink: 0;
+  width: 46px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(213,174,73,.6);
+  border-radius: 12px;
+  background: rgba(0,0,0,.55);
+  color: #d5ae49;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.menue-knopf:hover, .menue-knopf:focus-visible, .menue-knopf[aria-expanded="true"] { background: rgba(0,0,0,.8); border-color: #d5ae49; }
+.menue-hintergrund { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); }
+.menue {
+  position: fixed;
+  z-index: 50;
+  top: calc(env(safe-area-inset-top) + 82px);
+  right: calc(env(safe-area-inset-right) + 10px);
+  width: min(330px, calc(100vw - 20px));
+  max-height: calc(100vh - env(safe-area-inset-top) - 100px);
+  overflow-y: auto;
+  background: var(--flaeche);
+  color: var(--text);
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.5);
+  padding: 8px 0;
+}
+.menue-titel { margin: 6px 16px 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-leise); }
+.menue-gruppe { padding: 6px 16px 12px; border-bottom: 1px solid var(--rand); }
+.menue-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.menue-thema { display: flex; }
+.menue-thema button { flex: 1; min-height: 40px; font-size: .9rem; }
+.menue-eintrag { display: block; width: 100%; padding: 0 16px; border: 0; border-bottom: 1px solid var(--rand); background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; min-height: 52px; cursor: pointer; }
+details.menue-eintrag { padding-bottom: 4px; }
+details.menue-eintrag summary { min-height: 52px; }
+details.menue-eintrag[open] { font-weight: 400; }
+details.menue-eintrag[open] summary { font-weight: 600; }
+.menue-unter { margin: 8px 0 2px; font-weight: 600; color: var(--gold); }
+.menue-abmelden { color: var(--rot); border-bottom: 0; }
+@media (min-width: 700px) { .menue { top: calc(env(safe-area-inset-top) + 110px); } }
+
 .emblem {
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   flex-shrink: 0;
+  mix-blend-mode: lighten; /* schwarzer Bildhintergrund verschwindet über den Widderaugen */
+}
+
+@media (min-width: 700px) {
+  .kopf { min-height: 120px; padding-left: 28px; }
+  .emblem { width: 80px; height: 80px; }
 }
 
 h1 {
@@ -110,7 +207,7 @@ li { margin-bottom: 4px; }
   border: 0;
   border-radius: 10px;
   background: var(--gold);
-  color: var(--schwarz);
+  color: var(--auf-gold);
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
@@ -137,7 +234,7 @@ input[type="email"], input[type="text"] {
   margin-bottom: 12px;
   border: 1px solid var(--rand);
   border-radius: 10px;
-  background: var(--schwarz);
+  background: var(--grund-2);
   color: var(--text);
   font-size: 1.05rem; /* ≥16px: iPhone zoomt sonst beim Antippen */
 }
@@ -150,16 +247,16 @@ input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
   color: var(--gold);
   border: 1px solid var(--gold);
 }
-.knopf-leise:hover, .knopf-leise:focus-visible { background: #1f1a0c; }
+.knopf-leise:hover, .knopf-leise:focus-visible { background: var(--gold-flaeche); }
 
 .meldung { min-height: 1.5em; color: var(--text-leise); }
-.meldung.fehler { color: #ff8a80; }
+.meldung.fehler { color: var(--rot); }
 
 .leiste {
   margin: 0;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #2a2208;
+  background: var(--gold-flaeche-2);
   color: var(--gold-hell);
   font-size: 0.9rem;
   text-align: center;
@@ -202,7 +299,7 @@ body.mit-navi { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   font-weight: 600;
   font-size: 0.95rem;
 }
-.navi a.aktiv { color: var(--gold); background: #1f1a0c; }
+.navi a.aktiv { color: var(--gold); background: var(--gold-flaeche); }
 
 /* ── Phase B: Termine, PRAE, Obmann ── */
 h3.tag { margin: 14px 0 6px; font-size: 0.95rem; color: var(--gold-hell); }
@@ -217,7 +314,7 @@ h3.tag:first-of-type { margin-top: 4px; }
 .termin-zeit span { font-weight: 400; color: var(--text-leise); font-size: 0.85rem; }
 .termin-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .termin-text span { font-size: 0.9rem; color: var(--text-leise); }
-.termin-text .grund { color: #ff8a80; }
+.termin-text .grund { color: var(--rot); }
 .termin-text .hinweis-text { color: var(--gold-hell); }
 .termin-aus strong { text-decoration: line-through; color: var(--text-leise); }
 .termin-fremd { opacity: 0.75; }
@@ -228,13 +325,13 @@ h3.tag:first-of-type { margin-top: 4px; }
   padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
   border: 1px solid currentColor; white-space: nowrap;
 }
-.status-ok { color: #81c784; }
+.status-ok { color: var(--gruen); }
 .status-warn { color: var(--gold-hell); }
-.status-aus { color: #ff8a80; }
+.status-aus { color: var(--rot); }
 .status-offen { color: var(--text); }
 .status-leise { color: var(--text-leise); border-style: dashed; }
 
-.karte-hinweis { border-color: #5c4a14; background: #1c170a; }
+.karte-hinweis { border-color: var(--hinweis-rand); background: var(--hinweis-grund); }
 .stand { margin-top: 12px; font-size: 0.8rem; color: var(--text-leise); text-align: right; }
 
 .umschalter { display: flex; border: 1px solid var(--gold); border-radius: 10px; overflow: hidden; }
@@ -242,10 +339,10 @@ h3.tag:first-of-type { margin-top: 4px; }
   flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--gold);
   font-size: 0.95rem; font-weight: 600; cursor: pointer;
 }
-.umschalter button.aktiv { background: var(--gold); color: var(--schwarz); }
+.umschalter button.aktiv { background: var(--gold); color: var(--auf-gold); }
 
 .kennzahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 10px; }
-.kennzahlen div { background: var(--schwarz); border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; }
+.kennzahlen div { background: var(--grund-2); border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; }
 .kennzahlen span { display: block; font-size: 0.8rem; color: var(--text-leise); }
 .kennzahlen strong { font-size: 1.3rem; color: var(--gold); }
 
@@ -265,12 +362,12 @@ h3.tag:first-of-type { margin-top: 4px; }
 .tabelle thead th { color: var(--gold); font-weight: 600; }
 .tabelle tbody th { font-weight: 500; }
 .tabelle .summe th, .tabelle .summe td { font-weight: 700; border-top: 2px solid var(--gold); }
-.tabelle .minus { color: #ff8a80; }
+.tabelle .minus { color: var(--rot); }
 .matrix td { text-align: center; font-size: 0.78rem; cursor: pointer; }
 .matrix .zelle-leer { color: var(--text-leise); cursor: default; }
-.matrix .zelle-ok { color: #81c784; }
+.matrix .zelle-ok { color: var(--gruen); }
 .matrix .zelle-warn { color: var(--gold-hell); }
-.matrix .zelle-aus { color: #ff8a80; }
+.matrix .zelle-aus { color: var(--rot); }
 
 .liste-zahlen li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 6px 0; border-top: 1px solid var(--rand); font-size: 0.9rem; }
 .liste-zahlen li:first-child { border-top: 0; }
@@ -302,11 +399,10 @@ input[type="date"], input[type="time"], input[type="file"], select {
   margin-bottom: 12px;
   border: 1px solid var(--rand);
   border-radius: 10px;
-  background: var(--schwarz);
+  background: var(--grund-2);
   color: var(--text);
   font-size: 1.05rem;
   font-family: inherit;
-  color-scheme: dark;
 }
 input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .formular label { font-weight: 600; }
@@ -322,9 +418,9 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .knopf-mini { background: transparent; border: 1px solid var(--rand); color: var(--text-leise); border-radius: 8px; padding: 6px 10px; min-height: 36px; font-size: 0.85rem; cursor: pointer; }
 .termin { flex-wrap: wrap; }
 .termin .aktion, .termin .zuruecknehmen { flex-basis: 100%; margin: 4px 0 0 62px; border: 0; padding: 0; }
-.termin .aktion summary { min-height: 36px; font-size: 0.9rem; color: #ff8a80; font-weight: 600; }
+.termin .aktion summary { min-height: 36px; font-size: 0.9rem; color: var(--rot); font-weight: 600; }
 .termin .meldung:empty, .eintraege .meldung:empty { display: none; }
-.vorschau { margin: 6px 0; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 10px; background: var(--schwarz); }
+.vorschau { margin: 6px 0; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 10px; background: var(--grund-2); }
 .eintraege { list-style: none; margin: 0; padding: 0; }
 .eintraege li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--rand); font-size: 0.92rem; }
 .eintraege li:first-child { border-top: 0; }
