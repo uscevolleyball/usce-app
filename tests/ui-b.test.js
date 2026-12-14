@@ -13,10 +13,12 @@ const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer'], kader: [], hatTrainerdatei: true };
-const termin = (id, d, b, e, tr, ort, halle, st, grund, meins, hinweis) => ({ id, datum: iso(d), tag: '', beginn: b, ende: e, training: tr, kader: tr, ort, halle, haupt: 'Ibertsberger Sebastian', weitere: '', status: st, grund, hinweis: hinweis || '', meins });
+const termin = (id, d, b, e, tr, ort, halle, st, grund, meins, hinweis) => ({ id, datum: iso(d), tag: '', beginn: b, ende: e, training: tr, kader: tr, ort, halle, haupt: 'Ibertsberger Sebastian', status: st, grund, hinweis: hinweis || '', meins, grundAnzeige: meins ? (id === '3' ? 'kader' : 'haupt') : '',
+  trainer: [{ funktion: 'Haupttrainer:in', name: 'Ibertsberger Sebastian' }, { funktion: '2. Trainer:in', name: 'Zöschg Jakob' }] });
 const TERMINE = { ok: true, alle: false, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(10), bis: iso(24) }], sperren: [{ datum: iso(1), halle: 'MSE', von: '', bis: '', grund: 'Weihnachtsfeier <b>' }],
   termine: [termin('1', 0, '16:30', '18:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true), termin('2', 0, '18:00', '20:00', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'geplant', '', true, 'Turnier Sa'),
     termin('3', 1, '17:00', '19:00', 'U18', 'MS Eugendorf', 'MSE', 'entfällt', 'Sperre MSE: Weihnachtsfeier', true), termin('4', 3, '15:30', '17:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true)] };
+TERMINE.kaderListe = ['Kleinfeld', 'Minivolleys', 'U18']; TERMINE.auswahl = { kader: ['U18'], coTrainings: false };
 const ALLE = Object.assign({}, TERMINE, { alle: true, termine: TERMINE.termine.concat([termin('5', 2, '19:30', '21:30', 'Hobby Kraiwiesen', 'VS Kraiwiesen', 'VSK', 'geplant', '', false)]).sort((a, b) => (a.datum + a.beginn).localeCompare(b.datum + b.beginn)) });
 const namen = ['September', 'Oktober', 'November', 'Dezember', 'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August'];
 const PRAE = { ok: true, saison: '2026/27', stand: new Date().toISOString(), summe: { stunden: '318:30', lohn: '4.047,50 €' },
@@ -39,7 +41,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.route(API, r => {
       if (offline) return r.abort();
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
-      const antw = { ich: { ok: true, benutzer: B }, termine: a.alle ? ALLE : TERMINE, prae: PRAE, obmann: OBM, abmelden: { ok: true } }[a.aktion];
+      const antw = { ich: { ok: true, benutzer: B }, termine: a.alle ? ALLE : TERMINE, prae: PRAE, obmann: OBM, abmelden: { ok: true }, einstellungen: { ok: true, auswahl: { kader: a.kader, coTrainings: a.coTrainings } } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8766/');
@@ -56,14 +58,36 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok((await page.innerHTML('#termineInhalt')).includes('&lt;b&gt;'), name + ': Text wird maskiert (kein HTML aus dem Sheet)');
     ok((await page.$$('.termin-aus')).length === 1, name + ': entfallenes Training markiert');
     await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });
-    await page.click('.umschalter button[data-alle="1"]'); await page.waitForFunction(() => document.querySelectorAll('.termin').length === 5);
-    ok(aufrufe.some(a => a.aktion === 'termine' && a.alle === true), name + ': Umschalter "Alle Kader" fragt alle an');
+    ok(txt.includes('2. Trainer:in') && txt.includes('Zöschg Jakob'), name + ': Trainer:innen mit Funktion');
+    ok(txt.includes('gewählter Kader'), name + ': Termin aus gewähltem Kader markiert');
+    ok(aufrufe.every(a => a.aktion !== 'termine' || a.alle === false), name + ': Trainer-Ansicht fragt nur eigene an');
+    // Auswahl speichern
+    await page.click('#auswahlDetails summary');
+    ok(await page.isChecked('input[name=kader][value=U18]'), name + ': gespeicherte Kader angehakt');
+    await page.check('input[name=kader][value=Kleinfeld]'); await page.check('#auswahlCo');
+    await page.click('#auswahlSpeichern');
+    await page.waitForFunction(() => document.querySelector('#auswahlDetails summary') && !document.getElementById('auswahlSpeichern').disabled);
+    const e = aufrufe.filter(a => a.aktion === 'einstellungen').pop();
+    ok(e && e.coTrainings === true && e.kader.join() === 'Kleinfeld,U18', name + ': Auswahl gespeichert (Kader + Co-Trainings)');
+    await page.screenshot({ path: `${OUT}/${name}-b1b-auswahl.png`, fullPage: true });
+    // Ansicht wechseln
+    ok((await page.$$('#navi a')).length === 3 && !!(await page.$('#navi a[data-seite=prae]')), name + ': Trainer-Ansicht: Start, Termine, PRAE');
+    await page.click('#ansichtLeiste button[data-ansicht=obmann]');
+    await page.waitForSelector('#navi a[data-seite=obmann]');
+    ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
+    await page.click('#navi a[data-seite=termine]'); await page.waitForFunction(() => document.querySelectorAll('.termin').length === 5);
+    ok(aufrufe.some(a => a.aktion === 'termine' && a.alle === true), name + ': Obmann-Ansicht zeigt alle Kader');
+    ok(!(await page.$('#auswahlDetails')), name + ': Auswahl nur in der Trainer-Ansicht');
     ok((await page.$$('.termin-fremd')).length === 1, name + ': fremde Trainings abgesetzt');
+    await page.reload(); await page.waitForSelector('#navi a[data-seite=obmann]');
+    ok(true, name + ': Ansicht bleibt nach Neuladen');
+    await page.click('#ansichtLeiste button[data-ansicht=trainer]'); await page.waitForSelector('#navi a[data-seite=prae]');
     await page.click('#navi a[data-seite=prae]'); await page.waitForSelector('.monat');
     ok((await page.$$('.monat')).length === 12, name + ': 12 Monate');
     ok((await page.textContent('#praeInhalt')).includes('4.047,50 €'), name + ': Saisonsumme');
     await page.click('.monat details summary');
     await page.screenshot({ path: `${OUT}/${name}-b2-prae.png`, fullPage: true });
+    await page.click('#ansichtLeiste button[data-ansicht=obmann]'); await page.waitForSelector('#navi a[data-seite=obmann]');
     await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('.matrix');
     ok((await page.$$('.matrix tbody tr')).length === 3, name + ': Matrix mit 3 Trainer:innen');
     await page.click('.matrix td.zelle-aus');

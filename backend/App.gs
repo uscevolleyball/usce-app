@@ -16,7 +16,7 @@
  */
 
 var APP = {
-  VERSION: '0.3.0',
+  VERSION: '0.4.0',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -35,7 +35,7 @@ var APP = {
   FARBE: { schwarz: '#000000', gold: '#D5AE49', gruen: '#2E7D32' }
 };
 
-var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz'];
+var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings'];
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
 
 // ───────────────────────────── Einstieg ─────────────────────────────
@@ -69,6 +69,7 @@ function appVerarbeiten_(a) {
     case 'termine':       return appMitSitzung_(a.token, function (b) { return appTermine_(b, a); });
     case 'prae':          return appMitSitzung_(a.token, function (b) { return appPrae_(b); });
     case 'obmann':        return appMitSitzung_(a.token, function (b) { return appObmann_(b); });
+    case 'einstellungen': return appMitSitzung_(a.token, function (b) { return appEinstellungen_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -213,7 +214,9 @@ function appBenutzer_(email) {
       rollen: appListe_(z[i][3]).map(function (r) { return r.toLowerCase(); })
         .filter(function (r) { return r === 'obmann' || r === 'trainer'; }),
       trainerDatei: String(z[i][4]).trim(),
-      kader: appListe_(z[i][5])
+      kader: appListe_(z[i][5]),
+      coTrainings: z[i][7] === true,
+      zeile: APP.R0 + i
     };
   }
   return null;
@@ -221,7 +224,7 @@ function appBenutzer_(email) {
 
 /** Was die App über den Benutzer erfährt (keine Datei-IDs). */
 function appProfil_(b) {
-  return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, hatTrainerdatei: !!b.trainerDatei };
+  return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, hatTrainerdatei: !!b.trainerDatei };
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */
@@ -234,26 +237,42 @@ function appVorname_(name) {
 
 var APP_CACHE_SEK = 300;   // gelesene Daten 5 Minuten zwischenspeichern
 
-/** Termine ab heute (Standard 42 Tage). Obmann sieht alle, Trainer:in die eigenen (Name oder Kader). */
+/**
+ * Termine ab heute (Standard 42 Tage).
+ * Obmann-Ansicht (alle=true): alle Termine. Trainer-Ansicht: Termine, in denen ich Haupttrainer:in bin,
+ * plus Termine der Kader, die ich gewählt habe, plus (wenn eingeschaltet) Termine, in denen ich
+ * 2. Trainer:in, Ersatz oder Assistent:in bin. Jeder Termin bringt seine Trainer:innen mit Funktion mit.
+ */
 function appTermine_(b, a) {
   var tage = Math.min(Math.max(Number(a.tage) || 42, 1), 120);
   var alle = !!a.alle && appHatRolle_(b, 'obmann');
-  var key = 'tm:' + appHash_(b.email + '|' + tage + '|' + alle);
+  var key = 'tm:' + appHash_(b.email + '|' + tage + '|' + alle + '|' + b.kader.join(',') + '|' + b.coTrainings);
   var c = appCacheLesen_(key);
   if (c) return c;
 
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var heute = appHeute_(), bis = new Date(heute.getTime() + tage * 86400000);
   var name = appNorm_(b.name);
+  var funktionen = appTrainingsFunktionen_(o);
+  var kaderAlle = {};
   var termine = appZeilen_(o, 'Termine', 17).map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: z[3], ende: z[4], training: z[5], kader: z[6],
       ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13] };
   }).filter(function (t) {
     if (!t.datum) return false;
+    appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
     if (d < heute || d > bis) return false;
-    t.meins = appListe_(t.haupt + ',' + t.weitere).some(function (n) { return appNorm_(n) === name; })
-      || appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
+    t.trainer = funktionen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)] || appTrainerOhneFunktion_(t);
+    // Haupttrainer:in steht im Termin selbst (kann von Hand geändert sein) → immer daraus
+    t.trainer = [{ funktion: 'Haupttrainer:in', name: t.haupt }].concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
+      .filter(function (x) { return x.name; });
+    var ich = t.trainer.filter(function (x) { return appNorm_(x.name) === name; }).map(function (x) { return x.funktion; });
+    var kaderTreffer = appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
+    t.grundAnzeige = ich.indexOf('Haupttrainer:in') >= 0 ? 'haupt' : ich.length && b.coTrainings ? 'co' : kaderTreffer ? 'kader' : '';
+    t.meineFunktion = ich.join(', ');
+    t.meins = !!t.grundAnzeige;
+    delete t.weitere;
     return alle || t.meins;
   });
   termine.sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
@@ -266,10 +285,73 @@ function appTermine_(b, a) {
     return { name: z[0], von: appIsoAusDe_(z[1]), bis: appIsoAusDe_(z[2]) };
   }).filter(function (f) { return f.von && f.bis && appDatum_(f.bis) >= heute && appDatum_(f.von) <= bis; });
 
-  var r = { ok: true, alle: alle, von: appIso_(heute), bis: appIso_(bis), termine: termine, sperren: sperren, ferien: ferien, stand: new Date().toISOString() };
+  var r = { ok: true, alle: alle, von: appIso_(heute), bis: appIso_(bis), termine: termine, sperren: sperren, ferien: ferien,
+    kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
+    auswahl: { kader: b.kader, coTrainings: b.coTrainings }, stand: new Date().toISOString() };
   appCacheSchreiben_(key, r);
   return r;
 }
+
+var APP_FUNKTIONEN = [
+  ['Haupttrainer:in', 'Haupttrainer:in'], ['2.Trainer:in', '2. Trainer:in'], ['1.Ersatztrainer', 'Ersatztrainer:in'],
+  ['Assistent 1', 'Assistent:in'], ['Assistent 2', 'Assistent:in']
+];
+
+/** Tab "Trainings" der Obmann-Datei: je Training/Tag/Beginn die Trainer:innen mit Funktion. */
+function appTrainingsFunktionen_(o) {
+  var s = o.getSheetByName('Trainings'), map = {};
+  if (!s) return map;
+  var v = s.getDataRange().getDisplayValues(), kz = -1;
+  for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
+  if (kz < 0) return map;
+  var h = v[kz].map(function (x) { return String(x).trim(); }), c = function (n) { return h.indexOf(n); };
+  v.slice(kz + 1).forEach(function (z) {
+    if (c('Training') < 0 || !String(z[c('Training')]).trim()) return;
+    var liste = [];
+    APP_FUNKTIONEN.forEach(function (f) {
+      var n = c(f[0]) >= 0 ? String(z[c(f[0])]).trim() : '';
+      if (n) liste.push({ funktion: f[1], name: n });
+    });
+    map[appTrainingsSchluessel_(z[c('Training')], z[c('Tag')], z[c('Beginn')])] = liste;
+  });
+  return map;
+}
+
+function appTrainingsSchluessel_(training, tag, beginn) {
+  var m = String(beginn || '').match(/(\d{1,2})[:.](\d{2})/);
+  return appNorm_(training) + '|' + String(tag || '').trim().slice(0, 2).toLowerCase() + '|' + (m ? ('0' + m[1]).slice(-2) + m[2] : '');
+}
+
+/** Ersatz, falls das Training im Tab "Trainings" nicht (mehr) gefunden wird: Weitere ohne genaue Funktion. */
+function appTrainerOhneFunktion_(t) {
+  return appListe_(t.weitere).map(function (n) { return { funktion: 'Co-Trainer:in', name: n }; });
+}
+
+/** Eigene Auswahl speichern: Kader (Spalte F) und Co-Trainings (Spalte H) in der eigenen Zeile von "App-Benutzer". */
+function appEinstellungen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var bekannt = {};
+  appZeilen_(o, 'Termine', 7).forEach(function (z) { appListe_(z[6]).forEach(function (k) { bekannt[k] = true; }); });
+  var kader = (Array.isArray(a.kader) ? a.kader : []).map(String).filter(function (k) { return bekannt[k]; });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER);
+    if (String(s.getRange(2, 8).getValue()).trim() !== 'Co-Trainings') {
+      s.getRange(2, 8).setValue('Co-Trainings').setBackground(APP.FARBE.gruen).setFontColor('#FFFFFF').setFontWeight('bold')
+        .setFontFamily('Calibri').setFontSize(10).setHorizontalAlignment('center');
+      s.getRange(1, 8).setBackground(APP.FARBE.schwarz);
+    }
+    // Zeile erneut prüfen (könnte sich seit dem Lesen verschoben haben)
+    if (appEmail_(s.getRange(b.zeile, 3).getValue()) !== b.email) return appFehler_('SERVER', 'Bitte nochmals versuchen.');
+    s.getRange(b.zeile, 6).setValue(kader.join(', '));
+    s.getRange(b.zeile, 8).insertCheckboxes().setValue(!!a.coTrainings);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, auswahl: { kader: kader, coTrainings: !!a.coTrainings } };
+}
+
 
 /** Stunden, Lohn und PRAE-Status je Monat aus der eigenen Trainerdatei (Tab Gesamtübersicht, Zeilen 3–14). */
 function appPrae_(b) {
@@ -447,7 +529,7 @@ function AppCacheLeeren() {
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer',
-    APP_KOPF_BENUTZER, [60, 200, 240, 140, 200, 200, 240]);
+    APP_KOPF_BENUTZER, [60, 200, 240, 140, 200, 200, 240, 100]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
   s.getRange(APP.R0, 3, s.getMaxRows() - 2, 3).setNumberFormat('dd.mm.yyyy hh:mm');

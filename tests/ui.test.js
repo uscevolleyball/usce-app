@@ -51,9 +51,9 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.click('#formCode button[type=submit]');
     await page.waitForSelector('#navi:not([hidden])');
     ok((await page.textContent('#seite')).includes('Hallo Sebastian'), name + ': Startseite mit Name');
-    ok((await page.$$('#navi a')).length === 4, name + ': 4 Reiter für Obmann+Trainer');
+    ok((await page.$$('#navi a')).length === 3 && await page.isVisible('#ansichtLeiste'), name + ': 3 Reiter und Ansicht-Umschalter für Obmann+Trainer');
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
-    await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
+    await page.click('#ansichtLeiste button[data-ansicht=obmann]'); await page.waitForSelector('#navi a[data-seite=obmann]'); await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
     ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
     ok(!(await page.isVisible('#installieren')), name + ': Installationskarte nur auf Start');
     await page.screenshot({ path: `${OUT}/${name}-3-obmann.png` });

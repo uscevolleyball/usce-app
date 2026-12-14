@@ -280,3 +280,16 @@ h3.tag:first-of-type { margin-top: 4px; }
 main, #ansichtApp, #seite { grid-template-columns: minmax(0, 1fr); }
 .tabelle th:first-child, .tabelle tbody th { z-index: 1; }
 .navi { z-index: 20; }
+
+/* Ansicht Trainer/Obmann, Funktionen, Auswahl */
+.ansicht-leiste { display: flex; align-items: center; gap: 12px; }
+.ansicht-leiste > span { color: var(--text-leise); font-size: 0.9rem; }
+.ansicht-leiste .umschalter { flex: 1; }
+.trainer-zeile em { font-style: normal; color: var(--gold); opacity: 0.85; margin-right: 4px; }
+.marke-klein { font-size: 0.72rem; padding: 0 8px; margin: 2px 0; align-self: flex-start; }
+.auswahl { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 400; margin: 0; }
+.auswahl input { width: 22px; height: 22px; accent-color: var(--gold); flex-shrink: 0; }
+.auswahl-gross { margin-bottom: 8px; }
+.auswahl-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; margin-bottom: 12px; }
+#auswahlDetails { border: 0; padding: 0; }
+#auswahlDetails summary { color: var(--gold); }

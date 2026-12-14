@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -183,9 +183,32 @@ let benutzer = null;
 const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
   termine: { titel: 'Termine', sichtbar: (b) => hatRolle(b, 'trainer') || hatRolle(b, 'obmann'), zeichnen: seiteTermine },
-  prae: { titel: 'PRAE', sichtbar: (b) => hatRolle(b, 'trainer'), zeichnen: seitePrae },
-  obmann: { titel: 'Obmann', sichtbar: (b) => hatRolle(b, 'obmann'), zeichnen: seiteObmann }
+  prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
+  obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann }
 };
+
+/** Aktuelle Ansicht: wer beide Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
+function ansicht(b) {
+  const hatT = hatRolle(b, 'trainer'), hatO = hatRolle(b, 'obmann');
+  if (hatT && hatO) return lesen('usce.ansicht') === 'obmann' ? 'obmann' : 'trainer';
+  return hatO ? 'obmann' : 'trainer';
+}
+
+function ansichtLeiste(b) {
+  const bar = $('ansichtLeiste');
+  if (!(hatRolle(b, 'trainer') && hatRolle(b, 'obmann'))) { bar.hidden = true; return; }
+  const a = ansicht(b);
+  bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
+      <button type="button" data-ansicht="trainer" class="${a === 'trainer' ? 'aktiv' : ''}" aria-pressed="${a === 'trainer'}">Trainer:in</button>
+      <button type="button" data-ansicht="obmann" class="${a === 'obmann' ? 'aktiv' : ''}" aria-pressed="${a === 'obmann'}">Obmann</button>
+    </div>`;
+  bar.hidden = false;
+  bar.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => {
+    if (k.dataset.ansicht === ansicht(benutzer)) return;
+    schreiben('usce.ansicht', k.dataset.ansicht);
+    appZeigen(benutzer);
+  }));
+}
 
 function hatRolle(b, r) { return !!b && (b.rollen || []).indexOf(r) >= 0; }
 
@@ -198,6 +221,7 @@ function appZeigen(b) {
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
   document.body.classList.add('mit-navi');
+  ansichtLeiste(b);
   seiteZeichnen();
 }
 
@@ -291,13 +315,16 @@ const STATUS_KLASSE = { geplant: 'ok', entfällt: 'aus', abgesagt: 'aus', versch
 
 function terminZeile(t) {
   const aus = t.status === 'entfällt' || t.status === 'abgesagt';
-  const trainer = [t.haupt, t.weitere].filter(Boolean).join(', ');
+  const trainer = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name)
+    .map((x) => `<span class="leise trainer-zeile"><em>${esc(x.funktion)}</em> ${esc(x.name)}</span>`).join('');
+  const marke = t.grundAnzeige === 'kader' ? '<span class="marke marke-klein">gewählter Kader</span>'
+    : t.grundAnzeige === 'co' ? `<span class="marke marke-klein">${esc(t.meineFunktion)}</span>` : '';
   return `<li class="termin${aus ? ' termin-aus' : ''}${t.meins === false ? ' termin-fremd' : ''}">
       <div class="termin-zeit">${esc(t.beginn)}<span>${esc(t.ende)}</span></div>
       <div class="termin-text">
-        <strong>${esc(t.training)}</strong>
-        <span>${esc(t.ort)}${t.halle ? ' · ' + esc(t.halle) : ''}</span>
-        ${trainer ? `<span class="leise">${esc(trainer)}</span>` : ''}
+        <strong>${esc(t.training)}</strong>${marke}
+        <span>${esc(t.ort)}${t.halle ? ' · ' + esc(t.halle) : ''}${t.kader && t.kader !== t.training ? ' · ' + esc(t.kader) : ''}</span>
+        ${trainer}
         ${t.grund ? `<span class="grund">${esc(t.grund)}</span>` : ''}
         ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
       </div>
@@ -322,39 +349,66 @@ function hinweiseSperrenFerien(r) {
 
 // ── Termine ──
 
-let termineAlle = false;
+function seiteTermine() {
+  return '<div id="termineInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
 
-function seiteTermine(b) {
-  const umschalter = hatRolle(b, 'obmann') && hatRolle(b, 'trainer')
-    ? `<div class="umschalter" role="group" aria-label="Auswahl">
-        <button type="button" data-alle="0" class="${termineAlle ? '' : 'aktiv'}">Meine</button>
-        <button type="button" data-alle="1" class="${termineAlle ? 'aktiv' : ''}">Alle Kader</button>
-      </div>` : '';
-  return `${umschalter}<div id="termineInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
+/** Auswahl für die Trainer-Ansicht: Kader (Checkboxen) und Co-Trainings. Gespeichert im Tab App-Benutzer. */
+function auswahlKarte(r) {
+  const gewaehlt = (r.auswahl && r.auswahl.kader) || [];
+  const boxen = (r.kaderListe || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${gewaehlt.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('');
+  const anzahl = gewaehlt.length + (r.auswahl && r.auswahl.coTrainings ? 1 : 0);
+  return `<section class="karte"><details id="auswahlDetails">
+      <summary>Was ich sehe${anzahl ? ` · ${gewaehlt.length} Kader${r.auswahl.coTrainings ? ' + Co-Trainings' : ''}` : ''}</summary>
+      <p class="hinweis">Immer: Trainings, in denen du Haupttrainer:in bist. Zusätzlich:</p>
+      <label class="auswahl auswahl-gross"><input type="checkbox" id="auswahlCo"${r.auswahl && r.auswahl.coTrainings ? ' checked' : ''}> Trainings, in denen ich 2. Trainer:in, Ersatz oder Assistent:in bin</label>
+      <p class="hinweis">Trainings dieser Kader:</p>
+      <div class="auswahl-gitter">${boxen || '<span class="hinweis">Keine Kader gefunden.</span>'}</div>
+      <button type="button" class="knopf" id="auswahlSpeichern">Speichern</button>
+      <p class="meldung" id="auswahlMeldung" role="status" aria-live="polite"></p>
+    </details></section>`;
 }
 
 function termineLaden(b) {
-  const alle = termineAlle || !hatRolle(b, 'trainer');
-  document.querySelectorAll('.umschalter button').forEach((k) => k.addEventListener('click', () => {
-    termineAlle = k.dataset.alle === '1';
-    seiteZeichnen();
-  }));
-  datenLaden('termine' + (alle ? '-alle' : ''), 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
+  const alle = ansicht(b) === 'obmann';
+  const schluessel = 'termine' + (alle ? '-alle' : '');
+  datenLaden(schluessel, 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
     const ziel = $('termineInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    ziel.innerHTML = `${hinweiseSperrenFerien(r)}
+    const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
+    ziel.innerHTML = `${alle ? '' : auswahlKarte(r)}${hinweiseSperrenFerien(r)}
       <section class="karte">
         <h2>${r.alle ? 'Alle Trainings' : 'Meine Trainings'} · 6 Wochen</h2>
         ${termineListe(r)}
         ${standZeile(r, ausGeraet)}
       </section>`;
+    if (alle) return;
+    if (offen) $('auswahlDetails').open = true;
+    $('auswahlSpeichern').addEventListener('click', async () => {
+      const kader = Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
+      const coTrainings = $('auswahlCo').checked;
+      const knopf = $('auswahlSpeichern');
+      knopf.disabled = true;
+      $('auswahlMeldung').textContent = 'Wird gespeichert …';
+      const antwort = await api('einstellungen', { token: lesen(SPEICHER.token), kader, coTrainings });
+      knopf.disabled = false;
+      if (!antwort.ok) {
+        $('auswahlMeldung').textContent = antwort.text || 'Speichern hat nicht geklappt.';
+        $('auswahlMeldung').classList.add('fehler');
+        return;
+      }
+      schreiben(DATEN_PREFIX + schluessel, null);
+      benutzer = Object.assign({}, benutzer, { kader: antwort.auswahl.kader, coTrainings: antwort.auswahl.coTrainings });
+      schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
+      seiteZeichnen();
+    });
   });
 }
 
 function startLaden(b) {
   if (!hatRolle(b, 'trainer') && !hatRolle(b, 'obmann')) return;
-  const alle = !hatRolle(b, 'trainer');
+  const alle = ansicht(b) === 'obmann';
   datenLaden('termine' + (alle ? '-alle' : ''), 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
     const ziel = $('startNaechste');
     if (!ziel) return;
