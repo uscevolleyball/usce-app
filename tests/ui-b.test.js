@@ -60,7 +60,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });
     ok(txt.includes('2. Trainer:in') && txt.includes('Zöschg Jakob'), name + ': Trainer:innen mit Funktion');
     ok(txt.includes('gewählter Kader'), name + ': Termin aus gewähltem Kader markiert');
-    ok(aufrufe.every(a => a.aktion !== 'termine' || a.alle === false), name + ': Trainer-Ansicht fragt nur eigene an');
+    ok(aufrufe.every(a => a.aktion !== 'termine' || !a.alle), name + ': Trainer-Ansicht fragt nur eigene an');
     // Auswahl speichern
     await page.click('#auswahlDetails summary');
     ok(await page.isChecked('input[name=kader][value=U18]'), name + ': gespeicherte Kader angehakt');
@@ -71,7 +71,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok(e && e.coTrainings === true && e.kader.join() === 'Kleinfeld,U18', name + ': Auswahl gespeichert (Kader + Co-Trainings)');
     await page.screenshot({ path: `${OUT}/${name}-b1b-auswahl.png`, fullPage: true });
     // Ansicht wechseln
-    ok((await page.$$('#navi a')).length === 4 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Eingaben');
+    ok((await page.$$('#navi a')).length === 5 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Eingaben, Kader');
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     await page.waitForSelector('#navi a[data-seite=obmann]');
     ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');

@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v10';
+const CACHE_NAME = 'usce-app-v14';
 const APP_DATEIEN = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const APP_DATEIEN = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
-  './bilder/kopf-widder.jpg'
+  './bilder/kopf-widder.jpg',
+  './vendor/qrcode/qrcode.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -75,4 +76,33 @@ self.addEventListener('fetch', (event) => {
 
   // Übrige App-Dateien: zuerst Cache (neue Versionen kommen über CACHE_NAME)
   event.respondWith(caches.match(req).then((r) => r || fetch(req)));
+});
+
+// ── Push-Nachrichten (Firebase Cloud Messaging, nur Datennachrichten) ──
+// Jede Push-Nachricht muss sichtbar angezeigt werden (iOS entzieht sonst die Erlaubnis).
+self.addEventListener('push', (event) => {
+  let p = {};
+  try { p = event.data ? event.data.json() : {}; } catch (e) { p = { data: { text: event.data && event.data.text() } }; }
+  const d = p.data || p.notification || {};
+  const titel = d.titel || d.title || 'USC Eugendorf Volleyball';
+  event.waitUntil(self.registration.showNotification(titel, {
+    body: d.text || d.body || '',
+    icon: './icons/icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || './' }
+  }));
+});
+
+// Tipp auf die Nachricht: offene App nach vorne holen und Seite wechseln, sonst App öffnen
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const ziel = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fenster) => {
+      const offen = fenster.find((f) => f.url.startsWith(self.registration.scope));
+      if (offen) return offen.focus().then((f) => (f && f.navigate ? f.navigate(ziel) : f));
+      return self.clients.openWindow(ziel);
+    })
+  );
 });

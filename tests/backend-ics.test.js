@@ -6,7 +6,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 function blatt(zeilen) {
   return { z: zeilen,
     getLastRow() { let n = this.z.length; while (n > 0 && this.z[n-1].every(v => v === '' || v == null)) n--; return n; },
-    getLastColumn() { return Math.max(...this.z.map(r => r.length)); },
+    getLastColumn() { return Math.max(...this.z.map(r => r.length)); }, getMaxColumns() { return 26; },
     getMaxRows() { return 1000; },
     getDataRange() { return this.getRange(1, 1, this.getLastRow(), this.getLastColumn()); },
     getRange(r, c, nr = 1, nc = 1) { const self = this; return {

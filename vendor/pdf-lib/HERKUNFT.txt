@@ -1,0 +1,2 @@
+pdf-lib 1.17.1 (npm, dist/pdf-lib.min.js), MIT License (LICENSE.md), © Andrew Dillon. Unverändert.
+Wird nur geladen, wenn ein Anmeldeformular ausgefüllt oder eine Anmelde-PDF übernommen wird.

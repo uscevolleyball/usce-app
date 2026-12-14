@@ -61,6 +61,10 @@
       <summary>Kalender-Abo</summary>
       <div id="kalenderInhalt"><p class="hinweis">Wird geladen …</p></div>
     </details>
+    <details class="menue-eintrag" id="menuePush" hidden>
+      <summary>Benachrichtigungen</summary>
+      <div id="pushInhalt"></div>
+    </details>
     <button type="button" class="menue-eintrag" id="knopfNeuLaden" hidden>Daten neu laden</button>
 
     <details class="menue-eintrag" id="installieren">
@@ -94,6 +98,9 @@
 
   <main>
     <p id="offlineHinweis" class="leiste" hidden>Offline · zeige zuletzt geladene Daten</p>
+
+    <!-- Einladung per QR-Code (neue Spieler:in) -->
+    <section class="karte" id="ansichtEinladung" hidden></section>
 
     <!-- Anmeldung -->
     <section class="karte" id="ansichtLogin" hidden>

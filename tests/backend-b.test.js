@@ -6,7 +6,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 function blatt(zeilen) {
   return { z: zeilen,
     getLastRow() { let n = this.z.length; while (n > 0 && this.z[n-1].every(v => v === '' || v == null)) n--; return n; },
-    getLastColumn() { return Math.max(...this.z.map(r => r.length)); },
+    getLastColumn() { return Math.max(...this.z.map(r => r.length)); }, getMaxColumns() { return 26; },
     getMaxRows() { return 1000; },
     getDataRange() { return this.getRange(1, 1, this.getLastRow(), this.getLastColumn()); },
     getRange(r, c, nr = 1, nc = 1) { const self = this; return {
@@ -102,7 +102,7 @@ assert.deepStrictEqual(r.termine.map(t => t.id), ['t1', 't2']);
 assert.strictEqual(r.termine[1].status, 'entfällt'); assert.strictEqual(r.termine[1].meineFunktion, '2. Trainer:in');
 assert.strictEqual(r.termine[1].trainer[2].funktion, 'Ersatztrainer:in');
 // Kader wählen (unbekannte Kader werden verworfen)
-assert.deepStrictEqual(call({ aktion: 'einstellungen', token: basti, kader: ['Hobby Mixed', 'Erfunden'], coTrainings: false }).auswahl, { kader: ['Hobby Mixed'], coTrainings: false });
+assert.deepStrictEqual(call({ aktion: 'einstellungen', token: basti, kader: ['Hobby Mixed', 'Erfunden'], coTrainings: false }).auswahl, { kader: ['Hobby Mixed'], coTrainings: false, spielt: [] });
 r = call({ aktion: 'termine', token: basti });
 assert.deepStrictEqual(r.termine.map(t => t.id + ':' + t.grundAnzeige), ['t1:haupt', 't3:kader']);
 assert.strictEqual(r.termine[1].trainer[0].name, 'Schmied Walter', 'Fallback ohne Eintrag in Trainings');
