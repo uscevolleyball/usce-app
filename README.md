@@ -2,7 +2,7 @@
 
 Eigene, kostenlose Vereinsapp des USC Eugendorf Volleyball als Progressive Web App (PWA).
 Die Oberfläche liegt hier und wird über GitHub Pages ausgeliefert; Daten und Login kommen
-später über eine Apps-Script-Web-App im Vereinskonto aus Google Sheets.
+über eine Apps-Script-Web-App im Vereinskonto aus Google Sheets (Quelltext in `backend/`).
 
 **Adresse (nach Aktivierung von Pages):** https://uscevolleyball.github.io/usce-app/
 
@@ -10,7 +10,9 @@ später über eine Apps-Script-Web-App im Vereinskonto aus Google Sheets.
 
 | Datei | Zweck |
 |---|---|
-| `index.html`, `style.css`, `app.js` | Startseite im Vereinsdesign (schwarz/gold) |
+| `index.html`, `style.css`, `app.js` | Oberfläche im Vereinsdesign: Anmeldung per Einmalcode, Navigation je Rolle |
+| `config.js` | Adresse der Schnittstelle (`apiUrl`) |
+| `backend/App.gs` | Apps-Script-Schnittstelle, Einrichtung siehe `backend/EINRICHTUNG.md` |
 | `manifest.webmanifest` | macht die Seite am Handy installierbar |
 | `sw.js` | Service Worker: Offline-Start, Cache |
 | `icons/` | App-Symbole aus dem Standard-Emblem (Vorlage `quelle-standard.png`, kommt per `EmblemIconQuelleHochladen` aus dem Obmann-Skript) |
