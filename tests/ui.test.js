@@ -82,6 +82,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await ctx.close();
   }
   const ctx = await browser.newContext(); const p = await ctx.newPage();
+  await p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.USCE_CONFIG={apiUrl:''};" }));
   await p.goto('http://localhost:8765/');
   ok(await p.isVisible('#loginNichtBereit') && !(await p.isVisible('#formEmail')), 'ohne Konfiguration: Hinweis "wird eingerichtet"');
   await browser.close(); srv.close();
