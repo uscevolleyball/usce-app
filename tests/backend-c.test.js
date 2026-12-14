@@ -123,20 +123,20 @@ r = call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(d1), gru
 assert.strictEqual(r.fehler, 'BELEGT', 'vorhandene Zeiten nicht überschreiben');
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(d1), gruppe: 'Erfunden', beginn: '17:00', ende: '18:00' }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(plus(4)), gruppe: 'U18', beginn: '19:00', ende: '18:00' }).fehler, 'EINGABE');
-assert.ok(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(d1), text: 'Turnier Salzburg' }).ok);
-assert.ok(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(d1), text: 'Finale' }).ok);
-assert.strictEqual(pc.zelle(pcZeile(d1), 3), 'Turnier Salzburg · Finale', 'anhängen statt überschreiben');
+assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(d1), text: 'Turnier Salzburg' }).fehler, 'ROLLE', 'Turniertage nur Obmann (Jahreskalender)');
+assert.ok(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(d1), text: 'Urlaub' }).ok); assert.ok(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(d1), text: 'Arzt' }).ok);
+assert.strictEqual(pc.zelle(pcZeile(d1), 4), 'Urlaub · Arzt', 'anhängen statt überschreiben');
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(d1), text: '' }).fehler, 'EINGABE');
-assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(tag(sj, 9, 20)), text: 'x' }).fehler, 'GESPERRT', 'freigegebener Monat gesperrt');
-assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(tag(sj + 2, 1, 1)), text: 'x' }).fehler, 'EINGABE', 'außerhalb der Saison');
-assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: '2026-02-30', text: 'x' }).fehler, 'EINGABE');
+assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(tag(sj, 9, 20)), text: 'x' }).fehler, 'GESPERRT', 'freigegebener Monat gesperrt');
+assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(tag(sj + 2, 1, 1)), text: 'x' }).fehler, 'EINGABE', 'außerhalb der Saison');
+assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: '2026-02-30', text: 'x' }).fehler, 'EINGABE');
 r = call({ aktion: 'eingaben', token: basti });
-assert.deepStrictEqual(r.sondertage.map(s => s.art), ['zusatz', 'turnier']);
+assert.deepStrictEqual(r.sondertage.map(s => s.art), ['zusatz', 'ausfall']);
 // Entfernen: Zusatztraining nimmt die eigenen Zeiten im Gruppenblatt mit
 assert.ok(call({ aktion: 'sondertagEntfernen', token: basti, art: 'zusatz', datum: iso(d1) }).ok);
 assert.strictEqual(pc.zelle(pcZeile(d1), 2), ''); assert.strictEqual(kleinfeld.zelle(grZeile(d1), 2), '');
-assert.ok(call({ aktion: 'sondertagEntfernen', token: basti, art: 'turnier', datum: iso(d1) }).ok);
-assert.strictEqual(pc.zelle(pcZeile(d1), 3), '');
+assert.strictEqual(call({ aktion: 'sondertagEntfernen', token: basti, art: 'turnier', datum: iso(d1) }).fehler, 'ROLLE'); assert.ok(call({ aktion: 'sondertagEntfernen', token: basti, art: 'ausfall', datum: iso(d1) }).ok);
+assert.strictEqual(pc.zelle(pcZeile(d1), 4), '');
 
 // ── Training absagen ──
 const tm = obmann['Termine'];
@@ -226,7 +226,7 @@ assert.strictEqual(mails.length, 1); assert.strictEqual(mails[0].to, 'obmann@exa
 assert.ok(mails[0].subject.includes('November'));
 assert.deepStrictEqual(viewer, ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAA:obmann@example.org', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAA:vize@example.org']);
 assert.strictEqual(call({ aktion: 'praeUebermitteln', token: basti, jahr: sj, monat: vm1 }).fehler, 'STATUS', 'nicht doppelt');
-assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(tag(sj, vm1, 15)), text: 'x' }).fehler, 'GESPERRT', 'übermittelter Monat gesperrt');
+assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'ausfall', datum: iso(tag(sj, vm1, 15)), text: 'x' }).fehler, 'GESPERRT', 'übermittelter Monat gesperrt');
 // 0 € → sofort erledigt
 gue.z[23] = []; gue.z[24] = []; gue.z[25] = [];
 r = call({ aktion: 'praeUebermitteln', token: basti, jahr: sj, monat: 10 });

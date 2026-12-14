@@ -1,0 +1,132 @@
+// Aufruf: node tests/ui-d.test.js . /tmp/shots  (0.6.0: Vertretung, Assistenz, Spieler-Ansicht, Obmann-Rückblick)
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
+const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+}).listen(8768);
+const API = 'https://script.google.com/macros/s/TEST/exec';
+const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
+const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesn'], hatTrainerdatei: true };
+const HT = (n) => [{ funktion: 'Haupttrainer:in', name: n }, { funktion: '2. Trainer:in', name: 'Bammer Philipp' }];
+const LISTE = ['Bammer Philipp', 'Ibertsberger Sebastian', 'Huber Sepp', 'Zöschg Jakob'];
+let ersatz = '', antwort = '';
+const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['Hobby Kraiwiesn', 'Kleinfeld', 'U18'] };
+const e1 = () => ({ id: 'e1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'Kleinfeld', ort: 'VS Eugendorf', halle: 'VSE', haupt: B.name,
+  status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', trainer: HT(B.name), gefuehrtVon: ersatz, assistenz: [],
+  kannAbsagen: !ersatz, kannErsatz: true, kannErsatzEntfernen: !!ersatz });
+const e2 = (obm) => ({ id: 'e2', datum: iso(-1), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'Kleinfeld', ort: 'VS Eugendorf', halle: 'VSE', haupt: B.name,
+  status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', trainer: HT(B.name), gefuehrtVon: '', assistenz: ['Zöschg Jakob'], vergangen: true, kannAssistenz: !obm });
+const termine = (a) => {
+  if (a.spieler) return Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['Hobby Kraiwiesn'] }, rueckblick: [], termine: [
+    { id: 'k1', datum: iso(2), beginn: '19:00', ende: '21:00', training: 'Hobby Kraiwiesn', kader: 'Hobby Kraiwiesn', ort: 'VS Kraiwiesen', halle: 'VSK', haupt: 'Huber Sepp',
+      status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich (Schlüssel)', name: 'Huber Sepp' }], spielerTraining: true,
+      meineAntwort: antwort, kannZusagen: true, zusagen: { zu: antwort === 'zu' ? ['Ibertsberger Sebastian', 'Huber Sepp'] : ['Huber Sepp'], ab: antwort === 'ab' ? ['Ibertsberger Sebastian'] : [] } }] });
+  if (a.alle) return Object.assign({}, basis, { alle: true, rueckblick: [e2(true)], termine: [e1()] });
+  return Object.assign({}, basis, { auswahl: { kader: [], coTrainings: false }, trainerListe: LISTE, rueckblick: [e2(false)], termine: [e1()] });
+};
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
+    const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    const aufrufe = [];
+    ersatz = ''; antwort = '';
+    await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+    await page.route(API, r => {
+      const a = JSON.parse(r.request().postData()); aufrufe.push(a);
+      if (a.aktion === 'terminErsatz') ersatz = a.ersatz;
+      if (a.aktion === 'ersatzEntfernen') ersatz = '';
+      if (a.aktion === 'zusage') antwort = a.antwort;
+      const antw = { ich: { ok: true, benutzer: B }, termine: termine(a),
+        terminErsatz: { ok: true, text: 'Vertretung durch ' + a.ersatz + ' eingetragen.' }, ersatzEntfernen: { ok: true, text: 'Vertretung entfernt.' },
+        assistenz: { ok: true, text: 'Assistenz: ' + (a.namen || []).join(', ') + '.' }, zusage: { ok: true, text: 'Gespeichert.' },
+        einstellungen: { ok: true, auswahl: { kader: [], coTrainings: false, spielt: a.spielt || [] } } }[a.aktion];
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
+    });
+    await page.goto('http://localhost:8768/');
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
+    await page.goto('http://localhost:8768/#termine'); await page.reload();
+    await page.waitForSelector('form.ersatz', { state: 'attached' });
+
+    // Umschalter mit drei Ansichten
+    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Trainer:in|Obmann|Spieler:in', name + ': Umschalter mit drei Ansichten');
+
+    // Vertretung
+    const opts = await page.$$eval('form.ersatz option', os => os.map(o => o.textContent));
+    ok(opts.indexOf('Ibertsberger Sebastian') < 0 && opts.indexOf('Bammer Philipp') >= 0, name + ': Auswahl ohne mich selbst');
+    await page.click('details.aktion-neutral >> summary >> text=Vertretung');
+    await page.selectOption('form.ersatz select', 'Bammer Philipp');
+    await page.click('form.ersatz button[type=submit]');
+    await page.waitForFunction(() => document.querySelector('.trainer-vertreten s'), null, { timeout: 5000 });
+    ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'e1' && a.ersatz === 'Bammer Philipp'), name + ': Vertretung gesendet');
+    ok(await page.$eval('#termineInhalt .termin', li => li.querySelector('.trainer-ist').textContent.includes('Vertretung') && li.querySelector('.trainer-vertreten s').textContent === 'Ibertsberger Sebastian'),
+      name + ': Vertretung hervorgehoben, Haupttrainer durchgestrichen');
+    ok(!(await page.$('#termineInhalt section:nth-of-type(2) form.absage')) && !!(await page.$('form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
+
+    // Rückblick + Assistenz (max. 2)
+    ok(await page.isVisible('text=Zuletzt geleitet'), name + ': Rückblick-Karte');
+    const boxen = await page.$$('form.assistenz input[name=assistenz]');
+    ok(boxen.length === 3, name + ': Assistenz-Auswahl ohne Leitung (' + boxen.length + ')');
+    ok(await page.$eval('form.assistenz input[value="Zöschg Jakob"]', i => i.checked), name + ': bisherige Assistenz angehakt');
+    await page.click('details:has(form.assistenz) > summary');
+    await page.check('form.assistenz input[value="Bammer Philipp"]');
+    ok(await page.$eval('form.assistenz input[value="Huber Sepp"]', i => i.disabled), name + ': dritter Haken gesperrt');
+    await page.screenshot({ path: path.join(OUT, name + '-trainer.png'), fullPage: true });
+    await page.click('form.assistenz button[type=submit]');
+    await page.waitForFunction(() => /Assistenz:/.test(document.querySelector('form.assistenz .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Bammer Philipp,Zöschg Jakob'), name + ': Assistenz gesendet');
+
+    // Obmann: Rückblick mit Hervorhebung, keine Aktionen
+    await page.click('#ansichtLeiste button[data-ansicht=obmann]');
+    await page.click('#navi a[data-seite=termine]');
+    await page.waitForSelector('text=Rückblick · 14 Tage');
+    ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
+    ok(await page.$$eval('#termineInhalt .trainer-ist', s => s.some(x => x.textContent.includes('Assistenz') && x.textContent.includes('Zöschg Jakob'))), name + ': Assistenz hervorgehoben');
+    ok(await page.$$eval('#termineInhalt .trainer-plan', s => s.some(x => x.textContent.includes('Bammer Philipp'))), name + ': geplante Co-Trainer:in grau');
+    await page.screenshot({ path: path.join(OUT, name + '-obmann.png'), fullPage: true });
+
+    // Spieler:in
+    await page.click('#ansichtLeiste button[data-ansicht=spieler]');
+    await page.click('#navi a[data-seite=termine]');
+    await page.waitForSelector('form.zusage');
+    ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Spieler-Ansicht ohne PRAE');
+    ok(aufrufe.some(a => a.aktion === 'termine' && a.spieler === true), name + ': fragt Spieler-Termine an');
+    ok(await page.isVisible('text=Wo ich spiele'), name + ': Auswahl „Wo ich spiele“');
+    ok(await page.isVisible('text=Verantwortlich (Schlüssel)'), name + ': Kraiwiesen mit Verantwortlichen');
+    const kn = await page.$$eval('form.zusage button', bs => bs.map(x => { const r = x.getBoundingClientRect(); return { y: Math.round(r.top), w: Math.round(r.width), sichtbar: getComputedStyle(x).visibility !== 'hidden' && r.width > 0 }; }));
+    console.log(name + ' Zusage-Knöpfe ' + JSON.stringify(kn));
+    ok(kn.length === 2 && kn.every(k => k.sichtbar && k.w >= 100) && kn[0].y === kn[1].y, name + ': Zusagen/Absagen nebeneinander');
+    await page.click('form.zusage button[value=zu]');
+    await page.waitForSelector('.antwort-zu', { timeout: 5000 });
+    ok(aufrufe.some(a => a.aktion === 'zusage' && a.antwort === 'zu'), name + ': Zusage gesendet');
+    ok(await page.$eval('.zusagen summary', s => s.textContent.includes('✓ 2')), name + ': Zähler aktualisiert');
+    await page.screenshot({ path: path.join(OUT, name + '-spieler.png'), fullPage: true });
+    await page.click('form.zusage button[value=zu]');
+    await page.waitForFunction(() => !document.querySelector('.antwort-zu'), null, { timeout: 5000 });
+    ok(aufrufe.filter(a => a.aktion === 'zusage').pop().antwort === '', name + ': nochmal tippen nimmt Antwort zurück');
+    await page.click('#auswahlDetails summary').catch(() => {});
+    if (!(await page.$eval('#auswahlDetails', d => d.open))) await page.click('#auswahlDetails summary');
+    await page.uncheck('input[name=spielt][value="Hobby Kraiwiesn"]');
+    await page.check('input[name=spielt][value="U18"]');
+    await page.click('#auswahlSpeichern');
+    await page.waitForFunction(() => true);
+    await page.waitForTimeout(300);
+    ok(aufrufe.some(a => a.aktion === 'einstellungen' && a.spielt && a.spielt.join() === 'U18' && a.kader === undefined), name + ': Spieler-Auswahl gespeichert, Trainer-Auswahl unberührt');
+
+    // Breite: nichts ragt aus dem Bildschirm
+    const breit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok(breit, name + ': kein seitliches Scrollen');
+    ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));
+    await ctx.close();
+  }
+  await browser.close(); srv.close();
+})();

@@ -1,0 +1,391 @@
+// Aufruf: node tests/backend-f.test.js backend/App.gs backend/Verein.gs
+// 0.8.0: QR-Einladung, Probetrainings, Mitgliedskarte, Anmeldung, JK-Hallensperren, Unterschrift, PRAE-Freigabe, Kassier
+const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
+const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+
+const bilderAlle = [];
+function blatt(zeilen, extra = {}) {
+  const b = { z: zeilen, notizen: {}, rich: {}, bilder: [],
+    getLastRow() { let n = this.z.length; while (n > 0 && (this.z[n - 1] || []).every(v => v === '' || v == null)) n--; return n; },
+    getLastColumn() { return Math.max(1, ...this.z.map(r => (r || []).length)); },
+    getMaxColumns() { return extra.maxSpalten || 26; }, getMaxRows() { return 1000; },
+    getDataRange() { return this.getRange(1, 1, this.getLastRow(), this.getLastColumn()); },
+    zelle(r, c) { return ((this.z[r - 1] || [])[c - 1]) ?? ''; },
+    setze(r, c, v) { while (this.z.length < r) this.z.push([]); this.z[r - 1] = this.z[r - 1] || []; this.z[r - 1][c - 1] = v; },
+    getRange(r, c, nr = 1, nc = 1) {
+      if (typeof r === 'string') {
+        const m = r.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?/); const sp = x => x.split('').reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0);
+        c = sp(m[1]); r = Number(m[2]); nr = m[3] ? Number(m[4]) - r + 1 : 1; nc = m[3] ? sp(m[3]) - c + 1 : 1;
+      }
+      const self = this; const rg = {
+        getValues() { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(self.zelle(r + i, c + j)); o.push(row); } return o; },
+        getDisplayValues() { return this.getValues().map(x => x.map(v => v === true ? 'TRUE' : v === false ? 'FALSE' : v instanceof Date ? de(v) : String(v))); },
+        getValue() { return self.zelle(r, c); }, getDisplayValue() { return this.getDisplayValues()[0][0]; },
+        setValue(v) { self.setze(r, c, v); return rg; },
+        setValues(w) { w.forEach((row, i) => row.forEach((v, j) => self.setze(r + i, c + j, v))); return rg; },
+        clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) self.setze(r + i, c + j, ''); return rg; },
+        setNote(t) { self.notizen[r + '|' + c] = t; return rg; },
+        setRichTextValue(v) { self.rich[r + '|' + c] = v; self.setze(r, c, v.text); return rg; },
+        getRichTextValue() { return { getLinkUrl: () => (self.rich[r + '|' + c] || {}).link || null }; },
+        getFormulaR1C1() { return ''; }, getDataValidation() { return extra.validierung ? {} : null; },
+        insertCheckboxes() { return rg; }, setBackground() { return rg; }, setFontColor() { return rg; }, setFontWeight() { return rg; },
+        setFontFamily() { return rg; }, setFontSize() { return rg; }, setHorizontalAlignment() { return rg; }, setNumberFormat() { return rg; },
+        setWrap() { return rg; }, setVerticalAlignment() { return rg; }, setDataValidation() { return rg; }, setBorder() { return rg; },
+      }; return rg;
+    },
+    deleteRow(r) { this.z.splice(r - 1, 1); },
+    insertRowAfter(r) { this.z.splice(r, 0, []); },
+    insertColumnsAfter() {}, getName() { return this.name; }, getSheetId() { return 77; }, getRowHeight() { return 20; },
+    appendRow(row) { this.z.length = this.getLastRow(); this.z.push(row.slice()); },
+    getImages() { return this.bilder; },
+    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', setWidth() { return bi; }, setHeight(h) { bi.h = h; return bi; },
+      setAltTextTitle(t) { bi.titel = t; return bi; }, getAltTextTitle() { return bi.titel; }, remove() { self.bilder.splice(self.bilder.indexOf(bi), 1); } };
+      this.bilder.push(bi); bilderAlle.push(bi); return bi; },
+  };
+  return b;
+}
+const de = d => String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+const wt = d => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + '. ' + de(d);
+const heute = new Date(); heute.setHours(0, 0, 0, 0);
+const plus = n => new Date(heute.getTime() + n * 86400000);
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+const T = ['Titel'], K = ['Kopf'];
+const snap = { name: 'Ibertsberger Sebastian', tage: { 3: 40, 10: 52.5 }, zweck: 'Kurskosten Kleinfeld', summe: 92.5, einsatztage: 2, rechnungen: [] };
+const trainerdatei = (name) => ({
+  'PRAE': blatt([]), 'Stammdaten': blatt([['Feld', 'Wert'], ['Familien- und Vorname', name]]),
+  'Übermittlungen': blatt([['Jahr', 'Monat', 'Status', 'Übermittelt am', 'Summe', 'Daten', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Überwiesen am']]),
+});
+const S = trainerdatei('Ibertsberger Sebastian'), P = trainerdatei('Bammer Philipp');
+S['Übermittlungen'].z.push([2026, 11, 'übermittelt', new Date(2026, 11, 2), 92.5, JSON.stringify(snap), '', '', '', '']);
+S['Übermittlungen'].z.push([2026, 10, 'freigegeben', new Date(2026, 10, 2), 557.5, JSON.stringify(snap), '', 'x', new Date(), new Date()]);
+P['Übermittlungen'].z.push([2026, 11, 'übermittelt', new Date(2026, 11, 3), 0, JSON.stringify(Object.assign({}, snap, { name: 'Bammer Philipp' })), '', '', '', '']);
+
+// Jahreskalender: zeigt den Monat von plus(10); Woche mit Kopfzeile 8, Kästchen 12–14
+const jkTag = plus(10);
+const jkAnsicht = blatt([['USC Eugendorf · Jahreskalender'], [], [], [], [], ['Turniere · ' + ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][jkTag.getMonth()] + ' ' + jkTag.getFullYear()],
+  [], [], [], [], [], [], [], []], { validierung: true });
+jkAnsicht.setze(8, 3, ['Mo.', 'Di.'][0] + ' ' + String(jkTag.getDate()).padStart(2, '0') + '.' + String(jkTag.getMonth() + 1).padStart(2, '0') + '.');
+jkAnsicht.setze(12, 3, false); jkAnsicht.setze(13, 3, false); jkAnsicht.setze(14, 3, false);
+jkAnsicht.setze(12, 8, 'VS Eugendorf gesperrt'); jkAnsicht.setze(13, 8, 'MS Eugendorf gesperrt'); jkAnsicht.setze(14, 8, 'VS Kraiwiesen gesperrt');
+
+const jkDaten = [['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt']];
+for (let i = -3; i < 40; i++) jkDaten.push([wt(plus(i)), '', '', '']);
+
+const obmann = {
+  'App-Benutzer': blatt([T, K,
+    [true, 'Ibertsberger Sebastian', 'basti@example.org', 'Obmann, Trainer, Spieler', 'DATEI-S', '', '', false, 'Hobby Kraiwiesn', '', '', ''],
+    [true, 'Bammer Philipp', 'philipp@example.org', 'Obmann, Trainer', 'DATEI-P', '', '', false, '', '', '', ''],
+    [true, 'Huber Sepp', 'sepp@example.org', 'Spieler', '', '', '', false, 'Hobby Kraiwiesn', '', 'alle Mitglieder', ''],
+    [true, 'Trainer Toni', 'toni@example.org', 'Trainer', '', '', '', false, '', '', '', '']]),
+  'App-Sitzungen': blatt([T, K]),
+  'Trainer': blatt([['Status', 'Funktion', 'Rolle', 'Name', 'E-Mail', 'Datei-ID', 'Vereinsvorstand-Rolle', 'Trainer:in'],
+    ['Aktiv', '', '', 'Ibertsberger Sebastian', '', 'DATEI-S', '', ''], ['Aktiv', '', '', 'Bammer Philipp', '', 'DATEI-P', '', ''],
+    ['Aktiv', '', '', 'Kassa Karl', 'karl@example.org', '', 'Kassier', 'Kassa Karl']]),
+  'Termine': blatt([T, K,
+    ['k1', plus(-9), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k2', plus(-7), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k3', plus(-5), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'entfällt', 'Feiertag', '', 'Regel', '', ''],
+    ['k4', plus(-3), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k5', plus(-1), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k6', plus(2), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v1', plus(10), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v2', plus(11), 'Di', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v3', plus(12), 'Mi', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
+    ['m1', plus(11), 'Di', '18:00', '20:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Bammer Philipp', '', 'geplant', '', '', 'Regel', '', '']]),
+  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in']]),
+  'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
+  'JK-Daten': blatt(jkDaten), 'Jahreskalender': jkAnsicht,
+  'Listen': blatt([['Kader'], ['Kleinfeld'], ['U18'], ['Hobby Kraiwiesn'], ['1LL Mixed']]),
+  'Finanzen': blatt([['USC'], [], [], [], [], ['Trainer:in', '', '', '', 'Beitrag', '', 'Art', '', '', '', '', 'Kader'],
+    ['', '', '', '', 'Semester Kleinfeld', 140, 'Semester', '', '', '', '', 'Kleinfeld, U12'],
+    ['', '', '', '', 'Semesterbeitrag Großfeld', 160, 'Semester', '', '', '', '', 'U18'],
+    ['', '', '', '', 'Saisonkarte Mixed', 180, 'Saison', '', '', '', '', '1LL Mixed, Hobby Mixed'],
+    ['', '', '', '', 'Saisonkarte Senior Hobby', 120, 'Saison', '', '', '', '', 'Hobby Kraiwiesn'],
+    ['', '', '', '', 'Ligagebühr Mixed (LL)', 20, 'Zusatz', '', '', '', '', '1LL Mixed']]),
+  'Eingang': blatt([['Trainer:in', 'Jahr', 'Monat', 'Status', 'Datum', 'Summe', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Datei-ID'],
+    ['Ibertsberger Sebastian', 2026, 11, 'übermittelt', '', 92.5, '', '', '', 'DATEI-S']]),
+  'Memberlist Saison 26/27': blatt([['USC EUGENDORF'], [''], [''],
+    ['Status', 'Klubraum', 'Vorname', 'Nachname', 'Jahrgang', 'Geburts datum', 'Kader', 'Mobilnummer', 'E-Mail', 'Ort', 'PLZ', 'Straße / Hausnummer', 'Sonder regelung', '1. · Sep–Feb', '2. · Mär–Aug', 'Camp angemeldet', 'Camp Anzahlung bezahlt', 'Camp Rest bezahlt', 'Mitglieds-ID', 'Anmeldung PDF'],
+    ['Aktiv', true, 'Anna', 'Berger', 2014, '01.02.2014', 'Kleinfeld', '0660 1', 'anna@example.org', 'Eugendorf', '5301', 'Weg 1', '', true, false, false, false, false, 'M0001', ''],
+    ['Aktiv', true, 'Uwe', 'Ulm', 2008, '03.04.2008', 'U18', '0660 3', 'uwe@example.org', 'Salzburg', '5020', 'Weg 3', '', true, false, false, false, false, 'M0007', ''],
+    ['Aktiv', true, 'Ida', 'Iller', 2014, '', 'Kleinfeld', '', 'ida@example.org', '', '', '', '', false, false, false, false, false, 'M0002', '']]),
+  'App-Einsätze': blatt([T, K]), 'App-Zusagen': blatt([T, K]),
+};
+const dateien = { 'DATEI-S': S, 'DATEI-P': P };
+const cache = new Map(), entwuerfe = [], mails = [], drive = {}, props = {};
+let dateiNr = 0;
+const neueDatei = (blob, ordner) => { const id = 'F' + (++dateiNr); const f = { id, blob, ordner, trashed: false, getId: () => id, getUrl: () => 'https://drive/' + id,
+  getName: () => blob.name, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
+const ordner = (name, eltern) => { const o = { name, pfad: (eltern ? eltern.pfad + '/' : '') + name, kinder: {},
+  getFoldersByName(n) { const k = o.kinder[n]; return { hasNext: () => !!k && !this.g, next() { this.g = 1; return k; } }; },
+  createFolder(n) { return (o.kinder[n] = ordner(n, o)); },
+  createFile(blob) { return neueDatei(blob, o.pfad); },
+  getFilesByName(n) { const l = Object.values(drive).filter(f => f.ordner === o.pfad && f.getName() === n && !f.trashed); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } }; return o; };
+const wurzel = ordner('');
+const blobVon = (bytes, typ, name) => ({ bytes, typ, name, getBytes() { return this.bytes; }, getName() { return this.name; }, setName(n) { this.name = n; return this; } });
+const ctx = {
+  console, JSON, Date, Math, String, Number, parseInt, isNaN, Object, Array, RegExp, Logger: { log() {} },
+  CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
+  SpreadsheetApp: { flush() {}, BorderStyle: { SOLID_THICK: 1 }, newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => v }; return v; },
+    newRichTextValue: () => { const v = { setText(t) { v.text = t; return v; }, setLinkUrl(l) { v.link = l; return v; }, build: () => v }; return v; },
+    openById: id => { const d = dateien[id] || (id === '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc' ? obmann : null); if (!d) throw new Error('nicht da');
+      return { getId: () => id, getSheetByName: n => d[n] || null, getSheets: () => Object.keys(d).map(n => Object.assign(d[n], { name: n })),
+        insertSheet(n) { d[n] = blatt([]); d[n].name = n; Object.assign(d[n], { setFrozenRows() {}, setHiddenGridlines() {}, setTabColor() {}, setColumnWidth() {}, setRowHeight() {}, deleteColumns() {}, getMaxColumns: () => 15 }); return d[n]; },
+        getRangeByName: n => n === 'MB_Einst' ? { getDisplayValues: () => [['Kontoinhaber', 'USC Eugendorf Volleyball'], ['IBAN', 'AT00 1111']] } : null }; } },
+  Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
+    computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
+    getUuid: () => crypto.randomUUID(),
+    base64Encode: b => Buffer.from(b.map ? b.map(x => x & 255) : b).toString('base64'),
+    base64Decode: s => [...Buffer.from(s, 'base64')].map(b => b > 127 ? b - 256 : b),
+    newBlob: (bytes, typ, name) => blobVon(bytes, typ, name),
+    formatDate: (d, tz, f) => f === 'HH:mm' ? '12:00' : f === 'dd.MM.' ? de(d).slice(0, 6) : /dd\.MM\.yyyy/.test(f) ? de(d) : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
+  GmailApp: { createDraft: (an, betreff, text, opt) => entwuerfe.push({ an, betreff, text }) },
+  MailApp: { sendEmail: m => mails.push(m) },
+  DriveApp: { getRootFolder: () => wurzel, getFileById: id => { if (!drive[id]) throw new Error('weg'); return drive[id]; },
+    getFilesByName: n => { const l = Object.values(drive).filter(f => f.getName() === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+    Access: { PRIVATE: 1 }, Permission: { NONE: 1 } },
+  UrlFetchApp: { fetch: (url) => ({ getResponseCode: () => 200, getBlob: () => blobVon([37, 80, 68, 70], 'application/pdf', 'export.pdf'), url }) },
+  ScriptApp: { getOAuthToken: () => 'tok', getService: () => ({ getUrl: () => 'https://script.example/exec' }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+  HtmlService: { createHtmlOutput: h => ({ h, setTitle() { return this; }, addMetaTag() { return this; } }) },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'verein@example.org' }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
+};
+vm.createContext(ctx); vm.runInContext(src, ctx);
+// Push mitschreiben
+const pushes = [];
+ctx.pushKonto_ = () => ({}); ctx.pushAnPersonen_ = (e, n) => pushes.push({ an: e.slice().sort(), titel: n.titel, text: n.text });
+const call = a => JSON.parse(JSON.stringify(ctx.appVerarbeiten_(a)));
+const sitzung = (email) => { const t = 'tok-' + email; obmann['App-Sitzungen'].appendRow([ctx.appHash_(t), email, new Date(), plus(10), new Date(), '']); return t; };
+const basti = sitzung('basti@example.org'), philipp = sitzung('philipp@example.org'), sepp = sitzung('sepp@example.org'), toni = sitzung('toni@example.org');
+const B = obmann['App-Benutzer'], EIN = () => obmann['App-Einladungen'];
+const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
+
+// ── 1. Einladung ──
+assert.strictEqual(call({ aktion: 'einladungErstellen', token: sepp }).fehler, 'ROLLE');
+let r = call({ aktion: 'einladungErstellen', token: toni, kader: ['Hobby Kraiwiesn', 'Gibtsnicht'] });
+assert.ok(r.ok, JSON.stringify(r));
+assert.deepStrictEqual(r.kader, ['Hobby Kraiwiesn'], 'nur bekannte Kader');
+const code = r.link.split('#einladung=')[1];
+assert.ok(/^[a-f0-9]{64}$/.test(code), 'Token im Fragment');
+assert.ok(EIN().zelle(3, 1) !== code && EIN().zelle(3, 1) === ctx.appHash_(code), 'nur Hash gespeichert');
+assert.strictEqual(call({ aktion: 'einladungPruefen', code: 'falsch' }).fehler, 'EINLADUNG');
+r = call({ aktion: 'einladungPruefen', code });
+assert.deepStrictEqual(r, { ok: true, von: 'Toni', kader: ['Hobby Kraiwiesn'] });
+assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'Neu', nachname: 'Ling', email: 'sepp@example.org' }).fehler, 'VORHANDEN', 'bestehende Adresse');
+assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: '', nachname: 'Ling', email: 'n@example.org' }).fehler, 'EINGABE');
+assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'Nina', nachname: 'Neu', email: 'nina@example.org', geburtsdatum: '31.02.2000' }).fehler, 'EINGABE');
+r = call({ aktion: 'einladungEinloesen', code, vorname: 'Nina', nachname: 'Neu', email: 'Nina@Example.org', mobil: '0660 123 4567', geburtsdatum: '05.06.1990', geraet: 'Test' });
+assert.ok(r.ok && r.token && r.benutzer.rollen.join() === 'spieler', JSON.stringify(r));
+assert.deepStrictEqual(r.benutzer.spielt, ['Hobby Kraiwiesn']);
+const nina = r.token;
+const ninaZ = zeileVon(B, z => z[2] === 'nina@example.org');
+assert.strictEqual(B.zelle(ninaZ, 2), 'Neu Nina'); assert.strictEqual(B.zelle(ninaZ, 11), 'Trainer:innen + Obmann');
+assert.strictEqual(EIN().zelle(3, 8), "'+436601234567"); assert.strictEqual(EIN().zelle(3, 12), 'Probetraining');
+assert.ok(pushes.some(p => p.an.join() === 'toni@example.org' && /Neu in der App: Nina Neu/.test(p.titel)), 'Einladende:r benachrichtigt');
+assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'X', nachname: 'Y', email: 'x@example.org' }).fehler, 'EINLADUNG', 'nur einmal gültig');
+assert.ok(call({ aktion: 'ich', token: nina }).ok, 'Sitzung gültig');
+
+// Einladung ohne Kader → Kader zuordnen
+r = call({ aktion: 'einladungErstellen', token: toni });
+const code2 = r.link.split('#einladung=')[1];
+r = call({ aktion: 'einladungEinloesen', code: code2, vorname: 'Otto', nachname: 'Ohne', email: 'otto@example.org' });
+assert.ok(r.ok && /ordnet dich gleich/.test(r.text));
+assert.ok(pushes.some(p => /Bitte einen Kader zuordnen/.test(p.text)));
+r = call({ aktion: 'probeListe', token: toni });
+assert.deepStrictEqual(r.liste.map(x => x.name), ['Ohne Otto', 'Neu Nina']);
+assert.strictEqual(call({ aktion: 'probeKader', token: sepp, email: 'otto@example.org', kader: ['U18'] }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'probeKader', token: toni, email: 'otto@example.org', kader: [] }).fehler, 'EINGABE');
+assert.ok(call({ aktion: 'probeKader', token: toni, email: 'otto@example.org', kader: ['U18'] }).ok);
+assert.strictEqual(B.zelle(zeileVon(B, z => z[2] === 'otto@example.org'), 9), 'U18');
+assert.ok(pushes.some(p => p.an.join() === 'otto@example.org' && /U18/.test(p.text)));
+// Obmann sieht alle, andere Trainer:innen nur eigene
+assert.strictEqual(call({ aktion: 'probeListe', token: philipp }).liste.length, 2);
+// beenden
+assert.ok(call({ aktion: 'probeBeenden', token: toni, email: 'otto@example.org' }).ok);
+assert.strictEqual(B.zelle(zeileVon(B, z => z[2] === 'otto@example.org'), 1), false, 'Zugang deaktiviert');
+assert.strictEqual(call({ aktion: 'probeListe', token: toni }).liste.length, 1);
+// offene Einladung löschen
+r = call({ aktion: 'einladungErstellen', token: toni });
+let pl = call({ aktion: 'probeListe', token: toni }).liste.find(x => x.status === 'offen');
+assert.ok(pl && pl.erstellt);
+assert.ok(call({ aktion: 'probeBeenden', token: toni, erstellt: pl.erstellt }).ok);
+assert.ok(!call({ aktion: 'probeListe', token: toni }).liste.some(x => x.status === 'offen'));
+// Mitglied mit gleicher E-Mail wird verknüpft
+r = call({ aktion: 'einladungErstellen', token: basti });
+r = call({ aktion: 'einladungEinloesen', code: r.link.split('#einladung=')[1], vorname: 'Uwe', nachname: 'Ulm', email: 'uwe@example.org' });
+assert.ok(r.ok); assert.strictEqual(r.benutzer.mitgliedsId, 'M0007'); assert.deepStrictEqual(r.benutzer.spielt, ['U18']);
+
+// ── 2. Probetrainings ──
+const Zs = obmann['App-Zusagen'];
+['k1', 'k2', 'k3', 'k4', 'k6'].forEach(id => { const t = obmann['Termine'].z.find(z => z[0] === id); Zs.appendRow([id, t[1], t[5], 'Neu Nina', 'nina@example.org', 'zu', '', new Date()]); });
+r = call({ aktion: 'profil', token: nina });
+assert.ok(r.ok && !r.mitglied && r.anmeldungOffen, JSON.stringify(r));
+assert.deepStrictEqual(r.probe, { status: 'Probetraining', anzahl: 3, von: 4, eingeladenVon: 'Trainer Toni' }, 'Feiertag und Zukunft zählen nicht');
+assert.strictEqual(r.beitrag.summe, 120); assert.strictEqual(r.mobil, '+436601234567');
+ctx.AppTaeglich();
+assert.strictEqual(entwuerfe.length, 0, 'erst nach dem 4.');
+Zs.appendRow(['k5', plus(-1), 'Hobby Kraiwiesn', 'Neu Nina', 'nina@example.org', 'zu', '', new Date()]);
+pushes.length = 0;
+r = ctx.AppTaeglich();
+assert.strictEqual(r.entwuerfe, 1);
+assert.strictEqual(entwuerfe[0].an, 'nina@example.org');
+assert.ok(/Saisonkarte Senior Hobby: 120,00 €/.test(entwuerfe[0].text) && /AT00 1111/.test(entwuerfe[0].text) && /Hallo Nina/.test(entwuerfe[0].text), entwuerfe[0].text);
+assert.deepStrictEqual(pushes[0].an, ['basti@example.org', 'philipp@example.org', 'toni@example.org']);
+assert.strictEqual(EIN().zelle(zeileVon(EIN(), z => z[6] === 'nina@example.org'), 12), 'Zahlungsmail');
+assert.strictEqual(ctx.AppTaeglich().entwuerfe, 0, 'nur einmal');
+// Beitrag: teuerster + Zusatz
+let bt = JSON.parse(JSON.stringify(ctx.appBeitragFuer_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), ['Kleinfeld', 'U18', '1LL Mixed'])));
+assert.deepStrictEqual(bt.posten.map(p => p.text), ['Saisonkarte Mixed', 'Ligagebühr Mixed (LL)']); assert.strictEqual(bt.summe, 200);
+
+// ── 3. Profil / Sichtbarkeit / Team ──
+assert.strictEqual(call({ aktion: 'profilSpeichern', token: nina, mobil: 'abc' }).fehler, 'EINGABE');
+assert.ok(call({ aktion: 'profilSpeichern', token: nina, mobil: '+43 664 1', sichtbar: 'alle' }).fehler === 'EINGABE');
+assert.ok(call({ aktion: 'profilSpeichern', token: nina, mobil: '0664 9999999', sichtbar: 'alle' }).ok);
+assert.strictEqual(B.zelle(ninaZ, 11), 'alle Mitglieder');
+assert.strictEqual(EIN().zelle(zeileVon(EIN(), z => z[6] === 'nina@example.org'), 8), "'+436649999999");
+r = call({ aktion: 'team', token: sepp });
+assert.deepStrictEqual(r.gruppen, [{ kader: 'Hobby Kraiwiesn', namen: ['Nina Neu'] }]);
+r = call({ aktion: 'team', token: nina });
+assert.deepStrictEqual(r.gruppen, [{ kader: 'Hobby Kraiwiesn', namen: ['Sepp Huber'] }]);
+// Mitglied ändert Adresse → Mitgliederliste
+const uwe = sitzung('uwe@example.org');
+assert.ok(call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 9', plz: '5301', ort: 'Eugendorf' }).ok);
+const ML = obmann['Memberlist Saison 26/27'], uweZ = zeileVon(ML, z => z[18] === 'M0007');
+assert.strictEqual(ML.zelle(uweZ, 8), '+436605555555'); assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 9');
+r = call({ aktion: 'profil', token: uwe });
+assert.ok(r.mitglied && r.id === 'M0007' && r.strasse === 'Neuweg 9' && !r.anmeldungOffen && r.beitrag.summe === 160, JSON.stringify(r));
+
+// ── 4. Anmeldung ──
+assert.strictEqual(call({ aktion: 'anmeldeVorlage', token: nina }).vorlage, '', 'keine Vorlage im Drive');
+neueDatei(blobVon([1, 2, 3], 'application/pdf', 'USC_Eugendorf_Nachwuchs_Anmeldung.pdf'), '');
+r = call({ aktion: 'anmeldeVorlage', token: nina });
+assert.strictEqual(r.vorlage, Buffer.from([1, 2, 3]).toString('base64'));
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: nina, vorname: 'Nina', nachname: 'Neu', kader: ['Erfunden'], selbst: true }).fehler, 'EINGABE');
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: toni, vorname: 'X', nachname: 'Y', kader: ['U18'] }).fehler, 'ROLLE', 'nur Obmann übernimmt');
+r = call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu', geburtsdatum: '05.06.1990', mobil: '0664 9999999',
+  strasse: 'Hauptstraße 1', plz: '5301', ort: 'Eugendorf', pdf: Buffer.from('%PDF-1').toString('base64'), notiz: 'Foto: JA' });
+assert.ok(r.ok && r.id === 'M0008', JSON.stringify(r));
+const ninaML = zeileVon(ML, z => z[18] === 'M0008');
+assert.strictEqual(ML.zelle(ninaML, 3), 'Nina'); assert.strictEqual(ML.zelle(ninaML, 7), 'Hobby Kraiwiesn'); assert.strictEqual(ML.zelle(ninaML, 9), 'nina@example.org');
+assert.ok(/^📄 PDF/.test(ML.zelle(ninaML, 20)));
+assert.ok(ML.notizen[ninaML + '|3'].includes('Foto: JA'));
+assert.strictEqual(B.zelle(ninaZ, 10), 'M0008');
+assert.strictEqual(EIN().zelle(zeileVon(EIN(), z => z[6] === 'nina@example.org'), 12), 'Mitglied');
+const pdfDatei = Object.values(drive).find(f => /^Anmeldung M0008 Nina Neu\.pdf$/.test(f.getName()));
+assert.ok(pdfDatei && pdfDatei.ordner === '/USC Anmeldungen', 'PDF im Ordner');
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu' }).fehler, 'STATUS');
+// Obmann übernimmt PDF; Doppelte erkannt; Einfügen nach Kader
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: basti, vorname: 'Anna', nachname: 'Berger', geburtsdatum: '01.02.2014', kader: ['Kleinfeld'] }).fehler, 'VORHANDEN');
+r = call({ aktion: 'anmeldungAnlegen', token: basti, vorname: 'Kai', nachname: 'Klein', geburtsdatum: '01.01.2015', email: 'kai@example.org', kader: ['Kleinfeld'] });
+assert.ok(r.ok && r.id === 'M0009', JSON.stringify(r));
+assert.strictEqual(ML.zelle(r.zeile - 1, 3), 'Ida', 'nach dem letzten Kleinfeld-Mitglied eingefügt');
+r = call({ aktion: 'profil', token: nina });
+assert.ok(r.mitglied && r.id === 'M0008' && !r.anmeldungOffen);
+
+// ── 5. Jahreskalender-Hallensperren ──
+assert.strictEqual(call({ aktion: 'jkHallen', token: toni }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'jkHalleSetzen', token: basti, von: iso(plus(12)), bis: iso(plus(10)), hallen: ['VSE'], wert: true }).fehler, 'EINGABE');
+r = call({ aktion: 'jkHalleSetzen', token: basti, von: iso(plus(10)), bis: iso(plus(12)), hallen: ['VSE'], wert: true });
+assert.ok(r.ok && r.tage === 3 && /3 Termin/.test(r.text), JSON.stringify(r));
+const JD = obmann['JK-Daten'], jdZ = d => zeileVon(JD, z => z[0] === wt(d));
+assert.strictEqual(JD.zelle(jdZ(plus(11)), 4), 'VSE');
+assert.strictEqual(jkAnsicht.zelle(12, 3), true, 'sichtbarer Monat mitgesetzt'); assert.strictEqual(jkAnsicht.zelle(13, 3), false);
+const tmZ = id => zeileVon(obmann['Termine'], z => z[0] === id);
+assert.strictEqual(obmann['Termine'].zelle(tmZ('v2'), 13), 'Halle gesperrt (VSE)');
+assert.strictEqual(obmann['Termine'].zelle(tmZ('m1'), 12), 'geplant', 'andere Halle bleibt');
+call({ aktion: 'jkHalleSetzen', token: basti, von: iso(plus(11)), hallen: ['MSE'], wert: true });
+assert.strictEqual(JD.zelle(jdZ(plus(11)), 4), 'VSE, MSE');
+r = call({ aktion: 'jkHallen', token: basti, monat: iso(plus(11)).slice(0, 7) });
+assert.deepStrictEqual(r.tage.find(t => t.datum === iso(plus(11))).hallen, ['VSE', 'MSE']);
+const fr = r.freigaben;
+assert.deepStrictEqual(fr.map(f => f.datum + ' ' + f.halle + ' ' + f.rolle), [iso(plus(10)) + ' VSE erster', iso(plus(11)) + ' MSE einziger', iso(plus(12)) + ' VSE letzter'], JSON.stringify(fr));
+assert.strictEqual(fr[0].termine[0].id, 'v1');
+// Training am ersten Sperrtag freigeben
+assert.strictEqual(call({ aktion: 'terminFreigeben', token: basti, id: 'k6', wert: true }).fehler, 'STATUS');
+pushes.length = 0;
+assert.ok(call({ aktion: 'terminFreigeben', token: basti, id: 'v1', wert: true }).ok);
+assert.strictEqual(obmann['Termine'].zelle(tmZ('v1'), 12), 'geplant'); assert.strictEqual(obmann['Termine'].zelle(tmZ('v1'), 16), 'Ibertsberger Sebastian');
+assert.ok(pushes.some(p => p.an.join() === 'basti@example.org' && /findet statt/.test(p.titel)));
+assert.ok(call({ aktion: 'jkHallen', token: basti }).freigaben.find(f => f.datum === iso(plus(10))).termine[0].freigegeben);
+// erneutes Sperren lässt freigegebene Zeile in Ruhe; Freigabe zurücknehmen → wieder gesperrt
+call({ aktion: 'jkHalleSetzen', token: basti, von: iso(plus(10)), hallen: ['VSE'], wert: true });
+assert.ok(call({ aktion: 'terminFreigeben', token: basti, id: 'v1', wert: false }).ok);
+assert.strictEqual(obmann['Termine'].zelle(tmZ('v1'), 13), 'Halle gesperrt (VSE)');
+// Kästchen weg → Termine wieder geplant
+r = call({ aktion: 'jkHalleSetzen', token: basti, von: iso(plus(10)), bis: iso(plus(12)), hallen: ['VSE', 'MSE'], wert: false });
+assert.ok(r.ok && r.tage === 3);
+['v1', 'v2', 'v3', 'm1'].forEach(id => assert.strictEqual(obmann['Termine'].zelle(tmZ(id), 12), 'geplant', id));
+assert.strictEqual(jkAnsicht.zelle(12, 3), false);
+
+// ── 6. Unterschrift ──
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString('base64');
+assert.strictEqual(call({ aktion: 'unterschriftSpeichern', token: sepp, png }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'unterschriftSpeichern', token: basti, png: Buffer.from('GIF89').toString('base64') }).fehler, 'EINGABE');
+assert.ok(call({ aktion: 'unterschriftSpeichern', token: basti, png: 'data:image/png;base64,' + png }).ok);
+const sigId = B.zelle(3, 12);
+assert.ok(drive[sigId] && drive[sigId].ordner === '/App Unterschriften');
+r = call({ aktion: 'unterschrift', token: basti });
+assert.ok(r.vorhanden && r.png === png);
+assert.ok(call({ aktion: 'ich', token: basti }).benutzer.hatUnterschrift);
+assert.ok(call({ aktion: 'unterschriftSpeichern', token: philipp, png }).ok);
+
+// ── 7. PRAE: Freigaben, PDF, Entscheiden, Kassier ──
+assert.strictEqual(call({ aktion: 'praeFreigaben', token: toni }).fehler, 'ROLLE');
+r = call({ aktion: 'praeFreigaben', token: basti, neu: true });
+assert.ok(r.ok && r.kassier, JSON.stringify(r));
+assert.deepStrictEqual(r.liste.filter(x => x.status === 'übermittelt').map(x => x.name), ['Bammer Philipp', 'Ibertsberger Sebastian']);
+assert.strictEqual(r.liste.find(x => x.monat === 10).status, 'überwiesen');
+// PDF ansehen (noch keins gespeichert → aus Snapshot mit Unterschrift)
+bilderAlle.length = 0;
+r = call({ aktion: 'praePdf', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11 });
+assert.ok(r.ok && r.pdf === Buffer.from([37, 80, 68, 70]).toString('base64') && r.name === '11.2026_PRAE_Ibertsberger_Sebastian.pdf', JSON.stringify(r).slice(0, 200));
+assert.strictEqual(bilderAlle.length, 1); assert.strictEqual(bilderAlle[0].c, 16);
+assert.strictEqual(S['PRAE'].getImages().length, 0, 'Unterschrift nach dem Export wieder entfernt');
+assert.strictEqual(S['PRAE'].getRange('I12').getValue(), 40, 'Tag 3 in I12');
+assert.strictEqual(S['PRAE'].getRange('B18').getValue(), 'Zweiundneunzig Fünfzig');
+assert.strictEqual(call({ aktion: 'praePdf', token: toni, jahr: 2026, monat: 11 }).fehler, 'EINGABE', 'Toni hat keine Datei');
+// zurückweisen braucht Grund
+assert.strictEqual(call({ aktion: 'praeEntscheiden', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11, neu: 'zurückgewiesen' }).fehler, 'EINGABE');
+// freigeben → PDF mit beiden Unterschriften, Mail an Kassier mit Link, Eingang mitgezogen, Trainer informiert
+mails.length = 0; pushes.length = 0; bilderAlle.length = 0;
+r = call({ aktion: 'praeEntscheiden', token: philipp, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11, neu: 'freigegeben' });
+assert.ok(r.ok && /ging an Kassa Karl/.test(r.text), JSON.stringify(r));
+assert.deepStrictEqual(bilderAlle.map(b => b.c).sort(), [15, 16], 'Trainer- und Vereinsunterschrift');
+assert.strictEqual(S['Übermittlungen'].zelle(2, 3), 'freigegeben'); assert.strictEqual(S['Übermittlungen'].zelle(2, 8), 'philipp@example.org');
+assert.strictEqual(obmann['Eingang'].zelle(2, 4), 'freigegeben');
+const km = mails.find(m => m.to === 'karl@example.org');
+assert.ok(km && km.attachments.length === 1 && /\?kassier=[a-f0-9]{64}/.test(km.body), JSON.stringify(km));
+assert.ok(mails.some(m => m.to === 'basti@example.org' && /freigegeben/.test(m.subject)));
+assert.ok(pushes.some(p => p.an.join() === 'basti@example.org' && /PRAE freigegeben/.test(p.titel)));
+const fertig = Object.values(drive).find(f => f.getName() === '11.2026_PRAE_Ibertsberger_Sebastian.pdf' && !f.trashed);
+assert.ok(fertig && /^\/PRAE\/2026\/11 November$/.test(fertig.ordner), 'abgelegt in PRAE/2026/11 November');
+assert.strictEqual(call({ aktion: 'praeEntscheiden', token: philipp, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11, neu: 'freigegeben' }).fehler, 'STATUS');
+// 0 € → freigeben ohne Kassier-Mail
+mails.length = 0;
+r = call({ aktion: 'praeEntscheiden', token: basti, name: 'Bammer Philipp', jahr: 2026, monat: 11, neu: 'freigegeben' });
+assert.ok(r.ok && !mails.some(m => m.to === 'karl@example.org'));
+// Kassier-Seite: Öffnen ändert nichts, Knopf bestätigt
+const kToken = km.body.match(/kassier=([a-f0-9]{64})/)[1];
+let seite = ctx.doGet({ parameter: { kassier: kToken } });
+assert.ok(/Überweisung erledigt/.test(seite.h) && /92,50 €/.test(seite.h));
+assert.strictEqual(S['Übermittlungen'].zelle(2, 10), '', 'Öffnen allein bestätigt nicht');
+assert.ok(/ungültig/.test(ctx.doGet({ parameter: { kassier: 'abc' } }).h));
+mails.length = 0; pushes.length = 0;
+const antwort = ctx.KassierErledigt(kToken);
+assert.ok(/Danke/.test(antwort), antwort);
+assert.ok(S['Übermittlungen'].zelle(2, 10) instanceof Date);
+assert.strictEqual(obmann['Eingang'].zelle(2, 4), 'überwiesen');
+assert.deepStrictEqual(pushes[0].an, ['basti@example.org', 'philipp@example.org']);
+assert.deepStrictEqual(mails.map(m => m.to).sort(), ['basti@example.org', 'philipp@example.org']);
+assert.ok(/Bereits bestätigt/.test(ctx.KassierErledigt(kToken)));
+assert.ok(/Bereits als überwiesen/.test(ctx.doGet({ parameter: { kassier: kToken } }).h));
+// überwiesen → nicht mehr zurückweisbar
+assert.strictEqual(call({ aktion: 'praeEntscheiden', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11, neu: 'zurückgewiesen', grund: 'x' }).fehler, 'STATUS');
+// Testadresse für den Kassier über Skripteigenschaft
+props.KASSIER_MAIL = 'test@example.org';
+assert.strictEqual(ctx.appKassier_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc')).mail, 'test@example.org');
+
+console.log('Backend 0.8.0 (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier): alle Prüfungen bestanden');
