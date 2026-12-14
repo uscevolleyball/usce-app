@@ -48,6 +48,20 @@
         <button type="button" data-thema="system">Wie Gerät</button>
       </div>
     </div>
+    <div class="menue-gruppe" id="menueStart" hidden>
+      <label class="menue-label" for="wahlStartseite">Startseite</label>
+      <select id="wahlStartseite"></select>
+      <div id="menueAnsichtWahl" hidden>
+        <label class="menue-label" for="wahlStartansicht">Ansicht beim Öffnen</label>
+        <select id="wahlStartansicht"></select>
+      </div>
+    </div>
+
+    <details class="menue-eintrag" id="menueKalender" hidden>
+      <summary>Kalender-Abo</summary>
+      <div id="kalenderInhalt"><p class="hinweis">Wird geladen …</p></div>
+    </details>
+    <button type="button" class="menue-eintrag" id="knopfNeuLaden" hidden>Daten neu laden</button>
 
     <details class="menue-eintrag" id="installieren">
       <summary>Auf den Startbildschirm legen</summary>
@@ -65,6 +79,15 @@
         <li><strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“ wählen.</li>
       </ol>
     </details>
+
+    <details class="menue-eintrag" id="menueInfo">
+      <summary>App-Info</summary>
+      <p>Version <strong id="infoVersion"></strong></p>
+      <button type="button" class="knopf knopf-leise" id="knopfUpdate">Nach Update suchen</button>
+      <p id="updateMeldung" class="hinweis" role="status" aria-live="polite"></p>
+      <p>Kontakt: <a href="mailto:usce.volleyball@gmail.com">usce.volleyball@gmail.com</a></p>
+    </details>
+    <div class="menue-eintrag menue-leise">Datenschutz &amp; Impressum <span>in Vorbereitung</span></div>
 
     <button type="button" class="menue-eintrag menue-abmelden" id="knopfAbmelden" hidden>Abmelden</button>
   </nav>

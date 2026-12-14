@@ -50,3 +50,11 @@ Was 0.5.0 schreibt (immer nur für die angemeldete Person):
 Übermittelte und freigegebene Monate sind gesperrt – wie das onEdit der Trainerdatei, nur hier im Skript geprüft.
 Die Monatsansicht der Gesamtübersicht wird für die PRAE kurz auf den Monat gestellt und danach zurückgestellt.
 Die Übermitteln-Knöpfe in der Trainerdatei aktualisieren sich beim nächsten Öffnen (onOpen).
+
+## Kalender-Abo (Aktion `kalenderAbo`, `doGet ?ics=…`)
+
+Neu in `App.gs`: Abschnitt „Kalender-Abo (.ics)“, `doGet` liefert mit `?ics=<Abo-Token>` einen Kalender
+mit den eigenen Trainings (120 Tage, abgesagte als „ENTFÄLLT“). Jede Person hat einen eigenen Token
+(Skripteigenschaften `icsTok:<email>` / `ics:<hash>`); „Neuen Link erzeugen“ in der App macht den alten ungültig.
+Deaktivierte Personen (Häkchen „Aktiv“ weg) bekommen sofort einen leeren Kalender.
+Nach dem Einspielen: Bereitstellungen verwalten → Neue Version (die URL bleibt gleich).
