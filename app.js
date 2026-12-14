@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -62,6 +62,44 @@ window.addEventListener('appinstalled', () => {
   installKnopf.hidden = true;
 });
 
+// ── Menü in der Kopfzeile: Einstellungen, Startbildschirm, Abmelden ──
+const menue = document.getElementById('menue');
+const menueKnopf = document.getElementById('menueKnopf');
+const menueHintergrund = document.getElementById('menueHintergrund');
+
+function menueOeffnen(auf) {
+  menue.hidden = !auf;
+  menueHintergrund.hidden = !auf;
+  menueKnopf.setAttribute('aria-expanded', auf ? 'true' : 'false');
+  menueKnopf.setAttribute('aria-label', auf ? 'Menü schließen' : 'Menü öffnen');
+}
+menueKnopf.addEventListener('click', () => menueOeffnen(menue.hidden));
+menueHintergrund.addEventListener('click', () => menueOeffnen(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menue.hidden) { menueOeffnen(false); menueKnopf.focus(); } });
+document.getElementById('knopfAbmelden').addEventListener('click', () => { menueOeffnen(false); abmelden(); });
+
+// Darstellung: dunkel (Standard), hell oder wie das Gerät
+const THEMA_SPEICHER = 'usce.thema';
+const systemHell = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+function themaWahl() { try { return localStorage.getItem(THEMA_SPEICHER) || 'dunkel'; } catch (e) { return 'dunkel'; } }
+function themaAnwenden() {
+  const wahl = themaWahl();
+  const thema = wahl === 'system' ? (systemHell && systemHell.matches ? 'hell' : 'dunkel') : wahl;
+  document.documentElement.dataset.thema = thema;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', thema === 'hell' ? '#f4f3ef' : '#000000');
+  menue.querySelectorAll('[data-thema]').forEach((b) => {
+    b.classList.toggle('aktiv', b.dataset.thema === wahl);
+    b.setAttribute('aria-pressed', b.dataset.thema === wahl ? 'true' : 'false');
+  });
+}
+menue.querySelectorAll('[data-thema]').forEach((b) => b.addEventListener('click', () => {
+  try { localStorage.setItem(THEMA_SPEICHER, b.dataset.thema); } catch (e) { /* privat */ }
+  themaAnwenden();
+}));
+if (systemHell && systemHell.addEventListener) systemHell.addEventListener('change', themaAnwenden);
+themaAnwenden();
+
 // ───────────── Anmeldung und Sitzung (Phase A) ─────────────
 
 const API_URL = ((window.USCE_CONFIG || {}).apiUrl || '').trim();
@@ -105,7 +143,7 @@ function benutzerAusSpeicher() {
 function loginZeigen() {
   $('ansichtApp').hidden = true;
   $('navi').hidden = true;
-  $('installieren').hidden = false;
+  $('knopfAbmelden').hidden = true;
   $('ansichtLogin').hidden = false;
   $('loginNichtBereit').hidden = !!API_URL;
   $('formEmail').hidden = !API_URL;
@@ -221,6 +259,7 @@ function appZeigen(b) {
   navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
+  $('knopfAbmelden').hidden = false;
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
   seiteZeichnen();
@@ -235,11 +274,8 @@ function seiteZeichnen() {
     a.classList.toggle('aktiv', aktiv);
     if (aktiv) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  $('installieren').hidden = name !== 'start';
   $('seite').innerHTML = SEITEN[name].zeichnen(benutzer);
   $('seite').dataset.seite = name;
-  const ab = $('knopfAbmelden');
-  if (ab) ab.addEventListener('click', abmelden);
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
 }
@@ -255,10 +291,7 @@ function seiteStart(b) {
       <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
       <p class="hinweis">Angemeldet als ${esc(b.email)}</p>
     </section>
-    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
-    <section class="karte">
-      <button class="knopf knopf-leise" type="button" id="knopfAbmelden">Abmelden</button>
-    </section>`;
+    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>`;
 }
 
 // ── Daten laden: zuerst aus dem Gerät, dann frisch vom Server ──
