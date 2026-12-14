@@ -7,16 +7,17 @@
  * damit der Browser keine CORS-Vorabanfrage stellt).
  *
  * Phase A: Login per Einmalcode, Sitzungen, Benutzerprofil mit Rollen.
- * Phase B: nur lesend – Termine/Sperren/Ferien, Stunden und PRAE (Trainerdatei), Obmann-Übersicht.
+ * Phase B: lesend – Termine/Sperren/Ferien, Stunden und PRAE (Trainerdatei), Obmann-Übersicht.
+ * Phase C: Trainer schreibend – Sondertage, eigenes Training absagen, PRAE übermitteln, Belege hochladen.
  * Daten liegen in der Obmann-Datei: Tabs "App-Benutzer" (sichtbar) und "App-Sitzungen" (ausgeblendet).
- * Bestehende Tabs werden nur gelesen.
+ * Geschrieben wird nur in die eigene Trainerdatei und in Spalten Status/Grund/geändert von/am im Tab Termine.
  *
  * Einmalig im Editor ausführen: AppEinrichten (legt Tabs an, trägt Pilot-Benutzer ein).
  * Prüfen ohne Mailversand: AppTest.
  */
 
 var APP = {
-  VERSION: '0.3.0',
+  VERSION: '0.5.0',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -35,7 +36,7 @@ var APP = {
   FARBE: { schwarz: '#000000', gold: '#D5AE49', gruen: '#2E7D32' }
 };
 
-var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz'];
+var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings'];
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
 
 // ───────────────────────────── Einstieg ─────────────────────────────
@@ -69,6 +70,16 @@ function appVerarbeiten_(a) {
     case 'termine':       return appMitSitzung_(a.token, function (b) { return appTermine_(b, a); });
     case 'prae':          return appMitSitzung_(a.token, function (b) { return appPrae_(b); });
     case 'obmann':        return appMitSitzung_(a.token, function (b) { return appObmann_(b); });
+    case 'einstellungen': return appMitSitzung_(a.token, function (b) { return appEinstellungen_(b, a); });
+    case 'eingaben':      return appMitSitzung_(a.token, function (b) { return appEingaben_(b); });
+    case 'sondertag':     return appMitSitzung_(a.token, function (b) { return appSondertag_(b, a); });
+    case 'sondertagEntfernen': return appMitSitzung_(a.token, function (b) { return appSondertagEntfernen_(b, a); });
+    case 'terminAbsagen': return appMitSitzung_(a.token, function (b) { return appTerminAbsagen_(b, a); });
+    case 'terminZuruecknehmen': return appMitSitzung_(a.token, function (b) { return appTerminZuruecknehmen_(b, a); });
+    case 'praeVorschau':  return appMitSitzung_(a.token, function (b) { return appPraeVorschau_(b, a); });
+    case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
+    case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
+    case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -213,7 +224,9 @@ function appBenutzer_(email) {
       rollen: appListe_(z[i][3]).map(function (r) { return r.toLowerCase(); })
         .filter(function (r) { return r === 'obmann' || r === 'trainer'; }),
       trainerDatei: String(z[i][4]).trim(),
-      kader: appListe_(z[i][5])
+      kader: appListe_(z[i][5]),
+      coTrainings: z[i][7] === true,
+      zeile: APP.R0 + i
     };
   }
   return null;
@@ -221,7 +234,7 @@ function appBenutzer_(email) {
 
 /** Was die App über den Benutzer erfährt (keine Datei-IDs). */
 function appProfil_(b) {
-  return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, hatTrainerdatei: !!b.trainerDatei };
+  return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, hatTrainerdatei: !!b.trainerDatei };
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */
@@ -234,26 +247,47 @@ function appVorname_(name) {
 
 var APP_CACHE_SEK = 300;   // gelesene Daten 5 Minuten zwischenspeichern
 
-/** Termine ab heute (Standard 42 Tage). Obmann sieht alle, Trainer:in die eigenen (Name oder Kader). */
+/**
+ * Termine ab heute (Standard 42 Tage).
+ * Obmann-Ansicht (alle=true): alle Termine. Trainer-Ansicht: Termine, in denen ich Haupttrainer:in bin,
+ * plus Termine der Kader, die ich gewählt habe, plus (wenn eingeschaltet) Termine, in denen ich
+ * 2. Trainer:in, Ersatz oder Assistent:in bin. Jeder Termin bringt seine Trainer:innen mit Funktion mit.
+ */
 function appTermine_(b, a) {
   var tage = Math.min(Math.max(Number(a.tage) || 42, 1), 120);
   var alle = !!a.alle && appHatRolle_(b, 'obmann');
-  var key = 'tm:' + appHash_(b.email + '|' + tage + '|' + alle);
+  var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + tage + '|' + alle + '|' + b.kader.join(',') + '|' + b.coTrainings);
   var c = appCacheLesen_(key);
   if (c) return c;
 
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var heute = appHeute_(), bis = new Date(heute.getTime() + tage * 86400000);
   var name = appNorm_(b.name);
+  var funktionen = appTrainingsFunktionen_(o);
+  var kaderAlle = {};
   var termine = appZeilen_(o, 'Termine', 17).map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: z[3], ende: z[4], training: z[5], kader: z[6],
-      ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13] };
+      ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13], geaendertVon: z[15] };
   }).filter(function (t) {
     if (!t.datum) return false;
+    appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
     if (d < heute || d > bis) return false;
-    t.meins = appListe_(t.haupt + ',' + t.weitere).some(function (n) { return appNorm_(n) === name; })
-      || appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
+    t.trainer = funktionen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)] || appTrainerOhneFunktion_(t);
+    // Haupttrainer:in steht im Termin selbst (kann von Hand geändert sein) → immer daraus
+    t.trainer = [{ funktion: 'Haupttrainer:in', name: t.haupt }].concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
+      .filter(function (x) { return x.name; });
+    var ich = t.trainer.filter(function (x) { return appNorm_(x.name) === name; }).map(function (x) { return x.funktion; });
+    var kaderTreffer = appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
+    t.grundAnzeige = ich.indexOf('Haupttrainer:in') >= 0 ? 'haupt' : ich.length && b.coTrainings ? 'co' : kaderTreffer ? 'kader' : '';
+    t.meineFunktion = ich.join(', ');
+    t.meins = !!t.grundAnzeige;
+    t.kannAbsagen = t.grundAnzeige === 'haupt' && t.status === 'geplant';
+    t.kannZuruecknehmen = t.status === 'abgesagt' && appNorm_(t.geaendertVon) === name;
+    t.kannTrotzdem = t.grundAnzeige === 'haupt' && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
+    t.trotzdemGesetzt = t.grundAnzeige === 'haupt' && t.status === 'geplant' && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
+    delete t.weitere;
+    delete t.geaendertVon;
     return alle || t.meins;
   });
   termine.sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
@@ -266,10 +300,73 @@ function appTermine_(b, a) {
     return { name: z[0], von: appIsoAusDe_(z[1]), bis: appIsoAusDe_(z[2]) };
   }).filter(function (f) { return f.von && f.bis && appDatum_(f.bis) >= heute && appDatum_(f.von) <= bis; });
 
-  var r = { ok: true, alle: alle, von: appIso_(heute), bis: appIso_(bis), termine: termine, sperren: sperren, ferien: ferien, stand: new Date().toISOString() };
+  var r = { ok: true, alle: alle, von: appIso_(heute), bis: appIso_(bis), termine: termine, sperren: sperren, ferien: ferien,
+    kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
+    auswahl: { kader: b.kader, coTrainings: b.coTrainings }, stand: new Date().toISOString() };
   appCacheSchreiben_(key, r);
   return r;
 }
+
+var APP_FUNKTIONEN = [
+  ['Haupttrainer:in', 'Haupttrainer:in'], ['2.Trainer:in', '2. Trainer:in'], ['1.Ersatztrainer', 'Ersatztrainer:in'],
+  ['Assistent 1', 'Assistent:in'], ['Assistent 2', 'Assistent:in']
+];
+
+/** Tab "Trainings" der Obmann-Datei: je Training/Tag/Beginn die Trainer:innen mit Funktion. */
+function appTrainingsFunktionen_(o) {
+  var s = o.getSheetByName('Trainings'), map = {};
+  if (!s) return map;
+  var v = s.getDataRange().getDisplayValues(), kz = -1;
+  for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
+  if (kz < 0) return map;
+  var h = v[kz].map(function (x) { return String(x).trim(); }), c = function (n) { return h.indexOf(n); };
+  v.slice(kz + 1).forEach(function (z) {
+    if (c('Training') < 0 || !String(z[c('Training')]).trim()) return;
+    var liste = [];
+    APP_FUNKTIONEN.forEach(function (f) {
+      var n = c(f[0]) >= 0 ? String(z[c(f[0])]).trim() : '';
+      if (n) liste.push({ funktion: f[1], name: n });
+    });
+    map[appTrainingsSchluessel_(z[c('Training')], z[c('Tag')], z[c('Beginn')])] = liste;
+  });
+  return map;
+}
+
+function appTrainingsSchluessel_(training, tag, beginn) {
+  var m = String(beginn || '').match(/(\d{1,2})[:.](\d{2})/);
+  return appNorm_(training) + '|' + String(tag || '').trim().slice(0, 2).toLowerCase() + '|' + (m ? ('0' + m[1]).slice(-2) + m[2] : '');
+}
+
+/** Ersatz, falls das Training im Tab "Trainings" nicht (mehr) gefunden wird: Weitere ohne genaue Funktion. */
+function appTrainerOhneFunktion_(t) {
+  return appListe_(t.weitere).map(function (n) { return { funktion: 'Co-Trainer:in', name: n }; });
+}
+
+/** Eigene Auswahl speichern: Kader (Spalte F) und Co-Trainings (Spalte H) in der eigenen Zeile von "App-Benutzer". */
+function appEinstellungen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var bekannt = {};
+  appZeilen_(o, 'Termine', 7).forEach(function (z) { appListe_(z[6]).forEach(function (k) { bekannt[k] = true; }); });
+  var kader = (Array.isArray(a.kader) ? a.kader : []).map(String).filter(function (k) { return bekannt[k]; });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER);
+    if (String(s.getRange(2, 8).getValue()).trim() !== 'Co-Trainings') {
+      s.getRange(2, 8).setValue('Co-Trainings').setBackground(APP.FARBE.gruen).setFontColor('#FFFFFF').setFontWeight('bold')
+        .setFontFamily('Calibri').setFontSize(10).setHorizontalAlignment('center');
+      s.getRange(1, 8).setBackground(APP.FARBE.schwarz);
+    }
+    // Zeile erneut prüfen (könnte sich seit dem Lesen verschoben haben)
+    if (appEmail_(s.getRange(b.zeile, 3).getValue()) !== b.email) return appFehler_('SERVER', 'Bitte nochmals versuchen.');
+    s.getRange(b.zeile, 6).setValue(kader.join(', '));
+    s.getRange(b.zeile, 8).insertCheckboxes().setValue(!!a.coTrainings);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, auswahl: { kader: kader, coTrainings: !!a.coTrainings } };
+}
+
 
 /** Stunden, Lohn und PRAE-Status je Monat aus der eigenen Trainerdatei (Tab Gesamtübersicht, Zeilen 3–14). */
 function appPrae_(b) {
@@ -441,13 +538,663 @@ function AppCacheLeeren() {
   Logger.log('Obmann-Cache geleert; persönliche Daten laufen nach höchstens 5 Minuten ab.');
 }
 
+// ───────────────────────────── Phase C: Trainer schreibend ─────────────────────────────
+//
+// Schreibt in die eigene Trainerdatei (Personal Calender, Gruppenblätter, Rechnungen, Übermittlungen)
+// und in den Tab "Termine" der Obmann-Datei. Logik wie die Knöpfe der Trainerdatei (Freigabe.gs,
+// PRAE.gs, Rechnungen.gs); dort greifen die Sperren per onEdit, hier werden sie selbst geprüft.
+
+var APP_PC = 'Personal Calender';
+var APP_PC_R0 = 3;            // Personal Calender: Zeile 3 = 1. September
+var APP_GR_R0 = 15;           // Gruppenblätter: Zeile 15 = 1. September
+var APP_SONDER = { zusatz: { spalte: 2, name: 'Zusatztraining' }, turnier: { spalte: 3, name: 'Turnier' }, ausfall: { spalte: 4, name: 'Urlaub/Ausfall' } };
+var APP_ST = { UEB: 'übermittelt', FREI: 'freigegeben', ZURUECK: 'zurückgewiesen' };
+var APP_LIVE_MARKER = 'Hilfsspalte Monatsansicht';
+var APP_RECH_MAX_TAG = 120;
+var APP_BELEG_ORDNER = 'PRAE Rechnungen';
+var APP_BELEG_MAX = 10 * 1024 * 1024;   // 10 MB
+var APP_MONATE = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+// Stammdaten der Trainerdatei: Feldnamen in Spalte A (wie STAMM_FELDER in Freigabe.gs)
+var APP_STAMM = { name: 'Familien- und Vorname', iban: 'IBAN', obmannMails: 'Obmann-E-Mails (mit Komma getrennt)' };
+
+/** Übersicht für die Seite "Eingaben": Gruppen, Sondertage rund um heute, Belege, gesperrte Monate. */
+function appEingaben_(b) {
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss, heute = appHeute_();
+  var von = new Date(heute.getTime() - 31 * 86400000), bis = new Date(heute.getTime() + 150 * 86400000);
+  var pc = ss.getSheetByName(APP_PC);
+  var sondertage = [], freiTage = [];
+  var gk = appGruppenKalender_(ss);
+  if (pc) pc.getRange(APP_PC_R0, 1, 366, 5).getValues().forEach(function (z, i) {
+    if (!(z[0] instanceof Date) || z[0] < von || z[0] > bis) return;
+    ['zusatz', 'turnier', 'ausfall'].forEach(function (art) {
+      var text = String(z[APP_SONDER[art].spalte - 1] || '').trim();
+      if (text) sondertage.push({ datum: appIso_(z[0]), art: art, text: text });
+    });
+    // Urlaub/Ausfall oder Feiertag ab heute: Trainings des Tages mit Haken "Training trotzdem"
+    var urlaub = String(z[3] || '').trim(), feiertag = String(z[4] || '').trim();
+    if ((!urlaub && !feiertag) || z[0] < heute) return;
+    var trainings = [];
+    Object.keys(gk).forEach(function (g) {
+      var w = gk[g].werte[i], d = gk[g].anzeige[i];
+      if (!w || !(w[0] instanceof Date) || appIso_(w[0]) !== appIso_(z[0]) || !d[0] || !d[1]) return;
+      trainings.push({ gruppe: g, beginn: appZeitText_(d[0]), ende: appZeitText_(d[1]), trotzdem: w[9] === true });
+    });
+    if (trainings.length) freiTage.push({ datum: appIso_(z[0]), grund: [feiertag ? 'Feiertag: ' + feiertag : '', urlaub].filter(String).join(' · '), trainings: trainings });
+  });
+  var belege = [];
+  var rs = ss.getSheetByName('Rechnungen');
+  if (rs && rs.getLastRow() >= 2) {
+    var n = rs.getLastRow() - 1, w = rs.getRange(2, 1, n, 3).getValues(), f = rs.getRange(2, 4, n, 1).getFormulas();
+    w.forEach(function (z, i) {
+      if (!(z[0] instanceof Date) || z[0] < new Date(heute.getTime() - 400 * 86400000)) return;
+      var m = String(f[i][0]).match(/HYPERLINK\("([^"]+)"/);
+      belege.push({ datum: appIso_(z[0]), betrag: Math.round(Number(z[1]) * 100) / 100, text: String(z[2] || ''), url: m ? m[1] : '' });
+    });
+    belege.sort(function (x, y) { return y.datum.localeCompare(x.datum); });
+    belege = belege.slice(0, 30);
+  }
+  return { ok: true, gruppen: Object.keys(gk), sondertage: sondertage, freiTage: freiTage, belege: belege,
+    gesperrt: appGesperrteMonate_(ss), stand: new Date().toISOString() };
+}
+
+/** Sondertag in den Personal Calender eintragen; Zusatztraining auch mit Zeiten ins Gruppenblatt. */
+function appSondertag_(b, a) {
+  var art = APP_SONDER[a.art] ? a.art : '';
+  if (!art) return appFehler_('EINGABE', 'Bitte die Art wählen.');
+  var datum = appIsoDatum_(a.datum);
+  if (!datum) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
+  var text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss;
+  if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var pc = ss.getSheetByName(APP_PC);
+    var zeile = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!zeile) return appFehler_('EINGABE', 'Das Datum liegt nicht in der Saison dieser Trainerdatei.');
+    if (art === 'zusatz') {
+      var gruppe = String(a.gruppe || '');
+      if (appGruppen_(ss).indexOf(gruppe) < 0) return appFehler_('EINGABE', 'Bitte die Gruppe wählen.');
+      var von = appZeitAnteil_(a.beginn), ende = appZeitAnteil_(a.ende);
+      if (von === null || ende === null || ende <= von) return appFehler_('EINGABE', 'Bitte Beginn und spätere Ende-Zeit eintragen (hh:mm).');
+      var gb = ss.getSheetByName(gruppe);
+      var gz = appKalenderZeile_(gb, APP_GR_R0, datum);
+      if (!gz) return appFehler_('EINGABE', 'Datum im Gruppenblatt nicht gefunden.');
+      var alt = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0];
+      if (alt[0] || alt[1]) return appFehler_('BELEGT', gruppe + ' hat an diesem Tag schon ein Training (' + alt[0] + '–' + alt[1] + '). Bitte in der Trainerdatei ändern.');
+      gb.getRange(gz, 2, 1, 2).setValues([[von, ende]]);
+      text = gruppe + ' ' + appZeitText_(a.beginn) + '–' + appZeitText_(a.ende) + (text ? ': ' + text : '');
+    } else if (!text) {
+      return appFehler_('EINGABE', 'Bitte eine kurze Beschreibung eintragen.');
+    }
+    var zelle = pc.getRange(zeile, APP_SONDER[art].spalte);
+    var bisher = String(zelle.getValue() || '').trim();
+    zelle.setValue(bisher ? bisher + ' · ' + text : text);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: APP_SONDER[art].name + ' eingetragen.' };
+}
+
+/** Sondertag-Zelle leeren; bei Zusatztrainings die damit eingetragenen Zeiten im Gruppenblatt mit. */
+function appSondertagEntfernen_(b, a) {
+  var art = APP_SONDER[a.art] ? a.art : '';
+  var datum = appIsoDatum_(a.datum);
+  if (!art || !datum) return appFehler_('EINGABE', 'Ungültige Angabe.');
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss;
+  if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var pc = ss.getSheetByName(APP_PC);
+    var zeile = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!zeile) return appFehler_('EINGABE', 'Datum nicht gefunden.');
+    var zelle = pc.getRange(zeile, APP_SONDER[art].spalte), text = String(zelle.getValue() || '');
+    if (art === 'zusatz') {
+      var gruppen = appGruppen_(ss), re = /(\S[^·:]*?) (\d{1,2}:\d{2})–(\d{1,2}:\d{2})/g, m;
+      while ((m = re.exec(text))) {
+        var g = m[1].trim();
+        if (gruppen.indexOf(g) < 0) continue;
+        var gb = ss.getSheetByName(g), gz = appKalenderZeile_(gb, APP_GR_R0, datum);
+        if (!gz) continue;
+        var z = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0];
+        if (appZeitText_(z[0]) === appZeitText_(m[2]) && appZeitText_(z[1]) === appZeitText_(m[3])) gb.getRange(gz, 2, 1, 2).clearContent();
+      }
+    }
+    zelle.clearContent();
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Entfernt.' };
+}
+
+/** Eigenes Training (Haupttrainer:in) absagen: Status, Grund, geändert von/am im Tab Termine. */
+function appTerminAbsagen_(b, a) {
+  var grund = String(a.grund || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!grund) return appFehler_('EINGABE', 'Bitte einen Grund angeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Termine');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var t;
+  try {
+    var r = appTerminZeile_(s, a.id);
+    if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    t = r.werte;
+    if (appNorm_(t[9]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Absagen kann nur die Haupttrainerin bzw. der Haupttrainer.');
+    if (String(t[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist bereits ' + t[11] + '.');
+    if (!(t[1] instanceof Date) || t[1] < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht abgesagt werden.');
+    s.getRange(r.zeile, 12, 1, 2).setValues([['abgesagt', grund]]);
+    s.getRange(r.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  var hinweis = '';
+  if (a.ausfall && b.trainerDatei) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund);
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
+}
+
+/** Eigene Absage zurücknehmen: Status wieder "geplant", Vermerk weg; TermineErzeugen übernimmt die Zeile wieder. */
+function appTerminZuruecknehmen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Termine');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var t;
+  try {
+    var r = appTerminZeile_(s, a.id);
+    if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    t = r.werte;
+    if (t[11] !== 'abgesagt' || appNorm_(t[15]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
+    s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', '']]);
+    s.getRange(r.zeile, 16, 1, 2).clearContent();
+  } finally {
+    lock.releaseLock();
+  }
+  if (b.trainerDatei && t[1] instanceof Date) appAusfallEntfernen_(b, t[1], 'Abgesagt: ' + t[5]);
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Absage zurückgenommen.' };
+}
+
+/** PRAE eines Monats: Vorschau (nur lesen) – Summe, Einsatztage, Rechnungen, Warnungen. */
+function appPraeVorschau_(b, a) {
+  var p = appPraePruefen_(b, a);
+  if (!p.ok) return p;
+  var snap = appPraeSnapshot_(p.ss, p.monat, p.jahr);
+  return { ok: true, jahr: p.jahr, monat: p.monat, summe: snap.summe, einsatztage: snap.einsatztage,
+    rechnungen: snap.rechnungen.length, warnungen: appPraeWarnungen_(snap, p.status) };
+}
+
+/** PRAE übermitteln wie der Knopf in der Trainerdatei: Snapshot in "Übermittlungen", Mail an die Obmann-Adressen. */
+function appPraeUebermitteln_(b, a) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var p = appPraePruefen_(b, a);
+    if (!p.ok) return p;
+    var ss = p.ss, jahr = p.jahr, monat = p.monat;
+    var snap = appPraeSnapshot_(ss, monat, jahr);
+    var s = appUebBlatt_(ss);
+    var zeile = p.status.zeile || s.getLastRow() + 1;
+    s.getRange(zeile, 1, 1, 9).setValues([[jahr, monat, APP_ST.UEB, new Date(), snap.summe, JSON.stringify(snap), '', '', '']]);
+    var titel = 'PRAE ' + APP_MONATE[monat - 1] + ' ' + jahr;
+    if ((Number(snap.summe) || 0) === 0) {           // 0 € → nichts zu verrechnen: sofort erledigt
+      var jetzt = new Date();
+      s.getRange(zeile, 3).setValue(APP_ST.FREI);
+      s.getRange(zeile, 8, 1, 3).setValues([['automatisch (0 €)', jetzt, jetzt]]);
+      appCacheNachSchreiben_(b);
+      return { ok: true, text: '0 € – nichts zu verrechnen. ' + titel + ' ist damit erledigt.' };
+    }
+    var obm = appListe_(appStamm_(ss, APP_STAMM.obmannMails)).map(appEmail_).filter(String);
+    snap.rechnungen.forEach(function (r) {
+      var id = (r.url.match(/[-\w]{25,}/) || [])[0];
+      if (id) obm.forEach(function (e) { try { DriveApp.getFileById(id).addViewer(e); } catch (x) { } });
+    });
+    if (obm.length) {
+      try {
+        MailApp.sendEmail({
+          to: obm.join(','), name: APP.ABSENDER,
+          subject: 'PRAE übermittelt: ' + snap.name + ' · ' + APP_MONATE[monat - 1] + ' ' + jahr,
+          body: snap.name + ' hat die PRAE für ' + APP_MONATE[monat - 1] + ' ' + jahr + ' über die Vereinsapp übermittelt.\n\nSumme: ' +
+            appEuro_(snap.summe) + '\nEinsatztage: ' + snap.einsatztage +
+            (snap.rechnungen.length ? '\nRechnungen: ' + snap.rechnungen.map(function (r) { return r.datum + ' ' + appEuro_(r.betrag) + ' ' + r.text; }).join('; ') : '') +
+            '\n\nBitte in der Obmann-Datei auf „Aktualisieren“ klicken und den Monat freigeben oder zurückweisen.'
+        });
+      } catch (x) { console.log('Mail: ' + x); }
+    }
+    appCacheNachSchreiben_(b);
+    return { ok: true, text: titel + ' übermittelt. Der Monat ist jetzt gesperrt.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Beleg (PDF/Foto) ins Vereins-Drive legen und im Tab "Rechnungen" der Trainerdatei eintragen. */
+function appBelegHochladen_(b, a) {
+  var datum = appIsoDatum_(a.datum);
+  var betrag = Number(String(a.betrag || '').replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  if (!datum || !(betrag > 0)) return appFehler_('EINGABE', 'Bitte Datum und Betrag prüfen.');
+  var mime = String(a.mime || '');
+  if (!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(mime)) return appFehler_('EINGABE', 'Nur PDF oder Foto (JPG, PNG).');
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(a.daten || '')); } catch (x) { return appFehler_('EINGABE', 'Datei konnte nicht gelesen werden.'); }
+  if (!bytes.length || bytes.length > APP_BELEG_MAX) return appFehler_('EINGABE', 'Die Datei darf höchstens 10 MB groß sein.');
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss;
+  if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  var text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  var name = appIso_(datum) + '_' + String(a.name || 'Beleg').replace(/[^\wÄÖÜäöüß.\- ]+/g, '_').slice(-80);
+  var ordner = appOrdner_(appOrdner_(null, APP_BELEG_ORDNER), b.name);
+  var datei = ordner.createFile(Utilities.newBlob(bytes, mime, name));
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var rs = appRechnungsBlatt_(ss);
+    var link = '=HYPERLINK("' + datei.getUrl() + '";"' + name.replace(/"/g, '') + '")';
+    rs.appendRow([datum, Math.round(betrag * 100) / 100, text, link, new Date(), 'über die Vereinsapp hochgeladen']);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Beleg gespeichert: ' + appEuro_(betrag) + ' am ' + Utilities.formatDate(datum, 'Europe/Vienna', 'dd.MM.yyyy') + '.' };
+}
+
+// ── Hilfen Phase C ──
+
+/** Trainings der Trainerdatei an einem Tag: Gruppen mit Beginn/Ende, Haken "Training trotzdem" (J), zählt (Dauer > 0). */
+function appTagTrainings_(ss, datum) {
+  var out = [];
+  appGruppen_(ss).forEach(function (g) {
+    var gb = ss.getSheetByName(g), z = appKalenderZeile_(gb, APP_GR_R0, datum);
+    if (!z) return;
+    var w = gb.getRange(z, 1, 1, 10).getValues()[0], d = gb.getRange(z, 2, 1, 2).getDisplayValues()[0];
+    if (!d[0] || !d[1]) return;
+    out.push({ gruppe: g, zeile: z, beginn: appZeitText_(d[0]), ende: appZeitText_(d[1]), trotzdem: w[9] === true, zaehlt: Number(w[3]) > 0 });
+  });
+  return out;
+}
+
+/** Alle Gruppenblätter auf einmal lesen (für die Übersicht): Gruppe → { r0Datum, werte, anzeige }. */
+function appGruppenKalender_(ss) {
+  var m = {};
+  appGruppen_(ss).forEach(function (g) {
+    var gb = ss.getSheetByName(g);
+    m[g] = { werte: gb.getRange(APP_GR_R0, 1, 366, 10).getValues(), anzeige: gb.getRange(APP_GR_R0, 2, 366, 2).getDisplayValues() };
+  });
+  return m;
+}
+
+/**
+ * "Training trotzdem" (Spalte J im Gruppenblatt) setzen oder entfernen – Entscheidung der Trainerin / des Trainers.
+ * Aufruf mit { datum, gruppe, wert } (Eingaben) oder { id, wert } (Feiertags-Termin aus "Termine", Gruppe über gleiche Zeiten).
+ * Bei einem Feiertags-Termin, in dem ich Haupttrainer:in bin, wird der Status im Tab Termine mitgezogen.
+ */
+function appTrotzdem_(b, a) {
+  var wert = !!a.wert;
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss, o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  var datum = null, gruppe = String(a.gruppe || ''), termin = null;
+  if (a.id) {
+    termin = appTerminZeile_(tm, a.id);
+    if (!termin) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    if (appNorm_(termin.werte[9]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer entscheidet.');
+    datum = termin.werte[1];
+    if (!(datum instanceof Date)) return appFehler_('EINGABE', 'Termin ohne Datum.');
+  } else {
+    datum = appIsoDatum_(a.datum);
+    if (!datum) return appFehler_('EINGABE', 'Ungültiges Datum.');
+  }
+  if (datum < appHeute_()) return appFehler_('STATUS', 'Vergangene Tage bitte in der Trainerdatei ändern.');
+  if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var hinweis = '';
+  try {
+    var tag = appTagTrainings_(ss, datum);
+    var g = termin
+      ? tag.filter(function (x) { return x.beginn === appZeitText_(termin.werte[3]) && x.ende === appZeitText_(termin.werte[4]); })[0]
+      : tag.filter(function (x) { return x.gruppe === gruppe; })[0];
+    if (g) ss.getSheetByName(g.gruppe).getRange(g.zeile, 10).setValue(wert);
+    else if (!termin) return appFehler_('EINGABE', 'An diesem Tag hat ' + (gruppe || 'die Gruppe') + ' in deiner Trainerdatei kein Training.');
+    else hinweis = ' Deine Trainerdatei hat zu diesen Zeiten kein Training – Stunden bitte dort prüfen.';
+    // Feiertags-Termin im Tab Termine nachziehen
+    if (!termin && g) {
+      var w = tm && tm.getLastRow() >= APP.R0 ? tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues() : [];
+      for (var i = 0; i < w.length; i++) {
+        if (w[i][1] instanceof Date && appIso_(w[i][1]) === appIso_(datum) && appNorm_(w[i][9]) === appNorm_(b.name)
+          && appZeitText_(w[i][3]) === g.beginn && appZeitText_(w[i][4]) === g.ende) { termin = { zeile: APP.R0 + i, werte: w[i] }; break; }
+      }
+    }
+    if (termin) {
+      var st = String(termin.werte[11]), gr = String(termin.werte[12]);
+      if (wert && st === 'entfällt' && /^Feiertag/.test(gr)) {
+        tm.getRange(termin.zeile, 12, 1, 2).setValues([['geplant', 'Findet trotz ' + gr + ' statt']]);
+        tm.getRange(termin.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+      } else if (!wert && st === 'geplant' && /^Findet trotz /.test(gr) && appNorm_(termin.werte[15]) === appNorm_(b.name)) {
+        tm.getRange(termin.zeile, 12, 1, 2).setValues([['entfällt', gr.replace(/^Findet trotz /, '').replace(/ statt$/, '')]]);
+        tm.getRange(termin.zeile, 16, 1, 2).clearContent();
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: (wert ? 'Training findet trotzdem statt.' : 'Training fällt aus (kein Haken „Training trotzdem“).') + hinweis };
+}
+
+
+function appTrainerdatei_(b) {
+  if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  if (!b.trainerDatei) return appFehler_('KEINE_DATEI', 'Für dich ist keine Trainerdatei hinterlegt.');
+  try { return { ok: true, ss: SpreadsheetApp.openById(b.trainerDatei) }; }
+  catch (x) { return appFehler_('DATEI', 'Deine Trainerdatei ist nicht erreichbar.'); }
+}
+
+/** Gruppen der Trainerdatei = Gruppenspalten der Gesamtübersicht (Zeile 1 Name, Zeile 2 "Trainings"), die als Blatt existieren. */
+function appGruppen_(ss) {
+  var g = ss.getSheetByName('Gesamtübersicht');
+  if (!g) return [];
+  var w = g.getRange(1, 1, 2, Math.min(g.getLastColumn(), 40)).getDisplayValues(), out = [];
+  for (var k = 3; k < w[1].length - 1; k++) {
+    var n = String(w[0][k]).trim();
+    if (w[1][k] === 'Trainings' && w[1][k + 1] === 'Stunden' && n && n !== 'Trainings' && ss.getSheetByName(n)) out.push(n);
+  }
+  return out;
+}
+
+/** Zeile des Datums in einem Kalenderblatt (Spalte A = Datum ab Zeile r0) oder 0. */
+function appKalenderZeile_(blatt, r0, datum) {
+  if (!blatt) return 0;
+  var erster = blatt.getRange(r0, 1).getValue();
+  if (!(erster instanceof Date)) return 0;
+  var start = new Date(erster.getFullYear(), erster.getMonth(), erster.getDate());
+  var diff = Math.round((datum - start) / 86400000);
+  if (diff < 0 || diff > 365) return 0;
+  var z = r0 + diff, wert = blatt.getRange(z, 1).getValue();
+  return wert instanceof Date && appIso_(wert) === appIso_(datum) ? z : 0;
+}
+
+function appUebStatus_(ss, jahr, monat) {
+  var s = ss.getSheetByName('Übermittlungen');
+  if (!s || s.getLastRow() < 2) return { zeile: 0, status: '' };
+  var w = s.getRange(2, 1, s.getLastRow() - 1, 7).getValues();
+  for (var i = 0; i < w.length; i++) if (Number(w[i][0]) === jahr && Number(w[i][1]) === monat) {
+    return { zeile: i + 2, status: String(w[i][2]), begruendung: String(w[i][6] || '') };
+  }
+  return { zeile: 0, status: '' };
+}
+
+function appMonatGesperrt_(ss, datum) {
+  var st = appUebStatus_(ss, datum.getFullYear(), datum.getMonth() + 1).status;
+  return st === APP_ST.UEB || st === APP_ST.FREI;
+}
+
+function appGesperrteMonate_(ss) {
+  var s = ss.getSheetByName('Übermittlungen'), out = [];
+  if (!s || s.getLastRow() < 2) return out;
+  s.getRange(2, 1, s.getLastRow() - 1, 3).getValues().forEach(function (z) {
+    if (z[2] === APP_ST.UEB || z[2] === APP_ST.FREI) out.push(Number(z[0]) + '-' + Number(z[1]));
+  });
+  return out;
+}
+
+function appUebBlatt_(ss) {
+  var s = ss.getSheetByName('Übermittlungen');
+  if (!s) {
+    s = ss.insertSheet('Übermittlungen');
+    s.getRange('A1:I1').setValues([['Jahr', 'Monat', 'Status', 'Übermittelt am', 'Summe', 'Daten', 'Begründung', 'Bearbeitet von', 'Bearbeitet am']])
+      .setFontWeight('bold').setBackground('#12603E').setFontColor('#FFFFFF');
+    s.setFrozenRows(1);
+    s.getRange('D2:D500').setNumberFormat('dd.MM.yyyy HH:mm'); s.getRange('I2:I500').setNumberFormat('dd.MM.yyyy HH:mm');
+    s.getRange('E2:E500').setNumberFormat('#,##0.00 "€"');
+    s.setColumnWidth(6, 120);
+  }
+  return s;
+}
+
+function appRechnungsBlatt_(ss) {
+  var s = ss.getSheetByName('Rechnungen');
+  if (!s) {
+    s = ss.insertSheet('Rechnungen');
+    s.getRange('A1:F1').setValues([['Datum', 'Betrag', 'Beschreibung', 'Datei', 'Hochgeladen am', 'Erkannter Text (Auszug)']])
+      .setFontWeight('bold').setBackground('#12603E').setFontColor('#FFFFFF');
+    s.setFrozenRows(1);
+    s.getRange('A2:A1000').setNumberFormat('dd.MM.yyyy');
+    s.getRange('B2:B1000').setNumberFormat('#,##0.00 "€"');
+    s.getRange('E2:E1000').setNumberFormat('dd.MM.yyyy HH:mm');
+    [95, 90, 260, 220, 130, 320].forEach(function (w, i) { s.setColumnWidth(i + 1, w); });
+  }
+  return s;
+}
+
+function appStamm_(ss, feld) {
+  var s = ss.getSheetByName('Stammdaten');
+  if (!s) return '';
+  var w = s.getRange(1, 1, Math.min(Math.max(s.getLastRow(), 1), 30), 2).getValues();
+  for (var i = 0; i < w.length; i++) if (String(w[i][0]).trim() === feld) return w[i][1];
+  return '';
+}
+
+/** Saisonjahr eines Monats wie praeJahr_ in PRAE.gs. */
+function appPraeJahr_(ss, monat) {
+  var s = Number(ss.getSheetByName(APP_PC).getRange('A1').getValue());
+  if (s > 2000) return monat >= 9 ? s : s + 1;
+  var g = Number(ss.getSheetByName('Gesamtübersicht').getRange('A18').getValue());
+  return g > 2000 ? g : new Date().getFullYear();
+}
+
+function appPraePruefen_(b, a) {
+  var monat = Number(a.monat), jahr = Number(a.jahr);
+  if (!(monat >= 1 && monat <= 12)) return appFehler_('EINGABE', 'Ungültiger Monat.');
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss;
+  if (appPraeJahr_(ss, monat) !== jahr) return appFehler_('EINGABE', 'Monat gehört nicht zur Saison deiner Trainerdatei.');
+  var titel = APP_MONATE[monat - 1] + ' ' + jahr;
+  if (new Date() < new Date(jahr, monat, 1)) return appFehler_('ZU_FRUEH', 'Übermitteln ist erst ab dem 1. des Folgemonats möglich.');
+  var st = appUebStatus_(ss, jahr, monat);
+  if (st.status === APP_ST.UEB) return appFehler_('STATUS', titel + ' wurde bereits übermittelt und wartet auf die Kontrolle durch den Obmann.');
+  if (st.status === APP_ST.FREI) return appFehler_('STATUS', titel + ' ist bereits freigegeben.');
+  if (!appStamm_(ss, APP_STAMM.name) || !appStamm_(ss, APP_STAMM.iban)) return appFehler_('STAMMDATEN', 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ Name und IBAN eintragen.');
+  return { ok: true, ss: ss, jahr: jahr, monat: monat, status: st };
+}
+
+function appPraeWarnungen_(snap, st) {
+  var w = [];
+  if (snap.summe > 720) w.push('Die Monatssumme liegt über 720 €.');
+  if ((Number(snap.summe) || 0) === 0) w.push('Keine Stunden in diesem Monat (0 €). Der Monat wird nach dem Übermitteln automatisch als erledigt markiert.');
+  if (snap.rest > 0) w.push(appEuro_(snap.rest) + ' der Rechnungen passen nicht in freie Tagesfelder.');
+  Object.keys(snap.tage).forEach(function (t) { if (snap.tage[t] > APP_RECH_MAX_TAG) w.push('Tag ' + t + ': ' + appEuro_(snap.tage[t]) + ' (über Tageshöchstsatz 120 €).'); });
+  if (st && st.status === APP_ST.ZURUECK) w.push('Letzte Zurückweisung: ' + st.begruendung);
+  return w;
+}
+
+/**
+ * Snapshot wie uebSnapshot_ (Freigabe.gs) + praeTagesbetraege_ (PRAE.gs): Monatsansicht der Gesamtübersicht
+ * kurz auf den Monat stellen, Tagesbeträge und Zeilen lesen, Auswahl zurückstellen; Rechnungen verteilen.
+ */
+function appPraeSnapshot_(ss, monat, jahr) {
+  var g = ss.getSheetByName('Gesamtübersicht');
+  var hc = appLiveSpalte_(g);
+  if (!hc) throw new Error('Hilfsspalte der Monatsansicht nicht gefunden.');
+  var zelle = g.getRange(22, hc), vorher = zelle.getValue();
+  var kopf, werte, anzeige;
+  zelle.setValue(monat);
+  SpreadsheetApp.flush();
+  try {
+    var k = g.getRange(23, 1, 1, Math.min(g.getMaxColumns(), 30)).getDisplayValues()[0].map(function (x) { return String(x).trim(); });
+    var iBetrag = k.lastIndexOf('Betrag'), iTurnier = k.indexOf('Turnier');
+    if (iBetrag < 0 || iTurnier < 0) throw new Error('Monatsansicht: Spalten „Turnier“/„Betrag“ nicht gefunden.');
+    kopf = k.slice(0, iBetrag + 1);
+    werte = g.getRange(24, 1, 40, kopf.length).getValues();
+    anzeige = g.getRange(24, 1, 40, kopf.length).getDisplayValues();
+  } finally {
+    if (String(vorher) !== String(monat)) { zelle.setValue(vorher); SpreadsheetApp.flush(); }
+  }
+  var leer = function (w) { return !w || /^[\s0:,.€-]*$/.test(w); };
+  var gruppen = [], turniere = [], tage = {};
+  werte.forEach(function (z, zi) {
+    var d = appPraeDatum_(z[0]);
+    if (!d || d.getMonth() + 1 !== monat || d.getFullYear() !== jahr) return;
+    for (var i = 1; i < iTurnier; i++) if (!leer(anzeige[zi][i]) && kopf[i] && gruppen.indexOf(kopf[i]) < 0) gruppen.push(kopf[i]);
+    var tu = leer(anzeige[zi][iTurnier]) ? '' : anzeige[zi][iTurnier].trim();
+    if (tu && turniere.indexOf(tu) < 0) turniere.push(tu);
+    var betrag = Number(z[iBetrag]) || 0;
+    if (betrag) tage[d.getDate()] = Math.round(((tage[d.getDate()] || 0) + betrag) * 100) / 100;
+  });
+  var zweck = [];
+  if (gruppen.length) zweck.push('Kurskosten ' + gruppen.join(', '));
+  if (turniere.length) zweck.push('Turnier (' + turniere.join(', ') + ')');
+  zweck = zweck.join('\n');
+  var einsatztage = Object.keys(tage).length;
+  var zeilen = anzeige.filter(function (z) { return z[0] && !/^Keine/.test(z[0]); });
+
+  var rech = [], rs = ss.getSheetByName('Rechnungen');
+  if (rs && rs.getLastRow() >= 2) {
+    var n = rs.getLastRow() - 1, rw = rs.getRange(2, 1, n, 3).getValues(), rf = rs.getRange(2, 4, n, 1).getFormulas();
+    rw.forEach(function (z, i) {
+      if (z[0] instanceof Date && z[0].getMonth() + 1 === monat && z[0].getFullYear() === jahr && Number(z[1]) > 0) {
+        var m = String(rf[i][0]).match(/HYPERLINK\("([^"]+)"/);
+        rech.push({ datum: Utilities.formatDate(z[0], 'Europe/Vienna', 'dd.MM.yyyy'), betrag: Math.round(Number(z[1]) * 100) / 100,
+          text: String(z[2] || ''), url: m ? m[1] : '' });
+      }
+    });
+  }
+  var verteilung = appRechnungenVerteilen_(tage, rech, monat, jahr);
+  if (rech.length) zweck = (zweck ? zweck + '\n' : '') + 'Rechnungen: ' + rech.map(function (r) { return r.text || appEuro_(r.betrag); }).join(', ');
+  var summe = Math.round(Object.keys(tage).reduce(function (s, t) { return s + tage[t]; }, 0) * 100) / 100;
+  return { name: String(appStamm_(ss, APP_STAMM.name) || ''), jahr: jahr, monat: monat, kopf: kopf, zeilen: zeilen, tage: tage,
+    zweck: zweck, summe: summe, rechnungen: rech, einsatztage: einsatztage, rest: verteilung.rest };
+}
+
+/** Wie praeRechnungenVerteilen_: Rechnungssumme auf Tage ohne Einsatz verteilen (max. 120 € je Tag). Ändert "tage". */
+function appRechnungenVerteilen_(tage, rech, monat, jahr) {
+  var rest = Math.round(rech.reduce(function (s, r) { return s + r.betrag; }, 0) * 100) / 100;
+  var tageImMonat = new Date(jahr, monat, 0).getDate();
+  for (var t = 1; t <= tageImMonat && rest > 0.001; t++) {
+    if (tage[t]) continue;
+    var b = Math.min(APP_RECH_MAX_TAG, rest);
+    tage[t] = Math.round(b * 100) / 100;
+    rest = Math.round((rest - b) * 100) / 100;
+  }
+  return { rest: rest };
+}
+
+function appLiveSpalte_(g) {
+  var max = g.getMaxColumns();
+  if (max <= 30) return 0;
+  var notizen = g.getRange(1, 31, 1, max - 30).getNotes()[0];
+  for (var i = notizen.length - 1; i >= 0; i--) if (String(notizen[i]).indexOf(APP_LIVE_MARKER) === 0) return 31 + i;
+  return 0;
+}
+
+function appPraeDatum_(w) {
+  if (w instanceof Date) return w;
+  var m = String(w).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+}
+
+function appTerminZeile_(s, id) {
+  id = String(id || '').trim();
+  if (!s || !id || s.getLastRow() < APP.R0) return null;
+  var w = s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 17).getValues();
+  for (var i = 0; i < w.length; i++) if (String(w[i][0]).trim() === id) return { zeile: APP.R0 + i, werte: w[i] };
+  return null;
+}
+
+/**
+ * Absage in der Stundenliste: Vermerk im Personal Calender (Spalte Urlaub/Ausfälle). Der gilt in der Trainerdatei
+ * für alle Gruppen des Tages – außer "Training trotzdem" (Spalte J) ist angehakt. Darum: abgesagte Gruppe (gleiche
+ * Zeiten) Haken weg, die anderen Gruppen, die an dem Tag bisher Stunden hatten, bekommen den Haken und zählen weiter.
+ */
+function appAusfallVermerken_(b, datum, beginn, ende, text) {
+  try {
+    var ss = SpreadsheetApp.openById(b.trainerDatei);
+    if (appMonatGesperrt_(ss, datum)) return 'Stundenliste nicht geändert: Monat ist bereits übermittelt.';
+    var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!z) return 'Stundenliste nicht geändert: Datum nicht in deiner Trainerdatei.';
+    var tag = appTagTrainings_(ss, datum);
+    var treffer = tag.filter(function (g) { return g.beginn === appZeitText_(beginn) && g.ende === appZeitText_(ende); });
+    if (!treffer.length) return 'Stundenliste nicht geändert: Training mit diesen Zeiten in deiner Trainerdatei nicht gefunden.';
+    var andere = [];
+    tag.forEach(function (g) {
+      var gb = ss.getSheetByName(g.gruppe);
+      if (treffer.indexOf(g) >= 0) { if (g.trotzdem) gb.getRange(g.zeile, 10).setValue(false); }
+      else if (g.zaehlt && !g.trotzdem) { gb.getRange(g.zeile, 10).setValue(true); andere.push(g.gruppe); }
+    });
+    var c = pc.getRange(z, APP_SONDER.ausfall.spalte), alt = String(c.getValue() || '').trim();
+    c.setValue(alt ? alt + ' · ' + text : text);
+    return 'In deiner Stundenliste als Ausfall vermerkt' + (andere.length ? ' (' + andere.join(', ') + ' an diesem Tag bleibt: „Training trotzdem“ angehakt).' : '.');
+  } catch (x) {
+    console.log('Ausfall: ' + x);
+    return 'Stundenliste nicht geändert (Trainerdatei nicht erreichbar).';
+  }
+}
+
+function appAusfallEntfernen_(b, datum, anfang) {
+  try {
+    var ss = SpreadsheetApp.openById(b.trainerDatei);
+    if (appMonatGesperrt_(ss, datum)) return;
+    var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
+    if (!z) return;
+    var c = pc.getRange(z, APP_SONDER.ausfall.spalte);
+    var teile = String(c.getValue() || '').split(' · ').filter(function (x) { return x.trim() && x.indexOf(anfang) !== 0; });
+    if (teile.length) c.setValue(teile.join(' · ')); else c.clearContent();
+  } catch (x) { console.log('Ausfall entfernen: ' + x); }
+}
+
+function appOrdner_(eltern, name) {
+  var it = eltern ? eltern.getFoldersByName(name) : DriveApp.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return eltern ? eltern.createFolder(name) : DriveApp.createFolder(name);
+}
+
+function appIsoDatum_(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
+  var d = appDatum_(iso);
+  return isNaN(d.getTime()) || appIso_(d) !== iso ? null : d;
+}
+
+/** "18:00" → Tagesanteil (wie uhrzeit_ in Code.gs); ungültig → null. */
+function appZeitAnteil_(t) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return (Number(m[1]) * 60 + Number(m[2])) / 1440;
+}
+
+function appZeitText_(t) {
+  var m = /(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+
+function appEuro_(x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; }
+
+/** Nach jedem Schreiben: eigene PRAE-Daten, Termine (alle) und Obmann-Übersicht neu lesen. */
+function appCacheNachSchreiben_(b) {
+  var c = CacheService.getScriptCache();
+  c.removeAll(['pr:' + appHash_(b.email), 'obm']);
+  c.put('gen', String(Date.now()), 21600);
+}
+
+function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
+
+
 // ───────────────────────────── Einrichtung ─────────────────────────────
 
 /** Einmalig: Tabs anlegen und Pilot-Benutzer aus dem Tab "Trainer" eintragen. Bestehende Zeilen bleiben. */
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer',
-    APP_KOPF_BENUTZER, [60, 200, 240, 140, 200, 200, 240]);
+    APP_KOPF_BENUTZER, [60, 200, 240, 140, 200, 200, 240, 100]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
   s.getRange(APP.R0, 3, s.getMaxRows() - 2, 3).setNumberFormat('dd.mm.yyyy hh:mm');

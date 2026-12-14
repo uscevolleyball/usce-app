@@ -12,7 +12,10 @@ function blatt(zeilen) {
     getRange(r, c, nr = 1, nc = 1) { const self = this; return {
       getValues() { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push((self.z[r-1+i]||[])[c-1+j] ?? ''); o.push(row);} return o; },
       getDisplayValues() { return this.getValues().map(r => r.map(v => v === true ? 'TRUE' : v === false ? 'FALSE' : String(v))); },
-      setValue(v) { self.z[r-1][c-1] = v; return this; },
+      getValue() { return (self.z[r-1]||[])[c-1] ?? ''; },
+      setValue(v) { while (self.z.length < r) self.z.push([]); self.z[r-1][c-1] = v; return this; },
+      insertCheckboxes() { return this; }, setBackground() { return this; }, setFontColor() { return this; }, setFontWeight() { return this; },
+      setFontFamily() { return this; }, setFontSize() { return this; }, setHorizontalAlignment() { return this; },
     }; },
     appendRow(row) { this.z.length = this.getLastRow(); this.z.push(row.slice()); },
     deleteRow(r) { this.z.splice(r-1, 1); },
@@ -34,6 +37,10 @@ const obmann = {
     ['t2', de(plus(1)), 'Di', '17:00', '19:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Zöschg Jakob', 'Ibertsberger  Sebastian', 'entfällt', 'Halle gesperrt (MSE)', '', 'Regel', '', ''],
     ['t3', de(plus(2)), 'Mi', '19:00', '21:00', 'Hobby Mixed', 'Hobby Mixed', 'VS Kraiwiesen', 'VSK', 'Schmied Walter', '', 'geplant', '', 'Turnier', 'Regel', '', ''],
     ['t4', de(plus(60)), 'Mi', '19:00', '21:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', '']]),
+  'Trainings': blatt([['USC Eugendorf · Trainings'], [],
+    ['Tag', 'Training', 'Kader', 'Beginn', 'Ende', 'Ort', 'Haupttrainer:in', '2.Trainer:in', '1.Ersatztrainer', 'Assistent 1', 'Assistent 2'],
+    ['Dienstag', 'U18', 'U18', '17:00:00', '19:00:00', 'MS Eugendorf', 'Zöschg Jakob', 'Ibertsberger Sebastian', 'Bammer Philipp', '', ''],
+    ['Montag', 'Kleinfeld', 'Kleinfeld', '18:00', '20:00', 'VS Eugendorf', 'Ibertsberger Sebastian', '', '', 'Auer Michael', '']]),
   'Sperren': blatt([T, K, [de(plus(1)), 'MSE', '', '', 'Weihnachtsfeier', 'Mail', ''], [de(plus(-3)), 'VSE', '', '', 'alt', '', '']]),
   'Ferien': blatt([T, K, ['Weihnachtsferien', de(plus(5)), de(plus(20)), 'API'], ['Sommerferien', de(plus(200)), de(plus(260)), 'API']]),
   'Trainer': blatt([['Status', 'Rolle', 'Trainer-Rolle', 'Trainer:in', 'E-Mail', 'Datei-ID'],
@@ -83,8 +90,23 @@ const basti = sitzung('basti@example.org'), tom = sitzung('tom@example.org');
 
 // Termine Trainer:in (eigene, ab heute, 42 Tage)
 let r = call({ aktion: 'termine', token: basti });
-assert.ok(r.ok); assert.deepStrictEqual(r.termine.map(t => t.id), ['t1', 't2'], 'eigene Termine inkl. Weitere Trainer:innen, ohne gestern/zu spät');
-assert.strictEqual(r.termine[1].status, 'entfällt'); assert.strictEqual(r.alle, false);
+assert.ok(r.ok); assert.deepStrictEqual(r.termine.map(t => t.id), ['t1'], 'nur als Haupttrainer:in, ohne gestern/zu spät');
+assert.deepStrictEqual(r.termine[0].trainer, [{ funktion: 'Haupttrainer:in', name: 'Ibertsberger Sebastian' }, { funktion: 'Assistent:in', name: 'Auer Michael' }], 'Funktionen aus Tab Trainings');
+assert.strictEqual(r.termine[0].grundAnzeige, 'haupt'); assert.strictEqual(r.alle, false);
+assert.deepStrictEqual(r.kaderListe, ['Hobby Mixed', 'Kleinfeld', 'U18']);
+// Co-Trainings einschalten → U18 (2. Trainer:in) kommt dazu
+assert.ok(call({ aktion: 'einstellungen', token: basti, kader: [], coTrainings: true }).ok);
+assert.strictEqual(obmann['App-Benutzer'].z[2][7], true); assert.strictEqual(obmann['App-Benutzer'].z[1][7], 'Co-Trainings');
+r = call({ aktion: 'termine', token: basti });
+assert.deepStrictEqual(r.termine.map(t => t.id), ['t1', 't2']);
+assert.strictEqual(r.termine[1].status, 'entfällt'); assert.strictEqual(r.termine[1].meineFunktion, '2. Trainer:in');
+assert.strictEqual(r.termine[1].trainer[2].funktion, 'Ersatztrainer:in');
+// Kader wählen (unbekannte Kader werden verworfen)
+assert.deepStrictEqual(call({ aktion: 'einstellungen', token: basti, kader: ['Hobby Mixed', 'Erfunden'], coTrainings: false }).auswahl, { kader: ['Hobby Mixed'], coTrainings: false });
+r = call({ aktion: 'termine', token: basti });
+assert.deepStrictEqual(r.termine.map(t => t.id + ':' + t.grundAnzeige), ['t1:haupt', 't3:kader']);
+assert.strictEqual(r.termine[1].trainer[0].name, 'Schmied Walter', 'Fallback ohne Eintrag in Trainings');
+call({ aktion: 'einstellungen', token: basti, kader: [], coTrainings: false });
 assert.deepStrictEqual(r.sperren.map(s => s.grund), ['Weihnachtsfeier']);
 assert.deepStrictEqual(r.ferien.map(f => f.name), ['Weihnachtsferien']);
 // Obmann: alle
@@ -94,7 +116,7 @@ r = call({ aktion: 'termine', token: basti, alle: true, tage: 90 });
 assert.ok(r.termine.some(t => t.id === 't4'), 'längerer Zeitraum');
 // Trainer ohne Obmann-Rolle darf nicht "alle", Kader-Zuordnung greift
 r = call({ aktion: 'termine', token: tom, alle: true });
-assert.strictEqual(r.alle, false); assert.deepStrictEqual(r.termine.map(t => t.id), ['t2']);
+assert.strictEqual(r.alle, false); assert.deepStrictEqual(r.termine.map(t => t.id + ':' + t.grundAnzeige), ['t2:kader']);
 // PRAE
 r = call({ aktion: 'prae', token: basti });
 assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.saison, '2026/27'); assert.strictEqual(r.monate.length, 12);
