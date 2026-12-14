@@ -13,7 +13,7 @@ später über eine Apps-Script-Web-App im Vereinskonto aus Google Sheets.
 | `index.html`, `style.css`, `app.js` | Startseite im Vereinsdesign (schwarz/gold) |
 | `manifest.webmanifest` | macht die Seite am Handy installierbar |
 | `sw.js` | Service Worker: Offline-Start, Cache |
-| `icons/` | App-Symbole (Platzhalter, bis das echte Emblem als Symbol hinterlegt ist) |
+| `icons/` | App-Symbole aus dem Standard-Emblem (Vorlage `quelle-standard.png`, kommt per `EmblemIconQuelleHochladen` aus dem Obmann-Skript) |
 | `emblem/aktuell.png` | **stabile Bildadresse** für das aktuelle Saisonemblem |
 | `.nojekyll` | GitHub Pages liefert die Dateien unverändert aus |
 
