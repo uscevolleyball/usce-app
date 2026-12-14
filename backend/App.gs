@@ -78,6 +78,7 @@ function appVerarbeiten_(a) {
     case 'terminZuruecknehmen': return appMitSitzung_(a.token, function (b) { return appTerminZuruecknehmen_(b, a); });
     case 'praeVorschau':  return appMitSitzung_(a.token, function (b) { return appPraeVorschau_(b, a); });
     case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
+    case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -283,6 +284,8 @@ function appTermine_(b, a) {
     t.meins = !!t.grundAnzeige;
     t.kannAbsagen = t.grundAnzeige === 'haupt' && t.status === 'geplant';
     t.kannZuruecknehmen = t.status === 'abgesagt' && appNorm_(t.geaendertVon) === name;
+    t.kannTrotzdem = t.grundAnzeige === 'haupt' && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
+    t.trotzdemGesetzt = t.grundAnzeige === 'haupt' && t.status === 'geplant' && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
     delete t.weitere;
     delete t.geaendertVon;
     return alle || t.meins;
@@ -561,13 +564,24 @@ function appEingaben_(b) {
   var ss = t.ss, heute = appHeute_();
   var von = new Date(heute.getTime() - 31 * 86400000), bis = new Date(heute.getTime() + 150 * 86400000);
   var pc = ss.getSheetByName(APP_PC);
-  var sondertage = [];
-  if (pc) pc.getRange(APP_PC_R0, 1, 366, 4).getValues().forEach(function (z) {
+  var sondertage = [], freiTage = [];
+  var gk = appGruppenKalender_(ss);
+  if (pc) pc.getRange(APP_PC_R0, 1, 366, 5).getValues().forEach(function (z, i) {
     if (!(z[0] instanceof Date) || z[0] < von || z[0] > bis) return;
     ['zusatz', 'turnier', 'ausfall'].forEach(function (art) {
       var text = String(z[APP_SONDER[art].spalte - 1] || '').trim();
       if (text) sondertage.push({ datum: appIso_(z[0]), art: art, text: text });
     });
+    // Urlaub/Ausfall oder Feiertag ab heute: Trainings des Tages mit Haken "Training trotzdem"
+    var urlaub = String(z[3] || '').trim(), feiertag = String(z[4] || '').trim();
+    if ((!urlaub && !feiertag) || z[0] < heute) return;
+    var trainings = [];
+    Object.keys(gk).forEach(function (g) {
+      var w = gk[g].werte[i], d = gk[g].anzeige[i];
+      if (!w || !(w[0] instanceof Date) || appIso_(w[0]) !== appIso_(z[0]) || !d[0] || !d[1]) return;
+      trainings.push({ gruppe: g, beginn: appZeitText_(d[0]), ende: appZeitText_(d[1]), trotzdem: w[9] === true });
+    });
+    if (trainings.length) freiTage.push({ datum: appIso_(z[0]), grund: [feiertag ? 'Feiertag: ' + feiertag : '', urlaub].filter(String).join(' · '), trainings: trainings });
   });
   var belege = [];
   var rs = ss.getSheetByName('Rechnungen');
@@ -581,7 +595,7 @@ function appEingaben_(b) {
     belege.sort(function (x, y) { return y.datum.localeCompare(x.datum); });
     belege = belege.slice(0, 30);
   }
-  return { ok: true, gruppen: appGruppen_(ss), sondertage: sondertage, belege: belege,
+  return { ok: true, gruppen: Object.keys(gk), sondertage: sondertage, freiTage: freiTage, belege: belege,
     gesperrt: appGesperrteMonate_(ss), stand: new Date().toISOString() };
 }
 
@@ -683,7 +697,7 @@ function appTerminAbsagen_(b, a) {
     lock.releaseLock();
   }
   var hinweis = '';
-  if (a.ausfall && b.trainerDatei) hinweis = appAusfallVermerken_(b, t[1], 'Abgesagt: ' + t[5] + ' – ' + grund);
+  if (a.ausfall && b.trainerDatei) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund);
   appCacheNachSchreiben_(b);
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
 }
@@ -794,6 +808,89 @@ function appBelegHochladen_(b, a) {
 }
 
 // ── Hilfen Phase C ──
+
+/** Trainings der Trainerdatei an einem Tag: Gruppen mit Beginn/Ende, Haken "Training trotzdem" (J), zählt (Dauer > 0). */
+function appTagTrainings_(ss, datum) {
+  var out = [];
+  appGruppen_(ss).forEach(function (g) {
+    var gb = ss.getSheetByName(g), z = appKalenderZeile_(gb, APP_GR_R0, datum);
+    if (!z) return;
+    var w = gb.getRange(z, 1, 1, 10).getValues()[0], d = gb.getRange(z, 2, 1, 2).getDisplayValues()[0];
+    if (!d[0] || !d[1]) return;
+    out.push({ gruppe: g, zeile: z, beginn: appZeitText_(d[0]), ende: appZeitText_(d[1]), trotzdem: w[9] === true, zaehlt: Number(w[3]) > 0 });
+  });
+  return out;
+}
+
+/** Alle Gruppenblätter auf einmal lesen (für die Übersicht): Gruppe → { r0Datum, werte, anzeige }. */
+function appGruppenKalender_(ss) {
+  var m = {};
+  appGruppen_(ss).forEach(function (g) {
+    var gb = ss.getSheetByName(g);
+    m[g] = { werte: gb.getRange(APP_GR_R0, 1, 366, 10).getValues(), anzeige: gb.getRange(APP_GR_R0, 2, 366, 2).getDisplayValues() };
+  });
+  return m;
+}
+
+/**
+ * "Training trotzdem" (Spalte J im Gruppenblatt) setzen oder entfernen – Entscheidung der Trainerin / des Trainers.
+ * Aufruf mit { datum, gruppe, wert } (Eingaben) oder { id, wert } (Feiertags-Termin aus "Termine", Gruppe über gleiche Zeiten).
+ * Bei einem Feiertags-Termin, in dem ich Haupttrainer:in bin, wird der Status im Tab Termine mitgezogen.
+ */
+function appTrotzdem_(b, a) {
+  var wert = !!a.wert;
+  var t = appTrainerdatei_(b);
+  if (!t.ok) return t;
+  var ss = t.ss, o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  var datum = null, gruppe = String(a.gruppe || ''), termin = null;
+  if (a.id) {
+    termin = appTerminZeile_(tm, a.id);
+    if (!termin) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    if (appNorm_(termin.werte[9]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer entscheidet.');
+    datum = termin.werte[1];
+    if (!(datum instanceof Date)) return appFehler_('EINGABE', 'Termin ohne Datum.');
+  } else {
+    datum = appIsoDatum_(a.datum);
+    if (!datum) return appFehler_('EINGABE', 'Ungültiges Datum.');
+  }
+  if (datum < appHeute_()) return appFehler_('STATUS', 'Vergangene Tage bitte in der Trainerdatei ändern.');
+  if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var hinweis = '';
+  try {
+    var tag = appTagTrainings_(ss, datum);
+    var g = termin
+      ? tag.filter(function (x) { return x.beginn === appZeitText_(termin.werte[3]) && x.ende === appZeitText_(termin.werte[4]); })[0]
+      : tag.filter(function (x) { return x.gruppe === gruppe; })[0];
+    if (g) ss.getSheetByName(g.gruppe).getRange(g.zeile, 10).setValue(wert);
+    else if (!termin) return appFehler_('EINGABE', 'An diesem Tag hat ' + (gruppe || 'die Gruppe') + ' in deiner Trainerdatei kein Training.');
+    else hinweis = ' Deine Trainerdatei hat zu diesen Zeiten kein Training – Stunden bitte dort prüfen.';
+    // Feiertags-Termin im Tab Termine nachziehen
+    if (!termin && g) {
+      var w = tm && tm.getLastRow() >= APP.R0 ? tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues() : [];
+      for (var i = 0; i < w.length; i++) {
+        if (w[i][1] instanceof Date && appIso_(w[i][1]) === appIso_(datum) && appNorm_(w[i][9]) === appNorm_(b.name)
+          && appZeitText_(w[i][3]) === g.beginn && appZeitText_(w[i][4]) === g.ende) { termin = { zeile: APP.R0 + i, werte: w[i] }; break; }
+      }
+    }
+    if (termin) {
+      var st = String(termin.werte[11]), gr = String(termin.werte[12]);
+      if (wert && st === 'entfällt' && /^Feiertag/.test(gr)) {
+        tm.getRange(termin.zeile, 12, 1, 2).setValues([['geplant', 'Findet trotz ' + gr + ' statt']]);
+        tm.getRange(termin.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+      } else if (!wert && st === 'geplant' && /^Findet trotz /.test(gr) && appNorm_(termin.werte[15]) === appNorm_(b.name)) {
+        tm.getRange(termin.zeile, 12, 1, 2).setValues([['entfällt', gr.replace(/^Findet trotz /, '').replace(/ statt$/, '')]]);
+        tm.getRange(termin.zeile, 16, 1, 2).clearContent();
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: (wert ? 'Training findet trotzdem statt.' : 'Training fällt aus (kein Haken „Training trotzdem“).') + hinweis };
+}
+
 
 function appTrainerdatei_(b) {
   if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
@@ -1014,16 +1111,29 @@ function appTerminZeile_(s, id) {
   return null;
 }
 
-/** Vermerk im Personal Calender, Spalte Urlaub/Ausfälle (gilt dort für alle Gruppen an dem Tag). */
-function appAusfallVermerken_(b, datum, text) {
+/**
+ * Absage in der Stundenliste: Vermerk im Personal Calender (Spalte Urlaub/Ausfälle). Der gilt in der Trainerdatei
+ * für alle Gruppen des Tages – außer "Training trotzdem" (Spalte J) ist angehakt. Darum: abgesagte Gruppe (gleiche
+ * Zeiten) Haken weg, die anderen Gruppen, die an dem Tag bisher Stunden hatten, bekommen den Haken und zählen weiter.
+ */
+function appAusfallVermerken_(b, datum, beginn, ende, text) {
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
     if (appMonatGesperrt_(ss, datum)) return 'Stundenliste nicht geändert: Monat ist bereits übermittelt.';
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return 'Stundenliste nicht geändert: Datum nicht in deiner Trainerdatei.';
+    var tag = appTagTrainings_(ss, datum);
+    var treffer = tag.filter(function (g) { return g.beginn === appZeitText_(beginn) && g.ende === appZeitText_(ende); });
+    if (!treffer.length) return 'Stundenliste nicht geändert: Training mit diesen Zeiten in deiner Trainerdatei nicht gefunden.';
+    var andere = [];
+    tag.forEach(function (g) {
+      var gb = ss.getSheetByName(g.gruppe);
+      if (treffer.indexOf(g) >= 0) { if (g.trotzdem) gb.getRange(g.zeile, 10).setValue(false); }
+      else if (g.zaehlt && !g.trotzdem) { gb.getRange(g.zeile, 10).setValue(true); andere.push(g.gruppe); }
+    });
     var c = pc.getRange(z, APP_SONDER.ausfall.spalte), alt = String(c.getValue() || '').trim();
     c.setValue(alt ? alt + ' · ' + text : text);
-    return 'In deiner Stundenliste als Ausfall vermerkt.';
+    return 'In deiner Stundenliste als Ausfall vermerkt' + (andere.length ? ' (' + andere.join(', ') + ' an diesem Tag bleibt: „Training trotzdem“ angehakt).' : '.');
   } catch (x) {
     console.log('Ausfall: ' + x);
     return 'Stundenliste nicht geändert (Trainerdatei nicht erreichbar).';

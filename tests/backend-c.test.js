@@ -73,6 +73,7 @@ const obmann = {
   'Termine': blatt([T, K,
     ['t1', plus(1), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['t2', plus(2), 'Di', '17:00', '19:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Zöschg Jakob', 'Ibertsberger Sebastian', 'geplant', '', '', 'Regel', '', ''],
+    ['t5', plus(10), 'Do', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'entfällt', 'Feiertag: Christtag', '', 'Regel', '', ''],
     ['t3', plus(-2), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', '']]),
   'Trainings': blatt([[], [], ['Tag', 'Training', 'Haupttrainer:in']]),
   'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
@@ -139,6 +140,10 @@ assert.strictEqual(pc.zelle(pcZeile(d1), 3), '');
 
 // ── Training absagen ──
 const tm = obmann['Termine'];
+// Trainerdatei: am Tag von t1 Kleinfeld 18–20 und U18 17–19 (beide mit Stunden)
+const gzT1 = grZeile(plus(1));
+kleinfeld.setze(gzT1, 2, 18 / 24); kleinfeld.setze(gzT1, 3, 20 / 24); kleinfeld.setze(gzT1, 4, 2 / 24); kleinfeld.setze(gzT1, 10, true);
+u18.setze(gzT1, 2, 17 / 24); u18.setze(gzT1, 3, 19 / 24); u18.setze(gzT1, 4, 2 / 24); u18.setze(gzT1, 10, false);
 r = call({ aktion: 'termine', token: basti });
 assert.deepStrictEqual(r.termine.filter(t => t.kannAbsagen).map(t => t.id), ['t1']);
 assert.strictEqual(call({ aktion: 'terminAbsagen', token: basti, id: 't1', grund: '' }).fehler, 'EINGABE');
@@ -146,7 +151,9 @@ assert.strictEqual(call({ aktion: 'terminAbsagen', token: basti, id: 't2', grund
 assert.strictEqual(call({ aktion: 'terminAbsagen', token: basti, id: 't3', grund: 'krank' }).fehler, 'STATUS', 'Vergangenheit');
 assert.strictEqual(call({ aktion: 'terminAbsagen', token: basti, id: 'gibtsnicht', grund: 'krank' }).fehler, 'EINGABE');
 r = call({ aktion: 'terminAbsagen', token: basti, id: 't1', grund: 'krank', ausfall: true });
-assert.ok(r.ok, JSON.stringify(r)); assert.ok(r.text.includes('Ausfall'));
+assert.ok(r.ok, JSON.stringify(r)); assert.ok(r.text.includes('Ausfall') && r.text.includes('U18'), r.text);
+assert.strictEqual(kleinfeld.zelle(gzT1, 10), false, 'abgesagte Gruppe: Haken weg');
+assert.strictEqual(u18.zelle(gzT1, 10), true, 'andere Gruppe des Tages zählt weiter (Training trotzdem)');
 assert.deepStrictEqual([tm.zelle(3, 12), tm.zelle(3, 13), tm.zelle(3, 16)], ['abgesagt', 'krank', 'Ibertsberger Sebastian']);
 assert.ok(tm.zelle(3, 17) instanceof Date);
 assert.strictEqual(pc.zelle(pcZeile(plus(1)), 4), 'Abgesagt: Kleinfeld – krank');
@@ -159,6 +166,30 @@ assert.ok(call({ aktion: 'terminZuruecknehmen', token: basti, id: 't1' }).ok);
 assert.deepStrictEqual([tm.zelle(3, 12), tm.zelle(3, 13), tm.zelle(3, 16), tm.zelle(3, 17)], ['geplant', '', '', '']);
 assert.strictEqual(pc.zelle(pcZeile(plus(1)), 4), '', 'Vermerk entfernt');
 assert.strictEqual(call({ aktion: 'terminZuruecknehmen', token: basti, id: 't1' }).fehler, 'ROLLE');
+
+// ── Training trotzdem (Feiertag) ──
+const tagF = plus(10), gzF = grZeile(tagF);
+pc.setze(pcZeile(tagF), 5, 'Christtag');
+kleinfeld.setze(gzF, 2, 18 / 24); kleinfeld.setze(gzF, 3, 20 / 24); kleinfeld.setze(gzF, 4, 0);
+r = call({ aktion: 'eingaben', token: basti });
+const ft = r.freiTage.find(f => f.datum === iso(tagF));
+assert.ok(ft && ft.grund === 'Feiertag: Christtag', JSON.stringify(r.freiTage));
+assert.deepStrictEqual(ft.trainings, [{ gruppe: 'Kleinfeld', beginn: '18:00', ende: '20:00', trotzdem: false }]);
+r = call({ aktion: 'termine', token: basti });
+assert.strictEqual(r.termine.find(t => t.id === 't5').kannTrotzdem, true);
+assert.strictEqual(call({ aktion: 'trotzdem', token: basti, id: 't2', wert: true }).fehler, 'ROLLE');
+r = call({ aktion: 'trotzdem', token: basti, id: 't5', wert: true });
+assert.ok(r.ok, JSON.stringify(r));
+assert.strictEqual(kleinfeld.zelle(gzF, 10), true, 'Haken gesetzt');
+assert.deepStrictEqual([tm.zelle(5, 12), tm.zelle(5, 13), tm.zelle(5, 16)], ['geplant', 'Findet trotz Feiertag: Christtag statt', 'Ibertsberger Sebastian']);
+r = call({ aktion: 'termine', token: basti });
+assert.strictEqual(r.termine.find(t => t.id === 't5').trotzdemGesetzt, true);
+r = call({ aktion: 'trotzdem', token: basti, datum: iso(tagF), gruppe: 'Kleinfeld', wert: false });
+assert.ok(r.ok, JSON.stringify(r));
+assert.strictEqual(kleinfeld.zelle(gzF, 10), false);
+assert.deepStrictEqual([tm.zelle(5, 12), tm.zelle(5, 13), tm.zelle(5, 16)], ['entfällt', 'Feiertag: Christtag', ''], 'Termin zurück auf entfällt');
+assert.strictEqual(call({ aktion: 'trotzdem', token: basti, datum: iso(tagF), gruppe: 'U18', wert: true }).fehler, 'EINGABE', 'Gruppe ohne Training');
+assert.strictEqual(call({ aktion: 'trotzdem', token: basti, datum: iso(plus(-1)), gruppe: 'Kleinfeld', wert: true }).fehler, 'STATUS');
 
 // ── Beleg hochladen ──
 const pdf = Buffer.from('%PDF-1.4 test').toString('base64');

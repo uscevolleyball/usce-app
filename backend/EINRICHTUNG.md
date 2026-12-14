@@ -42,7 +42,8 @@ Was 0.5.0 schreibt (immer nur für die angemeldete Person):
 | Aktion | Ziel |
 |---|---|
 | Sondertag (Zusatztraining, Turnier, Urlaub/Ausfall) | eigene Trainerdatei, Personal Calender Spalte B/C/D; Zusatztraining zusätzlich Beginn/Ende im Gruppenblatt (nur wenn dort noch leer) |
-| Training absagen / zurücknehmen | Obmann-Datei, Tab Termine: Status, Grund, geändert von/am (nur als Haupttrainer:in, nur künftige Termine); optional Vermerk „Abgesagt: …“ im Personal Calender Spalte D |
+| Training absagen / zurücknehmen | Obmann-Datei, Tab Termine: Status, Grund, geändert von/am (nur als Haupttrainer:in, nur künftige Termine); optional Vermerk „Abgesagt: …“ im Personal Calender Spalte D – die abgesagte Gruppe (gleiche Zeiten) verliert den Haken „Training trotzdem“, andere Gruppen des Tages mit Stunden bekommen ihn und zählen weiter |
+| Training trotzdem (Urlaub/Feiertag) | Gruppenblatt Spalte J – Entscheidung der Trainerin / des Trainers; bei einem Feiertags-Termin als Haupttrainer:in wird der Tab Termine mitgezogen („entfällt“ ↔ „geplant“, Grund „Findet trotz Feiertag … statt“) |
 | PRAE übermitteln | wie der Knopf in der Trainerdatei: Zeile in „Übermittlungen“, Mail an die Obmann-Adressen aus den Stammdaten, Belege des Monats für diese Adressen freigegeben; 0 € → sofort erledigt |
 | Beleg hochladen | Vereins-Drive „PRAE Rechnungen/<Name>“, Zeile im Tab „Rechnungen“ der Trainerdatei |
 

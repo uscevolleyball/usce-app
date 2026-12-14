@@ -326,7 +326,7 @@ function terminZeile(t, mitAktionen) {
         <strong>${esc(t.training)}</strong>${marke}
         <span>${esc(t.ort)}${t.halle ? ' · ' + esc(t.halle) : ''}${t.kader && t.kader !== t.training ? ' · ' + esc(t.kader) : ''}</span>
         ${trainer}
-        ${t.grund ? `<span class="grund">${esc(t.grund)}</span>` : ''}
+        ${t.grund ? `<span class="${aus ? 'grund' : 'hinweis-text'}">${esc(t.grund)}</span>` : ''}
         ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
       </div>
       ${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}
@@ -344,21 +344,28 @@ function termineListe(r, mitAktionen) {
 
 /** Absagen (eigenes Training als Haupttrainer:in) bzw. eigene Absage zurücknehmen. */
 function terminAktionen(t) {
+  const teile = [];
+  if (t.kannTrotzdem || t.trotzdemGesetzt) {
+    teile.push(`<form class="trotzdem" data-id="${esc(t.id)}" data-wert="${t.kannTrotzdem ? '1' : ''}">
+        <button type="submit" class="knopf ${t.kannTrotzdem ? '' : 'knopf-leise '}knopf-klein">${t.kannTrotzdem ? 'Findet trotzdem statt' : 'Doch nicht – fällt aus'}</button>
+        <p class="hinweis klein">Deine Entscheidung: setzt bzw. entfernt den Haken „Training trotzdem“ in deiner Trainerdatei.</p>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  }
   if (t.kannAbsagen) {
-    return `<details class="aktion"><summary>Absagen</summary>
+    teile.push(`<details class="aktion"><summary>Absagen</summary>
         <form class="absage" data-id="${esc(t.id)}">
           <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
           <label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
-          <p class="hinweis klein">Der Ausfall gilt in der Trainerdatei für alle deine Gruppen an diesem Tag.</p>
+          <p class="hinweis klein">Nur dieses Training fällt in deiner Trainerdatei aus. Deine anderen Gruppen an diesem Tag zählen weiter (Haken „Training trotzdem“).</p>
           <button type="submit" class="knopf knopf-warn">Training absagen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
-        </form></details>`;
+        </form></details>`);
   }
   if (t.kannZuruecknehmen) {
-    return `<form class="zuruecknehmen" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Absage zurücknehmen</button>
-        <p class="meldung" role="status" aria-live="polite"></p></form>`;
+    teile.push(`<form class="zuruecknehmen" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Absage zurücknehmen</button>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`);
   }
-  return '';
+  return teile.join('');
 }
 
 /** Schreibende Anfrage mit Rückmeldung im Formular; bei Erfolg Daten neu laden. */
@@ -431,6 +438,10 @@ function termineLaden(b) {
       const grund = f.grund.value.trim();
       if (!grund) return;
       schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: f.ausfall.checked }, neuLaden);
+    }));
+    ziel.querySelectorAll('form.trotzdem').forEach((f) => f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      schreibAnfrage(f, 'trotzdem', { id: f.dataset.id, wert: f.dataset.wert === '1' }, neuLaden);
     }));
     ziel.querySelectorAll('form.zuruecknehmen').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -591,6 +602,7 @@ function eingabenLaden() {
           <p class="meldung" role="status" aria-live="polite"></p>
         </form>
       </section>
+      ${freiTageKarte(r, ausGeraet)}
       <section class="karte">
         <h2>Meine Sondertage</h2>
         ${kommend.length ? `<ul class="eintraege">${kommend.map(sonderZeile).join('')}</ul>` : '<p class="hinweis">Keine kommenden Einträge.</p>'}
@@ -620,7 +632,33 @@ function eingabenLaden() {
   });
 }
 
+/** Trainings an Urlaubs- und Feiertagen: Haken "findet trotzdem statt" = Spalte J im Gruppenblatt. */
+function freiTageKarte(r, ausGeraet) {
+  const tage = r.freiTage || [];
+  if (!tage.length) return '';
+  return `<section class="karte" id="freiTage">
+      <h2>Trainings an Urlaubs- und Feiertagen</h2>
+      <p class="hinweis klein">Ohne Haken fällt das Training für dich aus (oder jemand anderer übernimmt). Mit Haken findet es trotzdem statt und zählt.</p>
+      <ul class="eintraege frei-tage">${tage.map((t) => `<li><span class="eintrag-datum">${esc(datumText(t.datum))}</span>
+          <span class="eintrag-text">${esc(t.grund)}</span>
+          <div class="frei-trainings">${t.trainings.map((g) => `<label class="auswahl"><input type="checkbox" class="trotzdem-haken" data-datum="${esc(t.datum)}" data-gruppe="${esc(g.gruppe)}"${g.trotzdem ? ' checked' : ''}${ausGeraet || monatGesperrt(r, t.datum) ? ' disabled' : ''}>
+              ${esc(g.gruppe)} ${esc(g.beginn)}–${esc(g.ende)} · findet trotzdem statt</label>`).join('')}</div></li>`).join('')}</ul>
+      <p class="meldung" id="freiTageMeldung" role="status" aria-live="polite"></p>
+    </section>`;
+}
+
 function eingabenFormulare(ziel, r) {
+  ziel.querySelectorAll('input.trotzdem-haken').forEach((h) => h.addEventListener('change', async () => {
+    const m = $('freiTageMeldung');
+    h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('trotzdem', { token: lesen(SPEICHER.token), datum: h.dataset.datum, gruppe: h.dataset.gruppe, wert: h.checked }, 60000);
+    h.disabled = false;
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) h.checked = !h.checked;
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.');
+    m.classList.toggle('fehler', !a.ok);
+    if (a.ok) cacheVerwerfen('eingaben', 'prae', 'termine', 'termine-alle');
+  }));
   const fs = $('formSonder');
   const artWechsel = () => {
     const art = fs.art.value;

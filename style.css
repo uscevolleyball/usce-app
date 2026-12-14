@@ -333,3 +333,9 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .eintrag-text em { font-style: normal; color: var(--gold); margin-right: 4px; }
 .eintraege form { margin: 0; }
 .eintraege form .meldung { grid-column: 1 / -1; font-size: 0.8rem; }
+
+/* Training trotzdem */
+.frei-tage li { grid-template-columns: auto 1fr; }
+.frei-trainings { grid-column: 1 / -1; }
+.frei-trainings .auswahl { min-height: 36px; font-size: 0.92rem; }
+.termin .trotzdem { flex-basis: 100%; margin: 4px 0 0 62px; }
