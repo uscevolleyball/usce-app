@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.5.3';
+const APP_VERSION = '0.6.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -121,8 +121,9 @@ function startansichtAnwenden(b) {
 }
 
 function menueBenutzer(b) {
-  ['menueStart', 'menueKalender', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
   if (!b) return;
+  setTimeout(pushAuffrischen, 3000);
   const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
   const wahlS = document.getElementById('wahlStartseite');
   wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].titel)}</option>`).join('');
@@ -179,6 +180,117 @@ async function kalenderLaden(neu) {
   });
 }
 kalender.addEventListener('toggle', () => { if (kalender.open) kalenderLaden(false); });
+
+// Benachrichtigungen (Firebase Cloud Messaging). Das SDK wird erst beim Einschalten geladen.
+const PUSH_KONFIG = (window.USCE_CONFIG || {}).firebase || null;
+const PUSH_VAPID = ((window.USCE_CONFIG || {}).vapidKey || '').trim();
+const PUSH_SDK = './vendor/firebase'; // Firebase JS SDK 13.4.0, siehe vendor/firebase/HERKUNFT.txt
+const PUSH_SPEICHER = 'usce.push', PUSH_ZEIT = 'usce.push.zeit';
+const pushMenue = document.getElementById('menuePush');
+
+function pushZustand() {
+  if (!PUSH_KONFIG || !PUSH_VAPID) return 'vorbereitung';
+  const kannPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const installiert = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (ios && !installiert) return 'startbildschirm';
+  if (!kannPush) return 'nicht-moeglich';
+  if (Notification.permission === 'denied') return 'blockiert';
+  return lesen(PUSH_SPEICHER) && Notification.permission === 'granted' ? 'an' : 'aus';
+}
+
+function pushZeichnen(text, fehler) {
+  const z = pushZustand(), ziel = document.getElementById('pushInhalt');
+  const texte = {
+    vorbereitung: 'Push-Nachrichten sind in Vorbereitung.',
+    startbildschirm: 'Am iPhone/iPad gehen Benachrichtigungen nur, wenn die App auf dem Startbildschirm liegt. Bitte zuerst dort ablegen (siehe „Auf den Startbildschirm legen“) und die App von dort öffnen.',
+    'nicht-moeglich': 'Dieser Browser kann keine Benachrichtigungen empfangen.',
+    blockiert: 'Benachrichtigungen sind für diese App blockiert. Bitte in den Einstellungen des Geräts bzw. Browsers erlauben und dann hier einschalten.',
+    aus: 'Kurze Nachricht aufs Handy, wenn eines deiner Trainings abgesagt wird' + (hatRolle(benutzer, 'obmann') ? ' oder eine PRAE übermittelt wird' : '') + '. Gilt nur für dieses Gerät.',
+    an: 'Auf diesem Gerät eingeschaltet.'
+  };
+  ziel.innerHTML = `<p class="hinweis">${esc(texte[z])}</p>` +
+    (z === 'aus' || z === 'blockiert' ? '<button type="button" class="knopf" id="pushEin">Einschalten</button>' : '') +
+    (z === 'an' ? '<button type="button" class="knopf knopf-leise" id="pushTest">Testnachricht senden</button>' +
+      '<button type="button" class="knopf knopf-leise knopf-klein" id="pushAus">Ausschalten</button>' : '') +
+    `<p id="pushMeldung" class="hinweis${fehler ? ' fehler' : ''}" role="status" aria-live="polite">${esc(text || '')}</p>`;
+  const ein = document.getElementById('pushEin'), test = document.getElementById('pushTest'), aus = document.getElementById('pushAus');
+  if (ein) ein.addEventListener('click', pushEinschalten);
+  if (test) test.addEventListener('click', pushTesten);
+  if (aus) aus.addEventListener('click', pushAusschalten);
+}
+
+function pushBeschaeftigt(text) {
+  document.querySelectorAll('#pushInhalt button').forEach((k) => { k.disabled = true; });
+  document.getElementById('pushMeldung').textContent = text;
+}
+
+async function pushSdk() {
+  const [fbApp, fbMsg] = await Promise.all([import(PUSH_SDK + '/firebase-app.js'), import(PUSH_SDK + '/firebase-messaging.js')]);
+  const app = fbApp.getApps()[0] || fbApp.initializeApp(PUSH_KONFIG);
+  return { msg: fbMsg.getMessaging(app), fbMsg, reg: await navigator.serviceWorker.ready };
+}
+
+async function pushGeraetToken() {
+  const s = await pushSdk();
+  return s.fbMsg.getToken(s.msg, { vapidKey: PUSH_VAPID, serviceWorkerRegistration: s.reg });
+}
+
+async function pushEinschalten() {
+  // Erlaubnis zuerst und direkt aus dem Tipp heraus (iOS verlangt das)
+  const erlaubnis = await Notification.requestPermission();
+  if (erlaubnis !== 'granted') { pushZeichnen('Ohne Erlaubnis keine Benachrichtigungen.', true); return; }
+  pushBeschaeftigt('Wird eingeschaltet …');
+  try {
+    const fcm = await pushGeraetToken();
+    const r = await api('pushAnmelden', { token: lesen(SPEICHER.token), fcm, geraet: geraetName() });
+    if (!r.ok) { pushZeichnen(r.text || 'Einschalten hat nicht geklappt.', true); return; }
+    schreiben(PUSH_SPEICHER, fcm);
+    schreiben(PUSH_ZEIT, String(Date.now()));
+    pushZeichnen(r.eingerichtet ? 'Eingeschaltet. Mit „Testnachricht senden“ kannst du es ausprobieren.' : 'Eingeschaltet. Der Server wird gerade noch eingerichtet, Nachrichten kommen in Kürze.');
+  } catch (e) {
+    console.warn('Push', e);
+    pushZeichnen('Einschalten hat nicht geklappt. Bitte später nochmals versuchen.', true);
+  }
+}
+
+async function pushAusschalten() {
+  pushBeschaeftigt('Wird ausgeschaltet …');
+  const fcm = lesen(PUSH_SPEICHER);
+  try { const s = await pushSdk(); await s.fbMsg.deleteToken(s.msg); } catch (e) { /* offline: Server räumt später auf */ }
+  if (fcm) await api('pushAbmelden', { token: lesen(SPEICHER.token), fcm });
+  schreiben(PUSH_SPEICHER, null);
+  schreiben(PUSH_ZEIT, null);
+  pushZeichnen('Ausgeschaltet.');
+}
+
+async function pushTesten() {
+  pushBeschaeftigt('Wird gesendet …');
+  const r = await api('pushTest', { token: lesen(SPEICHER.token) });
+  pushZeichnen(r.ok ? r.text : (r.text || 'Senden hat nicht geklappt.'), !r.ok);
+}
+
+/** Beim Start: Erlaubnis entzogen → abmelden; sonst Token höchstens wöchentlich auffrischen. */
+async function pushAuffrischen() {
+  const alt = lesen(PUSH_SPEICHER);
+  if (!alt || !lesen(SPEICHER.token) || !PUSH_KONFIG || !('Notification' in window)) return;
+  try {
+    if (Notification.permission !== 'granted') {
+      schreiben(PUSH_SPEICHER, null);
+      await api('pushAbmelden', { token: lesen(SPEICHER.token), fcm: alt });
+      return;
+    }
+    if (Date.now() - Number(lesen(PUSH_ZEIT) || 0) < 7 * 86400000) return;
+    const fcm = await pushGeraetToken();
+    const r = await api('pushAnmelden', { token: lesen(SPEICHER.token), fcm, geraet: geraetName() });
+    if (r.ok) {
+      if (fcm !== alt) api('pushAbmelden', { token: lesen(SPEICHER.token), fcm: alt });
+      schreiben(PUSH_SPEICHER, fcm);
+      schreiben(PUSH_ZEIT, String(Date.now()));
+    }
+  } catch (e) { /* nächstes Mal */ }
+}
+pushMenue.addEventListener('toggle', () => { if (pushMenue.open) pushZeichnen(); });
 
 // App-Info: Version, nach Update suchen
 document.getElementById('infoVersion').textContent = APP_VERSION;
@@ -920,9 +1032,13 @@ function datenLoeschen() {
 }
 
 async function abmelden() {
-  const token = lesen(SPEICHER.token);
+  const token = lesen(SPEICHER.token), fcm = lesen(PUSH_SPEICHER);
   sitzungBeenden();
-  if (token) api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
+  schreiben(PUSH_SPEICHER, null);
+  schreiben(PUSH_ZEIT, null);
+  if (!token) return;
+  if (fcm) await api('pushAbmelden', { token, fcm }); // dieses Gerät bekommt nichts mehr
+  api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
 }
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */

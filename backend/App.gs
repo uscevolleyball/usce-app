@@ -83,6 +83,9 @@ function appVerarbeiten_(a) {
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
     case 'kalenderAbo':   return appMitSitzung_(a.token, function (b) { return appKalenderAbo_(b, !!a.neu); });
+    case 'pushAnmelden':  return appMitSitzung_(a.token, function (b) { return appPushAnmelden_(b, a); });
+    case 'pushAbmelden':  return appMitSitzung_(a.token, function (b) { return appPushAbmelden_(b, a); });
+    case 'pushTest':      return appMitSitzung_(a.token, function (b) { return appPushTest_(b); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -702,6 +705,7 @@ function appTerminAbsagen_(b, a) {
   var hinweis = '';
   if (a.ausfall && b.trainerDatei) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund);
   appCacheNachSchreiben_(b);
+  if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, grund: grund });   // Push.gs
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
 }
 
@@ -773,6 +777,7 @@ function appPraeUebermitteln_(b, a) {
       } catch (x) { console.log('Mail: ' + x); }
     }
     appCacheNachSchreiben_(b);
+    if (typeof appPushEreignis_ === 'function') appPushEreignis_('prae', { b: b, titel: titel, summe: snap.summe });   // Push.gs
     return { ok: true, text: titel + ' übermittelt. Der Monat ist jetzt gesperrt.' };
   } finally {
     lock.releaseLock();

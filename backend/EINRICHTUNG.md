@@ -58,3 +58,20 @@ mit den eigenen Trainings (120 Tage, abgesagte als „ENTFÄLLT“). Jede Person
 (Skripteigenschaften `icsTok:<email>` / `ics:<hash>`); „Neuen Link erzeugen“ in der App macht den alten ungültig.
 Deaktivierte Personen (Häkchen „Aktiv“ weg) bekommen sofort einen leeren Kalender.
 Nach dem Einspielen: Bereitstellungen verwalten → Neue Version (die URL bleibt gleich).
+
+## Push-Nachrichten (Firebase Cloud Messaging)
+
+Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbildschirm liegt (ab iOS 16.4).
+
+1. Firebase-Konsole im Vereinskonto: Projekt `usce-app` (Analytics aus), Web-App registrieren.
+   `firebaseConfig` und den Web-Push-Schlüssel (Projekteinstellungen › Cloud Messaging › Web-Push-Zertifikate)
+   in `config.js` als `firebase` und `vapidKey` eintragen. Beide Werte sind öffentlich.
+2. Projekteinstellungen › Dienstkonten › „Neuen privaten Schlüssel generieren“. Die JSON-Datei ist **geheim**.
+3. Skriptprojekt „USCE App API“: neue Datei `Push.gs` mit dem Inhalt aus `backend/Push.gs` anlegen, `App.gs` aktualisieren.
+4. Projekteinstellungen (Zahnrad) › Skripteigenschaften › `FCM_DIENSTKONTO` = gesamter Inhalt der JSON-Datei.
+   Danach die heruntergeladene Datei löschen.
+5. Im Editor `PushTest` ausführen (fragt beim ersten Mal die Berechtigung „externe Dienste aufrufen“ ab). Sendet nichts.
+6. Bereitstellungen verwalten › Bearbeiten › Neue Version.
+
+Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
+und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
