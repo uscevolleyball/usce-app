@@ -11,8 +11,8 @@
   --gold-flaeche-2: #2a2208;
   --hinweis-rand: #5c4a14;
   --hinweis-grund: #1c170a;
-  --rot: var(--rot);
-  --gruen: var(--gruen);
+  --rot: #ff8a80;
+  --gruen: #81c784;
   --text: #f2f2f2;
   --text-leise: #a8a8a8;
   color-scheme: dark;
@@ -124,6 +124,15 @@ details.menue-eintrag[open] { font-weight: 400; }
 details.menue-eintrag[open] summary { font-weight: 600; }
 .menue-unter { margin: 8px 0 2px; font-weight: 600; color: var(--gold); }
 .menue-abmelden { color: var(--rot); border-bottom: 0; }
+.menue-gruppe select { margin-bottom: 10px; min-height: 44px; font-size: 1rem; }
+.menue-gruppe select:last-child { margin-bottom: 0; }
+.menue-gruppe .menue-label { margin-top: 4px; }
+details.menue-eintrag .knopf { margin: 8px 0; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+details.menue-eintrag p { margin: 8px 0; }
+.knopf-klein { min-height: 40px; font-size: .9rem; }
+.menue-leise { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-leise); cursor: default; }
+.menue-leise span { font-size: .8rem; font-weight: 400; }
+.menue-gruppe + .menue-gruppe { border-top: 0; }
 @media (min-width: 700px) { .menue { top: calc(env(safe-area-inset-top) + 110px); } }
 
 .emblem {

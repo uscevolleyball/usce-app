@@ -100,6 +100,215 @@ menue.querySelectorAll('[data-thema]').forEach((b) => b.addEventListener('click'
 if (systemHell && systemHell.addEventListener) systemHell.addEventListener('change', themaAnwenden);
 themaAnwenden();
 
+// Startseite und Ansicht beim Öffnen (am Gerät gespeichert)
+const ANSICHT_NAMEN = { trainer: 'Trainer:in', obmann: 'Obmann', spieler: 'Spieler:in' };
+
+/** Seiten, die die Person in irgendeiner ihrer Ansichten sieht. */
+function startseitenFuer(b) {
+  const alt = lesen('usce.ansicht'), sichtbar = new Set();
+  Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a)).concat([null]).forEach((a) => {
+    if (a) schreiben('usce.ansicht', a);
+    Object.keys(SEITEN).forEach((k) => { if (SEITEN[k].sichtbar(b)) sichtbar.add(k); });
+  });
+  schreiben('usce.ansicht', alt);
+  return Object.keys(SEITEN).filter((k) => sichtbar.has(k));
+}
+
+/** Beim App-Start: gewählte Ansicht einmal setzen ('zuletzt' = nichts ändern). */
+function startansichtAnwenden(b) {
+  const w = lesen('usce.startansicht');
+  if (w && w !== 'zuletzt' && hatRolle(b, w)) schreiben('usce.ansicht', w);
+}
+
+function menueBenutzer(b) {
+  ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  if (!b) return;
+  setTimeout(pushAuffrischen, 3000);
+  const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
+  const wahlS = document.getElementById('wahlStartseite');
+  wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].titel)}</option>`).join('');
+  const ansichten = Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a));
+  document.getElementById('menueAnsichtWahl').hidden = ansichten.length < 2;
+  const aktA = lesen('usce.startansicht') || 'zuletzt';
+  document.getElementById('wahlStartansicht').innerHTML = ['zuletzt'].concat(ansichten)
+    .map((a) => `<option value="${a}"${a === aktA ? ' selected' : ''}>${a === 'zuletzt' ? 'Zuletzt verwendet' : ANSICHT_NAMEN[a]}</option>`).join('');
+}
+document.getElementById('wahlStartseite').addEventListener('change', (e) => schreiben('usce.startseite', e.target.value));
+document.getElementById('wahlStartansicht').addEventListener('change', (e) => schreiben('usce.startansicht', e.target.value));
+
+// Daten neu laden: Gerätespeicher leeren, aktuelle Seite frisch vom Server
+document.getElementById('knopfNeuLaden').addEventListener('click', () => {
+  menueOeffnen(false);
+  datenLoeschen();
+  seiteZeichnen();
+});
+
+// Kalender-Abo: persönlicher Link (Apps Script liefert .ics)
+const kalender = document.getElementById('menueKalender');
+let kalenderErneuern = false;
+async function kalenderLaden(neu) {
+  const ziel = document.getElementById('kalenderInhalt');
+  ziel.innerHTML = '<p class="hinweis">Wird geladen …</p>';
+  const r = await api('kalenderAbo', { token: lesen(SPEICHER.token), neu: !!neu });
+  if (!r.ok) {
+    ziel.innerHTML = `<p class="meldung fehler">${esc(r.fehler === 'NETZ' ? r.text : 'Das Kalender-Abo ist noch nicht freigeschaltet.')}</p>`;
+    return;
+  }
+  const https = API_URL + '?ics=' + encodeURIComponent(r.abo);
+  const webcal = https.replace(/^https:/, 'webcal:');
+  const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
+  ziel.innerHTML = `<p class="hinweis">Deine Trainings der nächsten 4 Monate im Handykalender. Der Kalender aktualisiert sich von selbst (meist alle paar Stunden).</p>
+    <a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
+    <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
+    <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>
+    <p class="hinweis">Der Link ist persönlich, bitte nicht weitergeben.</p>
+    <button type="button" class="knopf knopf-leise knopf-klein" id="kalenderNeu">Neuen Link erzeugen</button>
+    <p id="kalenderMeldung" class="hinweis" role="status" aria-live="polite">${r.neu && neu ? 'Neuer Link erstellt. Der alte zeigt ab jetzt keine Termine mehr.' : ''}</p>`;
+  document.getElementById('kalenderKopieren').addEventListener('click', async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
+    document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
+  });
+  kalenderErneuern = false;
+  document.getElementById('kalenderNeu').addEventListener('click', (e) => {
+    if (!kalenderErneuern) {
+      kalenderErneuern = true;
+      e.target.textContent = 'Wirklich? Alter Link hört auf zu funktionieren';
+      return;
+    }
+    kalenderLaden(true);
+  });
+}
+kalender.addEventListener('toggle', () => { if (kalender.open) kalenderLaden(false); });
+
+// Benachrichtigungen (Firebase Cloud Messaging). Das SDK wird erst beim Einschalten geladen.
+const PUSH_KONFIG = (window.USCE_CONFIG || {}).firebase || null;
+const PUSH_VAPID = ((window.USCE_CONFIG || {}).vapidKey || '').trim();
+const PUSH_SDK = './vendor/firebase'; // Firebase JS SDK 13.4.0, siehe vendor/firebase/HERKUNFT.txt
+const PUSH_SPEICHER = 'usce.push', PUSH_ZEIT = 'usce.push.zeit';
+const pushMenue = document.getElementById('menuePush');
+
+function pushZustand() {
+  if (!PUSH_KONFIG || !PUSH_VAPID) return 'vorbereitung';
+  const kannPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const installiert = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (ios && !installiert) return 'startbildschirm';
+  if (!kannPush) return 'nicht-moeglich';
+  if (Notification.permission === 'denied') return 'blockiert';
+  return lesen(PUSH_SPEICHER) && Notification.permission === 'granted' ? 'an' : 'aus';
+}
+
+function pushZeichnen(text, fehler) {
+  const z = pushZustand(), ziel = document.getElementById('pushInhalt');
+  const texte = {
+    vorbereitung: 'Push-Nachrichten sind in Vorbereitung.',
+    startbildschirm: 'Am iPhone/iPad gehen Benachrichtigungen nur, wenn die App auf dem Startbildschirm liegt. Bitte zuerst dort ablegen (siehe „Auf den Startbildschirm legen“) und die App von dort öffnen.',
+    'nicht-moeglich': 'Dieser Browser kann keine Benachrichtigungen empfangen.',
+    blockiert: 'Benachrichtigungen sind für diese App blockiert. Bitte in den Einstellungen des Geräts bzw. Browsers erlauben und dann hier einschalten.',
+    aus: 'Kurze Nachricht aufs Handy, wenn eines deiner Trainings abgesagt wird' + (hatRolle(benutzer, 'obmann') ? ' oder eine PRAE übermittelt wird' : '') + '. Gilt nur für dieses Gerät.',
+    an: 'Auf diesem Gerät eingeschaltet.'
+  };
+  ziel.innerHTML = `<p class="hinweis">${esc(texte[z])}</p>` +
+    (z === 'aus' || z === 'blockiert' ? '<button type="button" class="knopf" id="pushEin">Einschalten</button>' : '') +
+    (z === 'an' ? '<button type="button" class="knopf knopf-leise" id="pushTest">Testnachricht senden</button>' +
+      '<button type="button" class="knopf knopf-leise knopf-klein" id="pushAus">Ausschalten</button>' : '') +
+    `<p id="pushMeldung" class="hinweis${fehler ? ' fehler' : ''}" role="status" aria-live="polite">${esc(text || '')}</p>`;
+  const ein = document.getElementById('pushEin'), test = document.getElementById('pushTest'), aus = document.getElementById('pushAus');
+  if (ein) ein.addEventListener('click', pushEinschalten);
+  if (test) test.addEventListener('click', pushTesten);
+  if (aus) aus.addEventListener('click', pushAusschalten);
+}
+
+function pushBeschaeftigt(text) {
+  document.querySelectorAll('#pushInhalt button').forEach((k) => { k.disabled = true; });
+  document.getElementById('pushMeldung').textContent = text;
+}
+
+async function pushSdk() {
+  const [fbApp, fbMsg] = await Promise.all([import(PUSH_SDK + '/firebase-app.js'), import(PUSH_SDK + '/firebase-messaging.js')]);
+  const app = fbApp.getApps()[0] || fbApp.initializeApp(PUSH_KONFIG);
+  return { msg: fbMsg.getMessaging(app), fbMsg, reg: await navigator.serviceWorker.ready };
+}
+
+async function pushGeraetToken() {
+  const s = await pushSdk();
+  return s.fbMsg.getToken(s.msg, { vapidKey: PUSH_VAPID, serviceWorkerRegistration: s.reg });
+}
+
+async function pushEinschalten() {
+  // Erlaubnis zuerst und direkt aus dem Tipp heraus (iOS verlangt das)
+  const erlaubnis = await Notification.requestPermission();
+  if (erlaubnis !== 'granted') { pushZeichnen('Ohne Erlaubnis keine Benachrichtigungen.', true); return; }
+  pushBeschaeftigt('Wird eingeschaltet …');
+  try {
+    const fcm = await pushGeraetToken();
+    const r = await api('pushAnmelden', { token: lesen(SPEICHER.token), fcm, geraet: geraetName() });
+    if (!r.ok) { pushZeichnen(r.text || 'Einschalten hat nicht geklappt.', true); return; }
+    schreiben(PUSH_SPEICHER, fcm);
+    schreiben(PUSH_ZEIT, String(Date.now()));
+    pushZeichnen(r.eingerichtet ? 'Eingeschaltet. Mit „Testnachricht senden“ kannst du es ausprobieren.' : 'Eingeschaltet. Der Server wird gerade noch eingerichtet, Nachrichten kommen in Kürze.');
+  } catch (e) {
+    console.warn('Push', e);
+    pushZeichnen('Einschalten hat nicht geklappt. Bitte später nochmals versuchen.', true);
+  }
+}
+
+async function pushAusschalten() {
+  pushBeschaeftigt('Wird ausgeschaltet …');
+  const fcm = lesen(PUSH_SPEICHER);
+  try { const s = await pushSdk(); await s.fbMsg.deleteToken(s.msg); } catch (e) { /* offline: Server räumt später auf */ }
+  if (fcm) await api('pushAbmelden', { token: lesen(SPEICHER.token), fcm });
+  schreiben(PUSH_SPEICHER, null);
+  schreiben(PUSH_ZEIT, null);
+  pushZeichnen('Ausgeschaltet.');
+}
+
+async function pushTesten() {
+  pushBeschaeftigt('Wird gesendet …');
+  const r = await api('pushTest', { token: lesen(SPEICHER.token) });
+  pushZeichnen(r.ok ? r.text : (r.text || 'Senden hat nicht geklappt.'), !r.ok);
+}
+
+/** Beim Start: Erlaubnis entzogen → abmelden; sonst Token höchstens wöchentlich auffrischen. */
+async function pushAuffrischen() {
+  const alt = lesen(PUSH_SPEICHER);
+  if (!alt || !lesen(SPEICHER.token) || !PUSH_KONFIG || !('Notification' in window)) return;
+  try {
+    if (Notification.permission !== 'granted') {
+      schreiben(PUSH_SPEICHER, null);
+      await api('pushAbmelden', { token: lesen(SPEICHER.token), fcm: alt });
+      return;
+    }
+    if (Date.now() - Number(lesen(PUSH_ZEIT) || 0) < 7 * 86400000) return;
+    const fcm = await pushGeraetToken();
+    const r = await api('pushAnmelden', { token: lesen(SPEICHER.token), fcm, geraet: geraetName() });
+    if (r.ok) {
+      if (fcm !== alt) api('pushAbmelden', { token: lesen(SPEICHER.token), fcm: alt });
+      schreiben(PUSH_SPEICHER, fcm);
+      schreiben(PUSH_ZEIT, String(Date.now()));
+    }
+  } catch (e) { /* nächstes Mal */ }
+}
+pushMenue.addEventListener('toggle', () => { if (pushMenue.open) pushZeichnen(); });
+
+// App-Info: Version, nach Update suchen
+document.getElementById('infoVersion').textContent = APP_VERSION;
+document.getElementById('knopfUpdate').addEventListener('click', async () => {
+  const m = document.getElementById('updateMeldung');
+  m.textContent = 'Suche nach Updates …';
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (!reg) { m.textContent = 'Hier nicht möglich. Seite neu laden holt die neueste Version.'; return; }
+    await reg.update();
+    m.textContent = reg.installing || reg.waiting
+      ? 'Neue Version gefunden, sie wird gleich geladen …'
+      : 'Du hast die aktuelle Version (' + APP_VERSION + ').';
+  } catch (e) {
+    m.textContent = 'Keine Verbindung. Bitte später nochmals versuchen.';
+  }
+});
+
 // ───────────── Anmeldung und Sitzung (Phase A) ─────────────
 
 const API_URL = ((window.USCE_CONFIG || {}).apiUrl || '').trim();
@@ -143,7 +352,7 @@ function benutzerAusSpeicher() {
 function loginZeigen() {
   $('ansichtApp').hidden = true;
   $('navi').hidden = true;
-  $('knopfAbmelden').hidden = true;
+  menueBenutzer(null);
   $('ansichtLogin').hidden = false;
   $('loginNichtBereit').hidden = !!API_URL;
   $('formEmail').hidden = !API_URL;
@@ -265,7 +474,7 @@ function appZeigen(b) {
   navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
-  $('knopfAbmelden').hidden = false;
+  menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
   seiteZeichnen();
@@ -273,7 +482,7 @@ function appZeigen(b) {
 
 function seiteZeichnen() {
   if (!benutzer) return;
-  let name = (location.hash || '#start').slice(1);
+  let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.dataset.seite === name;
@@ -1219,9 +1428,13 @@ function datenLoeschen() {
 }
 
 async function abmelden() {
-  const token = lesen(SPEICHER.token);
+  const token = lesen(SPEICHER.token), fcm = lesen(PUSH_SPEICHER);
   sitzungBeenden();
-  if (token) api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
+  schreiben(PUSH_SPEICHER, null);
+  schreiben(PUSH_ZEIT, null);
+  if (!token) return;
+  if (fcm) await api('pushAbmelden', { token, fcm }); // dieses Gerät bekommt nichts mehr
+  api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
 }
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */
@@ -1229,6 +1442,7 @@ async function starten() {
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }
+  startansichtAnwenden(gespeichert);
   appZeigen(gespeichert);
   const r = await api('ich', { token });
   $('offlineHinweis').hidden = r.fehler !== 'NETZ';

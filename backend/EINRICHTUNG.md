@@ -74,3 +74,56 @@ Was 0.6.0 zusätzlich schreibt:
 Welches Gruppenblatt: das Blatt, in dem die Haupttrainerin bzw. der Haupttrainer an dem Tag dieselben Zeiten hat, sonst
 ein Blatt mit dem Namen des Trainings bzw. Kaders. Steht im Ziel schon ein anderes Training, wird nichts überschrieben
 (Hinweis in der App).
+
+## Kalender-Abo (Aktion `kalenderAbo`, `doGet ?ics=…`)
+
+Neu in `App.gs`: Abschnitt „Kalender-Abo (.ics)“, `doGet` liefert mit `?ics=<Abo-Token>` einen Kalender
+mit den eigenen Trainings (120 Tage, abgesagte als „ENTFÄLLT“). Jede Person hat einen eigenen Token
+(Skripteigenschaften `icsTok:<email>` / `ics:<hash>`); „Neuen Link erzeugen“ in der App macht den alten ungültig.
+Deaktivierte Personen (Häkchen „Aktiv“ weg) bekommen sofort einen leeren Kalender.
+Nach dem Einspielen: Bereitstellungen verwalten → Neue Version (die URL bleibt gleich).
+
+## Push-Nachrichten (Firebase Cloud Messaging)
+
+Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbildschirm liegt (ab iOS 16.4).
+
+1. Firebase-Konsole im Vereinskonto: Projekt `usce-app` (Analytics aus), Web-App registrieren.
+   `firebaseConfig` und den Web-Push-Schlüssel (Projekteinstellungen › Cloud Messaging › Web-Push-Zertifikate)
+   in `config.js` als `firebase` und `vapidKey` eintragen. Beide Werte sind öffentlich.
+2. Projekteinstellungen › Dienstkonten › „Neuen privaten Schlüssel generieren“. Die JSON-Datei ist **geheim**.
+3. Skriptprojekt „USCE App API“: neue Datei `Push.gs` mit dem Inhalt aus `backend/Push.gs` anlegen, `App.gs` aktualisieren.
+4. Projekteinstellungen (Zahnrad) › Skripteigenschaften › `FCM_DIENSTKONTO` = gesamter Inhalt der JSON-Datei.
+   Danach die heruntergeladene Datei löschen.
+5. Im Editor `PushTest` ausführen (fragt beim ersten Mal die Berechtigung „externe Dienste aufrufen“ ab). Sendet nichts.
+6. Bereitstellungen verwalten › Bearbeiten › Neue Version.
+
+Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
+und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
+
+## Update auf 0.7.0 – alles in einem Schritt (heute Abend)
+
+Eine Reihenfolge für alles, was seit 0.5.0 dazugekommen ist (0.6.0, 0.7.0, Kalender-Abo, Push):
+
+1. Skriptprojekt „USCE App API“ im Vereinskonto öffnen. `App.gs` komplett durch `backend/App.gs` ersetzen.
+   Neue Datei `Push.gs` mit dem Inhalt von `backend/Push.gs` anlegen. Speichern.
+2. **AppEinrichten** ausführen. Das legt die Tabs App-Einsätze und App-Zusagen an und ergänzt die Spalte „Spielt in“ sowie die Rolle „Spieler“.
+3. Im Tab „App-Benutzer“ bei dir selbst die Rollen auf **Obmann, Trainer, Spieler** stellen.
+4. Firebase-Schritte 1, 2 und 4 aus dem Abschnitt „Push-Nachrichten“ erledigen, dabei `FCM_DIENSTKONTO` als Skripteigenschaft setzen.
+5. **AppTest** und dann **PushTest** ausführen. Google fragt einmal nach neuen Berechtigungen, alle bestätigen:
+   - Gmail: Entwürfe für den E-Mail-Verteiler
+   - externe Dienste: Push
+   - Drive
+6. Bereitstellen → Bereitstellungen verwalten → Stift → Neue Version → Bereitstellen.
+7. Erst danach PR 8 mergen.
+
+Was 0.7.0 zusätzlich liest und schreibt:
+
+| Aktion | Wer | Ziel |
+|---|---|---|
+| Hallensperre eintragen / Zeit begrenzen / entfernen | Obmann | Tab Sperren (gleiche Spalten wie bisher). Trainings in dieser Halle und Zeit werden im Tab Termine sofort auf „entfällt“ bzw. wieder „geplant“ gesetzt. Zeilen mit „geändert von“ bleiben unberührt, wie bei TermineErzeugen. |
+| Sperre abhaken (geprüft) | Obmann | Spalte Quelle bekommt vorne „✓ geprüft (Name) ·“. Es gibt keine neue Spalte, damit TermineEinrichten nichts löscht. |
+| Turnier bestätigen | Haupttrainer:in des Kaders | Turniere kommen aus dem Jahreskalender (JK-Daten). Personal Calender, Spalte C der eigenen Datei und der bis zu 2 Assistenzen (nur wenn die Zelle leer ist). Wird ein Haken entfernt, verschwindet auch der Eintrag. Zusätzlich eine Zeile in App-Einsätze (ID `T|Datum|Kader`). |
+| Turniertag als Sondertag | – | gesperrt: Turniertage pflegt nur der Obmann im Jahreskalender |
+| Mitglieder / Kader | Obmann: alle Felder; Trainer:in: nur eigene Kader, nur Name, Jahrgang, Geburtsdatum, Telefon | Memberlist (nur lesen). Wird am Gerät nicht gespeichert. |
+| Beitrag bezahlt | Obmann | Memberlist, Spalten „1. · Sep–Feb“ und „2. · Mär–Aug“ |
+| E-Mail-Verteiler | Obmann | Entwurf im Vereins-Gmail: An = Vereinsadresse, aktive Mitglieder in BCC, höchstens 49 je Entwurf. **Es wird nichts gesendet.** |
