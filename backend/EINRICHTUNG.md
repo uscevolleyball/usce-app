@@ -28,3 +28,24 @@ Ein Gerät abmelden: Zeile im ausgeblendeten Tab „App-Sitzungen“ löschen.
 - Unbekannte Adressen bekommen dieselbe Antwort wie bekannte, aber keine Mail.
 - Sitzungs-Token (256 Bit) liegt nur am Gerät; im Sheet steht nur der SHA-256-Hash.
 - Die App sieht keine Datei-IDs; jede Anfrage prüft Sitzung und Rolle im Skript.
+
+## Update auf 0.5.0 (Phase C: Trainer schreibend)
+
+1. Im Vereinskonto den Inhalt von `App.gs` im Editor komplett durch die neue Version ersetzen, speichern.
+2. Einmal **AppTest** ausführen. Google fragt nach einer **neuen Berechtigung für Google Drive**
+   (Belege ablegen, Belege für die Obmann-Adressen freigeben) → bestätigen.
+3. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+4. Erst danach den Pull Request mergen (sonst kennt das Skript die neuen Aktionen nicht).
+
+Was 0.5.0 schreibt (immer nur für die angemeldete Person):
+
+| Aktion | Ziel |
+|---|---|
+| Sondertag (Zusatztraining, Turnier, Urlaub/Ausfall) | eigene Trainerdatei, Personal Calender Spalte B/C/D; Zusatztraining zusätzlich Beginn/Ende im Gruppenblatt (nur wenn dort noch leer) |
+| Training absagen / zurücknehmen | Obmann-Datei, Tab Termine: Status, Grund, geändert von/am (nur als Haupttrainer:in, nur künftige Termine); optional Vermerk „Abgesagt: …“ im Personal Calender Spalte D |
+| PRAE übermitteln | wie der Knopf in der Trainerdatei: Zeile in „Übermittlungen“, Mail an die Obmann-Adressen aus den Stammdaten, Belege des Monats für diese Adressen freigegeben; 0 € → sofort erledigt |
+| Beleg hochladen | Vereins-Drive „PRAE Rechnungen/<Name>“, Zeile im Tab „Rechnungen“ der Trainerdatei |
+
+Übermittelte und freigegebene Monate sind gesperrt – wie das onEdit der Trainerdatei, nur hier im Skript geprüft.
+Die Monatsansicht der Gesamtübersicht wird für die PRAE kurz auf den Monat gestellt und danach zurückgestellt.
+Die Übermitteln-Knöpfe in der Trainerdatei aktualisieren sich beim nächsten Öffnen (onOpen).

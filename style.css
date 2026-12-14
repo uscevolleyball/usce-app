@@ -293,3 +293,43 @@ main, #ansichtApp, #seite { grid-template-columns: minmax(0, 1fr); }
 .auswahl-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; margin-bottom: 12px; }
 #auswahlDetails { border: 0; padding: 0; }
 #auswahlDetails summary { color: var(--gold); }
+
+/* Phase C: Eingaben, Absagen, Übermitteln */
+input[type="date"], input[type="time"], input[type="file"], select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--rand);
+  border-radius: 10px;
+  background: var(--schwarz);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-family: inherit;
+  color-scheme: dark;
+}
+input[type="file"] { padding: 10px; font-size: 0.95rem; }
+.formular label { font-weight: 600; }
+.zeile-2, .zeile-3 { display: grid; gap: 0 10px; grid-template-columns: 1fr 1fr; }
+.zeile-3 { grid-template-columns: 2fr 1fr 1fr; }
+@media (max-width: 560px) { .zeile-3 { grid-template-columns: 1fr 1fr; } .zeile-3 label:first-child { grid-column: 1 / -1; } }
+.zeile-2 > *, .zeile-3 > * { min-width: 0; }
+.zeile-2 input, .zeile-3 input, .zeile-3 select { min-width: 0; }
+.klein { font-size: 0.82rem; }
+.knopf-klein { min-height: 40px; font-size: 0.92rem; margin: 8px 0 4px; }
+.knopf-warn { background: #c62828; color: #fff; }
+.knopf-warn:hover, .knopf-warn:focus-visible { background: #e53935; }
+.knopf-mini { background: transparent; border: 1px solid var(--rand); color: var(--text-leise); border-radius: 8px; padding: 6px 10px; min-height: 36px; font-size: 0.85rem; cursor: pointer; }
+.termin { flex-wrap: wrap; }
+.termin .aktion, .termin .zuruecknehmen { flex-basis: 100%; margin: 4px 0 0 62px; border: 0; padding: 0; }
+.termin .aktion summary { min-height: 36px; font-size: 0.9rem; color: #ff8a80; font-weight: 600; }
+.termin .meldung:empty, .eintraege .meldung:empty { display: none; }
+.vorschau { margin: 6px 0; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 10px; background: var(--schwarz); }
+.eintraege { list-style: none; margin: 0; padding: 0; }
+.eintraege li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--rand); font-size: 0.92rem; }
+.eintraege li:first-child { border-top: 0; }
+.eintrag-datum { color: var(--gold-hell); white-space: nowrap; }
+.eintrag-text { min-width: 0; overflow-wrap: anywhere; }
+.eintrag-text em { font-style: normal; color: var(--gold); margin-right: 4px; }
+.eintraege form { margin: 0; }
+.eintraege form .meldung { grid-column: 1 / -1; font-size: 0.8rem; }

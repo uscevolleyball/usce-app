@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -72,10 +72,10 @@ function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function schreiben(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* privat */ } }
 
 /** Anfrage an die Apps-Script-Web-App. text/plain vermeidet die CORS-Vorabanfrage. */
-async function api(aktion, daten = {}) {
+async function api(aktion, daten = {}, wartezeit = 25000) {
   if (!API_URL) return { ok: false, fehler: 'NICHT_BEREIT', text: 'Die Anmeldung ist noch nicht eingerichtet.' };
   const abbruch = new AbortController();
-  const timer = setTimeout(() => abbruch.abort(), 25000);
+  const timer = setTimeout(() => abbruch.abort(), wartezeit);
   try {
     const antwort = await fetch(API_URL, {
       method: 'POST',
@@ -184,6 +184,7 @@ const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
   termine: { titel: 'Termine', sichtbar: (b) => hatRolle(b, 'trainer') || hatRolle(b, 'obmann'), zeichnen: seiteTermine },
   prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
+  eingaben: { titel: 'Eingaben', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann }
 };
 
@@ -313,7 +314,7 @@ function kurzDatum(iso) {
 
 const STATUS_KLASSE = { geplant: 'ok', entfällt: 'aus', abgesagt: 'aus', verschoben: 'warn' };
 
-function terminZeile(t) {
+function terminZeile(t, mitAktionen) {
   const aus = t.status === 'entfällt' || t.status === 'abgesagt';
   const trainer = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name)
     .map((x) => `<span class="leise trainer-zeile"><em>${esc(x.funktion)}</em> ${esc(x.name)}</span>`).join('');
@@ -329,16 +330,51 @@ function terminZeile(t) {
         ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
       </div>
       ${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}
+      ${mitAktionen ? terminAktionen(t) : ''}
     </li>`;
 }
 
-function termineListe(r) {
+function termineListe(r, mitAktionen) {
   if (!r.termine.length) return '<p class="hinweis">Keine Trainings in diesem Zeitraum.</p>';
   const tage = {};
   r.termine.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
   return Object.keys(tage).map((d) => `<h3 class="tag">${esc(datumText(d))}</h3>
-      <ul class="termine">${tage[d].map(terminZeile).join('')}</ul>`).join('');
+      <ul class="termine">${tage[d].map((t) => terminZeile(t, mitAktionen)).join('')}</ul>`).join('');
 }
+
+/** Absagen (eigenes Training als Haupttrainer:in) bzw. eigene Absage zurücknehmen. */
+function terminAktionen(t) {
+  if (t.kannAbsagen) {
+    return `<details class="aktion"><summary>Absagen</summary>
+        <form class="absage" data-id="${esc(t.id)}">
+          <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
+          <label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
+          <p class="hinweis klein">Der Ausfall gilt in der Trainerdatei für alle deine Gruppen an diesem Tag.</p>
+          <button type="submit" class="knopf knopf-warn">Training absagen</button>
+          <p class="meldung" role="status" aria-live="polite"></p>
+        </form></details>`;
+  }
+  if (t.kannZuruecknehmen) {
+    return `<form class="zuruecknehmen" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Absage zurücknehmen</button>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  }
+  return '';
+}
+
+/** Schreibende Anfrage mit Rückmeldung im Formular; bei Erfolg Daten neu laden. */
+async function schreibAnfrage(form, aktion, daten, danach, wartezeit = 60000) {
+  const m = form.querySelector('.meldung');
+  form.querySelectorAll('button, input, select').forEach((el) => { el.disabled = true; });
+  if (m) { m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler'); }
+  const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), wartezeit);
+  form.querySelectorAll('button, input, select').forEach((el) => { el.disabled = false; });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return r; }
+  if (m) { m.textContent = r.text || (r.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !r.ok); }
+  if (r.ok && danach) danach(r);
+  return r;
+}
+
+function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => schreiben(DATEN_PREFIX + k, null)); }
 
 function hinweiseSperrenFerien(r) {
   const teile = [];
@@ -380,11 +416,26 @@ function termineLaden(b) {
     ziel.innerHTML = `${alle ? '' : auswahlKarte(r)}${hinweiseSperrenFerien(r)}
       <section class="karte">
         <h2>${r.alle ? 'Alle Trainings' : 'Meine Trainings'} · 6 Wochen</h2>
-        ${termineListe(r)}
+        ${termineListe(r, !alle && !ausGeraet)}
         ${standZeile(r, ausGeraet)}
       </section>`;
     if (alle) return;
     if (offen) $('auswahlDetails').open = true;
+    const neuLaden = (antwort) => {
+      cacheVerwerfen('termine', 'termine-alle', 'prae', 'eingaben');
+      setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
+      return antwort;
+    };
+    ziel.querySelectorAll('form.absage').forEach((f) => f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const grund = f.grund.value.trim();
+      if (!grund) return;
+      schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: f.ausfall.checked }, neuLaden);
+    }));
+    ziel.querySelectorAll('form.zuruecknehmen').forEach((f) => f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden);
+    }));
     $('auswahlSpeichern').addEventListener('click', async () => {
       const kader = Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
       const coTrainings = $('auswahlCo').checked;
@@ -437,6 +488,12 @@ function praeLaden() {
     const zukunft = (m) => m.jahr > jetzt.getFullYear() || (m.jahr === jetzt.getFullYear() && m.nr > jetzt.getMonth() + 1);
     const zeilen = r.monate.map((m) => {
       const vorschau = zukunft(m);
+      const abgelaufen = jetzt >= new Date(m.jahr, m.nr, 1);
+      const offen = !m.status || m.status === 'zurückgewiesen';
+      const knopf = abgelaufen && offen && !ausGeraet ? `<form class="uebermitteln" data-jahr="${m.jahr}" data-monat="${m.nr}">
+          <div class="vorschau" hidden></div>
+          <button type="submit" class="knopf knopf-klein">${m.status === 'zurückgewiesen' ? 'Erneut übermitteln' : 'Übermitteln'}</button>
+          <p class="meldung" role="status" aria-live="polite"></p></form>` : '';
       const status = m.status || (vorschau ? 'Vorschau' : 'offen');
       const klasse = PRAE_KLASSE[m.status] || (vorschau ? 'leise' : 'offen');
       const kader = m.kader.length ? `<details><summary>${m.kader.length} Kader</summary><ul class="liste">${m.kader.map((k) => `<li>${esc(k.name)}: ${esc(k.trainings)} Trainings, ${esc(k.stunden)} h</li>`).join('')}</ul></details>` : '';
@@ -444,6 +501,7 @@ function praeLaden() {
           <div class="monat-kopf"><strong>${esc(m.name)} ${m.jahr}</strong><span class="status status-${klasse}">${esc(status)}</span></div>
           <div class="monat-werte"><span>${esc(m.stunden)} h</span><span>${esc(m.einheiten)} Einheiten</span>${Number(m.turniertage) ? `<span>${esc(m.turniertage)} Turniertage</span>` : ''}<strong>${esc(m.lohn)}</strong></div>
           ${kader}
+          ${knopf}
         </li>`;
     }).join('');
     ziel.innerHTML = `<section class="karte">
@@ -452,7 +510,176 @@ function praeLaden() {
         <p class="hinweis">Künftige Monate sind eine Vorschau aus dem Trainingsplan.</p>
       </section>
       <section class="karte"><h2>Monate</h2><ul class="monate">${zeilen}</ul>${standZeile(r, ausGeraet)}</section>`;
+    ziel.querySelectorAll('form.uebermitteln').forEach(praeFormular);
   });
+}
+
+/** Erst Vorschau holen (Summe, Warnungen), dann mit zweitem Tippen übermitteln. */
+function praeFormular(f) {
+  const daten = { jahr: Number(f.dataset.jahr), monat: Number(f.dataset.monat) };
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = f.querySelector('.vorschau');
+    if (f.dataset.bereit !== '1') {
+      const r = await schreibAnfrage(f, 'praeVorschau', daten, null, 90000);
+      if (!r.ok) return;
+      f.querySelector('.meldung').textContent = '';
+      v.innerHTML = `<p><strong>${euro(r.summe)}</strong> · ${r.einsatztage} Einsatztage${r.rechnungen ? ' · ' + r.rechnungen + ' Rechnung(en)' : ''}</p>
+        ${(r.warnungen || []).map((w) => `<p class="meldung fehler">⚠ ${esc(w)}</p>`).join('')}
+        <p class="hinweis klein">Nach dem Übermitteln ist der Monat gesperrt, bis der Obmann ihn freigibt oder zurückweist. Der Obmann bekommt eine E-Mail.</p>`;
+      v.hidden = false;
+      f.dataset.bereit = '1';
+      f.querySelector('button').textContent = 'Jetzt übermitteln';
+      return;
+    }
+    await schreibAnfrage(f, 'praeUebermitteln', daten, () => {
+      v.hidden = true;
+      f.querySelector('button').hidden = true;
+      cacheVerwerfen('prae', 'eingaben');
+      setTimeout(() => { if ($('seite').dataset.seite === 'prae') seiteZeichnen(); }, 2500);
+    }, 90000);
+  });
+}
+
+function euro(x) { return Number(x || 0).toLocaleString('de-AT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+
+// ── Eingaben: Sondertage und Belege (Phase C) ──
+
+const SONDER_NAME = { zusatz: 'Zusatztraining', turnier: 'Turnier', ausfall: 'Urlaub/Ausfall' };
+
+function heuteIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function seiteEingaben() {
+  return '<div id="eingabenInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
+
+function monatGesperrt(r, iso) {
+  const [j, m] = iso.split('-').map(Number);
+  return (r.gesperrt || []).indexOf(j + '-' + m) >= 0;
+}
+
+function eingabenLaden() {
+  datenLaden('eingaben', 'eingaben', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('eingabenInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const gruppen = (r.gruppen || []).map((g) => `<option>${esc(g)}</option>`).join('');
+    const heute = heuteIso();
+    const kommend = (r.sondertage || []).filter((s) => s.datum >= heute);
+    const vergangen = (r.sondertage || []).filter((s) => s.datum < heute);
+    const sonderZeile = (s) => `<li><span class="eintrag-datum">${esc(datumText(s.datum))}</span>
+        <span class="eintrag-text"><em>${esc(SONDER_NAME[s.art])}</em> ${esc(s.text)}</span>
+        ${!ausGeraet && !monatGesperrt(r, s.datum) ? `<form class="entfernen" data-datum="${esc(s.datum)}" data-art="${esc(s.art)}"><button type="submit" class="knopf-mini" aria-label="Eintrag entfernen">Entfernen</button><p class="meldung" role="status"></p></form>` : ''}</li>`;
+    ziel.innerHTML = `<section class="karte">
+        <h2>Sondertag eintragen</h2>
+        <form id="formSonder" class="formular">
+          <label>Art<select name="art">
+            <option value="zusatz">Zusatztraining</option><option value="turnier">Turnier (Turniertag)</option><option value="ausfall">Urlaub / Ausfall</option>
+          </select></label>
+          <label>Datum<input type="date" name="datum" required value="${heute}"></label>
+          <div id="sonderZusatz" class="zeile-3">
+            <label>Gruppe<select name="gruppe">${gruppen}</select></label>
+            <label>Beginn<input type="time" name="beginn" value="18:00"></label>
+            <label>Ende<input type="time" name="ende" value="19:30"></label>
+          </div>
+          <label>Beschreibung<input type="text" name="text" maxlength="120" placeholder="z. B. Trainingstag, Turnier Salzburg, Urlaub"></label>
+          <p class="hinweis klein" id="sonderHinweis"></p>
+          <button type="submit" class="knopf">Eintragen</button>
+          <p class="meldung" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="karte">
+        <h2>Meine Sondertage</h2>
+        ${kommend.length ? `<ul class="eintraege">${kommend.map(sonderZeile).join('')}</ul>` : '<p class="hinweis">Keine kommenden Einträge.</p>'}
+        ${vergangen.length ? `<details><summary>Letzte 4 Wochen (${vergangen.length})</summary><ul class="eintraege">${vergangen.reverse().map(sonderZeile).join('')}</ul></details>` : ''}
+      </section>
+      <section class="karte">
+        <h2>Beleg hochladen</h2>
+        <form id="formBeleg" class="formular">
+          <label>Rechnung (PDF oder Foto)<input type="file" name="datei" accept="application/pdf,image/*" required></label>
+          <div class="zeile-2">
+            <label>Datum<input type="date" name="datum" required value="${heute}"></label>
+            <label>Betrag in €<input type="text" name="betrag" inputmode="decimal" required placeholder="0,00"></label>
+          </div>
+          <label>Beschreibung<input type="text" name="text" maxlength="120" placeholder="z. B. Bälle, Tape, Fahrtkosten"></label>
+          <p class="hinweis klein">Der Beleg kommt mit der PRAE dieses Monats und wird auf freie Tage verteilt (höchstens 120 € je Tag).</p>
+          <button type="submit" class="knopf">Hochladen</button>
+          <p class="meldung" role="status" aria-live="polite"></p>
+        </form>
+        ${(r.belege || []).length ? `<details><summary>Meine Belege (${r.belege.length})</summary><ul class="eintraege">${r.belege.map((b) => `<li><span class="eintrag-datum">${esc(kurzDatum(b.datum))}</span><span class="eintrag-text">${esc(b.text || 'Beleg')}</span><strong>${euro(b.betrag)}</strong></li>`).join('')}</ul></details>` : ''}
+        ${standZeile(r, ausGeraet)}
+      </section>`;
+    if (ausGeraet) {
+      ziel.querySelectorAll('form button').forEach((k) => { k.disabled = true; });
+      return;
+    }
+    eingabenFormulare(ziel, r);
+  });
+}
+
+function eingabenFormulare(ziel, r) {
+  const fs = $('formSonder');
+  const artWechsel = () => {
+    const art = fs.art.value;
+    $('sonderZusatz').hidden = art !== 'zusatz';
+    fs.text.required = art !== 'zusatz';
+    $('sonderHinweis').textContent = art === 'zusatz' ? 'Die Zeiten kommen ins Gruppenblatt und zählen als Training.'
+      : art === 'turnier' ? 'Zählt als Turniertag (Pauschale lt. Stundensätzen).'
+        : 'Gilt in der Trainerdatei für alle deine Gruppen an diesem Tag (keine Stunden).';
+  };
+  fs.art.addEventListener('change', artWechsel);
+  artWechsel();
+  const neu = () => { cacheVerwerfen('eingaben', 'prae'); setTimeout(() => { if ($('seite').dataset.seite === 'eingaben') seiteZeichnen(); }, 1500); };
+  fs.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (monatGesperrt(r, fs.datum.value)) { fs.querySelector('.meldung').textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
+    schreibAnfrage(fs, 'sondertag', { art: fs.art.value, datum: fs.datum.value, text: fs.text.value.trim(),
+      gruppe: fs.gruppe.value, beginn: fs.beginn.value, ende: fs.ende.value }, neu);
+  });
+  ziel.querySelectorAll('form.entfernen').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'sondertagEntfernen', { datum: f.dataset.datum, art: f.dataset.art }, neu);
+  }));
+  const fb = $('formBeleg');
+  fb.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const datei = fb.datei.files[0];
+    const m = fb.querySelector('.meldung');
+    if (!datei) return;
+    if (monatGesperrt(r, fb.datum.value)) { m.textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
+    m.textContent = 'Datei wird vorbereitet …';
+    let teil;
+    try { teil = await dateiVorbereiten(datei); } catch (err) { m.textContent = 'Datei konnte nicht gelesen werden.'; m.classList.add('fehler'); return; }
+    if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Die Datei ist größer als 10 MB.'; m.classList.add('fehler'); return; }
+    schreibAnfrage(fb, 'belegHochladen', { name: teil.name, mime: teil.mime, daten: teil.daten, datum: fb.datum.value,
+      betrag: fb.betrag.value, text: fb.text.value.trim() }, neu, 120000);
+  });
+}
+
+/** Fotos verkleinern (max. 2000 px, JPEG), PDFs unverändert; Ergebnis als Base64. */
+async function dateiVorbereiten(datei) {
+  let blob = datei, name = datei.name || 'Beleg', mime = datei.type || 'application/pdf';
+  if (/^image\//.test(mime) && window.createImageBitmap) {
+    try {
+      const bild = await createImageBitmap(datei);
+      const f = Math.min(1, 2000 / Math.max(bild.width, bild.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+      c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+      const klein = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+      if (klein && klein.size < datei.size) { blob = klein; mime = 'image/jpeg'; name = name.replace(/\.[^.]+$/, '') + '.jpg'; }
+    } catch (e) { /* Format nicht lesbar (z. B. HEIC außerhalb Safari) → Original */ }
+  }
+  const daten = await new Promise((ok, fehler) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = fehler;
+    r.readAsDataURL(blob);
+  });
+  return { name, mime, daten, groesse: blob.size };
 }
 
 // ── Obmann ──
@@ -505,6 +732,7 @@ function obmannLaden() {
 SEITEN.start.laden = startLaden;
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = praeLaden;
+SEITEN.eingaben.laden = eingabenLaden;
 SEITEN.obmann.laden = obmannLaden;
 
 function sitzungBeenden(text) {
