@@ -203,3 +203,80 @@ body.mit-navi { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   font-size: 0.95rem;
 }
 .navi a.aktiv { color: var(--gold); background: #1f1a0c; }
+
+/* ── Phase B: Termine, PRAE, Obmann ── */
+h3.tag { margin: 14px 0 6px; font-size: 0.95rem; color: var(--gold-hell); }
+h3.tag:first-of-type { margin-top: 4px; }
+.termine, .monate, .liste-zahlen { list-style: none; margin: 0; padding: 0; }
+.termin {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 10px 0; border-top: 1px solid var(--rand);
+}
+.termin:first-child { border-top: 0; }
+.termin-zeit { min-width: 52px; font-weight: 700; color: var(--gold); display: flex; flex-direction: column; }
+.termin-zeit span { font-weight: 400; color: var(--text-leise); font-size: 0.85rem; }
+.termin-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.termin-text span { font-size: 0.9rem; color: var(--text-leise); }
+.termin-text .grund { color: #ff8a80; }
+.termin-text .hinweis-text { color: var(--gold-hell); }
+.termin-aus strong { text-decoration: line-through; color: var(--text-leise); }
+.termin-fremd { opacity: 0.75; }
+.leise { opacity: 0.85; }
+
+.status {
+  flex-shrink: 0; align-self: flex-start;
+  padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  border: 1px solid currentColor; white-space: nowrap;
+}
+.status-ok { color: #81c784; }
+.status-warn { color: var(--gold-hell); }
+.status-aus { color: #ff8a80; }
+.status-offen { color: var(--text); }
+.status-leise { color: var(--text-leise); border-style: dashed; }
+
+.karte-hinweis { border-color: #5c4a14; background: #1c170a; }
+.stand { margin-top: 12px; font-size: 0.8rem; color: var(--text-leise); text-align: right; }
+
+.umschalter { display: flex; border: 1px solid var(--gold); border-radius: 10px; overflow: hidden; }
+.umschalter button {
+  flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--gold);
+  font-size: 0.95rem; font-weight: 600; cursor: pointer;
+}
+.umschalter button.aktiv { background: var(--gold); color: var(--schwarz); }
+
+.kennzahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 10px; }
+.kennzahlen div { background: var(--schwarz); border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; }
+.kennzahlen span { display: block; font-size: 0.8rem; color: var(--text-leise); }
+.kennzahlen strong { font-size: 1.3rem; color: var(--gold); }
+
+.monat { padding: 10px 0; border-top: 1px solid var(--rand); }
+.monat:first-child { border-top: 0; }
+.monat-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.monat-werte { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; color: var(--text-leise); margin-top: 2px; }
+.monat-werte strong { margin-left: auto; color: var(--text); }
+.monat-vorschau { opacity: 0.6; }
+.monat details { border: 0; padding: 4px 0 0; }
+.monat summary { min-height: 32px; font-weight: 400; font-size: 0.85rem; color: var(--gold-hell); }
+
+.tabelle-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+.tabelle { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.tabelle th, .tabelle td { padding: 7px 8px; border-bottom: 1px solid var(--rand); text-align: right; white-space: nowrap; }
+.tabelle th:first-child, .tabelle tbody th { text-align: left; position: sticky; left: 0; background: var(--flaeche); }
+.tabelle thead th { color: var(--gold); font-weight: 600; }
+.tabelle tbody th { font-weight: 500; }
+.tabelle .summe th, .tabelle .summe td { font-weight: 700; border-top: 2px solid var(--gold); }
+.tabelle .minus { color: #ff8a80; }
+.matrix td { text-align: center; font-size: 0.78rem; cursor: pointer; }
+.matrix .zelle-leer { color: var(--text-leise); cursor: default; }
+.matrix .zelle-ok { color: #81c784; }
+.matrix .zelle-warn { color: var(--gold-hell); }
+.matrix .zelle-aus { color: #ff8a80; }
+
+.liste-zahlen li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 6px 0; border-top: 1px solid var(--rand); font-size: 0.9rem; }
+.liste-zahlen li:first-child { border-top: 0; }
+.liste-zahlen span:nth-child(2) { color: var(--text-leise); }
+
+/* Breite Tabellen dürfen die Seite nicht verbreitern */
+main, #ansichtApp, #seite { grid-template-columns: minmax(0, 1fr); }
+.tabelle th:first-child, .tabelle tbody th { z-index: 1; }
+.navi { z-index: 20; }

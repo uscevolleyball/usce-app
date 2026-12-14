@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -212,19 +212,16 @@ function seiteZeichnen() {
   });
   $('installieren').hidden = name !== 'start';
   $('seite').innerHTML = SEITEN[name].zeichnen(benutzer);
+  $('seite').dataset.seite = name;
   const ab = $('knopfAbmelden');
   if (ab) ab.addEventListener('click', abmelden);
   window.scrollTo(0, 0);
+  if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
 }
 
 window.addEventListener('hashchange', seiteZeichnen);
 
 const ROLLEN_NAME = { obmann: 'Obmann / Vorstand', trainer: 'Trainer:in' };
-
-function bald(titel, text) {
-  return `<section class="karte"><h2>${esc(titel)}</h2><p>${esc(text)}</p>
-    <p class="hinweis">Kommt in der nächsten Ausbaustufe.</p></section>`;
-}
 
 function seiteStart(b) {
   const rollen = (b.rollen || []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r] || r)}</span>`).join(' ');
@@ -233,39 +230,248 @@ function seiteStart(b) {
       <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
       <p class="hinweis">Angemeldet als ${esc(b.email)}</p>
     </section>
-    <section class="karte">
-      <h2>Was hier entsteht</h2>
-      <ul class="liste">
-        ${hatRolle(b, 'trainer') ? '<li><a href="#termine">Meine Trainings</a> und die nächsten 7 Tage</li><li><a href="#prae">Stunden und PRAE</a> je Monat</li>' : ''}
-        ${hatRolle(b, 'obmann') ? '<li><a href="#obmann">PRAE-Übersicht</a> aller Trainer:innen und Hallensperren</li>' : ''}
-      </ul>
-    </section>
+    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
     <section class="karte">
       <button class="knopf knopf-leise" type="button" id="knopfAbmelden">Abmelden</button>
     </section>`;
 }
 
-function seiteTermine(b) {
-  return bald('Termine', hatRolle(b, 'obmann')
-    ? 'Alle Trainings mit Status, Hallensperren und Ferien; als Trainer:in zusätzlich deine eigenen Kader.'
-    : 'Deine Trainings mit Status, Hallensperren und Ferien.');
+// ── Daten laden: zuerst aus dem Gerät, dann frisch vom Server ──
+
+const DATEN_PREFIX = 'usce.daten.';
+
+async function datenLaden(schluessel, aktion, extra, zeichne) {
+  const seite = $('seite').dataset.seite;
+  const alt = lesen(DATEN_PREFIX + schluessel);
+  if (alt) { try { zeichne(JSON.parse(alt), true); } catch (e) { /* kaputt */ } }
+  const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, extra || {}));
+  if ($('seite').dataset.seite !== seite) return;        // inzwischen weitergeblättert
+  if (r.ok) {
+    schreiben(DATEN_PREFIX + schluessel, JSON.stringify(r));
+    zeichne(r, false);
+  } else if (r.fehler === 'SITZUNG') {
+    sitzungBeenden(r.text);
+  } else if (r.fehler === 'NETZ') {
+    $('offlineHinweis').hidden = false;
+    if (!alt) zeichne(null, false, r.text);
+  } else {
+    zeichne(null, false, r.text || 'Daten konnten nicht geladen werden.');
+  }
 }
+
+function fehlerKarte(text) {
+  return `<section class="karte"><p class="meldung fehler">${esc(text)}</p></section>`;
+}
+
+function standZeile(r, ausGeraet) {
+  if (!r || !r.stand) return '';
+  const d = new Date(r.stand);
+  const t = d.toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `<p class="stand">${ausGeraet ? 'Gespeichert' : 'Stand'} ${esc(t)}</p>`;
+}
+
+const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MON = ['Jän', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+function datumText(iso) {
+  const [j, m, t] = iso.split('-').map(Number);
+  const d = new Date(j, m - 1, t);
+  const heute = new Date(); heute.setHours(0, 0, 0, 0);
+  const diff = Math.round((d - heute) / 86400000);
+  const vor = diff === 0 ? 'Heute · ' : diff === 1 ? 'Morgen · ' : '';
+  return `${vor}${WT[d.getDay()]}, ${t}. ${MON[m - 1]}`;
+}
+
+function kurzDatum(iso) {
+  const [, m, t] = iso.split('-').map(Number);
+  return `${t}.${m}.`;
+}
+
+const STATUS_KLASSE = { geplant: 'ok', entfällt: 'aus', abgesagt: 'aus', verschoben: 'warn' };
+
+function terminZeile(t) {
+  const aus = t.status === 'entfällt' || t.status === 'abgesagt';
+  const trainer = [t.haupt, t.weitere].filter(Boolean).join(', ');
+  return `<li class="termin${aus ? ' termin-aus' : ''}${t.meins === false ? ' termin-fremd' : ''}">
+      <div class="termin-zeit">${esc(t.beginn)}<span>${esc(t.ende)}</span></div>
+      <div class="termin-text">
+        <strong>${esc(t.training)}</strong>
+        <span>${esc(t.ort)}${t.halle ? ' · ' + esc(t.halle) : ''}</span>
+        ${trainer ? `<span class="leise">${esc(trainer)}</span>` : ''}
+        ${t.grund ? `<span class="grund">${esc(t.grund)}</span>` : ''}
+        ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
+      </div>
+      ${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}
+    </li>`;
+}
+
+function termineListe(r) {
+  if (!r.termine.length) return '<p class="hinweis">Keine Trainings in diesem Zeitraum.</p>';
+  const tage = {};
+  r.termine.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
+  return Object.keys(tage).map((d) => `<h3 class="tag">${esc(datumText(d))}</h3>
+      <ul class="termine">${tage[d].map(terminZeile).join('')}</ul>`).join('');
+}
+
+function hinweiseSperrenFerien(r) {
+  const teile = [];
+  (r.ferien || []).forEach((f) => teile.push(`<li><strong>${esc(f.name)}</strong> ${kurzDatum(f.von)}–${kurzDatum(f.bis)} · Ferientrainings statt Regeltraining</li>`));
+  (r.sperren || []).forEach((s) => teile.push(`<li><strong>Sperre ${esc(s.halle)}</strong> ${kurzDatum(s.datum)}${s.von ? ' ' + esc(s.von) + '–' + esc(s.bis) : ''}${s.grund ? ' · ' + esc(s.grund) : ''}</li>`));
+  return teile.length ? `<section class="karte karte-hinweis"><ul class="liste">${teile.join('')}</ul></section>` : '';
+}
+
+// ── Termine ──
+
+let termineAlle = false;
+
+function seiteTermine(b) {
+  const umschalter = hatRolle(b, 'obmann') && hatRolle(b, 'trainer')
+    ? `<div class="umschalter" role="group" aria-label="Auswahl">
+        <button type="button" data-alle="0" class="${termineAlle ? '' : 'aktiv'}">Meine</button>
+        <button type="button" data-alle="1" class="${termineAlle ? 'aktiv' : ''}">Alle Kader</button>
+      </div>` : '';
+  return `${umschalter}<div id="termineInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
+}
+
+function termineLaden(b) {
+  const alle = termineAlle || !hatRolle(b, 'trainer');
+  document.querySelectorAll('.umschalter button').forEach((k) => k.addEventListener('click', () => {
+    termineAlle = k.dataset.alle === '1';
+    seiteZeichnen();
+  }));
+  datenLaden('termine' + (alle ? '-alle' : ''), 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
+    const ziel = $('termineInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    ziel.innerHTML = `${hinweiseSperrenFerien(r)}
+      <section class="karte">
+        <h2>${r.alle ? 'Alle Trainings' : 'Meine Trainings'} · 6 Wochen</h2>
+        ${termineListe(r)}
+        ${standZeile(r, ausGeraet)}
+      </section>`;
+  });
+}
+
+function startLaden(b) {
+  if (!hatRolle(b, 'trainer') && !hatRolle(b, 'obmann')) return;
+  const alle = !hatRolle(b, 'trainer');
+  datenLaden('termine' + (alle ? '-alle' : ''), 'termine', { alle, tage: 42 }, (r, ausGeraet, fehler) => {
+    const ziel = $('startNaechste');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = `<h2>Nächste Trainings</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    const naechste = r.termine.slice(0, 3);
+    ziel.innerHTML = `<h2>Nächste Trainings</h2>
+      ${naechste.length ? `<ul class="termine">${naechste.map((t) => terminZeile(Object.assign({}, t, { training: datumText(t.datum) + ' · ' + t.training }))).join('')}</ul>` : '<p class="hinweis">Keine Trainings in den nächsten Wochen.</p>'}
+      <p><a href="#termine">Alle Termine</a></p>`;
+  });
+}
+
+// ── Stunden und PRAE ──
+
+const PRAE_KLASSE = { übermittelt: 'warn', freigegeben: 'ok', überwiesen: 'ok', zurückgewiesen: 'aus' };
 
 function seitePrae() {
-  return bald('Stunden und PRAE', 'Deine Stunden und Trainings je Monat, Lohn und PRAE-Status (übermittelt, freigegeben, überwiesen).');
+  return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
 }
 
+function praeLaden() {
+  datenLaden('prae', 'prae', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('praeInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const jetzt = new Date();
+    const zukunft = (m) => m.jahr > jetzt.getFullYear() || (m.jahr === jetzt.getFullYear() && m.nr > jetzt.getMonth() + 1);
+    const zeilen = r.monate.map((m) => {
+      const vorschau = zukunft(m);
+      const status = m.status || (vorschau ? 'Vorschau' : 'offen');
+      const klasse = PRAE_KLASSE[m.status] || (vorschau ? 'leise' : 'offen');
+      const kader = m.kader.length ? `<details><summary>${m.kader.length} Kader</summary><ul class="liste">${m.kader.map((k) => `<li>${esc(k.name)}: ${esc(k.trainings)} Trainings, ${esc(k.stunden)} h</li>`).join('')}</ul></details>` : '';
+      return `<li class="monat${vorschau ? ' monat-vorschau' : ''}">
+          <div class="monat-kopf"><strong>${esc(m.name)} ${m.jahr}</strong><span class="status status-${klasse}">${esc(status)}</span></div>
+          <div class="monat-werte"><span>${esc(m.stunden)} h</span><span>${esc(m.einheiten)} Einheiten</span>${Number(m.turniertage) ? `<span>${esc(m.turniertage)} Turniertage</span>` : ''}<strong>${esc(m.lohn)}</strong></div>
+          ${kader}
+        </li>`;
+    }).join('');
+    ziel.innerHTML = `<section class="karte">
+        <h2>Saison ${esc(r.saison)}</h2>
+        <div class="kennzahlen"><div><span>Stunden</span><strong>${esc(r.summe.stunden)}</strong></div><div><span>Summe lt. Kalender</span><strong>${esc(r.summe.lohn)}</strong></div></div>
+        <p class="hinweis">Künftige Monate sind eine Vorschau aus dem Trainingsplan.</p>
+      </section>
+      <section class="karte"><h2>Monate</h2><ul class="monate">${zeilen}</ul>${standZeile(r, ausGeraet)}</section>`;
+  });
+}
+
+// ── Obmann ──
+
+const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiesen: 'bezahlt', zurückgewiesen: 'zurück' };
+
 function seiteObmann() {
-  return bald('Obmann', 'PRAE-Übersicht aller Trainer:innen, Budget-Kennzahlen und Hallensperren.');
+  return '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
+
+function obmannLaden() {
+  datenLaden('obmann', 'obmann', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('obmannInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}</th>`).join('');
+    const zeilen = r.trainer.map((t) => `<tr><th scope="row">${esc(t.name)}</th>${r.monate.map((m) => {
+      const z = t.zellen[m.key];
+      if (!z) return '<td class="zelle-leer">–</td>';
+      const titel = [z.status, z.summe ? z.summe + ' €' : '', z.begruendung].filter(Boolean).join(' · ');
+      return `<td class="zelle-${PRAE_KLASSE[z.status] || 'warn'}" data-info="${esc(t.name + ', ' + MON[m.monat - 1] + ' ' + m.jahr + ': ' + titel)}" tabindex="0">${esc(PRAE_KURZ[z.status] || z.status)}</td>`;
+    }).join('')}</tr>`).join('');
+    const bg = r.budget || {};
+    const gruppen = (bg.gruppen || []).filter((g) => [g.saldoSoll, g.saldoIst].some((v) => v && !/^-?0,00/.test(v)));
+    const budget = gruppen.length || bg.summe ? `<section class="karte">
+        <h2>Budget SOLL / IST</h2>
+        <div class="tabelle-scroll"><table class="tabelle">
+          <thead><tr><th>Gruppe</th><th>Saldo SOLL</th><th>Saldo IST</th><th>Abweichung</th></tr></thead>
+          <tbody>${gruppen.map((g) => `<tr><th scope="row">${esc(g.gruppe)}</th><td>${esc(g.saldoSoll)}</td><td>${esc(g.saldoIst)}</td><td class="${/^-/.test(g.abw) ? 'minus' : ''}">${esc(g.abw)}</td></tr>`).join('')}
+          ${bg.summe ? `<tr class="summe"><th scope="row">${esc(bg.summe.gruppe)}</th><td>${esc(bg.summe.saldoSoll)}</td><td>${esc(bg.summe.saldoIst)}</td><td class="${/^-/.test(bg.summe.abw) ? 'minus' : ''}">${esc(bg.summe.abw)}</td></tr>` : ''}</tbody>
+        </table></div>
+        ${bg.stand ? `<p class="stand">${esc(bg.stand)}</p>` : ''}
+      </section>` : '';
+    const monate = (bg.monate || []).length ? `<section class="karte"><h2>Trainerkosten lt. Kalender</h2>
+        <ul class="liste-zahlen">${bg.monate.map((m) => `<li><span>${esc(m.monat)}</span><span>${esc(m.stunden)} h</span><strong>${esc(m.trainerkosten)}</strong></li>`).join('')}</ul></section>` : '';
+    ziel.innerHTML = `<section class="karte">
+        <h2>PRAE je Monat</h2>
+        <div class="tabelle-scroll"><table class="tabelle matrix"><thead><tr><th>Trainer:in</th>${kopf}</tr></thead><tbody>${zeilen}</tbody></table></div>
+        <p class="hinweis" id="matrixInfo" aria-live="polite">Feld antippen zeigt Summe und Begründung. – = noch nicht eingereicht.</p>
+        ${standZeile(r, ausGeraet)}
+      </section>${budget}${monate}`;
+    ziel.querySelectorAll('td[data-info]').forEach((td) => {
+      const zeigen = () => { $('matrixInfo').textContent = td.dataset.info; };
+      td.addEventListener('click', zeigen);
+      td.addEventListener('keydown', (e) => { if (e.key === 'Enter') zeigen(); });
+    });
+  });
+}
+
+SEITEN.start.laden = startLaden;
+SEITEN.termine.laden = termineLaden;
+SEITEN.prae.laden = praeLaden;
+SEITEN.obmann.laden = obmannLaden;
+
+function sitzungBeenden(text) {
+  schreiben(SPEICHER.token, null);
+  schreiben(SPEICHER.benutzer, null);
+  datenLoeschen();
+  benutzer = null;
+  document.body.classList.remove('mit-navi');
+  loginZeigen();
+  if (text) meldung(text, true);
+}
+
+function datenLoeschen() {
+  try {
+    Object.keys(localStorage).filter((k) => k.indexOf(DATEN_PREFIX) === 0).forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* privat */ }
 }
 
 async function abmelden() {
   const token = lesen(SPEICHER.token);
-  schreiben(SPEICHER.token, null);
-  schreiben(SPEICHER.benutzer, null);
-  benutzer = null;
-  document.body.classList.remove('mit-navi');
-  loginZeigen();
+  sitzungBeenden();
   if (token) api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
 }
 
@@ -281,12 +487,7 @@ async function starten() {
     schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
     if (JSON.stringify(r.benutzer) !== JSON.stringify(gespeichert)) appZeigen(r.benutzer);
   } else if (r.fehler === 'SITZUNG') {
-    schreiben(SPEICHER.token, null);
-    schreiben(SPEICHER.benutzer, null);
-    benutzer = null;
-    document.body.classList.remove('mit-navi');
-    loginZeigen();
-    meldung(r.text || 'Bitte neu anmelden.', true);
+    sitzungBeenden(r.text || 'Bitte neu anmelden.');
   }
 }
 
