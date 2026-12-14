@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v7';
+const CACHE_NAME = 'usce-app-v8';
 const APP_DATEIEN = [
   './',
   './index.html',
@@ -12,7 +12,8 @@ const APP_DATEIEN = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './bilder/kopf-widder.jpg'
 ];
 
 self.addEventListener('install', (event) => {
