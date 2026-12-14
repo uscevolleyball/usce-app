@@ -11,8 +11,8 @@
   --gold-flaeche-2: #2a2208;
   --hinweis-rand: #5c4a14;
   --hinweis-grund: #1c170a;
-  --rot: var(--rot);
-  --gruen: var(--gruen);
+  --rot: #ff8a80;
+  --gruen: #81c784;
   --text: #f2f2f2;
   --text-leise: #a8a8a8;
   color-scheme: dark;
@@ -444,3 +444,56 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .frei-trainings { grid-column: 1 / -1; }
 .frei-trainings .auswahl { min-height: 36px; font-size: 0.92rem; }
 .termin .trotzdem { flex-basis: 100%; margin: 4px 0 0 62px; }
+
+/* ── Termine: Liste / Woche / Monat ── */
+.ta-umschalter { margin: 4px 0 14px; }
+.ta-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ta-kopf strong { color: var(--gold); text-align: center; flex: 1; }
+.ta-pfeil {
+  min-width: 44px; min-height: 44px; border: 1px solid var(--rand); border-radius: 10px;
+  background: var(--grund-2); color: var(--gold); font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.ta-pfeil:disabled { opacity: .3; cursor: default; }
+.ta-woche { display: flex; flex-direction: column; gap: 6px; }
+.ta-wtag {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
+  padding: 8px 10px; border: 1px solid var(--rand); border-radius: 10px; background: var(--grund-2);
+  color: var(--text); font: inherit; cursor: pointer;
+}
+.ta-wtag-name { width: 44px; flex: none; font-weight: 700; color: var(--gold); line-height: 1.2; }
+.ta-wtag-name small { font-weight: 400; color: var(--text-leise); }
+.ta-wtag-inhalt { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 32px; }
+.ta-chip {
+  padding: 3px 8px; border-radius: 999px; font-size: .85rem;
+  background: var(--gold-flaeche); border: 1px solid var(--hinweis-rand);
+}
+.ta-chip.ta-meins { border-color: var(--gold); }
+.ta-chip.ta-faellt { color: var(--rot); text-decoration: line-through; background: transparent; border-color: var(--rand); }
+.ta-frei { color: var(--text-leise); font-size: .85rem; }
+.ta-sperre { color: var(--rot); font-size: .8rem; font-weight: 600; }
+.ta-monat { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; }
+.ta-wt, .ta-gitter { display: grid; grid-template-columns: repeat(7, 1fr); }
+.ta-wt span { text-align: center; padding: 6px 0; font-size: .8rem; color: var(--text-leise); border-bottom: 1px solid var(--rand); }
+.ta-mtag {
+  aspect-ratio: 1 / 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; border-right: 1px solid var(--rand); border-bottom: 1px solid var(--rand);
+  background: var(--grund-2); color: var(--text); font: inherit; cursor: pointer; padding: 2px;
+}
+.ta-gitter .ta-mtag:nth-child(7n) { border-right: 0; }
+.ta-mtag-zahl { font-size: .95rem; }
+.ta-punkte { display: flex; gap: 2px; align-items: center; min-height: 8px; }
+.ta-punkte i, .ta-legende i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.ta-punkte i.ta-faellt, .ta-legende i.ta-faellt { background: var(--rot); }
+.ta-sperre-mark { color: var(--rot); font-size: .75rem; line-height: 1; }
+.ta-fremd { opacity: .35; }
+.ta-aus:not(.ta-fremd) { opacity: .5; }
+.ta-mtag:disabled, .ta-wtag:disabled { cursor: default; }
+.ta-ferien { background: var(--hinweis-grund); }
+.ta-ferien-mark { display: inline-block; width: 12px; height: 10px; border-radius: 3px; background: var(--hinweis-grund); border: 1px solid var(--hinweis-rand); vertical-align: middle; }
+.ta-heute .ta-mtag-zahl, .ta-heute .ta-wtag-name { text-decoration: underline; text-underline-offset: 3px; }
+.ta-heute .ta-mtag-zahl { color: var(--gold); font-weight: 700; }
+.ta-gewaehlt { outline: 2px solid var(--gold); outline-offset: -2px; }
+.ta-legende { margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.ta-detail { margin-top: 12px; }
+.ta-detail-titel { font-weight: 700; color: var(--gold); margin: 0 0 4px; }
+.ta-link { background: none; border: 0; color: var(--gold); text-decoration: underline; font: inherit; font-weight: 400; cursor: pointer; padding: 0 0 0 8px; }
