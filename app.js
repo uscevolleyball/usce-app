@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -435,7 +435,8 @@ const SEITEN = {
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
-  mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder }
+  mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
+  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil }
 };
 
 const ANSICHTEN = ['trainer', 'obmann', 'spieler'];
@@ -959,7 +960,7 @@ function startLaden(b) {
 const PRAE_KLASSE = { übermittelt: 'warn', freigegeben: 'ok', überwiesen: 'ok', zurückgewiesen: 'aus' };
 
 function seitePrae() {
-  return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+  return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + unterschriftKarte();
 }
 
 function praeLaden() {
@@ -980,11 +981,13 @@ function praeLaden() {
       const status = m.status || (vorschau ? 'Vorschau' : 'offen');
       const klasse = PRAE_KLASSE[m.status] || (vorschau ? 'leise' : 'offen');
       const kader = m.kader.length ? `<details><summary>${m.kader.length} Kader</summary><ul class="liste">${m.kader.map((k) => `<li>${esc(k.name)}: ${esc(k.trainings)} Trainings, ${esc(k.stunden)} h</li>`).join('')}</ul></details>` : '';
+      const ansehen = m.status && m.status !== 'zurückgewiesen' && !ausGeraet ? `<form class="prae-eigen" data-jahr="${m.jahr}" data-monat="${m.nr}">
+          <button type="submit" class="knopf-mini">Formular ansehen</button><p class="meldung" role="status"></p><div class="pdf-ziel"></div></form>` : '';
       return `<li class="monat${vorschau ? ' monat-vorschau' : ''}">
           <div class="monat-kopf"><strong>${esc(m.name)} ${m.jahr}</strong><span class="status status-${klasse}">${esc(status)}</span></div>
           <div class="monat-werte"><span>${esc(m.stunden)} h</span><span>${esc(m.einheiten)} Einheiten</span>${Number(m.turniertage) ? `<span>${esc(m.turniertage)} Turniertage</span>` : ''}<strong>${esc(m.lohn)}</strong></div>
           ${kader}
-          ${knopf}
+          ${knopf}${ansehen}
         </li>`;
     }).join('');
     ziel.innerHTML = `<section class="karte">
@@ -994,6 +997,11 @@ function praeLaden() {
       </section>
       <section class="karte"><h2>Monate</h2><ul class="monate">${zeilen}</ul>${standZeile(r, ausGeraet)}</section>`;
     ziel.querySelectorAll('form.uebermitteln').forEach(praeFormular);
+    ziel.querySelectorAll('form.prae-eigen').forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = await schreibAnfrage(f, 'praePdf', { jahr: Number(f.dataset.jahr), monat: Number(f.dataset.monat) }, null, 90000);
+      if (a.ok) { f.querySelector('.meldung').textContent = ''; pdfZeigen(f.querySelector('.pdf-ziel'), a.pdf, a.name); }
+    }));
   });
 }
 
@@ -1009,6 +1017,7 @@ function praeFormular(f) {
       f.querySelector('.meldung').textContent = '';
       v.innerHTML = `<p><strong>${euro(r.summe)}</strong> · ${r.einsatztage} Einsatztage${r.rechnungen ? ' · ' + r.rechnungen + ' Rechnung(en)' : ''}</p>
         ${(r.warnungen || []).map((w) => `<p class="meldung fehler">⚠ ${esc(w)}</p>`).join('')}
+        ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">⚠ Noch keine Unterschrift hinterlegt – das Formular wird unsigniert erstellt (unten „Meine Unterschrift“).</p>'}
         <p class="hinweis klein">Nach dem Übermitteln ist der Monat gesperrt, bis der Obmann ihn freigibt oder zurückweist. Der Obmann bekommt eine E-Mail.</p>`;
       v.hidden = false;
       f.dataset.bereit = '1';
@@ -1195,7 +1204,8 @@ async function dateiVorbereiten(datei) {
 // ── Hallensperren (Obmann) ──
 
 function seiteHallen() {
-  return '<div id="hallenInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+  return '<section class="karte"><h2>Hallen sperren (Jahreskalender)</h2><div id="jkInhalt"><p class="hinweis">Wird geladen …</p></div></section>'
+    + '<div id="hallenInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
 }
 
 function hallenLaden() {
@@ -1241,7 +1251,7 @@ function hallenLaden() {
         <h2>Kommende Sperren${offen ? ` · <span class="rot">${offen} zu prüfen</span>` : ''}</h2>
         ${liste || '<p class="hinweis">Keine Sperren eingetragen.</p>'}
         ${(r.jahreskalender || []).length ? `<h3 class="tag">Ganztägig im Jahreskalender</h3><ul class="liste">${r.jahreskalender.map((j) => `<li>${esc(datumText(j.datum))}: ${j.hallen.map(esc).join(', ')}</li>`).join('')}</ul>
-          <p class="hinweis klein">Diese Haken bitte im Jahreskalender der Obmann-Datei ändern.</p>` : ''}
+          <p class="hinweis klein">Ändern oben im Kalender (wie die Kästchen im Jahreskalender).</p>` : ''}
         ${standZeile(r, ausGeraet)}
       </section>`;
     if (ausGeraet) return;
@@ -1277,7 +1287,7 @@ function hallenLaden() {
 let mitgliederKader = '', mitgliederAnfrage = 0;
 
 function seiteMitglieder() {
-  return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+  return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + probeKarteHtml() + '<div id="anmeldungImport"></div>';
 }
 
 async function mitgliederLaden(b) {
@@ -1332,7 +1342,10 @@ async function mitgliederLaden(b) {
     if (!a.ok) h.checked = !h.checked;
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
   }));
-  if (r.obmann) verteilerLaden();
+  if (r.obmann) {
+    verteilerLaden();
+    if ($('anmeldungImport') && !$('anmImportDatei')) anmeldungImportKarte(r.kaderListe.map((k) => k.name));
+  }
 }
 
 async function verteilerLaden() {
@@ -1360,7 +1373,8 @@ async function verteilerLaden() {
 const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiesen: 'bezahlt', zurückgewiesen: 'zurück' };
 
 function seiteObmann() {
-  return '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+  return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
+    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + unterschriftKarte();
 }
 
 function obmannLaden() {
@@ -1402,14 +1416,643 @@ function obmannLaden() {
   });
 }
 
+// ═════════════════════════════ 0.8.0 ═════════════════════════════
+// Einladung per QR-Code, Probetrainings, Mitgliedskarte, Anmeldung, JK-Hallensperren, Unterschrift, PRAE-Freigabe
+
+/** Bibliothek aus vendor/ bei Bedarf nachladen (klassisches Skript, setzt eine globale Variable). */
+const bibliotheken = {};
+function bibliothek(pfad, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (!bibliotheken[pfad]) {
+    bibliotheken[pfad] = new Promise((ok, fehler) => {
+      const s = document.createElement('script');
+      s.src = pfad; s.async = true;
+      s.onload = () => (window[globalName] ? ok(window[globalName]) : fehler(new Error('Bibliothek fehlt')));
+      s.onerror = () => { delete bibliotheken[pfad]; fehler(new Error('Laden fehlgeschlagen – Internet prüfen.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return bibliotheken[pfad];
+}
+const qrLaden = () => bibliothek('./vendor/qrcode/qrcode.js', 'qrcode');
+const pdfLibLaden = () => bibliothek('./vendor/pdf-lib/pdf-lib.min.js', 'PDFLib');
+
+function b64AusBytes(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function bytesAusB64(b64) {
+  const s = atob(b64), b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+
+/** PDF (Base64) anzeigen: neuer Tab bzw. Vorschau unter dem Knopf. */
+function pdfZeigen(ziel, b64, name) {
+  const url = URL.createObjectURL(new Blob([bytesAusB64(b64)], { type: 'application/pdf' }));
+  ziel.innerHTML = `<p><a class="knopf knopf-klein" href="${url}" target="_blank" rel="noopener">📄 ${esc(name || 'PDF')} öffnen</a>
+      <a class="knopf-mini" href="${url}" download="${esc(name || 'formular.pdf')}">Herunterladen</a></p>`;
+  try { window.open(url, '_blank', 'noopener'); } catch (e) { /* Popup gesperrt → Link */ }
+}
+
+// ── Unterschrift (Zeichenfeld) ──
+
+function zeichenfeld(canvas) {
+  const ctx = canvas.getContext('2d');
+  let malt = false, leer = true, letzte = null;
+  const groesse = () => {
+    const r = canvas.getBoundingClientRect(), f = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * f); canvas.height = Math.round(r.height * f);
+    ctx.setTransform(f, 0, 0, f, 0, 0);
+    ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f4a';
+    leer = true;
+  };
+  groesse();
+  const punkt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); malt = true; letzte = punkt(e);
+    ctx.beginPath(); ctx.arc(letzte.x, letzte.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); leer = false; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!malt) return;
+    e.preventDefault();
+    const p = punkt(e);
+    ctx.beginPath(); ctx.moveTo(letzte.x, letzte.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    letzte = p; leer = false;
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => canvas.addEventListener(t, () => { malt = false; }));
+  return {
+    leer: () => leer,
+    loeschen: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); leer = true; },
+    /** PNG, auf den gezeichneten Bereich zugeschnitten, transparent */
+    png() {
+      const w = canvas.width, h = canvas.height, d = ctx.getImageData(0, 0, w, h).data;
+      let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 <= x0 || y1 <= y0) return '';
+      const rand = 8, c = document.createElement('canvas');
+      c.width = x1 - x0 + 2 * rand; c.height = y1 - y0 + 2 * rand;
+      c.getContext('2d').drawImage(canvas, x0 - rand, y0 - rand, c.width, c.height, 0, 0, c.width, c.height);
+      return c.toDataURL('image/png');
+    }
+  };
+}
+
+function unterschriftKarte() {
+  return `<section class="karte" id="unterschriftKarte"><h2>Meine Unterschrift</h2><div class="unterschrift-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
+}
+
+async function unterschriftLaden() {
+  const karte = $('unterschriftKarte');
+  if (!karte) return;
+  const inhalt = karte.querySelector('.unterschrift-inhalt');
+  const r = await api('unterschrift', { token: lesen(SPEICHER.token) });
+  if (!$('unterschriftKarte')) return;
+  if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const zeichnen = (neu) => {
+    inhalt.innerHTML = `${r.vorhanden && !neu ? `<img class="unterschrift-bild" alt="Deine Unterschrift" src="data:image/png;base64,${r.png}">
+        <p class="hinweis klein">Wird beim Übermitteln automatisch aufs PRAE-Formular gesetzt${hatRolle(benutzer, 'obmann') ? ' – und beim Freigeben als Unterschrift des Vereins' : ''}.</p>
+        <form class="formular" id="formUnterschriftWeg"><button type="button" class="knopf knopf-leise knopf-klein" id="knopfNeuZeichnen">Neu zeichnen</button>
+        <button type="submit" class="knopf-mini">Löschen</button><p class="meldung" role="status"></p></form>`
+      : `<p class="hinweis klein">Mit Finger oder Stift unterschreiben. ${r.vorhanden ? '' : 'Ohne Unterschrift wird das PRAE-Formular unsigniert erstellt.'}</p>
+        <canvas class="unterschrift-feld" id="unterschriftFeld" aria-label="Unterschriftsfeld"></canvas>
+        <form class="formular" id="formUnterschrift"><div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" id="knopfFeldLeeren">Leeren</button>
+        <button type="submit" class="knopf knopf-klein">Unterschrift speichern</button></div><p class="meldung" role="status"></p></form>`}`;
+    if (r.vorhanden && !neu) {
+      $('knopfNeuZeichnen').addEventListener('click', () => zeichnen(true));
+      const fw = $('formUnterschriftWeg');
+      fw.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const k = fw.querySelector('button[type=submit]');
+        if (fw.dataset.sicher !== '1') { fw.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; k.classList.add('knopf-warn'); return; }
+        schreibAnfrage(fw, 'unterschriftSpeichern', { loeschen: true }, () => { benutzer.hatUnterschrift = false; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); unterschriftLaden(); });
+      });
+      return;
+    }
+    const feld = zeichenfeld($('unterschriftFeld'));
+    $('knopfFeldLeeren').addEventListener('click', () => feld.loeschen());
+    const f = $('formUnterschrift');
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const png = feld.png();
+      if (!png) { const m = f.querySelector('.meldung'); m.textContent = 'Bitte zuerst unterschreiben.'; m.classList.add('fehler'); return; }
+      schreibAnfrage(f, 'unterschriftSpeichern', { png }, () => { benutzer.hatUnterschrift = true; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); setTimeout(unterschriftLaden, 800); });
+    });
+  };
+  zeichnen(false);
+}
+
+// ── Einladung per QR-Code (Trainer:in / Obmann) ──
+
+function probeKarteHtml() {
+  return `<section class="karte" id="probeKarte"><h2>Spieler:in einladen</h2><div class="probe-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
+}
+
+const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied' };
+
+async function probeLaden() {
+  const karte = $('probeKarte');
+  if (!karte) return;
+  const inhalt = karte.querySelector('.probe-inhalt');
+  const r = await api('probeListe', { token: lesen(SPEICHER.token) });
+  if (!$('probeKarte')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const kaderWahl = (name, gewaehlt) => `<div class="auswahl-gitter">${r.kaderListe.map((k) => `<label class="auswahl"><input type="checkbox" name="${name}" value="${esc(k)}"${(gewaehlt || []).indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
+  const person = (p) => {
+    if (p.status === 'offen') {
+      return `<li class="probe"><div class="probe-kopf"><strong>Einladung</strong><span class="marke marke-klein">offen bis ${esc(new Date(p.gueltigBis).toLocaleDateString('de-AT'))}</span></div>
+        ${p.kader.length ? `<span class="leise klein">${esc(p.kader.join(', '))}</span>` : ''}
+        <form class="probe-weg" data-erstellt="${esc(p.erstellt)}"><button type="submit" class="knopf-mini">Einladung löschen</button><p class="meldung" role="status"></p></form></li>`;
+    }
+    const fortschritt = p.status === 'Mitglied' ? '' : `<span class="probe-zahl">${Math.min(p.probetrainings, r.anzahl)}/${r.anzahl} Probetrainings</span>`;
+    return `<li class="probe"><div class="probe-kopf"><strong>${esc(p.name)}</strong><span class="marke marke-klein${p.status === 'Mitglied' ? ' antwort-zu' : ''}">${esc(PROBE_MARKE[p.status] || p.status)}</span></div>
+      <div class="probe-werte">${fortschritt}${p.kader.length ? `<span>${esc(p.kader.join(', '))}</span>` : '<span class="rot">Kader fehlt</span>'}
+        ${p.mobil ? `<a href="tel:${esc(p.mobil.replace(/[^+\d]/g, ''))}">${esc(p.mobil.replace(/^'/, ''))}</a>` : ''}${!p.eigene ? `<span class="leise">eingeladen von ${esc(p.von)}</span>` : ''}</div>
+      ${p.status === 'Zahlungsmail' ? '<p class="hinweis klein">Die Zahlungsmail liegt als Entwurf im Vereins-Gmail – bitte dort prüfen und senden.</p>' : ''}
+      ${p.status !== 'Mitglied' ? `<details class="aktion aktion-neutral"${p.kader.length ? '' : ' open'}><summary>Kader zuordnen</summary>
+        <form class="probe-kader formular" data-email="${esc(p.email)}">${kaderWahl('kader', p.kader)}
+          <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p></form></details>
+        <form class="probe-weg" data-email="${esc(p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
+    </li>`;
+  };
+  inhalt.innerHTML = `<p class="hinweis klein">Erzeugt einen QR-Code. Wer ihn scannt, trägt Name, E-Mail und Telefon ein und ist sofort als Spieler:in in der App – ohne SMS, ohne Code. Ein QR-Code gilt für eine Person und ${'7'} Tage. Nach ${r.anzahl} Probetrainings liegt die Zahlungsmail als Entwurf im Vereins-Gmail.</p>
+    <form id="formEinladung" class="formular">
+      <details class="aktion aktion-neutral"><summary>Kader gleich mitgeben (optional)</summary>${kaderWahl('kader', [])}</details>
+      <button type="submit" class="knopf">QR-Code erstellen</button><p class="meldung" role="status" aria-live="polite"></p>
+    </form>
+    <div id="qrAnzeige"></div>
+    ${r.liste.length ? `<h3 class="tag">Eingeladen</h3><ul class="probe-liste">${r.liste.map(person).join('')}</ul>` : ''}`;
+  const fe = $('formEinladung');
+  fe.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const kader = Array.from(fe.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
+    const a = await schreibAnfrage(fe, 'einladungErstellen', { kader });
+    if (!a.ok) return;
+    let svg = '';
+    try { const q = (await qrLaden())(0, 'M'); q.addData(a.link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); }
+    catch (x) { svg = `<p class="meldung fehler">${esc(x.message)}</p>`; }
+    $('qrAnzeige').innerHTML = `<div class="qr-box">${svg}</div>
+      <p class="hinweis klein">Mit der Handy-Kamera scannen lassen. Gilt einmal, bis ${esc(new Date(a.gueltigBis).toLocaleDateString('de-AT'))}${a.kader.length ? ', Kader: ' + esc(a.kader.join(', ')) : ''}.</p>
+      <div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkTeilen">Link teilen</button>
+      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkKopieren">Link kopieren</button></div>`;
+    $('knopfLinkTeilen').addEventListener('click', () => {
+      if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
+      else $('knopfLinkKopieren').click();
+    });
+    $('knopfLinkKopieren').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(a.link); $('knopfLinkKopieren').textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', a.link); }
+    });
+  });
+  inhalt.querySelectorAll('form.probe-kader').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const kader = Array.from(f.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
+    schreibAnfrage(f, 'probeKader', { email: f.dataset.email, kader }, () => setTimeout(probeLaden, 1200));
+  }));
+  inhalt.querySelectorAll('form.probe-weg').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const k = f.querySelector('button');
+    if (f.dataset.sicher !== '1') { f.dataset.sicher = '1'; k.textContent = 'Wirklich?'; k.classList.add('knopf-warn'); return; }
+    schreibAnfrage(f, 'probeBeenden', f.dataset.email ? { email: f.dataset.email } : { erstellt: f.dataset.erstellt }, () => setTimeout(probeLaden, 800));
+  }));
+}
+
+// ── Einladung einlösen (neue Person, nicht angemeldet) ──
+
+function einladungsCode() {
+  const m = /^#einladung=([a-f0-9]{32,})$/i.exec(location.hash || '');
+  return m ? m[1] : '';
+}
+
+async function einladungZeigen(code) {
+  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  const v = $('ansichtEinladung');
+  v.hidden = false;
+  v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">Einladung wird geprüft …</p>';
+  if (lesen(SPEICHER.token)) {
+    v.innerHTML = `<h2>Einladung</h2><p>Auf diesem Gerät ist schon jemand angemeldet. Die Einladung ist für eine neue Person gedacht – bitte auf deren Handy öffnen.</p>
+      <button type="button" class="knopf knopf-leise" id="knopfEinladungZurueck">Zur App</button>`;
+    $('knopfEinladungZurueck').addEventListener('click', () => { history.replaceState(null, '', location.pathname); v.hidden = true; starten(); });
+    return;
+  }
+  const p = await api('einladungPruefen', { code });
+  if (!p.ok) { v.innerHTML = `<h2>Einladung</h2><p class="meldung fehler">${esc(p.text)}</p>`; return; }
+  v.innerHTML = `<h2>Willkommen beim USC Eugendorf!</h2>
+    <p>${esc(p.von)} lädt dich ${p.kader.length ? 'zum Training (' + esc(p.kader.join(', ')) + ')' : 'zum Probetraining'} ein. Trag dich kurz ein – dann siehst du die Trainings und kannst zu- oder absagen.</p>
+    <form id="formEinladen" class="formular" novalidate>
+      <div class="zeile-2"><label>Vorname<input name="vorname" autocomplete="given-name" required maxlength="40"></label>
+      <label>Nachname<input name="nachname" autocomplete="family-name" required maxlength="40"></label></div>
+      <label>E-Mail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required></label>
+      <label>Handynummer<input name="mobil" type="tel" inputmode="tel" autocomplete="tel" placeholder="0660 1234567"></label>
+      <label>Geburtsdatum (optional)<input name="geburtsdatum" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10"></label>
+      <p class="hinweis klein">Deine Daten sehen nur Trainer:innen und der Obmann. Mit der E-Mail-Adresse kannst du dich später auch auf einem anderen Gerät anmelden.</p>
+      <button type="submit" class="knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+  const f = $('formEinladen');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung');
+    const d = { code, vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), email: f.email.value.trim().toLowerCase(),
+      mobil: f.mobil.value.trim(), geburtsdatum: f.geburtsdatum.value.trim(), geraet: geraetName() };
+    if (!d.vorname || !d.nachname || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { m.textContent = 'Bitte Name und eine gültige E-Mail-Adresse eingeben.'; m.classList.add('fehler'); return; }
+    beschaeftigt(f, true); m.textContent = 'Wird angelegt …'; m.classList.remove('fehler');
+    const r = await api('einladungEinloesen', d);
+    beschaeftigt(f, false);
+    if (!r.ok) { m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    schreiben(SPEICHER.token, r.token);
+    schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+    schreiben(SPEICHER.email, d.email);
+    schreiben('usce.ansicht', 'spieler');
+    history.replaceState(null, '', location.pathname + '#termine');
+    v.hidden = true;
+    appZeigen(r.benutzer);
+  });
+}
+
+// ── Spieler:in: Mitgliedskarte, Profil, Team, Anmeldung ──
+
+function seiteProfil() {
+  return '<div id="profilInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
+
+async function profilLaden(b) {
+  const seite = $('seite').dataset.seite;
+  const [r, t] = await Promise.all([api('profil', { token: lesen(SPEICHER.token) }), api('team', { token: lesen(SPEICHER.token) })]);
+  if ($('seite').dataset.seite !== seite) return;
+  const ziel = $('profilInhalt');
+  if (!ziel) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || (r.fehler === 'NETZ' ? 'Offline – Profildaten werden nicht am Gerät gespeichert.' : 'Nicht geladen.')); return; }
+  const zeile = (k, v) => (v ? `<div class="karte-zeile"><span>${k}</span><span>${esc(v)}</span></div>` : '');
+  const beitrag = r.beitrag && r.beitrag.posten.length ? `<div class="beitrag">${r.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('')}
+      ${r.beitrag.posten.length > 1 ? `<div class="karte-zeile summe"><span>Summe</span><span>${euro(r.beitrag.summe)}</span></div>` : ''}
+      ${r.konto && r.konto.iban ? `<p class="hinweis klein">Überweisung an ${esc(r.konto.inhaber)} · ${esc(r.konto.iban)} · Verwendungszweck: Mitgliedsbeitrag ${esc(r.vorname)} ${esc(r.nachname)}</p>` : ''}</div>` : '';
+  const probe = r.probe && r.probe.status !== 'Mitglied' ? `<section class="karte karte-hinweis"><h2>Probetraining</h2>
+      <div class="probe-balken" role="img" aria-label="${Math.min(r.probe.anzahl, r.probe.von)} von ${r.probe.von}">${Array.from({ length: r.probe.von }, (_, i) => `<span class="${i < r.probe.anzahl ? 'voll' : ''}"></span>`).join('')}</div>
+      <p>${Math.min(r.probe.anzahl, r.probe.von)} von ${r.probe.von} Probetrainings${r.probe.anzahl >= r.probe.von ? ' – schön, dass du dabei bist! Wenn du bleiben möchtest: Anmeldung ausfüllen und Beitrag überweisen.' : '. Gezählt werden Trainings, zu denen du zugesagt hast.'}</p>
+      ${r.probe.eingeladenVon ? `<p class="hinweis klein">Eingeladen von ${esc(r.probe.eingeladenVon)}</p>` : ''}</section>` : '';
+  ziel.innerHTML = `${probe}
+    <section class="karte mitgliedskarte">
+      <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
+      ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
+      ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
+      ${r.mitglied ? `<div class="karte-zeile"><span>Beitrag 1. Semester</span><span>${r.sem1 ? '✓ bezahlt' : 'offen'}</span></div><div class="karte-zeile"><span>Beitrag 2. Semester</span><span>${r.sem2 ? '✓ bezahlt' : 'offen'}</span></div>` : ''}
+      ${beitrag}
+    </section>
+    ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
+    <section class="karte"><h2>Meine Daten ändern</h2>
+      <form id="formProfil" class="formular">
+        <label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>
+        ${r.mitglied ? `<label>Straße / Hausnummer<input name="strasse" maxlength="80" value="${esc(r.strasse || '')}"></label>
+        <div class="zeile-2"><label>PLZ<input name="plz" inputmode="numeric" maxlength="5" value="${esc(r.plz || '')}"></label><label>Ort<input name="ort" maxlength="60" value="${esc(r.ort || '')}"></label></div>` : ''}
+        <fieldset class="hallen-wahl"><legend>Wer sieht mich?</legend>
+          <label class="auswahl"><input type="radio" name="sichtbar" value="vorstand"${r.sichtbar !== 'alle' ? ' checked' : ''}> Nur Trainer:innen und Obmann</label>
+          <label class="auswahl"><input type="radio" name="sichtbar" value="alle"${r.sichtbar === 'alle' ? ' checked' : ''}> Auch andere Mitglieder meiner Gruppe (nur Name und Gruppe)</label>
+        </fieldset>
+        <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p>
+      </form></section>
+    ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
+      <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+  const f = $('formProfil');
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'profilSpeichern', { mobil: f.mobil.value.trim(), strasse: f.strasse ? f.strasse.value.trim() : '', plz: f.plz ? f.plz.value.trim() : '',
+      ort: f.ort ? f.ort.value.trim() : '', sichtbar: f.querySelector('input[name=sichtbar]:checked').value });
+  });
+  if ($('knopfAnmeldung')) $('knopfAnmeldung').addEventListener('click', () => anmeldeFormular($('anmeldungKarte'), r, true));
+}
+
+const ANM_GRUPPE = { 'Anfänger': 'group_beginner', 'Hobby Kids': 'group_hobbykids', 'Minivolleys': 'group_mini', 'Kleinfeld': 'group_small' };
+
+function alterAus(geb) {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(geb || '');
+  if (!m) return null;
+  const d = new Date(+m[3], +m[2] - 1, +m[1]), h = new Date();
+  return h.getFullYear() - d.getFullYear() - (h < new Date(h.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+}
+
+/** Anmeldeformular (Spieler:in selbst): füllt das offizielle PDF im Browser aus, unterschreibt, schickt es mit. */
+function anmeldeFormular(ziel, r, selbst) {
+  ziel.innerHTML = `<h2>Anmeldung</h2>
+    <form id="formAnmeldung" class="formular" novalidate>
+      <div class="zeile-2"><label>Vorname<input name="vorname" required value="${esc(r.vorname || '')}"></label><label>Nachname<input name="nachname" required value="${esc(r.nachname || '')}"></label></div>
+      <div class="zeile-2"><label>Geburtsdatum<input name="geburtsdatum" inputmode="numeric" placeholder="TT.MM.JJJJ" required value="${esc(r.geburtsdatum || '')}"></label>
+        <label>Staatsbürgerschaft<input name="nation" maxlength="40" value="Österreich"></label></div>
+      <label>Straße / Hausnummer<input name="strasse" required maxlength="80" value="${esc(r.strasse || '')}"></label>
+      <div class="zeile-2"><label>PLZ<input name="plz" inputmode="numeric" maxlength="5" required value="${esc(r.plz || '')}"></label><label>Ort<input name="ort" required maxlength="60" value="${esc(r.ort || '')}"></label></div>
+      <div class="zeile-2"><label>Handynummer<input name="mobil" type="tel" value="${esc(r.mobil || '')}"></label><label>E-Mail<input name="email" type="email" value="${esc(r.email || '')}"></label></div>
+      <fieldset class="hallen-wahl" id="anmEltern" hidden><legend>Erziehungsberechtigte:r (unter 18)</legend>
+        <label>Name<input name="eltern" maxlength="80"></label>
+        <div class="zeile-2"><label>Telefon<input name="elternTel" type="tel"></label><label>E-Mail<input name="elternMail" type="email"></label></div>
+        <label>Schule / Klasse<input name="schule" maxlength="60"></label>
+        <fieldset class="hallen-wahl"><legend>Heimweg nach dem Training</legend>
+          <label class="auswahl"><input type="radio" name="heimweg" value="pickup_self"> geht selbstständig heim</label>
+          <label class="auswahl"><input type="radio" name="heimweg" value="pickup_parent" checked> wird abgeholt</label></fieldset>
+      </fieldset>
+      <label>Gruppe<input name="gruppe" readonly value="${esc((r.kader || []).join(', ') || 'wird vom Trainer zugeordnet')}"></label>
+      <label>Bisheriger Verein / Erfahrung (optional)<input name="erfahrung" maxlength="120"></label>
+      <fieldset class="hallen-wahl"><legend>Fotos</legend>
+        <label class="auswahl"><input type="radio" name="foto" value="ja" checked> Fotos vom Training/Turnier dürfen veröffentlicht werden</label>
+        <label class="auswahl"><input type="radio" name="foto" value="nein"> Keine Fotos veröffentlichen</label></fieldset>
+      <label class="auswahl"><input type="checkbox" name="regeln" required> Trainingsregeln gelesen und akzeptiert</label>
+      <label class="auswahl"><input type="checkbox" name="gesundheit" required> Hinweise zu Gesundheit und Aufsicht zur Kenntnis genommen</label>
+      <label class="auswahl"><input type="checkbox" name="verbindlich" required> Ich melde mich verbindlich beim USC Eugendorf Volleyball an</label>
+      <p class="label">Unterschrift <span class="leise klein" id="anmSigWer">(Mitglied)</span></p>
+      <canvas class="unterschrift-feld" id="anmSig" aria-label="Unterschriftsfeld"></canvas>
+      <button type="button" class="knopf-mini" id="anmSigLeeren">Unterschrift leeren</button>
+      <button type="submit" class="knopf">Anmeldung absenden</button><p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+  const f = $('formAnmeldung'), sig = zeichenfeld($('anmSig'));
+  $('anmSigLeeren').addEventListener('click', () => sig.loeschen());
+  const alterPruefen = () => { const a = alterAus(f.geburtsdatum.value.trim()); const kind = a !== null && a < 18; $('anmEltern').hidden = !kind; $('anmSigWer').textContent = kind ? '(Erziehungsberechtigte:r)' : '(Mitglied)'; };
+  f.geburtsdatum.addEventListener('input', alterPruefen); alterPruefen();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung');
+    const fehler = (t) => { m.textContent = t; m.classList.add('fehler'); };
+    const alter = alterAus(f.geburtsdatum.value.trim()), kind = alter !== null && alter < 18;
+    if (!f.vorname.value.trim() || !f.nachname.value.trim()) return fehler('Bitte Vor- und Nachnamen eingeben.');
+    if (alter === null) return fehler('Geburtsdatum bitte als TT.MM.JJJJ.');
+    if (!f.strasse.value.trim() || !f.plz.value.trim() || !f.ort.value.trim()) return fehler('Bitte die Adresse vollständig eingeben.');
+    if (kind && !f.eltern.value.trim()) return fehler('Bitte den Namen einer/eines Erziehungsberechtigten eingeben.');
+    if (!f.regeln.checked || !f.gesundheit.checked || !f.verbindlich.checked) return fehler('Bitte die drei Bestätigungen ankreuzen.');
+    const png = sig.png();
+    if (!png) return fehler('Bitte unterschreiben.');
+    beschaeftigt(f, true); m.classList.remove('fehler'); m.textContent = 'Formular wird erstellt …';
+    const d = {
+      vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geburtsdatum: f.geburtsdatum.value.trim(), strasse: f.strasse.value.trim(),
+      plz: f.plz.value.trim(), ort: f.ort.value.trim(), mobil: f.mobil.value.trim(), email: f.email.value.trim(), nation: f.nation.value.trim(),
+      eltern: kind ? f.eltern.value.trim() : '', elternTel: kind ? f.elternTel.value.trim() : '', elternMail: kind ? f.elternMail.value.trim() : '',
+      schule: kind ? f.schule.value.trim() : '', heimweg: kind ? (f.querySelector('input[name=heimweg]:checked') || {}).value : '',
+      erfahrung: f.erfahrung.value.trim(), foto: f.querySelector('input[name=foto]:checked').value, kader: r.kader || []
+    };
+    let pdf = '';
+    try { pdf = await anmeldePdf(d, png); } catch (x) { console.warn(x); }
+    m.textContent = 'Wird gesendet …';
+    const notiz = [kind ? `Erziehungsberechtigt: ${d.eltern}${d.elternTel ? ' · ' + d.elternTel : ''}${d.elternMail ? ' · ' + d.elternMail : ''}` : '',
+      d.schule ? 'Schule/Klasse: ' + d.schule : '', d.nation ? 'Nationalität: ' + d.nation : '', d.erfahrung ? 'Bisheriger Verein/Erfahrung: ' + d.erfahrung : '',
+      kind ? 'Heimweg: ' + (d.heimweg === 'pickup_self' ? 'geht selbstständig heim' : 'wird abgeholt') : '',
+      'Foto-Veröffentlichung: ' + (d.foto === 'ja' ? 'JA' : 'NEIN'), 'Trainingsregeln: ja · Gesundheit/Aufsicht: ja · verbindlich angemeldet: ja · ' + new Date().toLocaleDateString('de-AT')]
+      .filter(Boolean).join('\n');
+    const a = await api('anmeldungAnlegen', { token: lesen(SPEICHER.token), selbst, vorname: d.vorname, nachname: d.nachname, geburtsdatum: d.geburtsdatum,
+      strasse: d.strasse, plz: d.plz, ort: d.ort, mobil: kind && d.elternTel ? d.elternTel : d.mobil, email: kind && d.elternMail ? d.elternMail : d.email,
+      kader: d.kader, notiz, pdf }, 90000);
+    beschaeftigt(f, false);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) return fehler(a.text || 'Das hat nicht geklappt.');
+    ziel.innerHTML = `<h2>Anmeldung</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    benutzer.mitgliedsId = a.id; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
+    setTimeout(() => { if ($('seite').dataset.seite === 'profil') seiteZeichnen(); }, 2500);
+  });
+}
+
+/** Offizielles Anmelde-PDF ausfüllen (Vorlage vom Server). Ohne Vorlage: schlichtes PDF mit denselben Angaben. → Base64 */
+async function anmeldePdf(d, sigPng) {
+  const PDFLib = await pdfLibLaden();
+  const v = await api('anmeldeVorlage', { token: lesen(SPEICHER.token) }, 60000);
+  const sigBytes = bytesAusB64(sigPng.split(',')[1]);
+  const heute = new Date().toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const adresse = `${d.strasse}, ${d.plz} ${d.ort}`;
+  let doc;
+  if (v.ok && v.vorlage) {
+    doc = await PDFLib.PDFDocument.load(bytesAusB64(v.vorlage), { ignoreEncryption: true });
+    const form = doc.getForm();
+    const text = (n, w) => { try { if (w) form.getTextField(n).setText(String(w)); } catch (x) { /* Feld fehlt */ } };
+    const haken = (n, an) => { try { const c = form.getCheckBox(n); an ? c.check() : c.uncheck(); } catch (x) { /* Feld fehlt */ } };
+    text('kind_name', d.vorname + ' ' + d.nachname); text('kind_birth', d.geburtsdatum); text('kind_address', adresse);
+    text('kind_school', d.schule); text('kind_nationality', d.nation);
+    text('parent_name', d.eltern || d.vorname + ' ' + d.nachname); text('parent_phone', d.elternTel || d.mobil); text('parent_email', d.elternMail || d.email);
+    const gruppen = (d.kader || []).map((k) => ANM_GRUPPE[k]).filter(Boolean);
+    Object.values(ANM_GRUPPE).forEach((g) => haken(g, gruppen.indexOf(g) >= 0));
+    haken('group_big', (d.kader || []).length > 0 && !gruppen.length);
+    text('previous_club', d.erfahrung);
+    haken('pickup_self', d.heimweg === 'pickup_self'); haken('pickup_parent', d.heimweg === 'pickup_parent');
+    haken('photo_yes', d.foto === 'ja'); haken('photo_no', d.foto === 'nein');
+    haken('rules_child', true); haken('ack_health', true); haken('register_consent', true);
+    text('signature_date', 'Eugendorf, ' + heute);
+    // Unterschrift über das Datumsfeld setzen (sonst unten rechts auf der letzten Seite)
+    const bild = await doc.embedPng(sigBytes);
+    let seite = doc.getPages()[doc.getPageCount() - 1], x = seite.getWidth() - 230, y = 60;
+    try {
+      const w = form.getTextField('signature_date').acroField.getWidgets()[0], r = w.getRectangle();
+      const ref = w.P && w.P();
+      const s = doc.getPages().find((p) => ref && p.ref === ref);
+      if (s) seite = s;
+      x = r.x + r.width + 12; y = r.y - 4;
+      if (x + 180 > seite.getWidth()) { x = r.x; y = r.y + r.height + 4; }
+    } catch (e) { /* Standardposition */ }
+    const h = 42, b = Math.min(180, bild.width * (h / bild.height));
+    seite.drawImage(bild, { x, y, width: b, height: h });
+    try { form.flatten(); } catch (e) { /* bleibt ausfüllbar */ }
+  } else {
+    doc = await PDFLib.PDFDocument.create();
+    const seite = doc.addPage([595, 842]), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), fett = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    const zeilen = [['Anmeldung USC Eugendorf Volleyball', fett, 16], ['', font, 11],
+      ['Name: ' + d.vorname + ' ' + d.nachname], ['Geburtsdatum: ' + d.geburtsdatum], ['Adresse: ' + adresse], ['Telefon: ' + (d.mobil || '–')], ['E-Mail: ' + (d.email || '–')],
+      ['Gruppe: ' + ((d.kader || []).join(', ') || '–')], d.eltern ? ['Erziehungsberechtigt: ' + d.eltern + ' · ' + d.elternTel + ' · ' + d.elternMail] : null,
+      d.schule ? ['Schule/Klasse: ' + d.schule] : null, ['Staatsbürgerschaft: ' + (d.nation || '–')], d.erfahrung ? ['Erfahrung: ' + d.erfahrung] : null,
+      ['Foto-Veröffentlichung: ' + (d.foto === 'ja' ? 'ja' : 'nein')], ['Trainingsregeln gelesen, Hinweise zu Gesundheit und Aufsicht zur Kenntnis genommen,'], ['verbindlich angemeldet.'],
+      ['', font, 11], ['Eugendorf, ' + heute]].filter(Boolean);
+    let y = 790;
+    const sicher = (t) => String(t).replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+    zeilen.forEach(([t, f, g]) => { seite.drawText(sicher(t), { x: 56, y, size: g || 11, font: f || font }); y -= (g || 11) + 9; });
+    const bild = await doc.embedPng(sigBytes), h = 46;
+    seite.drawImage(bild, { x: 56, y: y - h, width: Math.min(200, bild.width * (h / bild.height)), height: h });
+    seite.drawText('Unterschrift', { x: 56, y: y - h - 14, size: 9, font });
+  }
+  return b64AusBytes(await doc.save());
+}
+
+// ── Obmann: Anmeldung aus PDF übernehmen ──
+
+async function anmeldungImportKarte(kaderAlle) {
+  const ziel = $('anmeldungImport');
+  if (!ziel) return;
+  ziel.innerHTML = `<section class="karte"><h2>Anmeldung (PDF) übernehmen</h2>
+    <p class="hinweis klein">PDF aus der Mail wählen – die Felder werden ausgelesen. Prüfen, Kader ankreuzen, eintragen: neue Zeile in der Mitgliederliste mit Mitglieds-ID, PDF privat im Vereins-Drive.</p>
+    <label class="knopf knopf-leise datei-knopf">PDF wählen<input type="file" id="anmImportDatei" accept="application/pdf" hidden></label>
+    <div id="anmImportForm"></div></section>`;
+  $('anmImportDatei').addEventListener('change', async (e) => {
+    const datei = e.target.files[0];
+    if (!datei) return;
+    const fz = $('anmImportForm');
+    fz.innerHTML = '<p class="hinweis">Wird gelesen …</p>';
+    let w = {}, b64 = '';
+    try {
+      const buf = new Uint8Array(await datei.arrayBuffer());
+      if (buf.length > 5 * 1024 * 1024) { fz.innerHTML = '<p class="meldung fehler">Die PDF ist größer als 5 MB.</p>'; return; }
+      b64 = b64AusBytes(buf);
+      const PDFLib = await pdfLibLaden();
+      const pdf = await PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
+      pdf.getForm().getFields().forEach((f) => { try { const n = f.getName(); if (f.getText) w[n] = f.getText() || ''; else if (f.isChecked) w[n] = f.isChecked(); } catch (x) { /* egal */ } });
+    } catch (x) { w = {}; }
+    const t = (n) => String(w[n] || '').trim();
+    const name = t('kind_name').split(/\s+/).filter(Boolean), nach = name.length > 1 ? name.pop() : '';
+    const a = t('kind_address'), m = /^(.*?)[,\n]\s*(\d{4,5})\s+(.+)$/.exec(a) || /^(.*?)\s+(\d{4,5})\s+(.+)$/.exec(a);
+    const vorKader = Object.keys(ANM_GRUPPE).filter((k) => w[ANM_GRUPPE[k]] === true);
+    const ja = (n) => (w[n] === true ? 'ja' : 'nein'), notiz = [];
+    if (t('parent_name')) notiz.push('Erziehungsberechtigt: ' + t('parent_name') + (t('parent_phone') ? ' · ' + t('parent_phone') : '') + (t('parent_email') ? ' · ' + t('parent_email') : ''));
+    if (t('kind_school')) notiz.push('Schule/Klasse: ' + t('kind_school'));
+    if (t('kind_nationality')) notiz.push('Nationalität: ' + t('kind_nationality'));
+    if (t('previous_club')) notiz.push('Bisheriger Verein/Turniere: ' + t('previous_club'));
+    if (t('training_wish')) notiz.push('Wunsch: ' + t('training_wish'));
+    if (w.group_big === true) notiz.push('Wunsch-Kader: Großfeld (ab U16) – bitte Kader zuteilen');
+    notiz.push('Foto-Veröffentlichung: ' + (w.photo_yes === true ? 'JA' : w.photo_no === true ? 'NEIN' : 'keine Angabe'));
+    notiz.push('Trainingsregeln: ' + ja('rules_child') + ' · Gesundheit/Aufsicht: ' + ja('ack_health') + ' · verbindlich angemeldet: ' + ja('register_consent') + (t('signature_date') ? ' · ' + t('signature_date') : ''));
+    fz.innerHTML = `<form id="formAnmImport" class="formular">
+      ${Object.keys(w).length ? '' : '<p class="meldung fehler">Keine Formularfelder gefunden – bitte selbst ausfüllen.</p>'}
+      <div class="zeile-2"><label>Vorname<input name="vorname" value="${esc(name.join(' '))}"></label><label>Nachname<input name="nachname" value="${esc(nach)}"></label></div>
+      <label>Geburtsdatum<input name="geburtsdatum" placeholder="TT.MM.JJJJ" value="${esc(t('kind_birth'))}"></label>
+      <div class="zeile-2"><label>Telefon<input name="mobil" value="${esc(t('parent_phone'))}"></label><label>E-Mail<input name="email" value="${esc(t('parent_email'))}"></label></div>
+      <label>Straße / Hausnummer<input name="strasse" value="${esc(m ? m[1].trim() : a)}"></label>
+      <div class="zeile-2"><label>PLZ<input name="plz" value="${esc(m ? m[2] : '')}"></label><label>Ort<input name="ort" value="${esc(m ? m[3].trim() : '')}"></label></div>
+      <fieldset class="hallen-wahl"><legend>Kader</legend><div class="auswahl-gitter">${kaderAlle.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${vorKader.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <label>Weitere Angaben (Notiz in der Mitgliederliste)<textarea name="notiz" rows="5">${esc(notiz.join('\n'))}</textarea></label>
+      <button type="submit" class="knopf">In Mitgliederliste eintragen</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
+    const f = $('formAnmImport');
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const kader = Array.from(f.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
+      schreibAnfrage(f, 'anmeldungAnlegen', { vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geburtsdatum: f.geburtsdatum.value.trim(),
+        mobil: f.mobil.value.trim(), email: f.email.value.trim(), strasse: f.strasse.value.trim(), plz: f.plz.value.trim(), ort: f.ort.value.trim(),
+        kader, notiz: f.notiz.value, pdf: b64 }, () => { f.querySelector('button').hidden = true; }, 90000);
+    });
+  });
+}
+
+// ── Obmann: Hallen über den Jahreskalender ──
+
+let jkMonat = '';
+
+async function jkLaden() {
+  const ziel = $('jkInhalt');
+  if (!ziel) return;
+  if (!jkMonat) { const h = new Date(); jkMonat = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0'); }
+  const r = await api('jkHallen', { token: lesen(SPEICHER.token), monat: jkMonat });
+  if (!$('jkInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const [j, mo] = r.monat.split('-').map(Number), erster = new Date(j, mo - 1, 1);
+  const heute = heuteIso();
+  const zellen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => `<div class="monat-kopfzelle">${t}</div>`);
+  for (let i = 0; i < (erster.getDay() + 6) % 7; i++) zellen.push('<div></div>');
+  r.tage.forEach((t) => {
+    const d = Number(t.datum.slice(8)), alt = t.datum < heute;
+    zellen.push(`<div class="jk-tag${t.datum === heute ? ' heute' : ''}${alt ? ' fremd' : ''}"><span class="zahl">${d}</span>
+      ${r.hallen.map((h) => `<button type="button" class="jk-halle${t.hallen.indexOf(h) >= 0 ? ' zu' : ''}" data-tag="${t.datum}" data-halle="${h}"
+        aria-pressed="${t.hallen.indexOf(h) >= 0}" aria-label="${h} am ${d}. ${t.hallen.indexOf(h) >= 0 ? 'gesperrt' : 'frei'}"${alt || !t.imKalender ? ' disabled' : ''}>${h}</button>`).join('')}</div>`);
+  });
+  const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][mo - 1];
+  const rolleText = { erster: 'erster Sperrtag', letzter: 'letzter Sperrtag', einziger: 'einziger Sperrtag' };
+  const freigaben = r.freigaben.length ? r.freigaben.map((f) => `<li class="sperre"><div class="sperre-kopf"><strong>${esc(datumText(f.datum))}</strong> <span>${esc(f.halle)} · ${rolleText[f.rolle]}</span></div>
+      ${f.termine.map((t) => `<form class="jk-frei" data-id="${esc(t.id)}" data-wert="${t.freigegeben ? '' : '1'}"><span>${esc(t.beginn)}–${esc(t.ende)} ${esc(t.training)}</span>
+        <button type="submit" class="knopf knopf-klein ${t.freigegeben ? 'knopf-leise' : ''}">${t.freigegeben ? '✓ findet statt · zurücknehmen' : 'Training freigeben'}</button><p class="meldung" role="status"></p></form>`).join('')}</li>`).join('')
+    : '<p class="hinweis">Keine Trainings am ersten oder letzten Tag einer Hallensperre.</p>';
+  ziel.innerHTML = `<div class="blaettern"><button type="button" class="knopf-mini" data-jk="-1" aria-label="Monat zurück">‹</button><strong>${name} ${j}</strong>
+      <button type="button" class="knopf-mini" data-jk="1" aria-label="Monat weiter">›</button></div>
+    <div class="monat-gitter jk-gitter">${zellen.join('')}</div>
+    <p class="hinweis klein">Antippen sperrt bzw. öffnet die Halle für den ganzen Tag – wie die 3 Kästchen im Jahreskalender. Trainings dort entfallen sofort.</p>
+    <p class="meldung" id="jkMeldung" role="status" aria-live="polite"></p>
+    <details class="aktion aktion-neutral"><summary>Zeitraum auf einmal</summary>
+      <form id="formJkZeitraum" class="formular">
+        <div class="zeile-2"><label>Von<input type="date" name="von" required value="${heute}"></label><label>Bis<input type="date" name="bis" required value="${heute}"></label></div>
+        <fieldset class="hallen-wahl"><legend>Halle</legend>${r.hallen.map((h) => `<label class="auswahl"><input type="checkbox" name="halle" value="${h}"> ${h}</label>`).join('')}</fieldset>
+        <div class="zeile-2"><button type="submit" class="knopf knopf-klein" data-wert="1">Sperren</button><button type="submit" class="knopf knopf-leise knopf-klein" data-wert="">Freigeben</button></div>
+        <p class="meldung" role="status"></p></form></details>
+    <h3 class="tag">Erster / letzter Sperrtag – Trainings freigeben</h3>
+    <ul class="sperren">${freigaben}</ul>`;
+  ziel.querySelectorAll('[data-jk]').forEach((k) => k.addEventListener('click', () => {
+    const d = new Date(j, mo - 1 + Number(k.dataset.jk), 1);
+    jkMonat = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    jkLaden();
+  }));
+  const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler'); };
+  ziel.querySelectorAll('.jk-halle').forEach((k) => k.addEventListener('click', async () => {
+    const zu = !k.classList.contains('zu'), meld = $('jkMeldung');
+    k.disabled = true; meld.textContent = 'Wird gespeichert …'; meld.classList.remove('fehler');
+    const a = await api('jkHalleSetzen', { token: lesen(SPEICHER.token), von: k.dataset.tag, bis: k.dataset.tag, hallen: [k.dataset.halle], wert: zu }, 60000);
+    k.disabled = false;
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    meld.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); meld.classList.toggle('fehler', !a.ok);
+    if (a.ok) { k.classList.toggle('zu', zu); k.setAttribute('aria-pressed', String(zu)); neu(); setTimeout(jkLaden, 1500); }
+  }));
+  const fz = $('formJkZeitraum');
+  let wert = true;
+  fz.querySelectorAll('button[type=submit]').forEach((k) => k.addEventListener('click', () => { wert = k.dataset.wert === '1'; }));
+  fz.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const hallen = Array.from(fz.querySelectorAll('input[name=halle]:checked')).map((x) => x.value);
+    if (!hallen.length) { const m = fz.querySelector('.meldung'); m.textContent = 'Bitte mindestens eine Halle wählen.'; m.classList.add('fehler'); return; }
+    schreibAnfrage(fz, 'jkHalleSetzen', { von: fz.von.value, bis: fz.bis.value, hallen, wert }, () => { neu(); setTimeout(jkLaden, 1500); }, 120000);
+  });
+  ziel.querySelectorAll('form.jk-frei').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'terminFreigeben', { id: f.dataset.id, wert: f.dataset.wert === '1' }, () => { neu(); setTimeout(jkLaden, 1200); });
+  }));
+}
+
+// ── Obmann: PRAE-Freigaben (Phase D) ──
+
+async function praeFreigabenLaden(neu) {
+  const ziel = $('praeFreigaben');
+  if (!ziel) return;
+  const r = await api('praeFreigaben', { token: lesen(SPEICHER.token), neu: !!neu }, 90000);
+  if (!$('praeFreigaben')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<h2>PRAE-Freigaben</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const MONAT = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const offen = r.liste.filter((x) => x.status === 'übermittelt'), rest = r.liste.filter((x) => x.status !== 'übermittelt');
+  const eintrag = (x) => `<li class="freigabe" data-name="${esc(x.name)}" data-jahr="${x.jahr}" data-monat="${x.monat}">
+      <div class="monat-kopf"><strong>${esc(x.name)}</strong><span class="status status-${PRAE_KLASSE[x.status] || 'warn'}">${esc(x.status)}</span></div>
+      <div class="monat-werte"><span>${MONAT[x.monat - 1]} ${x.jahr}</span><span>${x.einsatztage} Einsatztage</span>${x.rechnungen ? `<span>${x.rechnungen} Rechnung(en)</span>` : ''}<strong>${euro(x.summe)}</strong></div>
+      ${x.zweck ? `<p class="hinweis klein">${esc(x.zweck).replace(/\n/g, ' · ')}</p>` : ''}
+      ${x.begruendung ? `<p class="hinweis klein">Begründung: ${esc(x.begruendung)}</p>` : ''}
+      ${x.kassierAm ? `<p class="hinweis klein">An Kassier ${esc(new Date(x.kassierAm).toLocaleDateString('de-AT'))}${x.ueberwiesenAm ? ' · überwiesen ' + esc(new Date(x.ueberwiesenAm).toLocaleDateString('de-AT')) : ''}</p>` : ''}
+      <div class="freigabe-knoepfe">
+        <form class="prae-ansehen"><button type="submit" class="knopf knopf-leise knopf-klein">Formular ansehen</button><p class="meldung" role="status"></p><div class="pdf-ziel"></div></form>
+        ${x.status === 'übermittelt' ? `<form class="prae-frei"><button type="submit" class="knopf knopf-klein">Freigeben</button><p class="meldung" role="status"></p></form>
+          <details class="aktion aktion-neutral"><summary>Zurückweisen</summary><form class="prae-zurueck formular">
+            <label>Begründung für die Trainerin / den Trainer<textarea name="grund" rows="3" required maxlength="500"></textarea></label>
+            <button type="submit" class="knopf knopf-warn knopf-klein">Zurückweisen</button><p class="meldung" role="status"></p></form></details>`
+          : x.status === 'freigegeben' && !x.ueberwiesenAm ? `<details class="aktion aktion-neutral"><summary>Freigabe zurücknehmen</summary><form class="prae-zurueck formular">
+            <label>Begründung<textarea name="grund" rows="2" required maxlength="500"></textarea></label>
+            <button type="submit" class="knopf knopf-warn knopf-klein">Zurückweisen</button><p class="meldung" role="status"></p></form></details>` : ''}
+      </div></li>`;
+  ziel.innerHTML = `<h2>PRAE-Freigaben${offen.length ? ` · <span class="rot">${offen.length} offen</span>` : ''}</h2>
+    ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular (unten anlegen).</p>'}
+    ${r.kassier ? '' : '<p class="meldung fehler">Im Tab „Trainer“ ist kein Kassier mit E-Mail eingetragen – freigegebene Formulare werden nur im Vereins-Drive abgelegt.</p>'}
+    ${offen.length ? `<ul class="monate">${offen.map(eintrag).join('')}</ul>` : '<p class="hinweis">Nichts zu prüfen.</p>'}
+    ${rest.length ? `<details><summary>Letzte 3 Monate (${rest.length})</summary><ul class="monate">${rest.map(eintrag).join('')}</ul></details>` : ''}
+    ${r.fehler && r.fehler.length ? `<p class="hinweis klein">Nicht lesbar: ${esc(r.fehler.join(', '))}</p>` : ''}
+    <p class="hinweis klein">Freigeben setzt deine Unterschrift aufs Formular und schickt es mit einem „erledigt“-Knopf an den Kassier. Trainer:in und du bekommen Bescheid, sobald überwiesen ist.</p>
+    ${standZeile(r)}`;
+  const daten = (f) => { const li = f.closest('li'); return { name: li.dataset.name, jahr: Number(li.dataset.jahr), monat: Number(li.dataset.monat) }; };
+  const danach = () => { cacheVerwerfen('obmann'); setTimeout(() => praeFreigabenLaden(true), 1500); };
+  ziel.querySelectorAll('form.prae-ansehen').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const a = await schreibAnfrage(f, 'praePdf', daten(f), null, 90000);
+    if (a.ok) { f.querySelector('.meldung').textContent = ''; pdfZeigen(f.querySelector('.pdf-ziel'), a.pdf, a.name); }
+  }));
+  ziel.querySelectorAll('form.prae-frei').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const k = f.querySelector('button');
+    if (f.dataset.sicher !== '1') { f.dataset.sicher = '1'; k.textContent = 'Wirklich freigeben?'; return; }
+    schreibAnfrage(f, 'praeEntscheiden', Object.assign(daten(f), { neu: 'freigegeben' }), danach, 120000);
+  }));
+  ziel.querySelectorAll('form.prae-zurueck').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'praeEntscheiden', Object.assign(daten(f), { neu: 'zurückgewiesen', grund: f.grund.value.trim() }), danach, 90000);
+  }));
+}
+
 SEITEN.start.laden = startLaden;
 SEITEN.termine.laden = termineLaden;
-SEITEN.prae.laden = praeLaden;
+SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
-SEITEN.obmann.laden = obmannLaden;
-SEITEN.hallen.laden = hallenLaden;
-SEITEN.kader.laden = mitgliederLaden;
-SEITEN.mitglieder.laden = mitgliederLaden;
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); unterschriftLaden(); };
+SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
+SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
+SEITEN.mitglieder.laden = (b) => { mitgliederLaden(b); probeLaden(); };
+SEITEN.profil.laden = profilLaden;
 
 function sitzungBeenden(text) {
   schreiben(SPEICHER.token, null);
@@ -1439,6 +2082,8 @@ async function abmelden() {
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */
 async function starten() {
+  const einladung = einladungsCode();
+  if (einladung) { einladungZeigen(einladung); return; }
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }

@@ -236,7 +236,7 @@ li { margin-bottom: 4px; }
 /* ── Anmeldung und Navigation (Phase A) ── */
 label { display: block; font-weight: 600; margin: 4px 0 6px; }
 
-input[type="email"], input[type="text"] {
+input[type="email"], input[type="text"], input[type="tel"], input:not([type]) {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -529,3 +529,50 @@ fieldset.hallen-wahl legend { font-weight: 600; margin-bottom: 4px; padding: 0; 
 .karte-zeile span:last-child { text-align: right; overflow-wrap: anywhere; }
 .karte-zeile a { color: var(--gold); }
 .bezahlt { margin-top: 8px; }
+
+/* ── 0.8.0: Unterschrift, QR-Einladung, Probetrainings, Mitgliedskarte, Hallen-Kalender, PRAE-Freigaben ── */
+.unterschrift-feld {
+  display: block; width: 100%; height: 160px; margin: .4rem 0;
+  background: #ffffff; border: 1px dashed var(--gold); border-radius: 10px;
+  touch-action: none; cursor: crosshair;
+}
+.unterschrift-bild { display: block; max-width: 100%; max-height: 110px; background: #ffffff; border-radius: 8px; padding: .4rem; margin: .4rem 0; }
+.label { margin: .6rem 0 0; font-weight: 600; }
+.qr-box { background: #ffffff; padding: .6rem; border-radius: 12px; width: min(280px, 100%); margin: .8rem auto .4rem; }
+.qr-box svg { display: block; width: 100%; height: auto; }
+.probe-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.probe { background: var(--grund-2); border: 1px solid var(--rand); border-radius: 10px; padding: .6rem .7rem; }
+.probe-kopf { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.probe-werte { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .3rem; color: var(--text-leise); font-size: .92rem; }
+.probe-werte a { color: var(--gold); }
+.probe-zahl { color: var(--gold); font-weight: 600; }
+.probe-weg { margin-top: .3rem; }
+.probe-balken { display: flex; gap: .35rem; margin: .4rem 0 .6rem; }
+.probe-balken span { flex: 1; height: 10px; border-radius: 5px; background: var(--rand); }
+.probe-balken span.voll { background: var(--gold); }
+.mitgliedskarte { border: 1px solid var(--gold); background: linear-gradient(160deg, var(--gold-flaeche-2), var(--flaeche) 60%); }
+.mk-kopf { display: flex; gap: .8rem; align-items: center; margin-bottom: .6rem; }
+.mk-kopf img { width: 52px; height: 52px; border-radius: 12px; }
+.mk-kopf strong { display: block; font-size: 1.15rem; }
+.mk-kopf span { color: var(--text-leise); font-size: .9rem; }
+.beitrag { margin-top: .5rem; border-top: 1px solid var(--rand); padding-top: .4rem; }
+.datei-knopf { display: inline-block; cursor: pointer; }
+.jk-gitter .jk-tag {
+  min-height: 4.6rem; padding: .2rem; border: 1px solid var(--rand); border-radius: 8px;
+  display: flex; flex-direction: column; gap: .15rem; background: var(--grund-2);
+}
+.jk-tag .zahl { font-size: .8rem; color: var(--text-leise); }
+.jk-tag.heute { border-color: var(--gold); }
+.jk-tag.fremd { opacity: .45; }
+.jk-halle {
+  font: inherit; font-size: .68rem; line-height: 1.2; padding: .12rem 0; border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--rand); background: transparent; color: var(--text-leise);
+}
+.jk-halle.zu { background: var(--rot); border-color: var(--rot); color: #000000; font-weight: 700; }
+.jk-halle:disabled { cursor: default; }
+.freigabe-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; margin-top: .4rem; }
+.freigabe-knoepfe > * { flex: 1 1 auto; }
+form.jk-frei { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; margin-top: .3rem; }
+form.prae-eigen { margin-top: .3rem; }
+#ansichtEinladung h2 { margin-top: 0; }
+@media (max-width: 380px) { .jk-halle { font-size: .6rem; } }

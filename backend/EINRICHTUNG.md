@@ -100,23 +100,54 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
-## Update auf 0.7.0 – alles in einem Schritt (heute Abend)
+## Update auf 0.8.0 – alles in einem Schritt
 
-Eine Reihenfolge für alles, was seit 0.5.0 dazugekommen ist (0.6.0, 0.7.0, Kalender-Abo, Push):
+Eine Reihenfolge für alles, was seit 0.5.0 dazugekommen ist (0.6.0, 0.7.0, 0.8.0, Kalender-Abo, Push):
 
 1. Skriptprojekt „USCE App API“ im Vereinskonto öffnen. `App.gs` komplett durch `backend/App.gs` ersetzen.
-   Neue Datei `Push.gs` mit dem Inhalt von `backend/Push.gs` anlegen. Speichern.
-2. **AppEinrichten** ausführen. Das legt die Tabs App-Einsätze und App-Zusagen an und ergänzt die Spalte „Spielt in“ sowie die Rolle „Spieler“.
+   Neue Datei `Push.gs` mit dem Inhalt von `backend/Push.gs` anlegen.
+   Neue Datei `Verein.gs` mit dem Inhalt von `backend/Verein.gs` anlegen. Speichern.
+2. **AppEinrichten** ausführen. Das legt die Tabs App-Einsätze, App-Zusagen, App-Einladungen und App-PRAE an und ergänzt in App-Benutzer die Spalten „Spielt in“, „Mitglieds-ID“, „Sichtbar für“ und „Unterschrift (Datei-ID)“ sowie die Rolle „Spieler“.
 3. Im Tab „App-Benutzer“ bei dir selbst die Rollen auf **Obmann, Trainer, Spieler** stellen.
 4. Firebase-Schritte 1, 2 und 4 aus dem Abschnitt „Push-Nachrichten“ erledigen, dabei `FCM_DIENSTKONTO` als Skripteigenschaft setzen.
 5. **AppTest** und dann **PushTest** ausführen. Google fragt einmal nach neuen Berechtigungen, alle bestätigen:
    - Gmail: Entwürfe für den E-Mail-Verteiler
    - externe Dienste: Push
    - Drive
-6. Bereitstellen → Bereitstellungen verwalten → Stift → Neue Version → Bereitstellen.
-7. Erst danach PR 8 mergen.
+   - Gmail-Entwürfe (Zahlungsmail nach dem 4. Probetraining)
+   - E-Mails senden (PRAE-Entscheidung an Trainer:in, Formular an den Kassier)
+6. **AppTriggerEinrichten** ausführen: täglicher Lauf um 7 Uhr (Probetrainings zählen, Zahlungsmail-Entwurf, Erinnerung nach 7 Tagen).
+7. Anmeldeformular `USC_Eugendorf_Nachwuchs_Anmeldung.pdf` muss im Drive des Vereinskontos liegen (sonst erzeugt die App ein schlichtes PDF mit denselben Angaben).
+8. Bereitstellen → Bereitstellungen verwalten → Stift → Neue Version → Bereitstellen.
+9. Erst danach PR 8 mergen.
+10. In der App unter PRAE bzw. Obmann einmal „Meine Unterschrift“ zeichnen.
 
-Was 0.7.0 zusätzlich liest und schreibt:
+Optionale Skripteigenschaften:
+
+| Eigenschaft | Wozu |
+|---|---|
+| `KASSIER_MAIL` | Kassier-Adresse, falls sie im Tab „Trainer“ (Personen-Chip) nicht lesbar ist |
+| `WEBAPP_URL` | Adresse der Web-App für den „erledigt“-Link des Kassiers, falls `ScriptApp.getService().getUrl()` die Entwicklungsadresse liefert |
+
+Was 0.8.0 zusätzlich liest und schreibt:
+
+| Aktion | Wer | Ziel |
+|---|---|---|
+| QR-Einladung erstellen | Trainer:in, Obmann | Tab App-Einladungen (nur Hash des Codes, 7 Tage gültig, einmal einlösbar) |
+| Einladung einlösen | neue Person | Zeile in App-Benutzer mit Rolle Spieler, Push an die einladende Person |
+| Kader zuordnen / Probetraining beenden | Einladende:r, Obmann | App-Benutzer „Spielt in“, App-Einladungen |
+| Nach 4 Probetrainings (Zusagen) | täglicher Lauf | Gmail-**Entwurf** an die Person mit Beitrag laut Tab Finanzen + Konto aus MB_Einst, Push an Obmann und Einladende:n. **Es wird nichts gesendet.** |
+| Profil ändern | Spieler:in | Telefon/Adresse in Memberlist bzw. Einladung, „Sichtbar für“ in App-Benutzer |
+| Anmeldung | Spieler:in selbst oder Obmann (PDF übernehmen) | Neue Zeile in der Memberlist beim gleichen Kader, Mitglieds-ID, PDF privat im Ordner „USC Anmeldungen“ |
+| Halle sperren (Kästchen) | Obmann | JK-Daten Spalte D, Kästchen im sichtbaren Jahreskalender-Monat, Termine sofort |
+| Training am ersten/letzten Sperrtag freigeben | Obmann | Tab Termine (Status geplant, Grund „Freigegeben trotz Hallensperre“), Push an Haupttrainer:in |
+| Unterschrift | Trainer:in, Obmann | PNG im Ordner „App Unterschriften“, Datei-ID in App-Benutzer Spalte L |
+| PRAE übermitteln | Trainer:in | zusätzlich PDF mit Unterschrift unter PRAE/JJJJ/MM Monat, Zeile in App-PRAE |
+| PRAE freigeben / zurückweisen | Obmann | Übermittlungen der Trainerdatei + Eingang wie bisher. Bei Freigabe: PDF mit beiden Unterschriften, Mail an den Kassier mit „erledigt“-Link |
+| Kassier „erledigt“ | Kassier (Link) | Übermittlungen „Überwiesen am“, Eingang „überwiesen“, Push + Mail an Obmann und Trainer:in |
+
+Was 0.7.0 liest und schreibt:
+
 
 | Aktion | Wer | Ziel |
 |---|---|---|
