@@ -26,14 +26,37 @@
   </header>
 
   <main>
-    <section class="karte">
-      <h2>Die App ist im Aufbau</h2>
-      <p>Hier entsteht die eigene Vereinsapp des USC Eugendorf: Trainingstermine,
-         Zu- und Absagen und Vereinsinfos an einem Ort, kostenlos für alle Mitglieder,
-         Eltern und Trainer:innen.</p>
-      <p class="hinweis">Anmelden ist noch nicht möglich. Sobald es losgeht, informiert
-         euch der Verein.</p>
+    <p id="offlineHinweis" class="leiste" hidden>Offline · zeige zuletzt geladene Daten</p>
+
+    <!-- Anmeldung -->
+    <section class="karte" id="ansichtLogin" hidden>
+      <h2>Anmelden</h2>
+      <p id="loginNichtBereit" class="hinweis" hidden>Die Anmeldung wird gerade eingerichtet.
+         Sobald es losgeht, informiert euch der Verein.</p>
+      <form id="formEmail" novalidate>
+        <label for="eingabeEmail">E-Mail-Adresse</label>
+        <input id="eingabeEmail" type="email" inputmode="email" autocomplete="email"
+               autocapitalize="off" spellcheck="false" required placeholder="name@beispiel.at">
+        <button class="knopf" type="submit">Code anfordern</button>
+        <p class="hinweis">Du bekommst einen 6-stelligen Code per Mail. Danach bleibt dieses
+           Gerät 180 Tage angemeldet.</p>
+      </form>
+      <form id="formCode" novalidate hidden>
+        <p>Wir haben einen Code an <strong id="codeAn"></strong> geschickt, falls die Adresse
+           für die App freigeschaltet ist.</p>
+        <label for="eingabeCode">Code aus der Mail</label>
+        <input id="eingabeCode" type="text" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]*" maxlength="6" required placeholder="123456">
+        <button class="knopf" type="submit">Anmelden</button>
+        <button class="knopf knopf-leise" type="button" id="knopfZurueck">Andere Adresse / neuer Code</button>
+      </form>
+      <p id="loginMeldung" class="meldung" role="status" aria-live="polite"></p>
     </section>
+
+    <!-- Angemeldet -->
+    <div id="ansichtApp" hidden>
+      <div id="seite"></div>
+    </div>
 
     <section class="karte" id="installieren">
       <h2>Auf den Startbildschirm legen</h2>
@@ -57,11 +80,14 @@
     </section>
   </main>
 
+  <nav class="navi" id="navi" hidden aria-label="Hauptmenü"></nav>
+
   <footer class="fuss">
     <p>USC Eugendorf · Sektion Volleyball</p>
     <p class="version">Version <span id="version"></span></p>
   </footer>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
