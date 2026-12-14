@@ -1,0 +1,82 @@
+// Aufruf: node tests/ui-b.test.js . /tmp/shots  (Phase B: Seiten mit nachgebauten Daten)
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
+const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+}).listen(8766);
+const API = 'https://script.google.com/macros/s/TEST/exec';
+const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
+const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer'], kader: [], hatTrainerdatei: true };
+const termin = (id, d, b, e, tr, ort, halle, st, grund, meins, hinweis) => ({ id, datum: iso(d), tag: '', beginn: b, ende: e, training: tr, kader: tr, ort, halle, haupt: 'Ibertsberger Sebastian', weitere: '', status: st, grund, hinweis: hinweis || '', meins });
+const TERMINE = { ok: true, alle: false, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(10), bis: iso(24) }], sperren: [{ datum: iso(1), halle: 'MSE', von: '', bis: '', grund: 'Weihnachtsfeier <b>' }],
+  termine: [termin('1', 0, '16:30', '18:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true), termin('2', 0, '18:00', '20:00', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'geplant', '', true, 'Turnier Sa'),
+    termin('3', 1, '17:00', '19:00', 'U18', 'MS Eugendorf', 'MSE', 'entfällt', 'Sperre MSE: Weihnachtsfeier', true), termin('4', 3, '15:30', '17:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true)] };
+const ALLE = Object.assign({}, TERMINE, { alle: true, termine: TERMINE.termine.concat([termin('5', 2, '19:30', '21:30', 'Hobby Kraiwiesen', 'VS Kraiwiesen', 'VSK', 'geplant', '', false)]).sort((a, b) => (a.datum + a.beginn).localeCompare(b.datum + b.beginn)) });
+const namen = ['September', 'Oktober', 'November', 'Dezember', 'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August'];
+const PRAE = { ok: true, saison: '2026/27', stand: new Date().toISOString(), summe: { stunden: '318:30', lohn: '4.047,50 €' },
+  monate: namen.map((n, i) => ({ nr: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8][i], jahr: i < 4 ? 2026 : 2027, name: n, stunden: ['3:30', '38:30', '34:30', '31:00'][i] || '36:00', einheiten: '20', trainingstage: '12', turniertage: i === 2 ? '4' : '0', turnierbetrag: '0,00 €', lohn: ['92,50 €', '547,50 €', '597,50 €', '355,00 €'][i] || '420,00 €', gesendet: i < 3, freigegeben: i === 1 || i === 2, ueberwiesen: i === 1, status: ['übermittelt', 'überwiesen', 'freigegeben'][i] || '', kader: i === 1 ? [{ name: 'Minivolleys', trainings: '8', stunden: '12:30' }, { name: 'Kleinfeld', trainings: '9', stunden: '18:00' }] : [] })) };
+const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, monat: 9, key: '2026-9' }, { jahr: 2026, monat: 10, key: '2026-10' }, { jahr: 2026, monat: 11, key: '2026-11' }, { jahr: 2026, monat: 12, key: '2026-12' }],
+  trainer: [{ name: 'Bammer Philipp', zellen: { '2026-9': { status: 'überwiesen', summe: '420' }, '2026-10': { status: 'zurückgewiesen', summe: '300', begruendung: 'Turnier fehlt' } } }, { name: 'Ibertsberger Sebastian', zellen: { '2026-9': { status: 'übermittelt', summe: '92,5' }, '2026-10': { status: 'überwiesen', summe: '547,5' }, '2026-11': { status: 'freigegeben', summe: '597,5' } } }, { name: 'Zöschg Jakob', zellen: {} }],
+  budget: { stand: 'Stand: 05.12.2026 18:24', monate: [{ monat: 'September 2026', stunden: '162:30', trainerkosten: '1.661,25 €' }, { monat: 'Oktober 2026', stunden: '205:00', trainerkosten: '2.037,50 €' }],
+    gruppen: [{ gruppe: 'Trainergehalt', saldoSoll: '-19.743,75 €', saldoIst: '-557,50 €', abw: '19.186,25 €' }, { gruppe: 'Mitgliedsbeitrag', saldoSoll: '41.560,00 €', saldoIst: '21.350,00 €', abw: '-20.210,00 €' }, { gruppe: 'Sponsoren', saldoSoll: '0,00 €', saldoIst: '0,00 €', abw: '0,00 €' }],
+    summe: { gruppe: 'Summe Verein', saldoSoll: '21.816,25 €', saldoIst: '20.792,50 €', abw: '-1.023,75 €' } } };
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
+    const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    let offline = false; const aufrufe = [];
+    await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+    await page.route(API, r => {
+      if (offline) return r.abort();
+      const a = JSON.parse(r.request().postData()); aufrufe.push(a);
+      const antw = { ich: { ok: true, benutzer: B }, termine: a.alle ? ALLE : TERMINE, prae: PRAE, obmann: OBM, abmelden: { ok: true } }[a.aktion];
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
+    });
+    await page.goto('http://localhost:8766/');
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); }, B);
+    await page.goto('http://localhost:8766/#start');
+    await page.reload();
+    await page.waitForSelector('#startNaechste .termin');
+    ok((await page.$$('#startNaechste .termin')).length === 3, name + ': Start zeigt 3 nächste Trainings');
+    await page.screenshot({ path: `${OUT}/${name}-b0-start.png` });
+    await page.click('#navi a[data-seite=termine]'); await page.waitForSelector('#termineInhalt .termin');
+    const txt = await page.textContent('#termineInhalt');
+    ok(txt.includes('Heute') && txt.includes('Morgen'), name + ': Tage mit Heute/Morgen');
+    ok(txt.includes('Weihnachtsferien') && txt.includes('Sperre MSE'), name + ': Ferien und Sperren als Hinweis');
+    ok((await page.innerHTML('#termineInhalt')).includes('&lt;b&gt;'), name + ': Text wird maskiert (kein HTML aus dem Sheet)');
+    ok((await page.$$('.termin-aus')).length === 1, name + ': entfallenes Training markiert');
+    await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });
+    await page.click('.umschalter button[data-alle="1"]'); await page.waitForFunction(() => document.querySelectorAll('.termin').length === 5);
+    ok(aufrufe.some(a => a.aktion === 'termine' && a.alle === true), name + ': Umschalter "Alle Kader" fragt alle an');
+    ok((await page.$$('.termin-fremd')).length === 1, name + ': fremde Trainings abgesetzt');
+    await page.click('#navi a[data-seite=prae]'); await page.waitForSelector('.monat');
+    ok((await page.$$('.monat')).length === 12, name + ': 12 Monate');
+    ok((await page.textContent('#praeInhalt')).includes('4.047,50 €'), name + ': Saisonsumme');
+    await page.click('.monat details summary');
+    await page.screenshot({ path: `${OUT}/${name}-b2-prae.png`, fullPage: true });
+    await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('.matrix');
+    ok((await page.$$('.matrix tbody tr')).length === 3, name + ': Matrix mit 3 Trainer:innen');
+    await page.click('.matrix td.zelle-aus');
+    ok((await page.textContent('#matrixInfo')).includes('Turnier fehlt'), name + ': Antippen zeigt Begründung');
+    ok(!(await page.textContent('#obmannInhalt')).includes('Sponsoren'), name + ': Nullzeilen im Budget ausgeblendet');
+    await page.screenshot({ path: `${OUT}/${name}-b3-obmann.png`, fullPage: true });
+    offline = true; await page.reload(); await page.waitForSelector('.matrix');
+    await page.waitForTimeout(300);
+    ok(await page.isVisible('#offlineHinweis') && (await page.textContent('#obmannInhalt')).includes('Gespeichert'), name + ': offline aus dem Gerät');
+    offline = false; await page.click('#navi a[data-seite=start]'); await page.waitForSelector('#knopfAbmelden'); await page.click('#knopfAbmelden');
+    ok(await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('usce.daten.'))), name + ': Abmelden leert Daten am Gerät');
+    ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));
+    await ctx.close();
+  }
+  await browser.close(); srv.close();
+})();

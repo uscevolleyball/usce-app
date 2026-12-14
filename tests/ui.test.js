@@ -31,7 +31,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
       const antw = { codeAnfordern: { ok: true, minuten: 10 },
         codePruefen: a.code === '123456' ? { ok: true, token: TOK, benutzer: b } : { ok: false, fehler: 'CODE', text: 'Code falsch. Noch 4 Versuche.' },
         ich: sitzungGueltig ? { ok: true, benutzer: b } : { ok: false, fehler: 'SITZUNG', text: 'Bitte neu anmelden.' },
-        abmelden: { ok: true } }[a.aktion];
+        abmelden: { ok: true } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8765/');
@@ -54,7 +54,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     ok((await page.$$('#navi a')).length === 4, name + ': 4 Reiter für Obmann+Trainer');
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
     await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
-    ok((await page.textContent('#seite')).includes('PRAE-Übersicht'), name + ': Reiter Obmann');
+    ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
     ok(!(await page.isVisible('#installieren')), name + ': Installationskarte nur auf Start');
     await page.screenshot({ path: `${OUT}/${name}-3-obmann.png` });
     await page.reload(); await page.waitForSelector('#navi:not([hidden])');
