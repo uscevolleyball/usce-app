@@ -597,7 +597,7 @@ function terminZeile(t, mitAktionen) {
       <div class="termin-zeit">${t.beginn ? `${esc(t.beginn)}<span>${esc(t.ende)}</span>` : '🏐<span>ganzer Tag</span>'}</div>
       <div class="termin-text">
         <strong>${esc(t.training)}</strong>${marke}${antwort}${erledigt}
-        <span>${[t.ort, t.halle, t.kader && t.kader !== t.training ? t.kader : ''].filter(Boolean).map(esc).join(' · ')}</span>
+        <span>${[t.ort, t.kader && t.kader !== t.training ? t.kader : '']   /* Halle steckt schon im Ort (Basti 14.12.) */.filter(Boolean).map(esc).join(' · ')}</span>
         ${trainerZeilen(t)}
         ${t.grund ? `<span class="${aus ? 'grund' : 'hinweis-text'}">${esc(t.grund)}</span>` : ''}
         ${t.hinweis ? `<span class="hinweis-text">${esc(t.hinweis)}</span>` : ''}
