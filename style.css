@@ -645,3 +645,27 @@ form.prae-eigen { margin-top: .3rem; }
 .td-icon { width: 24px; text-align: center; flex: none; }
 .td-aktionen { display: block; margin-top: 10px; border: 0; padding: 0; }
 .td-aktionen .aktion, .td-aktionen form { margin-left: 0 !important; }
+
+/* 0.9.1: Mitgliedsbeitrag auf der Karte, Familie */
+.beitrag-titel { margin: 12px 0 4px; font-size: .95rem; color: var(--gold); }
+.beitrag-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rand); }
+.beitrag-zeile .bz-text { min-width: 0; overflow-wrap: anywhere; }
+.beitrag-zeile .bz-betrag { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.beitrag-zeile .bz-betrag s { margin-right: 4px; }
+.bz-ok { color: var(--gruen); white-space: nowrap; font-size: .9rem; }
+.bz-offen { color: var(--rot); white-space: nowrap; font-size: .9rem; }
+.sonderregelung { margin: 8px 0 4px; padding: 8px 10px; border-left: 3px solid var(--gold); background: var(--gold-flaeche); border-radius: 6px; font-size: .92rem; }
+.familie-titel { margin: 18px 4px 6px; font-size: 1rem; color: var(--gold); }
+.familie-form { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(128,128,128,.35); }
+.knopf-reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 380px) { .beitrag-zeile { grid-template-columns: minmax(0, 1fr) auto; } .beitrag-zeile .bz-ok, .beitrag-zeile .bz-offen { grid-column: 2; } }
+.bz-tarif { color: var(--text); font-weight: 600; }
+/* 0.9.2: Camp 2027 */
+.camp { margin-top: 12px; border-top: 1px solid var(--rand); padding-top: 4px; }
+.camp-gesperrt { opacity: .7; }
+.camp-schloss { font-size: .9rem; }
+.camp .knopf-reihe { margin-top: 8px; }
+.qr-dialog { max-width: min(92vw, 380px); border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 18px; }
+.qr-dialog::backdrop { background: rgba(0,0,0,.6); }
+.qr-dialog img { display: block; width: 100%; max-width: 300px; margin: 10px auto; background: #fff; border-radius: 8px; }
+.qr-dialog h2 { margin-top: 0; }
