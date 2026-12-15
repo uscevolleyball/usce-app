@@ -1,7 +1,7 @@
 // Aufruf: node tests/backend-b.test.js backend/App.gs
 // Phase B: Termine, PRAE, Obmann-Übersicht mit nachgebauten Tabellen
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
-const src = fs.readFileSync(process.argv[2], 'utf8');
+const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
 function blatt(zeilen) {
   return { z: zeilen,

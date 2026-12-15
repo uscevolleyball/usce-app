@@ -1096,6 +1096,7 @@ function appPraeEntscheiden_(b, a) {
         werte['An Kassier am'] = new Date();
         werte['Kassier-Token-Hash'] = appHash_(token);
         kassierText = ' Formular ging an ' + k.name + '.';
+        if (typeof appKassaFreigabePush_ === 'function') { try { appKassaFreigabePush_(o, t.name, jahr, monat, summe); } catch (x) { console.log('Kassa-Push: ' + x); } }
       } else kassierText = ' Kein Kassier mit E-Mail im Tab „Trainer“ – PDF liegt im Vereins-Drive (PRAE/' + jahr + ').';
     }
     appPraeZeileSchreiben_(o, t.name, t.email, jahr, monat, werte);
@@ -1449,4 +1450,168 @@ function appSpielerRolle_(b, a) {
   CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
   return { ok: true, benutzer: appProfil_(appBenutzer_(b.email)),
     text: an ? 'Spieler-Ansicht eingeschaltet. Wähle unter Termine, wo du spielst.' : 'Spieler-Ansicht ausgeschaltet.' };
+}
+
+
+// ───────────────────────────── 13. News und Vereins-Veranstaltungen (0.9.3) ─────────────────────────────
+//
+// Tab „App-News“ in der Obmann-Datei, eine Zeile je Eintrag:
+//   Art „Veranstaltung“ = Termin für alle (oder bestimmte Kader): steht im Kalender, in den Terminen und in den News,
+//   Art „Info“ = nur News auf der Startseite (bis „Anzeigen bis“).
+// Dazu kommen automatisch Hallensperren und Ferien der nächsten 14 Tage.
+
+var APP_TAB_NEWS = 'App-News';
+var APP_KOPF_NEWS = ['ID', 'Art', 'Titel', 'Datum', 'Von', 'Bis', 'Ort', 'Adresse', 'Beschreibung', 'Für', 'Anzeigen bis', 'Erstellt von', 'Erstellt am'];
+var APP_NEWS_TAGE = 14;            // Sperren/Ferien so weit im Voraus als News
+var APP_NEWS_VERANSTALTUNG = 30;   // Veranstaltungen so weit im Voraus als News (im Kalender immer)
+
+function appNewsTab_(o) {
+  // Fehlt der Tab oder das Vereinslayout (z. B. von Hand angelegt), wird Kopf/Layout gesetzt; Datenzeilen bleiben.
+  var s = o.getSheetByName(APP_TAB_NEWS);
+  if (s && String(s.getRange(1, 1).getValue()) === 'USC Eugendorf · ' + APP_TAB_NEWS) return s;
+  return appBlatt_(o, APP_TAB_NEWS, 'News und Vereins-Veranstaltungen für die App (Art: Veranstaltung oder Info; Für: alle oder Kader mit Komma)',
+    APP_KOPF_NEWS, [70, 110, 240, 95, 60, 60, 180, 220, 320, 160, 95, 170, 130]);
+}
+
+/** Datum aus Zelle (Date oder Text) → ISO; Uhrzeit (Date oder Text) → "HH:mm". */
+function appZelleIso_(v) {
+  if (v instanceof Date) return appIso_(v);
+  var t = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : appIsoAusDe_(t);
+}
+function appZelleZeit_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Vienna', 'HH:mm');
+  return appZeitText_(v);
+}
+
+function appNewsLesen_(o) {
+  return appZeilenWerte_(o, APP_TAB_NEWS, APP_KOPF_NEWS.length).map(function (z, i) {
+    var fuer = String(z[9] || '').trim();
+    return { zeile: APP.R0 + i, id: String(z[0] || '').trim(), art: /^info/i.test(String(z[1])) ? 'info' : 'veranstaltung',
+      titel: String(z[2] || '').trim(), datum: appZelleIso_(z[3]), von: appZelleZeit_(z[4]), bis: appZelleZeit_(z[5]),
+      ort: String(z[6] || '').trim(), adresse: String(z[7] || '').trim(), text: String(z[8] || '').trim(),
+      alle: !fuer || /^alle/i.test(fuer), kader: /^alle/i.test(fuer) ? [] : appListe_(fuer), anzeigenBis: appZelleIso_(z[10]) };
+  }).filter(function (n) { return n.id && n.titel && (n.datum || n.art === 'info'); });
+}
+
+/** Betrifft der Eintrag diese Person in dieser Ansicht? Obmann sieht alles. */
+function appNewsFuer_(n, b, modus) {
+  if (n.alle || modus === 'obmann') return true;
+  var meine = modus === 'spieler' ? b.spielt : b.kader.concat(b.spielt);
+  return n.kader.some(function (k) { return meine.indexOf(k) >= 0; });
+}
+
+/** Veranstaltungen als Termine (für appTermine_ und den Kalender-Abo). */
+function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen) {
+  var heute = appHeute_();
+  return appNewsLesen_(o).filter(function (n) {
+    if (n.art !== 'veranstaltung') return false;
+    var d = appDatum_(n.datum);
+    return d >= ab && d <= bis && appNewsFuer_(n, b, modus);
+  }).map(function (n) {
+    var t = { id: 'V|' + n.id, typ: 'verein', datum: n.datum, tag: '', beginn: n.von, ende: n.bis || n.von, training: n.titel,
+      kader: n.alle ? 'Alle' : n.kader.join(', '), ort: n.ort, adresse: n.adresse, halle: '', haupt: '', status: 'geplant', grund: '',
+      hinweis: n.text, trainer: [], gefuehrtVon: '', assistenz: [], leitung: '', meins: true, grundAnzeige: '', meineFunktion: '' };
+    t.vergangen = appDatum_(n.datum) < heute;
+    var zs = zusagen[t.id] || [];
+    if (modus === 'spieler') {
+      var meine = zs.filter(function (x) { return appEmail_(x.email) === b.email; })[0];
+      t.meineAntwort = meine ? meine.antwort : '';
+      t.meinKommentar = meine ? meine.kommentar : '';
+      t.kannZusagen = !t.vergangen && !appTerminBegonnen_(t);
+    }
+    if (zs.length) t.zusagen = { zu: zs.filter(function (x) { return x.antwort === 'zu'; }).map(function (x) { return x.name; }),
+      ab: zs.filter(function (x) { return x.antwort === 'ab'; }).map(function (x) { return x.name; }) };
+    return t;
+  });
+}
+
+/** Startseite: News der nächsten Tage (Veranstaltungen, Infos, Hallensperren, Ferien). a.ansicht = spieler/trainer/obmann */
+function appNews_(b, a) {
+  var modus = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann') ? 'obmann' : a.ansicht === 'spieler' && appHatRolle_(b, 'spieler') ? 'spieler' : 'trainer';
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), heute = appHeute_(), hIso = appIso_(heute);
+  var grenze = appIso_(new Date(heute.getTime() + APP_NEWS_TAGE * 86400000));
+  var grenzeV = appIso_(new Date(heute.getTime() + APP_NEWS_VERANSTALTUNG * 86400000));
+  var liste = [];
+  if (modus === 'obmann' && o.getSheetByName(APP_TAB_NEWS)) appNewsTab_(o);
+  appNewsLesen_(o).forEach(function (n) {
+    if (!appNewsFuer_(n, b, modus)) return;
+    var bisIso = n.anzeigenBis || n.datum || '';
+    if (n.art === 'veranstaltung' ? (n.datum < hIso || n.datum > grenzeV) : (bisIso && bisIso < hIso)) return;
+    liste.push({ id: n.id, art: n.art, titel: n.titel, datum: n.datum, von: n.von, bis: n.bis, ort: n.ort, adresse: n.adresse, text: n.text,
+      fuer: n.alle ? 'Alle' : n.kader.join(', '), termin: n.art === 'veranstaltung' ? 'V|' + n.id : '', sortierung: n.datum || hIso });
+  });
+  // Hallensperren (zusammengefasst je Tag und Halle)
+  var sperren = {};
+  appZeilen_(o, 'Sperren', 5).forEach(function (z) {
+    var d = appIsoAusDe_(z[0]);
+    if (!d || d < hIso || d > grenze) return;
+    var k = d + '|' + z[1];
+    if (!sperren[k]) sperren[k] = { datum: d, halle: z[1], von: z[2], bis: z[3], grund: z[4] };
+  });
+  Object.keys(sperren).forEach(function (k) {
+    var s = sperren[k];
+    liste.push({ id: 'S|' + k, art: 'sperre', titel: 'Halle gesperrt: ' + (APP_HALLEN_NAME[s.halle] || s.halle), datum: s.datum,
+      von: appZeitText_(s.von), bis: appZeitText_(s.bis), text: String(s.grund || '').replace(/^Sperre\s+\S+\s+[\d:–-]+:\s*/, ''), sortierung: s.datum });
+  });
+  appZeilen_(o, 'Ferien', 3).forEach(function (z) {
+    var von = appIsoAusDe_(z[1]), bis = appIsoAusDe_(z[2]);
+    if (!von || !bis || bis < hIso || von > grenze) return;
+    liste.push({ id: 'F|' + von, art: 'ferien', titel: z[0], datum: von, datumBis: bis, text: 'Ferientrainings statt Regeltraining', sortierung: von < hIso ? hIso : von });
+  });
+  liste.sort(function (x, y) { return String(x.sortierung).localeCompare(String(y.sortierung)); });
+  var r = { ok: true, news: liste.slice(0, 12), darfBearbeiten: modus === 'obmann' };
+  if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
+  return r;
+}
+
+var APP_HALLEN_NAME = { VSE: 'VS Eugendorf', MSE: 'MS Eugendorf', VSK: 'VS Kraiwiesen' };
+
+/** Obmann: News bzw. Veranstaltung anlegen oder ändern (a.id gesetzt = ändern). */
+function appNewsSpeichern_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var art = a.art === 'info' ? 'Info' : 'Veranstaltung';
+  var titel = String(a.titel || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  var datum = appIsoDatum_(a.datum), von = appZeitText_(a.von), bis = appZeitText_(a.bis);
+  var anzeigenBis = a.anzeigenBis ? appIsoDatum_(a.anzeigenBis) : null;
+  if (!titel) return appFehler_('EINGABE', 'Bitte einen Titel eingeben.');
+  if (art === 'Veranstaltung' && (!datum || !von)) return appFehler_('EINGABE', 'Eine Veranstaltung braucht Datum und Beginn.');
+  if (a.datum && !datum) return appFehler_('EINGABE', 'Datum ungültig.');
+  if (a.anzeigenBis && !anzeigenBis) return appFehler_('EINGABE', '„Anzeigen bis“ ungültig.');
+  if (von && bis && bis < von) return appFehler_('EINGABE', 'Das Ende liegt vor dem Beginn.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var bekannt = appBekannteKader_(o);
+  var kader = Array.isArray(a.kader) ? a.kader.filter(function (k) { return bekannt[k]; }) : [];
+  var fuer = a.alle !== false || !kader.length ? 'alle' : kader.join(', ');
+  var s = appNewsTab_(o), lock = LockService.getScriptLock(), id;
+  lock.waitLock(20000);
+  try {
+    var alt = a.id ? appNewsLesen_(o).filter(function (n) { return n.id === String(a.id); })[0] : null;
+    if (a.id && !alt) return appFehler_('EINGABE', 'Eintrag nicht gefunden. Bitte neu laden.');
+    id = alt ? alt.id : 'N' + Utilities.getUuid().replace(/-/g, '').slice(0, 7);
+    var zeile = alt ? alt.zeile : Math.max(s.getLastRow() + 1, APP.R0);
+    var w = [id, art, titel, datum ? appDeText_(datum) : '', von, bis, String(a.ort || '').trim().slice(0, 80), String(a.adresse || '').trim().slice(0, 120),
+      String(a.text || '').trim().slice(0, 600), fuer, anzeigenBis ? appDeText_(anzeigenBis) : '', b.name, new Date()];
+    s.getRange(zeile, 1, 1, 11).setNumberFormat('@');   // Datum/Uhrzeit als Text, so wie eingegeben
+    s.getRange(zeile, 1, 1, w.length).setValues([w]);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, id: id, text: (art === 'Info' ? 'News' : 'Veranstaltung') + (a.id ? ' geändert.' : ' angelegt.') };
+}
+
+/** Obmann: Eintrag löschen (Zeile leeren und entfernen). */
+function appNewsLoeschen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_NEWS);
+  var n = appNewsLesen_(o).filter(function (x) { return x.id === String(a.id || ''); })[0];
+  if (!s || !n) return appFehler_('EINGABE', 'Eintrag nicht gefunden.');
+  s.deleteRow(n.zeile);
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: '„' + n.titel + '“ gelöscht.' };
+}
+
+function appDeText_(d) {
+  return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
 }

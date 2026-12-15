@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.2',
+  VERSION: '0.9.4',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -42,7 +42,7 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler'];
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier'];
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
@@ -134,6 +134,24 @@ function appVerarbeiten_(a) {
     case 'campFreigabe':  return appMitSitzung_(a.token, function (b) { return appCampFreigabe_(b, a); });
     case 'campHinweis':   return appMitSitzung_(a.token, function (b) { return appCampHinweis_(b); });
     case 'campAnmelden':  return appMitSitzung_(a.token, function (b) { return appCampAnmelden_(b, a); });
+    case 'news':          return appMitSitzung_(a.token, function (b) { return appNews_(b, a); });
+    case 'newsSpeichern': return appMitSitzung_(a.token, function (b) { return appNewsSpeichern_(b, a); });
+    case 'newsLoeschen':  return appMitSitzung_(a.token, function (b) { return appNewsLoeschen_(b, a); });
+    // 0.9.4 (Kassa.gs)
+    case 'kassa':         return appMitSitzung_(a.token, function (b) { return appKassa_(b, a); });
+    case 'kassaUeberweisen': return appMitSitzung_(a.token, function (b) { return appKassaUeberweisen_(b, a); });
+    case 'kassaPdfs':     return appMitSitzung_(a.token, function (b) { return appKassaPdfs_(b, a); });
+    case 'kassaBelege':   return appMitSitzung_(a.token, function (b) { return appKassaBelege_(b, a); });
+    case 'kassaBeleg':    return appMitSitzung_(a.token, function (b) { return appKassaBeleg_(b, a); });
+    case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b); });
+    case 'kassaGruppen':  return appMitSitzung_(a.token, function (b) { return appKassaGruppen_(b); });
+    case 'kassaBuchung':  return appMitSitzung_(a.token, function (b) { return appKassaBuchung_(b, a); });
+    case 'kassaExport':   return appMitSitzung_(a.token, function (b) { return appKassaExport_(b, a); });
+    case 'kassaCamp':     return appMitSitzung_(a.token, function (b) { return appKassaCamp_(b); });
+    case 'kassaCampSetzen': return appMitSitzung_(a.token, function (b) { return appKassaCampSetzen_(b, a); });
+    case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
+    case 'beitraegeVorschau': return appMitSitzung_(a.token, function (b) { return appBeitraegeVorschau_(b, a); });
+    case 'beitraegeSenden': return appMitSitzung_(a.token, function (b) { return appBeitraegeSenden_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -407,6 +425,11 @@ function appTermine_(b, a) {
   appTurniere_(o, b, ab, bis, einsaetze, modus).forEach(function (t) {
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
+  });
+  // Vereins-Veranstaltungen (Tab „App-News“, Art Veranstaltung) – für alle bzw. die genannten Kader
+  appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen).forEach(function (t) {
+    if (!t.vergangen) termine.push(t);
+    else if (modus === 'obmann' || saison) rueckblick.push(t);
   });
   var sortieren = function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); };
   termine.sort(sortieren);
@@ -1609,6 +1632,7 @@ function appZusage_(b, a) {
   var antwort = a.antwort === 'zu' || a.antwort === 'ab' ? a.antwort : '';
   var kommentar = String(a.kommentar || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  if (/^V\|/.test(String(a.id || ''))) return appZusageVeranstaltung_(o, b, a, antwort, kommentar);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1625,6 +1649,29 @@ function appZusage_(b, a) {
     });
     if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
     s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[t.id, w[1], w[5], b.name, b.email, antwort, antwort ? kommentar : '', new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, antwort: antwort, text: antwort === 'zu' ? 'Zugesagt.' : antwort === 'ab' ? 'Abgesagt.' : 'Antwort zurückgenommen.' };
+}
+
+/** Zu-/Absage zu einer Vereins-Veranstaltung (ID „V|<News-ID>“). */
+function appZusageVeranstaltung_(o, b, a, antwort, kommentar) {
+  var nid = String(a.id).slice(2);
+  var n = appNewsLesen_(o).filter(function (x) { return x.id === nid && x.art === 'veranstaltung'; })[0];
+  if (!n) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+  if (!appNewsFuer_(n, b, 'spieler')) return appFehler_('ROLLE', 'Diese Veranstaltung ist nicht für deine Gruppe.');
+  if (appTerminBegonnen_({ datum: n.datum, beginn: n.von })) return appFehler_('STATUS', 'Die Veranstaltung hat schon begonnen.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appZusagenTab_(o), zeile = 0;
+    appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
+      if (String(z[0]).trim() === a.id && appEmail_(z[4]) === b.email) zeile = APP.R0 + i;
+    });
+    if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
+    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[a.id, appDeText_(appDatum_(n.datum)), n.titel, b.name, b.email, antwort, antwort ? kommentar : '', new Date()]]);
   } finally {
     lock.releaseLock();
   }
@@ -2083,7 +2130,7 @@ function appVerteilerEntwurf_(b, a) {
 /** Einmalig: Tabs anlegen und Pilot-Benutzer aus dem Tab "Trainer" eintragen. Bestehende Zeilen bleiben. */
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler',
+  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler, Kassier',
     APP_KOPF_BENUTZER, [60, 200, 240, 160, 200, 200, 240, 100, 200, 100, 130, 200]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
@@ -2114,7 +2161,7 @@ function AppEinrichten() {
   var last = Math.max(b.getLastRow() - APP.R0 + 1, 1);
   b.getRange(APP.R0, 1, last, 1).insertCheckboxes().setHorizontalAlignment('center');
   b.getRange(APP.R0, 4, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler'], true).setAllowInvalid(true).build());
+    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier'], true).setAllowInvalid(true).build());
   b.getRange(APP.R0, 11, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList([APP_SICHTBAR_VORSTAND, APP_SICHTBAR_ALLE], true).setAllowInvalid(true).build());
   appEinsatzTab_(o);
@@ -2257,7 +2304,7 @@ function appIcsText_(tok) {
     z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id || (t.datum + t.beginn + t.training)) + '@usce-app', 'DTSTAMP:' + stempel,
       'DTSTART;TZID=Europe/Vienna:' + von, 'DTEND;TZID=Europe/Vienna:' + (bis && bis > von ? bis : von),
       'SUMMARY:' + appIcsText_esc_((aus ? 'ENTFÄLLT: ' : '') + (t.training || 'Training')),
-      'LOCATION:' + appIcsText_esc_([t.ort, t.halle].filter(String).join(' · ')),
+      'LOCATION:' + appIcsText_esc_([t.ort, t.adresse || t.halle].filter(String).join(' · ')),
       'DESCRIPTION:' + appIcsText_esc_(beschr.join('\n')),
       'STATUS:' + (aus ? 'CANCELLED' : 'CONFIRMED'), 'END:VEVENT');
   });

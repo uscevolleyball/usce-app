@@ -1,7 +1,7 @@
 // Aufruf: node tests/backend-d.test.js backend/App.gs
 // 0.6.0: Vertretung, Assistenz (Stunden in fremder Trainerdatei), Spieler:innen mit Zu-/Absage, Kraiwiesen-Verantwortliche
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
-const src = fs.readFileSync(process.argv[2], 'utf8');
+const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
 function blatt(zeilen, extra = {}) {
   const b = { z: zeilen,
