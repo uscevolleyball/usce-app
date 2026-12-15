@@ -2267,6 +2267,7 @@ function appMitgliedSpeichern_(b, a) {
     setz('strasse', appText_(a.strasse, 80), appText_(a.strasse, 80), 'Straße');
     setz('plz', String(a.plz || '').replace(/\D/g, '').slice(0, 5), String(a.plz || '').replace(/\D/g, '').slice(0, 5), 'PLZ');
     setz('ort', appText_(a.ort, 60), appText_(a.ort, 60), 'Ort');
+    var mailAlt = appEmail_(d[m.sp.email]);
     var kaderAlt = appListe_(d[m.sp.kader]);
     if (kaderAlt.join('|') !== kader.join('|')) setz('kader', kader.join(', '), '\u0000', 'Kader');
     setz('status', status, status, 'Status');
@@ -2287,9 +2288,23 @@ function appMitgliedSpeichern_(b, a) {
       });
     } catch (x) { console.error('mitgliedSpeichern spielt: ' + (x && x.message || x)); }
   }
+  // E-Mail geändert → App-Zugang (App-Benutzer Spalte C) mit dieser Mitglieds-ID und der alten Adresse umstellen,
+  // damit die Anmeldung mit der neuen Adresse klappt. Gibt es die neue Adresse schon als Zugang, wird nichts überschrieben.
+  var hinweis = '';
+  if (geaendert.indexOf('E-Mail') >= 0 && a.id && mailAlt && email) {
+    try {
+      var nutzer = appAlleBenutzer_();
+      if (nutzer.some(function (u) { return u.email === email; })) hinweis = ' App-Zugang mit ' + email + ' gibt es schon – alter Zugang bleibt, bitte im Tab App-Benutzer zusammenführen.';
+      else nutzer.forEach(function (u) {
+        if (u.email !== mailAlt || appListe_(u.mitgliedsId).indexOf(String(a.id)) < 0) return;
+        appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 3).setValue(email);
+        hinweis = ' App-Zugang auf die neue Adresse umgestellt.';
+      });
+    } catch (x) { console.error('mitgliedSpeichern mail: ' + (x && x.message || x)); hinweis = ' App-Zugang bitte im Tab App-Benutzer prüfen.'; }
+  }
   try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
   if (fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + (geaendert.length ? ' (gespeichert: ' + geaendert.join(', ') + ')' : '') + '.' };
-  return { ok: true, text: geaendert.length ? 'Gespeichert: ' + geaendert.join(', ') + '.' : 'Keine Änderung.', geaendert: geaendert };
+  return { ok: true, text: (geaendert.length ? 'Gespeichert: ' + geaendert.join(', ') + '.' : 'Keine Änderung.') + hinweis, geaendert: geaendert };
 }
 
 /** Obmann: Beitrag bezahlt (1. / 2. Semester) in der Mitgliederliste abhaken. */

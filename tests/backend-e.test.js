@@ -219,6 +219,15 @@ assert.strictEqual(call(Object.assign({}, ben, { geburtsdatum: '2099-01-01' })).
 assert.strictEqual(call(Object.assign({}, ben, { vorname: '' })).fehler, 'EINGABE');
 assert.strictEqual(call(Object.assign({}, ben, { token: sepp })).fehler, 'ROLLE');
 assert.strictEqual(call(Object.assign({}, ben, { mobil: '12' })).fehler, 'EINGABE', 'geänderte, ungültige Nummer');
+// Kader/E-Mail ziehen den App-Zugang nach
+const ab = obmann['App-Benutzer']; ab.z.push([true, 'Adam Ben', 'ben@example.org', 'Spieler', '', '', '', false, 'Kleinfeld', 'M0002']);
+const benZ = ab.z.length;
+r = call(Object.assign({}, ben, { mobil: "'+436641234567", geburtsdatum: '2013-03-05', ort: 'Seekirchen', kader: ['U18'], email: 'ben.neu@example.org' }));
+assert.ok(r.ok && /umgestellt/.test(r.text), JSON.stringify(r));
+assert.strictEqual(ab.zelle(benZ, 3), 'ben.neu@example.org'); assert.strictEqual(ab.zelle(benZ, 9), 'U18');
+r = call(Object.assign({}, ben, { mobil: "'+436641234567", geburtsdatum: '2013-03-05', ort: 'Seekirchen', kader: ['U18'], email: 'philipp@example.org' }));
+assert.ok(r.ok && /gibt es schon/.test(r.text), JSON.stringify(r)); assert.strictEqual(ab.zelle(benZ, 3), 'ben.neu@example.org');
+ab.z.pop(); ml.setze(6, 9, 'ben@example.org');
 ml.setze(6, 8, '0660 2'); ml.setze(6, 6, '02.03.2013'); ml.setze(6, 7, 'Kleinfeld'); ml.setze(6, 10, 'Eugendorf');
 r = call(ben); assert.deepStrictEqual(r.geaendert, [], 'unsauberes Alt-Telefon bleibt erlaubt, wenn unverändert');
 

@@ -106,7 +106,7 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version** → Bereitstellen.
 3. Prüfen: Die exec-URL zeigt `0.9.10`.
 
-Neu: Obmann → Mitglieder → Mitglied aufklappen → „Bearbeiten / Kader ändern“. Schreibt nur geänderte Zellen in die Mitgliederliste (Zellen mit Formel bleiben), zieht bei Kaderänderung „Spielt in“ im Tab App-Benutzer nach. Vorstand bleibt nur lesend.
+Neu: Obmann → Mitglieder → Mitglied aufklappen → „Bearbeiten / Kader ändern“. Schreibt nur geänderte Zellen in die Mitgliederliste (Zellen mit Formel bleiben), zieht bei Kaderänderung „Spielt in“ und bei E-Mail-Änderung die Adresse des App-Zugangs (Tab App-Benutzer) nach. Admin darf das ebenso. Vorstand bleibt nur lesend.
 
 ## Update auf 0.9.8 (Abmeldepflicht, Anwesenheit, Buffet, Geschwister)
 

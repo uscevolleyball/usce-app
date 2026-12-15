@@ -1716,7 +1716,7 @@ function bearbeitenHtml(m, r) {
           <label>Ort<input name="ort" maxlength="60" value="${esc(m.ort || '')}"></label></div>
         <label>Status<select name="status"><option${m.status !== 'Inaktiv' ? ' selected' : ''}>Aktiv</option><option${m.status === 'Inaktiv' ? ' selected' : ''}>Inaktiv</option></select></label>
         <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-klein knopf-leise bearbeiten-zu">Abbrechen</button></div>
-        <p class="hinweis klein">Ändert die Zeile in der Mitgliederliste. Bei geändertem Kader wird auch „Spielt in“ des App-Zugangs nachgezogen.</p>
+        <p class="hinweis klein">Ändert die Zeile in der Mitgliederliste. Geänderte Kader und E-Mail werden auch beim App-Zugang nachgezogen.</p>
         <p class="meldung" role="status" aria-live="polite"></p>
       </form></div>`;
 }
