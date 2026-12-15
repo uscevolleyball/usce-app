@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.5',
+  VERSION: '0.9.6',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -42,7 +42,8 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin', 'gast'];   // gast = Schnupperer (0.9.5)   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin', 'gast', 'vorstand'];   // vorstand = Obmann-Ansicht nur lesen (0.9.6)
+   // gast = Schnupperer (0.9.5)   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
@@ -75,9 +76,14 @@ function doPost(e) {
 // Schnupperer (nur Rolle „gast“) dürfen nur diese Aktionen – alles andere ist für sie gesperrt.
 var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest'];
 var APP_AKTION = '';
+// 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
+// Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
+var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt'];
+var APP_ANSICHT = '';
 
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
+  APP_ANSICHT = String(a.ansicht || '');
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
@@ -160,6 +166,8 @@ function appVerarbeiten_(a) {
     case 'kassaExport':   return appMitSitzung_(a.token, function (b) { return appKassaExport_(b, a); });
     case 'kassaCamp':     return appMitSitzung_(a.token, function (b) { return appKassaCamp_(b); });
     case 'kassaCampSetzen': return appMitSitzung_(a.token, function (b) { return appKassaCampSetzen_(b, a); });
+    case 'trainergehalt': return appMitSitzung_(a.token, function (b) { return appTrainergehalt_(b); });
+    case 'trainergehaltSpeichern': return appMitSitzung_(a.token, function (b) { return appTrainergehaltSpeichern_(b, a); });
     case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
     case 'beitraegeVorschau': return appMitSitzung_(a.token, function (b) { return appBeitraegeVorschau_(b, a); });
     case 'beitraegeSenden': return appMitSitzung_(a.token, function (b) { return appBeitraegeSenden_(b, a); });
@@ -294,6 +302,9 @@ function appMitSitzung_(token, fn) {
   var b = appBenutzer_(email);
   if (!b) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
   if (b.rollen.length === 1 && b.rollen[0] === 'gast' && APP_GAST_AKTIONEN.indexOf(APP_AKTION) < 0) return appFehler_('ROLLE', 'Als Schnupperer siehst du nur deine Trainings.');
+  if (b.rollen.indexOf('vorstand') >= 0 && !appHatRolle_(b, 'obmann') && APP_ANSICHT === 'obmann' && APP_VORSTAND_LESEN.indexOf(APP_AKTION) >= 0) {
+    b.rollen = b.rollen.concat(['obmann']); b.nurLesen = true;
+  }
   return fn(b);
 }
 
@@ -2144,7 +2155,7 @@ function appVerteilerEntwurf_(b, a) {
 /** Einmalig: Tabs anlegen und Pilot-Benutzer aus dem Tab "Trainer" eintragen. Bestehende Zeilen bleiben. */
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler, Kassier, Admin',
+  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Vorstand (Obmann lesen), Trainer, Spieler, Kassier, Admin',
     APP_KOPF_BENUTZER, [60, 200, 240, 160, 200, 200, 240, 100, 200, 100, 130, 200]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
@@ -2175,7 +2186,7 @@ function AppEinrichten() {
   var last = Math.max(b.getLastRow() - APP.R0 + 1, 1);
   b.getRange(APP.R0, 1, last, 1).insertCheckboxes().setHorizontalAlignment('center');
   b.getRange(APP.R0, 4, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier', 'Obmann, Trainer, Spieler, Admin'], true).setAllowInvalid(true).build());
+    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier', 'Obmann, Trainer, Spieler, Admin', 'Vorstand, Trainer, Spieler'], true).setAllowInvalid(true).build());
   b.getRange(APP.R0, 11, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList([APP_SICHTBAR_VORSTAND, APP_SICHTBAR_ALLE], true).setAllowInvalid(true).build());
   appEinsatzTab_(o);

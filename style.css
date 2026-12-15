@@ -733,3 +733,7 @@ form.prae-eigen { margin-top: .3rem; }
 .antrag-aktion { display: grid; gap: 6px; margin-top: 4px; }
 .antrag-aktion input { width: 100%; }
 #knopfAntragNeu { margin-bottom: 8px; }
+
+/* 0.9.6 Trainergehalt */
+.gehalt-tabelle input.gehalt-feld[inputmode] { width: 5.5em; text-align: right; }
+.gehalt-tabelle td.mitte { text-align: center; }

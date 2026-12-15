@@ -480,7 +480,7 @@ function appAntraege_(b) {
   var liste = appAntraegeLesen_(o).liste.filter(function (x) { return x.status === APP_ANTRAG_ST.OFFEN || !x.entschiedenAm || new Date(x.entschiedenAm).getTime() >= grenze; })
     .map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { if (k !== 'zeile' && k !== 'email') y[k] = x[k]; }); y.eigener = x.email === b.email; return y; })
     .sort(function (x, y) { return (x.status === APP_ANTRAG_ST.OFFEN ? 0 : 1) - (y.status === APP_ANTRAG_ST.OFFEN ? 0 : 1) || (y.am > x.am ? 1 : y.am < x.am ? -1 : 0); });
-  return { ok: true, liste: liste, kannEntscheiden: appHatRolle_(b, 'kassier'), kannStellen: appHatRolle_(b, 'obmann'), stand: new Date().toISOString() };
+  return { ok: true, liste: liste, kannEntscheiden: appHatRolle_(b, 'kassier'), kannStellen: appHatRolle_(b, 'obmann') && !b.nurLesen, stand: new Date().toISOString() };
 }
 
 /** Kassier: a.id, a.entscheidung = 'ja' | 'nein', a.kommentar (bei „nein“ Pflicht). Obmann: a.entscheidung = 'zurueck' für eigene offene Anträge. */
@@ -708,4 +708,71 @@ function appBeitraegeSenden_(b, a) {
   g[m.an] = Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy');
   PropertiesService.getScriptProperties().setProperty('BEITRAG_ERINNERT', JSON.stringify(g));
   return { ok: true, text: 'Erinnerung an ' + m.an + ' gesendet (' + m.namen.join(', ') + ').' };
+}
+
+// ── Trainergehalt (0.9.6): Tabellen im Tab Finanzen lesen und aus der App ändern (Obmann) ──
+
+/** Fundstellen im Tab Finanzen: Trainer-Rolle/Stundensatz/Turniertag, Kader/Bonus/bezahlt, Sätze je Trainer:in (berechnet). */
+function appGehaltOrt_(o) {
+  var s = o.getSheetByName(APP_FIN_TAB);
+  if (!s) return null;
+  var n = Math.min(s.getLastRow(), 80), w = s.getRange(1, 1, n, Math.min(s.getLastColumn(), 30)).getDisplayValues();
+  var ort = { s: s, rolleKopf: 0, kaderKopf: 0, trainerKopf: 0, trainerSpalte: 0 };
+  for (var i = 0; i < n; i++) {
+    var a = String(w[i][0]).trim(), b = String(w[i][1]).trim();
+    if (!ort.rolleKopf && /^trainer-?rolle$/i.test(a) && /stundensatz/i.test(b)) ort.rolleKopf = i + 1;
+    if (!ort.kaderKopf && /^kader$/i.test(a) && /bonus/i.test(b)) ort.kaderKopf = i + 1;
+    if (!ort.trainerKopf) for (var c = 2; c < w[i].length; c++) if (/^trainer:?in$/i.test(String(w[i][c]).trim())) { ort.trainerKopf = i + 1; ort.trainerSpalte = c + 1; break; }
+  }
+  ort.w = w;
+  return ort.rolleKopf && ort.kaderKopf ? ort : null;
+}
+
+function appGehaltBlock_(w, kopf) {
+  var z = [];
+  for (var i = kopf; i < w.length && String(w[i][0]).trim(); i++) z.push(i + 1);
+  return z;
+}
+
+function appTrainergehalt_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ort = appGehaltOrt_(o);
+  if (!ort) return appFehler_('DATEI', 'Im Tab Finanzen fehlen die Tabellen „Trainer-Rolle / Stundensatz“ bzw. „Kader / Bonus“.');
+  var zahl = function (z, c) { var v = ort.s.getRange(z, c).getValue(); return typeof v === 'number' ? v : Number(String(v).replace(/[^\d,.-]/g, '').replace(',', '.')) || 0; };
+  var rollen = appGehaltBlock_(ort.w, ort.rolleKopf).map(function (z) { return { zeile: z, rolle: ort.w[z - 1][0].trim(), stundensatz: zahl(z, 2), turniertag: zahl(z, 3) }; });
+  var kader = appGehaltBlock_(ort.w, ort.kaderKopf).map(function (z) { return { zeile: z, kader: ort.w[z - 1][0].trim(), bonus: zahl(z, 2), bezahlt: ort.s.getRange(z, 3).getValue() === true }; });
+  var trainer = null;
+  if (ort.trainerKopf) {
+    var k = ort.w[ort.trainerKopf - 1].slice(ort.trainerSpalte - 1), ende = k.length;
+    for (var c = 0; c < k.length; c++) if (!String(k[c]).trim()) { ende = c; break; }
+    var zeilen = [];
+    for (var i = ort.trainerKopf; i < ort.w.length && String(ort.w[i][ort.trainerSpalte - 1]).trim(); i++) zeilen.push(ort.w[i].slice(ort.trainerSpalte - 1, ort.trainerSpalte - 1 + ende));
+    trainer = { kopf: k.slice(0, ende), zeilen: zeilen };
+  }
+  return { ok: true, rollen: rollen, kader: kader, trainer: trainer, kannAendern: !b.nurLesen, stand: new Date().toISOString() };
+}
+
+/** a.art = 'rolle' (feld stundensatz|turniertag) oder 'kader' (feld bonus|bezahlt); a.zeile + a.name schützen vor verschobenen Zeilen. */
+function appTrainergehaltSpeichern_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Ändern darf nur der Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ort = appGehaltOrt_(o);
+  if (!ort) return appFehler_('DATEI', 'Tabellen im Tab Finanzen nicht gefunden.');
+  var art = a.art === 'kader' ? 'kader' : a.art === 'rolle' ? 'rolle' : '';
+  var spalte = { rolle: { stundensatz: 2, turniertag: 3 }, kader: { bonus: 2, bezahlt: 3 } }[art] || {};
+  var c = spalte[a.feld], z = Number(a.zeile);
+  if (!art || !c) return appFehler_('EINGABE', 'Ungültiges Feld.');
+  if (appGehaltBlock_(ort.w, art === 'rolle' ? ort.rolleKopf : ort.kaderKopf).indexOf(z) < 0 || ort.w[z - 1][0].trim() !== String(a.name || '').trim())
+    return appFehler_('STATUS', 'Die Tabelle hat sich geändert – bitte neu laden.');
+  var wert;
+  if (a.feld === 'bezahlt') wert = !!a.wert;
+  else {
+    wert = Number(String(a.wert == null ? '' : a.wert).replace(/\s|€|\+/g, '').replace(',', '.'));
+    if (isNaN(wert) || wert < 0 || wert > 500 || String(a.wert).trim() === '') return appFehler_('EINGABE', 'Bitte einen Betrag zwischen 0 und 500 € eingeben.');
+    wert = Math.round(wert * 100) / 100;
+  }
+  var r = ort.s.getRange(z, c);
+  if (String(r.getFormulas()[0][0] || '')) return appFehler_('STATUS', 'Dieses Feld ist eine Formel und wird im Sheet berechnet.');
+  r.setValue(wert);
+  var feldName = { stundensatz: 'Stundensatz', turniertag: 'Turniertag', bonus: 'Bonus / h', bezahlt: 'bezahlt' }[a.feld];
+  return { ok: true, text: ort.w[z - 1][0].trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. Die Trainerdateien übernehmen das automatisch.' };
 }
