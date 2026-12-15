@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.4',
+  VERSION: '0.9.5',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -42,7 +42,7 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier'];
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin'];   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
@@ -650,7 +650,7 @@ function appObmann_(b) {
 
 // ── Hilfen Phase B ──
 
-function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0; }
+function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0 || b.rollen.indexOf('admin') >= 0; }
 
 /** Datenzeilen ab Zeile 3 als Anzeigewerte (Vereinslayout). */
 function appZeilen_(o, name, spalten) {
@@ -2130,7 +2130,7 @@ function appVerteilerEntwurf_(b, a) {
 /** Einmalig: Tabs anlegen und Pilot-Benutzer aus dem Tab "Trainer" eintragen. Bestehende Zeilen bleiben. */
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler, Kassier',
+  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler, Kassier, Admin',
     APP_KOPF_BENUTZER, [60, 200, 240, 160, 200, 200, 240, 100, 200, 100, 130, 200]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
@@ -2161,7 +2161,7 @@ function AppEinrichten() {
   var last = Math.max(b.getLastRow() - APP.R0 + 1, 1);
   b.getRange(APP.R0, 1, last, 1).insertCheckboxes().setHorizontalAlignment('center');
   b.getRange(APP.R0, 4, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier'], true).setAllowInvalid(true).build());
+    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier', 'Obmann, Trainer, Spieler, Admin'], true).setAllowInvalid(true).build());
   b.getRange(APP.R0, 11, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList([APP_SICHTBAR_VORSTAND, APP_SICHTBAR_ALLE], true).setAllowInvalid(true).build());
   appEinsatzTab_(o);

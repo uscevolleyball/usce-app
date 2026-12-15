@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.4';
+const APP_VERSION = '0.9.5';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -438,7 +438,7 @@ const SEITEN = {
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier' || ansicht(b) === 'obmann', zeichnen: seiteKassa }
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -447,14 +447,14 @@ const ANSICHT_NAME = ANSICHT_NAMEN;
 
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
-  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
   const gewaehlt = lesen('usce.ansicht');
   return moeglich.indexOf(gewaehlt) >= 0 ? gewaehlt : (moeglich[0] || 'trainer');
 }
 
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
-  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
   if (moeglich.length < 2) { bar.hidden = true; return; }
   const a = ansicht(b);
   bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
@@ -468,7 +468,12 @@ function ansichtLeiste(b) {
   }));
 }
 
-function hatRolle(b, r) { return !!b && (b.rollen || []).indexOf(r) >= 0; }
+/** Admin (App-Betreuung) hat jede Rolle; Obmann darf zusätzlich in die Kassier-Ansicht (lesen, Buchung/Camp). */
+function hatRolle(b, r) {
+  const rl = (b && b.rollen) || [];
+  return rl.indexOf(r) >= 0 || rl.indexOf('admin') >= 0;
+}
+function ansichtMoeglich(b, r) { return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')); }
 
 function appZeigen(b) {
   benutzer = b;
@@ -1482,9 +1487,10 @@ function hallenLaden() {
             <button type="submit" class="knopf knopf-klein ${s.geprueft ? 'knopf-leise' : ''}">${s.geprueft ? 'Wieder offen' : '✓ Abhaken'}</button><p class="meldung" role="status"></p></form>
           <details class="aktion aktion-neutral"><summary>Zeit begrenzen / ändern</summary>
             <form class="sperre-aendern formular" data-zeile="${s.zeile}" data-datum="${s.datum}" data-halle="${esc(s.halle)}">
-              <div class="zeile-2"><label>Von<input type="time" name="von" value="${esc(s.von)}"></label><label>Bis<input type="time" name="bis" value="${esc(s.bis)}"></label></div>
+              <label class="auswahl ganztag"><input type="checkbox" name="ganz"${s.von || s.bis ? '' : ' checked'}> ganztägig</label>
+              <div class="zeile-2 zeiten"${s.von || s.bis ? '' : ' hidden'}><label>Von<input type="time" name="von" value="${esc(s.von)}"></label><label>Bis<input type="time" name="bis" value="${esc(s.bis)}"></label></div>
               <label>Grund<input type="text" name="grund" maxlength="150" value="${esc(s.grund)}"></label>
-              <p class="hinweis klein">Von/Bis leer = ganzer Tag. Betroffene Trainings werden sofort angepasst.</p>
+              <p class="hinweis klein">Betroffene Trainings werden sofort angepasst.</p>
               <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p></form></details>
           <form class="sperre-loeschen" data-zeile="${s.zeile}" data-datum="${s.datum}" data-halle="${esc(s.halle)}">
             <button type="submit" class="knopf-mini">Entfernen</button><p class="meldung" role="status"></p></form>
@@ -1497,9 +1503,10 @@ function hallenLaden() {
         <form id="formSperre" class="formular">
           <label>Datum<input type="date" name="datum" required value="${heuteIso()}"></label>
           <fieldset class="hallen-wahl"><legend>Halle</legend>${r.hallen.map((h) => `<label class="auswahl"><input type="checkbox" name="halle" value="${h}"> ${h}</label>`).join('')}</fieldset>
-          <div class="zeile-2"><label>Von<input type="time" name="von"></label><label>Bis<input type="time" name="bis"></label></div>
+          <label class="auswahl auswahl-gross ganztag"><input type="checkbox" name="ganz"> ganztägig</label>
+          <div class="zeile-2 zeiten"><label>Von<input type="time" name="von"></label><label>Bis<input type="time" name="bis"></label></div>
           <label>Grund<input type="text" name="grund" maxlength="150" placeholder="z. B. Veranstaltung Gemeinde"></label>
-          <p class="hinweis klein">Von/Bis leer = ganzer Tag. Trainings in dieser Halle und Zeit entfallen sofort.</p>
+          <p class="hinweis klein">Trainings in dieser Halle und Zeit entfallen sofort. Ohne Zeit gilt die Sperre für den ganzen Tag.</p>
           <button type="submit" class="knopf">Sperre eintragen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form>
@@ -1513,12 +1520,19 @@ function hallenLaden() {
       </section>`;
     if (ausGeraet) return;
     const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler'); setTimeout(() => { if ($('seite').dataset.seite === 'hallen') seiteZeichnen(); }, 1200); };
+    ziel.querySelectorAll('input[name=ganz]').forEach((c) => {
+      const f = c.form, z = f.querySelector('.zeiten');
+      const setzen = () => { z.hidden = c.checked; if (c.checked) { f.von.value = ''; f.bis.value = ''; } };
+      c.addEventListener('change', setzen);
+      setzen();
+    });
     const fs = $('formSperre');
     fs.addEventListener('submit', (e) => {
       e.preventDefault();
       const hallen = Array.from(fs.querySelectorAll('input[name=halle]:checked')).map((x) => x.value);
       if (!hallen.length) { const m = fs.querySelector('.meldung'); m.textContent = 'Bitte mindestens eine Halle wählen.'; m.classList.add('fehler'); return; }
-      schreibAnfrage(fs, 'sperreSpeichern', { datum: fs.datum.value, hallen, von: fs.von.value, bis: fs.bis.value, grund: fs.grund.value.trim() }, neu);
+      const ganz = fs.ganz.checked;
+      schreibAnfrage(fs, 'sperreSpeichern', { datum: fs.datum.value, hallen, von: ganz ? '' : fs.von.value, bis: ganz ? '' : fs.bis.value, grund: fs.grund.value.trim() }, neu);
     });
     const d = (f) => ({ zeile: Number(f.dataset.zeile), datum: f.dataset.datum, halle: f.dataset.halle });
     ziel.querySelectorAll('form.sperre-pruefen').forEach((f) => f.addEventListener('submit', (e) => {
@@ -1527,7 +1541,7 @@ function hallenLaden() {
     ziel.querySelectorAll('form.sperre-aendern').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
       schreibAnfrage(f, 'sperreSpeichern', { zeile: d(f).zeile, altDatum: d(f).datum, altHalle: d(f).halle, datum: d(f).datum, hallen: [d(f).halle],
-        von: f.von.value, bis: f.bis.value, grund: f.grund.value.trim() }, neu);
+        von: f.ganz.checked ? '' : f.von.value, bis: f.ganz.checked ? '' : f.bis.value, grund: f.grund.value.trim() }, neu);
     }));
     ziel.querySelectorAll('form.sperre-loeschen').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2876,6 +2890,7 @@ function beitraegeOffenLaden() {
     ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2>
       ${r.liste.length ? `<p><strong>${r.liste.length} Mitglieder · ${esc(euro(r.summe))}</strong></p>
       <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>
+      <p class="hinweis klein">Angehakt = bekommt eine Erinnerung (nur mit E-Mail). Abwählen, wer keine bekommen soll. Bezahlt wird in der Mitgliederliste abgehakt.</p>
       <form id="formBeitraege" class="formular">
         <ul class="liste beitraege-liste">${r.liste.map((x) => `<li><label class="check"><input type="checkbox" name="id" value="${esc(x.id)}" ${x.hatEmail ? 'checked' : 'disabled'}>
           <span><strong>${esc(x.name)}</strong> · ${esc(x.kader)}<br><span class="hinweis klein">${x.posten.map((p) => esc(p.text) + ' ' + esc(euro(p.betrag))).join(' · ')}${x.hatEmail ? '' : ' · keine E-Mail'}</span></span>

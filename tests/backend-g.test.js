@@ -318,4 +318,8 @@ assert.strictEqual(call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0001'
 // Obmann darf buchen, aber nicht überweisen
 assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).ok);
 
-console.log('Backend 0.9.4 Kassa: alle Prüfungen bestanden');
+// 0.9.5: Admin hat jede Rolle (inkl. überwiesen), Obmann nicht
+assert.ok(ctx.appHatRolle_({ rollen: ['admin'] }, 'kassier') && ctx.appKassaUeberweisenDarf_({ rollen: ['admin'] }), 'Admin darf überweisen');
+assert.ok(!ctx.appKassaUeberweisenDarf_({ rollen: ['obmann', 'trainer'] }) && ctx.appKassaLesen_({ rollen: ['obmann'] }), 'Obmann liest, hakt nicht ab');
+assert.ok(ctx.APP_ROLLEN.indexOf('admin') >= 0, 'Rolle admin wird aus App-Benutzer gelesen');
+console.log('Backend 0.9.4/0.9.5 Kassa: alle Prüfungen bestanden');

@@ -12,6 +12,7 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const KARL = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['kassier'], kader: [], spielt: [] };
+const PHIL = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
 const BASTI = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler', 'kassier'], kader: [], spielt: [], hatTrainerdatei: true };
 const MN = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const monate = []; for (let i = 0; i < 12; i++) { const d = new Date(2026, 8 + i, 1); monate.push({ jahr: d.getFullYear(), monat: d.getMonth() + 1, key: d.getFullYear() + '-' + (d.getMonth() + 1), name: MN[d.getMonth()] }); }
@@ -144,6 +145,17 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForFunction(() => /Anzahlung bezahlt/.test(document.querySelector('#kassaMeldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'kassaCampSetzen' && a.id === 'M0001' && a.feld === 'anzahlung' && a.wert === true), name + ': Camp-Zahlung abhaken');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein waagrechtes Scrollen');
+    // Obmann ohne Kassier-Rolle (Philipp): Ansicht Kassier zum Ansehen, Abhaken gesperrt
+    ich = PHIL;
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'kassier'); location.hash = '#kassa'; }, PHIL);
+    await page.reload();
+    await page.waitForSelector('#ansichtLeiste button');
+    const anP = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
+    ok(anP.join('|') === 'Trainer:in|Obmann|Kassier', name + ': Obmann hat Ansicht Kassier ' + anP.join('|'));
+    ok(!!(await page.$('#navi a[data-seite="kassa"]')), name + ': Obmann in Ansicht Kassier sieht die Kassa');
+    await page.click('#navi a[data-seite="kassa"]');
+    await page.waitForSelector('.kassa-matrix');
+    ok(/nur der Kassier/.test(await page.textContent('#seite')), name + ': Obmann kann nicht abhaken');
     // Basti: vier Ansichten, Obmann sieht offene Beiträge
     ich = BASTI;
     await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, BASTI);
@@ -151,7 +163,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#ansichtLeiste button');
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
     ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
-    ok(!!(await page.$('#navi a[data-seite="kassa"]')), name + ': Obmann hat die Kassa auch');
+    ok(!(await page.$('#navi a[data-seite="kassa"]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
     await page.waitForSelector('#formBeitraege');
     await page.screenshot({ path: `${OUT}/j-${name}-obmann-navi.png` });
     ok(await page.$eval('#formBeitraege input[value="M0003"]', c => c.disabled && !c.checked), name + ': ohne E-Mail nicht wählbar');
