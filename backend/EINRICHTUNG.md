@@ -100,6 +100,27 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.8 (Abmeldepflicht, Anwesenheit, Buffet, Geschwister)
+
+Geändert: **App.gs** und **Verein.gs** (Kassa.gs und Push.gs bleiben). Enthält 0.9.7, falls das noch nicht eingespielt ist.
+
+1. Im Skript „USCE App API“ `App.gs` und `Verein.gs` ersetzen und speichern.
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version **Neue Version** → Bereitstellen. Die exec-URL muss `"version":"0.9.8"` zeigen.
+3. Einmal **AppEinrichten** ausführen (Auswahlliste Rollen bekommt „Buffet“). Marianne in App-Benutzer Rollen „Vorstand, Trainer, Spieler, Buffet“.
+4. Erst dann den Pull Request mergen.
+
+| Was | Wer |
+|---|---|
+| Absage mit Grund (Krank, Verletzt, Schule/Arbeit, Urlaub/Familie, Sonstiges). Pflicht in U14 LK, U16 LK, U18 LK, U18 T1, U20, 2LLD (änderbar über Skripteigenschaft `PFLICHT_KADER`, Kader mit Komma). Neue Spalte „Grund“ im Tab App-Zusagen (wird automatisch angehängt) | Mitglied |
+| Startseite: jede Absage in Pflicht-Kadern mit Grund, bis das Training vorbei ist | Haupttrainer:in bzw. Vertretung |
+| Startseite: „Bitte zu- oder absagen“ für Pflicht-Trainings der nächsten 7 Tage ohne Antwort | Mitglied |
+| Zu-/Absage auch für Turniere aus dem Jahreskalender | Mitglied |
+| Reiter **Anwesenheit**: Balken je Person für Trainings (seit 1.9., ohne Ferientrainings) und Turniere: teilgenommen, krank, abgesagt, ohne Rückmeldung | Trainer:in (eigene Kader), Obmann (alle) |
+| Reiter **Buffet**: Heimspiel-Schichtplan nach Mariannes Vorlage (Dienste mit Plätzen/Zeit, Bringliste), Team ohne eigenes Turnier, Selbsteintrag, „Freie Plätze zufällig befüllen“, Kalendereintrag + Startseiten-Hinweis fürs Team. Tabs App-Buffet und App-Buffet-Einträge entstehen beim ersten Speichern | Rolle Buffet (Marianne) und Obmann planen, Team trägt sich ein |
+| Geschwister mit Eltern-Mail: Umschalter „Für: Max / Mia“ in der Ansicht Mitglied, jedes Kind sagt selbst zu/ab | Mitglied |
+| Eigener QR-Zugang je Kind (Kader → Mitglied → „Eigener QR-Zugang“), einmal gültig, 30 Tage, ohne E-Mail | Trainer:in, Obmann |
+| Startseite ohne Zeile „Angemeldet als …“ | – |
+
 ## Update auf 0.9.7 (laufendes Training, Haupttrainer:in ändern, PRAE-News)
 
 Geändert: **App.gs** und **Verein.gs** (Kassa.gs und Push.gs bleiben).
