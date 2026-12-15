@@ -6,11 +6,12 @@
  *    Push/Mail an Trainer:in und Obmann (wie der Kassier-Knopf aus 0.8).
  *  - Alle PRAE-PDFs eines Monats als ZIP, Belege (Tab „Rechnungen“ der Trainerdateien) je Person, Bankdaten
  *    (Stammdaten der Trainerdateien: IBAN/BIC), Budget & SOLL/IST (Tab Obmann-Gesamtübersicht, nur lesen).
- *  - Buchung erfassen → Buchungstabelle der Gruppe im Tab Finanzen (braucht den erweiterten Dienst „Google Sheets API“),
- *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“.
+ *  - Buchungen (0.9.5): Obmann stellt einen Antrag (Tab „App-Anträge“), der Kassier bestätigt oder lehnt ab; erst die
+ *    Bestätigung schreibt in die Buchungstabelle der Gruppe im Tab Finanzen (erweiterter Dienst „Google Sheets API“).
+ *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“. Direkt buchen darf nur Admin.
  *  - Export Monat/Saison als CSV und Beleg-ZIP, Camp-Zahlungen (Spalten Camp Anzahlung/Rest der Memberlist).
  *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Erinnerungsmail: Vorschau in der App, gesendet erst mit „Senden“.
- * Lesen dürfen Kassier und Obmann; buchen, Camp abhaken und PRAE als überwiesen abhaken nur der Kassier (und Admin).
+ * Lesen dürfen Kassier und Obmann; Anträge bestätigen, Camp abhaken und PRAE als überwiesen abhaken nur der Kassier (und Admin).
  */
 
 var APP_KASSA_BELEG_ORDNER = 'Kassa Belege';
@@ -335,67 +336,191 @@ function appKassaGruppen_(b) {
   }
 }
 
-/** Kassier: Buchung in die Buchungstabelle der Gruppe schreiben, Beleg (optional) im Vereins-Drive ablegen. */
-function appKassaBuchung_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Buchungen erfasst der Kassier.');
+/** Eingaben einer Buchung/eines Antrags prüfen → {datum, betrag, art, bez, notiz} oder Fehlerobjekt (mit .fehler). */
+function appBuchungDaten_(a) {
   var datum = appIsoDatum_(a.datum);
   var betrag = Number(String(a.betrag || '').replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
   var art = a.art === 'einnahme' ? 'einnahme' : a.art === 'ausgabe' ? 'ausgabe' : '';
   var bez = appText_(a.bezeichnung, 120), notiz = appText_(a.notiz, 300);
   if (!datum || !(betrag > 0) || !art || !bez) return appFehler_('EINGABE', 'Bitte Gruppe, Datum, Bezeichnung, Einnahme/Ausgabe und Betrag angeben.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tabellen;
+  return { datum: datum, betrag: Math.round(betrag * 100) / 100, art: art, bez: bez, notiz: notiz };
+}
+
+/** Buchungstabelle der Gruppe (oder Fehlerobjekt). */
+function appBuchungTabelle_(o, gruppe, art) {
+  var tabellen;
   try { tabellen = appFinBuchungstabellen_(o); } catch (e) {
     if (String(e.message) === 'DIENST') return appFehler_('DIENST', 'Im Skript „USCE App API“ fehlt der Dienst „Google Sheets API“.');
     throw e;
   }
-  var t = tabellen.filter(function (x) { return x.gruppe === String(a.gruppe || ''); })[0];
+  var t = tabellen.filter(function (x) { return x.gruppe === String(gruppe || ''); })[0];
   if (!t) return appFehler_('EINGABE', 'Gruppe nicht gefunden.');
   if ((art === 'einnahme' ? t.sp.ein : t.sp.aus) < 0) return appFehler_('EINGABE', 'Diese Gruppe hat keine Spalte für ' + (art === 'einnahme' ? 'Einnahmen' : 'Ausgaben') + '.');
-  var beleg = null;
-  if (a.daten) {
-    var mime = String(a.mime || '');
-    if (!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(mime)) return appFehler_('EINGABE', 'Beleg nur als PDF oder Foto (JPG, PNG).');
-    var bytes;
-    try { bytes = Utilities.base64Decode(String(a.daten)); } catch (x) { return appFehler_('EINGABE', 'Beleg konnte nicht gelesen werden.'); }
-    if (!bytes.length || bytes.length > APP_BELEG_MAX) return appFehler_('EINGABE', 'Der Beleg darf höchstens 10 MB groß sein.');
-    var ordner = appOrdner_(appOrdner_(appOrdner_(null, APP_KASSA_BELEG_ORDNER), String(datum.getFullYear())), ('0' + (datum.getMonth() + 1)).slice(-2) + ' ' + APP_MONATE[datum.getMonth()]);
-    var dname = appIso_(datum) + '_' + t.gruppe.replace(/[^\wÄÖÜäöüß-]+/g, '_') + '_' + bez.replace(/[^\wÄÖÜäöüß-]+/g, '_').slice(0, 40) + '_' + String(a.name || 'Beleg').replace(/[^\wÄÖÜäöüß.\-]+/g, '_').slice(-40);
-    beleg = ordner.createFile(Utilities.newBlob(bytes, mime, dname));
-  }
-  var s = o.getSheetByName(APP_FIN_TAB), werte = {};
-  werte[t.sp.datum] = datum;
-  if (t.sp.bez !== undefined) werte[t.sp.bez] = bez;
-  werte[art === 'einnahme' ? t.sp.ein : t.sp.aus] = Math.round(betrag * 100) / 100;
-  var notizText = [notiz, 'erfasst von ' + b.name].filter(String).join(' · ');
+  return t;
+}
+
+/** Beleg (base64) im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“ ablegen → Datei, null (kein Beleg) oder Fehlerobjekt. */
+function appBuchungBeleg_(a, d, gruppe) {
+  if (!a.daten) return null;
+  var mime = String(a.mime || '');
+  if (!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(mime)) return appFehler_('EINGABE', 'Beleg nur als PDF oder Foto (JPG, PNG).');
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(a.daten)); } catch (x) { return appFehler_('EINGABE', 'Beleg konnte nicht gelesen werden.'); }
+  if (!bytes.length || bytes.length > APP_BELEG_MAX) return appFehler_('EINGABE', 'Der Beleg darf höchstens 10 MB groß sein.');
+  var ordner = appOrdner_(appOrdner_(appOrdner_(null, APP_KASSA_BELEG_ORDNER), String(d.datum.getFullYear())), ('0' + (d.datum.getMonth() + 1)).slice(-2) + ' ' + APP_MONATE[d.datum.getMonth()]);
+  var dname = appIso_(d.datum) + '_' + gruppe.replace(/[^\wÄÖÜäöüß-]+/g, '_') + '_' + d.bez.replace(/[^\wÄÖÜäöüß-]+/g, '_').slice(0, 40) + '_' + String(a.name || 'Beleg').replace(/[^\wÄÖÜäöüß.\-]+/g, '_').slice(-40);
+  return ordner.createFile(Utilities.newBlob(bytes, mime, dname));
+}
+
+/** Zeile in die Buchungstabelle t schreiben (erste leere Zeile, sonst Tabelle verlängern) → Zeilennummer. Aufrufer hält das Lock. */
+function appFinEintragen_(o, t, d, notizText, belegUrl) {
+  var s = o.getSheetByName(APP_FIN_TAB), werte = {}, zeile;
+  werte[t.sp.datum] = d.datum;
+  if (t.sp.bez !== undefined) werte[t.sp.bez] = d.bez;
+  werte[d.art === 'einnahme' ? t.sp.ein : t.sp.aus] = d.betrag;
   if (t.sp.notiz >= 0) werte[t.sp.notiz] = notizText;
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  var zeile;
-  try {
-    // erste leere Zeile der Tabelle (Datum, Bezeichnung, Beträge leer); sonst Tabelle um eine Zeile verlängern
-    var n = t.ende - t.kopfZeile;
-    if (n > 0) {
-      var w = s.getRange(t.kopfZeile + 1, t.spalte0, n, t.spalten.length).getValues();
-      for (var i = 0; i < w.length && !zeile; i++) {
-        var leer = [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus].every(function (c) { return c === undefined || c < 0 || w[i][c] === '' || w[i][c] === null; });
-        if (leer) zeile = t.kopfZeile + 1 + i;
-      }
+  var n = t.ende - t.kopfZeile;
+  if (n > 0) {
+    var w = s.getRange(t.kopfZeile + 1, t.spalte0, n, t.spalten.length).getValues();
+    for (var i = 0; i < w.length && !zeile; i++) {
+      var leer = [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus].every(function (c) { return c === undefined || c < 0 || w[i][c] === '' || w[i][c] === null; });
+      if (leer) zeile = t.kopfZeile + 1 + i;
     }
-    if (!zeile) {
-      Sheets.Spreadsheets.batchUpdate({ requests: [{ appendCells: { sheetId: t.sheetId, tableId: t.tableId, rows: [{ values: [{}] }], fields: 'userEnteredValue' } }] }, APP.OBMANN_ID);
-      zeile = t.ende + 1;
-    }
-    Object.keys(werte).forEach(function (c) { s.getRange(zeile, t.spalte0 + Number(c)).setValue(werte[c]); });
-    if (beleg && t.sp.notiz >= 0) {
-      var txt = notizText + ' · Beleg';
-      s.getRange(zeile, t.spalte0 + t.sp.notiz).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(txt)
-        .setLinkUrl(txt.length - 5, txt.length, beleg.getUrl()).build());
-    }
-  } finally {
-    lock.releaseLock();
   }
-  return { ok: true, text: (art === 'einnahme' ? 'Einnahme' : 'Ausgabe') + ' ' + appEuro_(betrag) + ' bei ' + t.gruppe + ' erfasst (Finanzen, Zeile ' + zeile + ').' +
+  if (!zeile) {
+    Sheets.Spreadsheets.batchUpdate({ requests: [{ appendCells: { sheetId: t.sheetId, tableId: t.tableId, rows: [{ values: [{}] }], fields: 'userEnteredValue' } }] }, APP.OBMANN_ID);
+    zeile = t.ende + 1;
+  }
+  Object.keys(werte).forEach(function (c) { s.getRange(zeile, t.spalte0 + Number(c)).setValue(werte[c]); });
+  if (belegUrl && t.sp.notiz >= 0) {
+    var txt = notizText + ' · Beleg';
+    s.getRange(zeile, t.spalte0 + t.sp.notiz).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(txt)
+      .setLinkUrl(txt.length - 5, txt.length, belegUrl).build());
+  }
+  return zeile;
+}
+
+/** Direkt buchen: nur Admin (Basti 15.12.: Obmann stellt Anträge, Kassier bestätigt). */
+function appKassaBuchung_(b, a) {
+  if (!appHatRolle_(b, 'admin')) return appFehler_('ROLLE', 'Buchungen laufen über einen Antrag des Obmanns, den der Kassier bestätigt.');
+  var d = appBuchungDaten_(a);
+  if (d.fehler) return d;
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, d.art);
+  if (t.fehler) return t;
+  var beleg = appBuchungBeleg_(a, d, t.gruppe);
+  if (beleg && beleg.fehler) return beleg;
+  var notizText = [d.notiz, 'erfasst von ' + b.name].filter(String).join(' · ');
+  var lock = LockService.getScriptLock(), zeile;
+  lock.waitLock(30000);
+  try { zeile = appFinEintragen_(o, t, d, notizText, beleg ? beleg.getUrl() : ''); } finally { lock.releaseLock(); }
+  return { ok: true, text: (d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe') + ' ' + appEuro_(d.betrag) + ' bei ' + t.gruppe + ' erfasst (Finanzen, Zeile ' + zeile + ').' +
     (beleg && t.sp.notiz < 0 ? ' Beleg liegt im Vereins-Drive (' + APP_KASSA_BELEG_ORDNER + ').' : '') };
+}
+
+// ── Anträge (0.9.5): Obmann beantragt, Kassier bestätigt → erst dann Buchung in Finanzen ──
+
+var APP_TAB_ANTRAEGE = 'App-Anträge';
+var APP_KOPF_ANTRAEGE = ['ID', 'Status', 'Gruppe', 'Art', 'Datum', 'Bezeichnung', 'Betrag €', 'Notiz', 'Beleg',
+  'Beantragt von', 'E-Mail', 'Beantragt am', 'Entschieden von', 'Entschieden am', 'Kommentar Kassier', 'Finanzen-Zeile'];
+var APP_ANTRAG_ST = { OFFEN: 'Offen', JA: 'Bestätigt', NEIN: 'Abgelehnt', ZURUECK: 'Zurückgezogen' };
+var APP_ANTRAG_TAGE = 90;   // erledigte Anträge so lange in der App zeigen
+
+function appAntraegeTab_(o) {
+  return o.getSheetByName(APP_TAB_ANTRAEGE) || appBlatt_(o, APP_TAB_ANTRAEGE, 'Buchungsanträge des Obmanns · gebucht wird erst nach Bestätigung durch den Kassier',
+    APP_KOPF_ANTRAEGE, [70, 100, 150, 80, 95, 220, 90, 220, 90, 150, 190, 130, 150, 130, 240, 100]);
+}
+
+function appAntraegeLesen_(o) {
+  var s = appAntraegeTab_(o), n = s.getLastRow() - APP.R0 + 1;
+  if (n <= 0) return { s: s, liste: [] };
+  var w = s.getRange(APP.R0, 1, n, APP_KOPF_ANTRAEGE.length).getValues();
+  return { s: s, liste: w.map(function (z, i) {
+    var dt = function (v) { return v instanceof Date ? v.toISOString() : String(v || ''); };
+    return { zeile: APP.R0 + i, id: String(z[0] || ''), status: String(z[1] || ''), gruppe: String(z[2] || ''), art: String(z[3] || '').toLowerCase(),
+      datum: z[4] instanceof Date ? appIso_(z[4]) : String(z[4] || ''), bezeichnung: String(z[5] || ''), betrag: Number(z[6]) || 0, notiz: String(z[7] || ''),
+      beleg: String(z[8] || ''), von: String(z[9] || ''), email: appEmail_(z[10]), am: dt(z[11]), entschiedenVon: String(z[12] || ''), entschiedenAm: dt(z[13]),
+      kommentar: String(z[14] || ''), finanzZeile: z[15] === '' ? '' : Number(z[15]) };
+  }).filter(function (x) { return x.id; }) };
+}
+
+function appKassierMails_() {
+  return appAlleBenutzer_().filter(function (u) { return u.aktiv && u.rollen.indexOf('kassier') >= 0; }).map(function (u) { return u.email; });
+}
+
+/** Obmann (oder Admin): Antrag stellen. Beleg wird gleich abgelegt, die Buchung erst nach Bestätigung. */
+function appAntragStellen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Anträge stellt der Obmann.');
+  var d = appBuchungDaten_(a);
+  if (d.fehler) return d;
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, d.art);
+  if (t.fehler) return t;
+  var beleg = appBuchungBeleg_(a, d, t.gruppe);
+  if (beleg && beleg.fehler) return beleg;
+  var lock = LockService.getScriptLock(), id;
+  lock.waitLock(30000);
+  try {
+    var al = appAntraegeLesen_(o), max = 0;
+    al.liste.forEach(function (x) { var m = /^A(\d+)$/.exec(x.id); if (m) max = Math.max(max, Number(m[1])); });
+    id = 'A' + ('000' + (max + 1)).slice(-4);
+    var z = al.s.getLastRow() < APP.R0 ? APP.R0 : al.s.getLastRow() + 1;
+    al.s.getRange(z, 1, 1, APP_KOPF_ANTRAEGE.length).setValues([[id, APP_ANTRAG_ST.OFFEN, t.gruppe, d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe', d.datum, d.bez,
+      d.betrag, d.notiz, beleg ? beleg.getUrl() : '', b.name, b.email, new Date(), '', '', '', '']]);
+    al.s.getRange(z, 5).setNumberFormat('dd.MM.yyyy');
+    al.s.getRange(z, 7).setNumberFormat('#,##0.00 €');
+    al.s.getRange(z, 12).setNumberFormat('dd.MM.yyyy HH:mm');
+  } finally { lock.releaseLock(); }
+  appPushAn_(appKassierMails_(), { titel: 'Neuer Antrag ' + id, text: b.name + ': ' + (d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe') + ' ' + appEuro_(d.betrag) + ' · ' + t.gruppe + ' · ' + d.bez, url: './#kassa/antraege', tag: 'antrag' });
+  return { ok: true, id: id, text: 'Antrag ' + id + ' gestellt (' + appEuro_(d.betrag) + ', ' + t.gruppe + '). Gebucht wird, sobald der Kassier bestätigt.' };
+}
+
+/** Liste für Obmann/Vize und Kassier. */
+function appAntraege_(b) {
+  if (!appKassaLesen_(b)) return appKassaRolleFehler_();
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), grenze = Date.now() - APP_ANTRAG_TAGE * 864e5;
+  var liste = appAntraegeLesen_(o).liste.filter(function (x) { return x.status === APP_ANTRAG_ST.OFFEN || !x.entschiedenAm || new Date(x.entschiedenAm).getTime() >= grenze; })
+    .map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { if (k !== 'zeile' && k !== 'email') y[k] = x[k]; }); y.eigener = x.email === b.email; return y; })
+    .sort(function (x, y) { return (x.status === APP_ANTRAG_ST.OFFEN ? 0 : 1) - (y.status === APP_ANTRAG_ST.OFFEN ? 0 : 1) || (y.am > x.am ? 1 : y.am < x.am ? -1 : 0); });
+  return { ok: true, liste: liste, kannEntscheiden: appHatRolle_(b, 'kassier'), kannStellen: appHatRolle_(b, 'obmann'), stand: new Date().toISOString() };
+}
+
+/** Kassier: a.id, a.entscheidung = 'ja' | 'nein', a.kommentar (bei „nein“ Pflicht). Obmann: a.entscheidung = 'zurueck' für eigene offene Anträge. */
+function appAntragEntscheiden_(b, a) {
+  var ent = String(a.entscheidung || ''), kommentar = appText_(a.kommentar, 300);
+  if (['ja', 'nein', 'zurueck'].indexOf(ent) < 0) return appFehler_('EINGABE', 'Ungültige Entscheidung.');
+  if (ent === 'zurueck' ? !appHatRolle_(b, 'obmann') : !appHatRolle_(b, 'kassier')) return appFehler_('ROLLE', ent === 'zurueck' ? 'Zurückziehen kann nur der Obmann.' : 'Anträge bestätigt der Kassier.');
+  if (ent === 'nein' && !kommentar) return appFehler_('EINGABE', 'Bitte kurz begründen, warum der Antrag abgelehnt wird.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), x, zeile = '', t = null;
+  lock.waitLock(30000);
+  try {
+    var al = appAntraegeLesen_(o);
+    x = al.liste.filter(function (y) { return y.id === String(a.id || ''); })[0];
+    if (!x) return appFehler_('EINGABE', 'Antrag nicht gefunden.');
+    if (x.status !== APP_ANTRAG_ST.OFFEN) return appFehler_('STATUS', 'Antrag ' + x.id + ' ist schon ' + x.status.toLowerCase() + '.');
+    if (ent === 'zurueck' && x.email !== b.email && !appHatRolle_(b, 'admin')) return appFehler_('ROLLE', 'Nur eigene Anträge können zurückgezogen werden.');
+    if (ent === 'ja') {
+      var d = { datum: appIsoDatum_(x.datum), betrag: x.betrag, art: x.art === 'einnahme' ? 'einnahme' : 'ausgabe', bez: x.bezeichnung };
+      if (!d.datum || !(d.betrag > 0)) return appFehler_('DATEI', 'Antrag ' + x.id + ' hat kein gültiges Datum oder keinen Betrag (Tab ' + APP_TAB_ANTRAEGE + ').');
+      t = appBuchungTabelle_(o, x.gruppe, d.art);
+      if (t.fehler) return t;
+      var notizText = [x.notiz, 'Antrag ' + x.id + ' von ' + x.von, 'bestätigt von ' + b.name, kommentar].filter(String).join(' · ');
+      zeile = appFinEintragen_(o, t, d, notizText, x.beleg);
+    }
+    var st = ent === 'ja' ? APP_ANTRAG_ST.JA : ent === 'nein' ? APP_ANTRAG_ST.NEIN : APP_ANTRAG_ST.ZURUECK;
+    al.s.getRange(x.zeile, 2).setValue(st);
+    al.s.getRange(x.zeile, 13, 1, 4).setValues([[b.name, new Date(), kommentar, zeile]]);
+    al.s.getRange(x.zeile, 14).setNumberFormat('dd.MM.yyyy HH:mm');
+  } finally { lock.releaseLock(); }
+  var kurz = x.id + ' · ' + appEuro_(x.betrag) + ' · ' + x.bezeichnung;
+  if (ent === 'ja') {
+    appPushAn_([x.email], { titel: 'Antrag bestätigt', text: kurz + ' ist gebucht (' + x.gruppe + ').', url: './#obmann', tag: 'antrag' });
+    return { ok: true, text: 'Antrag ' + x.id + ' bestätigt und in Finanzen gebucht (' + x.gruppe + ', Zeile ' + zeile + ').' };
+  }
+  if (ent === 'nein') {
+    appPushAn_([x.email], { titel: 'Antrag abgelehnt', text: kurz + ' – ' + kommentar, url: './#obmann', tag: 'antrag' });
+    return { ok: true, text: 'Antrag ' + x.id + ' abgelehnt. ' + x.von + ' bekommt eine Benachrichtigung.' };
+  }
+  appPushAn_(appKassierMails_(), { titel: 'Antrag zurückgezogen', text: kurz, url: './#kassa/antraege', tag: 'antrag' });
+  return { ok: true, text: 'Antrag ' + x.id + ' zurückgezogen.' };
 }
 
 // ── Export ──

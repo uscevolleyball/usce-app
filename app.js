@@ -1702,6 +1702,7 @@ const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiese
 function seiteObmann() {
   return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
     + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
+    + '<div id="antraegeObmann"><section class="karte"><h2>Anträge an den Kassier</h2><p class="hinweis">Wird geladen …</p></section></div>'
     + '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>' + unterschriftKarte();
 }
 
@@ -2579,7 +2580,7 @@ async function praeFreigabenLaden(neu) {
 
 // ═════════════════════════════ 0.9.4 Kassa (Kassier-Ansicht) ═════════════════════════════
 
-const KASSA_TABS = { prae: 'PRAE', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', buchung: 'Buchung', export: 'Export', camp: 'Camp' };
+const KASSA_TABS = { prae: 'PRAE', antraege: 'Anträge', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', export: 'Export', camp: 'Camp' };
 const KASSA_KLASSE = { übermittelt: 'kz-ueb', freigegeben: 'kz-frei', überwiesen: 'kz-ueberw', zurückgewiesen: 'kz-zurueck' };
 let kassaDaten = null;           // letzte Antwort „kassa“
 let kassaBankCache = null;       // Bankdaten nur im Speicher (nicht am Gerät ablegen)
@@ -2611,7 +2612,7 @@ function kassaLaden(b) {
   if (t === 'prae' || t === 'budget') kassaUebersichtLaden(t);
   else if (t === 'belege') kassaBelegeLaden();
   else if (t === 'bank') kassaBankLaden();
-  else if (t === 'buchung') kassaBuchungLaden(b);
+  else if (t === 'antraege') antraegeLaden($('kassaInhalt'), 'kassier');
   else if (t === 'export') kassaExportLaden();
   else if (t === 'camp') kassaCampLaden();
 }
@@ -2870,30 +2871,29 @@ async function kassaBankLaden() {
 
 // ── Buchung erfassen ──
 
-async function kassaBuchungLaden(b) {
-  const ziel = $('kassaInhalt');
-  if (!hatRolle(b, 'kassier')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfasst der Kassier. Obmann und Vize sehen die Kassa nur an.</p></section>'; return; }
-  const r = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
-  if (!$('kassaInhalt') || $('seite').dataset.seite !== 'kassa') return;
-  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
-  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Gruppen konnten nicht geladen werden.'); return; }
+// ── Anträge (0.9.5): Obmann beantragt, Kassier bestätigt → erst dann Buchung in Finanzen ──
+
+const ANTRAG_KLASSE = { Offen: 'warn', 'Bestätigt': 'ok', Abgelehnt: 'fehler', 'Zurückgezogen': 'leer' };
+
+/** Formular für einen Antrag (Gruppen aus Finanzen). */
+function antragFormHtml(gruppen) {
   const heute = new Date(), iso = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}-${String(heute.getDate()).padStart(2, '0')}`;
-  ziel.innerHTML = `<section class="karte"><h2>Buchung erfassen</h2>
-      <p class="hinweis klein">Landet in der Buchungstabelle der Gruppe im Tab Finanzen. Beleg (Foto/PDF) kommt in den Vereins-Drive „Kassa Belege“.</p>
-      <form id="formBuchung" class="formular">
-        <label>Gruppe <select name="gruppe" required>${r.gruppen.map((g) => `<option value="${esc(g.gruppe)}">${esc(g.gruppe)}</option>`).join('')}</select></label>
-        <div class="umschalter umschalter-klein" role="group" aria-label="Art"><button type="button" data-art="ausgabe" class="aktiv" aria-pressed="true">Ausgabe</button><button type="button" data-art="einnahme" aria-pressed="false">Einnahme</button></div>
-        <input type="hidden" name="art" value="ausgabe">
-        <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${iso}"></label>
-          <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
-        <label><span id="buchungBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required></label>
-        <label>Notiz <input name="notiz" maxlength="300"></label>
-        <label>Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
-        <button type="submit" class="knopf">Buchung speichern</button>
-        <p class="meldung" role="status" aria-live="polite"></p>
-      </form></section>`;
-  const f = $('formBuchung');
-  const bez = () => { const g = r.gruppen.find((x) => x.gruppe === f.gruppe.value); $('buchungBez').textContent = (g && g.bezeichnung) || 'Bezeichnung'; };
+  return `<form id="formAntrag" class="formular">
+      <label>Gruppe <select name="gruppe" required>${gruppen.map((g) => `<option value="${esc(g.gruppe)}">${esc(g.gruppe)}</option>`).join('')}</select></label>
+      <div class="umschalter umschalter-klein" role="group" aria-label="Art"><button type="button" data-art="ausgabe" class="aktiv" aria-pressed="true">Ausgabe</button><button type="button" data-art="einnahme" aria-pressed="false">Einnahme</button></div>
+      <input type="hidden" name="art" value="ausgabe">
+      <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${iso}"></label>
+        <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
+      <label><span id="antragBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required placeholder="z. B. Turnier Linz, Busmiete"></label>
+      <label>Begründung / Notiz für den Kassier <input name="notiz" maxlength="300"></label>
+      <label>Angebot oder Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
+      <button type="submit" class="knopf">Antrag an den Kassier senden</button>
+      <p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+}
+
+function antragFormVerbinden(f, gruppen, danach) {
+  const bez = () => { const g = gruppen.find((x) => x.gruppe === f.gruppe.value); $('antragBez').textContent = (g && g.bezeichnung) || 'Bezeichnung'; };
   f.gruppe.addEventListener('change', bez); bez();
   f.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => {
     f.art.value = k.dataset.art;
@@ -2911,7 +2911,74 @@ async function kassaBuchungLaden(b) {
       if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
       Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
     }
-    schreibAnfrage(f, 'kassaBuchung', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('kassa'); }, 120000);
+    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('antraege'); danach(); }, 120000);
+  });
+}
+
+function antragZeile(x, r, modus) {
+  const art = x.art === 'einnahme' ? 'Einnahme' : 'Ausgabe';
+  const entschieden = x.status !== 'Offen' && x.entschiedenVon ? `<p class="klein">${esc(x.status)} von ${esc(x.entschiedenVon)}${x.entschiedenAm ? ' am ' + esc(kurzDatum(x.entschiedenAm.slice(0, 10))) : ''}${x.kommentar ? ': „' + esc(x.kommentar) + '“' : ''}${x.finanzZeile ? ' · Finanzen Zeile ' + esc(x.finanzZeile) : ''}</p>` : '';
+  let aktionen = '';
+  if (x.status === 'Offen' && modus === 'kassier' && r.kannEntscheiden) {
+    aktionen = `<div class="antrag-aktion"><label class="klein">Kommentar (bei Ablehnung Pflicht) <input class="antrag-kommentar" maxlength="300"></label>
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein antrag-ja" data-id="${esc(x.id)}">Bestätigen und buchen</button>
+      <button type="button" class="knopf knopf-leise knopf-klein antrag-nein" data-id="${esc(x.id)}">Ablehnen</button></div></div>`;
+  } else if (x.status === 'Offen' && modus === 'obmann' && x.eigener) {
+    aktionen = `<div class="knopf-reihe"><button type="button" class="knopf-mini antrag-zurueck" data-id="${esc(x.id)}">Zurückziehen</button></div>`;
+  }
+  return `<li class="antrag" data-id="${esc(x.id)}"><div class="antrag-kopf"><strong>${esc(x.id)}</strong> <span class="marke marke-${ANTRAG_KLASSE[x.status] || 'leer'}">${esc(x.status)}</span>
+      <strong class="antrag-betrag">${x.art === 'einnahme' ? '+' : '−'} ${esc(euro(x.betrag))}</strong></div>
+    <div>${esc(x.gruppe)} · ${art} · ${esc(kurzDatum(x.datum))}${esc(x.datum.slice(0, 4))} · <strong>${esc(x.bezeichnung)}</strong></div>
+    ${x.notiz ? `<p class="klein">${esc(x.notiz)}</p>` : ''}
+    <p class="klein">Beantragt von ${esc(x.von)}${x.am ? ' am ' + esc(kurzDatum(x.am.slice(0, 10))) : ''}${x.beleg ? ` · <a href="${esc(x.beleg)}" target="_blank" rel="noopener">Beleg öffnen</a>` : ''}</p>
+    ${entschieden}${aktionen}</li>`;
+}
+
+/** Anträge laden und in ziel zeichnen. modus 'kassier' (Kassa-Tab) oder 'obmann' (Karte auf der Obmann-Seite). */
+function antraegeLaden(ziel, modus) {
+  datenLaden('antraege', 'antraege', {}, (r, ausGeraet, fehler) => {
+    if (!ziel || !ziel.isConnected) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const offen = r.liste.filter((x) => x.status === 'Offen'), rest = r.liste.filter((x) => x.status !== 'Offen');
+    const hinweis = modus === 'kassier'
+      ? (r.kannEntscheiden ? 'Der Obmann beantragt Buchungen (Events, Ausflüge, Turniere, Camps …). Erst mit „Bestätigen“ landet die Buchung im Tab Finanzen.'
+        : 'Nur ansehen – bestätigen oder ablehnen kann nur der Kassier.')
+      : 'Buchungen für Events, Ausflüge, Turniere, Camps usw. gehen als Antrag an den Kassier. Gebucht wird erst nach seiner Bestätigung.';
+    ziel.innerHTML = `<section class="karte"><h2>${modus === 'kassier' ? 'Anträge prüfen' : 'Anträge an den Kassier'}</h2>
+        <p class="hinweis klein">${hinweis}</p>
+        ${modus === 'obmann' && r.kannStellen ? '<button type="button" class="knopf knopf-klein" id="knopfAntragNeu">Neuer Antrag</button><div id="antragFormZiel"></div>' : ''}
+        <h3>Offen (${offen.length})</h3>
+        ${offen.length ? `<ul class="liste antraege">${offen.map((x) => antragZeile(x, r, modus)).join('')}</ul>` : '<p class="hinweis">Keine offenen Anträge.</p>'}
+        ${rest.length ? `<details><summary>Erledigt (letzte 90 Tage, ${rest.length})</summary><ul class="liste antraege">${rest.map((x) => antragZeile(x, r, modus)).join('')}</ul></details>` : ''}
+        <p class="meldung" id="antragMeldung" role="status" aria-live="polite"></p>
+        ${standZeile(r, ausGeraet)}</section>`;
+    const neu = $('knopfAntragNeu');
+    if (neu) neu.addEventListener('click', async () => {
+      const fz = $('antragFormZiel');
+      neu.hidden = true;
+      fz.innerHTML = '<p class="hinweis">Gruppen werden geladen …</p>';
+      const g = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
+      if (g.fehler === 'SITZUNG') { sitzungBeenden(g.text); return; }
+      if (!g.ok) { fz.innerHTML = `<p class="meldung fehler">${esc(g.text || 'Gruppen konnten nicht geladen werden.')}</p>`; neu.hidden = false; return; }
+      fz.innerHTML = antragFormHtml(g.gruppen);
+      antragFormVerbinden($('formAntrag'), g.gruppen, () => setTimeout(() => antraegeLaden(ziel, modus), 1500));
+    });
+    const entscheiden = async (k, entscheidung) => {
+      const li = k.closest('li'), m = $('antragMeldung'), kom = li.querySelector('.antrag-kommentar');
+      const kommentar = kom ? kom.value.trim() : '';
+      if (entscheidung === 'nein' && !kommentar) { m.textContent = 'Bitte im Kommentar kurz begründen, warum der Antrag abgelehnt wird.'; m.classList.add('fehler'); if (kom) kom.focus(); return; }
+      li.querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
+      m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('antragEntscheiden', { token: lesen(SPEICHER.token), id: k.dataset.id, entscheidung, kommentar }, 120000);
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+      if (!a.ok) { li.querySelectorAll('button, input').forEach((el) => { el.disabled = false; }); return; }
+      cacheVerwerfen('antraege', 'kassa', 'obmann');
+      setTimeout(() => antraegeLaden(ziel, modus), 1500);
+    };
+    ziel.querySelectorAll('.antrag-ja').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'ja')));
+    ziel.querySelectorAll('.antrag-nein').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'nein')));
+    ziel.querySelectorAll('.antrag-zurueck').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'zurueck')));
   });
 }
 
@@ -3059,7 +3126,7 @@ SEITEN.start.laden = startLaden;
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
-SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); beitraegeOffenLaden(); unterschriftLaden(); };
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); antraegeLaden($('antraegeObmann'), 'obmann'); beitraegeOffenLaden(); unterschriftLaden(); };
 SEITEN.kassa.laden = kassaLaden;
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };

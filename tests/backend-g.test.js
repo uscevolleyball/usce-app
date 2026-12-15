@@ -265,17 +265,50 @@ assert.strictEqual(r.liste.find(p => p.name === 'Bammer Philipp').iban, '');
 // Buchung
 r = call({ aktion: 'kassaGruppen', token: karl });
 assert.deepStrictEqual(r.gruppen, [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }], JSON.stringify(r));
-assert.strictEqual(call({ aktion: 'kassaBuchung', token: toni, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE');
-assert.strictEqual(call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '0', art: 'einnahme', bezeichnung: 'X' }).fehler, 'EINGABE');
-r = call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '1.250,50', art: 'einnahme', bezeichnung: 'Raiffeisen', notiz: 'Dressen',
+// 0.9.5: Buchung nur über Antrag (Obmann) + Bestätigung (Kassier); direkt buchen nur Admin
+assert.strictEqual(call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE', 'Kassier bucht nicht direkt');
+assert.strictEqual(call({ aktion: 'kassaBuchung', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE', 'Obmann bucht nicht direkt');
+assert.strictEqual(call({ aktion: 'antragStellen', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE', 'Kassier stellt keine Anträge');
+assert.strictEqual(call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '0', art: 'einnahme', bezeichnung: 'X' }).fehler, 'EINGABE');
+assert.strictEqual(call({ aktion: 'antragStellen', token: basti, gruppe: 'Gibtsnicht', datum: '2026-12-01', betrag: '5', art: 'einnahme', bezeichnung: 'X' }).fehler, 'EINGABE');
+pushes.length = 0;
+r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '1.250,50', art: 'einnahme', bezeichnung: 'Raiffeisen', notiz: 'Dressen',
   name: 'foto.jpg', mime: 'image/jpeg', daten: Buffer.from('jpg').toString('base64') });
+assert.ok(r.ok && r.id === 'A0001', JSON.stringify(r));
+assert.ok(!FIN.zelle(24, 2), 'vor Bestätigung nichts gebucht');
+assert.ok(pushes.some(p => p.an.includes('karl@example.org') && /Neuer Antrag A0001/.test(p.titel)), JSON.stringify(pushes));
+assert.ok(Object.values(drive).some(f => (f.ordner || '').endsWith('Kassa Belege/2026/12 Dezember')), 'Beleg im Drive');
+r = call({ aktion: 'antraege', token: karl });
+assert.ok(r.ok && r.kannEntscheiden && !r.kannStellen && r.liste.length === 1 && r.liste[0].status === 'Offen' && r.liste[0].betrag === 1250.5, JSON.stringify(r));
+assert.strictEqual(r.liste[0].email, undefined, 'keine E-Mail in der Liste');
+r = call({ aktion: 'antraege', token: basti });
+assert.ok(r.ok && !r.kannEntscheiden && r.kannStellen && r.liste[0].eigener, JSON.stringify(r));
+assert.strictEqual(call({ aktion: 'antraege', token: toni }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'antragEntscheiden', token: basti, id: 'A0001', entscheidung: 'ja' }).fehler, 'ROLLE', 'Obmann bestätigt nicht selbst');
+pushes.length = 0;
+r = call({ aktion: 'antragEntscheiden', token: karl, id: 'A0001', entscheidung: 'ja' });
 assert.ok(r.ok && /Zeile 24/.test(r.text), JSON.stringify(r));
 assert.strictEqual(FIN.zelle(24, 2), 'Raiffeisen'); assert.strictEqual(FIN.zelle(24, 4), 1250.5); assert.strictEqual(FIN.zelle(24, 5), '');
-assert.ok(FIN.zelle(24, 1) instanceof Date); assert.ok(/Dressen · erfasst von Kassa Karl · Beleg/.test(FIN.zelle(24, 7)));
-assert.ok(Object.values(drive).some(f => f.ordner === '/Kassa Belege/2026/12 Dezember' || (f.ordner || '').endsWith('Kassa Belege/2026/12 Dezember')), 'Beleg im Drive');
-r = call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-02', betrag: '20', art: 'ausgabe', bezeichnung: 'Blumen' });
+assert.ok(FIN.zelle(24, 1) instanceof Date); assert.ok(/Dressen · Antrag A0001 von .* · bestätigt von Kassa Karl · Beleg/.test(FIN.zelle(24, 7)), FIN.zelle(24, 7));
+assert.ok(pushes.some(p => p.an.includes('basti@example.org') && p.titel === 'Antrag bestätigt'), JSON.stringify(pushes));
+assert.strictEqual(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0001', entscheidung: 'ja' }).fehler, 'STATUS', 'nicht doppelt buchen');
+r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-02', betrag: '20', art: 'ausgabe', bezeichnung: 'Blumen' });
+assert.strictEqual(r.id, 'A0002');
+r = call({ aktion: 'antragEntscheiden', token: karl, id: 'A0002', entscheidung: 'ja', kommentar: 'passt' });
 assert.ok(r.ok && /Zeile 25/.test(r.text) && sheetsReq.length === 1 && sheetsReq[0].requests[0].appendCells.tableId === 't1', 'Tabelle verlängert');
 assert.strictEqual(FIN.zelle(25, 5), 20);
+r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-03', betrag: '900', art: 'ausgabe', bezeichnung: 'Bus Turnier' });
+assert.strictEqual(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0003', entscheidung: 'nein' }).fehler, 'EINGABE', 'Ablehnung braucht Kommentar');
+pushes.length = 0;
+assert.ok(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0003', entscheidung: 'nein', kommentar: 'zu teuer, reden wir' }).ok);
+assert.ok(pushes.some(p => p.titel === 'Antrag abgelehnt' && /zu teuer/.test(p.text)));
+assert.ok(!FIN.zelle(26, 2), 'Abgelehnt wird nicht gebucht');
+r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-04', betrag: '30', art: 'ausgabe', bezeichnung: 'Pokale' });
+assert.strictEqual(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0004', entscheidung: 'zurueck' }).fehler, 'ROLLE');
+assert.ok(call({ aktion: 'antragEntscheiden', token: basti, id: 'A0004', entscheidung: 'zurueck' }).ok);
+r = call({ aktion: 'antraege', token: karl });
+assert.deepStrictEqual(r.liste.map(x => x.id + ':' + x.status).sort(), ['A0001:Bestätigt', 'A0002:Bestätigt', 'A0003:Abgelehnt', 'A0004:Zurückgezogen']);
+assert.strictEqual(r.liste.find(x => x.id === 'A0003').kommentar, 'zu teuer, reden wir');
 const sp0 = ctx.Sheets; ctx.Sheets = undefined;
 assert.strictEqual(call({ aktion: 'kassaGruppen', token: karl }).fehler, 'DIENST'); ctx.Sheets = sp0;
 
@@ -317,7 +350,6 @@ assert.ok(call({ aktion: 'beitraegeVorschau', token: basti, ids: ['M0002'] }).ma
 assert.strictEqual(call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0001'] }).fehler, 'STATUS', 'nichts offen → nichts senden');
 // 0.9.5: Obmann sieht nur an – kein Camp-Abhaken, keine Buchung
 assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).fehler, 'ROLLE');
-assert.strictEqual(call({ aktion: 'kassaBuchung', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '5', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE');
 assert.ok(call({ aktion: 'kassa', token: basti }).ok, 'Obmann liest die Kassa');
 assert.ok(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'rest', wert: true }).ok);
 

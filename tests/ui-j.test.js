@@ -47,7 +47,11 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
         kassaBelege: { ok: true, personen: [{ name: 'Ibertsberger Sebastian', belege: [{ datum: '2026-11-20', betrag: 35.9, text: 'Bälle', url: 'https://drive.google.com/file/d/ABC/view', id: 'ABC' }] }, { name: 'Bammer Philipp', belege: [] }], fehler: [] },
         kassaBeleg: { ok: true, name: 'b.pdf', mime: 'application/pdf', daten: 'JVBERg==' },
         kassaGruppen: { ok: true, gruppen: [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }, { gruppe: 'Hallenmiete', bezeichnung: 'Halle (extern)', einnahmen: true, ausgaben: true }] },
-        kassaBuchung: { ok: true, text: 'Ausgabe 20,00 € bei Hallenmiete erfasst (Finanzen, Zeile 240).' },
+        antraege: { ok: true, kannEntscheiden: ich.rollen.includes('kassier'), kannStellen: ich.rollen.includes('obmann'), stand: new Date().toISOString(), liste: [
+          { id: 'A0002', status: 'Offen', gruppe: 'Turniere', art: 'ausgabe', datum: '2026-12-20', bezeichnung: 'Bus Turnier Linz', betrag: 480, notiz: 'U16 + U18', beleg: 'https://drive.google.com/file/d/X/view', von: 'Bammer Philipp', am: '2026-12-15T13:00:00Z', entschiedenVon: '', entschiedenAm: '', kommentar: '', finanzZeile: '', eigener: ich === PHIL || ich === BASTI },
+          { id: 'A0001', status: 'Abgelehnt', gruppe: 'Events', art: 'ausgabe', datum: '2026-12-10', bezeichnung: 'Ausflug Therme', betrag: 900, notiz: '', beleg: '', von: 'Bammer Philipp', am: '2026-12-01T10:00:00Z', entschiedenVon: 'Kassa Karl', entschiedenAm: '2026-12-02T10:00:00Z', kommentar: 'zu teuer, reden wir', finanzZeile: '', eigener: false }] },
+        antragEntscheiden: { ok: true, text: a.entscheidung === 'ja' ? 'Antrag A0002 bestätigt und in Finanzen gebucht (Turniere, Zeile 88).' : a.entscheidung === 'nein' ? 'Antrag A0002 abgelehnt.' : 'Antrag A0002 zurückgezogen.' },
+        antragStellen: { ok: true, id: 'A0003', text: 'Antrag A0003 gestellt (20,00 €, Hallenmiete). Gebucht wird, sobald der Kassier bestätigt.' },
         kassaExport: a.belege ? { ok: true, name: 'Belege_Saison.zip', zip: 'UEsDBA==', anzahl: 3, fehler: [] } : { ok: true, name: 'USCE_Kassa_Saison.csv', csv: '﻿Art;Datum\r\nPRAE;Oktober 2026', zeilen: 1, text: '' },
         kassaCamp: { ok: true, freigegeben: false, plaetze: 40, eckdaten: { anzahlung: '100 €', rest: '250 €' }, liste: [{ id: 'M0001', name: 'Anna Berger', kader: 'Kleinfeld', anzahlung: false, rest: false }], kannSetzen: true },
         kassaCampSetzen: { ok: true, text: 'Anna: Anzahlung bezahlt.' },
@@ -119,18 +123,20 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('.kassa-bank');
     ok(/fehlt/.test(await page.$eval('.kassa-bank', e => e.textContent)), name + ': fehlende IBAN markiert');
     ok(!(await page.evaluate(() => Object.keys(localStorage).some(k => /bank/i.test(k)))), name + ': Bankdaten nicht am Gerät gespeichert');
-    // Buchung
-    await page.click('.kassa-tabs [data-tab="buchung"]');
-    await page.waitForSelector('#formBuchung');
-    await page.selectOption('#formBuchung [name=gruppe]', 'Hallenmiete');
-    ok(await page.$eval('#buchungBez', e => e.textContent) === 'Halle (extern)', name + ': Bezeichnung passt zur Gruppe');
-    await page.fill('#formBuchung [name=betrag]', '20');
-    await page.fill('#formBuchung [name=bezeichnung]', 'Turnhalle Seekirchen');
-    await page.click('#formBuchung button[type=submit]');
-    await page.waitForFunction(() => /erfasst/.test(document.querySelector('#formBuchung .meldung').textContent));
-    const bu = aufrufe.filter(a => a.aktion === 'kassaBuchung').pop();
-    ok(bu.gruppe === 'Hallenmiete' && bu.art === 'ausgabe' && bu.betrag === '20' && bu.bezeichnung === 'Turnhalle Seekirchen', name + ': Buchung schickt die Felder');
-    await page.screenshot({ path: `${OUT}/j-${name}-buchung.png`, fullPage: true });
+    // Anträge prüfen
+    ok(!(await page.$('.kassa-tabs [data-tab="buchung"]')), name + ': kein Buchung-Reiter mehr');
+    await page.click('.kassa-tabs [data-tab="antraege"]');
+    await page.waitForSelector('.antrag-ja');
+    ok(/Bus Turnier Linz/.test(await page.$eval('#kassaInhalt', e => e.textContent)) && /480,00 €/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': offener Antrag sichtbar');
+    await page.click('.antrag-nein');
+    ok(/begründen/.test(await page.$eval('#antragMeldung', e => e.textContent)) && !aufrufe.some(a => a.aktion === 'antragEntscheiden'), name + ': Ablehnen ohne Kommentar geht nicht');
+    await page.screenshot({ path: `${OUT}/j-${name}-antraege.png`, fullPage: true });
+    await page.fill('.antrag-kommentar', 'ok, Budget passt');
+    await page.click('.antrag-ja');
+    await page.waitForFunction(() => /bestätigt/.test(document.querySelector('#antragMeldung').textContent));
+    const en = aufrufe.filter(a => a.aktion === 'antragEntscheiden').pop();
+    ok(en.id === 'A0002' && en.entscheidung === 'ja' && en.kommentar === 'ok, Budget passt', name + ': Bestätigen schickt ID und Kommentar');
+    await page.waitForSelector('.antrag-ja');
     // Export
     await page.click('.kassa-tabs [data-tab="export"]');
     await page.waitForSelector('#formExport');
@@ -156,6 +162,9 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.click('#navi a[data-seite="kassa"]');
     await page.waitForSelector('.kassa-matrix');
     ok(/nur der Kassier/.test(await page.textContent('#seite')), name + ': Obmann kann nicht abhaken');
+    await page.click('.kassa-tabs [data-tab="antraege"]');
+    await page.waitForSelector('.antrag');
+    ok(!(await page.$('.antrag-ja')) && /Nur ansehen/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Obmann bestätigt keine Anträge');
     // Basti: vier Ansichten, Obmann sieht offene Beiträge
     ich = BASTI;
     await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, BASTI);
@@ -164,6 +173,21 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
     ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
     ok(!(await page.$('#navi a[data-seite="kassa"]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
+    // Antrag stellen (Obmann-Seite)
+    await page.waitForSelector('#knopfAntragNeu');
+    ok(!!(await page.$('.antrag-zurueck')), name + ': eigener offener Antrag kann zurückgezogen werden');
+    ok(!(await page.$('#antraegeObmann .antrag-ja')), name + ': in der Obmann-Ansicht kein Bestätigen');
+    await page.click('#knopfAntragNeu');
+    await page.waitForSelector('#formAntrag');
+    await page.selectOption('#formAntrag [name=gruppe]', 'Hallenmiete');
+    ok(await page.$eval('#antragBez', e => e.textContent) === 'Halle (extern)', name + ': Bezeichnung passt zur Gruppe');
+    await page.fill('#formAntrag [name=betrag]', '20');
+    await page.fill('#formAntrag [name=bezeichnung]', 'Turnhalle Seekirchen');
+    await page.click('#formAntrag button[type=submit]');
+    await page.waitForFunction(() => /Antrag A0003 gestellt/.test((document.querySelector('#formAntrag .meldung') || {}).textContent || ''));
+    const st = aufrufe.filter(a => a.aktion === 'antragStellen').pop();
+    ok(st.gruppe === 'Hallenmiete' && st.art === 'ausgabe' && st.betrag === '20' && st.bezeichnung === 'Turnhalle Seekirchen', name + ': Antrag schickt die Felder');
+    await page.screenshot({ path: `${OUT}/j-${name}-antrag.png`, fullPage: true });
     await page.waitForSelector('#formBeitraege');
     await page.screenshot({ path: `${OUT}/j-${name}-obmann-navi.png` });
     ok(await page.$eval('#formBeitraege input[value="M0003"]', c => c.disabled && !c.checked), name + ': ohne E-Mail nicht wählbar');

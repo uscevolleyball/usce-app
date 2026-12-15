@@ -154,6 +154,9 @@ function appVerarbeiten_(a) {
     case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b); });
     case 'kassaGruppen':  return appMitSitzung_(a.token, function (b) { return appKassaGruppen_(b); });
     case 'kassaBuchung':  return appMitSitzung_(a.token, function (b) { return appKassaBuchung_(b, a); });
+    case 'antraege':      return appMitSitzung_(a.token, function (b) { return appAntraege_(b); });
+    case 'antragStellen': return appMitSitzung_(a.token, function (b) { return appAntragStellen_(b, a); });
+    case 'antragEntscheiden': return appMitSitzung_(a.token, function (b) { return appAntragEntscheiden_(b, a); });
     case 'kassaExport':   return appMitSitzung_(a.token, function (b) { return appKassaExport_(b, a); });
     case 'kassaCamp':     return appMitSitzung_(a.token, function (b) { return appKassaCamp_(b); });
     case 'kassaCampSetzen': return appMitSitzung_(a.token, function (b) { return appKassaCampSetzen_(b, a); });
