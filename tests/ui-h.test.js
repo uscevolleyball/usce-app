@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-h.test.js . /tmp/shots  (0.9.1: Beitrag auf der Mitgliedskarte, Sonderregelung, Familie, Familie verknüpfen)
+// Aufruf: node tests/ui-h.test.js . /tmp/shots  (0.9.1/0.9.2: Beitrag je Tarif, Sonderregelung, Familie, Camp 2027)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
@@ -12,14 +12,19 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesn'], hatTrainerdatei: true };
-const sem = (n, bez) => ({ text: n + '. Semester (' + (n === 1 ? 'Sep–Feb' : 'Mär–Aug') + ')', betrag: 140, standard: 140, bezahlt: bez });
+const sem = (n, bez) => ({ feld: 'sem' + n, text: n + '. Semester (' + (n === 1 ? 'Sep–Feb' : 'Mär–Aug') + ')', betrag: 140, standard: 140, bezahlt: bez });
 const profil = { ok: true, name: B.name, email: B.email, sichtbar: 'vorstand', mitglied: true, id: 'M0063', vorname: 'Sebastian', nachname: 'Ibertsberger',
   geburtsdatum: '01.01.1989', mobil: '+4366488878763', strasse: 'Martin Helmingerstraße 3', plz: '5201', ort: 'Seekirchen', kader: ['Hobby Kraiwiesn'], rollen: B.rollen, spielt: B.spielt,
   beitrag: { posten: [{ text: 'Saisonkarte Senior Hobby', betrag: 120 }], summe: 120 }, konto: { inhaber: 'USC Eugendorf', iban: 'AT00 1111' },
-  karte: { art: 'saison', tarif: 'Saisonkarte Senior Hobby', zeilen: [{ text: 'Ganze Saison', betrag: 60, standard: 120, bezahlt: false }], sonder: 'Funktionär: 60 € pro Saison', sonderBetrag: true, offen: 60 },
+  karte: { art: 'saison', tarif: 'Saisonkarte Senior Hobby', zeilen: [{ text: 'Ganze Saison', betrag: 0, standard: 120, feld: 'saisonSenior', bezahlt: null }], sonder: true, offen: 0 },
+  camp: { berechtigt: false }, campFreigegeben: false,
   weitere: [{ id: 'M0070', vorname: 'Hannah', nachname: 'Kelnreiter', geburtsdatum: '02.02.2014', kader: ['Kleinfeld'],
-    karte: { art: 'semester', tarif: 'Semester Kleinfeld', zeilen: [sem(1, true), sem(2, false)], sonder: '', sonderBetrag: false, offen: 140 } }] };
-const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', nachname: 'Kelnreiter', jahrgang: 2014, geburtsdatum: '02.02.2014', kader: ['Kleinfeld'], sem1: true, sem2: false };
+    karte: { art: 'semester', tarif: 'Semester Kleinfeld', zeilen: [sem(1, true), sem(2, false)], sonder: false, offen: 140 },
+    camp: { berechtigt: true, angemeldet: false, anzahlung: false, rest: false } }] };
+const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', nachname: 'Kelnreiter', jahrgang: 2014, geburtsdatum: '02.02.2014', kader: ['Kleinfeld'], sem1: true, sem2: false, sonder: false,
+  karte: { art: 'semester', tarif: 'Semester Kleinfeld', zeilen: [sem(1, true), sem(2, false)], sonder: false, offen: 140 } };
+const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachname: 'Rainer', jahrgang: 2007, kader: ['Kleinfeld'], sem1: true, sem2: false, sonder: false,
+  karte: { art: 'saison', tarif: 'Saisonkarte Mixed', zeilen: [{ text: 'Ganze Saison', betrag: 180, standard: 180, feld: 'saisonMixed', bezahlt: true }, { text: 'Ligagebühr Mixed (LL)', betrag: 20, standard: 20, feld: 'liga', bezahlt: false }], sonder: false, offen: 20 } };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -34,7 +39,9 @@ const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', na
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
       const antw = { ich: { ok: true, benutzer: B }, profil, team: { ok: true, gruppen: [] },
         profilSpeichern: { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: PLZ. Bitte dem Obmann melden.' },
-        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied] : undefined },
+        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false },
+        campAnmelden: { ok: true, text: 'Hannah ist fürs Camp angemeldet.' },
+        campFreigabe: { ok: true, freigegeben: a.wert, text: 'Camp-Anmeldung ist für Mitglieder freigegeben.' },
         verteiler: { ok: true, verteiler: [] },
         familieVerknuepfen: { ok: true, geaendert: 1, text: 'Verknüpft: Hannah Kelnreiter ↔ Sebastian Ibertsberger. Geändert bei: Ibertsberger Sebastian.' } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
@@ -47,8 +54,10 @@ const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', na
     await page.waitForSelector('.beitrag-zeile');
     const eigene = await page.$eval('.mitgliedskarte', e => e.textContent);
     ok(!/1\. Semester|2\. Semester/.test(eigene), name + ': eigene Karte ohne Semesterzeilen (Saisonkarte)');
-    ok(/Saisonkarte Senior Hobby/.test(eigene) && /60,00/.test(eigene) && /Funktionär: 60 € pro Saison/.test(eigene), name + ': Saisonkarte mit Sonderregelung');
-    ok(await page.$eval('.mitgliedskarte .bz-betrag s', e => /120,00/.test(e.textContent)), name + ': Standardbetrag durchgestrichen');
+    ok(/Saisonkarte Senior Hobby/.test(eigene) && /Sonderregelung/.test(eigene) && /kein Mitgliedsbeitrag/.test(eigene) && !/Noch offen/.test(eigene), name + ': Sonderregelung = beitragsfrei');
+    ok(!(await page.$('.mitgliedskarte:not(.mk-familie) .camp')), name + ': Camp nicht für Hobby Kraiwiesn');
+    ok(await page.$eval('.mk-familie .camp', e => e.classList.contains('camp-gesperrt') && /🔒/.test(e.textContent)), name + ': Camp bei Hannah gesperrt');
+    ok(await page.$eval('.mk-familie .camp-haken', e => e.disabled) && await page.$eval('.mk-familie .camp-qr', e => e.disabled), name + ': Anmelden/Anzahlung gesperrt');
     ok(await page.isVisible('.familie-titel'), name + ': Überschrift Familie');
     const fam = await page.$eval('.mk-familie', e => e.textContent);
     ok(/Hannah Kelnreiter/.test(fam) && /1\. Semester/.test(fam) && /2\. Semester/.test(fam) && /Semester Kleinfeld/.test(fam) && !/Saisonkarte/.test(fam), name + ': Hannah mit Semester Kleinfeld');
@@ -74,7 +83,29 @@ const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', na
     await page.click('.familie-form button[type=submit]');
     await page.waitForFunction(() => /Verknüpft/.test(document.querySelector('.familie-form .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'familieVerknuepfen' && a.id1 === 'M0070' && a.id2 === 'M0063' && a.trennen === false), name + ': Verknüpfen gesendet');
+    const karten = await page.$$eval('details.mitglied', l => l.map(e => e.textContent));
+    ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
+    ok(/20,00 € offen/.test(karten[1]), name + ': Marke offener Betrag');
+    await page.check('#campFreigabe');
+    await page.waitForFunction(() => /freigegeben/.test(document.querySelector('#campFreigabe').closest('section').textContent));
+    ok(aufrufe.some(a => a.aktion === 'campFreigabe' && a.wert === true), name + ': Camp freigeben');
     await page.screenshot({ path: `${OUT}/h-${name}-familie.png`, fullPage: true });
+    // Camp freigegeben: anmelden, Anzahlung-QR (noch nicht hinterlegt)
+    profil.campFreigegeben = true;
+    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'spieler'));
+    await page.goto('http://localhost:8772/'); await page.reload();
+    await page.waitForSelector('#navi');
+    await page.evaluate(() => { location.hash = '#profil'; });
+    await page.waitForSelector('.mk-familie .camp-haken:not([disabled])');
+    await page.check('.mk-familie .camp-haken');
+    await page.waitForFunction(() => /angemeldet/.test(document.querySelector('.mk-familie .camp .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'campAnmelden' && a.id === 'M0070' && a.wert === true), name + ': Camp-Anmeldung gesendet');
+    await page.click('.mk-familie .camp-qr[data-art=anzahlung]');
+    await page.waitForSelector('dialog.qr-dialog .qr-fehlt:not([hidden])');
+    ok(true, name + ': QR-Dialog Anzahlung (Platzhalter ohne Bild)');
+    await page.screenshot({ path: `${OUT}/h-${name}-camp.png` });
+    await page.click('dialog.qr-dialog button');
+    profil.campFreigegeben = false;
     ok(!fehler.length, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
   }

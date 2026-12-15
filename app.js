@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.1';
+const APP_VERSION = '0.9.2';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1417,6 +1417,15 @@ function seiteMitglieder() {
   return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + probeKarteHtml() + '<div id="kartenAnlegen"></div><div id="anmeldungImport"></div>';
 }
 
+// Obmann: welche Bezahlt-Haken ein Mitglied hat (nach Tarif; ohne Karte wie bisher 1./2. Semester)
+function bezahltFelder(m) {
+  if (m.karte && m.karte.sonder) return [];
+  if (m.karte && m.karte.zeilen.length) {
+    return m.karte.zeilen.filter((z) => z.feld).map((z) => [z.feld, z.feld === 'sem1' && m.karte.art === 'saison' ? m.karte.tarif + ' (1. Semester-Spalte)' : z.feld.startsWith('sem') ? z.text : z.feld === 'liga' ? z.text : m.karte.tarif, z.bezahlt]);
+  }
+  return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
+}
+
 async function mitgliederLaden(b) {
   const trainer = ansicht(b) !== 'obmann';
   const seite = $('seite').dataset.seite;
@@ -1440,16 +1449,16 @@ async function mitgliederLaden(b) {
       ['Telefon', m.mobil ? `<a href="tel:${esc(String(m.mobil).replace(/[^+\d]/g, ''))}">${esc(m.mobil)}</a>` : '', true],
       ['E-Mail', m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>` : '', true],
       ['Adresse', [m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
-      ['Sonderregelung', m.sonder], ['Mitglieds-ID', m.id]
+      ['Sonderregelung', m.sonder === true ? 'ja · kein Beitrag' : ''], ['Tarif', m.karte && m.karte.tarif], ['Mitglieds-ID', m.id]
     ].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${z[2] ? z[1] : esc(z[1])}</span></div>`).join('');
     const bezahlt = r.obmann ? `<div class="bezahlt">
-        ${[['sem1', '1. Semester (Sep–Feb)'], ['sem2', '2. Semester (Mär–Aug)']].map(([f, t]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${m[f] ? ' checked' : ''}> ${t} bezahlt</label>`).join('')}
-        ${m.camp ? `<p class="hinweis klein">Camp angemeldet · Anzahlung ${m.campAnz ? '✓' : 'offen'} · Rest ${m.campRest ? '✓' : 'offen'}</p>` : ''}
+        ${bezahltFelder(m).map(([f, t, wert]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt</label>`).join('')}
+        ${m.camp ? `<p class="hinweis klein">Camp angemeldet</p>${[['campAnz', 'Camp-Anzahlung'], ['campRest', 'Camp-Restbetrag']].map(([f, t]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${m[f] ? ' checked' : ''}> ${t} bezahlt</label>`).join('')}` : ''}
         <p class="meldung" role="status"></p></div>
         ${m.id ? `<form class="familie-form formular" data-id="${esc(m.id)}"><label>Familie verknüpfen mit Mitglieds-ID<input name="id2" placeholder="z. B. M0012" maxlength="8" autocapitalize="characters"></label>
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
-    const marken = r.obmann ? `${m.sem1 ? '' : '<span class="marke marke-klein">1. Sem. offen</span>'}` : '';
+    const marken = r.obmann && m.karte && m.karte.offen > 0 ? `<span class="marke marke-klein">${euro(m.karte.offen)} offen</span>` : '';
     return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bezahlt}</div></details></li>`;
   };
@@ -1458,6 +1467,8 @@ async function mitgliederLaden(b) {
       ${trainer ? '<p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p>' : ''}</section>` : '';
   ziel.innerHTML = `<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
+      ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2><label class="auswahl"><input type="checkbox" id="campFreigabe"${r.campFreigegeben ? ' checked' : ''}> Anmeldung für Mitglieder freigeben</label>
+        <p class="hinweis klein">Solange das aus ist, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil.</p><p class="meldung" role="status"></p></section>` : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
@@ -1472,6 +1483,15 @@ async function mitgliederLaden(b) {
     if (!a.ok) h.checked = !h.checked;
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
   }));
+  const cf = $('campFreigabe');
+  if (cf) cf.addEventListener('change', async () => {
+    const m = cf.closest('section').querySelector('.meldung');
+    cf.disabled = true;
+    const a = await api('campFreigabe', { token: lesen(SPEICHER.token), wert: cf.checked });
+    cf.disabled = false;
+    if (!a.ok) cf.checked = !cf.checked;
+    m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.toggle('fehler', !a.ok);
+  });
   ziel.querySelectorAll('.familie-form').forEach((f) => {
     const los = async (trennen) => {
       const m = f.querySelector('.meldung'), id2 = f.id2.value.trim().toUpperCase();
@@ -1814,6 +1834,23 @@ async function einladungZeigen(code) {
 
 // ── Spieler:in: Mitgliedskarte, Profil, Team, Anmeldung ──
 
+// Camp-Zahlung: hinterlegter Zahlungs-QR-Code (camp/anzahlung.png bzw. camp/restbetrag.png im Web-Ordner)
+function campQrZeigen(art) {
+  const titel = art === 'anzahlung' ? 'Anzahlung Camp 2027' : 'Restbetrag Camp 2027';
+  const d = document.createElement('dialog');
+  d.className = 'qr-dialog';
+  d.innerHTML = `<h2>${titel}</h2><img src="camp/${art}.png?v=${Date.now()}" alt="Zahlungs-QR-Code ${titel}">
+    <p class="hinweis klein qr-fehlt" hidden>Der QR-Code ist noch nicht hinterlegt.</p>
+    <p class="hinweis klein">Mit der Banking-App scannen (z. B. „Zahlen mit Code“). Bitte im Verwendungszweck den Namen des Kindes angeben.</p>
+    <button type="button" class="knopf knopf-klein">Schließen</button>`;
+  const img = d.querySelector('img');
+  img.addEventListener('error', () => { img.hidden = true; d.querySelector('.qr-fehlt').hidden = false; });
+  d.querySelector('button').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+}
+
 function seiteProfil() {
   return '<div id="profilInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
 }
@@ -1828,15 +1865,27 @@ async function profilLaden(b) {
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || (r.fehler === 'NETZ' ? 'Offline – Profildaten werden nicht am Gerät gespeichert.' : 'Nicht geladen.')); return; }
   const zeile = (k, v) => (v ? `<div class="karte-zeile"><span>${k}</span><span>${esc(v)}</span></div>` : '');
   const ueberweisung = (vor, nach) => (r.konto && r.konto.iban ? `<p class="hinweis klein">Überweisung an ${esc(r.konto.inhaber)} · ${esc(r.konto.iban)} · Verwendungszweck: Mitgliedsbeitrag ${esc(vor)} ${esc(nach)}</p>` : '');
-  // 0.9.1: nur der Beitrag, der diese Person betrifft (Semester- oder Saisontarif), mit Sonderregelung
+  // 0.9.2: nur der Beitrag, der diese Person betrifft (Semester- oder Saisontarif); Sonderregelung = beitragsfrei
   const beitragKarte = (k, vor, nach) => {
-    if (!k || !k.zeilen.length) return k && k.sonder ? `<div class="beitrag"><div class="karte-zeile"><span>Sonderregelung</span><span>${esc(k.sonder)}</span></div></div>` : '';
+    if (!k) return '';
+    if (k.sonder) return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
+      <p class="sonderregelung"><strong>Sonderregelung:</strong> kein Mitgliedsbeitrag.</p></div>`;
+    if (!k.zeilen.length) return '';
     const status = (z) => (z.bezahlt === true ? '<span class="bz-ok">✓ bezahlt</span>' : z.bezahlt === false ? '<span class="bz-offen">offen</span>' : '');
-    const betrag = (z) => (z.betrag !== z.standard ? `<s class="leise">${euro(z.standard)}</s> ${euro(z.betrag)}` : euro(z.betrag));
     return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
-      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${betrag(z)}</span>${status(z)}</div>`).join('')}
-      ${k.sonder ? `<p class="sonderregelung"><strong>Sonderregelung:</strong> ${esc(k.sonder)}${k.sonderBetrag ? '' : ' · Betrag bitte mit dem Kassier klären'}</p>` : ''}
+      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${euro(z.betrag)}</span>${status(z)}</div>`).join('')}
       ${k.offen > 0 ? `<div class="karte-zeile summe"><span>Noch offen</span><span>${euro(k.offen)}</span></div>${ueberweisung(vor, nach)}` : '<p class="hinweis klein">Alles bezahlt – danke!</p>'}</div>`;
+  };
+  // Camp 2027: nur Turnierkader; gesperrt bis der Obmann freigibt
+  const campBlock = (c, id, vor) => {
+    if (!c || !c.berechtigt || !id) return '';
+    const frei = !!r.campFreigegeben;
+    const zahl = (art, titel, bezahlt) => `<button type="button" class="knopf knopf-klein knopf-leise camp-qr" data-art="${art}"${frei && c.angemeldet && !bezahlt ? '' : ' disabled'}>${titel}${bezahlt ? ' ✓' : ''}</button>`;
+    return `<div class="camp${frei ? '' : ' camp-gesperrt'}" data-id="${esc(id)}"><h3 class="beitrag-titel">Camp 2027${frei ? '' : ' <span class="camp-schloss" aria-label="gesperrt">🔒</span>'}</h3>
+      ${frei ? '' : '<p class="hinweis klein">Die Anmeldung ist noch nicht freigegeben.</p>'}
+      <label class="auswahl"><input type="checkbox" class="camp-haken"${c.angemeldet ? ' checked' : ''}${frei ? '' : ' disabled'}> ${esc(vor)} zum Camp anmelden</label>
+      <div class="knopf-reihe">${zahl('anzahlung', 'Anzahlung', c.anzahlung)}${zahl('restbetrag', 'Restbetrag', c.rest)}</div>
+      <p class="meldung" role="status"></p></div>`;
   };
   const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname)
     : r.beitrag && r.beitrag.posten.length ? `<div class="beitrag">${r.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('')}
@@ -1852,12 +1901,14 @@ async function profilLaden(b) {
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
       ${beitrag}
+      ${campBlock(r.camp, r.id, r.vorname)}
     </section>
     ${(r.weitere || []).length ? `<h2 class="familie-titel">Familie</h2>` : ''}
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
       ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname) : ''}
+      ${campBlock(w.camp, w.id, w.vorname)}
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     <section class="karte"><h2>Meine Daten ändern</h2>
@@ -1873,6 +1924,18 @@ async function profilLaden(b) {
       </form></section>
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+  ziel.querySelectorAll('.camp').forEach((c) => {
+    const m = c.querySelector('.meldung'), h = c.querySelector('.camp-haken');
+    h.addEventListener('change', async () => {
+      h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('campAnmelden', { token: lesen(SPEICHER.token), id: c.dataset.id, wert: h.checked });
+      h.disabled = false;
+      if (!a.ok) h.checked = !h.checked;
+      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+      c.querySelectorAll('.camp-qr').forEach((k) => { k.disabled = !a.ok ? k.disabled : !h.checked; });
+    });
+    c.querySelectorAll('.camp-qr').forEach((k) => k.addEventListener('click', () => campQrZeigen(k.dataset.art)));
+  });
   const f = $('formProfil');
   f.addEventListener('submit', (e) => {
     e.preventDefault();

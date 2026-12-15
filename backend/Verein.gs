@@ -356,52 +356,65 @@ function appBeitraege_(o) {
   return out;
 }
 
-function appBeitragFuer_(o, kader) {
-  var alle = appBeitraege_(o), haupt = null, zusatz = [];
+/**
+ * Tarifregel (Basti 15.12.): Gehört jemand zu einem Kader mit Semester-Tarif (z. B. 2LLD/3DLL + Mixed), gilt der teuerste
+ * Semester-Tarif (Großfeld); nur sonst gilt eine Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby).
+ * Zusatz (Ligabeitrag) kommt für die genannten Kader dazu.
+ */
+function appTarifWahl_(alle, kader) {
+  var sem = null, saison = null, zusatz = [];
   alle.forEach(function (x) {
     if (!x.kader.some(function (k) { return kader.indexOf(k) >= 0; })) return;
     if (/zusatz/i.test(x.art)) zusatz.push(x);
-    else if (!haupt || x.betrag > haupt.betrag) haupt = x;
+    else if (/saison/i.test(x.art)) { if (!saison || x.betrag > saison.betrag) saison = x; }
+    else if (!sem || x.betrag > sem.betrag) sem = x;
   });
-  var posten = (haupt ? [haupt] : []).concat(zusatz);
+  return { haupt: sem || saison, zusatz: zusatz };
+}
+
+function appBeitragFuer_(o, kader) {
+  var w = appTarifWahl_(appBeitraege_(o), kader);
+  var posten = (w.haupt ? [w.haupt] : []).concat(w.zusatz);
   return { posten: posten, summe: Math.round(posten.reduce(function (s, x) { return s + x.betrag; }, 0) * 100) / 100 };
+}
+
+/** Spalte der Mitgliederliste, in der eine Saisonkarte / ein Zusatz abgehakt wird. */
+function appTarifFeld_(text) {
+  if (/senior/i.test(text)) return 'saisonSenior';
+  if (/junior|kids/i.test(text)) return 'saisonJunior';
+  if (/liga/i.test(text)) return 'liga';
+  if (/mixed/i.test(text)) return 'saisonMixed';
+  return '';
 }
 
 /**
  * Beitrag für eine Mitgliedskarte: nur was diese Person betrifft.
- * Semester-Tarif → zwei Zeilen (1./2. Semester, je bezahlt aus der Mitgliederliste),
- * Saison-Tarif → eine Zeile (bezahlt, sobald 1. oder 2. Semester abgehakt ist – Annahme),
- * Zusatz → eigene Zeile ohne Status. Sonderregelung (Spalte „Sonder regelung“):
- * Betrag mit € im Text ersetzt den Standardbetrag, „befreit/frei/gratis/kein Beitrag“ = 0 €, sonst nur Hinweis.
+ * Semester → zwei Zeilen (Spalten „1. · Sep–Feb“ / „2. · Mär–Aug“), Saisonkarte → eine Zeile (eigene Spalte,
+ * fehlt sie: bezahlt wenn ein Semester abgehakt), Zusatz → eigene Zeile (Spalte „Zusatzpaket Ligabeitrag“).
+ * Sonderregelung (Checkbox, Trainer:innen laut Finanzen) = beitragsfrei.
  */
 function appBeitragKarte_(o, m, tarife) {
-  var alle = tarife || appBeitraege_(o), haupt = null, zusatz = [];
-  alle.forEach(function (x) {
-    if (!x.kader.some(function (k) { return m.kader.indexOf(k) >= 0; })) return;
-    if (/zusatz/i.test(x.art)) zusatz.push(x);
-    else if (!haupt || x.betrag > haupt.betrag) haupt = x;
-  });
-  var sonder = String(m.sonder || '').trim(), ersatz = null;
-  if (sonder) {
-    var b = sonder.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|eur)/i) || sonder.match(/(?:€|eur)\s*(\d+(?:[.,]\d{1,2})?)/i);
-    if (b) ersatz = Number(b[1].replace(',', '.'));
-    else if (/befreit|beitragsfrei|\bfrei\b|gratis|kein(?:en)?\s+beitrag/i.test(sonder)) ersatz = 0;
-  }
+  var w = appTarifWahl_(tarife || appBeitraege_(o), m.kader), haupt = w.haupt;
+  var sonder = m.sonder === true || m.sonder === 'TRUE';
   var zeilen = [], art = '';
+  var z = function (text, betrag, feld, bezahlt) { return { text: text, betrag: sonder ? 0 : betrag, standard: betrag, feld: feld, bezahlt: sonder ? null : bezahlt }; };
   if (haupt) {
-    var betrag = ersatz !== null ? ersatz : haupt.betrag;
     if (/saison/i.test(haupt.art)) {
       art = 'saison';
-      zeilen.push({ text: 'Ganze Saison', betrag: betrag, standard: haupt.betrag, bezahlt: !!(m.sem1 || m.sem2) });
+      var f = appTarifFeld_(haupt.text), wert = f ? m[f] : null;
+      zeilen.push(z('Ganze Saison', haupt.betrag, wert === null || wert === undefined ? 'sem1' : f, wert === null || wert === undefined ? !!(m.sem1 || m.sem2) : !!wert));
     } else {
       art = 'semester';
-      zeilen.push({ text: '1. Semester (Sep–Feb)', betrag: betrag, standard: haupt.betrag, bezahlt: !!m.sem1 });
-      zeilen.push({ text: '2. Semester (Mär–Aug)', betrag: betrag, standard: haupt.betrag, bezahlt: !!m.sem2 });
+      zeilen.push(z('1. Semester (Sep–Feb)', haupt.betrag, 'sem1', !!m.sem1));
+      zeilen.push(z('2. Semester (Mär–Aug)', haupt.betrag, 'sem2', !!m.sem2));
     }
   }
-  zusatz.forEach(function (x) { zeilen.push({ text: x.text, betrag: ersatz === 0 ? 0 : x.betrag, standard: x.betrag, bezahlt: null }); });
-  var offen = zeilen.reduce(function (s, z) { return s + (z.bezahlt === true ? 0 : z.betrag); }, 0);
-  return { art: art, tarif: haupt ? haupt.text : '', zeilen: zeilen, sonder: sonder, sonderBetrag: ersatz !== null, offen: Math.round(offen * 100) / 100 };
+  w.zusatz.forEach(function (x) {
+    var f = appTarifFeld_(x.text), wert = f ? m[f] : null;
+    zeilen.push(z(x.text, x.betrag, wert === null || wert === undefined ? '' : f, wert === null || wert === undefined ? null : !!wert));
+  });
+  var offen = sonder ? 0 : zeilen.reduce(function (s, r) { return s + (r.bezahlt === true ? 0 : r.betrag); }, 0);
+  return { art: art, tarif: haupt ? haupt.text : '', zeilen: zeilen, sonder: sonder, offen: Math.round(offen * 100) / 100 };
 }
 
 /** Kontodaten aus dem benannten Bereich MB_Einst (Schlüssel | Wert). */
@@ -454,7 +467,8 @@ function appMeinProfil_(b) {
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
-  if (m) p.karte = appBeitragKarte_(o, m, tarife);
+  if (m) { p.karte = appBeitragKarte_(o, m, tarife); p.camp = appCampInfo_(m); }
+  p.campFreigegeben = appCampFreigegeben_();
   if (m) {
     ['id', 'vorname', 'nachname', 'geburtsdatum', 'jahrgang', 'mobil', 'strasse', 'plz', 'ort', 'kader', 'sem1', 'sem2'].forEach(function (k) { p[k] = m[k]; });
     p.email = m.email || b.email;
@@ -466,7 +480,7 @@ function appMeinProfil_(b) {
   }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife) };
+      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife), camp: appCampInfo_(x) };
   });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
@@ -1339,6 +1353,49 @@ function appFamilieVerknuepfen_(b, a) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ───────────────────────────── 12. Camp 2027 ─────────────────────────────
+// Vorerst gesperrt (Skripteigenschaft CAMP_FREIGABE). Anmelden nur für Turnierkader (Basti 15.12.):
+// Minis, Kleinfeld, U16 (alle), U18 (alle), U20, 2LLD, 3LLD/3DLL. Zahlung über QR-Codes (camp/anzahlung.png, camp/restbetrag.png im Web).
+
+var APP_CAMP_RE = /^(mini|kleinfeld|u16|u18|u20|2lld|3lld|3dll)/i;
+
+function appCampFreigegeben_() {
+  return PropertiesService.getScriptProperties().getProperty('CAMP_FREIGABE') === 'ja';
+}
+
+function appCampInfo_(m) {
+  return { berechtigt: m.kader.some(function (k) { return APP_CAMP_RE.test(String(k).trim()); }),
+    angemeldet: !!m.camp, anzahlung: !!m.campAnz, rest: !!m.campRest };
+}
+
+/** Obmann: Camp-Anmeldung in der App freigeben oder sperren. */
+function appCampFreigabe_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  PropertiesService.getScriptProperties().setProperty('CAMP_FREIGABE', a.wert ? 'ja' : 'nein');
+  return { ok: true, freigegeben: !!a.wert, text: a.wert ? 'Camp-Anmeldung ist für Mitglieder freigegeben.' : 'Camp-Anmeldung ist gesperrt.' };
+}
+
+/** Mitglied meldet sich (oder ein Familienmitglied) zum Camp an bzw. ab: Spalte „Camp angemeldet“. */
+function appCampAnmelden_(b, a) {
+  if (!appCampFreigegeben_()) return appFehler_('GESPERRT', 'Die Camp-Anmeldung ist noch nicht freigegeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), r = appMeinMitglied_(o, b);
+  var x = [r.m].concat(r.weitere || []).filter(function (y) { return y && y.id && y.id === String(a.id || ''); })[0];
+  if (!x) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  if (!appCampInfo_(x).berechtigt) return appFehler_('ROLLE', 'Das Camp ist für die Turnierkader (Minis, Kleinfeld, U16, U18, U20, 2LLD, 3LLD).');
+  if (x.campAnz && !a.wert) return appFehler_('STATUS', 'Die Anzahlung ist schon verbucht. Abmelden bitte beim Obmann.');
+  var bl = r.blatt;
+  if (!bl || bl.sp.camp < 0) return appFehler_('DATEI', 'Spalte „Camp angemeldet“ nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    bl.s.getRange(x.zeile, bl.sp.camp + 1).setValue(!!a.wert);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, text: x.vorname + (a.wert ? ' ist fürs Camp angemeldet.' : ' ist vom Camp abgemeldet.') };
 }
 
 

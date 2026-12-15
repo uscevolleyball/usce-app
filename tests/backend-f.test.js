@@ -236,9 +236,9 @@ assert.ok(/Saisonkarte Senior Hobby: 120,00 €/.test(entwuerfe[0].text) && /AT0
 assert.deepStrictEqual(pushes[0].an, ['basti@example.org', 'philipp@example.org', 'toni@example.org']);
 assert.strictEqual(EIN().zelle(zeileVon(EIN(), z => z[6] === 'nina@example.org'), 12), 'Zahlungsmail');
 assert.strictEqual(ctx.AppTaeglich().entwuerfe, 0, 'nur einmal');
-// Beitrag: teuerster + Zusatz
+// Beitrag: teuerster Semester-Tarif vor Saisonkarte + Zusatz
 let bt = JSON.parse(JSON.stringify(ctx.appBeitragFuer_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), ['Kleinfeld', 'U18', '1LL Mixed'])));
-assert.deepStrictEqual(bt.posten.map(p => p.text), ['Saisonkarte Mixed', 'Ligagebühr Mixed (LL)']); assert.strictEqual(bt.summe, 200);
+assert.deepStrictEqual(bt.posten.map(p => p.text), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)'], 'Semester vor Saisonkarte (0.9.2)'); assert.strictEqual(bt.summe, 180);
 
 // ── 3. Profil / Sichtbarkeit / Team ──
 assert.strictEqual(call({ aktion: 'profilSpeichern', token: nina, mobil: 'abc' }).fehler, 'EINGABE');
@@ -446,11 +446,11 @@ assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 10', 'andere Felder trotzdem gesp
 ML.setze = setzeAlt;
 ML.z[uweZ - 1] = uweML;
 // Papa (Saisonkarte mit Sonderregelung) ↔ Tochter (Semester Kleinfeld), verschiedene E-Mails
-ML.appendRow(['Aktiv', true, 'Sebastian', 'Ibertsberger', 1989, '01.01.1989', 'Hobby Kraiwiesn', '', 'basti@example.org', '', '', '', 'Funktionär: 60 € pro Saison', true, false, false, false, false, 'M0063', '']);
+ML.appendRow(['Aktiv', true, 'Sebastian', 'Ibertsberger', 1989, '01.01.1989', 'Hobby Kraiwiesn', '', 'basti@example.org', '', '', '', true, false, false, false, false, false, 'M0063', '']);
 ML.appendRow(['Aktiv', true, 'Hannah', 'Kelnreiter', 2014, '02.02.2014', 'Kleinfeld', '', 'mama@example.org', '', '', '', '', false, false, false, false, false, 'M0070', '']);
 r = call({ aktion: 'profil', token: basti });
-assert.ok(r.mitglied && r.id === 'M0063' && r.karte.art === 'saison' && r.karte.zeilen.length === 1, JSON.stringify(r.karte));
-assert.ok(r.karte.zeilen[0].betrag === 60 && r.karte.zeilen[0].standard === 120 && r.karte.zeilen[0].bezahlt === true && r.karte.offen === 0 && r.karte.sonderBetrag);
+assert.ok(r.mitglied && r.id === 'M0063' && r.karte.art === 'saison' && r.karte.zeilen.length === 1 && r.karte.tarif === 'Saisonkarte Senior Hobby', JSON.stringify(r.karte));
+assert.ok(r.karte.sonder === true && r.karte.zeilen[0].betrag === 0 && r.karte.zeilen[0].standard === 120 && r.karte.offen === 0, 'Sonderregelung = beitragsfrei');
 assert.strictEqual(call({ aktion: 'familieVerknuepfen', token: toni, id1: 'M0063', id2: 'M0070' }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M9999' }).fehler, 'EINGABE');
 r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'm0063', id2: 'M0070' });
@@ -467,20 +467,52 @@ r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070
 assert.ok(r.ok && r.geaendert === 1 && /Kelnreiter Hannah/.test(r.text), JSON.stringify(r));
 const hannah = ctx.appSitzungAnlegen_('mama@example.org', 'test').token;
 r = call({ aktion: 'profil', token: hannah });
-assert.ok(r.id === 'M0070' && r.weitere.length === 1 && r.weitere[0].vorname === 'Sebastian' && r.weitere[0].karte.zeilen[0].betrag === 60, JSON.stringify(r.weitere));
+assert.ok(r.id === 'M0070' && r.weitere.length === 1 && r.weitere[0].vorname === 'Sebastian' && r.weitere[0].karte.sonder, JSON.stringify(r.weitere));
 assert.ok(/schon verknüpft/.test(call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070' }).text));
 r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0070', id2: 'M0063', trennen: true });
 assert.ok(r.ok && r.geaendert === 2 && B.zelle(bastiZ, 10) === 'M0063', JSON.stringify(r));
 call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070' });
-// Sonderregelung ohne Betrag / befreit
-const kO = { kader: ['Kleinfeld'], sem1: false, sem2: false };
+// 0.9.2: Tarifregel, Saisonkarten-Spalten, Sonderregelung als Checkbox
 const o1 = ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc');
-let k = ctx.appBeitragKarte_(o1, Object.assign({ sonder: 'Beitrag befreit (Trainerkind)' }, kO));
-assert.ok(k.zeilen.every(z => z.betrag === 0) && k.offen === 0 && k.sonderBetrag);
-k = ctx.appBeitragKarte_(o1, Object.assign({ sonder: 'Ratenzahlung vereinbart' }, kO));
-assert.ok(k.zeilen[0].betrag === 140 && !k.sonderBetrag && k.offen === 280);
-k = ctx.appBeitragKarte_(o1, { kader: ['1LL Mixed'], sem1: false, sem2: false, sonder: '' });
-assert.deepStrictEqual(JSON.parse(JSON.stringify(k.zeilen.map(z => [z.text, z.bezahlt]))), [['Ganze Saison', false], ['Ligagebühr Mixed (LL)', null]]);
+const tw = kader => JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader, sem1: true, sem2: false, sonder: false, saisonMixed: false, liga: null })));
+let k = tw(['Hobby Mixed', '1LL Mixed']);
+assert.deepStrictEqual(k.zeilen.map(z => [z.text, z.betrag, z.feld, z.bezahlt]), [['Ganze Saison', 180, 'saisonMixed', false], ['Ligagebühr Mixed (LL)', 20, '', null]], 'nur Mixed → Saisonkarte Mixed, Spalte zählt (nicht 1. Semester)');
+k = tw(['U18', '1LL Mixed']);
+assert.ok(k.art === 'semester' && k.tarif === 'Semesterbeitrag Großfeld' && k.zeilen.length === 3, 'Großfeld + Mixed → Großfeld-Semester (nicht die teurere Saisonkarte): ' + JSON.stringify(k));
+k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Hobby Kraiwiesn'], sem1: true, sem2: false, sonder: false })));
+assert.ok(k.zeilen[0].feld === 'sem1' && k.zeilen[0].bezahlt === true, 'ohne Saisonkarten-Spalte: Rückfall auf 1. Semester');
+k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Kleinfeld'], sem1: false, sem2: false, sonder: true })));
+assert.ok(k.sonder && k.offen === 0 && k.zeilen.every(z => z.betrag === 0 && z.bezahlt === null));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.appBeitragFuer_(o1, ['U18', '1LL Mixed']).posten.map(p => p.text))), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)']);
+// Spalten werden über den Kopf-Anfang gefunden; Abhaken über mitgliedBezahlt
+const mlKopf = ML.z.findIndex(z => z && z.indexOf('Vorname') >= 0);
+ML.z[mlKopf].push('Saisonkarte Senior Hobby – 120 €', 'Saisonkarte Mixed – 180 €', 'Zusatzpaket Ligabeitrag – 20 €');
+r = call({ aktion: 'profil', token: basti });
+assert.ok(r.karte.zeilen[0].feld === 'saisonSenior' && r.karte.zeilen[0].bezahlt === null, 'Sonderregelung: kein Status');
+const hz = zeileVon(ML, z => z[18] === 'M0070');
+r = call({ aktion: 'mitgliedBezahlt', token: basti, zeile: hz, id: 'M0070', feld: 'saisonMixed', wert: true });
+assert.ok(r.ok && ML.zelle(hz, 22) === true && /Saisonkarte Mixed/.test(r.text), JSON.stringify(r));
+assert.strictEqual(call({ aktion: 'mitgliedBezahlt', token: basti, zeile: hz, id: 'M0070', feld: 'status', wert: true }).fehler, 'EINGABE');
+ML.setze(hz, 22, '');
+r = call({ aktion: 'mitglieder', token: basti, kader: 'Hobby Kraiwiesn' });
+const bk = r.mitglieder.find(x => x.id === 'M0063');
+assert.ok(bk && bk.karte && bk.karte.sonder && r.campFreigegeben === false, JSON.stringify(bk && bk.karte));
+// Camp 2027: gesperrt, dann freigegeben; nur Turnierkader; nur eigene / verknüpfte Karten
+r = call({ aktion: 'profil', token: basti });
+assert.ok(r.campFreigegeben === false && r.camp.berechtigt === false && r.weitere[0].camp.berechtigt === true, JSON.stringify([r.camp, r.weitere[0].camp]));
+assert.strictEqual(call({ aktion: 'campAnmelden', token: basti, id: 'M0070', wert: true }).fehler, 'GESPERRT');
+assert.strictEqual(call({ aktion: 'campFreigabe', token: sepp, wert: true }).fehler, 'ROLLE');
+assert.ok(call({ aktion: 'campFreigabe', token: basti, wert: true }).freigegeben);
+assert.strictEqual(call({ aktion: 'campAnmelden', token: basti, id: 'M0063', wert: true }).fehler, 'ROLLE', 'Hobby Kraiwiesn ist kein Turnierkader');
+assert.strictEqual(call({ aktion: 'campAnmelden', token: basti, id: 'M0007', wert: true }).fehler, 'ROLLE', 'fremde Karte');
+r = call({ aktion: 'campAnmelden', token: basti, id: 'M0070', wert: true });
+assert.ok(r.ok && ML.zelle(hz, 16) === true && /Hannah ist fürs Camp angemeldet/.test(r.text), JSON.stringify(r));
+ML.setze(hz, 17, true);
+assert.strictEqual(call({ aktion: 'campAnmelden', token: basti, id: 'M0070', wert: false }).fehler, 'STATUS', 'nach Anzahlung nicht selbst abmelden');
+assert.ok(call({ aktion: 'profil', token: basti }).weitere[0].camp.anzahlung === true);
+ML.setze(hz, 17, false); ML.setze(hz, 16, false);
+call({ aktion: 'campFreigabe', token: basti, wert: false });
+
 // Mitgliederkarten: neue Geschwister mit gleicher E-Mail werden an bestehende Zugänge angehängt
 ML.appendRow(['Aktiv', true, 'Mia', 'Sommer', 2017, '07.07.2017', 'Kleinfeld', '', 'sommer@example.org', '', '', '', '', false, false, false, false, false, '', '']);
 r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
