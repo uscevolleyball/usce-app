@@ -795,3 +795,40 @@ form.prae-eigen { margin-top: .3rem; }
 /* 0.9.8 Geschwister: Umschalter je Kind, Kind-QR */
 .kind-leiste { margin-top: 8px; }
 .kind-qr { margin-top: 10px; display: grid; gap: 8px; }
+
+/* 0.9.9 Tab-Leiste unten: gleich breite Tasten wie eine Tastatur, seitlich ziehbar, aktive Taste hineingedrückt */
+body.mit-navi { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.navi {
+  display: flex; gap: 8px; padding: 10px 10px calc(12px + env(safe-area-inset-bottom));
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding: 0 10px;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none;
+  background: linear-gradient(var(--flaeche), color-mix(in srgb, var(--flaeche) 80%, #000));
+  user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.navi::-webkit-scrollbar { display: none; }
+.navi.zieht { cursor: grabbing; scroll-snap-type: none; }
+.navi.zieht a { pointer-events: none; }
+.navi a {
+  /* einheitliche Breite: füllt die Leiste, solange alle passen, sonst feste Tastenbreite und ziehen */
+  flex: 0 0 max(104px, calc((100% - 8px * (var(--reiter, 4) - 1)) / var(--reiter, 4)));
+  min-width: 0; min-height: 50px; padding: 0 6px; scroll-snap-align: start;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 0.82rem; font-weight: 700; letter-spacing: 0; color: var(--text);
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 12%, var(--flaeche)), color-mix(in srgb, var(--text) 4%, var(--flaeche)));
+  box-shadow: 0 4px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 5px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent);
+  transform: translateY(0); transition: transform .08s ease, box-shadow .08s ease, background .15s ease;
+}
+.navi a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.navi a:active { transform: translateY(2px); box-shadow: 0 2px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 2px 3px rgba(0, 0, 0, 0.3); }
+.navi a.aktiv {
+  color: var(--auf-gold); border-color: color-mix(in srgb, var(--gold) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold));
+  transform: translateY(4px);
+  box-shadow: 0 0 0 transparent, inset 0 3px 5px rgba(0, 0, 0, 0.45), inset 0 -1px 0 color-mix(in srgb, #fff 25%, transparent);
+}
+.navi.mehr-rechts { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.navi.mehr-links { -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%); mask-image: linear-gradient(90deg, transparent, #000 15%); }
+.navi.mehr-links.mehr-rechts { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+@media (max-width: 430px) { .navi a { font-size: 0.82rem; } }
+@media (prefers-reduced-motion: reduce) { .navi a { transition: none; } }
