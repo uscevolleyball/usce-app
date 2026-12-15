@@ -29,9 +29,14 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
   const gehalt = (kann) => ({ ok: true, kannAendern: kann, stand: new Date().toISOString(),
-    rollen: [{ zeile: 4, rolle: 'Instruktor', stundensatz: 15, turniertag: 50 }, { zeile: 8, rolle: 'Assitent', stundensatz: 5, turniertag: 25 }],
+    rollen: [{ zeile: 4, rolle: 'Instruktor', stundensatz: 15, turniertag: 50 }, { zeile: 6, rolle: 'Urgestein', stundensatz: 15, turniertag: 50 }, { zeile: 8, rolle: 'Assitent', stundensatz: 5, turniertag: 25 }],
     kader: [{ zeile: 12, kader: 'Minivolleys', bonus: 5, bezahlt: true }, { zeile: 19, kader: 'Hobby Mixed', bonus: 0, bezahlt: false }],
     trainer: { kopf: ['Trainer:in', 'Trainer-Rolle', 'Minivolleys', 'Kleinfeld', 'U18', '2LLD', '3LLD', 'Hobby Mixed'], zeilen: [['Bammer Philipp', 'Instruktor', '20,00 €', '15,00 €', '15,00 €', '15,00 €', '15,00 €', '0,00 €']] } });
+  const p2 = (n) => String(n).padStart(2, '0'), jetzt = new Date(), heute = `${jetzt.getFullYear()}-${p2(jetzt.getMonth() + 1)}-${p2(jetzt.getDate())}`;
+  const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const lauf = { id: 'L1', datum: heute, beginn: hm(new Date(jetzt - 30 * 6e4)), ende: hm(new Date(+jetzt + 60 * 6e4)), training: 'Leistungskader', kader: 'Leistungskader', ort: 'VS Eugendorf', status: 'geplant', haupt: 'Ibertsberger Sebastian',
+    trainer: [{ funktion: 'Haupttrainer:in', name: 'Ibertsberger Sebastian' }, { funktion: 'Ersatztrainer:in', name: 'Scherholz Leni' }], kannErsatz: true, meins: true };
+  const termineAntw = { ok: true, alle: true, termine: [lauf], rueckblick: [], sperren: [], ferien: [], kaderListe: [], trainerListe: ['Ibertsberger Sebastian', 'Scherholz Leni'], von: heute, bis: heute, auswahl: { kader: [], spielt: [] }, stand: new Date().toISOString() };
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
     const page = await ctx.newPage();
@@ -41,13 +46,14 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
       const antw = { ich: { ok: true, benutzer: ich }, news: { ok: true, news: [], darfBearbeiten: false },
-        trainergehalt: gehalt(ich !== MARI), trainergehaltSpeichern: { ok: true, text: 'Instruktor: Stundensatz = 17,50 € gespeichert.' } }[a.aktion];
+        trainergehalt: gehalt(ich !== MARI), trainergehaltSpeichern: { ok: true, text: 'Instruktor: Stundensatz = 17,50 € gespeichert.' }, termine: termineAntw, terminErsatz: { ok: true, text: 'Scherholz Leni als Vertretung eingetragen (statt Ibertsberger Sebastian).' } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8776/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, BASTI);
     await page.reload();
     await page.waitForSelector('.gehalt-feld');
+    ok((await page.$$eval('.gehalt-tabelle tbody th', th => th.map(x => x.textContent)))[0] === 'Urgestein', name + ': Urgestein ganz oben');
     const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
     ok(navi.includes('Gehalt'), name + ': Reiter Gehalt in der Obmann-Ansicht ' + navi.join('|'));
     await page.fill('input[data-feld="stundensatz"][data-zeile="4"]', '17,50');
@@ -61,6 +67,22 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(aufrufe.filter(a => a.aktion === 'trainergehaltSpeichern').pop().wert === true, name + ': Häkchen bezahlt speichert');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein waagrechtes Scrollen');
     await page.screenshot({ path: `${OUT}/l-${name}-gehalt.png`, fullPage: true });
+    // 0.9.7: laufendes Training auf der Startseite
+    await page.evaluate(() => { location.hash = '#start'; });
+    await page.waitForSelector('.laeuft .laeuft-balken span');
+    const breite = await page.$eval('.laeuft-balken', e => e.getAttribute('aria-valuenow'));
+    ok(/Aktuell laufendes Training/.test(await page.textContent('#startLaeuft')) && Number(breite) >= 30 && Number(breite) <= 36, name + ': laufendes Training mit Balken ' + breite + ' %');
+    await page.screenshot({ path: `${OUT}/l-${name}-laeuft.png` });
+    // 0.9.7: Obmann ändert Haupttrainer:in im Termin (Ansicht Obmann)
+    await page.evaluate(() => { location.hash = '#termine/L1'; });
+    await page.waitForSelector('form.ersatz', { state: 'attached' });
+    ok((await page.$$('.td-aktionen .trainer-zeile, .trainer-zeile')).length >= 2, name + ': Trainer:innen untereinander');
+    await page.evaluate(() => { document.querySelector('form.ersatz').closest('details').open = true; });
+    await page.selectOption('form.ersatz select', 'Scherholz Leni');
+    await page.click('form.ersatz button[type=submit]');
+    await page.waitForFunction(() => /statt Ibertsberger/.test(document.querySelector('form.ersatz .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'L1' && a.ersatz === 'Scherholz Leni'), name + ': Obmann trägt Vertretung ein');
+    await page.screenshot({ path: `${OUT}/l-${name}-ersatz.png`, fullPage: true });
     ich = MARI;
     await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, MARI);
     await page.reload();

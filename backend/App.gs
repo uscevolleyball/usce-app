@@ -12,6 +12,7 @@
  * 0.8.0: QR-Einladung + Probetrainings, Mitgliedskarte/Selbsteintrag, Anmeldung, Jahreskalender-Hallensperren,
  *        Unterschrift + PRAE-PDF, Phase D (Freigabe/Zurückweisen), Kassier „erledigt“ – Code in Verein.gs.
  * 0.7.0: Hallensperren (Obmann), Turniertage bestätigen, Mitglieder/Kader, E-Mail-Verteiler-Entwürfe.
+ * 0.9.8: Abmeldepflicht mit Begründung (Leistungskader, U18 T1, U20, 2LLD), Turnier-Zusagen, Anwesenheit, Buffeteinteilung – Code in Verein.gs.
  * 0.6.0: Vertretung, Assistenz (Stunden in deren Trainerdatei), Spieler:innen mit Zu-/Absage (Tabs App-Einsätze, App-Zusagen).
  * Daten liegen in der Obmann-Datei: Tabs "App-Benutzer" (sichtbar) und "App-Sitzungen" (ausgeblendet).
  * Geschrieben wird nur in die eigene Trainerdatei und in Spalten Status/Grund/geändert von/am im Tab Termine.
@@ -21,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.6',
+  VERSION: '0.9.8',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -42,7 +43,8 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin', 'gast', 'vorstand'];   // vorstand = Obmann-Ansicht nur lesen (0.9.6)
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin', 'gast', 'vorstand', 'buffet'];   // buffet = Buffeteinteilung Heimspiele (0.9.8)
+   // vorstand = Obmann-Ansicht nur lesen (0.9.6)
    // gast = Schnupperer (0.9.5)   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
@@ -78,12 +80,14 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt'];
+var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit'];
 var APP_ANSICHT = '';
+var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
   APP_ANSICHT = String(a.ansicht || '');
+  APP_FUER = String(a.fuer || '').trim().toUpperCase();
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
@@ -171,6 +175,13 @@ function appVerarbeiten_(a) {
     case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
     case 'beitraegeVorschau': return appMitSitzung_(a.token, function (b) { return appBeitraegeVorschau_(b, a); });
     case 'beitraegeSenden': return appMitSitzung_(a.token, function (b) { return appBeitraegeSenden_(b, a); });
+    // 0.9.8 (Verein.gs)
+    case 'anwesenheit':   return appMitSitzung_(a.token, function (b) { return appAnwesenheit_(b, a); });
+    case 'buffet':        return appMitSitzung_(a.token, function (b) { return appBuffet_(b, a); });
+    case 'buffetSpeichern': return appMitSitzung_(a.token, function (b) { return appBuffetSpeichern_(b, a); });
+    case 'buffetLoeschen': return appMitSitzung_(a.token, function (b) { return appBuffetLoeschen_(b, a); });
+    case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
+    case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -193,7 +204,7 @@ function appCodeAnfordern_(email) {
   var b = appBenutzer_(email);
   // Gleiche Antwort für bekannte und unbekannte Adressen: verrät nicht, wer Zugang hat.
   var antwort = { ok: true, minuten: APP.CODE_MINUTEN };
-  if (!b || (typeof appIstGast_ === 'function' && appIstGast_(email))) return antwort;   // Gast-Adressen sind nicht zustellbar
+  if (!b || /\.invalid$/.test(email)) return antwort;   // Gast-/Kind-QR-Adressen (…@….usce.invalid) sind nicht zustellbar
 
   var code = appZufallsCode_();
   cache.put('code:' + appHash_(email), JSON.stringify({ h: appHash_(email + '|' + code), n: 0 }), APP.CODE_MINUTEN * 60);
@@ -305,6 +316,8 @@ function appMitSitzung_(token, fn) {
   if (b.rollen.indexOf('vorstand') >= 0 && !appHatRolle_(b, 'obmann') && APP_ANSICHT === 'obmann' && APP_VORSTAND_LESEN.indexOf(APP_AKTION) >= 0) {
     b.rollen = b.rollen.concat(['obmann']); b.nurLesen = true;
   }
+  // 0.9.8: Geschwister im Eltern-Zugang – in der Ansicht Mitglied handelt die App für das gewählte Kind
+  if (APP_FUER && APP_ANSICHT === 'spieler' && typeof appKindWechseln_ === 'function') appKindWechseln_(b, APP_FUER);
   return fn(b);
 }
 
@@ -341,7 +354,8 @@ function appBenutzer_(email) {
 /** Was die App über den Benutzer erfährt (keine Datei-IDs). */
 function appProfil_(b) {
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
-    hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift };
+    hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
+    kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [] };
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */
@@ -366,7 +380,7 @@ function appTermine_(b, a) {
   var alle = !!a.alle && appHatRolle_(b, 'obmann');
   var spieler = !alle && !!a.spieler && appHatRolle_(b, 'spieler');
   var saison = !!a.saison;   // Rückblick ab 1. September statt 14 Tage
-  var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + tage + '|' + alle + '|' + spieler + '|' + saison + '|' + b.kader.join(',') + '|' + b.coTrainings + '|' + b.spielt.join(','));
+  var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + b.name + '|' + tage + '|' + alle + '|' + spieler + '|' + saison + '|' + b.kader.join(',') + '|' + b.coTrainings + '|' + b.spielt.join(','));
   var c = appCacheLesen_(key);
   if (c) return c;
 
@@ -419,21 +433,22 @@ function appTermine_(b, a) {
     t.kannZuruecknehmen = !vergangen && t.status === 'abgesagt' && appNorm_(t.geaendertVon) === name;
     t.kannTrotzdem = !vergangen && !spieler && binHaupt && !sp && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
     t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
-    t.kannErsatz = offen && binHaupt && !sp;
-    t.kannErsatzEntfernen = offen && !!t.gefuehrtVon && (binHaupt || appNorm_(e.geaendertVon) === name);
+    // 0.9.7: Vertretung auch rückwirkend (vergangene Trainings) – Haupttrainer:in oder Obmann (Ansicht Obmann)
+    var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
+    t.kannErsatz = geplant && !spieler && !sp && (binHaupt || obmannDarf);
+    t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     // Zu-/Absagen: Spieler:in sieht die eigene Antwort, Trainer:innen/Obmann die Liste
     var zs = zusagen[t.id] || [];
     if (spieler) {
-      var meine = zs.filter(function (x) { return appEmail_(x.email) === b.email; })[0];
+      var meine = zs.filter(function (x) { return appMeineZeile_(x.email, x.name, b); })[0];
       t.meineAntwort = meine ? meine.antwort : '';
       t.meinKommentar = meine ? meine.kommentar : '';
+      t.meinGrund = meine ? meine.grund : '';
       t.kannZusagen = !vergangen && t.status === 'geplant' && !appTerminBegonnen_(t);
     }
-    if (zs.length && (alle || spieler || t.grundAnzeige)) {
-      t.zusagen = { zu: zs.filter(function (x) { return x.antwort === 'zu'; }).map(function (x) { return x.name; }),
-        ab: zs.filter(function (x) { return x.antwort === 'ab'; }).map(function (x) { return x.name; }) };
-    }
+    t.pflicht = appPflichtKader_(t.kader);
+    if (zs.length && (alle || spieler || t.grundAnzeige)) t.zusagen = appZusagenListe_(zs, !spieler);
     t.vergangen = vergangen;
     delete t.weitere;
     delete t.geaendertVon;
@@ -448,11 +463,26 @@ function appTermine_(b, a) {
   // Turniertage aus dem Jahreskalender
   var modus = alle ? 'obmann' : spieler ? 'spieler' : 'trainer';
   appTurniere_(o, b, ab, bis, einsaetze, modus).forEach(function (t) {
+    // 0.9.8: Zu-/Absage auch für Turniere
+    var zs = zusagen[t.id] || [];
+    t.pflicht = appPflichtKader_(t.kader);
+    if (modus === 'spieler') {
+      var meine = zs.filter(function (x) { return appMeineZeile_(x.email, x.name, b); })[0];
+      t.meineAntwort = meine ? meine.antwort : '';
+      t.meinGrund = meine ? meine.grund : '';
+      t.kannZusagen = !t.vergangen && b.spielt.indexOf(t.kader) >= 0;
+    }
+    if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
   });
   // Vereins-Veranstaltungen (Tab „App-News“, Art Veranstaltung) – für alle bzw. die genannten Kader
   appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen).forEach(function (t) {
+    if (!t.vergangen) termine.push(t);
+    else if (modus === 'obmann' || saison) rueckblick.push(t);
+  });
+  // 0.9.8: Buffet-Dienste an Heimspieltagen (Verein.gs)
+  appBuffetTermine_(o, b, ab, bis, modus).forEach(function (t) {
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || saison) rueckblick.push(t);
   });
@@ -472,7 +502,7 @@ function appTermine_(b, a) {
     sperren: sperren, ferien: ferien,
     kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
     auswahl: { kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt }, stand: new Date().toISOString() };
-  if (!spieler && appHatRolle_(b, 'trainer')) r.trainerListe = appTrainerDateien_(o).liste;
+  if (!spieler && (appHatRolle_(b, 'trainer') || alle)) r.trainerListe = appTrainerDateien_(o).liste;
   appCacheSchreiben_(key, r);
   return r;
 }
@@ -1401,7 +1431,7 @@ var APP_SPIELER_RE = /kraiwies/i;      // Tab-Name ist „Hobby Kraiwiesn“
 var APP_TAB_EINSATZ = 'App-Einsätze';
 var APP_KOPF_EINSATZ = ['Termin-ID', 'Datum', 'Training', 'Geplant (Haupttrainer:in)', 'Geführt von', 'Assistenz 1', 'Assistenz 2', 'Geändert von', 'Geändert am', 'Stunden eingetragen'];
 var APP_TAB_ZUSAGEN = 'App-Zusagen';
-var APP_KOPF_ZUSAGEN = ['Termin-ID', 'Datum', 'Training', 'Name', 'E-Mail', 'Antwort', 'Kommentar', 'Zeitpunkt'];
+var APP_KOPF_ZUSAGEN = ['Termin-ID', 'Datum', 'Training', 'Name', 'E-Mail', 'Antwort', 'Kommentar', 'Zeitpunkt', 'Grund'];   // Grund seit 0.9.8
 
 function appSpielerTraining_(t) { return APP_SPIELER_RE.test(String(t.training || '') + ' ' + String(t.kader || '')); }
 
@@ -1443,7 +1473,8 @@ function appZusagenLesen_(o) {
   appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
     var id = String(z[0]).trim(), antwort = String(z[5] || '').trim();
     if (!id || (antwort !== 'zu' && antwort !== 'ab')) return;
-    (m[id] = m[id] || []).push({ zeile: APP.R0 + i, name: String(z[3]).trim(), email: String(z[4]).trim(), antwort: antwort, kommentar: String(z[6] || '') });
+    (m[id] = m[id] || []).push({ zeile: APP.R0 + i, name: String(z[3]).trim(), email: String(z[4]).trim(), antwort: antwort, kommentar: String(z[6] || ''),
+      grund: antwort === 'ab' ? String(z[8] || '').trim() : '', zeit: z[7] });
   });
   return m;
 }
@@ -1452,7 +1483,10 @@ function appZusagenLesen_(o) {
 function appZeilenWerte_(o, name, spalten) {
   var s = o.getSheetByName(name);
   if (!s || s.getLastRow() < APP.R0) return [];
-  return s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, spalten).getValues();
+  var n = Math.min(spalten, s.getMaxColumns());
+  var w = s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, n).getValues();
+  if (n < spalten) w.forEach(function (z) { while (z.length < spalten) z.push(''); });   // ältere Tabs ohne neue Spalte
+  return w;
 }
 
 function appEinsatzTab_(o) {
@@ -1461,8 +1495,20 @@ function appEinsatzTab_(o) {
 }
 
 function appZusagenTab_(o) {
-  return o.getSheetByName(APP_TAB_ZUSAGEN) || appBlatt_(o, APP_TAB_ZUSAGEN, 'Zu- und Absagen der Spieler:innen (aus der App)',
-    APP_KOPF_ZUSAGEN, [110, 95, 180, 180, 220, 80, 220, 130]);
+  var s = o.getSheetByName(APP_TAB_ZUSAGEN);
+  if (!s) return appBlatt_(o, APP_TAB_ZUSAGEN, 'Zu- und Absagen der Spieler:innen (aus der App)',
+    APP_KOPF_ZUSAGEN, [110, 95, 180, 180, 220, 80, 220, 130, 110]);
+  // 0.9.8: Spalte „Grund“ an bestehende Tabs anhängen (gleiches Layout wie die Spalte davor)
+  var n = APP_KOPF_ZUSAGEN.length;
+  if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+  if (String(s.getRange(2, n).getValue()) !== APP_KOPF_ZUSAGEN[n - 1]) {
+    try {
+      s.getRange(1, n - 1, Math.max(s.getMaxRows(), 2), 1).copyTo(s.getRange(1, n, Math.max(s.getMaxRows(), 2), 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      s.setColumnWidth(n, 110);
+    } catch (x) { console.error('Zusagen-Layout: ' + x); }
+    s.getRange(2, n).setValue(APP_KOPF_ZUSAGEN[n - 1]);
+  }
+  return s;
 }
 
 /** Zeile in "App-Einsätze" anlegen oder ändern. w = Werte der Termin-Zeile. */
@@ -1559,11 +1605,12 @@ function appTerminErsatz_(b, a) {
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     w = r.werte;
     var t = appTerminDaten_(w);
-    if (appNorm_(w[9]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer ein.');
+    var obmannDarf = appHatRolle_(b, 'obmann') && !b.nurLesen;
+    if (appNorm_(w[9]) !== appNorm_(b.name) && !obmannDarf) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
     if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine Vertretung.');
     if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
-    if (!t.datum || appDatum_(t.datum) < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht mehr geändert werden.');
-    if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das bist du selbst.');
+    if (!t.datum) return appFehler_('STATUS', 'Termin ohne Datum.');
+    if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das ist die geplante Haupttrainerin bzw. der geplante Haupttrainer.');
     alt = appEinsaetze_(o)[t.id] || { assistenz: [], stunden: [] };
     if (appNorm_(alt.gefuehrtVon) === appNorm_(ersatz)) return { ok: true, text: ersatz + ' ist bereits als Vertretung eingetragen.' };
     var stunden = alt.gefuehrtVon ? appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise) : (alt.stunden || []);
@@ -1575,13 +1622,16 @@ function appTerminErsatz_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  if (b.trainerDatei) {
-    if (alt.gefuehrtVon) appAusfallEntfernen_(b, w[1], 'Vertretung: ' + w[5]);
-    var h = appAusfallVermerken_(b, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz);
-    if (h) hinweise.unshift(h);
+  // Ausfall immer in der Trainerdatei der geplanten Haupttrainer:in vermerken (auch wenn der Obmann einträgt)
+  var hauptDatei = td.dateien[appNorm_(w[9])];
+  if (hauptDatei) {
+    var haupt = { trainerDatei: hauptDatei };
+    if (alt.gefuehrtVon) appAusfallEntfernen_(haupt, w[1], 'Vertretung: ' + w[5]);
+    var h = appAusfallVermerken_(haupt, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz);
+    if (h) hinweise.unshift(appNorm_(w[9]) === appNorm_(b.name) ? h : h.replace('deiner Trainerdatei', 'der Trainerdatei von ' + w[9]));
   }
   appCacheNachSchreiben_(b);
-  return { ok: true, text: 'Vertretung durch ' + ersatz + ' eingetragen.' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
+  return { ok: true, text: ersatz + ' als Vertretung eingetragen (statt ' + w[9] + ').' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
 /** Vertretung wieder entfernen: Haupttrainer:in übernimmt wieder. */
@@ -1596,11 +1646,11 @@ function appErsatzEntfernen_(b, a) {
     w = r.werte;
     var t = appTerminDaten_(w), alt = appEinsaetze_(o)[t.id];
     if (!alt || !alt.gefuehrtVon) return appFehler_('STATUS', 'Keine Vertretung eingetragen.');
-    if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer.');
-    if (!t.datum || appDatum_(t.datum) < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht mehr geändert werden.');
+    if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen))
+      return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
     var stunden = appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise);
     appEinsatzSchreiben_(o, t.id, w, { gefuehrtVon: '', assistenz: alt.assistenz, stunden: stunden }, b.name);
-    if (String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && appNorm_(w[15]) === appNorm_(b.name)) tm.getRange(r.zeile, 16, 1, 2).clearContent();
+    if (String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && (appNorm_(w[15]) === appNorm_(b.name) || appHatRolle_(b, 'obmann'))) tm.getRange(r.zeile, 16, 1, 2).clearContent();
   } finally {
     lock.releaseLock();
   }
@@ -1651,35 +1701,58 @@ function appAssistenz_(b, a) {
   return { ok: true, assistenz: namen, text: (namen.length ? 'Assistenz: ' + namen.join(', ') + '.' : 'Keine Assistenz eingetragen.') + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
-/** Spieler:in sagt zu ("zu"), ab ("ab") oder nimmt die Antwort zurück (""). */
+/** Spieler:in sagt zu ("zu"), ab ("ab") oder nimmt die Antwort zurück (""). 0.9.8: a.grund (krank/verletzt/…), Turniere (ID T|…). */
 function appZusage_(b, a) {
   if (!appHatRolle_(b, 'spieler') && !appHatRolle_(b, 'gast')) return appFehler_('ROLLE', 'Nur für Spieler:innen.');
   var antwort = a.antwort === 'zu' || a.antwort === 'ab' ? a.antwort : '';
-  var kommentar = String(a.kommentar || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  var kommentar = String(a.kommentar || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  var grund = antwort === 'ab' && APP_ABSAGE_GRUENDE[a.grund] ? String(a.grund) : '';
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
   if (/^V\|/.test(String(a.id || ''))) return appZusageVeranstaltung_(o, b, a, antwort, kommentar);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var r = appTerminZeile_(tm, a.id);
-    if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
-    var w = r.werte, t = appTerminDaten_(w);
-    var passt = appListe_(t.kader).concat([String(t.training)]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
-    if (!passt) return appFehler_('ROLLE', 'Du bist für diese Gruppe nicht eingetragen.');
-    if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
-    if (!t.datum || appTerminBegonnen_(t)) return appFehler_('STATUS', 'Das Training hat schon begonnen.');
+    var id, datumText, titel, kader;
+    if (/^T\|/.test(String(a.id || ''))) {
+      // Turnier aus dem Jahreskalender: ID T|<ISO>|<Kader>
+      var teile = String(a.id).split('|'), iso = teile[1], k = teile.slice(2).join('|');
+      var j = appJkDaten_(o).filter(function (x) { return appIso_(x.d) === iso && appListe_(x.kader).indexOf(k) >= 0; })[0];
+      if (!j) return appFehler_('EINGABE', 'Turnier nicht gefunden. Bitte neu laden.');
+      if (b.spielt.indexOf(k) < 0) return appFehler_('ROLLE', 'Du bist für diesen Kader nicht eingetragen.');
+      if (iso < appIso_(appHeute_())) return appFehler_('STATUS', 'Das Turnier ist schon vorbei.');
+      id = String(a.id); datumText = appDeText_(j.d); titel = 'Turnier' + (j.bezeichnung ? ': ' + j.bezeichnung : ''); kader = k;
+    } else {
+      var r = appTerminZeile_(tm, a.id);
+      if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+      var w = r.werte, t = appTerminDaten_(w);
+      var passt = appListe_(t.kader).concat([String(t.training)]).some(function (x) { return b.spielt.indexOf(x) >= 0; });
+      if (!passt) return appFehler_('ROLLE', 'Du bist für diese Gruppe nicht eingetragen.');
+      if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
+      if (!t.datum || appTerminBegonnen_(t)) return appFehler_('STATUS', 'Das Training hat schon begonnen.');
+      id = t.id; datumText = w[1]; titel = w[5]; kader = t.kader;
+    }
+    // Abmeldepflicht (Leistungskader, Walters Gruppe): Absage nur mit Grund, „Sonstiges“ mit Text
+    if (antwort === 'ab' && appPflichtKader_(kader) && !appIstNurGast_(b)) {
+      if (!grund) return appFehler_('EINGABE', 'Bitte einen Grund für die Absage wählen.');
+      if (grund === 'sonstiges' && !kommentar) return appFehler_('EINGABE', 'Bitte kurz schreiben, warum du nicht kommen kannst.');
+    }
     var s = appZusagenTab_(o), zeile = 0;
     appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
-      if (String(z[0]).trim() === t.id && appEmail_(z[4]) === b.email) zeile = APP.R0 + i;
+      if (String(z[0]).trim() === id && appMeineZeile_(z[4], z[3], b)) zeile = APP.R0 + i;
     });
     if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
-    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[t.id, w[1], w[5], b.name, b.email, antwort, antwort ? kommentar : '', new Date()]]);
+    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[id, datumText, titel, b.name, b.email, antwort, antwort ? kommentar : '', new Date(), grund]]);
   } finally {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
-  return { ok: true, antwort: antwort, text: antwort === 'zu' ? 'Zugesagt.' : antwort === 'ab' ? 'Abgesagt.' : 'Antwort zurückgenommen.' };
+  return { ok: true, antwort: antwort, text: antwort === 'zu' ? 'Zugesagt.' : antwort === 'ab' ? 'Abgesagt' + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '.' : 'Antwort zurückgenommen.' };
 }
+
+/** Gehört eine Zusage-Zeile dieser Person? Gleiche E-Mail UND gleicher Name (Geschwister teilen sich die Eltern-Adresse). */
+function appMeineZeile_(email, name, b) { return appEmail_(email) === b.email && appNorm_(name) === appNorm_(b.name); }
+
+function appIstNurGast_(b) { return b.rollen.length === 1 && b.rollen[0] === 'gast'; }
 
 /** Zu-/Absage zu einer Vereins-Veranstaltung (ID „V|<News-ID>“). */
 function appZusageVeranstaltung_(o, b, a, antwort, kommentar) {
@@ -1693,7 +1766,7 @@ function appZusageVeranstaltung_(o, b, a, antwort, kommentar) {
   try {
     var s = appZusagenTab_(o), zeile = 0;
     appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
-      if (String(z[0]).trim() === a.id && appEmail_(z[4]) === b.email) zeile = APP.R0 + i;
+      if (String(z[0]).trim() === a.id && appMeineZeile_(z[4], z[3], b)) zeile = APP.R0 + i;
     });
     if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
     s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[a.id, appDeText_(appDatum_(n.datum)), n.titel, b.name, b.email, antwort, antwort ? kommentar : '', new Date()]]);
@@ -1702,6 +1775,36 @@ function appZusageVeranstaltung_(o, b, a, antwort, kommentar) {
   }
   appCacheNachSchreiben_(b);
   return { ok: true, antwort: antwort, text: antwort === 'zu' ? 'Zugesagt.' : antwort === 'ab' ? 'Abgesagt.' : 'Antwort zurückgenommen.' };
+}
+
+var APP_ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
+
+/** Zu-/Absagen für die Anzeige; Trainer:innen/Obmann sehen bei Absagen den Grund. */
+function appZusagenListe_(zs, mitGrund) {
+  var ab = zs.filter(function (x) { return x.antwort === 'ab'; });
+  var r = { zu: zs.filter(function (x) { return x.antwort === 'zu'; }).map(function (x) { return x.name; }), ab: ab.map(function (x) { return x.name; }) };
+  if (mitGrund) r.abText = ab.map(function (x) {
+    var g = [APP_ABSAGE_GRUENDE[x.grund] || '', x.kommentar].filter(String).join(': ');
+    return x.name + (g ? ' (' + g + ')' : '');
+  });
+  return r;
+}
+
+/**
+ * Abmeldepflicht mit Begründung (Basti 15.12.): Leistungskader (U14 LK, U16 LK, U18 LK) und Walters Gruppe (U18 T1, U20, 2LLD).
+ * Anpassbar ohne Code über die Skripteigenschaft PFLICHT_KADER (Kader mit Komma getrennt).
+ */
+var APP_PFLICHT_STANDARD = ['U14 LK', 'U16 LK', 'U18 LK', 'U18 T1', 'U20', '2LLD'];
+var APP_PFLICHT_LISTE = null;
+function appPflichtKader_(kader) {
+  var norm = function (k) { return String(k).replace(/\s+/g, '').toLowerCase(); };
+  if (!APP_PFLICHT_LISTE) {
+    var liste = APP_PFLICHT_STANDARD;
+    try { var p = PropertiesService.getScriptProperties().getProperty('PFLICHT_KADER'); if (p) liste = appListe_(p); } catch (x) { }
+    APP_PFLICHT_LISTE = liste.map(norm);
+  }
+  var l = APP_PFLICHT_LISTE;
+  return appListe_(kader).some(function (k) { return l.indexOf(norm(k)) >= 0; });
 }
 
 /** Darf absagen: Haupttrainer:in; bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
@@ -1999,7 +2102,7 @@ var APP_ML_FELDER = { status: 'Status', vorname: 'Vorname', nachname: 'Nachname'
 var APP_ML_PRAEFIX = ['saisonSenior', 'saisonJunior', 'saisonMixed', 'liga'];
 // Köpfe dürfen auch die Namen aus der Finanzen-Tabelle tragen (z. B. „Ligagebühr Mixed (LL) – 20 €“)
 var APP_ML_RE = { saisonSenior: /^saisonkarte\s+senior/i, saisonJunior: /^saisonkarte\s+junior/i, saisonMixed: /^saisonkarte\s+mixed/i, liga: /^(zusatzpaket\s+)?liga/i };
-var APP_ML_TRAINER = ['vorname', 'nachname', 'jahrgang', 'geburtsdatum', 'mobil', 'kader'];
+var APP_ML_TRAINER = ['vorname', 'nachname', 'jahrgang', 'geburtsdatum', 'mobil', 'kader', 'id'];   // id für den Kind-QR (0.9.8)
 
 function appMemberBlatt_(o) {
   var s = o.getSheets().filter(function (x) { return /^Memberlist/i.test(x.getName()); })[0];
@@ -2186,7 +2289,7 @@ function AppEinrichten() {
   var last = Math.max(b.getLastRow() - APP.R0 + 1, 1);
   b.getRange(APP.R0, 1, last, 1).insertCheckboxes().setHorizontalAlignment('center');
   b.getRange(APP.R0, 4, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier', 'Obmann, Trainer, Spieler, Admin', 'Vorstand, Trainer, Spieler'], true).setAllowInvalid(true).build());
+    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier', 'Obmann, Trainer, Spieler, Admin', 'Vorstand, Trainer, Spieler', 'Vorstand, Trainer, Spieler, Buffet'], true).setAllowInvalid(true).build());
   b.getRange(APP.R0, 11, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList([APP_SICHTBAR_VORSTAND, APP_SICHTBAR_ALLE], true).setAllowInvalid(true).build());
   appEinsatzTab_(o);

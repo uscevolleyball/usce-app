@@ -109,10 +109,10 @@ assert.ok(!termin(r, 'alt'), 'älter als 14 Tage nicht im Rückblick');
 assert.ok(!termin(r, 'k1'), 'Kraiwiesen ist in der Trainer-Ansicht nicht meins');
 
 // ── Vertretung ──
-assert.strictEqual(call({ aktion: 'terminErsatz', token: philipp, id: 'e1', ersatz: 'Zöschg Jakob' }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'terminErsatz', token: sepp, id: 'e1', ersatz: 'Zöschg Jakob' }).fehler, 'ROLLE', 'Spieler nicht');
 assert.strictEqual(call({ aktion: 'terminErsatz', token: basti, id: 'e1', ersatz: 'Erfunden' }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'terminErsatz', token: basti, id: 'e1', ersatz: 'Alt Anna' }).fehler, 'EINGABE', 'inaktiv');
-assert.strictEqual(call({ aktion: 'terminErsatz', token: basti, id: 'e2', ersatz: 'Bammer Philipp' }).fehler, 'STATUS', 'vergangen');
+assert.ok(termin(call({ aktion: 'termine', token: basti }), 'e2').kannErsatz, '0.9.7: Vertretung auch rückwirkend');
 r = call({ aktion: 'terminErsatz', token: basti, id: 'e1', ersatz: 'bammer philipp' });
 assert.ok(r.ok, JSON.stringify(r));
 const z1 = grZeile(plus(1));
@@ -202,5 +202,16 @@ assert.ok(call({ aktion: 'terminZuruecknehmen', token: sepp, id: 'k1' }).ok);
 r = call({ aktion: 'einstellungen', token: basti, spielt: ['Hobby Kraiwiesn', 'Erfunden'] });
 assert.deepStrictEqual(r.auswahl, { kader: [], coTrainings: false, spielt: ['Hobby Kraiwiesn'] });
 assert.strictEqual(obmann['App-Benutzer'].zelle(3, 9), 'Hobby Kraiwiesn');
+
+// 0.9.7: Obmann ändert die Haupttrainer:in eines Trainings (auch vergangen); Ausfall in der Datei der Haupttrainer:in
+r = call({ aktion: 'termine', token: philipp, alle: true });
+assert.ok(termin(r, 'e2').kannErsatz && termin(r, 'e2').vergangen, 'Obmann darf auch vergangene');
+assert.ok(!termin(call({ aktion: 'termine', token: philipp }), 'e2') || !termin(call({ aktion: 'termine', token: philipp }), 'e2').kannErsatz, 'in der Trainer-Ansicht nicht für fremde Trainings');
+r = call({ aktion: 'terminErsatz', token: philipp, id: 'e2', ersatz: 'Zöschg Jakob' });
+assert.ok(r.ok && /statt Ibertsberger Sebastian/.test(r.text), JSON.stringify(r));
+assert.ok(String(S['Personal Calender'].zelle(pcZeile(plus(-1)), 4)).startsWith('Vertretung: Kleinfeld – Zöschg Jakob'), 'Ausfall bei der Haupttrainer:in');
+assert.strictEqual(termin(call({ aktion: 'termine', token: philipp, alle: true }), 'e2').gefuehrtVon, 'Zöschg Jakob');
+assert.ok(call({ aktion: 'ersatzEntfernen', token: philipp, id: 'e2' }).ok, 'Obmann nimmt Vertretung zurück');
+assert.strictEqual(call({ aktion: 'terminErsatz', token: sepp, id: 'e2', ersatz: 'Zöschg Jakob' }).fehler, 'ROLLE');
 
 console.log('Backend 0.6.0 (Vertretung, Assistenz, Spieler:innen): alle Prüfungen bestanden');

@@ -737,3 +737,61 @@ form.prae-eigen { margin-top: .3rem; }
 /* 0.9.6 Trainergehalt */
 .gehalt-tabelle input.gehalt-feld[inputmode] { width: 5.5em; text-align: right; }
 .gehalt-tabelle td.mitte { text-align: center; }
+
+/* 0.9.7 laufendes Training, Trainer-Zeilen untereinander */
+.laeuft h2::before { content: '● '; color: var(--rot); animation: laeuft-puls 1.6s ease-in-out infinite; }
+@keyframes laeuft-puls { 50% { opacity: 0.25; } }
+.laeuft-eintrag { display: grid; gap: 6px; margin-top: 8px; }
+.laeuft-balken { height: 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); overflow: hidden; }
+.laeuft-balken span { display: block; height: 100%; border-radius: 999px; background: var(--farbe, var(--gold)); transition: width 1s linear; }
+.laeuft-text { margin: 0; }
+.trainer-zeile { display: block; }
+@media (prefers-reduced-motion: reduce) { .laeuft h2::before { animation: none; } .laeuft-balken span { transition: none; } }
+
+/* 0.9.8 Absage mit Grund */
+.absage-grund { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 10px; }
+.absage-grund[hidden] { display: none; }
+.absage-grund select, .absage-grund input { width: 100%; }
+
+/* 0.9.8 Anwesenheit */
+.chip-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.chip { border: 1px solid var(--gold); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.9rem; min-height: 36px; cursor: pointer; }
+.chip.aktiv { background: var(--gold); color: var(--auf-gold); }
+.anw-legende { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; color: var(--text-leise); }
+.anw-legende span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.anw-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.anw-liste li { display: grid; grid-template-columns: minmax(7.5em, 34%) 1fr auto; align-items: center; gap: 8px; font-size: 0.9rem; }
+.anw-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anw-zahl { font-variant-numeric: tabular-nums; color: var(--text-leise); font-size: 0.8rem; white-space: nowrap; }
+.anw-balken { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, currentColor 10%, transparent); }
+.anw-balken span { display: block; height: 100%; }
+.anw-teil { background: var(--gruen); }
+.anw-krank { background: #f0a030; }
+.anw-ab { background: var(--rot); }
+.anw-offen { background: color-mix(in srgb, var(--text-leise) 45%, transparent); }
+@media (max-width: 420px) { .anw-liste li { grid-template-columns: 1fr auto; } .anw-balken { grid-column: 1 / -1; grid-row: 2; } }
+
+/* 0.9.8 Buffet-Schichtplan */
+.bf-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.bf-kopf h2 { margin-bottom: 2px; }
+.bf-kopf p { margin: 0; color: var(--text-leise); }
+.bf-datum { background: var(--gold); color: var(--auf-gold); font-weight: 700; border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
+.bf-abschnitt { margin: 14px 0 6px; padding: 4px 8px; background: var(--gold-flaeche); border-left: 4px solid var(--gold); border-radius: 4px; font-size: 0.95rem; }
+.bf-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.bf-posten { border: 1px solid var(--rand); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; align-content: start; }
+.bf-posten h4 { margin: 0; font-size: 0.95rem; }
+.bf-zeit { margin: 0; font-size: 0.8rem; color: var(--gold); }
+.bf-posten ul { list-style: none; padding: 0; margin: 2px 0; display: grid; gap: 3px; }
+.bf-posten li { font-size: 0.88rem; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); padding: 2px 0; display: flex; align-items: center; gap: 6px; }
+.bf-frei { color: var(--text-leise); font-style: italic; }
+.bf-meins { font-weight: 700; }
+.bf-weg { margin-left: auto; background: none; border: 0; color: var(--rot); font: inherit; cursor: pointer; min-width: 32px; min-height: 28px; }
+.bf-bring { border-style: dashed; }
+.bf-eintragen summary { cursor: pointer; color: var(--gold); font-size: 0.88rem; padding: 4px 0; }
+.bf-eintragen .formular { gap: 6px; }
+.bf-orga { margin-top: 12px; }
+.buffet-alt { opacity: 0.7; }
+
+/* 0.9.8 Geschwister: Umschalter je Kind, Kind-QR */
+.kind-leiste { margin-top: 8px; }
+.kind-qr { margin-top: 10px; display: grid; gap: 8px; }
