@@ -512,6 +512,7 @@ function seiteStart(b) {
       <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
       <p class="hinweis">Angemeldet als ${esc(b.email)}</p>
     </section>
+    <div id="startCamp"></div>
     <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
     ${hatRolle(b, 'trainer') || hatRolle(b, 'obmann') ? `<section class="karte"><h2>Spieler:innen-Ansicht</h2>
       <p class="hinweis klein">${hatRolle(b, 'spieler') ? 'Du siehst die App auch so, wie Mitglieder sie sehen (Umschalter oben).' : 'Selbst mitspielen (z. B. Hobby Kraiwiesen) oder ausprobieren, wie Mitglieder die App sehen: Zu-/Absagen, Mitgliedskarte, Team.'}</p>
@@ -1056,6 +1057,21 @@ function termineLaden(b) {
   datenLaden(schluessel, 'termine', daten, zeichne);
 }
 
+// Camp-Hinweis auf der Startseite (nur wenn der Obmann freigegeben hat und eine Karte im Turnierkader ist)
+async function campHinweisLaden() {
+  const r = await api('campHinweis', { token: lesen(SPEICHER.token) });
+  const ziel = $('startCamp');
+  if (!ziel || !r.ok || !r.camp) return;
+  const c = r.camp;
+  const offen = c.karten.filter((k) => !k.angemeldet).map((k) => k.vorname);
+  const dabei = c.karten.filter((k) => k.angemeldet).map((k) => k.vorname);
+  ziel.innerHTML = `<section class="karte karte-hinweis camp-start"><h2>Camp 2027 – Anmeldung offen</h2>
+    ${c.info ? `<p>${esc(c.info)}</p>` : ''}
+    <p><strong>${c.frei === null ? c.plaetze : c.frei} von ${c.plaetze} Plätzen frei</strong> · Anmeldung bis ${esc(kurzDatum(c.bis))}${c.vorbei ? ' (vorbei)' : ''}</p>
+    ${dabei.length ? `<p class="hinweis klein">Angemeldet: ${dabei.map(esc).join(', ')}</p>` : ''}
+    ${offen.length && !c.vorbei && c.frei !== 0 ? `<p><a class="knopf knopf-klein" href="#profil">${offen.length === 1 ? esc(offen[0]) + ' anmelden' : 'Jetzt anmelden'}</a></p>` : ''}</section>`;
+}
+
 function startLaden(b) {
   const fs = $('formSpielerRolle');
   if (fs) fs.addEventListener('submit', (e) => {
@@ -1068,6 +1084,7 @@ function startLaden(b) {
       setTimeout(() => appZeigen(r.benutzer), 600);
     });
   });
+  if (ansicht(b) === 'spieler') campHinweisLaden();
   if (!ANSICHTEN.some((r) => hatRolle(b, r))) return;
   const { schluessel, daten } = termineAnfrage(b);
   datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
@@ -1467,8 +1484,15 @@ async function mitgliederLaden(b) {
       ${trainer ? '<p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p>' : ''}</section>` : '';
   ziel.innerHTML = `<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
-      ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2><label class="auswahl"><input type="checkbox" id="campFreigabe"${r.campFreigegeben ? ' checked' : ''}> Anmeldung für Mitglieder freigeben</label>
-        <p class="hinweis klein">Solange das aus ist, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil.</p><p class="meldung" role="status"></p></section>` : ''}
+      ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2>
+        <form id="formCamp" class="formular">
+          <div class="zeile-2"><label>Plätze<input name="plaetze" type="number" min="0" max="500" inputmode="numeric" value="${(r.camp && r.camp.plaetze) || ''}"></label>
+          <label>Anmeldeschluss<input name="bis" type="date" value="${esc((r.camp && r.camp.bis) || '')}"></label></div>
+          <label>Kurzinfo für Mitglieder<input name="info" maxlength="300" placeholder="z. B. 6.–10.7.2027, Details folgen als Termin" value="${esc((r.camp && r.camp.info) || '')}"></label>
+          <label class="auswahl"><input type="checkbox" name="frei"${r.campFreigegeben ? ' checked' : ''}> Anmeldung für Mitglieder freigeben</label>
+          <button type="submit" class="knopf knopf-klein">Speichern</button>
+          <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
+          <p class="meldung" role="status"></p></form></section>` : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
@@ -1483,14 +1507,10 @@ async function mitgliederLaden(b) {
     if (!a.ok) h.checked = !h.checked;
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
   }));
-  const cf = $('campFreigabe');
-  if (cf) cf.addEventListener('change', async () => {
-    const m = cf.closest('section').querySelector('.meldung');
-    cf.disabled = true;
-    const a = await api('campFreigabe', { token: lesen(SPEICHER.token), wert: cf.checked });
-    cf.disabled = false;
-    if (!a.ok) cf.checked = !cf.checked;
-    m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.toggle('fehler', !a.ok);
+  const fc = $('formCamp');
+  if (fc) fc.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(fc, 'campFreigabe', { wert: fc.frei.checked, plaetze: Number(fc.plaetze.value) || 0, bis: fc.bis.value, info: fc.info.value.trim() });
   });
   ziel.querySelectorAll('.familie-form').forEach((f) => {
     const los = async (trennen) => {
@@ -1882,7 +1902,7 @@ async function profilLaden(b) {
     const frei = !!r.campFreigegeben;
     const zahl = (art, titel, bezahlt) => `<button type="button" class="knopf knopf-klein knopf-leise camp-qr" data-art="${art}"${frei && c.angemeldet && !bezahlt ? '' : ' disabled'}>${titel}${bezahlt ? ' ✓' : ''}</button>`;
     return `<div class="camp${frei ? '' : ' camp-gesperrt'}" data-id="${esc(id)}"><h3 class="beitrag-titel">Camp 2027${frei ? '' : ' <span class="camp-schloss" aria-label="gesperrt">🔒</span>'}</h3>
-      ${frei ? '' : '<p class="hinweis klein">Die Anmeldung ist noch nicht freigegeben.</p>'}
+      ${frei ? (r.campDaten ? `<p class="hinweis klein">${r.campDaten.info ? esc(r.campDaten.info) + ' · ' : ''}${r.campDaten.plaetze} Plätze · Anmeldung bis ${esc(kurzDatum(r.campDaten.bis))}</p>` : '') : '<p class="hinweis klein">Die Anmeldung ist noch nicht freigegeben.</p>'}
       <label class="auswahl"><input type="checkbox" class="camp-haken"${c.angemeldet ? ' checked' : ''}${frei ? '' : ' disabled'}> ${esc(vor)} zum Camp anmelden</label>
       <div class="knopf-reihe">${zahl('anzahlung', 'Anzahlung', c.anzahlung)}${zahl('restbetrag', 'Restbetrag', c.rest)}</div>
       <p class="meldung" role="status"></p></div>`;

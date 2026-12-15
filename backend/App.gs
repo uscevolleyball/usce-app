@@ -132,6 +132,7 @@ function appVerarbeiten_(a) {
     case 'spielerRolle':  return appMitSitzung_(a.token, function (b) { return appSpielerRolle_(b, a); });
     case 'familieVerknuepfen': return appMitSitzung_(a.token, function (b) { return appFamilieVerknuepfen_(b, a); });
     case 'campFreigabe':  return appMitSitzung_(a.token, function (b) { return appCampFreigabe_(b, a); });
+    case 'campHinweis':   return appMitSitzung_(a.token, function (b) { return appCampHinweis_(b); });
     case 'campAnmelden':  return appMitSitzung_(a.token, function (b) { return appCampAnmelden_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -1990,7 +1991,7 @@ function appMitglieder_(b, a) {
     .map(function (k) { return { name: k, anzahl: zaehler[k] }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
-  if (obmann) r.campFreigegeben = appCampFreigegeben_();
+  if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');
   if (kader) {
     if (!zaehler[kader] && !(obmann && kader === '–')) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
