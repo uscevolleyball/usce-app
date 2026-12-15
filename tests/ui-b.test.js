@@ -48,18 +48,26 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); }, B);
     await page.goto('http://localhost:8766/#start');
     await page.reload();
-    await page.waitForSelector('#startNaechste .termin');
-    ok((await page.$$('#startNaechste .termin')).length === 3, name + ': Start zeigt 3 nächste Trainings');
+    await page.waitForSelector('#startNaechste .tk');
+    ok((await page.$$('#startNaechste .tk')).length === 3, name + ': Start zeigt 3 nächste Trainings');
     await page.screenshot({ path: `${OUT}/${name}-b0-start.png` });
-    await page.click('#navi a[data-seite=termine]'); await page.waitForSelector('#termineInhalt .termin');
+    await page.click('#navi a[data-seite=termine]'); await page.waitForSelector('#termineInhalt .tk');
     const txt = await page.textContent('#termineInhalt');
-    ok(txt.includes('Heute') && txt.includes('Morgen'), name + ': Tage mit Heute/Morgen');
+    ok(!!(await page.$('.tk-tag.heute')), name + ': heutiger Tag hervorgehoben');
     ok(txt.includes('Weihnachtsferien') && txt.includes('Sperre MSE'), name + ': Ferien und Sperren als Hinweis');
     ok((await page.innerHTML('#termineInhalt')).includes('&lt;b&gt;'), name + ': Text wird maskiert (kein HTML aus dem Sheet)');
-    ok((await page.$$('.termin-aus')).length === 1, name + ': entfallenes Training markiert');
+    ok((await page.$$('.tk-aus')).length === 1, name + ': entfallenes Training markiert');
     await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });
-    ok(txt.includes('2. Trainer:in') && txt.includes('Zöschg Jakob'), name + ': Trainer:innen mit Funktion');
-    ok(txt.includes('gewählter Kader'), name + ': Termin aus gewähltem Kader markiert');
+    // Detailseite: Trainer:innen mit Funktion
+    const mitZweitem = await page.$$eval('#termineInhalt a.tk', l => l.map(a => a.getAttribute('href')));
+    let gefunden = false;
+    for (const h of mitZweitem) {
+      await page.goto('http://localhost:' + new URL(page.url()).port + '/' + h); await page.waitForSelector('.td');
+      const d = await page.textContent('.td');
+      if (d.includes('2. Trainer:in') && d.includes('Zöschg Jakob')) { gefunden = true; break; }
+    }
+    ok(gefunden, name + ': Trainer:innen mit Funktion in der Detailseite');
+    await page.click('.td-zurueck'); await page.waitForSelector('#auswahlDetails');
     ok(aufrufe.every(a => a.aktion !== 'termine' || !a.alle), name + ': Trainer-Ansicht fragt nur eigene an');
     // Auswahl speichern
     await page.click('#auswahlDetails summary');
@@ -75,10 +83,10 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     await page.waitForSelector('#navi a[data-seite=obmann]');
     ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
-    await page.click('#navi a[data-seite=termine]'); await page.waitForFunction(() => document.querySelectorAll('.termin').length === 5);
+    await page.click('#navi a[data-seite=termine]'); await page.waitForFunction(() => document.querySelectorAll('.tk').length === 5);
     ok(aufrufe.some(a => a.aktion === 'termine' && a.alle === true), name + ': Obmann-Ansicht zeigt alle Kader');
     ok(!(await page.$('#auswahlDetails')), name + ': Auswahl nur in der Trainer-Ansicht');
-    ok((await page.$$('.termin-fremd')).length === 1, name + ': fremde Trainings abgesetzt');
+    ok((await page.$$('.tk-fremd')).length === 1, name + ': fremde Trainings abgesetzt');
     await page.reload(); await page.waitForSelector('#navi a[data-seite=obmann]');
     ok(true, name + ': Ansicht bleibt nach Neuladen');
     await page.click('#ansichtLeiste button[data-ansicht=trainer]'); await page.waitForSelector('#navi a[data-seite=prae]');

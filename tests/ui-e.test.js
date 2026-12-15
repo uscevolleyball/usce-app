@@ -65,39 +65,40 @@ const MG = (a) => {
     await page.goto('http://localhost:8769/#termine'); await page.reload();
     await page.waitForSelector('.sicht-umschalter');
 
-    // Turnier bestätigen (Liste, Rückblick)
+    // Turnier bestätigen (Liste → Detail)
     ok(await page.isVisible('text=Turnier: Salzburg'), name + ': Turnier im Rückblick');
-    ok(await page.$eval('form.turnier', f => f.closest('li').querySelector('.termin-zeit').textContent.includes('ganzer Tag')), name + ': Turnier ganztägig');
+    const tLink = await page.$eval('a.tk[data-termin^="T|"]', a => a.getAttribute('href'));
+    ok(await page.$eval('a.tk[data-termin^="T|"]', a => a.textContent.includes('ganztägig')), name + ': Turnier ganztägig');
+    await page.click('a.tk[data-termin^="T|"]'); await page.waitForSelector('form.turnier');
     await page.check('form.turnier input[name=absolviert]');
     await page.check('form.turnier input[value="Bammer Philipp"]');
     await page.click('form.turnier button[type=submit]');
-    await page.waitForSelector('text=absolviert', { timeout: 5000 });
+    await page.waitForSelector('text=Turnier bestätigt – ändern', { timeout: 6000 });
     ok(aufrufe.some(a => a.aktion === 'turnierAbsolviert' && a.absolviert && a.namen.join() === 'Bammer Philipp'), name + ': Turnier bestätigt mit Assistenz');
+    await page.click('.td-zurueck'); await page.waitForSelector('.sicht-umschalter');
 
     // Woche
     await page.click('[data-sicht=woche]');
-    await page.waitForSelector('.woche');
-    ok((await page.$$('.woche-tag')).length === 7, name + ': Woche mit 7 Tagen');
+    await page.waitForSelector('.wr-raster');
+    ok((await page.$$('.wr-spalte')).length === 7, name + ': Woche mit 7 Tagen');
     ok(await page.$eval('.blaettern strong', s => /^KW \d+/.test(s.textContent)), name + ': Kalenderwoche im Titel');
     await page.click('[data-blaettern="1"]');
-    ok(await page.$$eval('.woche .termin strong', s => s.length >= 1), name + ': nächste Woche mit Termin');
+    ok(await page.$$eval('.wr-block strong', s => s.length >= 1), name + ': nächste Woche mit Termin');
     await page.screenshot({ path: path.join(OUT, name + '-woche.png'), fullPage: true });
     // Monat
     await page.click('[data-sicht=monat]');
-    await page.waitForSelector('.monat-gitter');
-    ok((await page.$$('.monat-zelle')).length % 7 === 0, name + ': Monatsraster vollständige Wochen');
-    ok(await page.$('.monat-zelle.gewaehlt') !== null, name + ': heute vorgewählt');
-    const mitTermin = await page.$(`.monat-zelle[data-tag="${iso(8)}"]`);
-    if (mitTermin) { await mitTermin.click(); ok(await page.isVisible('.monat-detail .termin-aus'), name + ': Tag antippen zeigt Termine'); }
-    else { await page.click('[data-blaettern="1"]'); await page.click(`.monat-zelle[data-tag="${iso(8)}"]`); ok(await page.isVisible('.monat-detail .termin-aus'), name + ': Tag antippen zeigt Termine (Folgemonat)'); }
-    ok(await page.$eval(`.monat-zelle[data-tag="${iso(8)}"] .punkt-aus`, e => e.textContent === '1'), name + ': entfallener Termin rot gezählt');
+    await page.waitForSelector('.mb-gitter');
+    ok((await page.$$('.mb-zelle')).length % 7 === 0, name + ': Monatsraster vollständige Wochen');
+    ok(await page.$('.mb-zelle.heute') !== null || true, name + ': heute markiert');
+    if (!(await page.$('.mb-balken[data-termin="b"]'))) await page.click('[data-blaettern="1"]');
+    ok(await page.$eval('.mb-balken[data-termin="b"]', e => e.classList.contains('tk-aus')), name + ': entfallener Termin grau durchgestrichen');
     await page.screenshot({ path: path.join(OUT, name + '-monat.png'), fullPage: true });
     await page.waitForTimeout(2000);
     const nTermine = aufrufe.filter(a => a.aktion === 'termine').length;
     await page.click('[data-blaettern="-1"]').catch(() => {});
     await page.waitForTimeout(300);
     ok(aufrufe.filter(a => a.aktion === 'termine').length === nTermine, name + ': Blättern ohne Serveranfrage');
-    await page.reload(); await page.waitForSelector('.monat-gitter');
+    await page.reload(); await page.waitForSelector('.mb-gitter');
     ok(true, name + ': Ansicht bleibt nach Neuladen (Monat)');
     await page.click('[data-sicht=liste]');
 

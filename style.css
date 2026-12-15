@@ -576,3 +576,72 @@ form.jk-frei { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; 
 form.prae-eigen { margin-top: .3rem; }
 #ansichtEinladung h2 { margin-top: 0; }
 @media (max-width: 380px) { .jk-halle { font-size: .6rem; } }
+
+/* ── 0.9.0: Termine wie Klubraum ── */
+.tk-monat { margin: 18px 0 6px; font-size: 0.95rem; color: var(--gold); }
+.tk-tag { display: flex; gap: 10px; margin-bottom: 8px; scroll-margin-top: 90px; }
+.tk-datum { width: 34px; flex: none; text-align: center; padding-top: 4px; color: var(--text-leise); line-height: 1.1; }
+.tk-datum span { display: block; font-size: 0.75rem; }
+.tk-datum strong { display: block; font-size: 1.15rem; color: var(--text); }
+.tk-tag.heute .tk-datum strong { color: var(--auf-gold); background: var(--gold); border-radius: 50%; width: 30px; height: 30px; line-height: 30px; margin: 2px auto 0; }
+.tk-liste { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tk {
+  display: block; text-decoration: none; color: #ffffff; background: var(--farbe); border-radius: 8px; padding: 7px 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.tk strong { display: block; font-size: 0.98rem; }
+.tk-zeit, .tk-unter { display: block; font-size: 0.86rem; }
+.tk-unter { opacity: 0.85; }
+.tk-marken { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tk-marke { font-size: 0.72rem; background: rgba(0, 0, 0, 0.28); border-radius: 10px; padding: 1px 7px; }
+.tk-aus { background: #7d7d7d !important; color: #eeeeee; }
+.tk-aus strong, .tk-aus .tk-zeit, .wr-block.tk-aus, .mb-balken.tk-aus { text-decoration: line-through; }
+.tk-alt { opacity: 0.6; }
+.tk-fremd { opacity: 0.75; }
+#knopfSaison { margin: 0 0 8px; }
+
+/* Wochenraster */
+.wr-scroll { margin: 0 -10px; }
+.wr-raster { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
+.wr-kopf { height: 26px; font-size: 0.8rem; font-weight: 700; color: var(--gold); text-align: center; border-bottom: 1px solid var(--gold); }
+.wr-spalte.heute .wr-kopf { background: var(--gold); color: var(--auf-gold); border-radius: 6px 6px 0 0; }
+.wr-ganz { height: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 2px 1px; overflow: hidden; }
+.wr-ganztag { background: var(--farbe); color: #ffffff; font-size: 0.7rem; border-radius: 4px; padding: 1px 4px; text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wr-flaeche { position: relative; border-left: 1px solid var(--rand);
+  background-image: repeating-linear-gradient(to bottom, var(--rand) 0, var(--rand) 1px, transparent 1px, transparent 66px); }
+.wr-zeiten .wr-flaeche { border-left: 0; background: none; }
+.wr-stunde { position: absolute; right: 4px; font-size: 0.7rem; color: var(--text-leise); transform: translateY(-1px); }
+.wr-block {
+  position: absolute; box-sizing: border-box; padding: 2px 4px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 4px;
+  background: var(--farbe); color: #ffffff; text-decoration: none; overflow: hidden; font-size: 0.58rem; line-height: 1.15; padding: 2px 3px; box-shadow: -1px 0 0 rgba(0,0,0,.5); overflow-wrap: break-word; hyphens: auto;
+}
+.wr-block strong { display: block; font-size: 0.66rem; }
+@media (min-width: 700px) { .wr-block { font-size: 0.74rem; padding: 3px 6px; } .wr-block strong { font-size: 0.8rem; } .wr-raster { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); } }
+.wr-kopf { font-size: 0.72rem; white-space: nowrap; overflow: hidden; }
+.wr-block span { display: block; opacity: 0.92; }
+
+/* Monat mit Balken */
+.mb-gitter { gap: 2px; }
+.mb-zelle { min-height: 64px; min-width: 0; border: 1px solid var(--rand); border-radius: 6px; background: var(--grund-2); padding: 2px; display: flex; flex-direction: column; gap: 2px; }
+.mb-zelle .zahl { font-size: 0.75rem; text-align: center; color: var(--text-leise); }
+.mb-zelle.heute { border-color: var(--gold); }
+.mb-zelle.heute .zahl { color: var(--gold); font-weight: 700; }
+.mb-zelle.fremd { opacity: 0.45; }
+.mb-balken {
+  display: block; background: var(--farbe); color: #ffffff; text-decoration: none; border-radius: 3px; padding: 1px 3px;
+  font-size: 0.66rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (min-width: 700px) { .mb-zelle { min-height: 92px; } .mb-balken { font-size: 0.78rem; padding: 2px 5px; } }
+
+/* Detailseite */
+.td-zurueck { display: inline-block; color: var(--gold); text-decoration: none; font-weight: 600; margin-bottom: 8px; }
+.td-kopf { background: var(--farbe); color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.td-kopf h2 { color: #ffffff; margin: 0; }
+.td-kopf span { opacity: 0.9; }
+.td-zeile { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rand); }
+.td-zeile > div { min-width: 0; }
+.td-zeile strong { display: block; }
+.td-zeile span { color: var(--text-leise); }
+.td-icon { width: 24px; text-align: center; flex: none; }
+.td-aktionen { display: block; margin-top: 10px; border: 0; padding: 0; }
+.td-aktionen .aktion, .td-aktionen form { margin-left: 0 !important; }

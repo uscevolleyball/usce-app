@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.8.0',
+  VERSION: '0.9.0',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -128,6 +128,8 @@ function appVerarbeiten_(a) {
     case 'praeFreigaben': return appMitSitzung_(a.token, function (b) { return appPraeFreigaben_(b, a); });
     case 'praePdf':       return appMitSitzung_(a.token, function (b) { return appPraePdfAnsehen_(b, a); });
     case 'praeEntscheiden': return appMitSitzung_(a.token, function (b) { return appPraeEntscheiden_(b, a); });
+    case 'kartenAnlegen': return appMitSitzung_(a.token, function (b) { return appKartenAnlegen_(b, a); });
+    case 'spielerRolle':  return appMitSitzung_(a.token, function (b) { return appSpielerRolle_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -316,13 +318,16 @@ function appTermine_(b, a) {
   var tage = Math.min(Math.max(Number(a.tage) || 42, 1), 120);
   var alle = !!a.alle && appHatRolle_(b, 'obmann');
   var spieler = !alle && !!a.spieler && appHatRolle_(b, 'spieler');
-  var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + tage + '|' + alle + '|' + spieler + '|' + b.kader.join(',') + '|' + b.coTrainings + '|' + b.spielt.join(','));
+  var saison = !!a.saison;   // Rückblick ab 1. September statt 14 Tage
+  var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + tage + '|' + alle + '|' + spieler + '|' + saison + '|' + b.kader.join(',') + '|' + b.coTrainings + '|' + b.spielt.join(','));
   var c = appCacheLesen_(key);
   if (c) return c;
 
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var heute = appHeute_(), bis = new Date(heute.getTime() + tage * 86400000);
-  var ab = new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000);
+  var ab14 = new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000);
+  var ab = saison ? appSaisonBeginn_(heute) : ab14;
+  if (ab > ab14) ab = ab14;
   var name = appNorm_(b.name);
   var funktionen = appTrainingsFunktionen_(o);
   var einsaetze = appEinsaetze_(o), zusagen = appZusagenLesen_(o);
@@ -369,7 +374,7 @@ function appTermine_(b, a) {
     t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
     t.kannErsatz = offen && binHaupt && !sp;
     t.kannErsatzEntfernen = offen && !!t.gefuehrtVon && (binHaupt || appNorm_(e.geaendertVon) === name);
-    t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t);
+    t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     // Zu-/Absagen: Spieler:in sieht die eigene Antwort, Trainer:innen/Obmann die Liste
     var zs = zusagen[t.id] || [];
     if (spieler) {
@@ -388,7 +393,7 @@ function appTermine_(b, a) {
     var zeigen = alle || t.meins;
     if (vergangen) {
       // Rückblick: Obmann alles, Trainer:innen nur, wo sie geführt oder assistiert haben bzw. Assistenz eintragen können
-      if (!spieler && (alle || binLeitung || binAssistenz)) rueckblick.push(t);
+      if (alle || (!spieler && (binLeitung || binAssistenz)) || (saison && t.meins)) rueckblick.push(t);
       return false;
     }
     return zeigen;
@@ -397,7 +402,7 @@ function appTermine_(b, a) {
   var modus = alle ? 'obmann' : spieler ? 'spieler' : 'trainer';
   appTurniere_(o, b, ab, bis, einsaetze, modus).forEach(function (t) {
     if (!t.vergangen) termine.push(t);
-    else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz'))) rueckblick.push(t);
+    else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
   });
   var sortieren = function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); };
   termine.sort(sortieren);
@@ -411,7 +416,7 @@ function appTermine_(b, a) {
     return { name: z[0], von: appIsoAusDe_(z[1]), bis: appIsoAusDe_(z[2]) };
   }).filter(function (f) { return f.von && f.bis && appDatum_(f.bis) >= heute && appDatum_(f.von) <= bis; });
 
-  var r = { ok: true, alle: alle, spieler: spieler, von: appIso_(heute), bis: appIso_(bis), termine: termine, rueckblick: rueckblick,
+  var r = { ok: true, alle: alle, spieler: spieler, saison: saison, rueckblickAb: appIso_(ab), von: appIso_(heute), bis: appIso_(bis), termine: termine, rueckblick: rueckblick,
     sperren: sperren, ferien: ferien,
     kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
     auswahl: { kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt }, stand: new Date().toISOString() };
@@ -1335,6 +1340,11 @@ function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
 // Verantwortliche mit Hallenschlüssel: dürfen absagen, keine Vertretung/Assistenz/PRAE.
 
 var APP_RUECKBLICK_TAGE = 14;
+
+/** 1. September der laufenden Saison (ab September neue Saison). */
+function appSaisonBeginn_(heute) {
+  return new Date(heute.getMonth() >= 8 ? heute.getFullYear() : heute.getFullYear() - 1, 8, 1);
+}
 var APP_SPIELER_RE = /kraiwies/i;      // Tab-Name ist „Hobby Kraiwiesn“
 var APP_TAB_EINSATZ = 'App-Einsätze';
 var APP_KOPF_EINSATZ = ['Termin-ID', 'Datum', 'Training', 'Geplant (Haupttrainer:in)', 'Geführt von', 'Assistenz 1', 'Assistenz 2', 'Geändert von', 'Geändert am', 'Stunden eingetragen'];
