@@ -102,7 +102,7 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
 ## Update auf 0.9.0 (Termine wie Klubraum, Spieler-Ansicht, Termine ab 1. September, Mitgliederkarten)
 
-1. Im Projekt „USCE App API“ die Datei **Code.gs** (entspricht `backend/App.gs`) komplett ersetzen, ebenso **Verein.gs** mit `backend/Verein.gs`. Speichern.
+1. Im Projekt „USCE App API“ die Datei **App.gs** komplett durch `backend/App.gs` ersetzen, ebenso **Verein.gs** mit `backend/Verein.gs`. Speichern.
 2. Bereitstellen → **Bereitstellungen verwalten** → bestehende Bereitstellung mit dem Stift bearbeiten → Version „Neue Version“ → Bereitstellen. *Nicht* „Neue Bereitstellung“ (die hätte eine neue Adresse).
 3. Prüfen: die Web-App-Adresse im Browser öffnen, dort muss `"version":"0.9.0"` stehen.
 4. Erst danach mergen.
