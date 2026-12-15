@@ -377,6 +377,19 @@ r = call({ aktion: 'trainergehalt', token: rita, ansicht: 'obmann' });
 assert.ok(r.ok && !r.kannAendern, 'Vorstand liest Trainergehalt');
 assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: rita, ansicht: 'obmann', art: 'kader', zeile: 15, name: 'Hobby Mixed', feld: 'bezahlt', wert: false }).fehler, 'ROLLE', 'Vorstand ändert nicht');
 
+// 0.9.7: PRAE-Stände als News für die Trainer:in (7 Tage)
+ctx.appPraeZeileSchreiben_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), 'Ibertsberger Sebastian', 'basti@example.org', 2026, 11,
+  { 'Status': 'freigegeben', 'Übermittelt am': new Date(Date.now() - 2 * 864e5), 'Entschieden am': new Date(Date.now() - 864e5) });
+ctx.appPraeZeileSchreiben_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), 'Ibertsberger Sebastian', 'basti@example.org', 2026, 9,
+  { 'Status': 'überwiesen', 'Übermittelt am': new Date(Date.now() - 30 * 864e5), 'Entschieden am': new Date(Date.now() - 20 * 864e5), 'Erledigt am': new Date(Date.now() - 10 * 864e5) });
+r = call({ aktion: 'news', token: basti, ansicht: 'trainer' });
+const pn = r.news.filter(n => n.art === 'prae').map(n => n.titel);
+assert.ok(pn.includes('PRAE November 2026 übermittelt') && pn.includes('PRAE November 2026 freigegeben'), JSON.stringify(pn));
+assert.ok(!pn.some(t => /September/.test(t)), 'älter als 7 Tage verschwindet');
+assert.strictEqual(r.news[0].art, 'prae', 'PRAE-Meldungen ganz oben');
+assert.strictEqual(pn[0], 'PRAE November 2026 freigegeben', 'neueste zuerst');
+assert.ok(!call({ aktion: 'news', token: basti, ansicht: 'obmann' }).news.some(n => n.art === 'prae'), 'nur Ansicht Trainer:in');
+
 // 0.9.6: Vorstand sieht die Obmann-Ansicht nur
 assert.ok(call({ aktion: 'beitraegeOffen', token: rita, ansicht: 'obmann' }).ok, 'Vorstand liest offene Beiträge');
 r = call({ aktion: 'antraege', token: rita, ansicht: 'obmann' });

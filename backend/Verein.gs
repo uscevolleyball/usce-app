@@ -1701,9 +1701,39 @@ function appNews_(b, a) {
     liste.push({ id: 'F|' + von, art: 'ferien', titel: z[0], datum: von, datumBis: bis, text: 'Ferientrainings statt Regeltraining', sortierung: von < hIso ? hIso : von });
   });
   liste.sort(function (x, y) { return String(x.sortierung).localeCompare(String(y.sortierung)); });
-  var r = { ok: true, news: liste.slice(0, 12), darfBearbeiten: modus === 'obmann' };
+  // 0.9.7: eigene PRAE-Stände (übermittelt, freigegeben/zurückgewiesen, überwiesen) je 7 Tage, ganz oben – nur Ansicht Trainer:in
+  if (modus === 'trainer' && appHatRolle_(b, 'trainer')) liste = appPraeNews_(o, b).concat(liste);
+  var r = { ok: true, news: liste.slice(0, 15), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
+}
+
+var APP_PRAE_NEWS_TAGE = 7;
+
+/** PRAE-Meldungen der angemeldeten Person aus App-PRAE: jede Stufe bleibt 7 Tage im Feed. */
+function appPraeNews_(o, b) {
+  if (!o.getSheetByName(APP_TAB_PRAE)) return [];
+  var jetzt = Date.now(), out = [];
+  var dt = function (v) { var d = v instanceof Date ? v : (v ? new Date(v) : null); return d && !isNaN(d.getTime()) ? d : null; };
+  appPraeZeilen_(o).forEach(function (x) {
+    if (appNorm_(x.name) !== appNorm_(b.name) && !(x.email && x.email === b.email)) return;
+    var mon = APP_MONATE[x.monat - 1] + ' ' + x.jahr, summe = x.summe ? appEuro_(x.summe) : '';
+    var stufen = [
+      { d: dt(x.uebermittelt), art: 'übermittelt', titel: 'PRAE ' + mon + ' übermittelt', text: [summe, 'wartet auf die Freigabe durch den Obmann'].filter(String).join(' · ') },
+      { d: dt(x.am), art: /zurück/i.test(x.status) ? 'zurückgewiesen' : 'freigegeben',
+        titel: 'PRAE ' + mon + (/zurück/i.test(x.status) ? ' zurückgewiesen' : ' freigegeben'),
+        text: /zurück/i.test(x.status) ? (x.grund || 'Bitte korrigieren und neu übermitteln.') : [summe, 'geht an den Kassier'].filter(String).join(' · ') },
+      { d: dt(x.erledigt), art: 'überwiesen', titel: 'PRAE ' + mon + ' überwiesen', text: summe }
+    ];
+    stufen.forEach(function (st, i) {
+      if (!st.d || jetzt - st.d.getTime() > APP_PRAE_NEWS_TAGE * 864e5 || st.d.getTime() > jetzt + 864e5) return;
+      if (i === 1 && !/freigegeben|zurück|überwiesen/i.test(x.status)) return;   // Entscheidung wieder offen (neu übermittelt)
+      out.push({ id: 'P|' + x.jahr + '-' + x.monat + '|' + i, art: 'prae', stufe: st.art, titel: st.titel, datum: appIso_(st.d), text: st.text, sortierung: '', zeit: st.d.getTime() });
+    });
+  });
+  out.sort(function (x, y) { return y.zeit - x.zeit; });
+  out.forEach(function (n) { delete n.zeit; });
+  return out;
 }
 
 var APP_HALLEN_NAME = { VSE: 'VS Eugendorf', MSE: 'MS Eugendorf', VSK: 'VS Kraiwiesen' };

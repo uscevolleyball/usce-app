@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.6',
+  VERSION: '0.9.7',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -419,8 +419,10 @@ function appTermine_(b, a) {
     t.kannZuruecknehmen = !vergangen && t.status === 'abgesagt' && appNorm_(t.geaendertVon) === name;
     t.kannTrotzdem = !vergangen && !spieler && binHaupt && !sp && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
     t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
-    t.kannErsatz = offen && binHaupt && !sp;
-    t.kannErsatzEntfernen = offen && !!t.gefuehrtVon && (binHaupt || appNorm_(e.geaendertVon) === name);
+    // 0.9.7: Vertretung auch rückwirkend (vergangene Trainings) – Haupttrainer:in oder Obmann (Ansicht Obmann)
+    var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
+    t.kannErsatz = geplant && !spieler && !sp && (binHaupt || obmannDarf);
+    t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     // Zu-/Absagen: Spieler:in sieht die eigene Antwort, Trainer:innen/Obmann die Liste
     var zs = zusagen[t.id] || [];
@@ -472,7 +474,7 @@ function appTermine_(b, a) {
     sperren: sperren, ferien: ferien,
     kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
     auswahl: { kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt }, stand: new Date().toISOString() };
-  if (!spieler && appHatRolle_(b, 'trainer')) r.trainerListe = appTrainerDateien_(o).liste;
+  if (!spieler && (appHatRolle_(b, 'trainer') || alle)) r.trainerListe = appTrainerDateien_(o).liste;
   appCacheSchreiben_(key, r);
   return r;
 }
@@ -1559,11 +1561,12 @@ function appTerminErsatz_(b, a) {
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     w = r.werte;
     var t = appTerminDaten_(w);
-    if (appNorm_(w[9]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer ein.');
+    var obmannDarf = appHatRolle_(b, 'obmann') && !b.nurLesen;
+    if (appNorm_(w[9]) !== appNorm_(b.name) && !obmannDarf) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
     if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine Vertretung.');
     if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
-    if (!t.datum || appDatum_(t.datum) < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht mehr geändert werden.');
-    if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das bist du selbst.');
+    if (!t.datum) return appFehler_('STATUS', 'Termin ohne Datum.');
+    if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das ist die geplante Haupttrainerin bzw. der geplante Haupttrainer.');
     alt = appEinsaetze_(o)[t.id] || { assistenz: [], stunden: [] };
     if (appNorm_(alt.gefuehrtVon) === appNorm_(ersatz)) return { ok: true, text: ersatz + ' ist bereits als Vertretung eingetragen.' };
     var stunden = alt.gefuehrtVon ? appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise) : (alt.stunden || []);
@@ -1575,13 +1578,16 @@ function appTerminErsatz_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  if (b.trainerDatei) {
-    if (alt.gefuehrtVon) appAusfallEntfernen_(b, w[1], 'Vertretung: ' + w[5]);
-    var h = appAusfallVermerken_(b, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz);
-    if (h) hinweise.unshift(h);
+  // Ausfall immer in der Trainerdatei der geplanten Haupttrainer:in vermerken (auch wenn der Obmann einträgt)
+  var hauptDatei = td.dateien[appNorm_(w[9])];
+  if (hauptDatei) {
+    var haupt = { trainerDatei: hauptDatei };
+    if (alt.gefuehrtVon) appAusfallEntfernen_(haupt, w[1], 'Vertretung: ' + w[5]);
+    var h = appAusfallVermerken_(haupt, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz);
+    if (h) hinweise.unshift(appNorm_(w[9]) === appNorm_(b.name) ? h : h.replace('deiner Trainerdatei', 'der Trainerdatei von ' + w[9]));
   }
   appCacheNachSchreiben_(b);
-  return { ok: true, text: 'Vertretung durch ' + ersatz + ' eingetragen.' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
+  return { ok: true, text: ersatz + ' als Vertretung eingetragen (statt ' + w[9] + ').' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
 /** Vertretung wieder entfernen: Haupttrainer:in übernimmt wieder. */
@@ -1596,11 +1602,11 @@ function appErsatzEntfernen_(b, a) {
     w = r.werte;
     var t = appTerminDaten_(w), alt = appEinsaetze_(o)[t.id];
     if (!alt || !alt.gefuehrtVon) return appFehler_('STATUS', 'Keine Vertretung eingetragen.');
-    if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer.');
-    if (!t.datum || appDatum_(t.datum) < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht mehr geändert werden.');
+    if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen))
+      return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
     var stunden = appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise);
     appEinsatzSchreiben_(o, t.id, w, { gefuehrtVon: '', assistenz: alt.assistenz, stunden: stunden }, b.name);
-    if (String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && appNorm_(w[15]) === appNorm_(b.name)) tm.getRange(r.zeile, 16, 1, 2).clearContent();
+    if (String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && (appNorm_(w[15]) === appNorm_(b.name) || appHatRolle_(b, 'obmann'))) tm.getRange(r.zeile, 16, 1, 2).clearContent();
   } finally {
     lock.releaseLock();
   }

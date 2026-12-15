@@ -100,6 +100,21 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.7 (laufendes Training, Haupttrainer:in ändern, PRAE-News)
+
+Geändert: **App.gs** und **Verein.gs** (Kassa.gs und Push.gs bleiben).
+
+1. Im Skript „USCE App API“ `App.gs` und `Verein.gs` ersetzen und speichern.
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version **Neue Version** → Bereitstellen. Die exec-URL muss `"version":"0.9.7"` zeigen.
+3. Erst dann den Pull Request mergen.
+
+| Was | Wer |
+|---|---|
+| Startseite: Karte „Aktuell laufendes Training“ mit Zeitbalken (Prozent, Restzeit), aktualisiert sich alle 30 s | Mitglied, Trainer:in, Obmann |
+| Haupttrainer:in an einem Tag ändern (Vertretung) – jetzt bei jedem Training, auch vergangenen; die Haupttrainer:in selbst oder der Obmann in der Ansicht Obmann. Stunden gehen an die Vertretung, Ausfall in der Datei der geplanten Haupttrainer:in (nicht in schon übermittelten Monaten). | Haupttrainer:in, Obmann |
+| News: eigene PRAE „übermittelt“, „freigegeben“/„zurückgewiesen“, „überwiesen“ – jede Stufe 7 Tage ganz oben im Feed (Quelle: Tab App-PRAE) | Trainer:in |
+| Gehalt: Urgestein steht oben; Trainer:innen im Termin untereinander | – |
+
 ## Update auf 0.9.6 (Trainer:innen in der App, Rolle Vorstand, Trainergehalt)
 
 Geändert: **App.gs** und **Kassa.gs** (Verein.gs und Push.gs bleiben).

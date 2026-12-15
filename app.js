@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.6';
+const APP_VERSION = '0.9.7';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -541,6 +541,7 @@ function seiteStart(b) {
     </section>
     <div id="startNews"></div>
     <div id="startCamp"></div>
+    <div id="startLaeuft"></div>
     ${ansicht(b) === 'kassier' ? '<section class="karte" id="startKassa"><h2>Kassa</h2><p class="hinweis">Wird geladen …</p></section>' : '<section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>'}
     ${(ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann' ? `<section class="karte" id="schnupperKarte"><h2>Schnupperer</h2>
       <p class="hinweis klein">Ein QR-Code je Kader: Wer ihn scannt, ist mit Vor- und Nachnamen als Gast in der App, sieht die nächsten Trainings und sagt zu oder ab. Nach 4 Trainings füllt man die Anmeldung direkt in der App aus.</p>
@@ -555,17 +556,18 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶' };
 
 function newsZeit(n) {
   if (n.art === 'ferien') return `${kurzDatum(n.datum)}–${kurzDatum(n.datumBis)}`;
+  if (n.art === 'prae') return n.datum ? 'am ' + datumText(n.datum) : '';
   const tag = n.datum ? datumText(n.datum) : '';
   return [tag, n.von ? (n.bis ? `${n.von} – ${n.bis}` : `ab ${n.von}`) : (n.art === 'sperre' ? 'ganzer Tag' : '')].filter(Boolean).join(' · ');
 }
 
 function newsEintrag(n, darf) {
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
-  const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : esc(n.titel);
+  const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>` : esc(n.titel);
   return `<li class="news-eintrag news-${esc(n.art)}">
       <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
       <div><strong>${titel}</strong>
@@ -783,10 +785,11 @@ function terminAktionen(t) {
   if (t.kannErsatz && trainerListe.length) {
     const optionen = trainerListe.filter((n) => n !== t.haupt)
       .map((n) => `<option${n === t.gefuehrtVon ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    teile.push(`<details class="aktion aktion-neutral"><summary>${t.gefuehrtVon ? 'Vertretung ändern' : 'Vertretung'}</summary>
+    const selbst = benutzer && t.haupt === benutzer.name;
+    teile.push(`<details class="aktion aktion-neutral"><summary>${t.gefuehrtVon ? 'Haupttrainer:in an diesem Tag ändern' : 'Haupttrainer:in an diesem Tag ändern (Vertretung)'}</summary>
         <form class="ersatz" data-id="${esc(t.id)}">
-          <label>Wer übernimmt?<select name="ersatz" required><option value="">– bitte wählen –</option>${optionen}</select></label>
-          <p class="hinweis klein">Du wirst durchgestrichen, die Vertretung hervorgehoben. Die Stunden kommen in deren Trainerdatei, bei dir fällt nur dieses Training weg.</p>
+          <label>${t.vergangen ? 'Wer hat das Training geleitet?' : 'Wer übernimmt?'}<select name="ersatz" required><option value="">– bitte wählen –</option>${optionen}</select></label>
+          <p class="hinweis klein">${selbst ? 'Du wirst' : esc(t.haupt) + ' wird'} durchgestrichen, die Vertretung hervorgehoben. Die Stunden kommen in deren Trainerdatei, bei ${selbst ? 'dir' : esc(t.haupt)} fällt nur dieses Training weg (nicht in einem schon übermittelten Monat).</p>
           <button type="submit" class="knopf knopf-klein">Vertretung eintragen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
@@ -1093,7 +1096,7 @@ function termineLaden(b) {
     trainerListe = r.trainerListe || [];
     letzteTermine = { r, ausGeraet, zeichne };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
-    const mitAktionen = !ausGeraet && a !== 'obmann';
+    const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
     const sicht = terminSicht();
     const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const rb = r.rueckblick || [];
@@ -1125,7 +1128,6 @@ function termineLaden(b) {
       kalenderVersatz[sicht] = (kalenderVersatz[sicht] || 0) + Number(k.dataset.blaettern); kalenderTag = ''; termineNeuZeichnen();
     }));
     ziel.querySelectorAll('[data-tag]').forEach((k) => k.addEventListener('click', () => { kalenderTag = k.dataset.tag; termineNeuZeichnen(); }));
-    if (a === 'obmann') return;
     if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
     const neuLaden = (antwort) => {
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
@@ -1231,6 +1233,7 @@ function startLaden(b) {
     if (!ziel) return;
     const titel = ansicht(b) === 'spieler' ? 'Nächste Termine' : 'Nächste Trainings';
     if (!r) { ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    laufendZeigen(r.termine);
     const naechste = r.termine.slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
       ${naechste.length ? termineKompakt(naechste) : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
@@ -3208,7 +3211,7 @@ function gehaltLaden() {
     const tr = r.trainer;
     ziel.innerHTML = `<section class="karte"><h2>Stundensatz je Trainer-Rolle</h2>
         <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Trainer-Rolle</th><th>€ / Std.</th><th>Turniertag €</th></tr></thead>
-        <tbody>${r.rollen.map((x) => `<tr><th scope="row">${esc(x.rolle)}</th><td>${feld('rolle', x, x.rolle, 'stundensatz', x.stundensatz)}</td><td>${feld('rolle', x, x.rolle, 'turniertag', x.turniertag)}</td></tr>`).join('')}</tbody></table></div></section>
+        <tbody>${r.rollen.slice().sort((x, y) => (/urgestein/i.test(y.rolle) ? 1 : 0) - (/urgestein/i.test(x.rolle) ? 1 : 0)).map((x) => `<tr><th scope="row">${esc(x.rolle)}</th><td>${feld('rolle', x, x.rolle, 'stundensatz', x.stundensatz)}</td><td>${feld('rolle', x, x.rolle, 'turniertag', x.turniertag)}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="karte"><h2>Bonus je Kader</h2>
         <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Kader</th><th>Bonus / h €</th><th>bezahlt</th></tr></thead>
         <tbody>${r.kader.map((x) => `<tr><th scope="row">${esc(x.kader)}</th><td>${feld('kader', x, x.kader, 'bonus', x.bonus)}</td>
@@ -3234,5 +3237,31 @@ function gehaltLaden() {
       if (!a.ok && a.fehler === 'STATUS') setTimeout(gehaltLaden, 2000);
     }));
   });
+}
+
+// ═════════════════════════════ 0.9.7 Aktuell laufendes Training (Startseite) ═════════════════════════════
+
+let laufendTimer = null;
+
+function laufendZeigen(termine) {
+  if (laufendTimer) { clearInterval(laufendTimer); laufendTimer = null; }
+  const zeichnen = () => {
+    const ziel = $('startLaeuft');
+    if (!ziel) { clearInterval(laufendTimer); laufendTimer = null; return; }
+    const jetzt = new Date(), heute = isoVon(jetzt), min = jetzt.getHours() * 60 + jetzt.getMinutes() + jetzt.getSeconds() / 60;
+    const laufen = (termine || []).filter((t) => t.datum === heute && !terminAus(t) && minuten(t.beginn) != null && minuten(t.ende) != null
+      && minuten(t.beginn) <= min && min < minuten(t.ende));
+    if (!laufen.length) { ziel.innerHTML = ''; return; }
+    ziel.innerHTML = `<section class="karte laeuft"><h2>${laufen.length > 1 ? 'Aktuell laufende Trainings' : 'Aktuell laufendes Training'}</h2>
+      ${laufen.map((t) => {
+        const b = minuten(t.beginn), e = minuten(t.ende), p = Math.max(0, Math.min(100, ((min - b) / (e - b)) * 100)), rest = Math.ceil(e - min);
+        return `<div class="laeuft-eintrag">${terminKarte(t)}
+          <div class="laeuft-balken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p)}" aria-label="Fortschritt ${esc(t.training)}">
+            <span style="width:${p.toFixed(1)}%;--farbe:${kaderFarbe(t)}"></span></div>
+          <p class="hinweis klein laeuft-text">${Math.round(p)} % · noch ${rest >= 60 ? Math.floor(rest / 60) + ' h ' + (rest % 60) + ' min' : rest + ' min'} (bis ${esc(t.ende)})</p></div>`;
+      }).join('')}</section>`;
+  };
+  zeichnen();
+  laufendTimer = setInterval(zeichnen, 30000);
 }
 

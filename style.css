@@ -737,3 +737,13 @@ form.prae-eigen { margin-top: .3rem; }
 /* 0.9.6 Trainergehalt */
 .gehalt-tabelle input.gehalt-feld[inputmode] { width: 5.5em; text-align: right; }
 .gehalt-tabelle td.mitte { text-align: center; }
+
+/* 0.9.7 laufendes Training, Trainer-Zeilen untereinander */
+.laeuft h2::before { content: '● '; color: var(--rot); animation: laeuft-puls 1.6s ease-in-out infinite; }
+@keyframes laeuft-puls { 50% { opacity: 0.25; } }
+.laeuft-eintrag { display: grid; gap: 6px; margin-top: 8px; }
+.laeuft-balken { height: 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); overflow: hidden; }
+.laeuft-balken span { display: block; height: 100%; border-radius: 999px; background: var(--farbe, var(--gold)); transition: width 1s linear; }
+.laeuft-text { margin: 0; }
+.trainer-zeile { display: block; }
+@media (prefers-reduced-motion: reduce) { .laeuft h2::before { animation: none; } .laeuft-balken span { transition: none; } }
