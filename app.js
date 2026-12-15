@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.2';
+const APP_VERSION = '0.9.3';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -101,7 +101,7 @@ if (systemHell && systemHell.addEventListener) systemHell.addEventListener('chan
 themaAnwenden();
 
 // Startseite und Ansicht beim Öffnen (am Gerät gespeichert)
-const ANSICHT_NAMEN = { trainer: 'Trainer:in', obmann: 'Obmann', spieler: 'Spieler:in' };
+const ANSICHT_NAMEN = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann' };   // 0.9.3: Mitglied zuerst (Hauptansicht)
 
 /** Seiten, die die Person in irgendeiner ihrer Ansichten sieht. */
 function startseitenFuer(b) {
@@ -316,6 +316,7 @@ const SPEICHER = { token: 'usce.token', benutzer: 'usce.benutzer', email: 'usce.
 const $ = (id) => document.getElementById(id);
 
 function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lesenJson(k) { try { return JSON.parse(lesen(k) || 'null'); } catch (e) { return null; } }
 function schreiben(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* privat */ } }
 
 /** Anfrage an die Apps-Script-Web-App. text/plain vermeidet die CORS-Vorabanfrage. */
@@ -439,8 +440,8 @@ const SEITEN = {
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil }
 };
 
-const ANSICHTEN = ['trainer', 'obmann', 'spieler'];
-const ANSICHT_NAME = { trainer: 'Trainer:in', obmann: 'Obmann', spieler: 'Spieler:in' };
+const ANSICHTEN = ['spieler', 'trainer', 'obmann'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
+const ANSICHT_NAME = ANSICHT_NAMEN;
 
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
@@ -503,22 +504,125 @@ function seiteZeichnen() {
 
 window.addEventListener('hashchange', seiteZeichnen);
 
-const ROLLEN_NAME = { obmann: 'Obmann / Vorstand', trainer: 'Trainer:in', spieler: 'Spieler:in' };
+const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand' };
 
 function seiteStart(b) {
-  const rollen = (b.rollen || []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r] || r)}</span>`).join(' ');
+  const rollen = ['spieler', 'trainer', 'obmann'].filter((r) => hatRolle(b, r)).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
+  // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
+  const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
   return `<section class="karte">
       <h2>Hallo ${esc(b.vorname || b.name)}</h2>
       <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
       <p class="hinweis">Angemeldet als ${esc(b.email)}</p>
     </section>
+    <div id="startNews"></div>
     <div id="startCamp"></div>
     <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
-    ${hatRolle(b, 'trainer') || hatRolle(b, 'obmann') ? `<section class="karte"><h2>Spieler:innen-Ansicht</h2>
-      <p class="hinweis klein">${hatRolle(b, 'spieler') ? 'Du siehst die App auch so, wie Mitglieder sie sehen (Umschalter oben).' : 'Selbst mitspielen (z. B. Hobby Kraiwiesen) oder ausprobieren, wie Mitglieder die App sehen: Zu-/Absagen, Mitgliedskarte, Team.'}</p>
-      <form id="formSpielerRolle" class="formular" data-wert="${hatRolle(b, 'spieler') ? '' : '1'}">
-        <button type="submit" class="knopf ${hatRolle(b, 'spieler') ? 'knopf-leise ' : ''}knopf-klein">${hatRolle(b, 'spieler') ? 'Spieler-Ansicht ausschalten' : 'Spieler-Ansicht einschalten'}</button>
+    ${frage ? `<section class="karte karte-hinweis" id="mitgliedFrage"><h2>Mitgliederansicht dazunehmen?</h2>
+      <p class="hinweis klein">Damit siehst du die App auch so wie die Mitglieder: Vereins-News, Zu-/Absagen, Mitgliedskarte, Team. Selbst mitspielen (z. B. Hobby Kraiwiesen) geht auch.</p>
+      <form id="formSpielerRolle" class="formular knopf-reihe" data-wert="1">
+        <button type="submit" class="knopf knopf-klein">Ja, Mitgliederansicht dazunehmen</button>
+        <button type="button" class="knopf knopf-leise knopf-klein" id="knopfMitgliedNein">Nein, danke</button>
         <p class="meldung" role="status" aria-live="polite"></p></form></section>` : ''}`;
+}
+
+// ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
+
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️' };
+
+function newsZeit(n) {
+  if (n.art === 'ferien') return `${kurzDatum(n.datum)}–${kurzDatum(n.datumBis)}`;
+  const tag = n.datum ? datumText(n.datum) : '';
+  return [tag, n.von ? (n.bis ? `${n.von} – ${n.bis}` : `ab ${n.von}`) : (n.art === 'sperre' ? 'ganzer Tag' : '')].filter(Boolean).join(' · ');
+}
+
+function newsEintrag(n, darf) {
+  const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
+  const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : esc(n.titel);
+  return `<li class="news-eintrag news-${esc(n.art)}">
+      <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
+      <div><strong>${titel}</strong>
+        <span class="news-zeit">${esc(newsZeit(n))}</span>
+        ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
+        ${n.text ? `<span class="news-text">${esc(n.text)}</span>` : ''}
+        ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
+        ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
+      </div></li>`;
+}
+
+function newsFormular(n, kaderListe) {
+  n = n || { art: 'veranstaltung' };
+  const k = (n.fuer && n.fuer !== 'Alle') ? n.fuer.split(',').map((x) => x.trim()) : [];
+  return `<form id="formNews" class="formular" data-id="${esc(n.id || '')}">
+      <h3>${n.id ? 'Eintrag ändern' : 'Neue News / Veranstaltung'}</h3>
+      <label>Art <select name="art"><option value="veranstaltung"${n.art !== 'info' ? ' selected' : ''}>Veranstaltung (kommt in den Kalender)</option><option value="info"${n.art === 'info' ? ' selected' : ''}>Info (nur News)</option></select></label>
+      <label>Titel <input name="titel" maxlength="80" required value="${esc(n.titel || '')}"></label>
+      <div class="feld-reihe"><label>Datum <input type="date" name="datum" value="${esc(n.datum || '')}"></label>
+        <label>Von <input type="time" name="von" value="${esc(n.von || '')}"></label>
+        <label>Bis <input type="time" name="bis" value="${esc(n.bis || '')}"></label></div>
+      <label>Ort <input name="ort" maxlength="80" value="${esc(n.ort || '')}" placeholder="z. B. Volksschule Eugendorf"></label>
+      <label>Adresse <input name="adresse" maxlength="120" value="${esc(n.adresse || '')}" placeholder="z. B. Dorf 5, 5301 Eugendorf"></label>
+      <label>Beschreibung <textarea name="text" rows="3" maxlength="600">${esc(n.text || '')}</textarea></label>
+      <label class="auswahl"><input type="checkbox" name="alle"${k.length ? '' : ' checked'}> Für alle Mitglieder</label>
+      <details class="news-kader"${k.length ? ' open' : ''}><summary>Nur bestimmte Kader</summary>
+        <div class="auswahl-gitter">${(kaderListe || []).map((x) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(x)}"${k.indexOf(x) >= 0 ? ' checked' : ''}> ${esc(x)}</label>`).join('')}</div></details>
+      <label>Info anzeigen bis <input type="date" name="anzeigenBis" value="${esc(n.anzeigenBis || '')}"></label>
+      <p class="hinweis klein">Veranstaltungen erscheinen bei allen (bzw. den gewählten Kadern) in Terminen und Kalender-Abo, Mitglieder können zu- oder absagen. Infos stehen bis „anzeigen bis“ (sonst bis zum Datum) auf der Startseite.</p>
+      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-leise knopf-klein" id="knopfNewsAbbrechen">Abbrechen</button></div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+let newsDaten = null;
+
+async function newsLaden(b) {
+  const ziel = $('startNews');
+  if (!ziel) return;
+  const a = ansicht(b), darf = a === 'obmann';
+  const zeichne = (r) => {
+    if (!$('startNews')) return;
+    newsDaten = r;
+    const liste = (r && r.news) || [];
+    if (!liste.length && !darf) { ziel.innerHTML = ''; return; }
+    ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2>
+        ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
+        ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
+        ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
+    if (!darf) return;
+    const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
+    const formOeffnen = (n) => {
+      $('newsBearbeiten').innerHTML = newsFormular(n, kaderListe);
+      const f = $('formNews');
+      $('knopfNewsAbbrechen').addEventListener('click', () => zeichne(newsDaten));
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const kader = [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value);
+        const d = { id: f.dataset.id || undefined, art: f.art.value, titel: f.titel.value.trim(), datum: f.datum.value, von: f.von.value, bis: f.bis.value,
+          ort: f.ort.value.trim(), adresse: f.adresse.value.trim(), text: f.text.value.trim(), alle: f.alle.checked || !kader.length, kader, anzeigenBis: f.anzeigenBis.value };
+        schreibAnfrage(f, 'newsSpeichern', d, () => { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); setTimeout(() => newsLaden(b), 600); });
+      });
+    };
+    $('knopfNewsNeu').addEventListener('click', () => formOeffnen(null));
+    ziel.querySelectorAll('[data-news-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
+      formOeffnen(liste.find((n) => n.id === k.dataset.newsBearbeiten));
+    }));
+    ziel.querySelectorAll('[data-news-loeschen]').forEach((k) => k.addEventListener('click', async () => {
+      const n = liste.find((x) => x.id === k.dataset.newsLoeschen);
+      if (!n || !window.confirm(`„${n.titel}“ löschen?`)) return;
+      k.disabled = true;
+      const r = await api('newsLoeschen', { token: lesen(SPEICHER.token), id: n.id });
+      if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+      if ($('newsMeldung')) { $('newsMeldung').textContent = r.text || (r.ok ? 'Gelöscht.' : 'Das hat nicht geklappt.'); $('newsMeldung').classList.toggle('fehler', !r.ok); }
+      if (r.ok) { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); newsLaden(b); } else k.disabled = false;
+    }));
+  };
+  const alt = lesenJson(DATEN_PREFIX + 'news-' + a);
+  if (alt) zeichne(alt);
+  const r = await api('news', { token: lesen(SPEICHER.token), ansicht: a });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { if (!alt && darf) zeichne({ news: [] }); return; }
+  schreiben(DATEN_PREFIX + 'news-' + a, JSON.stringify(r));
+  if ($('newsBearbeiten') && $('formNews')) { newsDaten = r; return; }   // Formular offen: nicht überschreiben
+  zeichne(r);
 }
 
 // ── Daten laden: zuerst aus dem Gerät, dann frisch vom Server ──
@@ -828,6 +932,7 @@ const KADER_FARBEN = [
 const FARB_PALETTE = ['#2e9a4c', '#1f74c9', '#d9446a', '#7b45cf', '#e0701c', '#1aa7c4', '#cc8a12', '#a650d8', '#16a085', '#c0392b'];
 
 function kaderFarbe(t) {
+  if (t.typ === 'verein') return '#c0392b';
   const name = [t.training, t.kader].filter(Boolean).join(' ');
   for (const [re, f] of KADER_FARBEN) if (re.test(name)) return f;
   let h = 0;
@@ -941,7 +1046,7 @@ function terminDetail(t, mitAktionen) {
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
-      ${zeile('📍', 'Ort', esc(t.ort || ''))}
+      ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
       ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') : ''}
@@ -1084,6 +1189,11 @@ function startLaden(b) {
       setTimeout(() => appZeigen(r.benutzer), 600);
     });
   });
+  if ($('knopfMitgliedNein')) $('knopfMitgliedNein').addEventListener('click', () => {
+    schreiben('usce.mitgliedFrage', 'nein');
+    if ($('mitgliedFrage')) $('mitgliedFrage').remove();
+  });
+  newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (!ANSICHTEN.some((r) => hatRolle(b, r))) return;
   const { schluessel, daten } = termineAnfrage(b);

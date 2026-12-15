@@ -669,3 +669,18 @@ form.prae-eigen { margin-top: .3rem; }
 .qr-dialog::backdrop { background: rgba(0,0,0,.6); }
 .qr-dialog img { display: block; width: 100%; max-width: 300px; margin: 10px auto; background: #fff; border-radius: 8px; }
 .qr-dialog h2 { margin-top: 0; }
+/* 0.9.3: News auf der Startseite */
+.karte-news { border-color: var(--gold); }
+.news-liste { list-style: none; margin: 0; padding: 0; }
+.news-eintrag { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-top: 1px solid var(--rand); }
+.news-eintrag:first-child { border-top: 0; padding-top: 2px; }
+.news-eintrag > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.news-eintrag strong a { color: inherit; }
+.news-icon { font-size: 1.3rem; line-height: 1.4; }
+.news-zeit { font-size: .9rem; color: var(--gold); }
+.news-text { font-size: .92rem; overflow-wrap: anywhere; }
+.news-veranstaltung { border-left: 3px solid #c0392b; padding-left: 8px; }
+.news-eintrag .knopf-reihe { margin-top: 6px; }
+#formNews { margin-top: 10px; }
+.feld-reihe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.news-kader { margin: 6px 0; }

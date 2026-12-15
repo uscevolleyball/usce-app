@@ -100,6 +100,17 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.3 (News, Vereins-Veranstaltungen, Ansichten)
+
+1. Im Vereinskonto das Skript „USCE App API“ öffnen und **App.gs** und **Verein.gs** durch die Fassung aus dem Repo ersetzen (Push.gs bleibt).
+2. **Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung → Bearbeiten → Version: Neue Version → Bereitstellen.** Keine neue Bereitstellung anlegen.
+3. Prüfen: Die Web-App-Adresse zeigt `"version":"0.9.3"`. Danach den PR mergen.
+
+Neu:
+- **Tab „App-News“** in der Obmann-Datei (legt die App beim ersten Speichern selbst an): eine Zeile je Eintrag. Art „Veranstaltung“ = Termin mit Datum/Von/Bis/Ort/Adresse, erscheint bei allen (Spalte „Für“ = alle) bzw. den genannten Kadern in Terminen, Kalender-Abo und News; Mitglieder können zu-/absagen (Tab „App-Zusagen“, Termin-ID `V|<ID>`). Art „Info“ = nur News bis „Anzeigen bis“.
+- **News auf der Startseite** (unter der Begrüßung): Veranstaltungen der nächsten 30 Tage, Infos, Hallensperren und Ferien der nächsten 14 Tage. In der Obmann-Ansicht: anlegen, bearbeiten, löschen.
+- **Ansichten**: Reihenfolge Mitglied – Trainer:in – Obmann, „Mitglied“ ist die Standardansicht. Die Karte zum Dazunehmen der Mitgliederansicht verschwindet, sobald sie aktiv ist; Trainer:innen ohne Mitgliederansicht werden einmal gefragt (Ja/Nein).
+
 ## Update auf 0.9.2 (Tarife, Sonderregelung, Camp 2027) – enthält 0.9.1
 
 1. **App.gs** und **Verein.gs** ersetzen, bestehende Bereitstellung → „Neue Version“, prüfen: `"version":"0.9.2"`. Danach mergen.
