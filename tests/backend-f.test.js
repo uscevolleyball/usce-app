@@ -254,7 +254,7 @@ assert.deepStrictEqual(r.gruppen, [{ kader: 'Hobby Kraiwiesn', namen: ['Sepp Hub
 const uwe = sitzung('uwe@example.org');
 assert.ok(call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 9', plz: '5301', ort: 'Eugendorf' }).ok);
 const ML = obmann['Memberlist Saison 26/27'], uweZ = zeileVon(ML, z => z[18] === 'M0007');
-assert.strictEqual(ML.zelle(uweZ, 8), '+436605555555'); assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 9');
+assert.strictEqual(ML.zelle(uweZ, 8), "'+436605555555", 'Telefon als Text, ohne setNumberFormat'); assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 9');
 r = call({ aktion: 'profil', token: uwe });
 assert.ok(r.mitglied && r.id === 'M0007' && r.strasse === 'Neuweg 9' && !r.anmeldungOffen && r.beitrag.summe === 160, JSON.stringify(r));
 
@@ -428,5 +428,64 @@ assert.ok(r.ok && r.benutzer.rollen.indexOf('spieler') >= 0 && B.zelle(zeileVon(
 r = call({ aktion: 'spielerRolle', token: philipp, wert: false });
 assert.ok(r.ok && r.benutzer.rollen.indexOf('spieler') < 0);
 assert.strictEqual(call({ aktion: 'spielerRolle', token: sepp, wert: false }).fehler, 'ROLLE');
+
+// 0.9.1: Beitrag auf der Karte, Sonderregelung, Familie verknüpfen, Speichern nur geänderter Felder
+r = call({ aktion: 'profil', token: uwe });
+assert.ok(r.karte && r.karte.art === 'semester' && r.karte.zeilen.length === 2, JSON.stringify(r.karte));
+assert.deepStrictEqual(r.karte.zeilen.map(z => z.bezahlt), [true, false]);
+assert.strictEqual(r.karte.offen, 160);
+// unveränderte Felder werden nicht geschrieben; Fehler beim Schreiben → klare Meldung statt „Interner Fehler“
+const uweML = ML.z[uweZ - 1].slice();
+const setzeAlt = ML.setze;
+ML.setze = function (zr, zc, v) { if (zr === uweZ && zc === 11) throw new Error('Typed column'); return setzeAlt.call(this, zr, zc, v); };
+r = call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 9', plz: '5301', ort: 'Eugendorf' });
+assert.ok(r.ok, 'nichts geändert → nichts geschrieben: ' + JSON.stringify(r));
+r = call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 10', plz: '5302', ort: 'Eugendorf' });
+assert.ok(!r.ok && r.fehler === 'SPEICHERN' && /PLZ/.test(r.text) && !/Straße/.test(r.text), JSON.stringify(r));
+assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 10', 'andere Felder trotzdem gespeichert');
+ML.setze = setzeAlt;
+ML.z[uweZ - 1] = uweML;
+// Papa (Saisonkarte mit Sonderregelung) ↔ Tochter (Semester Kleinfeld), verschiedene E-Mails
+ML.appendRow(['Aktiv', true, 'Sebastian', 'Ibertsberger', 1989, '01.01.1989', 'Hobby Kraiwiesn', '', 'basti@example.org', '', '', '', 'Funktionär: 60 € pro Saison', true, false, false, false, false, 'M0063', '']);
+ML.appendRow(['Aktiv', true, 'Hannah', 'Kelnreiter', 2014, '02.02.2014', 'Kleinfeld', '', 'mama@example.org', '', '', '', '', false, false, false, false, false, 'M0070', '']);
+r = call({ aktion: 'profil', token: basti });
+assert.ok(r.mitglied && r.id === 'M0063' && r.karte.art === 'saison' && r.karte.zeilen.length === 1, JSON.stringify(r.karte));
+assert.ok(r.karte.zeilen[0].betrag === 60 && r.karte.zeilen[0].standard === 120 && r.karte.zeilen[0].bezahlt === true && r.karte.offen === 0 && r.karte.sonderBetrag);
+assert.strictEqual(call({ aktion: 'familieVerknuepfen', token: toni, id1: 'M0063', id2: 'M0070' }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M9999' }).fehler, 'EINGABE');
+r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'm0063', id2: 'M0070' });
+assert.ok(r.ok && r.geaendert === 1 && /Sebastian Ibertsberger ↔ Hannah Kelnreiter/.test(r.text), JSON.stringify(r));
+const bastiZ = zeileVon(B, z => z[2] === 'basti@example.org');
+assert.strictEqual(B.zelle(bastiZ, 10), 'M0063, M0070');
+r = call({ aktion: 'profil', token: basti });
+assert.ok(r.weitere.length === 1 && r.weitere[0].vorname === 'Hannah' && r.weitere[0].karte.art === 'semester', JSON.stringify(r.weitere));
+assert.deepStrictEqual(r.weitere[0].karte.zeilen.map(z => [z.betrag, z.bezahlt]), [[140, false], [140, false]]);
+assert.ok(r.weitere[0].karte.zeilen[0].text === '1. Semester (Sep–Feb)' && r.weitere[0].karte.tarif === 'Semester Kleinfeld');
+// Tochter bekommt einen eigenen Zugang → Verknüpfung auch umgekehrt
+B.appendRow([true, 'Kelnreiter Hannah', 'mama@example.org', 'Spieler', '', '', '', false, 'Kleinfeld', 'M0070', 'Nur Trainer:innen und Obmann', '']);
+r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070' });
+assert.ok(r.ok && r.geaendert === 1 && /Kelnreiter Hannah/.test(r.text), JSON.stringify(r));
+const hannah = ctx.appSitzungAnlegen_('mama@example.org', 'test').token;
+r = call({ aktion: 'profil', token: hannah });
+assert.ok(r.id === 'M0070' && r.weitere.length === 1 && r.weitere[0].vorname === 'Sebastian' && r.weitere[0].karte.zeilen[0].betrag === 60, JSON.stringify(r.weitere));
+assert.ok(/schon verknüpft/.test(call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070' }).text));
+r = call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0070', id2: 'M0063', trennen: true });
+assert.ok(r.ok && r.geaendert === 2 && B.zelle(bastiZ, 10) === 'M0063', JSON.stringify(r));
+call({ aktion: 'familieVerknuepfen', token: basti, id1: 'M0063', id2: 'M0070' });
+// Sonderregelung ohne Betrag / befreit
+const kO = { kader: ['Kleinfeld'], sem1: false, sem2: false };
+const o1 = ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc');
+let k = ctx.appBeitragKarte_(o1, Object.assign({ sonder: 'Beitrag befreit (Trainerkind)' }, kO));
+assert.ok(k.zeilen.every(z => z.betrag === 0) && k.offen === 0 && k.sonderBetrag);
+k = ctx.appBeitragKarte_(o1, Object.assign({ sonder: 'Ratenzahlung vereinbart' }, kO));
+assert.ok(k.zeilen[0].betrag === 140 && !k.sonderBetrag && k.offen === 280);
+k = ctx.appBeitragKarte_(o1, { kader: ['1LL Mixed'], sem1: false, sem2: false, sonder: '' });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(k.zeilen.map(z => [z.text, z.bezahlt]))), [['Ganze Saison', false], ['Ligagebühr Mixed (LL)', null]]);
+// Mitgliederkarten: neue Geschwister mit gleicher E-Mail werden an bestehende Zugänge angehängt
+ML.appendRow(['Aktiv', true, 'Mia', 'Sommer', 2017, '07.07.2017', 'Kleinfeld', '', 'sommer@example.org', '', '', '', '', false, false, false, false, false, '', '']);
+r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
+const miaId = ML.zelle(zeileVon(ML, z => z[2] === 'Mia'), 19);
+assert.ok(r.ok && r.verknuepft >= 1 && B.zelle(sz, 10) === lisaId + ', ' + tomId + ', ' + miaId, JSON.stringify([r.text, B.zelle(sz, 10)]));
+assert.strictEqual(B.zelle(bastiZ, 10), 'M0063, M0070', 'Familienverknüpfung bleibt');
 
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');
