@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.3';
+const APP_VERSION = '0.9.4';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -101,7 +101,7 @@ if (systemHell && systemHell.addEventListener) systemHell.addEventListener('chan
 themaAnwenden();
 
 // Startseite und Ansicht beim Öffnen (am Gerät gespeichert)
-const ANSICHT_NAMEN = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann' };   // 0.9.3: Mitglied zuerst (Hauptansicht)
+const ANSICHT_NAMEN = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann', kassier: 'Kassier' };   // 0.9.4: Kassier   // 0.9.3: Mitglied zuerst (Hauptansicht)
 
 /** Seiten, die die Person in irgendeiner ihrer Ansichten sieht. */
 function startseitenFuer(b) {
@@ -430,17 +430,19 @@ let benutzer = null;
 
 const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
-  termine: { titel: 'Termine', sichtbar: (b) => ANSICHTEN.some((r) => hatRolle(b, r)), zeichnen: seiteTermine },
+  termine: { titel: 'Termine', sichtbar: (b) => TERMIN_ROLLEN.some((r) => hatRolle(b, r)) && ansicht(b) !== 'kassier', zeichnen: seiteTermine },
   prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
   eingaben: { titel: 'Eingaben', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
-  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil }
+  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
 
-const ANSICHTEN = ['spieler', 'trainer', 'obmann'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
+const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
+const TERMIN_ROLLEN = ['spieler', 'trainer', 'obmann'];   // wer Termine sieht (Kassier allein nicht)
 const ANSICHT_NAME = ANSICHT_NAMEN;
 
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
@@ -504,10 +506,10 @@ function seiteZeichnen() {
 
 window.addEventListener('hashchange', seiteZeichnen);
 
-const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand' };
+const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand', kassier: 'Kassier' };
 
 function seiteStart(b) {
-  const rollen = ['spieler', 'trainer', 'obmann'].filter((r) => hatRolle(b, r)).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
+  const rollen = ['spieler', 'trainer', 'obmann', 'kassier'].filter((r) => hatRolle(b, r)).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
   return `<section class="karte">
@@ -517,7 +519,7 @@ function seiteStart(b) {
     </section>
     <div id="startNews"></div>
     <div id="startCamp"></div>
-    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
+    ${ansicht(b) === 'kassier' ? '<section class="karte" id="startKassa"><h2>Kassa</h2><p class="hinweis">Wird geladen …</p></section>' : '<section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>'}
     ${frage ? `<section class="karte karte-hinweis" id="mitgliedFrage"><h2>Mitgliederansicht dazunehmen?</h2>
       <p class="hinweis klein">Damit siehst du die App auch so wie die Mitglieder: Vereins-News, Zu-/Absagen, Mitgliedskarte, Team. Selbst mitspielen (z. B. Hobby Kraiwiesen) geht auch.</p>
       <form id="formSpielerRolle" class="formular knopf-reihe" data-wert="1">
@@ -1195,7 +1197,8 @@ function startLaden(b) {
   });
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
-  if (!ANSICHTEN.some((r) => hatRolle(b, r))) return;
+  if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
+  if (!TERMIN_ROLLEN.some((r) => hatRolle(b, r))) return;
   const { schluessel, daten } = termineAnfrage(b);
   datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
     const ziel = $('startNaechste');
@@ -1668,7 +1671,8 @@ const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiese
 
 function seiteObmann() {
   return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
-    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + unterschriftKarte();
+    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
+    + '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>' + unterschriftKarte();
 }
 
 function obmannLaden() {
@@ -2418,11 +2422,462 @@ async function praeFreigabenLaden(neu) {
   }));
 }
 
+// ═════════════════════════════ 0.9.4 Kassa (Kassier-Ansicht) ═════════════════════════════
+
+const KASSA_TABS = { prae: 'PRAE', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', buchung: 'Buchung', export: 'Export', camp: 'Camp' };
+const KASSA_KLASSE = { übermittelt: 'kz-ueb', freigegeben: 'kz-frei', überwiesen: 'kz-ueberw', zurückgewiesen: 'kz-zurueck' };
+let kassaDaten = null;           // letzte Antwort „kassa“
+let kassaBankCache = null;       // Bankdaten nur im Speicher (nicht am Gerät ablegen)
+
+function euro(x) { return (Number(x) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+
+/** Datei aus Base64 oder Text speichern (Download). */
+function dateiSpeichern(name, inhalt, mime, istText) {
+  const blob = new Blob([istText ? inhalt : bytesAusB64(inhalt)], { type: mime || 'application/octet-stream' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function kassaTab() { return KASSA_TABS[seitenZusatz] ? seitenZusatz : 'prae'; }
+
+function seiteKassa() {
+  const t = kassaTab();
+  return `<div class="umschalter umschalter-klein kassa-tabs" role="tablist" aria-label="Kassa">
+      ${Object.keys(KASSA_TABS).map((k) => `<button type="button" role="tab" data-tab="${k}" class="${k === t ? 'aktiv' : ''}" aria-selected="${k === t}">${KASSA_TABS[k]}</button>`).join('')}
+    </div>
+    <div id="kassaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
+}
+
+function kassaLaden(b) {
+  document.querySelectorAll('.kassa-tabs button').forEach((k) => k.addEventListener('click', () => { location.hash = '#kassa/' + k.dataset.tab; }));
+  const t = kassaTab();
+  if (t === 'prae' || t === 'budget') kassaUebersichtLaden(t);
+  else if (t === 'belege') kassaBelegeLaden();
+  else if (t === 'bank') kassaBankLaden();
+  else if (t === 'buchung') kassaBuchungLaden(b);
+  else if (t === 'export') kassaExportLaden();
+  else if (t === 'camp') kassaCampLaden();
+}
+
+function kassaUebersichtLaden(tab) {
+  datenLaden('kassa', 'kassa', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('kassaInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    kassaDaten = r;
+    if (tab === 'budget') kassaBudgetZeichnen(ziel, r, ausGeraet);
+    else kassaPraeZeichnen(ziel, r, ausGeraet);
+  });
+}
+
+// ── PRAE-Raster ──
+
+function kassaOffene(r) {
+  const out = [];
+  r.trainer.forEach((t) => r.monate.forEach((m) => { const z = t.zellen[m.key]; if (z && z.status === 'freigegeben') out.push({ name: t.name, jahr: m.jahr, monat: m.monat, summe: z.summe }); }));
+  return out;
+}
+
+function kassaPraeZeichnen(ziel, r, ausGeraet) {
+  const kann = !!r.kannUeberweisen;
+  const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}</th>`).join('');
+  const zeilen = r.trainer.map((t) => `<tr><th scope="row">${esc(t.name)}</th>${r.monate.map((m) => {
+    const z = t.zellen[m.key];
+    if (!z) return '<td class="kz-leer"></td>';
+    const inhalt = `<span>${esc(z.status)}</span><span>${esc(euro(z.summe))}</span>`;
+    if (kann && z.status === 'freigegeben') {
+      return `<td class="kz-frei"><button type="button" class="kassa-zelle" data-name="${esc(t.name)}" data-jahr="${m.jahr}" data-monat="${m.monat}" aria-label="${esc(t.name + ' ' + MON[m.monat - 1] + ' ' + euro(z.summe))} als überwiesen markieren">${inhalt}</button></td>`;
+    }
+    return `<td class="${KASSA_KLASSE[z.status] || 'kz-ueb'}"><div class="kassa-feld">${inhalt}</div></td>`;
+  }).join('')}</tr>`).join('');
+  const fuss1 = r.monate.map((m) => {
+    const st = r.trainer.map((t) => (t.zellen[m.key] || {}).status).filter(Boolean);
+    if (kann && st.indexOf('freigegeben') >= 0) return `<td><button type="button" class="knopf-mini kassa-alle" data-jahr="${m.jahr}" data-monat="${m.monat}">Alle überweisen</button></td>`;
+    if (st.indexOf('überwiesen') >= 0 && st.indexOf('freigegeben') < 0) return '<td><span class="kassa-erledigt">✓ erledigt</span></td>';
+    return '<td></td>';
+  }).join('');
+  const fuss2 = r.monate.map((m) => {
+    const st = r.trainer.map((t) => (t.zellen[m.key] || {}).status).filter(Boolean);
+    return st.some((x) => x === 'freigegeben' || x === 'überwiesen')
+      ? `<td><button type="button" class="knopf-mini kassa-pdfs" data-jahr="${m.jahr}" data-monat="${m.monat}" aria-label="Alle PDFs ${MON[m.monat - 1]} herunterladen">PDFs ⬇</button></td>` : '<td></td>';
+  }).join('');
+  const offen = kassaOffene(r);
+  ziel.innerHTML = `<section class="karte">
+      <h2>PRAE-Freigaben ${esc(r.monate[0].jahr + '/' + String(r.monate[0].jahr + 1).slice(-2))}</h2>
+      ${kann ? '<p class="hinweis klein">Freigegebenes Feld antippen = überwiesen. 5 Sekunden lang kannst du es rückgängig machen.</p>' : '<p class="hinweis klein">Abhaken kann nur der Kassier.</p>'}
+      <div class="tabelle-scroll"><table class="tabelle kassa-matrix">
+        <thead><tr><th>Trainer:in</th>${kopf}</tr></thead>
+        <tbody>${zeilen}</tbody>
+        <tfoot><tr><th scope="row"></th>${fuss1}</tr><tr><th scope="row"></th>${fuss2}</tr></tfoot>
+      </table></div>
+      <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
+      ${standZeile(r, ausGeraet)}
+    </section>
+    <section class="karte"><h2>Zur Überweisung offen</h2>
+      ${offen.length ? `<p><strong id="kassaOffenSumme">${offen.length} PRAE · ${esc(euro(offen.reduce((s, x) => s + x.summe, 0)))}</strong></p>
+      <ul class="liste kassa-offen">${offen.map((x) => `<li data-key="${esc(x.name + '|' + x.jahr + '-' + x.monat)}" data-summe="${x.summe}"><div><strong>${esc(x.name)}</strong> · ${MON[x.monat - 1]} ${x.jahr} · ${esc(euro(x.summe))}</div>
+        <button type="button" class="knopf-mini kassa-qr" data-name="${esc(x.name)}" data-jahr="${x.jahr}" data-monat="${x.monat}" data-summe="${x.summe}">Zahlungs-QR</button>
+        <div class="kassa-qr-ziel"></div></li>`).join('')}</ul>` : '<p class="hinweis">Nichts offen.</p>'}
+    </section>`;
+  ziel.querySelectorAll('.kassa-zelle').forEach((k) => k.addEventListener('click', () => kassaZelleKlick(k)));
+  ziel.querySelectorAll('.kassa-alle').forEach((k) => k.addEventListener('click', () => kassaAlle(k, r)));
+  ziel.querySelectorAll('.kassa-pdfs').forEach((k) => k.addEventListener('click', () => kassaPdfs(k)));
+  ziel.querySelectorAll('.kassa-qr').forEach((k) => k.addEventListener('click', () => kassaQr(k)));
+}
+
+function kassaMeldung(text, fehler) {
+  const m = $('kassaMeldung');
+  if (!m) return;
+  m.textContent = text || '';
+  m.classList.toggle('fehler', !!fehler);
+}
+
+/** Feld antippen: sofort „überwiesen“ (eingerastet), nach 5 s wird gespeichert; erneut tippen = rückgängig. */
+function kassaZelleKlick(k) {
+  const td = k.parentElement;
+  if (k.dataset.timer) {
+    clearTimeout(Number(k.dataset.timer));
+    delete k.dataset.timer;
+    td.className = 'kz-frei';
+    k.querySelector('span').textContent = 'freigegeben';
+    k.setAttribute('aria-pressed', 'false');
+    kassaMeldung('Rückgängig gemacht.');
+    return;
+  }
+  td.className = 'kz-ueberw';
+  k.querySelector('span').textContent = 'überwiesen';
+  k.setAttribute('aria-pressed', 'true');
+  kassaMeldung(`${k.dataset.name}, ${MON[k.dataset.monat - 1]}: überwiesen – zum Rückgängigmachen nochmals tippen.`);
+  k.dataset.timer = String(setTimeout(() => {
+    delete k.dataset.timer;
+    k.disabled = true;
+    kassaUeberweisen([{ name: k.dataset.name, jahr: Number(k.dataset.jahr), monat: Number(k.dataset.monat) }]);
+  }, 5000));
+}
+
+async function kassaUeberweisen(liste) {
+  kassaMeldung('Wird gespeichert …');
+  const r = await api('kassaUeberweisen', { token: lesen(SPEICHER.token), liste }, 120000);
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  kassaMeldung(r.text || (r.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'), !r.ok || (r.fehler || []).length);
+  cacheVerwerfen('kassa', 'obmann');
+  if (r.ok) {   // erledigte aus „Zur Überweisung offen“ nehmen
+    (r.erledigt || []).forEach((x) => { const li = document.querySelector(`.kassa-offen li[data-key="${CSS.escape(x.name + '|' + x.jahr + '-' + x.monat)}"]`); if (li) li.remove(); });
+    const rest = [...document.querySelectorAll('.kassa-offen li')], z = $('kassaOffenSumme');
+    if (z) z.textContent = rest.length ? `${rest.length} PRAE · ${euro(rest.reduce((s, li) => s + Number(li.dataset.summe), 0))}` : 'Alles überwiesen.';
+  }
+  if (!r.ok) setTimeout(() => { if ($('seite').dataset.seite === 'kassa') seiteZeichnen(); }, 2500);
+}
+
+function kassaAlle(k, r) {
+  const jahr = Number(k.dataset.jahr), monat = Number(k.dataset.monat);
+  const liste = r.trainer.filter((t) => (t.zellen[jahr + '-' + monat] || {}).status === 'freigegeben')
+    .map((t) => ({ name: t.name, jahr, monat, summe: t.zellen[jahr + '-' + monat].summe }));
+  if (!liste.length) return;
+  const summe = liste.reduce((s, x) => s + x.summe, 0);
+  if (!window.confirm(`${MON[monat - 1]} ${jahr}: ${liste.length} PRAE über ${euro(summe)} als überwiesen markieren?`)) return;
+  document.querySelectorAll(`.kassa-zelle[data-jahr="${jahr}"][data-monat="${monat}"]`).forEach((z) => {
+    if (z.dataset.timer) { clearTimeout(Number(z.dataset.timer)); delete z.dataset.timer; }
+    z.parentElement.className = 'kz-ueberw';
+    z.querySelector('span').textContent = 'überwiesen';
+    z.setAttribute('aria-pressed', 'true');
+    z.disabled = true;
+  });
+  k.outerHTML = '<span class="kassa-erledigt">✓ erledigt</span>';
+  kassaUeberweisen(liste.map((x) => ({ name: x.name, jahr: x.jahr, monat: x.monat })));
+}
+
+async function kassaPdfs(k) {
+  const alt = k.textContent;
+  k.disabled = true; k.textContent = '…';
+  kassaMeldung('PDFs werden zusammengestellt, das kann bis zu 2 Minuten dauern …');
+  const r = await api('kassaPdfs', { token: lesen(SPEICHER.token), jahr: Number(k.dataset.jahr), monat: Number(k.dataset.monat) }, 300000);
+  k.disabled = false; k.textContent = alt;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { kassaMeldung(r.text || 'Das hat nicht geklappt.', true); return; }
+  dateiSpeichern(r.name, r.zip, 'application/zip');
+  kassaMeldung(`${r.anzahl} PDF${r.anzahl === 1 ? '' : 's'} heruntergeladen.` + ((r.fehler || []).length ? ' Fehlt: ' + r.fehler.join(', ') : ''), (r.fehler || []).length);
+}
+
+async function kassaBankHolen() {
+  if (kassaBankCache) return kassaBankCache;
+  const r = await api('kassaBank', { token: lesen(SPEICHER.token) }, 120000);
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return null; }
+  if (r.ok) kassaBankCache = r;
+  return r;
+}
+
+/** EPC-QR („Zahlen mit Code“) – jede österreichische Banking-App liest ihn. */
+function epcText(empfaenger, iban, bic, betrag, zweck) {
+  return ['BCD', '002', '1', 'SCT', bic || '', String(empfaenger).slice(0, 70), iban, 'EUR' + Number(betrag).toFixed(2), '', '', String(zweck).slice(0, 140)].join('\n');
+}
+
+async function qrSvg(text) {
+  const q = (await qrLaden())(0, 'M');
+  q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+}
+
+async function kassaQr(k) {
+  const ziel = k.nextElementSibling;
+  if (ziel.innerHTML) { ziel.innerHTML = ''; return; }
+  ziel.innerHTML = '<p class="hinweis klein">Bankdaten werden geladen …</p>';
+  const bank = await kassaBankHolen();
+  if (!bank || !bank.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc((bank && bank.text) || 'Bankdaten nicht verfügbar.')}</p>`; return; }
+  const p = bank.liste.find((x) => x.name === k.dataset.name);
+  if (!p || !p.iban) { ziel.innerHTML = '<p class="meldung fehler">Keine IBAN in den Stammdaten der Trainerdatei.</p>'; return; }
+  const zweck = `PRAE ${MON[k.dataset.monat - 1]} ${k.dataset.jahr} ${k.dataset.name}`;
+  let svg = '';
+  try { svg = await qrSvg(epcText(p.kontoinhaber || p.name, p.iban, p.bic, k.dataset.summe, zweck)); } catch (e) { svg = '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'; }
+  ziel.innerHTML = `<div class="kassa-qr-box">${svg}<p class="klein">${esc(p.kontoinhaber || p.name)}<br>${esc(ibanText(p.iban))}${p.bic ? ' · ' + esc(p.bic) : ''}<br>${esc(euro(k.dataset.summe))} · ${esc(zweck)}</p>
+    <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen.</p></div>`;
+}
+
+function ibanText(iban) { return String(iban || '').replace(/(.{4})/g, '$1 ').trim(); }
+
+// ── Budget ──
+
+function kassaTabelle(t, titel) {
+  if (!t || !t.kopf || !t.kopf.length) return '';
+  const zelle = (v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td class="${/^-\d/.test(v) ? 'minus' : ''}">${esc(v)}</td>`);
+  return `<section class="karte"><h2>${esc(titel)}</h2>
+      <div class="tabelle-scroll"><table class="tabelle">
+        <thead><tr>${t.kopf.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
+        <tbody>${t.zeilen.map((z) => `<tr>${z.map(zelle).join('')}</tr>`).join('')}
+        ${t.summe ? `<tr class="summe">${t.summe.map(zelle).join('')}</tr>` : ''}</tbody>
+      </table></div></section>`;
+}
+
+function kassaBudgetZeichnen(ziel, r, ausGeraet) {
+  const bg = r.budget || {};
+  ziel.innerHTML = (kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe') + kassaTabelle(bg.monate, 'Budget je Monat (IST)')
+    || '<section class="karte"><p class="hinweis">Keine Budgetdaten gefunden (Tab Obmann-Gesamtübersicht).</p></section>')
+    + `<section class="karte"><p class="hinweis klein">Nur lesen – Werte aus dem Tab „Obmann-Gesamtübersicht“ (gerechnet aus Finanzen). ${esc(bg.stand || '')}</p>${standZeile(r, ausGeraet)}</section>`;
+}
+
+// ── Belege je Person ──
+
+function kassaBelegeLaden() {
+  datenLaden('kassabelege', 'kassaBelege', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('kassaInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const mit = r.personen.filter((p) => p.belege.length);
+    ziel.innerHTML = `<section class="karte"><h2>Belege je Trainer:in</h2>
+        <p class="hinweis klein">Rechnungen, die mit der PRAE eingereicht wurden (Tab „Rechnungen“ der Trainerdateien, letzte 13 Monate).</p>
+        ${mit.length ? mit.map((p) => `<details class="kassa-person"><summary><strong>${esc(p.name)}</strong> · ${p.belege.length} Beleg${p.belege.length === 1 ? '' : 'e'} · ${esc(euro(p.belege.reduce((s, x) => s + x.betrag, 0)))}</summary>
+          <ul class="liste">${p.belege.map((x) => `<li class="kassa-beleg"><span>${esc(kurzDatum(x.datum))}${x.datum.slice(0, 4)}</span><strong>${esc(euro(x.betrag))}</strong><span>${esc(x.text)}</span>
+            <span class="knopf-reihe">${x.id ? `<button type="button" class="knopf-mini kassa-beleg-dl" data-name="${esc(p.name)}" data-id="${esc(x.id)}">⬇</button>` : ''}${x.url ? `<a class="knopf-mini" href="${esc(x.url)}" target="_blank" rel="noopener">Öffnen</a>` : ''}</span></li>`).join('')}</ul>
+          <button type="button" class="knopf knopf-leise knopf-klein kassa-beleg-zip" data-name="${esc(p.name)}">Alle Belege von ${esc(appVornameText(p.name))} (ZIP)</button>
+        </details>`).join('') : '<p class="hinweis">Keine Belege.</p>'}
+        <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
+        ${(r.fehler || []).length ? `<p class="hinweis klein">Nicht lesbar: ${esc(r.fehler.join(', '))}</p>` : ''}
+        ${standZeile(r, ausGeraet)}</section>`;
+    ziel.querySelectorAll('.kassa-beleg-dl, .kassa-beleg-zip').forEach((k) => k.addEventListener('click', async () => {
+      k.disabled = true;
+      kassaMeldung('Wird geladen …');
+      const a = await api('kassaBeleg', { token: lesen(SPEICHER.token), name: k.dataset.name, id: k.dataset.id || '' }, 180000);
+      k.disabled = false;
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      if (!a.ok) { kassaMeldung(a.text || 'Das hat nicht geklappt.', true); return; }
+      if (a.zip) dateiSpeichern(a.name, a.zip, 'application/zip'); else dateiSpeichern(a.name, a.daten, a.mime);
+      kassaMeldung('Heruntergeladen.' + ((a.fehler || []).length ? ' Ohne Zugriff: ' + a.fehler.join(', ') : ''));
+    }));
+  });
+}
+
+function appVornameText(name) { const t = String(name).trim().split(/\s+/); return t.length > 1 ? t[t.length - 1] : t[0]; }
+
+// ── Bankdaten ──
+
+async function kassaBankLaden() {
+  const ziel = $('kassaInhalt');
+  const r = await kassaBankHolen();
+  if (!ziel || $('seite').dataset.seite !== 'kassa') return;
+  if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
+  ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
+      <p class="hinweis klein">Aus den Stammdaten der Trainerdateien. Wird nicht am Gerät gespeichert.</p>
+      <div class="tabelle-scroll"><table class="tabelle kassa-bank">
+        <thead><tr><th>Trainer:in</th><th>Kontoinhaber:in</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
+        <tbody>${r.liste.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(p.kontoinhaber)}</td><td class="mono">${p.iban ? esc(ibanText(p.iban)) : '<span class="hinweis">fehlt</span>'}</td><td class="mono">${esc(p.bic)}</td>
+          <td>${p.iban ? `<button type="button" class="knopf-mini kassa-kopie" data-iban="${esc(p.iban)}">IBAN kopieren</button>` : ''}</td></tr>`).join('')}</tbody>
+      </table></div>
+      ${r.konto ? `<p class="hinweis klein">Vereinskonto: ${esc(r.konto.inhaber)} · ${esc(ibanText(r.konto.iban))}</p>` : ''}
+      <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
+      ${(r.fehler || []).length ? `<p class="hinweis klein">Nicht lesbar: ${esc(r.fehler.join(', '))}</p>` : ''}
+      ${standZeile(r, false)}</section>`;
+  ziel.querySelectorAll('.kassa-kopie').forEach((k) => k.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(k.dataset.iban); kassaMeldung('IBAN kopiert.'); } catch (e) { kassaMeldung('Kopieren nicht möglich.', true); }
+  }));
+}
+
+// ── Buchung erfassen ──
+
+async function kassaBuchungLaden(b) {
+  const ziel = $('kassaInhalt');
+  if (!hatRolle(b, 'kassier')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfasst nur der Kassier.</p></section>'; return; }
+  const r = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
+  if (!$('kassaInhalt') || $('seite').dataset.seite !== 'kassa') return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Gruppen konnten nicht geladen werden.'); return; }
+  const heute = new Date(), iso = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}-${String(heute.getDate()).padStart(2, '0')}`;
+  ziel.innerHTML = `<section class="karte"><h2>Buchung erfassen</h2>
+      <p class="hinweis klein">Landet in der Buchungstabelle der Gruppe im Tab Finanzen. Beleg (Foto/PDF) kommt in den Vereins-Drive „Kassa Belege“.</p>
+      <form id="formBuchung" class="formular">
+        <label>Gruppe <select name="gruppe" required>${r.gruppen.map((g) => `<option value="${esc(g.gruppe)}">${esc(g.gruppe)}</option>`).join('')}</select></label>
+        <div class="umschalter umschalter-klein" role="group" aria-label="Art"><button type="button" data-art="ausgabe" class="aktiv" aria-pressed="true">Ausgabe</button><button type="button" data-art="einnahme" aria-pressed="false">Einnahme</button></div>
+        <input type="hidden" name="art" value="ausgabe">
+        <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${iso}"></label>
+          <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
+        <label><span id="buchungBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required></label>
+        <label>Notiz <input name="notiz" maxlength="300"></label>
+        <label>Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
+        <button type="submit" class="knopf">Buchung speichern</button>
+        <p class="meldung" role="status" aria-live="polite"></p>
+      </form></section>`;
+  const f = $('formBuchung');
+  const bez = () => { const g = r.gruppen.find((x) => x.gruppe === f.gruppe.value); $('buchungBez').textContent = (g && g.bezeichnung) || 'Bezeichnung'; };
+  f.gruppe.addEventListener('change', bez); bez();
+  f.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => {
+    f.art.value = k.dataset.art;
+    f.querySelectorAll('[data-art]').forEach((x) => { x.classList.toggle('aktiv', x === k); x.setAttribute('aria-pressed', String(x === k)); });
+  }));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung'), d = { gruppe: f.gruppe.value, art: f.art.value, datum: f.datum.value, betrag: f.betrag.value,
+      bezeichnung: f.bezeichnung.value.trim(), notiz: f.notiz.value.trim() };
+    const datei = f.datei.files[0];
+    if (datei) {
+      m.textContent = 'Beleg wird vorbereitet …';
+      let teil;
+      try { teil = await dateiVorbereiten(datei); } catch (err) { m.textContent = 'Beleg konnte nicht gelesen werden.'; m.classList.add('fehler'); return; }
+      if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
+      Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
+    }
+    schreibAnfrage(f, 'kassaBuchung', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('kassa'); }, 120000);
+  });
+}
+
+// ── Export ──
+
+function kassaExportLaden() {
+  const ziel = $('kassaInhalt');
+  const r = kassaDaten || lesenJson(DATEN_PREFIX + 'kassa');
+  const heute = new Date();
+  const monate = r ? r.monate : [];
+  ziel.innerHTML = `<section class="karte"><h2>Export</h2>
+      <form id="formExport" class="formular">
+        <label>Zeitraum <select name="zeitraum">
+          <option value="saison">Ganze Saison</option>
+          ${monate.map((m) => `<option value="${m.jahr}-${m.monat}"${m.jahr === heute.getFullYear() && m.monat === heute.getMonth() + 1 ? ' selected' : ''}>${esc(m.name)} ${m.jahr}</option>`).join('')}
+        </select></label>
+        <div class="knopf-reihe"><button type="button" class="knopf knopf-klein" data-export="csv">CSV (Excel) ⬇</button>
+          <button type="button" class="knopf knopf-leise knopf-klein" data-export="zip">Belege (ZIP) ⬇</button></div>
+        <p class="hinweis klein">CSV: PRAE (Trainergehalt) und alle Buchungen aus Finanzen, Trennzeichen „;“. ZIP: PRAE-Belege der Trainer:innen und Kassa-Belege.</p>
+        <p class="meldung" role="status" aria-live="polite"></p>
+      </form></section>`;
+  if (!monate.length) datenLaden('kassa', 'kassa', {}, (x) => { if (x && $('formExport') && !monate.length) { kassaDaten = x; kassaExportLaden(); } });
+  const f = $('formExport'), m = f.querySelector('.meldung');
+  f.querySelectorAll('[data-export]').forEach((k) => k.addEventListener('click', async () => {
+    const z = f.zeitraum.value, d = z === 'saison' ? { art: 'saison' } : { art: 'monat', jahr: Number(z.split('-')[0]), monat: Number(z.split('-')[1]) };
+    if (k.dataset.export === 'zip') d.belege = true;
+    f.querySelectorAll('button, select').forEach((x) => { x.disabled = true; });
+    m.textContent = 'Wird erstellt …'; m.classList.remove('fehler');
+    const a = await api('kassaExport', Object.assign({ token: lesen(SPEICHER.token) }, d), 300000);
+    f.querySelectorAll('button, select').forEach((x) => { x.disabled = false; });
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) { m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    if (a.csv !== undefined) { dateiSpeichern(a.name, a.csv, 'text/csv;charset=utf-8', true); m.textContent = `${a.zeilen} Zeilen exportiert.${a.text || ''}`; }
+    else { dateiSpeichern(a.name, a.zip, 'application/zip'); m.textContent = `${a.anzahl} Belege exportiert.` + ((a.fehler || []).length ? ' Ohne Zugriff: ' + a.fehler.length : ''); }
+  }));
+}
+
+// ── Camp-Zahlungen ──
+
+function kassaCampLaden() {
+  datenLaden('kassacamp', 'kassaCamp', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('kassaInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const e = r.eckdaten || {}, anz = r.liste.filter((x) => x.anzahlung).length, rest = r.liste.filter((x) => x.rest).length;
+    ziel.innerHTML = `<section class="karte"><h2>Camp-Zahlungen</h2>
+        ${r.freigegeben ? '' : '<p class="hinweis">Die Camp-Anmeldung ist noch nicht freigeschaltet.</p>'}
+        <ul class="liste-zahlen">
+          <li><span>Angemeldet</span><span></span><strong>${r.liste.length}${r.plaetze ? ' / ' + r.plaetze : ''}</strong></li>
+          <li><span>Anzahlung bezahlt</span><span>${esc(e.anzahlung || '')}</span><strong>${anz}</strong></li>
+          <li><span>Restzahlung bezahlt</span><span>${esc(e.rest || '')}</span><strong>${rest}</strong></li>
+        </ul>
+        ${e.anzahlungBis || e.restBis ? `<p class="hinweis klein">Fällig: Anzahlung bis ${esc(e.anzahlungBis || '–')}, Rest bis ${esc(e.restBis || '–')}</p>` : ''}
+        ${r.liste.length ? `<div class="tabelle-scroll"><table class="tabelle kassa-camp"><thead><tr><th>Name</th><th>Kader</th><th>Anzahlung</th><th>Rest</th></tr></thead><tbody>
+          ${r.liste.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(x.kader)}</td>
+            <td><input type="checkbox" data-id="${esc(x.id)}" data-feld="anzahlung" ${x.anzahlung ? 'checked' : ''} ${r.kannSetzen ? '' : 'disabled'} aria-label="Anzahlung ${esc(x.name)}"></td>
+            <td><input type="checkbox" data-id="${esc(x.id)}" data-feld="rest" ${x.rest ? 'checked' : ''} ${r.kannSetzen ? '' : 'disabled'} aria-label="Restzahlung ${esc(x.name)}"></td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="hinweis">Noch keine Anmeldungen.</p>'}
+        <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
+        ${standZeile(r, ausGeraet)}</section>`;
+    ziel.querySelectorAll('input[data-feld]').forEach((c) => c.addEventListener('change', async () => {
+      c.disabled = true;
+      const a = await api('kassaCampSetzen', { token: lesen(SPEICHER.token), id: c.dataset.id, feld: c.dataset.feld, wert: c.checked }, 60000);
+      c.disabled = false;
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      if (!a.ok) c.checked = !c.checked;
+      kassaMeldung(a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'), !a.ok);
+      cacheVerwerfen('kassacamp');
+    }));
+  });
+}
+
+// ── Startseite (Kassier) ──
+
+function kassaStartLaden() {
+  datenLaden('kassa', 'kassa', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('startKassa');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = `<h2>Kassa</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    const offen = kassaOffene(r);
+    ziel.innerHTML = `<h2>Kassa</h2>
+      <p>${offen.length ? `<strong>${offen.length} PRAE zur Überweisung</strong> · ${esc(euro(offen.reduce((s, x) => s + x.summe, 0)))}` : 'Keine PRAE offen.'}</p>
+      <p><a href="#kassa">Zur Kassa</a></p>`;
+  });
+}
+
+// ── Obmann: offene Mitgliedsbeiträge ──
+
+function beitraegeOffenLaden() {
+  datenLaden('beitraegeoffen', 'beitraegeOffen', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('beitraegeOffen');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2>
+      ${r.liste.length ? `<p><strong>${r.liste.length} Mitglieder · ${esc(euro(r.summe))}</strong></p>
+      <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>
+      <form id="formBeitraege" class="formular">
+        <ul class="liste beitraege-liste">${r.liste.map((x) => `<li><label class="check"><input type="checkbox" name="id" value="${esc(x.id)}" ${x.hatEmail ? 'checked' : 'disabled'}>
+          <span><strong>${esc(x.name)}</strong> · ${esc(x.kader)}<br><span class="hinweis klein">${x.posten.map((p) => esc(p.text) + ' ' + esc(euro(p.betrag))).join(' · ')}${x.hatEmail ? '' : ' · keine E-Mail'}</span></span>
+          <strong>${esc(euro(x.offen))}</strong></label></li>`).join('')}</ul>
+        <button type="submit" class="knopf knopf-klein">Gmail-Entwürfe für Ausgewählte anlegen</button>
+        <p class="hinweis klein">Die Entwürfe liegen danach im Vereinspostfach – nichts wird automatisch gesendet. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
+        <p class="meldung" role="status" aria-live="polite"></p>
+      </form>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
+      ${standZeile(r, ausGeraet)}`;
+    const f = $('formBeitraege');
+    if (f) f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ids = [...f.querySelectorAll('input[name=id]:checked')].map((c) => c.value);
+      if (!ids.length) { f.querySelector('.meldung').textContent = 'Niemand ausgewählt.'; return; }
+      schreibAnfrage(f, 'beitraegeEntwurf', { ids }, null, 180000);
+    });
+  });
+}
+
 SEITEN.start.laden = startLaden;
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
-SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); unterschriftLaden(); };
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); beitraegeOffenLaden(); unterschriftLaden(); };
+SEITEN.kassa.laden = kassaLaden;
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
 SEITEN.mitglieder.laden = (b) => { mitgliederLaden(b); probeLaden(); };

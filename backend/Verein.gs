@@ -1096,6 +1096,7 @@ function appPraeEntscheiden_(b, a) {
         werte['An Kassier am'] = new Date();
         werte['Kassier-Token-Hash'] = appHash_(token);
         kassierText = ' Formular ging an ' + k.name + '.';
+        if (typeof appKassaFreigabePush_ === 'function') { try { appKassaFreigabePush_(o, t.name, jahr, monat, summe); } catch (x) { console.log('Kassa-Push: ' + x); } }
       } else kassierText = ' Kein Kassier mit E-Mail im Tab „Trainer“ – PDF liegt im Vereins-Drive (PRAE/' + jahr + ').';
     }
     appPraeZeileSchreiben_(o, t.name, t.email, jahr, monat, werte);

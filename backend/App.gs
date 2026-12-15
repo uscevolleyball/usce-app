@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.3',
+  VERSION: '0.9.4',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -42,7 +42,7 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler'];
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier'];
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
@@ -137,6 +137,20 @@ function appVerarbeiten_(a) {
     case 'news':          return appMitSitzung_(a.token, function (b) { return appNews_(b, a); });
     case 'newsSpeichern': return appMitSitzung_(a.token, function (b) { return appNewsSpeichern_(b, a); });
     case 'newsLoeschen':  return appMitSitzung_(a.token, function (b) { return appNewsLoeschen_(b, a); });
+    // 0.9.4 (Kassa.gs)
+    case 'kassa':         return appMitSitzung_(a.token, function (b) { return appKassa_(b, a); });
+    case 'kassaUeberweisen': return appMitSitzung_(a.token, function (b) { return appKassaUeberweisen_(b, a); });
+    case 'kassaPdfs':     return appMitSitzung_(a.token, function (b) { return appKassaPdfs_(b, a); });
+    case 'kassaBelege':   return appMitSitzung_(a.token, function (b) { return appKassaBelege_(b, a); });
+    case 'kassaBeleg':    return appMitSitzung_(a.token, function (b) { return appKassaBeleg_(b, a); });
+    case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b); });
+    case 'kassaGruppen':  return appMitSitzung_(a.token, function (b) { return appKassaGruppen_(b); });
+    case 'kassaBuchung':  return appMitSitzung_(a.token, function (b) { return appKassaBuchung_(b, a); });
+    case 'kassaExport':   return appMitSitzung_(a.token, function (b) { return appKassaExport_(b, a); });
+    case 'kassaCamp':     return appMitSitzung_(a.token, function (b) { return appKassaCamp_(b); });
+    case 'kassaCampSetzen': return appMitSitzung_(a.token, function (b) { return appKassaCampSetzen_(b, a); });
+    case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
+    case 'beitraegeEntwurf': return appMitSitzung_(a.token, function (b) { return appBeitraegeEntwurf_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -2115,7 +2129,7 @@ function appVerteilerEntwurf_(b, a) {
 /** Einmalig: Tabs anlegen und Pilot-Benutzer aus dem Tab "Trainer" eintragen. Bestehende Zeilen bleiben. */
 function AppEinrichten() {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler',
+  var b = appBlatt_(o, APP.TAB_BENUTZER, 'Wer sich in der App anmelden darf · Rollen: Obmann, Trainer, Spieler, Kassier',
     APP_KOPF_BENUTZER, [60, 200, 240, 160, 200, 200, 240, 100, 200, 100, 130, 200]);
   var s = appBlatt_(o, APP.TAB_SITZUNGEN, 'Angemeldete Geräte (nur Hash, kein Klartext)',
     APP_KOPF_SITZUNGEN, [260, 240, 140, 140, 140, 260]);
@@ -2146,7 +2160,7 @@ function AppEinrichten() {
   var last = Math.max(b.getLastRow() - APP.R0 + 1, 1);
   b.getRange(APP.R0, 1, last, 1).insertCheckboxes().setHorizontalAlignment('center');
   b.getRange(APP.R0, 4, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler'], true).setAllowInvalid(true).build());
+    .requireValueInList(['Trainer', 'Obmann', 'Spieler', 'Obmann, Trainer', 'Trainer, Spieler', 'Obmann, Trainer, Spieler', 'Kassier', 'Obmann, Trainer, Spieler, Kassier'], true).setAllowInvalid(true).build());
   b.getRange(APP.R0, 11, last, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList([APP_SICHTBAR_VORSTAND, APP_SICHTBAR_ALLE], true).setAllowInvalid(true).build());
   appEinsatzTab_(o);
