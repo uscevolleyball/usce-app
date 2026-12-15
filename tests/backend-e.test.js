@@ -192,7 +192,7 @@ assert.strictEqual(r.mitglieder[1].email, 'anna@example.org'); assert.strictEqua
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer' });
 assert.ok(!r.obmann); assert.deepStrictEqual(r.kaderListe.map(k => k.name), ['Kleinfeld']);
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', kader: 'Kleinfeld' });
-assert.deepStrictEqual(Object.keys(r.mitglieder[0]).sort(), ['geburtsdatum', 'jahrgang', 'kader', 'mobil', 'nachname', 'vorname']);
+assert.deepStrictEqual(Object.keys(r.mitglieder[0]).sort(), ['geburtsdatum', 'id', 'jahrgang', 'kader', 'mobil', 'nachname', 'vorname']);
 assert.strictEqual(call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', kader: 'U18' }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'mitglieder', token: sepp }).fehler, 'ROLLE');
 // bezahlt
