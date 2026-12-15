@@ -438,7 +438,7 @@ const SEITEN = {
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier' || ansicht(b) === 'obmann', zeichnen: seiteKassa }
 };
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -2717,7 +2717,7 @@ async function kassaBankLaden() {
 
 async function kassaBuchungLaden(b) {
   const ziel = $('kassaInhalt');
-  if (!hatRolle(b, 'kassier')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfasst nur der Kassier.</p></section>'; return; }
+  if (!hatRolle(b, 'kassier') && !hatRolle(b, 'obmann')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfassen Kassier und Obmann.</p></section>'; return; }
   const r = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
   if (!$('kassaInhalt') || $('seite').dataset.seite !== 'kassa') return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
@@ -2845,6 +2845,29 @@ function kassaStartLaden() {
 
 // ── Obmann: offene Mitgliedsbeiträge ──
 
+/** Entwürfe anzeigen; jede Mail geht erst, wenn der Obmann bei ihr „Senden“ drückt (mit letztem Hinweis). */
+function beitraegeEntwuerfeZeigen(mails) {
+  const ziel = $('beitraegeEntwuerfe');
+  if (!ziel) return;
+  ziel.innerHTML = mails.map((m, i) => `<form class="formular beitrag-entwurf" data-i="${i}">
+      <p><strong>An:</strong> ${esc(m.an)}<br><strong>Betreff:</strong> ${esc(m.betreff)}${m.zuletzt ? `<br><span class="hinweis klein">Zuletzt erinnert am ${esc(m.zuletzt)}</span>` : ''}</p>
+      <label>Text <textarea name="text" rows="12">${esc(m.text)}</textarea></label>
+      <p class="hinweis klein">Letzter Hinweis: Mit „Senden“ geht diese Mail sofort vom Vereinspostfach an ${esc(m.an)} (${esc(m.namen.join(', '))}, ${esc(euro(m.summe))}).</p>
+      <button type="submit" class="knopf knopf-klein">Senden</button>
+      <p class="meldung" role="status" aria-live="polite"></p>
+    </form>`).join('');
+  ziel.querySelectorAll('form.beitrag-entwurf').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const m = mails[Number(f.dataset.i)], k = f.querySelector('button[type=submit]');
+    if (f.dataset.sicher !== '1') { f.dataset.sicher = '1'; k.textContent = `Wirklich an ${m.an} senden?`; return; }
+    schreibAnfrage(f, 'beitraegeSenden', { ids: m.ids, text: f.text.value }, () => {
+      f.querySelectorAll('button, textarea').forEach((x) => { x.disabled = true; });
+      k.textContent = '✓ Gesendet';
+      cacheVerwerfen('beitraegeoffen');
+    }, 60000);
+  }));
+}
+
 function beitraegeOffenLaden() {
   datenLaden('beitraegeoffen', 'beitraegeOffen', {}, (r, ausGeraet, fehler) => {
     const ziel = $('beitraegeOffen');
@@ -2857,17 +2880,21 @@ function beitraegeOffenLaden() {
         <ul class="liste beitraege-liste">${r.liste.map((x) => `<li><label class="check"><input type="checkbox" name="id" value="${esc(x.id)}" ${x.hatEmail ? 'checked' : 'disabled'}>
           <span><strong>${esc(x.name)}</strong> · ${esc(x.kader)}<br><span class="hinweis klein">${x.posten.map((p) => esc(p.text) + ' ' + esc(euro(p.betrag))).join(' · ')}${x.hatEmail ? '' : ' · keine E-Mail'}</span></span>
           <strong>${esc(euro(x.offen))}</strong></label></li>`).join('')}</ul>
-        <button type="submit" class="knopf knopf-klein">Gmail-Entwürfe für Ausgewählte anlegen</button>
-        <p class="hinweis klein">Die Entwürfe liegen danach im Vereinspostfach – nichts wird automatisch gesendet. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
+        <button type="submit" class="knopf knopf-klein">Erinnerungen vorbereiten</button>
+        <p class="hinweis klein">Du siehst danach jede Mail als Entwurf und schickst sie selbst mit „Senden“ ab. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
         <p class="meldung" role="status" aria-live="polite"></p>
-      </form>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
+      </form>
+      <div id="beitraegeEntwuerfe"></div>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
       ${standZeile(r, ausGeraet)}`;
     const f = $('formBeitraege');
     if (f) f.addEventListener('submit', (e) => {
       e.preventDefault();
       const ids = [...f.querySelectorAll('input[name=id]:checked')].map((c) => c.value);
       if (!ids.length) { f.querySelector('.meldung').textContent = 'Niemand ausgewählt.'; return; }
-      schreibAnfrage(f, 'beitraegeEntwurf', { ids }, null, 180000);
+      schreibAnfrage(f, 'beitraegeVorschau', { ids }, (v) => {
+        f.querySelector('.meldung').textContent = `${v.mails.length} Entwurf${v.mails.length === 1 ? '' : 'e'} bereit – bitte prüfen und einzeln senden.` + ((v.ohneEmail || []).length ? ' Ohne E-Mail: ' + v.ohneEmail.join(', ') : '');
+        beitraegeEntwuerfeZeigen(v.mails);
+      }, 180000);
     });
   });
 }

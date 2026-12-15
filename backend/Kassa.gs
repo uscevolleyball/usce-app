@@ -9,8 +9,8 @@
  *  - Buchung erfassen → Buchungstabelle der Gruppe im Tab Finanzen (braucht den erweiterten Dienst „Google Sheets API“),
  *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“.
  *  - Export Monat/Saison als CSV und Beleg-ZIP, Camp-Zahlungen (Spalten Camp Anzahlung/Rest der Memberlist).
- *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Gmail-Entwürfe als Erinnerung (nichts wird gesendet).
- * Lesen dürfen Kassier und Obmann, schreiben (überweisen, Buchung, Camp-Zahlung) nur der Kassier.
+ *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Erinnerungsmail: Vorschau in der App, gesendet erst mit „Senden“.
+ * Lesen und buchen dürfen Kassier und Obmann; PRAE als überwiesen abhaken nur der Kassier.
  */
 
 var APP_KASSA_BELEG_ORDNER = 'Kassa Belege';
@@ -19,7 +19,10 @@ var APP_FIN_TAB = 'Finanzen';
 var APP_FIN_OHNE = /trainergehalt|mitgliedsbeitr|camp/i;   // diese Gruppen werden aus PRAE/Memberlist befüllt
 
 function appKassaLesen_(b) { return appHatRolle_(b, 'kassier') || appHatRolle_(b, 'obmann'); }
-function appKassaSchreiben_(b) { return appHatRolle_(b, 'kassier'); }
+// Basti 15.12.: Kassier zahlt PRAE aus (nur er tippt „überwiesen“); die Oberhand über alle Finanzen behält der Obmann
+// → Buchungen und Camp-Zahlungen dürfen Kassier und Obmann schreiben.
+function appKassaSchreiben_(b) { return appHatRolle_(b, 'kassier') || appHatRolle_(b, 'obmann'); }
+function appKassaUeberweisenDarf_(b) { return appHatRolle_(b, 'kassier'); }
 function appKassaRolleFehler_() { return appFehler_('ROLLE', 'Nur für Kassier und Obmann.'); }
 
 /** Monate der laufenden Saison (September bis August). */
@@ -91,13 +94,13 @@ function appKassa_(b, a) {
     erg = { ok: true, monate: monate, trainer: trainer, budget: appKassaBudget_(o), stand: new Date().toISOString() };
     appCacheSchreiben_('kassa', erg);
   }
-  erg.kannUeberweisen = appKassaSchreiben_(b);
+  erg.kannUeberweisen = appKassaUeberweisenDarf_(b);
   return erg;
 }
 
 /** Kassier: freigegebene PRAE als überwiesen markieren (a.liste = [{name, jahr, monat}], höchstens 40). */
 function appKassaUeberweisen_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Überweisungen hakt nur der Kassier ab.');
+  if (!appKassaUeberweisenDarf_(b)) return appFehler_('ROLLE', 'Überweisungen hakt nur der Kassier ab.');
   var liste = (Array.isArray(a.liste) ? a.liste : []).slice(0, 40);
   if (!liste.length) return appFehler_('EINGABE', 'Nichts ausgewählt.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), jetzt = new Date(), erledigt = [], fehler = [];
@@ -335,7 +338,7 @@ function appKassaGruppen_(b) {
 
 /** Kassier: Buchung in die Buchungstabelle der Gruppe schreiben, Beleg (optional) im Vereins-Drive ablegen. */
 function appKassaBuchung_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Buchungen erfasst nur der Kassier.');
+  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Buchungen erfassen Kassier und Obmann.');
   var datum = appIsoDatum_(a.datum);
   var betrag = Number(String(a.betrag || '').replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
   var art = a.art === 'einnahme' ? 'einnahme' : a.art === 'ausgabe' ? 'ausgabe' : '';
@@ -499,7 +502,7 @@ function appKassaCamp_(b) {
 
 /** Kassier: Camp-Anzahlung / -Rest je Kind abhaken (Memberlist-Spalten). */
 function appKassaCampSetzen_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Zahlungen hakt nur der Kassier ab.');
+  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen haken Kassier und Obmann ab.');
   var feld = a.feld === 'rest' ? 'campRest' : a.feld === 'anzahlung' ? 'campAnz' : '';
   if (!feld) return appFehler_('EINGABE', 'Ungültiges Feld.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appMitgliederAlle_(o);
@@ -535,28 +538,48 @@ function appBeitraegeOffen_(b) {
     summe: Math.round(liste.reduce(function (s, x) { return s + x.offen; }, 0) * 100) / 100, stand: new Date().toISOString() };
 }
 
-/** Obmann: Gmail-Entwürfe (im Vereinskonto, nichts wird gesendet) – eine Mail je E-Mail-Adresse, Geschwister zusammen. */
-function appBeitraegeEntwurf_(b, a) {
-  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ids = Array.isArray(a.ids) ? a.ids.map(String) : [];
-  var liste = appBeitraegeOffenListe_(o).filter(function (x) { return !ids.length || ids.indexOf(x.id) >= 0; });
-  var ohne = liste.filter(function (x) { return !x.email; }).map(function (x) { return x.name; });
-  var je = {};
+/** Erinnerungsmails je E-Mail-Adresse (Geschwister zusammen); nichts wird gesendet. */
+function appBeitraegeMails_(o, ids) {
+  var liste = appBeitraegeOffenListe_(o).filter(function (x) { return !ids || !ids.length || ids.indexOf(x.id) >= 0; });
+  var je = {}, konto = appKonto_(o), gesendet = appBeitraegeGesendet_();
   liste.filter(function (x) { return x.email; }).forEach(function (x) { (je[x.email] = je[x.email] || []).push(x); });
-  var konto = appKonto_(o), n = 0;
-  Object.keys(je).slice(0, 60).forEach(function (mail) {
-    var kids = je[mail], summe = kids.reduce(function (s, x) { return s + x.offen; }, 0);
-    var zeilen = [];
+  return { ohne: liste.filter(function (x) { return !x.email; }).map(function (x) { return x.name; }), mails: Object.keys(je).map(function (mail) {
+    var kids = je[mail], summe = kids.reduce(function (s, x) { return s + x.offen; }, 0), zeilen = [];
     kids.forEach(function (x) { x.posten.forEach(function (p) { zeilen.push('   • ' + (kids.length > 1 ? x.vorname + ': ' : '') + p.text + ': ' + appEuro_(p.betrag)); }); });
     if (zeilen.length > 1) zeilen.push('   Summe: ' + appEuro_(summe));
-    var text = ['Hallo,', '', 'laut unserer Mitgliederliste ist für ' + kids.map(function (x) { return x.name; }).join(' und ') + ' noch folgender Mitgliedsbeitrag offen:', '']
+    var namen = kids.map(function (x) { return x.name; });
+    var text = ['Hallo,', '', 'laut unserer Mitgliederliste ist für ' + namen.join(' und ') + ' noch folgender Mitgliedsbeitrag offen:', '']
       .concat(zeilen, ['', '   Empfänger: ' + konto.inhaber, '   IBAN: ' + (konto.iban || '(bitte ergänzen)'),
-        '   Verwendungszweck: Mitgliedsbeitrag ' + kids.map(function (x) { return x.name; }).join(', '), '',
+        '   Verwendungszweck: Mitgliedsbeitrag ' + namen.join(', '), '',
         'Falls du schon überwiesen hast, ist alles gut – dann bitte diese Mail einfach ignorieren.', '',
         'Liebe Grüße', 'USC Eugendorf Volleyball']).join('\n');
-    GmailApp.createDraft(mail, 'Erinnerung Mitgliedsbeitrag USC Eugendorf Volleyball', text, { name: APP.ABSENDER });
-    n++;
-  });
-  return { ok: true, entwuerfe: n, ohneEmail: ohne,
-    text: n + ' Entwurf' + (n === 1 ? '' : 'e') + ' im Vereinspostfach angelegt (nichts gesendet).' + (ohne.length ? ' Ohne E-Mail: ' + ohne.join(', ') + '.' : '') };
+    return { an: mail, ids: kids.map(function (x) { return x.id; }), namen: namen, summe: Math.round(summe * 100) / 100,
+      betreff: 'Erinnerung Mitgliedsbeitrag USC Eugendorf Volleyball', text: text, zuletzt: gesendet[mail] || '' };
+  }) };
+}
+
+function appBeitraegeGesendet_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BEITRAG_ERINNERT') || '{}'); } catch (x) { return {}; }
+}
+
+/** Obmann: Vorschau der Erinnerungen (Empfänger, Text) – gesendet wird erst mit „Senden“. */
+function appBeitraegeVorschau_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var r = appBeitraegeMails_(SpreadsheetApp.openById(APP.OBMANN_ID), Array.isArray(a.ids) ? a.ids.map(String) : []);
+  return { ok: true, mails: r.mails, ohneEmail: r.ohne };
+}
+
+/** Obmann drückt „Senden“: genau eine Erinnerung (Empfänger kommt vom Server, Text darf er anpassen). */
+function appBeitraegeSenden_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var ids = Array.isArray(a.ids) ? a.ids.map(String) : [];
+  if (!ids.length) return appFehler_('EINGABE', 'Niemand ausgewählt.');
+  var m = appBeitraegeMails_(SpreadsheetApp.openById(APP.OBMANN_ID), ids).mails.filter(function (x) { return x.ids.join() === ids.join(); })[0];
+  if (!m) return appFehler_('STATUS', 'Für diese Auswahl ist (mehr) nichts offen.');
+  var text = String(a.text || '').replace(/\r/g, '').trim().slice(0, 5000) || m.text;
+  MailApp.sendEmail({ to: m.an, name: APP.ABSENDER, subject: m.betreff, body: text });
+  var g = appBeitraegeGesendet_();
+  g[m.an] = Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy');
+  PropertiesService.getScriptProperties().setProperty('BEITRAG_ERINNERT', JSON.stringify(g));
+  return { ok: true, text: 'Erinnerung an ' + m.an + ' gesendet (' + m.namen.join(', ') + ').' };
 }

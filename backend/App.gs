@@ -150,7 +150,8 @@ function appVerarbeiten_(a) {
     case 'kassaCamp':     return appMitSitzung_(a.token, function (b) { return appKassaCamp_(b); });
     case 'kassaCampSetzen': return appMitSitzung_(a.token, function (b) { return appKassaCampSetzen_(b, a); });
     case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
-    case 'beitraegeEntwurf': return appMitSitzung_(a.token, function (b) { return appBeitraegeEntwurf_(b, a); });
+    case 'beitraegeVorschau': return appMitSitzung_(a.token, function (b) { return appBeitraegeVorschau_(b, a); });
+    case 'beitraegeSenden': return appMitSitzung_(a.token, function (b) { return appBeitraegeSenden_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }

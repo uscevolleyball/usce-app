@@ -52,7 +52,8 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
         kassaCampSetzen: { ok: true, text: 'Anna: Anzahlung bezahlt.' },
         beitraegeOffen: { ok: true, summe: 280, liste: [{ id: 'M0002', name: 'Ida Iller', kader: 'Kleinfeld', posten: [{ text: '1. Semester (Sep–Feb)', betrag: 140 }], offen: 140, hatEmail: true },
           { id: 'M0003', name: 'Otto Ohne', kader: 'U18', posten: [{ text: '1. Semester (Sep–Feb)', betrag: 140 }], offen: 140, hatEmail: false }] },
-        beitraegeEntwurf: { ok: true, entwuerfe: 1, text: '1 Entwurf im Vereinspostfach angelegt (nichts gesendet).' },
+        beitraegeVorschau: { ok: true, ohneEmail: [], mails: [{ an: 'ida@x.at', ids: ['M0002'], namen: ['Ida Iller'], summe: 140, betreff: 'Erinnerung Mitgliedsbeitrag', text: 'Hallo,\noffen: 140 €', zuletzt: '' }] },
+        beitraegeSenden: { ok: true, text: 'Erinnerung an ida@x.at gesendet (Ida Iller).' },
         obmann: { ok: true, monate: [], trainer: [], budget: {} }, praeFreigaben: { ok: true, liste: [], fehler: [], kassier: true }, unterschrift: { ok: true } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
@@ -150,13 +151,21 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#ansichtLeiste button');
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
     ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
-    ok(!(await page.$('#navi a[data-seite="kassa"]')), name + ': Kassa nur in der Kassier-Ansicht');
+    ok(!!(await page.$('#navi a[data-seite="kassa"]')), name + ': Obmann hat die Kassa auch');
     await page.waitForSelector('#formBeitraege');
+    await page.screenshot({ path: `${OUT}/j-${name}-obmann-navi.png` });
     ok(await page.$eval('#formBeitraege input[value="M0003"]', c => c.disabled && !c.checked), name + ': ohne E-Mail nicht wählbar');
     await page.click('#formBeitraege button[type=submit]');
-    await page.waitForFunction(() => /Entwurf/.test(document.querySelector('#formBeitraege .meldung').textContent));
-    const en = aufrufe.filter(a => a.aktion === 'beitraegeEntwurf').pop();
-    ok(en && en.ids.join() === 'M0002', name + ': Entwürfe für Ausgewählte');
+    await page.waitForSelector('form.beitrag-entwurf');
+    ok(aufrufe.filter(a => a.aktion === 'beitraegeVorschau').pop().ids.join() === 'M0002', name + ': Vorschau für Ausgewählte');
+    ok(/Letzter Hinweis/.test(await page.$eval('form.beitrag-entwurf', e => e.textContent)), name + ': letzter Hinweis vor dem Senden');
+    await page.fill('form.beitrag-entwurf textarea', 'Hallo Ida');
+    await page.click('form.beitrag-entwurf button[type=submit]');
+    ok(!aufrufe.some(a => a.aktion === 'beitraegeSenden'), name + ': erster Klick fragt nur nach');
+    await page.click('form.beitrag-entwurf button[type=submit]');
+    await page.waitForFunction(() => /Gesendet/.test(document.querySelector('form.beitrag-entwurf button[type=submit]').textContent));
+    const se = aufrufe.filter(a => a.aktion === 'beitraegeSenden').pop();
+    ok(se && se.ids.join() === 'M0002' && se.text === 'Hallo Ida', name + ': Senden schickt Text und Auswahl');
     await page.screenshot({ path: `${OUT}/j-${name}-beitraege.png`, fullPage: true });
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();

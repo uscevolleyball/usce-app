@@ -108,7 +108,7 @@ Voraussetzung: 0.9.3 ist eingespielt.
    (Dateien → + → Skript, Name `Kassa`) und mit dem Inhalt aus `backend/Kassa.gs` füllen. Speichern.
 2. **Dienst einschalten:** links bei **Dienste** auf **+** → **Google Sheets API** → Hinzufügen (Kennung bleibt `Sheets`).
    Nötig für „Buchung erfassen“ und den Buchungs-Export (die App findet so die Buchungstabellen im Tab Finanzen).
-3. Einmal **AppTest** ausführen und die neuen Berechtigungen bestätigen (Gmail-Entwürfe, Drive).
+3. Einmal **AppTest** ausführen und die neuen Berechtigungen bestätigen (Drive, Mail).
 4. Bereitstellen → Bereitstellungen verwalten → Stift → Version **Neue Version** → Bereitstellen. Prüfen: die exec-URL zeigt `0.9.4`.
 5. Kassier freischalten (erst nach Rücksprache): im Tab **App-Benutzer** eine Zeile mit Häkchen, Name, E-Mail und Rolle **Kassier**.
    Zum Testen kannst du bei dir selbst `Kassier` an die Rollen anhängen (`Obmann, Trainer, Spieler, Kassier`).
@@ -118,14 +118,14 @@ Was 0.9.4 kann:
 
 | Bereich | Wer | Was |
 |---|---|---|
-| Kassa → PRAE | Kassier (Obmann nur lesen) | Raster der Saison aus dem Tab Eingang. Freigegebenes Feld antippen = überwiesen (5 s rückgängig), „Alle überweisen“ je Monat, darunter „PDFs ⬇“ (ZIP aller Formulare des Monats). Schreibt wie der Kassier-Knopf aus 0.8: Trainerdatei „Übermittlungen“ Spalte J, Eingang-Status, App-PRAE; Mail + Push an Trainer:in und Obmann. Liste „Zur Überweisung offen“ mit Zahlungs-QR (EPC, aus IBAN/BIC der Stammdaten). |
+| Kassa → PRAE | Kassier tippt „überwiesen“, Obmann sieht alles | Raster der Saison aus dem Tab Eingang. Freigegebenes Feld antippen = überwiesen (5 s rückgängig), „Alle überweisen“ je Monat, darunter „PDFs ⬇“ (ZIP aller Formulare des Monats). Schreibt wie der Kassier-Knopf aus 0.8: Trainerdatei „Übermittlungen“ Spalte J, Eingang-Status, App-PRAE; Mail + Push an Trainer:in und Obmann. Liste „Zur Überweisung offen“ mit Zahlungs-QR (EPC, aus IBAN/BIC der Stammdaten). |
 | Kassa → Budget | Kassier | Tabellen „SOLL/IST je Gruppe“ und „Budget je Monat“ aus der Obmann-Gesamtübersicht, nur lesen. |
 | Kassa → Belege | Kassier | Rechnungen aus den Trainerdateien je Person, einzeln oder als ZIP. |
 | Kassa → Bankdaten | Kassier | Name, Kontoinhaber:in, IBAN, BIC aus den Stammdaten; wird nicht am Gerät gespeichert. |
-| Kassa → Buchung | Kassier | Einnahme/Ausgabe in die Buchungstabelle der Gruppe im Tab Finanzen (erste leere Zeile, sonst wird die Tabelle verlängert), Notiz „erfasst von …“, Beleg im Vereins-Drive „Kassa Belege/Jahr/Monat“ (verlinkt in der Notiz). Trainergehalt, Mitgliedsbeitrag und Camp sind ausgenommen. |
+| Kassa → Buchung | Kassier und Obmann | Einnahme/Ausgabe in die Buchungstabelle der Gruppe im Tab Finanzen (erste leere Zeile, sonst wird die Tabelle verlängert), Notiz „erfasst von …“, Beleg im Vereins-Drive „Kassa Belege/Jahr/Monat“ (verlinkt in der Notiz). Trainergehalt, Mitgliedsbeitrag und Camp sind ausgenommen. |
 | Kassa → Export | Kassier | CSV (Excel, „;“) mit PRAE und Buchungen für Monat oder Saison; Beleg-ZIP. |
-| Kassa → Camp | Kassier | Angemeldete Kinder, Anzahlung/Rest abhaken (Memberlist-Spalten „Camp Anzahlung bezahlt“/„Camp Rest bezahlt“). |
-| Obmann → Offene Mitgliedsbeiträge | Obmann | Fällige, nicht abgehakte Posten laut Tarif (2. Semester ab März, Sonderregelung ausgenommen). Gmail-Entwürfe im Vereinspostfach, Geschwister mit gleicher Adresse in einer Mail. Nichts wird gesendet. |
+| Kassa → Camp | Kassier und Obmann | Angemeldete Kinder, Anzahlung/Rest abhaken (Memberlist-Spalten „Camp Anzahlung bezahlt“/„Camp Rest bezahlt“). |
+| Obmann → Offene Mitgliedsbeiträge | Obmann | Fällige, nicht abgehakte Posten laut Tarif (2. Semester ab März, Sonderregelung ausgenommen). Erinnerungsmail als Entwurf in der App (Text änderbar, Geschwister mit gleicher Adresse in einer Mail); gesendet wird erst, wenn der Obmann bei der Mail „Senden“ und dann „Wirklich senden?“ drückt. |
 | Push | Kassier | „PRAE zur Überweisung“, wenn der Obmann in der App freigibt (Freigaben im Sheet lösen keinen Push aus). |
 
 ## Update auf 0.9.3 (News, Vereins-Veranstaltungen, Ansichten)

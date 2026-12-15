@@ -118,7 +118,7 @@ const MG = (a) => {
 
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
-    ok((await page.$$('#navi a')).length === 5, name + ': Obmann: 5 Reiter');
+    ok((await page.$$('#navi a')).length === 6, name + ': Obmann: 6 Reiter (mit Kassa)');
     await page.click('#navi a[data-seite=hallen]'); await page.waitForSelector('#formSperre');
     ok(await page.isVisible('text=1 zu prüfen'), name + ': offene Sperre gezählt');
     await page.click('form.sperre-pruefen button');

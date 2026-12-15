@@ -265,7 +265,7 @@ assert.strictEqual(r.liste.find(p => p.name === 'Bammer Philipp').iban, '');
 // Buchung
 r = call({ aktion: 'kassaGruppen', token: karl });
 assert.deepStrictEqual(r.gruppen, [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }], JSON.stringify(r));
-assert.strictEqual(call({ aktion: 'kassaBuchung', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'kassaBuchung', token: toni, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '0', art: 'einnahme', bezeichnung: 'X' }).fehler, 'EINGABE');
 r = call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '1.250,50', art: 'einnahme', bezeichnung: 'Raiffeisen', notiz: 'Dressen',
   name: 'foto.jpg', mime: 'image/jpeg', daten: Buffer.from('jpg').toString('base64') });
@@ -295,7 +295,7 @@ assert.ok(r.ok && r.anzahl >= 2, JSON.stringify(r).slice(0, 300));
 // Camp
 r = call({ aktion: 'kassaCamp', token: karl });
 assert.deepStrictEqual(r.liste.map(x => x.name), ['Anna Berger']); assert.strictEqual(r.eckdaten.anzahlung, '100 €'); assert.strictEqual(r.kannSetzen, true);
-assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'anzahlung', wert: true }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: toni, id: 'M0001', feld: 'anzahlung', wert: true }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0002', feld: 'anzahlung', wert: true }).fehler, 'EINGABE', 'nicht angemeldet');
 assert.ok(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'anzahlung', wert: true }).ok);
 assert.strictEqual(ML.zelle(5, 17), true);
@@ -305,10 +305,17 @@ assert.strictEqual(call({ aktion: 'beitraegeOffen', token: karl }).fehler, 'ROLL
 r = call({ aktion: 'beitraegeOffen', token: basti });
 assert.deepStrictEqual(r.liste.map(x => [x.name, x.offen]), [['Ida Iller', 140]], JSON.stringify(r));
 assert.strictEqual(r.liste[0].email, undefined, 'keine E-Mail-Adressen in der Antwort');
-entwuerfe.length = 0;
-r = call({ aktion: 'beitraegeEntwurf', token: basti, ids: ['M0002'] });
-assert.ok(r.ok && r.entwuerfe === 1, JSON.stringify(r));
-assert.strictEqual(entwuerfe[0].an, 'ida@example.org'); assert.ok(/Semester Kleinfeld|1\. Semester/.test(entwuerfe[0].text) && /140,00 €/.test(entwuerfe[0].text) && /AT00 1111/.test(entwuerfe[0].text), entwuerfe[0].text);
-assert.strictEqual(mails.length, 0, 'nichts gesendet');
+mails.length = 0;
+r = call({ aktion: 'beitraegeVorschau', token: basti, ids: ['M0002'] });
+assert.ok(r.ok && r.mails.length === 1, JSON.stringify(r));
+assert.strictEqual(r.mails[0].an, 'ida@example.org'); assert.ok(/140,00 €/.test(r.mails[0].text) && /AT00 1111/.test(r.mails[0].text), r.mails[0].text);
+assert.strictEqual(mails.length, 0, 'Vorschau sendet nichts');
+assert.strictEqual(call({ aktion: 'beitraegeSenden', token: karl, ids: ['M0002'] }).fehler, 'ROLLE');
+r = call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0002'], text: 'Hallo Ida, bitte überweisen.' });
+assert.ok(r.ok && mails.length === 1 && mails[0].to === 'ida@example.org' && mails[0].body === 'Hallo Ida, bitte überweisen.', JSON.stringify(mails));
+assert.ok(call({ aktion: 'beitraegeVorschau', token: basti, ids: ['M0002'] }).mails[0].zuletzt, 'Datum der letzten Erinnerung');
+assert.strictEqual(call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0001'] }).fehler, 'STATUS', 'nichts offen → nichts senden');
+// Obmann darf buchen, aber nicht überweisen
+assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).ok);
 
 console.log('Backend 0.9.4 Kassa: alle Prüfungen bestanden');
