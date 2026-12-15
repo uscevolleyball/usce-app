@@ -844,7 +844,8 @@ function terminAktionen(t) {
   }
   if (t.kannAbsagen) {
     const mitStunden = !t.spielerTraining;
-    teile.push(`<details class="aktion"><summary>Absagen</summary>
+    // 0.9.8: nicht mit der eigenen Absage (Zu-/Absage) verwechseln – hier fällt das Training für alle aus
+    teile.push(`<details class="aktion"><summary>${t.spielerTraining || t.kannZusagen ? 'Training für alle absagen (Schlüssel)' : 'Training absagen'}</summary>
         <form class="absage" data-id="${esc(t.id)}">
           <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
           ${mitStunden ? `<label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
