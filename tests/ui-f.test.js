@@ -81,6 +81,8 @@ async function testPdf() {
         prae: PRAE, obmann: OBM,
         praeFreigaben: { ok: true, kassier: true, fehler: [], stand: '', liste: [{ name: 'Bammer Philipp', jahr: 2026, monat: 11, status: praeStatus, summe: 420, einsatztage: 8, zweck: '', rechnungen: 1, begruendung: '' }] },
         praePdf: { ok: true, name: 'PRAE.pdf', pdf: MINI_PDF },
+        kartenAnlegen: { ok: true, vorschau: !a.ausfuehren, neu: 5, idsNeu: 3, verknuepft: 0, familien: 1, ohneMail: 1, ohneMailNamen: ['Ohne Otto'],
+          text: (a.ausfuehren ? 'Erledigt: ' : 'Vorschau: ') + '40 aktive Mitglieder · 3 neue Mitglieds-IDs · 5 neue App-Zugänge.' },
         praeEntscheiden: { ok: true, text: 'Bammer Philipp · November 2026 ' + a.neu + '.' }
       }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt ' + a.aktion }) });
@@ -185,6 +187,23 @@ async function testPdf() {
     const imp = aufrufe.filter(a => a.aktion === 'anmeldungAnlegen').pop();
     ok(!imp.selbst && imp.vorname === 'Max' && /^JVBER/.test(imp.pdf) && /Foto-Veröffentlichung: JA/.test(imp.notiz), name + ': Anmeldung übernommen');
     await page.screenshot({ path: `${OUT}/f-${name}-import.png`, fullPage: true });
+
+    // 6b) Mitgliederkarten anlegen (Vorschau → anlegen)
+    await page.click('#formKarten button');
+    await page.waitForSelector('#formKarten .meldung:has-text("Vorschau")');
+    ok(await page.textContent('#formKarten button') === 'Jetzt anlegen', name + ': Vorschau, dann anlegen');
+    await page.click('#formKarten button');
+    await page.waitForSelector('#formKarten .meldung:has-text("Erledigt")');
+    const ka = aufrufe.filter(a => a.aktion === 'kartenAnlegen');
+    ok(ka.length === 2 && !ka[0].ausfuehren && ka[1].ausfuehren, name + ': Mitgliederkarten angelegt');
+
+    // 6c) Termine ab 1. September
+    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
+    await page.goto('http://localhost:8770/#termine'); await page.reload();
+    await page.waitForSelector('#knopfSaison');
+    await page.click('#knopfSaison');
+    await page.waitForSelector('text=Nur die letzten 14 Tage zeigen');
+    ok(aufrufe.some(a => a.aktion === 'termine' && a.saison === true), name + ': Termine ab 1. September angefragt');
 
     // 7) PRAE-Seite: eigenes Formular ansehen
     await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
