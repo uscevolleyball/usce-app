@@ -155,6 +155,7 @@ const ctx = {
 };
 // ── Zusatz-Fixtures 0.9.4 ──
 obmann['App-Benutzer'].z.push([true, 'Kassa Karl', 'karl@example.org', 'Kassier', '', '', '', false, '', '', '', '']);
+obmann['App-Benutzer'].z.push([true, 'Rechte Rita', 'rita@example.org', 'Vorstand, Trainer, Spieler', '', '', '', false, '', '', '', '']);
 obmann['Eingang'].z.push(['Ibertsberger Sebastian', 2026, 9, 'überwiesen', '', 400, '', '', '', 'DATEI-S']);
 obmann['Eingang'].z.push(['Ibertsberger Sebastian', 2026, 10, 'freigegeben', '', 557.5, '', '', '', 'DATEI-S']);
 obmann['Eingang'].z.push(['Bammer Philipp', 2026, 10, 'freigegeben', '', 300, '', '', '', 'DATEI-P']);
@@ -195,7 +196,7 @@ const pushes = [];
 ctx.pushKonto_ = () => ({}); ctx.pushAnPersonen_ = (e, n) => pushes.push({ an: e.slice().sort(), titel: n.titel, text: n.text });
 const call = a => JSON.parse(JSON.stringify(ctx.appVerarbeiten_(a)));
 const sitzung = (email) => { const t = 'tok-' + email; obmann['App-Sitzungen'].appendRow([ctx.appHash_(t), email, new Date(), plus(10), new Date(), '']); return t; };
-const basti = sitzung('basti@example.org'), philipp = sitzung('philipp@example.org'), sepp = sitzung('sepp@example.org'), toni = sitzung('toni@example.org'), karl = sitzung('karl@example.org');
+const basti = sitzung('basti@example.org'), philipp = sitzung('philipp@example.org'), sepp = sitzung('sepp@example.org'), toni = sitzung('toni@example.org'), karl = sitzung('karl@example.org'), rita = sitzung('rita@example.org');
 const B = obmann['App-Benutzer'], EIN = () => obmann['App-Einladungen'];
 const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
 
@@ -358,4 +359,31 @@ assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 're
 assert.ok(ctx.appHatRolle_({ rollen: ['admin'] }, 'kassier') && ctx.appKassaUeberweisenDarf_({ rollen: ['admin'] }), 'Admin darf überweisen');
 assert.ok(!ctx.appKassaUeberweisenDarf_({ rollen: ['obmann', 'trainer'] }) && ctx.appKassaLesen_({ rollen: ['obmann'] }), 'Obmann liest, hakt nicht ab');
 assert.ok(ctx.APP_ROLLEN.indexOf('admin') >= 0, 'Rolle admin wird aus App-Benutzer gelesen');
+// 0.9.6: Trainergehalt (Tab Finanzen)
+[[2, 1, 'Trainer-Rolle'], [2, 2, 'Stundensatz'], [2, 3, 'Turniertag'], [3, 1, 'Instruktor'], [3, 2, 15], [3, 3, 50], [4, 1, 'Assitent'], [4, 2, 5], [4, 3, 25],
+ [13, 1, 'Kader'], [13, 2, 'Bonus / h'], [13, 3, 'bezahlt'], [14, 1, 'Minivolleys'], [14, 2, 5], [14, 3, true], [15, 1, 'Hobby Mixed'], [15, 2, 0], [15, 3, false]].forEach(x => FIN.setze(x[0], x[1], x[2]));
+r = call({ aktion: 'trainergehalt', token: basti });
+assert.ok(r.ok && r.kannAendern, JSON.stringify(r));
+assert.deepStrictEqual(r.rollen.map(x => [x.zeile, x.rolle, x.stundensatz, x.turniertag]), [[3, 'Instruktor', 15, 50], [4, 'Assitent', 5, 25]]);
+assert.deepStrictEqual(r.kader.map(x => [x.kader, x.bonus, x.bezahlt]), [['Minivolleys', 5, true], ['Hobby Mixed', 0, false]]);
+assert.strictEqual(call({ aktion: 'trainergehalt', token: karl }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Assitent', feld: 'stundensatz', wert: '20' }).fehler, 'STATUS', 'Name passt nicht zur Zeile');
+assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Instruktor', feld: 'stundensatz', wert: 'abc' }).fehler, 'EINGABE');
+r = call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Instruktor', feld: 'stundensatz', wert: '17,50' });
+assert.ok(r.ok && FIN.zelle(3, 2) === 17.5, JSON.stringify(r));
+assert.ok(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'kader', zeile: 15, name: 'Hobby Mixed', feld: 'bezahlt', wert: true }).ok);
+assert.strictEqual(FIN.zelle(15, 3), true);
+r = call({ aktion: 'trainergehalt', token: rita, ansicht: 'obmann' });
+assert.ok(r.ok && !r.kannAendern, 'Vorstand liest Trainergehalt');
+assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: rita, ansicht: 'obmann', art: 'kader', zeile: 15, name: 'Hobby Mixed', feld: 'bezahlt', wert: false }).fehler, 'ROLLE', 'Vorstand ändert nicht');
+
+// 0.9.6: Vorstand sieht die Obmann-Ansicht nur
+assert.ok(call({ aktion: 'beitraegeOffen', token: rita, ansicht: 'obmann' }).ok, 'Vorstand liest offene Beiträge');
+r = call({ aktion: 'antraege', token: rita, ansicht: 'obmann' });
+assert.ok(r.ok && !r.kannStellen && !r.kannEntscheiden, 'Vorstand liest Anträge, stellt keine');
+assert.strictEqual(call({ aktion: 'beitraegeOffen', token: rita, ansicht: 'trainer' }).fehler, 'ROLLE', 'nur in der Ansicht Obmann');
+assert.strictEqual(call({ aktion: 'beitraegeSenden', token: rita, ansicht: 'obmann', ids: ['M0002'] }).fehler, 'ROLLE', 'Vorstand sendet nicht');
+assert.strictEqual(call({ aktion: 'antragStellen', token: rita, ansicht: 'obmann', gruppe: 'Sponsoren', datum: '2026-12-05', betrag: '5', art: 'ausgabe', bezeichnung: 'X' }).fehler, 'ROLLE', 'Vorstand stellt keine Anträge');
+assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: rita, ansicht: 'obmann', id: 'M0001', feld: 'rest', wert: false }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'kassa', token: rita, ansicht: 'obmann' }).fehler, 'ROLLE', 'keine Kassier-Ansicht');
 console.log('Backend 0.9.4/0.9.5 Kassa: alle Prüfungen bestanden');

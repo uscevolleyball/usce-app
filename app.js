@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.5';
+const APP_VERSION = '0.9.6';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -329,7 +329,7 @@ async function api(aktion, daten = {}, wartezeit = 25000) {
     const antwort = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ aktion }, daten)),
+      body: JSON.stringify(Object.assign({ aktion, ansicht: benutzer ? ansicht(benutzer) : '' }, daten)),
       signal: abbruch.signal,
       redirect: 'follow'
     });
@@ -438,6 +438,7 @@ const SEITEN = {
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
+  gehalt: { titel: 'Gehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
   kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
@@ -476,7 +477,9 @@ function hatRolle(b, r) {
 }
 /** Schnupperer (Gast per Kader-QR): eigene, schlanke App ohne Navigation. */
 function istGast(b) { const rl = (b && b.rollen) || []; return rl.length === 1 && rl[0] === 'gast'; }
-function ansichtMoeglich(b, r) { return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')); }
+function ansichtMoeglich(b, r) { return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')) || (r === 'obmann' && hatRolle(b, 'vorstand')); }
+/** 0.9.6: Vorstand (z. B. Rechte Hand) sieht die Obmann-Ansicht nur. */
+function nurLesendObmann(b) { return ansicht(b) === 'obmann' && !hatRolle(b, 'obmann') && hatRolle(b, 'vorstand'); }
 
 function appZeigen(b) {
   benutzer = b;
@@ -515,7 +518,9 @@ function seiteZeichnen() {
     a.classList.toggle('aktiv', aktiv);
     if (aktiv) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  $('seite').innerHTML = SEITEN[name].zeichnen(benutzer);
+  $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine'
+    ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
+    + SEITEN[name].zeichnen(benutzer);
   $('seite').dataset.seite = name;
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
@@ -523,10 +528,10 @@ function seiteZeichnen() {
 
 window.addEventListener('hashchange', seiteZeichnen);
 
-const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand', kassier: 'Kassier' };
+const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand', vorstand: 'Vorstand (lesen)', kassier: 'Kassier' };
 
 function seiteStart(b) {
-  const rollen = ['spieler', 'trainer', 'obmann', 'kassier'].filter((r) => hatRolle(b, r)).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
+  const rollen = ['spieler', 'trainer', 'obmann', 'kassier'].filter((r) => hatRolle(b, r)).concat(!hatRolle(b, 'obmann') && hatRolle(b, 'vorstand') ? ['vorstand'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
   return `<section class="karte">
@@ -3132,6 +3137,7 @@ SEITEN.kassa.laden = kassaLaden;
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
 SEITEN.mitglieder.laden = (b) => { mitgliederLaden(b); probeLaden(); };
+SEITEN.gehalt.laden = () => gehaltLaden();
 SEITEN.profil.laden = profilLaden;
 
 function sitzungBeenden(text) {
@@ -3183,3 +3189,50 @@ async function starten() {
 
 window.addEventListener('online', () => { $('offlineHinweis').hidden = true; });
 starten();
+
+// ═════════════════════════════ 0.9.6 Trainergehalt (Obmann-Ansicht, Tab Finanzen) ═════════════════════════════
+
+function seiteGehalt() {
+  return '<div id="gehaltInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
+
+function gehaltBetrag(x) { return Number(x || 0).toFixed(2).replace('.', ','); }
+
+function gehaltLaden() {
+  datenLaden('gehalt', 'trainergehalt', {}, (r, ausGeraet, fehler) => {
+    const ziel = $('gehaltInhalt');
+    if (!ziel) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const aus = r.kannAendern ? '' : ' disabled';
+    const feld = (art, x, name, f, wert) => `<input class="gehalt-feld" inputmode="decimal" data-art="${art}" data-zeile="${x.zeile}" data-name="${esc(name)}" data-feld="${f}" value="${esc(gehaltBetrag(wert))}" aria-label="${esc(name)} ${f}"${aus}>`;
+    const tr = r.trainer;
+    ziel.innerHTML = `<section class="karte"><h2>Stundensatz je Trainer-Rolle</h2>
+        <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Trainer-Rolle</th><th>€ / Std.</th><th>Turniertag €</th></tr></thead>
+        <tbody>${r.rollen.map((x) => `<tr><th scope="row">${esc(x.rolle)}</th><td>${feld('rolle', x, x.rolle, 'stundensatz', x.stundensatz)}</td><td>${feld('rolle', x, x.rolle, 'turniertag', x.turniertag)}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="karte"><h2>Bonus je Kader</h2>
+        <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Kader</th><th>Bonus / h €</th><th>bezahlt</th></tr></thead>
+        <tbody>${r.kader.map((x) => `<tr><th scope="row">${esc(x.kader)}</th><td>${feld('kader', x, x.kader, 'bonus', x.bonus)}</td>
+          <td class="mitte"><input type="checkbox" class="gehalt-feld" data-art="kader" data-zeile="${x.zeile}" data-name="${esc(x.kader)}" data-feld="bezahlt" ${x.bezahlt ? 'checked' : ''} aria-label="${esc(x.kader)} bezahlt"${aus}></td></tr>`).join('')}</tbody></table></div>
+        <p class="hinweis klein">${r.kannAendern ? 'Änderung speichert sofort im Tab Finanzen; die Trainerdateien übernehmen die Sätze automatisch. „bezahlt“ aus = Trainer:innen spielen dort selbst, kein Stundensatz.' : 'Nur ansehen – ändern kann der Obmann.'}</p>
+        <p class="meldung" id="gehaltMeldung" role="status" aria-live="polite"></p></section>
+      ${tr && tr.zeilen.length ? `<section class="karte"><h2>Sätze je Trainer:in (berechnet)</h2>
+        <div class="tabelle-scroll"><table class="tabelle"><thead><tr>${tr.kopf.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
+        <tbody>${tr.zeilen.map((z) => `<tr>${z.map((v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="hinweis klein">Nur lesen – rechnet das Sheet aus Rolle und Kader-Bonus.</p></section>` : ''}
+      <section class="karte">${standZeile(r, ausGeraet)}</section>`;
+    if (!r.kannAendern) return;
+    ziel.querySelectorAll('.gehalt-feld').forEach((el) => el.addEventListener('change', async () => {
+      const m = $('gehaltMeldung');
+      const wert = el.type === 'checkbox' ? el.checked : el.value.trim();
+      el.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('trainergehaltSpeichern', { token: lesen(SPEICHER.token), art: el.dataset.art, zeile: Number(el.dataset.zeile), name: el.dataset.name, feld: el.dataset.feld, wert }, 60000);
+      el.disabled = false;
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+      cacheVerwerfen('gehalt');
+      if (a.ok && el.type !== 'checkbox') el.value = gehaltBetrag(String(wert).replace(',', '.'));
+      if (!a.ok && a.fehler === 'STATUS') setTimeout(gehaltLaden, 2000);
+    }));
+  });
+}
+

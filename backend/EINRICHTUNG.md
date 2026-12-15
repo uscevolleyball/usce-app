@@ -100,6 +100,20 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.6 (Trainer:innen in der App, Rolle Vorstand, Trainergehalt)
+
+Geändert: **App.gs** und **Kassa.gs** (Verein.gs und Push.gs bleiben).
+
+1. Im Skript „USCE App API“ (Vereinskonto) `App.gs` und `Kassa.gs` durch die Dateien aus `backend/` ersetzen und speichern.
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version **Neue Version** → Bereitstellen. Die exec-URL muss `"version":"0.9.6"` zeigen.
+3. Einmal **AppEinrichten** ausführen: aktualisiert die Auswahlliste der Spalte Rollen (u. a. „Vorstand, Trainer, Spieler“, „Obmann, Trainer, Spieler, Admin“). Daten bleiben.
+4. Erst dann den Pull Request mergen.
+
+| Was | Wer |
+|---|---|
+| Rolle **Vorstand**: Obmann-Ansicht (Obmann, Hallen, Mitglieder, Gehalt) nur ansehen, Hinweis „Nur ansehen“; ändern, freigeben, senden geht nicht. Keine Kassier-Ansicht. | z. B. Rechte Hand |
+| Reiter **Gehalt** in der Obmann-Ansicht: Stundensatz/Turniertag je Trainer-Rolle und Bonus/„bezahlt“ je Kader aus dem Tab Finanzen, Änderung speichert sofort dort (Formeln werden nicht überschrieben); darunter die berechneten Sätze je Trainer:in (nur lesen). | Obmann ändert, Vorstand liest |
+
 ## Update auf 0.9.5 (Anträge Obmann → Kassier, Kassier-Ansicht für Obmann, Rolle Admin, Schnupperer, Sperre ganztägig)
 
 Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
