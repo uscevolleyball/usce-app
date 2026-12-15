@@ -40,6 +40,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
       const antw = { ich: { ok: true, benutzer: B }, profil, team: { ok: true, gruppen: [] },
         profilSpeichern: { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: PLZ. Bitte dem Obmann melden.' },
         mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false },
+        campHinweis: { ok: true, camp: profil.campFreigegeben ? { plaetze: 40, frei: 37, bis: '2027-03-31', info: '6.–10.7.2027', vorbei: false, karten: [{ id: 'M0070', vorname: 'Hannah', angemeldet: false }] } : null },
         campAnmelden: { ok: true, text: 'Hannah ist fürs Camp angemeldet.' },
         campFreigabe: { ok: true, freigegeben: a.wert, text: 'Camp-Anmeldung ist für Mitglieder freigegeben.' },
         verteiler: { ok: true, verteiler: [] },
@@ -86,15 +87,24 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     const karten = await page.$$eval('details.mitglied', l => l.map(e => e.textContent));
     ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
     ok(/20,00 € offen/.test(karten[1]), name + ': Marke offener Betrag');
-    await page.check('#campFreigabe');
-    await page.waitForFunction(() => /freigegeben/.test(document.querySelector('#campFreigabe').closest('section').textContent));
-    ok(aufrufe.some(a => a.aktion === 'campFreigabe' && a.wert === true), name + ': Camp freigeben');
+    await page.fill('#formCamp [name=plaetze]', '40');
+    await page.fill('#formCamp [name=bis]', '2027-03-31');
+    await page.fill('#formCamp [name=info]', '6.–10.7.2027');
+    await page.check('#formCamp [name=frei]');
+    await page.click('#formCamp button[type=submit]');
+    await page.waitForFunction(() => /freigegeben/.test(document.querySelector('#formCamp .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'campFreigabe' && a.wert === true && a.plaetze === 40 && a.bis === '2027-03-31' && a.info === '6.–10.7.2027'), name + ': Camp freigeben mit Plätzen und Anmeldeschluss');
     await page.screenshot({ path: `${OUT}/h-${name}-familie.png`, fullPage: true });
-    // Camp freigegeben: anmelden, Anzahlung-QR (noch nicht hinterlegt)
-    profil.campFreigegeben = true;
+    // Camp freigegeben: Hinweis auf der Startseite, anmelden, Anzahlung-QR (noch nicht hinterlegt)
+    profil.campFreigegeben = true; profil.campDaten = { plaetze: 40, bis: '2027-03-31', info: '6.–10.7.2027' };
     await page.evaluate(() => localStorage.setItem('usce.ansicht', 'spieler'));
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
+    await page.evaluate(() => { location.hash = '#start'; });
+    await page.waitForSelector('.camp-start');
+    const hinweis = await page.$eval('.camp-start', e => e.textContent);
+    ok(/37 von 40 Plätzen frei/.test(hinweis) && /Anmeldung bis/.test(hinweis) && /Hannah anmelden/.test(hinweis), name + ': Camp-Hinweis auf der Startseite');
+    await page.screenshot({ path: `${OUT}/h-${name}-start-camp.png` });
     await page.evaluate(() => { location.hash = '#profil'; });
     await page.waitForSelector('.mk-familie .camp-haken:not([disabled])');
     await page.check('.mk-familie .camp-haken');
@@ -105,7 +115,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     ok(true, name + ': QR-Dialog Anzahlung (Platzhalter ohne Bild)');
     await page.screenshot({ path: `${OUT}/h-${name}-camp.png` });
     await page.click('dialog.qr-dialog button');
-    profil.campFreigegeben = false;
+    profil.campFreigegeben = false; delete profil.campDaten;
     ok(!fehler.length, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
   }

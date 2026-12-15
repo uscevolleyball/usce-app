@@ -468,7 +468,9 @@ function appMeinProfil_(b) {
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
   if (m) { p.karte = appBeitragKarte_(o, m, tarife); p.camp = appCampInfo_(m); }
-  p.campFreigegeben = appCampFreigegeben_();
+  var ce = appCampEinstellungen_();
+  p.campFreigegeben = ce.freigegeben;
+  if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
   if (m) {
     ['id', 'vorname', 'nachname', 'geburtsdatum', 'jahrgang', 'mobil', 'strasse', 'plz', 'ort', 'kader', 'sem1', 'sem2'].forEach(function (k) { p[k] = m[k]; });
     p.email = m.email || b.email;
@@ -1362,8 +1364,20 @@ function appFamilieVerknuepfen_(b, a) {
 
 var APP_CAMP_RE = /^(mini|kleinfeld|u16|u18|u20|2lld|3lld|3dll)/i;
 
-function appCampFreigegeben_() {
-  return PropertiesService.getScriptProperties().getProperty('CAMP_FREIGABE') === 'ja';
+/** Camp-Einstellungen (Skripteigenschaft CAMP, JSON): freigegeben, plaetze, bis (JJJJ-MM-TT), info. */
+function appCampEinstellungen_() {
+  var p = PropertiesService.getScriptProperties(), roh = p.getProperty('CAMP'), e = {};
+  try { e = roh ? JSON.parse(roh) : {}; } catch (err) { e = {}; }
+  if (e.freigegeben === undefined) e.freigegeben = p.getProperty('CAMP_FREIGABE') === 'ja';
+  return { freigegeben: !!e.freigegeben, plaetze: Number(e.plaetze) || 0, bis: String(e.bis || ''), info: String(e.info || '') };
+}
+
+function appCampFreigegeben_() { return appCampEinstellungen_().freigegeben; }
+
+function appCampStand_(o, e) {
+  var n = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && x.camp; }).length;
+  var heute = Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd');
+  return { angemeldet: n, frei: e.plaetze ? Math.max(0, e.plaetze - n) : null, vorbei: !!(e.bis && e.bis < heute) };
 }
 
 function appCampInfo_(m) {
@@ -1371,11 +1385,29 @@ function appCampInfo_(m) {
     angemeldet: !!m.camp, anzahlung: !!m.campAnz, rest: !!m.campRest };
 }
 
-/** Obmann: Camp-Anmeldung in der App freigeben oder sperren. */
+/** Obmann: Camp-Anmeldung freigeben/sperren, Plätze, Anmeldeschluss und Kurzinfo festlegen. */
 function appCampFreigabe_(b, a) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
-  PropertiesService.getScriptProperties().setProperty('CAMP_FREIGABE', a.wert ? 'ja' : 'nein');
-  return { ok: true, freigegeben: !!a.wert, text: a.wert ? 'Camp-Anmeldung ist für Mitglieder freigegeben.' : 'Camp-Anmeldung ist gesperrt.' };
+  var e = appCampEinstellungen_();
+  if (a.wert !== undefined) e.freigegeben = !!a.wert;
+  if (a.plaetze !== undefined) e.plaetze = Math.max(0, Math.min(500, Math.floor(Number(a.plaetze) || 0)));
+  if (a.bis !== undefined) e.bis = /^\d{4}-\d{2}-\d{2}$/.test(String(a.bis)) ? String(a.bis) : '';
+  if (a.info !== undefined) e.info = appText_(a.info, 300);
+  if (e.freigegeben && (!e.plaetze || !e.bis)) return appFehler_('EINGABE', 'Zum Freigeben bitte Anzahl Plätze und Anmeldeschluss angeben.');
+  PropertiesService.getScriptProperties().setProperty('CAMP', JSON.stringify(e));
+  return { ok: true, freigegeben: e.freigegeben, camp: e, text: e.freigegeben ? 'Camp-Anmeldung ist für Mitglieder freigegeben.' : 'Gespeichert. Camp-Anmeldung ist gesperrt.' };
+}
+
+/** Hinweis für die Startseite: nur wenn freigegeben und eine eigene/verknüpfte Karte in einem Turnierkader ist. */
+function appCampHinweis_(b) {
+  var e = appCampEinstellungen_();
+  if (!e.freigegeben) return { ok: true, camp: null };
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), r = appMeinMitglied_(o, b);
+  var karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && appCampInfo_(x).berechtigt; })
+    .map(function (x) { return { id: x.id, vorname: x.vorname, angemeldet: !!x.camp }; });
+  if (!karten.length) return { ok: true, camp: null };
+  var st = appCampStand_(o, e);
+  return { ok: true, camp: { plaetze: e.plaetze, frei: st.frei, bis: e.bis, info: e.info, vorbei: st.vorbei, karten: karten } };
 }
 
 /** Mitglied meldet sich (oder ein Familienmitglied) zum Camp an bzw. ab: Spalte „Camp angemeldet“. */
@@ -1386,6 +1418,11 @@ function appCampAnmelden_(b, a) {
   if (!x) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
   if (!appCampInfo_(x).berechtigt) return appFehler_('ROLLE', 'Das Camp ist für die Turnierkader (Minis, Kleinfeld, U16, U18, U20, 2LLD, 3LLD).');
   if (x.campAnz && !a.wert) return appFehler_('STATUS', 'Die Anzahlung ist schon verbucht. Abmelden bitte beim Obmann.');
+  var e = appCampEinstellungen_(), st = appCampStand_(o, e);
+  if (a.wert && !x.camp) {
+    if (st.vorbei) return appFehler_('STATUS', 'Der Anmeldeschluss ist vorbei.');
+    if (st.frei === 0) return appFehler_('STATUS', 'Das Camp ist leider ausgebucht.');
+  }
   var bl = r.blatt;
   if (!bl || bl.sp.camp < 0) return appFehler_('DATEI', 'Spalte „Camp angemeldet“ nicht gefunden.');
   var lock = LockService.getScriptLock();
