@@ -100,6 +100,14 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.10 (Mitglied bearbeiten)
+
+1. Im Vereinskonto im Skript „USCE App API“ den Inhalt von `App.gs` durch die neue Version ersetzen (Verein.gs, Kassa.gs, Push.gs bleiben).
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version** → Bereitstellen.
+3. Prüfen: Die exec-URL zeigt `0.9.10`.
+
+Neu: Obmann → Mitglieder → Mitglied aufklappen → „Bearbeiten / Kader ändern“. Schreibt nur geänderte Zellen in die Mitgliederliste (Zellen mit Formel bleiben), zieht bei Kaderänderung „Spielt in“ im Tab App-Benutzer nach. Vorstand bleibt nur lesend.
+
 ## Update auf 0.9.8 (Abmeldepflicht, Anwesenheit, Buffet, Geschwister)
 
 Geändert: **App.gs** und **Verein.gs** (Kassa.gs und Push.gs bleiben). Enthält 0.9.7, falls das noch nicht eingespielt ist.

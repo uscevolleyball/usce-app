@@ -201,6 +201,26 @@ assert.strictEqual(call({ aktion: 'mitgliedBezahlt', token: basti, zeile: 6, id:
 assert.ok(call({ aktion: 'mitgliedBezahlt', token: basti, zeile: 5, id: 'M0001', feld: 'sem2', wert: true }).ok);
 assert.strictEqual(ml.zelle(5, 15), true);
 assert.strictEqual(call({ aktion: 'mitgliedBezahlt', token: philipp, zeile: 5, id: 'M0001', feld: 'camp', wert: true }).fehler, 'EINGABE');
+// 0.9.10: Mitglied bearbeiten (Obmann)
+r = call({ aktion: 'mitglieder', token: basti });
+assert.ok(r.kaderAlle.includes('Kleinfeld') && r.kaderAlle.includes('U18') && r.kaderAlle.includes('U13'), JSON.stringify(r.kaderAlle));
+const ben = { aktion: 'mitgliedSpeichern', token: basti, zeile: 6, id: 'M0002', vorname: 'Ben', nachname: 'Adam', geburtsdatum: '2013-03-02', mobil: '0660 2',
+  email: 'ben@example.org', strasse: 'Weg 2', plz: '5301', ort: 'Eugendorf', status: 'Aktiv', kader: ['Kleinfeld'] };
+r = call(ben); assert.ok(r.ok, JSON.stringify(r)); assert.deepStrictEqual(r.geaendert, [], 'nichts geändert: ' + JSON.stringify(r));
+r = call(Object.assign({}, ben, { kader: ['Kleinfeld', 'U18'], ort: 'Seekirchen' }));
+assert.ok(r.ok, JSON.stringify(r)); assert.deepStrictEqual(r.geaendert.sort(), ['Kader', 'Ort']);
+assert.strictEqual(ml.zelle(6, 7), 'Kleinfeld, U18'); assert.strictEqual(ml.zelle(6, 10), 'Seekirchen');
+r = call(Object.assign({}, ben, { geburtsdatum: '2013-03-05', mobil: '0664 1234567' }));
+assert.ok(r.ok && r.geaendert.includes('Geburtsdatum') && r.geaendert.includes('Jahrgang') === false && r.geaendert.includes('Telefon'), JSON.stringify(r));
+assert.strictEqual(ml.zelle(6, 8), "'+436641234567"); assert.ok(ml.zelle(6, 6) instanceof Date);
+assert.strictEqual(call(Object.assign({}, ben, { zeile: 5 })).fehler, 'EINGABE', 'falsche Zeile');
+assert.strictEqual(call(Object.assign({}, ben, { email: 'kaputt' })).fehler, 'EINGABE');
+assert.strictEqual(call(Object.assign({}, ben, { geburtsdatum: '2099-01-01' })).fehler, 'EINGABE');
+assert.strictEqual(call(Object.assign({}, ben, { vorname: '' })).fehler, 'EINGABE');
+assert.strictEqual(call(Object.assign({}, ben, { token: sepp })).fehler, 'ROLLE');
+assert.strictEqual(call(Object.assign({}, ben, { mobil: '12' })).fehler, 'EINGABE', 'geänderte, ungültige Nummer');
+ml.setze(6, 8, '0660 2'); ml.setze(6, 6, '02.03.2013'); ml.setze(6, 7, 'Kleinfeld'); ml.setze(6, 10, 'Eugendorf');
+r = call(ben); assert.deepStrictEqual(r.geaendert, [], 'unsauberes Alt-Telefon bleibt erlaubt, wenn unverändert');
 
 // ── Verteiler ──
 r = call({ aktion: 'verteiler', token: basti });

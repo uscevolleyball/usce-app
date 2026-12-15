@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.9';
+const APP_VERSION = '0.9.10';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1690,6 +1690,57 @@ function bezahltFelder(m) {
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
 }
 
+// 0.9.10: Obmann bearbeitet ein Mitglied (Stammdaten, Kader, Status) – schreibt direkt in die Mitgliederliste
+function isoAusDe(t) {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(t || '').trim());
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
+
+function bearbeitenHtml(m, r) {
+  if (!r.obmann || nurLesendObmann(benutzer) || !m.zeile) return '';
+  const alle = [...new Set([...(r.kaderAlle || []), ...(m.kader || [])])].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
+  const hat = new Set(m.kader || []);
+  return `<div class="bearbeiten-box">
+      <button type="button" class="knopf knopf-leise knopf-klein bearbeiten-auf">Bearbeiten / Kader ändern</button>
+      <form class="mitglied-bearbeiten formular" hidden data-zeile="${m.zeile}" data-id="${esc(m.id || '')}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}">
+        <fieldset class="kader-wahl"><legend>Kader</legend>
+          <div class="auswahl-gitter">${alle.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${hat.has(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('') || '<p class="hinweis klein">Keine Kader gefunden.</p>'}</div>
+        </fieldset>
+        <div class="zeile-2"><label>Vorname<input name="vorname" maxlength="60" required value="${esc(m.vorname)}"></label>
+          <label>Nachname<input name="nachname" maxlength="60" required value="${esc(m.nachname)}"></label></div>
+        <label>Geburtsdatum<input type="date" name="geburtsdatum" value="${esc(isoAusDe(m.geburtsdatum))}"></label>
+        <label>Telefon<input type="tel" name="mobil" inputmode="tel" maxlength="30" value="${esc(m.mobil || '')}"></label>
+        <label>E-Mail<input type="email" name="email" inputmode="email" maxlength="100" autocapitalize="off" value="${esc(m.email || '')}"></label>
+        <label>Straße / Hausnummer<input name="strasse" maxlength="80" value="${esc(m.strasse || '')}"></label>
+        <div class="zeile-2 plz-ort"><label>PLZ<input name="plz" inputmode="numeric" maxlength="5" value="${esc(m.plz || '')}"></label>
+          <label>Ort<input name="ort" maxlength="60" value="${esc(m.ort || '')}"></label></div>
+        <label>Status<select name="status"><option${m.status !== 'Inaktiv' ? ' selected' : ''}>Aktiv</option><option${m.status === 'Inaktiv' ? ' selected' : ''}>Inaktiv</option></select></label>
+        <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-klein knopf-leise bearbeiten-zu">Abbrechen</button></div>
+        <p class="hinweis klein">Ändert die Zeile in der Mitgliederliste. Bei geändertem Kader wird auch „Spielt in“ des App-Zugangs nachgezogen.</p>
+        <p class="meldung" role="status" aria-live="polite"></p>
+      </form></div>`;
+}
+
+function mitgliedBearbeitenVerbinden(f, b) {
+  const box = f.closest('.bearbeiten-box'), auf = box.querySelector('.bearbeiten-auf');
+  auf.addEventListener('click', () => { f.hidden = false; auf.hidden = true; });
+  f.querySelector('.bearbeiten-zu').addEventListener('click', () => { f.reset(); f.hidden = true; auf.hidden = false; });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung'), knopf = f.querySelector('button[type=submit]');
+    knopf.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('mitgliedSpeichern', { token: lesen(SPEICHER.token), zeile: Number(f.dataset.zeile), id: f.dataset.id,
+      vornameAlt: f.dataset.vorname, nachnameAlt: f.dataset.nachname,
+      vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geburtsdatum: f.geburtsdatum.value, mobil: f.mobil.value.trim(),
+      email: f.email.value.trim(), strasse: f.strasse.value.trim(), plz: f.plz.value.trim(), ort: f.ort.value.trim(), status: f.status.value,
+      kader: [...f.querySelectorAll('input[name=kader]:checked')].map((c) => c.value) });
+    knopf.disabled = false;
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (a.ok && a.geaendert && a.geaendert.length) setTimeout(() => { if ($('seite').dataset.seite === 'mitglieder') mitgliederLaden(b); }, 1200);
+  });
+}
+
 async function mitgliederLaden(b) {
   const trainer = ansicht(b) !== 'obmann';
   const seite = $('seite').dataset.seite;
@@ -1726,7 +1777,7 @@ async function mitgliederLaden(b) {
     const kindQr = m.id && !nurLesendObmann(benutzer) ? `<div class="kind-qr"><button type="button" class="knopf knopf-leise knopf-klein" data-kind-qr="${esc(m.id)}">Eigener QR-Zugang für ${esc(m.vorname)}</button>
         <div class="kind-qr-ziel"></div></div>` : '';
     return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
-        <div class="mitglied-karte">${zeilen}${bezahlt}${kindQr}</div></details></li>`;
+        <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
@@ -1743,6 +1794,7 @@ async function mitgliederLaden(b) {
           <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
           <p class="meldung" role="status"></p></form></section>` : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
+  ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
   ziel.querySelectorAll('[data-kind-qr]').forEach((k) => k.addEventListener('click', async () => {
     const box = k.parentElement.querySelector('.kind-qr-ziel');
     k.disabled = true; box.innerHTML = '<p class="hinweis klein">QR-Code wird erstellt …</p>';
