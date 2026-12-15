@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.4';
+const APP_VERSION = '0.9.5';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -123,6 +123,7 @@ function startansichtAnwenden(b) {
 function menueBenutzer(b) {
   ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
   if (!b) return;
+  if (istGast(b)) { ['menueStart', 'menueKalender'].forEach((id) => { document.getElementById(id).hidden = true; }); setTimeout(pushAuffrischen, 3000); return; }
   setTimeout(pushAuffrischen, 3000);
   const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
   const wahlS = document.getElementById('wahlStartseite');
@@ -438,7 +439,7 @@ const SEITEN = {
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier' || ansicht(b) === 'obmann', zeichnen: seiteKassa }
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -447,14 +448,14 @@ const ANSICHT_NAME = ANSICHT_NAMEN;
 
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
-  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
   const gewaehlt = lesen('usce.ansicht');
   return moeglich.indexOf(gewaehlt) >= 0 ? gewaehlt : (moeglich[0] || 'trainer');
 }
 
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
-  const moeglich = ANSICHTEN.filter((r) => hatRolle(b, r));
+  const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
   if (moeglich.length < 2) { bar.hidden = true; return; }
   const a = ansicht(b);
   bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
@@ -468,13 +469,28 @@ function ansichtLeiste(b) {
   }));
 }
 
-function hatRolle(b, r) { return !!b && (b.rollen || []).indexOf(r) >= 0; }
+/** Admin (App-Betreuung) hat jede Rolle; Obmann darf zusätzlich in die Kassier-Ansicht (lesen, Buchung/Camp). */
+function hatRolle(b, r) {
+  const rl = (b && b.rollen) || [];
+  return rl.indexOf(r) >= 0 || (r !== 'gast' && rl.indexOf('admin') >= 0);
+}
+/** Schnupperer (Gast per Kader-QR): eigene, schlanke App ohne Navigation. */
+function istGast(b) { const rl = (b && b.rollen) || []; return rl.length === 1 && rl[0] === 'gast'; }
+function ansichtMoeglich(b, r) { return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')); }
 
 function appZeigen(b) {
   benutzer = b;
   $('ansichtLogin').hidden = true;
   $('ansichtApp').hidden = false;
   const navi = $('navi');
+  if (istGast(b)) {
+    navi.innerHTML = ''; navi.hidden = true;
+    document.body.classList.remove('mit-navi');
+    $('ansichtLeiste').hidden = true;
+    menueBenutzer(b);
+    seiteZeichnen();
+    return;
+  }
   navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
@@ -488,6 +504,7 @@ let seitenZusatz = '';   // z. B. Termin-ID bei #termine/<id>
 
 function seiteZeichnen() {
   if (!benutzer) return;
+  if (istGast(benutzer)) { gastSeite(); return; }
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   const schraeg = name.indexOf('/');
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
@@ -520,6 +537,9 @@ function seiteStart(b) {
     <div id="startNews"></div>
     <div id="startCamp"></div>
     ${ansicht(b) === 'kassier' ? '<section class="karte" id="startKassa"><h2>Kassa</h2><p class="hinweis">Wird geladen …</p></section>' : '<section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>'}
+    ${(ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann' ? `<section class="karte" id="schnupperKarte"><h2>Schnupperer</h2>
+      <p class="hinweis klein">Ein QR-Code je Kader: Wer ihn scannt, ist mit Vor- und Nachnamen als Gast in der App, sieht die nächsten Trainings und sagt zu oder ab. Nach 4 Trainings füllt man die Anmeldung direkt in der App aus.</p>
+      <button type="button" class="knopf" id="knopfSchnupper">Anmeldung Schnupperer</button><div id="schnupperInhalt"></div></section>` : ''}
     ${frage ? `<section class="karte karte-hinweis" id="mitgliedFrage"><h2>Mitgliederansicht dazunehmen?</h2>
       <p class="hinweis klein">Damit siehst du die App auch so wie die Mitglieder: Vereins-News, Zu-/Absagen, Mitgliedskarte, Team. Selbst mitspielen (z. B. Hobby Kraiwiesen) geht auch.</p>
       <form id="formSpielerRolle" class="formular knopf-reihe" data-wert="1">
@@ -1180,6 +1200,7 @@ async function campHinweisLaden() {
 }
 
 function startLaden(b) {
+  if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fs = $('formSpielerRolle');
   if (fs) fs.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1482,9 +1503,10 @@ function hallenLaden() {
             <button type="submit" class="knopf knopf-klein ${s.geprueft ? 'knopf-leise' : ''}">${s.geprueft ? 'Wieder offen' : '✓ Abhaken'}</button><p class="meldung" role="status"></p></form>
           <details class="aktion aktion-neutral"><summary>Zeit begrenzen / ändern</summary>
             <form class="sperre-aendern formular" data-zeile="${s.zeile}" data-datum="${s.datum}" data-halle="${esc(s.halle)}">
-              <div class="zeile-2"><label>Von<input type="time" name="von" value="${esc(s.von)}"></label><label>Bis<input type="time" name="bis" value="${esc(s.bis)}"></label></div>
+              <label class="auswahl ganztag"><input type="checkbox" name="ganz"${s.von || s.bis ? '' : ' checked'}> ganztägig</label>
+              <div class="zeile-2 zeiten"${s.von || s.bis ? '' : ' hidden'}><label>Von<input type="time" name="von" value="${esc(s.von)}"></label><label>Bis<input type="time" name="bis" value="${esc(s.bis)}"></label></div>
               <label>Grund<input type="text" name="grund" maxlength="150" value="${esc(s.grund)}"></label>
-              <p class="hinweis klein">Von/Bis leer = ganzer Tag. Betroffene Trainings werden sofort angepasst.</p>
+              <p class="hinweis klein">Betroffene Trainings werden sofort angepasst.</p>
               <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p></form></details>
           <form class="sperre-loeschen" data-zeile="${s.zeile}" data-datum="${s.datum}" data-halle="${esc(s.halle)}">
             <button type="submit" class="knopf-mini">Entfernen</button><p class="meldung" role="status"></p></form>
@@ -1497,9 +1519,10 @@ function hallenLaden() {
         <form id="formSperre" class="formular">
           <label>Datum<input type="date" name="datum" required value="${heuteIso()}"></label>
           <fieldset class="hallen-wahl"><legend>Halle</legend>${r.hallen.map((h) => `<label class="auswahl"><input type="checkbox" name="halle" value="${h}"> ${h}</label>`).join('')}</fieldset>
-          <div class="zeile-2"><label>Von<input type="time" name="von"></label><label>Bis<input type="time" name="bis"></label></div>
+          <label class="auswahl auswahl-gross ganztag"><input type="checkbox" name="ganz"> ganztägig</label>
+          <div class="zeile-2 zeiten"><label>Von<input type="time" name="von"></label><label>Bis<input type="time" name="bis"></label></div>
           <label>Grund<input type="text" name="grund" maxlength="150" placeholder="z. B. Veranstaltung Gemeinde"></label>
-          <p class="hinweis klein">Von/Bis leer = ganzer Tag. Trainings in dieser Halle und Zeit entfallen sofort.</p>
+          <p class="hinweis klein">Trainings in dieser Halle und Zeit entfallen sofort. Ohne Zeit gilt die Sperre für den ganzen Tag.</p>
           <button type="submit" class="knopf">Sperre eintragen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form>
@@ -1513,12 +1536,19 @@ function hallenLaden() {
       </section>`;
     if (ausGeraet) return;
     const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler'); setTimeout(() => { if ($('seite').dataset.seite === 'hallen') seiteZeichnen(); }, 1200); };
+    ziel.querySelectorAll('input[name=ganz]').forEach((c) => {
+      const f = c.form, z = f.querySelector('.zeiten');
+      const setzen = () => { z.hidden = c.checked; if (c.checked) { f.von.value = ''; f.bis.value = ''; } };
+      c.addEventListener('change', setzen);
+      setzen();
+    });
     const fs = $('formSperre');
     fs.addEventListener('submit', (e) => {
       e.preventDefault();
       const hallen = Array.from(fs.querySelectorAll('input[name=halle]:checked')).map((x) => x.value);
       if (!hallen.length) { const m = fs.querySelector('.meldung'); m.textContent = 'Bitte mindestens eine Halle wählen.'; m.classList.add('fehler'); return; }
-      schreibAnfrage(fs, 'sperreSpeichern', { datum: fs.datum.value, hallen, von: fs.von.value, bis: fs.bis.value, grund: fs.grund.value.trim() }, neu);
+      const ganz = fs.ganz.checked;
+      schreibAnfrage(fs, 'sperreSpeichern', { datum: fs.datum.value, hallen, von: ganz ? '' : fs.von.value, bis: ganz ? '' : fs.bis.value, grund: fs.grund.value.trim() }, neu);
     });
     const d = (f) => ({ zeile: Number(f.dataset.zeile), datum: f.dataset.datum, halle: f.dataset.halle });
     ziel.querySelectorAll('form.sperre-pruefen').forEach((f) => f.addEventListener('submit', (e) => {
@@ -1527,7 +1557,7 @@ function hallenLaden() {
     ziel.querySelectorAll('form.sperre-aendern').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
       schreibAnfrage(f, 'sperreSpeichern', { zeile: d(f).zeile, altDatum: d(f).datum, altHalle: d(f).halle, datum: d(f).datum, hallen: [d(f).halle],
-        von: f.von.value, bis: f.bis.value, grund: f.grund.value.trim() }, neu);
+        von: f.ganz.checked ? '' : f.von.value, bis: f.ganz.checked ? '' : f.bis.value, grund: f.grund.value.trim() }, neu);
     }));
     ziel.querySelectorAll('form.sperre-loeschen').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1672,6 +1702,7 @@ const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiese
 function seiteObmann() {
   return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
     + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
+    + '<div id="antraegeObmann"><section class="karte"><h2>Anträge an den Kassier</h2><p class="hinweis">Wird geladen …</p></section></div>'
     + '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>' + unterschriftKarte();
 }
 
@@ -1845,7 +1876,7 @@ function probeKarteHtml() {
   return `<section class="karte" id="probeKarte"><h2>Spieler:in einladen</h2><div class="probe-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
 }
 
-const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied' };
+const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied', 'Anmeldung offen': 'Anmeldung offen' };
 
 async function probeLaden() {
   const karte = $('probeKarte');
@@ -1857,20 +1888,22 @@ async function probeLaden() {
   if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const kaderWahl = (name, gewaehlt) => `<div class="auswahl-gitter">${r.kaderListe.map((k) => `<label class="auswahl"><input type="checkbox" name="${name}" value="${esc(k)}"${(gewaehlt || []).indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
   const person = (p) => {
-    if (p.status === 'offen') {
-      return `<li class="probe"><div class="probe-kopf"><strong>Einladung</strong><span class="marke marke-klein">offen bis ${esc(new Date(p.gueltigBis).toLocaleDateString('de-AT'))}</span></div>
-        ${p.kader.length ? `<span class="leise klein">${esc(p.kader.join(', '))}</span>` : ''}
-        <form class="probe-weg" data-erstellt="${esc(p.erstellt)}"><button type="submit" class="knopf-mini">Einladung löschen</button><p class="meldung" role="status"></p></form></li>`;
+    if (p.status === 'offen' || p.status === 'Schnupper-QR') {
+      const qr = p.status === 'Schnupper-QR';
+      return `<li class="probe"><div class="probe-kopf"><strong>${qr ? 'Schnupper-QR' : 'Einladung'}</strong><span class="marke marke-klein">${qr ? 'gültig' : 'offen'} bis ${esc(new Date(p.gueltigBis).toLocaleDateString('de-AT'))}</span></div>
+        ${p.kader.length ? `<span class="leise klein">${esc(p.kader.join(', '))}${!p.eigene ? ' · von ' + esc(p.von) : ''}</span>` : ''}
+        <form class="probe-weg" data-erstellt="${esc(p.erstellt)}"><button type="submit" class="knopf-mini">${qr ? 'QR-Code löschen' : 'Einladung löschen'}</button><p class="meldung" role="status"></p></form></li>`;
     }
-    const fortschritt = p.status === 'Mitglied' ? '' : `<span class="probe-zahl">${Math.min(p.probetrainings, r.anzahl)}/${r.anzahl} Probetrainings</span>`;
-    return `<li class="probe"><div class="probe-kopf"><strong>${esc(p.name)}</strong><span class="marke marke-klein${p.status === 'Mitglied' ? ' antwort-zu' : ''}">${esc(PROBE_MARKE[p.status] || p.status)}</span></div>
+    const fortschritt = p.status === 'Mitglied' ? '' : `<span class="probe-zahl">${Math.min(p.probetrainings, r.anzahl)}/${r.anzahl} ${p.gast ? 'Schnuppertrainings' : 'Probetrainings'}</span>`;
+    return `<li class="probe"><div class="probe-kopf"><strong>${esc(p.name)}${p.gast ? ` <span class="leise klein">Gast ${esc(p.gastId)}</span>` : ''}</strong><span class="marke marke-klein${p.status === 'Mitglied' ? ' antwort-zu' : ''}">${esc(PROBE_MARKE[p.status] || p.status)}</span></div>
       <div class="probe-werte">${fortschritt}${p.kader.length ? `<span>${esc(p.kader.join(', '))}</span>` : '<span class="rot">Kader fehlt</span>'}
         ${p.mobil ? `<a href="tel:${esc(p.mobil.replace(/[^+\d]/g, ''))}">${esc(p.mobil.replace(/^'/, ''))}</a>` : ''}${!p.eigene ? `<span class="leise">eingeladen von ${esc(p.von)}</span>` : ''}</div>
       ${p.status === 'Zahlungsmail' ? '<p class="hinweis klein">Die Zahlungsmail liegt als Entwurf im Vereins-Gmail – bitte dort prüfen und senden.</p>' : ''}
+      ${p.status === 'Anmeldung offen' ? '<p class="hinweis klein">Fertig geschnuppert – die App zeigt ihr/ihm jetzt nur noch die Anmeldung.</p>' : ''}
       ${p.status !== 'Mitglied' ? `<details class="aktion aktion-neutral"${p.kader.length ? '' : ' open'}><summary>Kader zuordnen</summary>
-        <form class="probe-kader formular" data-email="${esc(p.email)}">${kaderWahl('kader', p.kader)}
+        <form class="probe-kader formular" data-email="${esc(p.schluessel || p.email)}">${kaderWahl('kader', p.kader)}
           <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p></form></details>
-        <form class="probe-weg" data-email="${esc(p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
+        <form class="probe-weg" data-email="${esc(p.schluessel || p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
     </li>`;
   };
   inhalt.innerHTML = `<p class="hinweis klein">Erzeugt einen QR-Code. Wer ihn scannt, trägt Name, E-Mail und Telefon ein und ist sofort als Spieler:in in der App – ohne SMS, ohne Code. Ein QR-Code gilt für eine Person und ${'7'} Tage. Nach ${r.anzahl} Probetrainings liegt die Zahlungsmail als Entwurf im Vereins-Gmail.</p>
@@ -1886,20 +1919,7 @@ async function probeLaden() {
     const kader = Array.from(fe.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
     const a = await schreibAnfrage(fe, 'einladungErstellen', { kader });
     if (!a.ok) return;
-    let svg = '';
-    try { const q = (await qrLaden())(0, 'M'); q.addData(a.link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); }
-    catch (x) { svg = `<p class="meldung fehler">${esc(x.message)}</p>`; }
-    $('qrAnzeige').innerHTML = `<div class="qr-box">${svg}</div>
-      <p class="hinweis klein">Mit der Handy-Kamera scannen lassen. Gilt einmal, bis ${esc(new Date(a.gueltigBis).toLocaleDateString('de-AT'))}${a.kader.length ? ', Kader: ' + esc(a.kader.join(', ')) : ''}.</p>
-      <div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkTeilen">Link teilen</button>
-      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkKopieren">Link kopieren</button></div>`;
-    $('knopfLinkTeilen').addEventListener('click', () => {
-      if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
-      else $('knopfLinkKopieren').click();
-    });
-    $('knopfLinkKopieren').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(a.link); $('knopfLinkKopieren').textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', a.link); }
-    });
+    qrBoxZeigen($('qrAnzeige'), a, `Gilt einmal, bis ${new Date(a.gueltigBis).toLocaleDateString('de-AT')}${a.kader.length ? ', Kader: ' + a.kader.join(', ') : ''}.`);
   });
   inhalt.querySelectorAll('form.probe-kader').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1911,6 +1931,129 @@ async function probeLaden() {
     const k = f.querySelector('button');
     if (f.dataset.sicher !== '1') { f.dataset.sicher = '1'; k.textContent = 'Wirklich?'; k.classList.add('knopf-warn'); return; }
     schreibAnfrage(f, 'probeBeenden', f.dataset.email ? { email: f.dataset.email } : { erstellt: f.dataset.erstellt }, () => setTimeout(probeLaden, 800));
+  }));
+}
+
+
+/** QR-Code + Teilen/Kopieren für einen Einladungs- oder Schnupper-Link. */
+async function qrBoxZeigen(ziel, a, text) {
+  let svg = '';
+  try { const q = (await qrLaden())(0, 'M'); q.addData(a.link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); }
+  catch (x) { svg = `<p class="meldung fehler">${esc(x.message)}</p>`; }
+  ziel.innerHTML = `<div class="qr-box">${svg}</div>
+    <p class="hinweis klein">Mit der Handy-Kamera scannen lassen. ${esc(text)}</p>
+    <div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" data-qr="teilen">Link teilen</button>
+    <button type="button" class="knopf knopf-leise knopf-klein" data-qr="kopieren">Link kopieren</button></div>`;
+  const kopieren = ziel.querySelector('[data-qr=kopieren]');
+  ziel.querySelector('[data-qr=teilen]').addEventListener('click', () => {
+    if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: a.art === 'schnupper' ? 'Schnuppertraining beim USC Eugendorf:' : 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
+    else kopieren.click();
+  });
+  kopieren.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(a.link); kopieren.textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', a.link); }
+  });
+}
+
+// ── Schnupperer: Startseite (Trainer/Obmann) → Kader wählen → QR ──
+
+async function schnupperKarte() {
+  const ziel = $('schnupperInhalt');
+  if (!ziel) return;
+  $('knopfSchnupper').hidden = true;
+  ziel.innerHTML = '<p class="hinweis">Kader werden geladen …</p>';
+  const r = await api('probeListe', { token: lesen(SPEICHER.token) });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const eigene = (benutzer.kader || []).filter((k) => r.kaderListe.indexOf(k) >= 0);
+  ziel.innerHTML = `<form id="formSchnupper" class="formular">
+      <label>Für welchen Kader?<select name="kader" required><option value="">– bitte wählen –</option>
+        ${r.kaderListe.map((k) => `<option${eigene.length === 1 && eigene[0] === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      <button type="submit" class="knopf">QR-Code erstellen</button><p class="meldung" role="status" aria-live="polite"></p></form>
+    <div id="schnupperQr"></div>`;
+  const f = $('formSchnupper');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!f.kader.value) { const m = f.querySelector('.meldung'); m.textContent = 'Bitte einen Kader wählen.'; m.classList.add('fehler'); return; }
+    const a = await schreibAnfrage(f, 'einladungErstellen', { art: 'schnupper', kader: [f.kader.value] });
+    if (!a.ok) return;
+    qrBoxZeigen($('schnupperQr'), a, `Gilt für beliebig viele Schnupperer im Kader ${a.kader[0]}, bis ${new Date(a.gueltigBis).toLocaleDateString('de-AT')}. Ausdrucken oder in der Halle herzeigen geht auch.`);
+  });
+}
+
+function schnupperCode() {
+  const m = /^#schnupper=([a-f0-9]{32,})$/i.exec(location.hash || '');
+  return m ? m[1] : '';
+}
+
+/** Schnupper-QR einlösen: nur Vor- und Nachname, keine E-Mail, kein Konto. */
+async function schnupperZeigen(code) {
+  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  const v = $('ansichtEinladung');
+  v.hidden = false;
+  v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">QR-Code wird geprüft …</p>';
+  if (lesen(SPEICHER.token)) {
+    v.innerHTML = `<h2>Schnuppertraining</h2><p>Auf diesem Gerät ist schon jemand in der App angemeldet. Bitte den QR-Code auf einem anderen Handy scannen – oder hier zuerst abmelden.</p>
+      <button type="button" class="knopf knopf-leise" id="knopfSchnupperZurueck">Zur App</button>`;
+    $('knopfSchnupperZurueck').addEventListener('click', () => { history.replaceState(null, '', location.pathname); v.hidden = true; starten(); });
+    return;
+  }
+  const p = await api('schnupperPruefen', { code });
+  if (!p.ok) { v.innerHTML = `<h2>Schnuppertraining</h2><p class="meldung fehler">${esc(p.text)}</p>`; return; }
+  v.innerHTML = `<h2>Schnuppertraining beim USC Eugendorf</h2>
+    <p>${esc(p.von)} lädt zum Schnuppern in <strong>${esc(p.kader.join(', '))}</strong> ein. Trag nur den Namen ein – E-Mail oder Konto brauchst du dafür nicht.</p>
+    <form id="formSchnupperEin" class="formular" novalidate>
+      <div class="zeile-2"><label>Vorname<input name="vorname" autocomplete="off" required maxlength="40"></label>
+      <label>Nachname<input name="nachname" autocomplete="off" required maxlength="40"></label></div>
+      <p class="hinweis klein">Bei Kindern bitte den Namen des Kindes. Du siehst dann die nächsten Trainings und sagst bei jedem zu oder ab – nur so zählen deine Schnuppertrainings. Nach ${p.anzahl} Trainings füllst du die Anmeldung direkt in der App aus.</p>
+      <button type="submit" class="knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+  const f = $('formSchnupperEin');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung');
+    const d = { code, vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geraet: geraetName() };
+    if (!d.vorname || !d.nachname) { m.textContent = 'Bitte Vor- und Nachnamen eingeben.'; m.classList.add('fehler'); return; }
+    beschaeftigt(f, true); m.textContent = 'Wird angelegt …'; m.classList.remove('fehler');
+    const r = await api('schnupperEinloesen', d);
+    beschaeftigt(f, false);
+    if (!r.ok) { m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    schreiben(SPEICHER.token, r.token);
+    schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+    history.replaceState(null, '', location.pathname);
+    v.hidden = true;
+    appZeigen(r.benutzer);
+  });
+}
+
+/** Gast-Ansicht: Fortschritt, nächste 4 Trainings mit Zu-/Absage; nach 4 Trainings nur noch die Anmeldung. */
+async function gastSeite() {
+  const s = $('seite');
+  s.dataset.seite = 'gast';
+  const name = benutzer.vorname || benutzer.name;
+  if (!s.querySelector('#gastInhalt')) s.innerHTML = `<section class="karte"><h2>Hallo ${esc(name)}!</h2><div id="gastInhalt"><p class="hinweis">Wird geladen …</p></div></section><div id="gastTermine"></div>`;
+  const r = await api('gast', { token: lesen(SPEICHER.token) });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  const inhalt = $('gastInhalt');
+  if (!inhalt) return;
+  if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const teile = String(benutzer.name || '').trim().split(/\s+/);
+  const vor = teile.length > 1 ? teile[teile.length - 1] : teile[0], nach = teile.length > 1 ? teile.slice(0, -1).join(' ') : '';
+  if (r.anmeldung) {
+    inhalt.innerHTML = `<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist! Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.</p>`;
+    $('gastTermine').innerHTML = '<section class="karte" id="gastAnmeldung"></section>';
+    anmeldeFormular($('gastAnmeldung'), { vorname: vor, nachname: nach, kader: r.kader }, true);
+    return;
+  }
+  const rest = Math.max(r.anzahl - r.besucht, 0);
+  inhalt.innerHTML = `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
+    <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
+    ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
+  $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, r.termine, 'Gerade sind keine Trainings geplant.')}</section>`;
+  $('gastTermine').querySelectorAll('form.zusage').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const wahl = e.submitter && e.submitter.value, bisher = f.querySelector('.gewaehlt');
+    const antwort = bisher && bisher.value === wahl ? '' : wahl;
+    schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, () => setTimeout(gastSeite, 600));
   }));
 }
 
@@ -2133,6 +2276,7 @@ function anmeldeFormular(ziel, r, selbst) {
     if (!f.strasse.value.trim() || !f.plz.value.trim() || !f.ort.value.trim()) return fehler('Bitte die Adresse vollständig eingeben.');
     if (kind && !f.eltern.value.trim()) return fehler('Bitte den Namen einer/eines Erziehungsberechtigten eingeben.');
     if (!f.regeln.checked || !f.gesundheit.checked || !f.verbindlich.checked) return fehler('Bitte die drei Bestätigungen ankreuzen.');
+    if (istGast(benutzer) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kind ? (f.elternMail.value.trim() || f.email.value.trim()) : f.email.value.trim())) return fehler('Bitte eine E-Mail-Adresse angeben – damit meldest du dich künftig in der App an.');
     const png = sig.png();
     if (!png) return fehler('Bitte unterschreiben.');
     beschaeftigt(f, true); m.classList.remove('fehler'); m.textContent = 'Formular wird erstellt …';
@@ -2158,6 +2302,18 @@ function anmeldeFormular(ziel, r, selbst) {
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     if (!a.ok) return fehler(a.text || 'Das hat nicht geklappt.');
     ziel.innerHTML = `<h2>Anmeldung</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    if (a.neuAnmelden) {   // Schnupperer, E-Mail hat schon einen Zugang → dort mit Code anmelden
+      schreiben(SPEICHER.email, a.email);
+      ziel.innerHTML += '<button type="button" class="knopf" id="knopfZurAnmeldung">Weiter zur Anmeldung</button>';
+      $('knopfZurAnmeldung').addEventListener('click', () => sitzungBeenden());
+      return;
+    }
+    if (a.benutzer) {   // Schnupperer → jetzt Mitglied mit eigenem Zugang
+      benutzer = a.benutzer; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); schreiben('usce.ansicht', 'spieler');
+      if (a.benutzer.email) schreiben(SPEICHER.email, a.benutzer.email);
+      setTimeout(() => { location.hash = '#profil'; appZeigen(benutzer); }, 3500);
+      return;
+    }
     benutzer.mitgliedsId = a.id; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
     setTimeout(() => { if ($('seite').dataset.seite === 'profil') seiteZeichnen(); }, 2500);
   });
@@ -2424,7 +2580,7 @@ async function praeFreigabenLaden(neu) {
 
 // ═════════════════════════════ 0.9.4 Kassa (Kassier-Ansicht) ═════════════════════════════
 
-const KASSA_TABS = { prae: 'PRAE', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', buchung: 'Buchung', export: 'Export', camp: 'Camp' };
+const KASSA_TABS = { prae: 'PRAE', antraege: 'Anträge', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', export: 'Export', camp: 'Camp' };
 const KASSA_KLASSE = { übermittelt: 'kz-ueb', freigegeben: 'kz-frei', überwiesen: 'kz-ueberw', zurückgewiesen: 'kz-zurueck' };
 let kassaDaten = null;           // letzte Antwort „kassa“
 let kassaBankCache = null;       // Bankdaten nur im Speicher (nicht am Gerät ablegen)
@@ -2456,7 +2612,7 @@ function kassaLaden(b) {
   if (t === 'prae' || t === 'budget') kassaUebersichtLaden(t);
   else if (t === 'belege') kassaBelegeLaden();
   else if (t === 'bank') kassaBankLaden();
-  else if (t === 'buchung') kassaBuchungLaden(b);
+  else if (t === 'antraege') antraegeLaden($('kassaInhalt'), 'kassier');
   else if (t === 'export') kassaExportLaden();
   else if (t === 'camp') kassaCampLaden();
 }
@@ -2715,30 +2871,29 @@ async function kassaBankLaden() {
 
 // ── Buchung erfassen ──
 
-async function kassaBuchungLaden(b) {
-  const ziel = $('kassaInhalt');
-  if (!hatRolle(b, 'kassier') && !hatRolle(b, 'obmann')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfassen Kassier und Obmann.</p></section>'; return; }
-  const r = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
-  if (!$('kassaInhalt') || $('seite').dataset.seite !== 'kassa') return;
-  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
-  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Gruppen konnten nicht geladen werden.'); return; }
+// ── Anträge (0.9.5): Obmann beantragt, Kassier bestätigt → erst dann Buchung in Finanzen ──
+
+const ANTRAG_KLASSE = { Offen: 'warn', 'Bestätigt': 'ok', Abgelehnt: 'fehler', 'Zurückgezogen': 'leer' };
+
+/** Formular für einen Antrag (Gruppen aus Finanzen). */
+function antragFormHtml(gruppen) {
   const heute = new Date(), iso = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}-${String(heute.getDate()).padStart(2, '0')}`;
-  ziel.innerHTML = `<section class="karte"><h2>Buchung erfassen</h2>
-      <p class="hinweis klein">Landet in der Buchungstabelle der Gruppe im Tab Finanzen. Beleg (Foto/PDF) kommt in den Vereins-Drive „Kassa Belege“.</p>
-      <form id="formBuchung" class="formular">
-        <label>Gruppe <select name="gruppe" required>${r.gruppen.map((g) => `<option value="${esc(g.gruppe)}">${esc(g.gruppe)}</option>`).join('')}</select></label>
-        <div class="umschalter umschalter-klein" role="group" aria-label="Art"><button type="button" data-art="ausgabe" class="aktiv" aria-pressed="true">Ausgabe</button><button type="button" data-art="einnahme" aria-pressed="false">Einnahme</button></div>
-        <input type="hidden" name="art" value="ausgabe">
-        <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${iso}"></label>
-          <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
-        <label><span id="buchungBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required></label>
-        <label>Notiz <input name="notiz" maxlength="300"></label>
-        <label>Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
-        <button type="submit" class="knopf">Buchung speichern</button>
-        <p class="meldung" role="status" aria-live="polite"></p>
-      </form></section>`;
-  const f = $('formBuchung');
-  const bez = () => { const g = r.gruppen.find((x) => x.gruppe === f.gruppe.value); $('buchungBez').textContent = (g && g.bezeichnung) || 'Bezeichnung'; };
+  return `<form id="formAntrag" class="formular">
+      <label>Gruppe <select name="gruppe" required>${gruppen.map((g) => `<option value="${esc(g.gruppe)}">${esc(g.gruppe)}</option>`).join('')}</select></label>
+      <div class="umschalter umschalter-klein" role="group" aria-label="Art"><button type="button" data-art="ausgabe" class="aktiv" aria-pressed="true">Ausgabe</button><button type="button" data-art="einnahme" aria-pressed="false">Einnahme</button></div>
+      <input type="hidden" name="art" value="ausgabe">
+      <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${iso}"></label>
+        <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
+      <label><span id="antragBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required placeholder="z. B. Turnier Linz, Busmiete"></label>
+      <label>Begründung / Notiz für den Kassier <input name="notiz" maxlength="300"></label>
+      <label>Angebot oder Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
+      <button type="submit" class="knopf">Antrag an den Kassier senden</button>
+      <p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+}
+
+function antragFormVerbinden(f, gruppen, danach) {
+  const bez = () => { const g = gruppen.find((x) => x.gruppe === f.gruppe.value); $('antragBez').textContent = (g && g.bezeichnung) || 'Bezeichnung'; };
   f.gruppe.addEventListener('change', bez); bez();
   f.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => {
     f.art.value = k.dataset.art;
@@ -2756,7 +2911,74 @@ async function kassaBuchungLaden(b) {
       if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
       Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
     }
-    schreibAnfrage(f, 'kassaBuchung', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('kassa'); }, 120000);
+    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('antraege'); danach(); }, 120000);
+  });
+}
+
+function antragZeile(x, r, modus) {
+  const art = x.art === 'einnahme' ? 'Einnahme' : 'Ausgabe';
+  const entschieden = x.status !== 'Offen' && x.entschiedenVon ? `<p class="klein">${esc(x.status)} von ${esc(x.entschiedenVon)}${x.entschiedenAm ? ' am ' + esc(kurzDatum(x.entschiedenAm.slice(0, 10))) : ''}${x.kommentar ? ': „' + esc(x.kommentar) + '“' : ''}${x.finanzZeile ? ' · Finanzen Zeile ' + esc(x.finanzZeile) : ''}</p>` : '';
+  let aktionen = '';
+  if (x.status === 'Offen' && modus === 'kassier' && r.kannEntscheiden) {
+    aktionen = `<div class="antrag-aktion"><label class="klein">Kommentar (bei Ablehnung Pflicht) <input class="antrag-kommentar" maxlength="300"></label>
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein antrag-ja" data-id="${esc(x.id)}">Bestätigen und buchen</button>
+      <button type="button" class="knopf knopf-leise knopf-klein antrag-nein" data-id="${esc(x.id)}">Ablehnen</button></div></div>`;
+  } else if (x.status === 'Offen' && modus === 'obmann' && x.eigener) {
+    aktionen = `<div class="knopf-reihe"><button type="button" class="knopf-mini antrag-zurueck" data-id="${esc(x.id)}">Zurückziehen</button></div>`;
+  }
+  return `<li class="antrag" data-id="${esc(x.id)}"><div class="antrag-kopf"><strong>${esc(x.id)}</strong> <span class="marke marke-${ANTRAG_KLASSE[x.status] || 'leer'}">${esc(x.status)}</span>
+      <strong class="antrag-betrag">${x.art === 'einnahme' ? '+' : '−'} ${esc(euro(x.betrag))}</strong></div>
+    <div>${esc(x.gruppe)} · ${art} · ${esc(kurzDatum(x.datum))}${esc(x.datum.slice(0, 4))} · <strong>${esc(x.bezeichnung)}</strong></div>
+    ${x.notiz ? `<p class="klein">${esc(x.notiz)}</p>` : ''}
+    <p class="klein">Beantragt von ${esc(x.von)}${x.am ? ' am ' + esc(kurzDatum(x.am.slice(0, 10))) : ''}${x.beleg ? ` · <a href="${esc(x.beleg)}" target="_blank" rel="noopener">Beleg öffnen</a>` : ''}</p>
+    ${entschieden}${aktionen}</li>`;
+}
+
+/** Anträge laden und in ziel zeichnen. modus 'kassier' (Kassa-Tab) oder 'obmann' (Karte auf der Obmann-Seite). */
+function antraegeLaden(ziel, modus) {
+  datenLaden('antraege', 'antraege', {}, (r, ausGeraet, fehler) => {
+    if (!ziel || !ziel.isConnected) return;
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const offen = r.liste.filter((x) => x.status === 'Offen'), rest = r.liste.filter((x) => x.status !== 'Offen');
+    const hinweis = modus === 'kassier'
+      ? (r.kannEntscheiden ? 'Der Obmann beantragt Buchungen (Events, Ausflüge, Turniere, Camps …). Erst mit „Bestätigen“ landet die Buchung im Tab Finanzen.'
+        : 'Nur ansehen – bestätigen oder ablehnen kann nur der Kassier.')
+      : 'Buchungen für Events, Ausflüge, Turniere, Camps usw. gehen als Antrag an den Kassier. Gebucht wird erst nach seiner Bestätigung.';
+    ziel.innerHTML = `<section class="karte"><h2>${modus === 'kassier' ? 'Anträge prüfen' : 'Anträge an den Kassier'}</h2>
+        <p class="hinweis klein">${hinweis}</p>
+        ${modus === 'obmann' && r.kannStellen ? '<button type="button" class="knopf knopf-klein" id="knopfAntragNeu">Neuer Antrag</button><div id="antragFormZiel"></div>' : ''}
+        <h3>Offen (${offen.length})</h3>
+        ${offen.length ? `<ul class="liste antraege">${offen.map((x) => antragZeile(x, r, modus)).join('')}</ul>` : '<p class="hinweis">Keine offenen Anträge.</p>'}
+        ${rest.length ? `<details><summary>Erledigt (letzte 90 Tage, ${rest.length})</summary><ul class="liste antraege">${rest.map((x) => antragZeile(x, r, modus)).join('')}</ul></details>` : ''}
+        <p class="meldung" id="antragMeldung" role="status" aria-live="polite"></p>
+        ${standZeile(r, ausGeraet)}</section>`;
+    const neu = $('knopfAntragNeu');
+    if (neu) neu.addEventListener('click', async () => {
+      const fz = $('antragFormZiel');
+      neu.hidden = true;
+      fz.innerHTML = '<p class="hinweis">Gruppen werden geladen …</p>';
+      const g = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
+      if (g.fehler === 'SITZUNG') { sitzungBeenden(g.text); return; }
+      if (!g.ok) { fz.innerHTML = `<p class="meldung fehler">${esc(g.text || 'Gruppen konnten nicht geladen werden.')}</p>`; neu.hidden = false; return; }
+      fz.innerHTML = antragFormHtml(g.gruppen);
+      antragFormVerbinden($('formAntrag'), g.gruppen, () => setTimeout(() => antraegeLaden(ziel, modus), 1500));
+    });
+    const entscheiden = async (k, entscheidung) => {
+      const li = k.closest('li'), m = $('antragMeldung'), kom = li.querySelector('.antrag-kommentar');
+      const kommentar = kom ? kom.value.trim() : '';
+      if (entscheidung === 'nein' && !kommentar) { m.textContent = 'Bitte im Kommentar kurz begründen, warum der Antrag abgelehnt wird.'; m.classList.add('fehler'); if (kom) kom.focus(); return; }
+      li.querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
+      m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('antragEntscheiden', { token: lesen(SPEICHER.token), id: k.dataset.id, entscheidung, kommentar }, 120000);
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+      if (!a.ok) { li.querySelectorAll('button, input').forEach((el) => { el.disabled = false; }); return; }
+      cacheVerwerfen('antraege', 'kassa', 'obmann');
+      setTimeout(() => antraegeLaden(ziel, modus), 1500);
+    };
+    ziel.querySelectorAll('.antrag-ja').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'ja')));
+    ziel.querySelectorAll('.antrag-nein').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'nein')));
+    ziel.querySelectorAll('.antrag-zurueck').forEach((k) => k.addEventListener('click', () => entscheiden(k, 'zurueck')));
   });
 }
 
@@ -2804,6 +3026,7 @@ function kassaCampLaden() {
     const e = r.eckdaten || {}, anz = r.liste.filter((x) => x.anzahlung).length, rest = r.liste.filter((x) => x.rest).length;
     ziel.innerHTML = `<section class="karte"><h2>Camp-Zahlungen</h2>
         ${r.freigegeben ? '' : '<p class="hinweis">Die Camp-Anmeldung ist noch nicht freigeschaltet.</p>'}
+        ${r.kannSetzen ? '' : '<p class="hinweis klein">Nur ansehen – Camp-Zahlungen hakt der Obmann ab.</p>'}
         <ul class="liste-zahlen">
           <li><span>Angemeldet</span><span></span><strong>${r.liste.length}${r.plaetze ? ' / ' + r.plaetze : ''}</strong></li>
           <li><span>Anzahlung bezahlt</span><span>${esc(e.anzahlung || '')}</span><strong>${anz}</strong></li>
@@ -2876,6 +3099,7 @@ function beitraegeOffenLaden() {
     ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2>
       ${r.liste.length ? `<p><strong>${r.liste.length} Mitglieder · ${esc(euro(r.summe))}</strong></p>
       <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>
+      <p class="hinweis klein">Angehakt = bekommt eine Erinnerung (nur mit E-Mail). Abwählen, wer keine bekommen soll. Bezahlt wird in der Mitgliederliste abgehakt.</p>
       <form id="formBeitraege" class="formular">
         <ul class="liste beitraege-liste">${r.liste.map((x) => `<li><label class="check"><input type="checkbox" name="id" value="${esc(x.id)}" ${x.hatEmail ? 'checked' : 'disabled'}>
           <span><strong>${esc(x.name)}</strong> · ${esc(x.kader)}<br><span class="hinweis klein">${x.posten.map((p) => esc(p.text) + ' ' + esc(euro(p.betrag))).join(' · ')}${x.hatEmail ? '' : ' · keine E-Mail'}</span></span>
@@ -2903,7 +3127,7 @@ SEITEN.start.laden = startLaden;
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
-SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); beitraegeOffenLaden(); unterschriftLaden(); };
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); antraegeLaden($('antraegeObmann'), 'obmann'); beitraegeOffenLaden(); unterschriftLaden(); };
 SEITEN.kassa.laden = kassaLaden;
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
@@ -2940,6 +3164,8 @@ async function abmelden() {
 async function starten() {
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }
+  const schnupper = schnupperCode();
+  if (schnupper) { schnupperZeigen(schnupper); return; }
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }

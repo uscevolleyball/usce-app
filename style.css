@@ -717,3 +717,19 @@ form.prae-eigen { margin-top: .3rem; }
   .ansicht-leiste > span { display: none; }
   .ansicht-leiste .umschalter button { font-size: 0.86rem; padding: 0 2px; min-width: 0; }
 }
+
+/* 0.9.5 Schnupperer */
+.gast-stand { font-size: 1.05rem; margin: .2rem 0 .4rem; }
+
+/* 0.9.5 Anträge Obmann → Kassier */
+.antraege { list-style: none; padding: 0; display: grid; gap: 10px; }
+.antrag { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.antrag-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.antrag-betrag { margin-left: auto; }
+.antrag .marke { margin: 0; font-size: 0.75rem; padding: 0 8px; }
+.antrag .marke-ok { border-color: var(--gruen); color: var(--gruen); }
+.antrag .marke-fehler { border-color: var(--rot); color: var(--rot); }
+.antrag .marke-leer { opacity: .6; border-color: currentColor; color: inherit; }
+.antrag-aktion { display: grid; gap: 6px; margin-top: 4px; }
+.antrag-aktion input { width: 100%; }
+#knopfAntragNeu { margin-bottom: 8px; }
