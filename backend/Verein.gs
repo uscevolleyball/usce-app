@@ -1465,7 +1465,10 @@ var APP_NEWS_TAGE = 14;            // Sperren/Ferien so weit im Voraus als News
 var APP_NEWS_VERANSTALTUNG = 30;   // Veranstaltungen so weit im Voraus als News (im Kalender immer)
 
 function appNewsTab_(o) {
-  return o.getSheetByName(APP_TAB_NEWS) || appBlatt_(o, APP_TAB_NEWS, 'News und Vereins-Veranstaltungen für die App (Art: Veranstaltung oder Info; Für: alle oder Kader mit Komma)',
+  // Fehlt der Tab oder das Vereinslayout (z. B. von Hand angelegt), wird Kopf/Layout gesetzt; Datenzeilen bleiben.
+  var s = o.getSheetByName(APP_TAB_NEWS);
+  if (s && String(s.getRange(1, 1).getValue()) === 'USC Eugendorf · ' + APP_TAB_NEWS) return s;
+  return appBlatt_(o, APP_TAB_NEWS, 'News und Vereins-Veranstaltungen für die App (Art: Veranstaltung oder Info; Für: alle oder Kader mit Komma)',
     APP_KOPF_NEWS, [70, 110, 240, 95, 60, 60, 180, 220, 320, 160, 95, 170, 130]);
 }
 
@@ -1529,6 +1532,7 @@ function appNews_(b, a) {
   var grenze = appIso_(new Date(heute.getTime() + APP_NEWS_TAGE * 86400000));
   var grenzeV = appIso_(new Date(heute.getTime() + APP_NEWS_VERANSTALTUNG * 86400000));
   var liste = [];
+  if (modus === 'obmann' && o.getSheetByName(APP_TAB_NEWS)) appNewsTab_(o);
   appNewsLesen_(o).forEach(function (n) {
     if (!appNewsFuer_(n, b, modus)) return;
     var bisIso = n.anzeigenBis || n.datum || '';
