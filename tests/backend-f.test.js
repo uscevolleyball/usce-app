@@ -533,4 +533,56 @@ const miaId = ML.zelle(zeileVon(ML, z => z[2] === 'Mia'), 19);
 assert.ok(r.ok && r.verknuepft >= 1 && B.zelle(sz, 10) === lisaId + ', ' + tomId + ', ' + miaId, JSON.stringify([r.text, B.zelle(sz, 10)]));
 assert.strictEqual(B.zelle(bastiZ, 10), 'M0063, M0070', 'Familienverknüpfung bleibt');
 
+// ── 0.9.3: News und Vereins-Veranstaltungen ──
+assert.strictEqual(call({ aktion: 'newsSpeichern', token: sepp, titel: 'X', datum: iso(plus(3)), von: '17:00' }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'newsSpeichern', token: basti, titel: 'Ohne Zeit', datum: iso(plus(3)) }).fehler, 'EINGABE');
+r = call({ aktion: 'newsSpeichern', token: basti, art: 'veranstaltung', titel: 'Weihnachtsfeier Verein / für alle', datum: iso(plus(3)), von: '17:00', bis: '20:00',
+  ort: 'Volksschule Eugendorf', adresse: 'Dorf 5, 5301 Eugendorf', text: 'Weihnachtsfeier des Vereins', alle: true });
+assert.ok(r.ok && r.id && obmann['App-News'], JSON.stringify(r));
+const feierId = 'V|' + r.id;
+const NW = obmann['App-News'];
+assert.strictEqual(NW.zelle(2, 3), 'Titel', 'Kopf in Zeile 2');
+assert.strictEqual(NW.zelle(3, 10), 'alle');
+let tv = call({ aktion: 'termine', token: sepp, spieler: true }).termine.find(t => t.id === feierId);
+assert.ok(tv && tv.typ === 'verein' && tv.kannZusagen && tv.beginn === '17:00' && tv.adresse === 'Dorf 5, 5301 Eugendorf', JSON.stringify(tv));
+assert.ok(call({ aktion: 'termine', token: toni }).termine.some(t => t.id === feierId), 'Trainer:in ohne Kader sieht Veranstaltung für alle');
+r = call({ aktion: 'zusage', token: sepp, id: feierId, antwort: 'zu' });
+assert.ok(r.ok, JSON.stringify(r));
+assert.strictEqual(call({ aktion: 'termine', token: sepp, spieler: true }).termine.find(t => t.id === feierId).meineAntwort, 'zu');
+assert.deepStrictEqual(call({ aktion: 'termine', token: basti, alle: true }).termine.find(t => t.id === feierId).zusagen.zu, ['Huber Sepp']);
+assert.ok(/Weihnachtsfeier/.test(ctx.appIcsText_ ? '' + call({ aktion: 'termine', token: toni, tage: 30 }).termine.map(t => t.training).join() : ''));
+// Nur für einen Kader: Hobby-Spieler sieht sie nicht, Obmann schon
+r = call({ aktion: 'newsSpeichern', token: basti, titel: 'U18-Elternabend', datum: iso(plus(4)), von: '19:00', alle: false, kader: ['U18', 'Gibtsnicht'] });
+assert.ok(r.ok && NW.zelle(4, 10) === 'U18', NW.zelle(4, 10));
+const u18Id = 'V|' + r.id;
+assert.ok(!call({ aktion: 'termine', token: sepp, spieler: true }).termine.some(t => t.id === u18Id));
+assert.ok(call({ aktion: 'termine', token: basti, alle: true }).termine.some(t => t.id === u18Id));
+assert.strictEqual(call({ aktion: 'zusage', token: sepp, id: u18Id, antwort: 'zu' }).fehler, 'ROLLE');
+// Info + Hallensperre + Ferien als News
+r = call({ aktion: 'newsSpeichern', token: basti, art: 'info', titel: 'Neue Dressen sind da', text: 'Abholung beim Training', anzeigenBis: iso(plus(5)) });
+assert.ok(r.ok);
+const infoId = r.id;
+obmann['Sperren'].appendRow([de(plus(2)), 'VSE', '17:00', '19:00', 'Sperre VSE 17:00–19:00: Gemeinderat', 'Mail', '']);
+obmann['Sperren'].appendRow([de(plus(2)), 'VSE', '19:00', '21:00', 'zweite Zeile gleicher Tag', 'Mail', '']);
+obmann['Ferien'].appendRow(['Weihnachtsferien', de(plus(6)), de(plus(20))]);
+r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' });
+assert.ok(r.ok && !r.darfBearbeiten, JSON.stringify(r));
+const arten = r.news.map(n => n.art);
+assert.deepStrictEqual(arten.filter(a => a === 'sperre').length, 1, 'Sperren je Tag/Halle zusammengefasst');
+assert.ok(arten.includes('veranstaltung') && arten.includes('info') && arten.includes('ferien'), JSON.stringify(arten));
+const sp = r.news.find(n => n.art === 'sperre');
+assert.ok(sp.titel === 'Halle gesperrt: VS Eugendorf' && sp.text === 'Gemeinderat', JSON.stringify(sp));
+assert.ok(!r.news.some(n => n.titel === 'U18-Elternabend'), 'Kader-News nur für diesen Kader');
+assert.ok(r.news[0].datum <= r.news[r.news.length - 1].datum, 'nach Datum sortiert');
+r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
+assert.ok(r.darfBearbeiten && r.news.some(n => n.titel === 'U18-Elternabend') && r.kaderListe.includes('U18'));
+// Ändern und Löschen
+r = call({ aktion: 'newsSpeichern', token: basti, id: infoId, art: 'info', titel: 'Neue Dressen sind da!', anzeigenBis: iso(plus(-1)) });
+assert.ok(r.ok && r.id === infoId);
+assert.ok(!call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.some(n => n.id === infoId), 'abgelaufene Info verschwindet');
+assert.ok(call({ aktion: 'newsLoeschen', token: basti, id: u18Id.slice(2) }).ok);
+assert.ok(!call({ aktion: 'termine', token: basti, alle: true }).termine.some(t => t.id === u18Id));
+assert.strictEqual(call({ aktion: 'newsLoeschen', token: sepp, id: infoId }).fehler, 'ROLLE');
+console.log('0.9.3 News/Veranstaltungen: alle Prüfungen bestanden');
+
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');

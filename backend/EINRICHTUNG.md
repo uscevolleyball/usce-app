@@ -100,6 +100,45 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.4 (Kassier-Ansicht, offene Mitgliedsbeiträge)
+
+Enthält auch 0.9.3 (News, Ansichten) – ein Durchgang reicht.
+
+1. Im Skript „USCE App API“ `App.gs` und `Verein.gs` ersetzen und eine **neue Datei `Kassa.gs`** anlegen
+   (Dateien → + → Skript, Name `Kassa`) und mit dem Inhalt aus `backend/Kassa.gs` füllen. Speichern.
+2. **Dienst einschalten:** links bei **Dienste** auf **+** → **Google Sheets API** → Hinzufügen (Kennung bleibt `Sheets`).
+   Nötig für „Buchung erfassen“ und den Buchungs-Export (die App findet so die Buchungstabellen im Tab Finanzen).
+3. Einmal **AppTest** ausführen und die neuen Berechtigungen bestätigen (Drive, Mail).
+4. Bereitstellen → Bereitstellungen verwalten → Stift → Version **Neue Version** → Bereitstellen. Prüfen: die exec-URL zeigt `0.9.4`.
+5. Kassier freischalten (erst nach Rücksprache): im Tab **App-Benutzer** eine Zeile mit Häkchen, Name, E-Mail und Rolle **Kassier**.
+   Zum Testen kannst du bei dir selbst `Kassier` an die Rollen anhängen (`Obmann, Trainer, Spieler, Kassier`).
+6. Danach den Pull Request mergen.
+
+Was 0.9.4 kann:
+
+| Bereich | Wer | Was |
+|---|---|---|
+| Kassa → PRAE | Kassier tippt „überwiesen“, Obmann sieht alles | Raster der Saison aus dem Tab Eingang. Freigegebenes Feld antippen = überwiesen (5 s rückgängig), „Alle überweisen“ je Monat, darunter „PDFs ⬇“ (ZIP aller Formulare des Monats). Schreibt wie der Kassier-Knopf aus 0.8: Trainerdatei „Übermittlungen“ Spalte J, Eingang-Status, App-PRAE; Mail + Push an Trainer:in und Obmann. Liste „Zur Überweisung offen“ mit Zahlungs-QR (EPC, aus IBAN/BIC der Stammdaten). |
+| Kassa → Budget | Kassier | Tabellen „SOLL/IST je Gruppe“ und „Budget je Monat“ aus der Obmann-Gesamtübersicht, nur lesen. |
+| Kassa → Belege | Kassier | Rechnungen aus den Trainerdateien je Person, einzeln oder als ZIP. |
+| Kassa → Bankdaten | Kassier | Name, Kontoinhaber:in, IBAN, BIC aus den Stammdaten; wird nicht am Gerät gespeichert. |
+| Kassa → Buchung | Kassier und Obmann | Einnahme/Ausgabe in die Buchungstabelle der Gruppe im Tab Finanzen (erste leere Zeile, sonst wird die Tabelle verlängert), Notiz „erfasst von …“, Beleg im Vereins-Drive „Kassa Belege/Jahr/Monat“ (verlinkt in der Notiz). Trainergehalt, Mitgliedsbeitrag und Camp sind ausgenommen. |
+| Kassa → Export | Kassier | CSV (Excel, „;“) mit PRAE und Buchungen für Monat oder Saison; Beleg-ZIP. |
+| Kassa → Camp | Kassier und Obmann | Angemeldete Kinder, Anzahlung/Rest abhaken (Memberlist-Spalten „Camp Anzahlung bezahlt“/„Camp Rest bezahlt“). |
+| Obmann → Offene Mitgliedsbeiträge | Obmann | Fällige, nicht abgehakte Posten laut Tarif (2. Semester ab März, Sonderregelung ausgenommen). Erinnerungsmail als Entwurf in der App (Text änderbar, Geschwister mit gleicher Adresse in einer Mail); gesendet wird erst, wenn der Obmann bei der Mail „Senden“ und dann „Wirklich senden?“ drückt. |
+| Push | Kassier | „PRAE zur Überweisung“, wenn der Obmann in der App freigibt (Freigaben im Sheet lösen keinen Push aus). |
+
+## Update auf 0.9.3 (News, Vereins-Veranstaltungen, Ansichten)
+
+1. Im Vereinskonto das Skript „USCE App API“ öffnen und **App.gs** und **Verein.gs** durch die Fassung aus dem Repo ersetzen (Push.gs bleibt).
+2. **Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung → Bearbeiten → Version: Neue Version → Bereitstellen.** Keine neue Bereitstellung anlegen.
+3. Prüfen: Die Web-App-Adresse zeigt `"version":"0.9.3"`. Danach den PR mergen.
+
+Neu:
+- **Tab „App-News“** in der Obmann-Datei (legt die App beim ersten Speichern selbst an): eine Zeile je Eintrag. Art „Veranstaltung“ = Termin mit Datum/Von/Bis/Ort/Adresse, erscheint bei allen (Spalte „Für“ = alle) bzw. den genannten Kadern in Terminen, Kalender-Abo und News; Mitglieder können zu-/absagen (Tab „App-Zusagen“, Termin-ID `V|<ID>`). Art „Info“ = nur News bis „Anzeigen bis“.
+- **News auf der Startseite** (unter der Begrüßung): Veranstaltungen der nächsten 30 Tage, Infos, Hallensperren und Ferien der nächsten 14 Tage. In der Obmann-Ansicht: anlegen, bearbeiten, löschen.
+- **Ansichten**: Reihenfolge Mitglied – Trainer:in – Obmann, „Mitglied“ ist die Standardansicht. Die Karte zum Dazunehmen der Mitgliederansicht verschwindet, sobald sie aktiv ist; Trainer:innen ohne Mitgliederansicht werden einmal gefragt (Ja/Nein).
+
 ## Update auf 0.9.2 (Tarife, Sonderregelung, Camp 2027) – enthält 0.9.1
 
 1. **App.gs** und **Verein.gs** ersetzen, bestehende Bereitstellung → „Neue Version“, prüfen: `"version":"0.9.2"`. Danach mergen.

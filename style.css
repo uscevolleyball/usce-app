@@ -669,3 +669,51 @@ form.prae-eigen { margin-top: .3rem; }
 .qr-dialog::backdrop { background: rgba(0,0,0,.6); }
 .qr-dialog img { display: block; width: 100%; max-width: 300px; margin: 10px auto; background: #fff; border-radius: 8px; }
 .qr-dialog h2 { margin-top: 0; }
+/* 0.9.3: News auf der Startseite */
+.karte-news { border-color: var(--gold); }
+.news-liste { list-style: none; margin: 0; padding: 0; }
+.news-eintrag { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-top: 1px solid var(--rand); }
+.news-eintrag:first-child { border-top: 0; padding-top: 2px; }
+.news-eintrag > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.news-eintrag strong a { color: inherit; }
+.news-icon { font-size: 1.3rem; line-height: 1.4; }
+.news-zeit { font-size: .9rem; color: var(--gold); }
+.news-text { font-size: .92rem; overflow-wrap: anywhere; }
+.news-veranstaltung { border-left: 3px solid #c0392b; padding-left: 8px; }
+.news-eintrag .knopf-reihe { margin-top: 6px; }
+#formNews { margin-top: 10px; }
+.feld-reihe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.news-kader { margin: 6px 0; }
+
+/* 0.9.4 Kassa */
+.kassa-tabs { overflow-x: auto; margin-bottom: 12px; }
+.kassa-tabs button { flex: 0 0 auto; padding: 0 12px; }
+.kassa-matrix td { padding: 3px; text-align: center; min-width: 78px; font-size: 0.74rem; }
+.kassa-matrix .kassa-feld, .kassa-matrix .kassa-zelle { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; border-radius: 6px; line-height: 1.2; }
+.kassa-matrix .kassa-zelle { width: 100%; min-height: 40px; border: 1px solid #2e7d32; background: inherit; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+.kassa-matrix .kassa-zelle[aria-pressed="true"] { box-shadow: inset 0 2px 4px rgba(0,0,0,0.45); transform: translateY(1px); }
+.kassa-matrix .kassa-zelle:disabled { cursor: default; opacity: 1; }
+.kz-ueb { background: #fdf0c4; color: #3d3000; }
+.kz-frei { background: #d4ecd9; color: #12391b; }
+.kz-ueberw { background: #93c47d; color: #0d2b10; font-weight: 600; }
+.kz-zurueck { background: #f6c8c4; color: #5a1410; }
+.kassa-matrix tfoot td { background: transparent; }
+.kassa-erledigt { color: var(--gruen); font-weight: 700; font-size: 0.78rem; }
+.kassa-offen li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--rand); }
+.kassa-offen li:first-child { border-top: 0; }
+.kassa-qr-ziel { flex-basis: 100%; }
+.kassa-qr-box { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.kassa-qr-box svg { width: 190px; height: 190px; background: #fff; border-radius: 8px; }
+.kassa-person { border-top: 1px solid var(--rand); padding: 8px 0; }
+.kassa-person summary { cursor: pointer; min-height: 36px; }
+.kassa-beleg { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; padding: 6px 0; font-size: 0.9rem; }
+.kassa-bank .mono { font-family: ui-monospace, Menlo, Consolas, monospace; text-align: left; }
+.kassa-camp td { text-align: center; }
+.beitraege-liste li { padding: 6px 0; border-top: 1px solid var(--rand); }
+.beitraege-liste .check { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+@media (max-width: 420px) { .kassa-beleg { grid-template-columns: auto auto; } }
+/* vier Ansichten (mit Kassier) passen aufs Handy */
+@media (max-width: 430px) {
+  .ansicht-leiste > span { display: none; }
+  .ansicht-leiste .umschalter button { font-size: 0.86rem; padding: 0 2px; min-width: 0; }
+}
