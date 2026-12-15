@@ -100,21 +100,25 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
-## Update auf 0.9.5 (Ansicht Kassier für Obmann, Rolle Admin, Sperre ganztägig)
+## Update auf 0.9.5 (Kassier-Ansicht für Obmann, Rolle Admin, Schnupperer, Sperre ganztägig)
 
-**App.gs** und **Kassa.gs** haben sich geändert (Verein.gs, Push.gs bleiben).
+Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
-1. Im Skript „USCE App API“ (Vereinskonto) den Inhalt von `App.gs` durch `backend/App.gs` und von `Kassa.gs` durch `backend/Kassa.gs` ersetzen und speichern.
+1. Im Skript „USCE App API“ (Vereinskonto) die Inhalte von `App.gs`, `Verein.gs` und `Kassa.gs` durch die Dateien aus `backend/` ersetzen und speichern.
 2. **Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → Version: Neue Version → Bereitstellen.** Die exec-URL muss danach `"version":"0.9.5"` zeigen.
 3. Tab **App-Benutzer**: bei Sebastian in „Rollen“ `Obmann, Trainer, Spieler, Admin` eintragen.
-4. Erst dann den Pull Request mergen.
+4. Anmelde-Vorlage prüfen: Die App füllt `USC_Eugendorf_Nachwuchs_Anmeldung.pdf` aus dem Drive des **Vereinskontos**. Liegt die neue, online ausfüllbare Fassung nur in Sebastians Drive, sie mit dem Vereinskonto teilen und in den Skripteigenschaften `ANMELDE_VORLAGE_ID` = Datei-ID setzen. Ohne Vorlage erzeugt die App ein schlichtes PDF mit denselben Angaben.
+5. Erst dann den Pull Request mergen.
 
 | Was | Wer |
 |---|---|
-| Ansicht „Kassier“ im Umschalter: Kassa liegt nur noch dort | Kassier schreibt; Obmann und Vize nur ansehen |
-| Rolle **Admin**: alle Rechte inkl. „überwiesen“, aber keine Kassier-/Obmann-Benachrichtigungen allein durch Admin | App-Betreuung (Sebastian) |
-| Hallensperre: Kästchen „ganztägig“ blendet Von/Bis aus | Obmann |
+| Ansicht „Kassier“ im Umschalter; Kassa liegt nur noch dort | Kassier schreibt; Obmann und Vize nur ansehen |
+| Rolle **Admin**: alle Rechte inkl. „überwiesen“, keine zusätzlichen Benachrichtigungen | App-Betreuung (Sebastian) |
+| **Schnupperer**: Startseite → „Anmeldung Schnupperer“ → Kader → QR (mehrfach nutzbar, 60 Tage). Scan = Gast nur mit Vor-/Nachname (Gast-ID G0001 …, keine E-Mail). Gast sieht die nächsten 4 Trainings des Kaders und sagt zu/ab. Gezählt werden Zusagen zu stattgefundenen Trainings. Nach 4 zeigt die App nur noch die Anmeldung (Formular, Unterschrift mit dem Finger, PDF, Mitglieds-ID, Zeile in der Mitgliederliste mit dem Kader aus dem QR). Danach Zugang mit der angegebenen E-Mail; gibt es die E-Mail schon (Geschwister), hängt die Karte dort an und man meldet sich mit dem E-Mail-Code an. | Trainer:innen, Obmann |
+| Hallensperre: Kästchen „ganztägig“ | Obmann |
 | Offene Mitgliedsbeiträge: Hinweis „Angehakt = bekommt eine Erinnerung“ | Obmann |
+
+Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
 ## Update auf 0.9.4 (Kassier-Ansicht, offene Mitgliedsbeiträge)
 

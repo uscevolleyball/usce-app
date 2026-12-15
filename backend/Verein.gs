@@ -22,7 +22,15 @@ var APP_KOPF_EINLADUNG = ['Token-Hash', 'Erstellt', 'Läuft ab', 'Eingeladen von
   'Geburtsdatum', 'Kader', 'Eingelöst am', 'Status', 'Probetrainings', 'Zahlungsmail-Entwurf am', 'Erinnert am'];
 var APP_EINLADUNG_TAGE = 7;
 var APP_PROBE_ANZAHL = 4;
-var APP_PROBE_ST = { OFFEN: 'offen', PROBE: 'Probetraining', ZAHLUNG: 'Zahlungsmail', MITGLIED: 'Mitglied', BEENDET: 'beendet' };
+var APP_PROBE_ST = { OFFEN: 'offen', PROBE: 'Probetraining', ZAHLUNG: 'Zahlungsmail', MITGLIED: 'Mitglied', BEENDET: 'beendet',
+  QR: 'Schnupper-QR', ANMELDUNG: 'Anmeldung offen' };
+// 0.9.5 Schnupperer: ein QR-Code je Kader (mehrfach nutzbar, 60 Tage). Wer ihn scannt, ist Gast nur mit Vor- und Nachname
+// (Gast-ID G0001 …, intern als Adresse g0001@gast.usce.invalid – .invalid ist nie zustellbar). Zusagen zu vergangenen,
+// nicht entfallenen Trainings zählen als Anwesenheit; nach 4 bleibt nur noch die Anmeldung in der App.
+var APP_SCHNUPPER_TAGE = 60;
+var APP_GAST_DOMAIN = 'gast.usce.invalid';
+function appIstGast_(email) { return new RegExp('@' + APP_GAST_DOMAIN.replace(/\./g, '\\.') + '$').test(String(email || '')); }
+function appGastId_(email) { return appIstGast_(email) ? String(email).split('@')[0].toUpperCase() : ''; }
 
 var APP_TAB_PRAE = 'App-PRAE';
 var APP_KOPF_PRAE = ['Trainer:in', 'E-Mail', 'Jahr', 'Monat', 'Status', 'Summe', 'PDF (Datei-ID)', 'Übermittelt am', 'Entschieden von',
@@ -118,7 +126,9 @@ function appEinladungErstellen_(b, a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var bekannt = appBekannteKader_(o);
   var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k) { return bekannt[k]; });
-  var token = appZufallsToken_(), jetzt = new Date(), ablauf = new Date(jetzt.getTime() + APP_EINLADUNG_TAGE * 86400000);
+  var schnupper = a.art === 'schnupper';
+  if (schnupper && kader.length !== 1) return appFehler_('EINGABE', 'Bitte genau einen Kader wählen.');
+  var token = appZufallsToken_(), jetzt = new Date(), ablauf = new Date(jetzt.getTime() + (schnupper ? APP_SCHNUPPER_TAGE : APP_EINLADUNG_TAGE) * 86400000);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -130,16 +140,18 @@ function appEinladungErstellen_(b, a) {
     }
     var z = Math.max(s.getLastRow() + 1, APP.R0);
     s.getRange(z, 1, 1, APP_KOPF_EINLADUNG.length).setValues([[appHash_(token), jetzt, ablauf, b.email, b.name, '', '', '', '', kader.join(', '),
-      '', APP_PROBE_ST.OFFEN, '', '', '']]);
+      '', schnupper ? APP_PROBE_ST.QR : APP_PROBE_ST.OFFEN, '', '', '']]);
   } finally {
     lock.releaseLock();
   }
+  if (schnupper) return { ok: true, art: 'schnupper', link: APP.APP_URL + '#schnupper=' + token, gueltigBis: ablauf.toISOString(), kader: kader,
+    text: 'Schnupper-QR für ' + kader[0] + ' erstellt. Er gilt für beliebig viele Kinder, ' + APP_SCHNUPPER_TAGE + ' Tage.' };
   return { ok: true, link: APP.APP_URL + '#einladung=' + token, gueltigBis: ablauf.toISOString(), kader: kader,
     text: 'Einladung erstellt. Der Code gilt einmal und ' + APP_EINLADUNG_TAGE + ' Tage.' };
 }
 
 /** Einladung zum Token (offen, nicht abgelaufen) oder null. */
-function appEinladungZeile_(o, code) {
+function appEinladungZeile_(o, code, status) {
   code = String(code || '').replace(/[^a-f0-9]/gi, '');
   if (code.length < 32) return null;
   var h = appHash_(code), jetzt = new Date();
@@ -147,6 +159,7 @@ function appEinladungZeile_(o, code) {
   for (var i = 0; i < w.length; i++) {
     if (w[i][0] !== h) continue;
     if (w[i][10] || !(w[i][2] instanceof Date) || w[i][2] < jetzt) return null;
+    if (String(w[i][11]) !== (status || APP_PROBE_ST.OFFEN)) return null;
     return { zeile: APP.R0 + i, w: w[i] };
   }
   return null;
@@ -216,6 +229,111 @@ function appEinladungEinloesen_(a) {
 }
 
 
+// ───────────────────────────── 1b. Schnupperer (Gast per Kader-QR) ─────────────────────────────
+
+function appSchnupperPruefen_(a) {
+  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  var e = appEinladungZeile_(SpreadsheetApp.openById(APP.OBMANN_ID), a.code, APP_PROBE_ST.QR);
+  if (!e) return appFehler_('EINLADUNG', 'Dieser QR-Code ist ungültig oder abgelaufen. Bitte um einen neuen.');
+  return { ok: true, von: appVorname_(e.w[4]), kader: appListe_(e.w[9]), anzahl: APP_PROBE_ANZAHL };
+}
+
+/** Nächste freie Gast-ID (G0001 …) aus den Adressen im Tab App-Benutzer. */
+function appGastNeu_() {
+  var max = 0;
+  appAlleBenutzer_().forEach(function (u) { var m = /^g(\d+)@/.exec(u.email); if (m && appIstGast_(u.email)) max = Math.max(max, Number(m[1])); });
+  return 'g' + ('000' + (max + 1)).slice(-4) + '@' + APP_GAST_DOMAIN;
+}
+
+function appSchnupperEinloesen_(a) {
+  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  var vor = appText_(a.vorname, 40), nach = appText_(a.nachname, 40);
+  if (!vor || !nach) return appFehler_('EINGABE', 'Bitte Vor- und Nachnamen eingeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var e, kader, email, name = nach + ' ' + vor, jetzt = new Date();
+  try {
+    e = appEinladungZeile_(o, a.code, APP_PROBE_ST.QR);
+    if (!e) return appFehler_('EINLADUNG', 'Dieser QR-Code ist ungültig oder abgelaufen. Bitte um einen neuen.');
+    kader = appListe_(e.w[9]);
+    email = appGastNeu_();
+    var s = appTab_(APP.TAB_BENUTZER);
+    var z = Math.max(s.getLastRow() + 1, APP.R0);
+    s.getRange(z, 1, 1, APP_KOPF_BENUTZER.length).setValues([[true, name, email, 'Gast', '', '',
+      'Schnupperer ' + appGastId_(email) + ' · QR von ' + e.w[4] + ' am ' + Utilities.formatDate(jetzt, 'Europe/Vienna', 'dd.MM.yyyy'),
+      false, kader.join(', '), '', APP_SICHTBAR_VORSTAND, '']]);
+    s.getRange(z, 1).insertCheckboxes();
+    s.getRange(z, 8).insertCheckboxes();
+    var t = appEinladungTab_(o), zt = Math.max(t.getLastRow() + 1, APP.R0);
+    t.getRange(zt, 1, 1, APP_KOPF_EINLADUNG.length).setValues([['', jetzt, e.w[2], e.w[3], e.w[4], name, email, '', '', kader.join(', '),
+      jetzt, APP_PROBE_ST.PROBE, 0, '', '']]);
+  } finally {
+    lock.releaseLock();
+  }
+  var sz = appSitzungAnlegen_(email, a.geraet);
+  var b = appBenutzer_(email);
+  appPushAn_([e.w[3]], { titel: 'Schnupperer: ' + vor + ' ' + nach, text: kader.join(', ') + ' · ' + appGastId_(email), url: './#kader', tag: 'schnupper-' + email });
+  return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b),
+    text: 'Willkommen, ' + vor + '! Sag bei den nächsten Trainings zu oder ab.' };
+}
+
+/** Gast-Startseite: Stand der Schnuppertrainings und die nächsten 4 Trainings des Kaders (mit Zu-/Absage). */
+function appGast_(b) {
+  if (!appHatRolle_(b, 'gast')) return appFehler_('ROLLE', 'Nur für Schnupperer.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var besucht = appProbeZaehlen_(o)[b.email] || 0;
+  var als = JSON.parse(JSON.stringify(b));
+  als.rollen = ['spieler'];
+  var r = appTermine_(als, { spieler: true, tage: 70 });
+  var termine = (r.termine || []).filter(function (t) { return t.meins && t.typ !== 'turnier' && !/^V\|/.test(String(t.id)); }).slice(0, APP_PROBE_ANZAHL);
+  var offenAntwort = termine.filter(function (t) { return t.kannZusagen && !t.meineAntwort; }).length;
+  return { ok: true, gastId: appGastId_(b.email), kader: b.spielt, besucht: besucht, anzahl: APP_PROBE_ANZAHL,
+    anmeldung: besucht >= APP_PROBE_ANZAHL, termine: termine, offenAntwort: offenAntwort, stand: new Date().toISOString() };
+}
+
+/**
+ * Nach der Anmeldung: Gast-Zugang auf die echte E-Mail umstellen (Sitzungen, Zusagen, Einladung).
+ * Gibt es die E-Mail schon (Geschwister/Eltern mit Zugang): Mitglieds-ID dort anhängen, Gast-Zugang beenden.
+ * Die Sitzung geht dann NICHT auf das bestehende Konto über (sonst könnte man fremde Konten per Adresse übernehmen) –
+ * die Person meldet sich mit dem E-Mail-Code an, der an diese Adresse geht. → Rückgabe null
+ */
+function appGastUmstellen_(o, b, mail, id, kader, einl) {
+  var s = appTab_(APP.TAB_BENUTZER);
+  var vorhanden = appAlleBenutzer_().filter(function (u) { return u.email === mail; })[0];
+  if (vorhanden) {
+    var ids = appListe_(s.getRange(vorhanden.zeile, 10).getValue());
+    if (ids.indexOf(id) < 0) ids.push(id);
+    s.getRange(vorhanden.zeile, 10).setValue(ids.join(', '));
+    var sp = appListe_(s.getRange(vorhanden.zeile, 9).getValue());
+    kader.forEach(function (k) { if (sp.indexOf(k) < 0) sp.push(k); });
+    s.getRange(vorhanden.zeile, 9).setValue(sp.join(', '));
+    var rl = appListe_(s.getRange(vorhanden.zeile, 4).getValue());
+    if (!rl.some(function (r) { return /^spieler$/i.test(r); })) { rl.push('Spieler'); s.getRange(vorhanden.zeile, 4).setValue(rl.join(', ')); }
+    s.getRange(b.zeile, 1).setValue(false);
+    s.getRange(b.zeile, 7).setValue(String(s.getRange(b.zeile, 7).getValue()) + ' · angemeldet als ' + id + ', Zugang ' + mail);
+    // Gast-Sitzungen beenden
+    var sz = appTab_(APP.TAB_SITZUNGEN);
+    for (var i = sz.getLastRow(); i >= APP.R0; i--) { if (appEmail_(sz.getRange(i, 2).getValue()) === b.email) sz.deleteRow(i); }
+  } else {
+    s.getRange(b.zeile, 3, 1, 2).setValues([[mail, 'Spieler']]);
+    s.getRange(b.zeile, 10).setValue(id);
+    s.getRange(b.zeile, 7).setValue(String(s.getRange(b.zeile, 7).getValue()) + ' · angemeldet als ' + id);
+  }
+  var tausch = function (blatt, spalte) {
+    if (!blatt || blatt.getLastRow() < APP.R0) return;
+    var r = blatt.getRange(APP.R0, spalte, blatt.getLastRow() - APP.R0 + 1, 1), w = r.getValues(), neu = false;
+    w.forEach(function (z) { if (appEmail_(z[0]) === b.email) { z[0] = mail; neu = true; } });
+    if (neu) r.setValues(w);
+  };
+  if (!vorhanden) tausch(appTab_(APP.TAB_SITZUNGEN), 2);
+  tausch(o.getSheetByName(APP_TAB_ZUSAGEN), 5);
+  if (einl) appEinladungTab_(o).getRange(einl.zeile, 7, 1, 6).setValues([[mail, einl.mobil, einl.geb || '', kader.join(', '), einl.eingeloest || new Date(), APP_PROBE_ST.MITGLIED]]);
+  CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+  return vorhanden ? null : appBenutzer_(mail);
+}
+
+
 // ───────────────────────────── 2. Probetrainings ─────────────────────────────
 
 /** Zusagen zu vergangenen, nicht entfallenen Trainings je E-Mail (nur Trainings, keine Turniere). */
@@ -247,13 +365,14 @@ function appProbeListe_(b) {
   var zaehler = appProbeZaehlen_(o);
   var liste = appEinladungenLesen_(o).filter(function (x) {
     if (!obmann && x.vonMail !== b.email) return false;
-    if (x.status === APP_PROBE_ST.OFFEN) return x.ablauf instanceof Date && x.ablauf >= jetzt;
+    if (x.status === APP_PROBE_ST.OFFEN || x.status === APP_PROBE_ST.QR) return x.ablauf instanceof Date && x.ablauf >= jetzt;
     return x.status !== APP_PROBE_ST.BEENDET;
   }).map(function (x) {
-    return { name: x.name, email: x.email, mobil: x.mobil, kader: x.kader, status: x.status, von: x.von, eigene: x.vonMail === b.email,
+    var gast = appIstGast_(x.email);
+    return { name: x.name, email: gast ? '' : x.email, gastId: appGastId_(x.email), schluessel: x.email, mobil: x.mobil, kader: x.kader, status: x.status, von: x.von, eigene: x.vonMail === b.email,
       erstellt: x.erstellt instanceof Date ? x.erstellt.toISOString() : '',
       eingeloest: x.eingeloest instanceof Date ? x.eingeloest.toISOString() : '', gueltigBis: x.ablauf instanceof Date ? x.ablauf.toISOString() : '',
-      probetrainings: x.email ? (zaehler[x.email] || 0) : 0, entwurf: x.entwurf instanceof Date ? x.entwurf.toISOString() : '' };
+      probetrainings: x.email ? (zaehler[x.email] || 0) : 0, gast: gast, entwurf: x.entwurf instanceof Date ? x.entwurf.toISOString() : '' };
   }).reverse();
   var kader = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); });
   return { ok: true, liste: liste, kaderListe: kader, anzahl: APP_PROBE_ANZAHL, stand: new Date().toISOString() };
@@ -295,14 +414,14 @@ function appProbeBeenden_(b, a) {
   try {
     var alle = appEinladungenLesen_(o);
     var e = email ? alle.filter(function (x) { return x.email === email && x.status !== APP_PROBE_ST.BEENDET; })[0]
-      : alle.filter(function (x) { return x.status === APP_PROBE_ST.OFFEN && x.erstellt instanceof Date && x.erstellt.toISOString() === String(a.erstellt || ''); })[0];
+      : alle.filter(function (x) { return (x.status === APP_PROBE_ST.OFFEN || x.status === APP_PROBE_ST.QR) && x.erstellt instanceof Date && x.erstellt.toISOString() === String(a.erstellt || ''); })[0];
     if (!e) return appFehler_('EINGABE', 'Eintrag nicht gefunden. Bitte neu laden.');
     if (!obmann && e.vonMail !== b.email) return appFehler_('ROLLE', 'Das kann nur, wer eingeladen hat, oder der Obmann.');
     if (e.status === APP_PROBE_ST.MITGLIED) return appFehler_('STATUS', 'Diese Person ist schon Mitglied.');
-    if (e.status === APP_PROBE_ST.OFFEN) { appEinladungTab_(o).deleteRow(e.zeile); return { ok: true, text: 'Einladung gelöscht.' }; }
+    if (e.status === APP_PROBE_ST.OFFEN || e.status === APP_PROBE_ST.QR) { appEinladungTab_(o).deleteRow(e.zeile); return { ok: true, text: e.status === APP_PROBE_ST.QR ? 'Schnupper-QR gelöscht. Wer schon drin ist, bleibt.' : 'Einladung gelöscht.' }; }
     appEinladungTab_(o).getRange(e.zeile, 12).setValue(APP_PROBE_ST.BEENDET);
     var u = appAlleBenutzer_().filter(function (x) { return x.email === email; })[0];
-    if (u && u.rollen.join(',') === 'spieler') appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 1).setValue(false);
+    if (u && (u.rollen.join(',') === 'spieler' || u.rollen.join(',') === 'gast')) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 1).setValue(false);
   } finally {
     lock.releaseLock();
   }
@@ -318,6 +437,22 @@ function appProbetrainingsPruefen_() {
     if (!x.email) return;
     var n = zaehler[x.email] || 0;
     s.getRange(x.zeile, 13).setValue(n);
+    if (appIstGast_(x.email)) {
+      // Schnupperer: keine Zahlungsmail (keine E-Mail) – die App zeigt nur noch die Anmeldung
+      if (x.status === APP_PROBE_ST.PROBE && n >= APP_PROBE_ANZAHL) {
+        s.getRange(x.zeile, 12).setValue(APP_PROBE_ST.ANMELDUNG);
+        s.getRange(x.zeile, 14).setValue(heute);
+        out.entwuerfe++;
+        appPushAn_([x.email], { titel: 'Schön, dass du dabei warst!', text: 'Nach ' + n + ' Schnuppertrainings: Bitte jetzt die Anmeldung in der App ausfüllen.', url: './', tag: 'gast-anmeldung' });
+        appPushAn_(obmann.concat([x.vonMail]), { titel: 'Schnuppern vorbei: ' + x.name,
+          text: n + ' Trainings. Die Anmeldung ist in der App freigeschaltet.', url: './#kader', tag: 'probe-' + x.email });
+      } else if (x.status === APP_PROBE_ST.ANMELDUNG && x.entwurf instanceof Date && !(x.erinnert instanceof Date) && heute - x.entwurf >= 7 * 86400000) {
+        s.getRange(x.zeile, 15).setValue(heute);
+        out.erinnerungen++;
+        appPushAn_(obmann.concat([x.vonMail]), { titel: 'Erinnerung: ' + x.name, text: 'Seit einer Woche fertig geschnuppert, aber noch nicht angemeldet.', url: './#kader', tag: 'probe-' + x.email });
+      }
+      return;
+    }
     if (x.status === APP_PROBE_ST.PROBE && n >= APP_PROBE_ANZAHL && !(x.entwurf instanceof Date)) {
       var beitrag = appBeitragFuer_(o, x.kader);
       appZahlungsEntwurf_(o, x, beitrag);
@@ -561,8 +696,9 @@ function appAnmeldeVorlage_(b) {
  * a.selbst = true: Spieler:in meldet sich selbst an (Kader aus „Spielt in“/Einladung). Sonst nur Obmann.
  */
 function appAnmeldungAnlegen_(b, a) {
-  var selbst = !!a.selbst;
-  if (selbst && !appHatRolle_(b, 'spieler')) return appFehler_('ROLLE', 'Nur für Spieler:innen.');
+  var selbst = !!a.selbst, gast = selbst && appHatRolle_(b, 'gast') && appIstGast_(b.email);
+  if (selbst && !gast && !appHatRolle_(b, 'spieler')) return appFehler_('ROLLE', 'Nur für Spieler:innen.');
+  if (gast && !appEmail_(a.email)) return appFehler_('EINGABE', 'Bitte eine E-Mail-Adresse angeben – damit meldest du dich künftig in der App an.');
   if (!selbst && !appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Anmeldungen übernimmt der Obmann.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var d = { vor: appText_(a.vorname, 40), nach: appText_(a.nachname, 40), mail: appEmail_(a.email), str: appText_(a.strasse, 80),
@@ -583,14 +719,14 @@ function appAnmeldungAnlegen_(b, a) {
     if (b.mitgliedsId) return appFehler_('STATUS', 'Du stehst schon in der Mitgliederliste.');
     einl = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0] || null;
     if (!kader.length) kader = b.spielt.length ? b.spielt : einl ? einl.kader : [];
-    if (!d.mail) d.mail = b.email;
+    if (!d.mail && !gast) d.mail = b.email;
   }
   var falsch = kader.filter(function (k) { return erlaubt.length && erlaubt.indexOf(k) < 0; });
   if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
   if (falsch.length) return appFehler_('EINGABE', 'Unbekannter Kader: ' + falsch.join(', '));
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  var id, zeile, link = '';
+  var id, zeile, link = '', neuB = null;
   try {
     var alle = appMitgliederAlle_(o), bl = alle.m;
     if (!bl) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
@@ -611,7 +747,9 @@ function appAnmeldungAnlegen_(b, a) {
     }
     bl.s.getRange(zeile, bl.sp.vorname + 1).setNote('Anmeldung über die App am ' + Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy') +
       (selbst ? ' (selbst)' : ' (übernommen von ' + b.name + ')') + '\n' + d.notiz + (link ? '\nPDF: ' + link : ''));
-    if (selbst) {
+    if (gast) {
+      neuB = appGastUmstellen_(o, b, d.mail, id, kader, einl);
+    } else if (selbst) {
       appTab_(APP.TAB_BENUTZER).getRange(b.zeile, 10).setValue(id);
       if (!b.spielt.length) appTab_(APP.TAB_BENUTZER).getRange(b.zeile, 9).setValue(kader.join(', '));
       if (einl) appEinladungTab_(o).getRange(einl.zeile, 12).setValue(APP_PROBE_ST.MITGLIED);
@@ -627,8 +765,11 @@ function appAnmeldungAnlegen_(b, a) {
   }
   if (selbst) appPushAn_(appObmannMails_().concat(einl ? [einl.vonMail] : []), { titel: 'Neue Anmeldung: ' + d.vor + ' ' + d.nach,
     text: kader.join(', ') + ' · ' + id + '. Steht jetzt in der Mitgliederliste.', url: './#mitglieder', tag: 'anmeldung-' + id });
-  return { ok: true, id: id, zeile: zeile, text: d.vor + ' ' + d.nach + ' ist jetzt in der Mitgliederliste (' + id + ', ' + kader.join(', ') + ').' +
-    (link ? ' Die Anmeldung liegt als PDF im Vereins-Drive.' : '') };
+  var neuAnmelden = gast && !neuB;
+  return { ok: true, id: id, zeile: zeile, benutzer: neuB ? appProfil_(neuB) : undefined, neuAnmelden: neuAnmelden, email: neuAnmelden ? d.mail : undefined,
+    text: d.vor + ' ' + d.nach + ' ist jetzt in der Mitgliederliste (' + id + ', ' + kader.join(', ') + ').' +
+    (link ? ' Die Anmeldung liegt als PDF im Vereins-Drive.' : '') + (neuB ? ' Künftig meldest du dich mit ' + neuB.email + ' an.' : '') +
+    (neuAnmelden ? ' Mit ' + d.mail + ' gibt es schon einen Zugang – bitte dort mit dem E-Mail-Code anmelden, die Mitgliedskarte ist dabei.' : '') };
 }
 
 /** Port von mlZeileEinfuegen_: Zeile nach dem letzten Mitglied mit gleichem (erstem) Kader einfügen. */

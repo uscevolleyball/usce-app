@@ -123,6 +123,7 @@ function startansichtAnwenden(b) {
 function menueBenutzer(b) {
   ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
   if (!b) return;
+  if (istGast(b)) { ['menueStart', 'menueKalender'].forEach((id) => { document.getElementById(id).hidden = true; }); setTimeout(pushAuffrischen, 3000); return; }
   setTimeout(pushAuffrischen, 3000);
   const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
   const wahlS = document.getElementById('wahlStartseite');
@@ -471,8 +472,10 @@ function ansichtLeiste(b) {
 /** Admin (App-Betreuung) hat jede Rolle; Obmann darf zusätzlich in die Kassier-Ansicht (lesen, Buchung/Camp). */
 function hatRolle(b, r) {
   const rl = (b && b.rollen) || [];
-  return rl.indexOf(r) >= 0 || rl.indexOf('admin') >= 0;
+  return rl.indexOf(r) >= 0 || (r !== 'gast' && rl.indexOf('admin') >= 0);
 }
+/** Schnupperer (Gast per Kader-QR): eigene, schlanke App ohne Navigation. */
+function istGast(b) { const rl = (b && b.rollen) || []; return rl.length === 1 && rl[0] === 'gast'; }
 function ansichtMoeglich(b, r) { return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')); }
 
 function appZeigen(b) {
@@ -480,6 +483,14 @@ function appZeigen(b) {
   $('ansichtLogin').hidden = true;
   $('ansichtApp').hidden = false;
   const navi = $('navi');
+  if (istGast(b)) {
+    navi.innerHTML = ''; navi.hidden = true;
+    document.body.classList.remove('mit-navi');
+    $('ansichtLeiste').hidden = true;
+    menueBenutzer(b);
+    seiteZeichnen();
+    return;
+  }
   navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
     .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
   navi.hidden = false;
@@ -493,6 +504,7 @@ let seitenZusatz = '';   // z. B. Termin-ID bei #termine/<id>
 
 function seiteZeichnen() {
   if (!benutzer) return;
+  if (istGast(benutzer)) { gastSeite(); return; }
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   const schraeg = name.indexOf('/');
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
@@ -525,6 +537,9 @@ function seiteStart(b) {
     <div id="startNews"></div>
     <div id="startCamp"></div>
     ${ansicht(b) === 'kassier' ? '<section class="karte" id="startKassa"><h2>Kassa</h2><p class="hinweis">Wird geladen …</p></section>' : '<section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>'}
+    ${(ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann' ? `<section class="karte" id="schnupperKarte"><h2>Schnupperer</h2>
+      <p class="hinweis klein">Ein QR-Code je Kader: Wer ihn scannt, ist mit Vor- und Nachnamen als Gast in der App, sieht die nächsten Trainings und sagt zu oder ab. Nach 4 Trainings füllt man die Anmeldung direkt in der App aus.</p>
+      <button type="button" class="knopf" id="knopfSchnupper">Anmeldung Schnupperer</button><div id="schnupperInhalt"></div></section>` : ''}
     ${frage ? `<section class="karte karte-hinweis" id="mitgliedFrage"><h2>Mitgliederansicht dazunehmen?</h2>
       <p class="hinweis klein">Damit siehst du die App auch so wie die Mitglieder: Vereins-News, Zu-/Absagen, Mitgliedskarte, Team. Selbst mitspielen (z. B. Hobby Kraiwiesen) geht auch.</p>
       <form id="formSpielerRolle" class="formular knopf-reihe" data-wert="1">
@@ -1185,6 +1200,7 @@ async function campHinweisLaden() {
 }
 
 function startLaden(b) {
+  if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fs = $('formSpielerRolle');
   if (fs) fs.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1859,7 +1875,7 @@ function probeKarteHtml() {
   return `<section class="karte" id="probeKarte"><h2>Spieler:in einladen</h2><div class="probe-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
 }
 
-const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied' };
+const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied', 'Anmeldung offen': 'Anmeldung offen' };
 
 async function probeLaden() {
   const karte = $('probeKarte');
@@ -1871,20 +1887,22 @@ async function probeLaden() {
   if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const kaderWahl = (name, gewaehlt) => `<div class="auswahl-gitter">${r.kaderListe.map((k) => `<label class="auswahl"><input type="checkbox" name="${name}" value="${esc(k)}"${(gewaehlt || []).indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
   const person = (p) => {
-    if (p.status === 'offen') {
-      return `<li class="probe"><div class="probe-kopf"><strong>Einladung</strong><span class="marke marke-klein">offen bis ${esc(new Date(p.gueltigBis).toLocaleDateString('de-AT'))}</span></div>
-        ${p.kader.length ? `<span class="leise klein">${esc(p.kader.join(', '))}</span>` : ''}
-        <form class="probe-weg" data-erstellt="${esc(p.erstellt)}"><button type="submit" class="knopf-mini">Einladung löschen</button><p class="meldung" role="status"></p></form></li>`;
+    if (p.status === 'offen' || p.status === 'Schnupper-QR') {
+      const qr = p.status === 'Schnupper-QR';
+      return `<li class="probe"><div class="probe-kopf"><strong>${qr ? 'Schnupper-QR' : 'Einladung'}</strong><span class="marke marke-klein">${qr ? 'gültig' : 'offen'} bis ${esc(new Date(p.gueltigBis).toLocaleDateString('de-AT'))}</span></div>
+        ${p.kader.length ? `<span class="leise klein">${esc(p.kader.join(', '))}${!p.eigene ? ' · von ' + esc(p.von) : ''}</span>` : ''}
+        <form class="probe-weg" data-erstellt="${esc(p.erstellt)}"><button type="submit" class="knopf-mini">${qr ? 'QR-Code löschen' : 'Einladung löschen'}</button><p class="meldung" role="status"></p></form></li>`;
     }
-    const fortschritt = p.status === 'Mitglied' ? '' : `<span class="probe-zahl">${Math.min(p.probetrainings, r.anzahl)}/${r.anzahl} Probetrainings</span>`;
-    return `<li class="probe"><div class="probe-kopf"><strong>${esc(p.name)}</strong><span class="marke marke-klein${p.status === 'Mitglied' ? ' antwort-zu' : ''}">${esc(PROBE_MARKE[p.status] || p.status)}</span></div>
+    const fortschritt = p.status === 'Mitglied' ? '' : `<span class="probe-zahl">${Math.min(p.probetrainings, r.anzahl)}/${r.anzahl} ${p.gast ? 'Schnuppertrainings' : 'Probetrainings'}</span>`;
+    return `<li class="probe"><div class="probe-kopf"><strong>${esc(p.name)}${p.gast ? ` <span class="leise klein">Gast ${esc(p.gastId)}</span>` : ''}</strong><span class="marke marke-klein${p.status === 'Mitglied' ? ' antwort-zu' : ''}">${esc(PROBE_MARKE[p.status] || p.status)}</span></div>
       <div class="probe-werte">${fortschritt}${p.kader.length ? `<span>${esc(p.kader.join(', '))}</span>` : '<span class="rot">Kader fehlt</span>'}
         ${p.mobil ? `<a href="tel:${esc(p.mobil.replace(/[^+\d]/g, ''))}">${esc(p.mobil.replace(/^'/, ''))}</a>` : ''}${!p.eigene ? `<span class="leise">eingeladen von ${esc(p.von)}</span>` : ''}</div>
       ${p.status === 'Zahlungsmail' ? '<p class="hinweis klein">Die Zahlungsmail liegt als Entwurf im Vereins-Gmail – bitte dort prüfen und senden.</p>' : ''}
+      ${p.status === 'Anmeldung offen' ? '<p class="hinweis klein">Fertig geschnuppert – die App zeigt ihr/ihm jetzt nur noch die Anmeldung.</p>' : ''}
       ${p.status !== 'Mitglied' ? `<details class="aktion aktion-neutral"${p.kader.length ? '' : ' open'}><summary>Kader zuordnen</summary>
-        <form class="probe-kader formular" data-email="${esc(p.email)}">${kaderWahl('kader', p.kader)}
+        <form class="probe-kader formular" data-email="${esc(p.schluessel || p.email)}">${kaderWahl('kader', p.kader)}
           <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p></form></details>
-        <form class="probe-weg" data-email="${esc(p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
+        <form class="probe-weg" data-email="${esc(p.schluessel || p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
     </li>`;
   };
   inhalt.innerHTML = `<p class="hinweis klein">Erzeugt einen QR-Code. Wer ihn scannt, trägt Name, E-Mail und Telefon ein und ist sofort als Spieler:in in der App – ohne SMS, ohne Code. Ein QR-Code gilt für eine Person und ${'7'} Tage. Nach ${r.anzahl} Probetrainings liegt die Zahlungsmail als Entwurf im Vereins-Gmail.</p>
@@ -1900,20 +1918,7 @@ async function probeLaden() {
     const kader = Array.from(fe.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
     const a = await schreibAnfrage(fe, 'einladungErstellen', { kader });
     if (!a.ok) return;
-    let svg = '';
-    try { const q = (await qrLaden())(0, 'M'); q.addData(a.link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); }
-    catch (x) { svg = `<p class="meldung fehler">${esc(x.message)}</p>`; }
-    $('qrAnzeige').innerHTML = `<div class="qr-box">${svg}</div>
-      <p class="hinweis klein">Mit der Handy-Kamera scannen lassen. Gilt einmal, bis ${esc(new Date(a.gueltigBis).toLocaleDateString('de-AT'))}${a.kader.length ? ', Kader: ' + esc(a.kader.join(', ')) : ''}.</p>
-      <div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkTeilen">Link teilen</button>
-      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfLinkKopieren">Link kopieren</button></div>`;
-    $('knopfLinkTeilen').addEventListener('click', () => {
-      if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
-      else $('knopfLinkKopieren').click();
-    });
-    $('knopfLinkKopieren').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(a.link); $('knopfLinkKopieren').textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', a.link); }
-    });
+    qrBoxZeigen($('qrAnzeige'), a, `Gilt einmal, bis ${new Date(a.gueltigBis).toLocaleDateString('de-AT')}${a.kader.length ? ', Kader: ' + a.kader.join(', ') : ''}.`);
   });
   inhalt.querySelectorAll('form.probe-kader').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1925,6 +1930,129 @@ async function probeLaden() {
     const k = f.querySelector('button');
     if (f.dataset.sicher !== '1') { f.dataset.sicher = '1'; k.textContent = 'Wirklich?'; k.classList.add('knopf-warn'); return; }
     schreibAnfrage(f, 'probeBeenden', f.dataset.email ? { email: f.dataset.email } : { erstellt: f.dataset.erstellt }, () => setTimeout(probeLaden, 800));
+  }));
+}
+
+
+/** QR-Code + Teilen/Kopieren für einen Einladungs- oder Schnupper-Link. */
+async function qrBoxZeigen(ziel, a, text) {
+  let svg = '';
+  try { const q = (await qrLaden())(0, 'M'); q.addData(a.link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); }
+  catch (x) { svg = `<p class="meldung fehler">${esc(x.message)}</p>`; }
+  ziel.innerHTML = `<div class="qr-box">${svg}</div>
+    <p class="hinweis klein">Mit der Handy-Kamera scannen lassen. ${esc(text)}</p>
+    <div class="zeile-2"><button type="button" class="knopf knopf-leise knopf-klein" data-qr="teilen">Link teilen</button>
+    <button type="button" class="knopf knopf-leise knopf-klein" data-qr="kopieren">Link kopieren</button></div>`;
+  const kopieren = ziel.querySelector('[data-qr=kopieren]');
+  ziel.querySelector('[data-qr=teilen]').addEventListener('click', () => {
+    if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: a.art === 'schnupper' ? 'Schnuppertraining beim USC Eugendorf:' : 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
+    else kopieren.click();
+  });
+  kopieren.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(a.link); kopieren.textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', a.link); }
+  });
+}
+
+// ── Schnupperer: Startseite (Trainer/Obmann) → Kader wählen → QR ──
+
+async function schnupperKarte() {
+  const ziel = $('schnupperInhalt');
+  if (!ziel) return;
+  $('knopfSchnupper').hidden = true;
+  ziel.innerHTML = '<p class="hinweis">Kader werden geladen …</p>';
+  const r = await api('probeListe', { token: lesen(SPEICHER.token) });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const eigene = (benutzer.kader || []).filter((k) => r.kaderListe.indexOf(k) >= 0);
+  ziel.innerHTML = `<form id="formSchnupper" class="formular">
+      <label>Für welchen Kader?<select name="kader" required><option value="">– bitte wählen –</option>
+        ${r.kaderListe.map((k) => `<option${eigene.length === 1 && eigene[0] === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      <button type="submit" class="knopf">QR-Code erstellen</button><p class="meldung" role="status" aria-live="polite"></p></form>
+    <div id="schnupperQr"></div>`;
+  const f = $('formSchnupper');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!f.kader.value) { const m = f.querySelector('.meldung'); m.textContent = 'Bitte einen Kader wählen.'; m.classList.add('fehler'); return; }
+    const a = await schreibAnfrage(f, 'einladungErstellen', { art: 'schnupper', kader: [f.kader.value] });
+    if (!a.ok) return;
+    qrBoxZeigen($('schnupperQr'), a, `Gilt für beliebig viele Schnupperer im Kader ${a.kader[0]}, bis ${new Date(a.gueltigBis).toLocaleDateString('de-AT')}. Ausdrucken oder in der Halle herzeigen geht auch.`);
+  });
+}
+
+function schnupperCode() {
+  const m = /^#schnupper=([a-f0-9]{32,})$/i.exec(location.hash || '');
+  return m ? m[1] : '';
+}
+
+/** Schnupper-QR einlösen: nur Vor- und Nachname, keine E-Mail, kein Konto. */
+async function schnupperZeigen(code) {
+  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  const v = $('ansichtEinladung');
+  v.hidden = false;
+  v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">QR-Code wird geprüft …</p>';
+  if (lesen(SPEICHER.token)) {
+    v.innerHTML = `<h2>Schnuppertraining</h2><p>Auf diesem Gerät ist schon jemand in der App angemeldet. Bitte den QR-Code auf einem anderen Handy scannen – oder hier zuerst abmelden.</p>
+      <button type="button" class="knopf knopf-leise" id="knopfSchnupperZurueck">Zur App</button>`;
+    $('knopfSchnupperZurueck').addEventListener('click', () => { history.replaceState(null, '', location.pathname); v.hidden = true; starten(); });
+    return;
+  }
+  const p = await api('schnupperPruefen', { code });
+  if (!p.ok) { v.innerHTML = `<h2>Schnuppertraining</h2><p class="meldung fehler">${esc(p.text)}</p>`; return; }
+  v.innerHTML = `<h2>Schnuppertraining beim USC Eugendorf</h2>
+    <p>${esc(p.von)} lädt zum Schnuppern in <strong>${esc(p.kader.join(', '))}</strong> ein. Trag nur den Namen ein – E-Mail oder Konto brauchst du dafür nicht.</p>
+    <form id="formSchnupperEin" class="formular" novalidate>
+      <div class="zeile-2"><label>Vorname<input name="vorname" autocomplete="off" required maxlength="40"></label>
+      <label>Nachname<input name="nachname" autocomplete="off" required maxlength="40"></label></div>
+      <p class="hinweis klein">Bei Kindern bitte den Namen des Kindes. Du siehst dann die nächsten Trainings und sagst bei jedem zu oder ab – nur so zählen deine Schnuppertrainings. Nach ${p.anzahl} Trainings füllst du die Anmeldung direkt in der App aus.</p>
+      <button type="submit" class="knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p>
+    </form>`;
+  const f = $('formSchnupperEin');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung');
+    const d = { code, vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geraet: geraetName() };
+    if (!d.vorname || !d.nachname) { m.textContent = 'Bitte Vor- und Nachnamen eingeben.'; m.classList.add('fehler'); return; }
+    beschaeftigt(f, true); m.textContent = 'Wird angelegt …'; m.classList.remove('fehler');
+    const r = await api('schnupperEinloesen', d);
+    beschaeftigt(f, false);
+    if (!r.ok) { m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    schreiben(SPEICHER.token, r.token);
+    schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+    history.replaceState(null, '', location.pathname);
+    v.hidden = true;
+    appZeigen(r.benutzer);
+  });
+}
+
+/** Gast-Ansicht: Fortschritt, nächste 4 Trainings mit Zu-/Absage; nach 4 Trainings nur noch die Anmeldung. */
+async function gastSeite() {
+  const s = $('seite');
+  s.dataset.seite = 'gast';
+  const name = benutzer.vorname || benutzer.name;
+  if (!s.querySelector('#gastInhalt')) s.innerHTML = `<section class="karte"><h2>Hallo ${esc(name)}!</h2><div id="gastInhalt"><p class="hinweis">Wird geladen …</p></div></section><div id="gastTermine"></div>`;
+  const r = await api('gast', { token: lesen(SPEICHER.token) });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  const inhalt = $('gastInhalt');
+  if (!inhalt) return;
+  if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const teile = String(benutzer.name || '').trim().split(/\s+/);
+  const vor = teile.length > 1 ? teile[teile.length - 1] : teile[0], nach = teile.length > 1 ? teile.slice(0, -1).join(' ') : '';
+  if (r.anmeldung) {
+    inhalt.innerHTML = `<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist! Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.</p>`;
+    $('gastTermine').innerHTML = '<section class="karte" id="gastAnmeldung"></section>';
+    anmeldeFormular($('gastAnmeldung'), { vorname: vor, nachname: nach, kader: r.kader }, true);
+    return;
+  }
+  const rest = Math.max(r.anzahl - r.besucht, 0);
+  inhalt.innerHTML = `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
+    <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
+    ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
+  $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, r.termine, 'Gerade sind keine Trainings geplant.')}</section>`;
+  $('gastTermine').querySelectorAll('form.zusage').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const wahl = e.submitter && e.submitter.value, bisher = f.querySelector('.gewaehlt');
+    const antwort = bisher && bisher.value === wahl ? '' : wahl;
+    schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, () => setTimeout(gastSeite, 600));
   }));
 }
 
@@ -2147,6 +2275,7 @@ function anmeldeFormular(ziel, r, selbst) {
     if (!f.strasse.value.trim() || !f.plz.value.trim() || !f.ort.value.trim()) return fehler('Bitte die Adresse vollständig eingeben.');
     if (kind && !f.eltern.value.trim()) return fehler('Bitte den Namen einer/eines Erziehungsberechtigten eingeben.');
     if (!f.regeln.checked || !f.gesundheit.checked || !f.verbindlich.checked) return fehler('Bitte die drei Bestätigungen ankreuzen.');
+    if (istGast(benutzer) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kind ? (f.elternMail.value.trim() || f.email.value.trim()) : f.email.value.trim())) return fehler('Bitte eine E-Mail-Adresse angeben – damit meldest du dich künftig in der App an.');
     const png = sig.png();
     if (!png) return fehler('Bitte unterschreiben.');
     beschaeftigt(f, true); m.classList.remove('fehler'); m.textContent = 'Formular wird erstellt …';
@@ -2172,6 +2301,18 @@ function anmeldeFormular(ziel, r, selbst) {
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     if (!a.ok) return fehler(a.text || 'Das hat nicht geklappt.');
     ziel.innerHTML = `<h2>Anmeldung</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    if (a.neuAnmelden) {   // Schnupperer, E-Mail hat schon einen Zugang → dort mit Code anmelden
+      schreiben(SPEICHER.email, a.email);
+      ziel.innerHTML += '<button type="button" class="knopf" id="knopfZurAnmeldung">Weiter zur Anmeldung</button>';
+      $('knopfZurAnmeldung').addEventListener('click', () => sitzungBeenden());
+      return;
+    }
+    if (a.benutzer) {   // Schnupperer → jetzt Mitglied mit eigenem Zugang
+      benutzer = a.benutzer; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); schreiben('usce.ansicht', 'spieler');
+      if (a.benutzer.email) schreiben(SPEICHER.email, a.benutzer.email);
+      setTimeout(() => { location.hash = '#profil'; appZeigen(benutzer); }, 3500);
+      return;
+    }
     benutzer.mitgliedsId = a.id; schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
     setTimeout(() => { if ($('seite').dataset.seite === 'profil') seiteZeichnen(); }, 2500);
   });
@@ -2955,6 +3096,8 @@ async function abmelden() {
 async function starten() {
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }
+  const schnupper = schnupperCode();
+  if (schnupper) { schnupperZeigen(schnupper); return; }
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }

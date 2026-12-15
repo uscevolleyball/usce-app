@@ -717,3 +717,6 @@ form.prae-eigen { margin-top: .3rem; }
   .ansicht-leiste > span { display: none; }
   .ansicht-leiste .umschalter button { font-size: 0.86rem; padding: 0 2px; min-width: 0; }
 }
+
+/* 0.9.5 Schnupperer */
+.gast-stand { font-size: 1.05rem; margin: .2rem 0 .4rem; }

@@ -42,7 +42,7 @@ var APP = {
 
 var APP_KOPF_BENUTZER = ['Aktiv', 'Name', 'E-Mail', 'Rollen', 'Trainerdatei-ID', 'Kader', 'Notiz', 'Co-Trainings', 'Spielt in',
   'Mitglieds-ID', 'Sichtbar für', 'Unterschrift (Datei-ID)'];
-var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin'];   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
+var APP_ROLLEN = ['obmann', 'trainer', 'spieler', 'kassier', 'admin', 'gast'];   // gast = Schnupperer (0.9.5)   // admin = App-Betreuung: hat jede Rolle, bekommt aber keine Rollen-Benachrichtigungen
 var APP_SICHTBAR_VORSTAND = 'Trainer:innen + Obmann';   // Mitgliedskarte: wer mich sieht (Spalte K)
 var APP_SICHTBAR_ALLE = 'alle Mitglieder';
 var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zuletzt aktiv', 'Gerät'];
@@ -72,7 +72,12 @@ function doPost(e) {
 }
 
 /** Verteilt eine Anfrage auf die Aktion. Getrennt von doPost, damit es ohne Web-App testbar ist. */
+// Schnupperer (nur Rolle „gast“) dürfen nur diese Aktionen – alles andere ist für sie gesperrt.
+var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest'];
+var APP_AKTION = '';
+
 function appVerarbeiten_(a) {
+  APP_AKTION = String(a.aktion || '');
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
@@ -112,6 +117,9 @@ function appVerarbeiten_(a) {
     case 'einladungErstellen': return appMitSitzung_(a.token, function (b) { return appEinladungErstellen_(b, a); });
     case 'einladungPruefen': return appEinladungPruefen_(a);
     case 'einladungEinloesen': return appEinladungEinloesen_(a);
+    case 'schnupperPruefen': return appSchnupperPruefen_(a);
+    case 'schnupperEinloesen': return appSchnupperEinloesen_(a);
+    case 'gast':          return appMitSitzung_(a.token, function (b) { return appGast_(b); });
     case 'probeListe':    return appMitSitzung_(a.token, function (b) { return appProbeListe_(b); });
     case 'probeKader':    return appMitSitzung_(a.token, function (b) { return appProbeKader_(b, a); });
     case 'probeBeenden':  return appMitSitzung_(a.token, function (b) { return appProbeBeenden_(b, a); });
@@ -174,7 +182,7 @@ function appCodeAnfordern_(email) {
   var b = appBenutzer_(email);
   // Gleiche Antwort für bekannte und unbekannte Adressen: verrät nicht, wer Zugang hat.
   var antwort = { ok: true, minuten: APP.CODE_MINUTEN };
-  if (!b) return antwort;
+  if (!b || (typeof appIstGast_ === 'function' && appIstGast_(email))) return antwort;   // Gast-Adressen sind nicht zustellbar
 
   var code = appZufallsCode_();
   cache.put('code:' + appHash_(email), JSON.stringify({ h: appHash_(email + '|' + code), n: 0 }), APP.CODE_MINUTEN * 60);
@@ -262,6 +270,8 @@ function appMitSitzung_(token, fn) {
   var h = appHash_(String(token));
   var cache = CacheService.getScriptCache();
   var email = cache.get('sitz:' + h);
+  // Gast nach der Anmeldung umgestellt (andere E-Mail): zwischengespeicherte Adresse verwerfen und neu lesen
+  if (email && typeof appIstGast_ === 'function' && appIstGast_(email) && !appBenutzer_(email)) { cache.remove('sitz:' + h); email = null; }
   if (!email) {
     var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1, jetzt = new Date();
     if (n > 0) {
@@ -280,6 +290,7 @@ function appMitSitzung_(token, fn) {
   }
   var b = appBenutzer_(email);
   if (!b) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
+  if (b.rollen.length === 1 && b.rollen[0] === 'gast' && APP_GAST_AKTIONEN.indexOf(APP_AKTION) < 0) return appFehler_('ROLLE', 'Als Schnupperer siehst du nur deine Trainings.');
   return fn(b);
 }
 
@@ -650,7 +661,7 @@ function appObmann_(b) {
 
 // ── Hilfen Phase B ──
 
-function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0 || b.rollen.indexOf('admin') >= 0; }
+function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0 || (r !== 'gast' && b.rollen.indexOf('admin') >= 0); }
 
 /** Datenzeilen ab Zeile 3 als Anzeigewerte (Vereinslayout). */
 function appZeilen_(o, name, spalten) {
@@ -1628,7 +1639,7 @@ function appAssistenz_(b, a) {
 
 /** Spieler:in sagt zu ("zu"), ab ("ab") oder nimmt die Antwort zurück (""). */
 function appZusage_(b, a) {
-  if (!appHatRolle_(b, 'spieler')) return appFehler_('ROLLE', 'Nur für Spieler:innen.');
+  if (!appHatRolle_(b, 'spieler') && !appHatRolle_(b, 'gast')) return appFehler_('ROLLE', 'Nur für Spieler:innen.');
   var antwort = a.antwort === 'zu' || a.antwort === 'ab' ? a.antwort : '';
   var kommentar = String(a.kommentar || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
