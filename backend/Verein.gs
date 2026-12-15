@@ -1244,3 +1244,19 @@ function appKartenAnlegen_(b, a) {
     lock.releaseLock();
   }
 }
+
+
+// ───────────────────────────── 10. Spieler:innen-Ansicht selbst einschalten ─────────────────────────────
+
+/** Trainer:in/Obmann schaltet für sich die Rolle Spieler ein (a.wert) oder aus. Danach in „Wo ich spiele“ die Gruppe wählen. */
+function appSpielerRolle_(b, a) {
+  var an = a.wert !== false;
+  if (!an && !appHatRolle_(b, 'obmann') && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Die Spieler-Ansicht ist deine einzige Ansicht.');
+  var rollen = b.rollen.filter(function (r) { return r !== 'spieler'; });
+  if (an) rollen.push('spieler');
+  var name = { obmann: 'Obmann', trainer: 'Trainer', spieler: 'Spieler' };
+  appTab_(APP.TAB_BENUTZER).getRange(b.zeile, 4).setValue(rollen.map(function (r) { return name[r] || r; }).join(', '));
+  CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+  return { ok: true, benutzer: appProfil_(appBenutzer_(b.email)),
+    text: an ? 'Spieler-Ansicht eingeschaltet. Wähle unter Termine, wo du spielst.' : 'Spieler-Ansicht ausgeschaltet.' };
+}

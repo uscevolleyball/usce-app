@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.9.0';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -481,9 +481,14 @@ function appZeigen(b) {
   seiteZeichnen();
 }
 
+let seitenZusatz = '';   // z. B. Termin-ID bei #termine/<id>
+
 function seiteZeichnen() {
   if (!benutzer) return;
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
+  const schraeg = name.indexOf('/');
+  seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
+  if (schraeg >= 0) name = name.slice(0, schraeg);
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.dataset.seite === name;
@@ -507,7 +512,12 @@ function seiteStart(b) {
       <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
       <p class="hinweis">Angemeldet als ${esc(b.email)}</p>
     </section>
-    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>`;
+    <section class="karte" id="startNaechste"><h2>Nächste Trainings</h2><p class="hinweis">Wird geladen …</p></section>
+    ${hatRolle(b, 'trainer') || hatRolle(b, 'obmann') ? `<section class="karte"><h2>Spieler:innen-Ansicht</h2>
+      <p class="hinweis klein">${hatRolle(b, 'spieler') ? 'Du siehst die App auch so, wie Mitglieder sie sehen (Umschalter oben).' : 'Selbst mitspielen (z. B. Hobby Kraiwiesen) oder ausprobieren, wie Mitglieder die App sehen: Zu-/Absagen, Mitgliedskarte, Team.'}</p>
+      <form id="formSpielerRolle" class="formular" data-wert="${hatRolle(b, 'spieler') ? '' : '1'}">
+        <button type="submit" class="knopf ${hatRolle(b, 'spieler') ? 'knopf-leise ' : ''}knopf-klein">${hatRolle(b, 'spieler') ? 'Spieler-Ansicht ausschalten' : 'Spieler-Ansicht einschalten'}</button>
+        <p class="meldung" role="status" aria-live="polite"></p></form></section>` : ''}`;
 }
 
 // ── Daten laden: zuerst aus dem Gerät, dann frisch vom Server ──
@@ -767,6 +777,7 @@ let letzteTermine = null;
 const kalenderVersatz = { woche: 0, monat: 0 };
 let kalenderTag = '';
 const SICHTEN = { liste: 'Liste', woche: 'Woche', monat: 'Monat' };
+let listenScroll = null;   // Scrollposition der Liste, wenn man in einen Termin springt
 
 function terminSicht() { const s = lesen('usce.terminsicht'); return SICHTEN[s] ? s : 'liste'; }
 
@@ -804,45 +815,139 @@ function blaetterLeiste(text, links, rechts) {
       <strong>${text}</strong><button type="button" class="knopf-mini" data-blaettern="1" aria-label="weiter"${rechts ? '' : ' disabled'}>›</button></div>`;
 }
 
-function wochenAnsicht(r, mitAktionen) {
+// ── 0.9.0: Termine wie Klubraum – kompakte Karten mit Kaderfarben, Stundenraster, Monatsbalken, Detailseite ──
+
+/** Farbe je Kader/Training (angelehnt an das Trainingswochen-Blatt). Unbekannte Namen bekommen eine feste Farbe aus der Palette. */
+const KADER_FARBEN = [
+  [/kraiwies/i, '#1aa7c4'], [/hobby\s*kids/i, '#9b59d6'], [/hobby\s*mixed|1\s*ll\s*mixed/i, '#1f74c9'], [/mixed/i, '#d33a3a'],
+  [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kleinfeld/i, '#2e9a4c'],
+  [/leistung|u1[45]\s*lk/i, '#d9446a'], [/2\s*ll/i, '#e0701c'], [/3\s*ll/i, '#cc8a12'], [/u1[68]|u20/i, '#7b45cf'], [/zusatz|spezial/i, '#2196f3'],
+  [/turnier/i, '#b8901a']
+];
+const FARB_PALETTE = ['#2e9a4c', '#1f74c9', '#d9446a', '#7b45cf', '#e0701c', '#1aa7c4', '#cc8a12', '#a650d8', '#16a085', '#c0392b'];
+
+function kaderFarbe(t) {
+  const name = [t.training, t.kader].filter(Boolean).join(' ');
+  for (const [re, f] of KADER_FARBEN) if (re.test(name)) return f;
+  let h = 0;
+  for (const ch of String(t.kader || t.training)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FARB_PALETTE[h % FARB_PALETTE.length];
+}
+
+const terminAus = (t) => t.status === 'entfällt' || t.status === 'abgesagt';
+const terminLink = (t) => '#termine/' + encodeURIComponent(t.id);
+const zeitText = (t) => (t.beginn ? `${t.beginn} – ${t.ende}` : 'ganztägig');
+
+/** Kompakte Karte (Liste, Rückblick). */
+function terminKarte(t) {
+  const aus = terminAus(t);
+  const unter = aus ? (t.grund || t.status) : t.ort || '';
+  const marken = [
+    t.meineAntwort ? `<span class="tk-marke">${t.meineAntwort === 'zu' ? '✓ zugesagt' : '✗ abgesagt'}</span>` : '',
+    t.zusagen && t.zusagen.zu.length ? `<span class="tk-marke">✓ ${t.zusagen.zu.length}</span>` : '',
+    t.kannAssistenz && !(t.assistenz || []).length ? '<span class="tk-marke">Assistenz eintragen</span>' : '',
+    t.kannAbsolviert && !t.absolviert ? '<span class="tk-marke">bestätigen</span>' : '',
+    t.gefuehrtVon ? `<span class="tk-marke">Vertretung ${esc(t.gefuehrtVon)}</span>` : ''
+  ].join('');
+  return `<a class="tk${aus ? ' tk-aus' : ''}${t.meins === false ? ' tk-fremd' : ''}${t.vergangen ? ' tk-alt' : ''}" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}" data-termin="${esc(t.id)}">
+      <strong>${esc(t.training)}</strong><span class="tk-zeit">${esc(zeitText(t))}</span>
+      ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}</a>`;
+}
+
+/** Liste: Tag links (Wochentag + Zahl), rechts die farbigen Karten. */
+function termineKompakt(liste, leer) {
+  if (!liste.length) return `<p class="hinweis">${leer || 'Keine Trainings in diesem Zeitraum.'}</p>`;
+  const tage = {}, heute = isoVon(new Date());
+  liste.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
+  let monat = '', anker = false;
+  return Object.keys(tage).sort().map((d) => {
+    const dt = new Date(d + 'T12:00:00'), m = d.slice(0, 7);
+    const kopf = m !== monat ? `<h3 class="tk-monat">${['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][dt.getMonth()]} ${dt.getFullYear()}</h3>` : '';
+    monat = m;
+    const hier = !anker && d >= heute ? (anker = true, ' id="heuteAnker"') : '';
+    tage[d].sort((x, y) => (x.beginn || '').localeCompare(y.beginn || ''));
+    return `${kopf}<div class="tk-tag${d === heute ? ' heute' : ''}"${hier}><div class="tk-datum"><span>${WT[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>
+      <div class="tk-liste">${tage[d].map(terminKarte).join('')}</div></div>`;
+  }).join('');
+}
+
+const minuten = (z) => { const m = /^(\d{1,2}):(\d{2})/.exec(z || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+
+/** Woche als Stundenraster wie im Trainingswochen-Blatt: nur Kader, Uhrzeit, Ort. */
+function wochenAnsicht(r) {
   const heute = new Date(); heute.setHours(0, 0, 0, 0);
   const mo = new Date(heute); mo.setDate(mo.getDate() - ((mo.getDay() + 6) % 7) + 7 * (kalenderVersatz.woche || 0));
   const tage = termineNachTag(r), bis = new Date(mo); bis.setDate(bis.getDate() + 6);
   const titel = `KW ${kw(mo)} · ${mo.getDate()}. ${MON[mo.getMonth()]} – ${bis.getDate()}. ${MON[bis.getMonth()]}`;
-  const erstes = r.rueckblick && r.rueckblick.length ? r.rueckblick[r.rueckblick.length - 1].datum : r.von;
-  const spalten = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(mo); d.setDate(d.getDate() + i);
-    const iso = isoVon(d), liste = tage[iso] || [];
-    spalten.push(`<div class="woche-tag${iso === isoVon(heute) ? ' heute' : ''}"><h3 class="tag">${WT[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.</h3>
-        ${liste.length ? `<ul class="termine">${liste.map((t) => terminZeile(t, mitAktionen)).join('')}</ul>` : '<p class="hinweis klein">–</p>'}</div>`);
-  }
-  return `${blaetterLeiste(titel, isoVon(mo) > (erstes || ''), isoVon(bis) < (r.bis || ''))}<div class="woche">${spalten.join('')}</div>`;
+  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
+  const woche = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(mo); d.setDate(d.getDate() + i); woche.push({ d, iso: isoVon(d), liste: tage[isoVon(d)] || [] }); }
+  let von = 16 * 60, bisMin = 20 * 60;
+  woche.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = minuten(t.ende); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
+  von = Math.floor(von / 60) * 60; bisMin = Math.ceil(bisMin / 60) * 60;
+  const PX = 1.1;   // Pixel je Minute
+  const hoehe = (bisMin - von) * PX;
+  const stunden = [];
+  for (let m = von; m < bisMin; m += 60) stunden.push(`<div class="wr-stunde" style="top:${(m - von) * PX}px">${m / 60}:00</div>`);
+  const spalten = woche.map((w) => {
+    const zeit = w.liste.filter((t) => minuten(t.beginn) != null).sort((x, y) => minuten(x.beginn) - minuten(y.beginn));
+    const ganz = w.liste.filter((t) => minuten(t.beginn) == null);
+    // Überlappungen nebeneinander (Bahnen)
+    const bahnEnde = [];
+    zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = minuten(t.ende) || b + 90; t._bahn = i; });
+    const bloecke = zeit.map((t) => {
+      const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
+      return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
+        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}</a>`;
+    }).join('');
+    return `<div class="wr-spalte${w.iso === isoVon(heute) ? ' heute' : ''}">
+      <div class="wr-kopf">${WT[w.d.getDay()]} ${w.d.getDate()}.</div>
+      <div class="wr-ganz">${ganz.map((t) => `<a class="wr-ganztag" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join('')}</div>
+      <div class="wr-flaeche" style="height:${hoehe}px">${bloecke}</div></div>`;
+  }).join('');
+  return `${blaetterLeiste(titel, isoVon(mo) > (erstes || ''), isoVon(bis) < (r.bis || ''))}
+    <div class="wr-scroll"><div class="wr-raster"><div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-ganz"></div><div class="wr-flaeche" style="height:${hoehe}px">${stunden.join('')}</div></div>${spalten}</div></div>`;
 }
 
-function monatsAnsicht(r, mitAktionen) {
+/** Monat wie Klubraum: je Tag farbige Balken mit dem Trainingsnamen. */
+function monatsAnsicht(r) {
   const heute = new Date(); heute.setHours(0, 0, 0, 0);
   const erster = new Date(heute.getFullYear(), heute.getMonth() + (kalenderVersatz.monat || 0), 1);
   const letzter = new Date(erster.getFullYear(), erster.getMonth() + 1, 0);
   const tage = termineNachTag(r);
   const start = new Date(erster); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   const zellen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => `<div class="monat-kopfzelle">${t}</div>`);
-  const gewaehlt = kalenderTag || (heute >= erster && heute <= letzter ? isoVon(heute) : '');
   for (let d = new Date(start); d <= letzter || (d.getDay() + 6) % 7 !== 0; d.setDate(d.getDate() + 1)) {
     const iso = isoVon(d), liste = tage[iso] || [], fremd = d.getMonth() !== erster.getMonth();
-    const aus = liste.filter((t) => t.status === 'entfällt' || t.status === 'abgesagt').length;
-    const punkte = liste.length ? `<span class="punkte"><span class="punkt-ok">${liste.length - aus || ''}</span>${aus ? `<span class="punkt-aus">${aus}</span>` : ''}</span>` : '';
-    zellen.push(`<button type="button" class="monat-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}${iso === gewaehlt ? ' gewaehlt' : ''}" data-tag="${iso}"
-        aria-label="${d.getDate()}. ${MON[d.getMonth()]}: ${liste.length} Termine"><span class="zahl">${d.getDate()}</span>${punkte}</button>`);
+    zellen.push(`<div class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}"><span class="zahl">${d.getDate()}</span>
+      ${liste.map((t) => `<a class="mb-balken${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t))}">${esc(t.training)}</a>`).join('')}</div>`);
   }
-  const detail = gewaehlt ? `<h3 class="tag">${esc(datumText(gewaehlt))}</h3>${(tage[gewaehlt] || []).length
-    ? `<ul class="termine">${tage[gewaehlt].map((t) => terminZeile(t, mitAktionen)).join('')}</ul>` : '<p class="hinweis">Keine Termine.</p>'}` : '<p class="hinweis">Tag antippen für Details.</p>';
   const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][erster.getMonth()];
-  const erstes = alleTermine(r).length ? alleTermine(r)[0].datum : r.von;
+  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
   return `${blaetterLeiste(name + ' ' + erster.getFullYear(), isoVon(erster) > (erstes || r.von || ''), isoVon(letzter) < (r.bis || ''))}
-    <div class="monat-gitter">${zellen.join('')}</div>
-    <p class="hinweis klein">Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>
-    <div class="monat-detail">${detail}</div>`;
+    <div class="monat-gitter mb-gitter">${zellen.join('')}</div>
+    <p class="hinweis klein">Termin antippen für Details${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
+}
+
+/** Eigene Ansicht je Termin: alle Infos, Zu-/Absage und (für Trainer:innen) die Aktionen. */
+function terminDetail(t, mitAktionen) {
+  const aus = terminAus(t);
+  const zeile = (icon, titel, text) => (text ? `<div class="td-zeile"><span class="td-icon" aria-hidden="true">${icon}</span><div><strong>${titel}</strong><span>${text}</span></div></div>` : '');
+  const z = t.zusagen || { zu: [], ab: [] };
+  const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
+  return `<section class="karte td">
+      <a class="td-zurueck" href="#termine">‹ Termine</a>
+      <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
+      <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
+      ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
+      ${zeile('📍', 'Ort', esc(t.ort || ''))}
+      ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
+      ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
+      ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') : ''}
+      ${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
+      ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, z.ab.map(esc).join(', ')) : ''}
+      ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
+    </section>`;
 }
 
 function termineLaden(b) {
@@ -861,23 +966,26 @@ function termineLaden(b) {
     const rb = r.rueckblick || [];
     const saison = termineSaison();
     const saisonKnopf = `<button type="button" class="knopf knopf-leise knopf-klein" id="knopfSaison">${saison ? 'Nur die letzten 14 Tage zeigen' : 'Alle Termine ab 1. September zeigen'}</button>`;
-    const rueckblick = (a === 'spieler' && !saison) ? `<section class="karte">${saisonKnopf}</section>` : `<section class="karte">
-        <h2>${saison ? 'Rückblick ab 1. September' : a === 'obmann' ? 'Rückblick · 14 Tage' : 'Zuletzt geleitet · Assistenz eintragen'}</h2>
-        ${saisonKnopf}
-        ${rb.length ? '' : '<p class="hinweis">Keine vergangenen Termine.</p>'}
-        ${a === 'obmann' ? '<p class="hinweis klein">Hervorgehoben: wer das Training tatsächlich geführt bzw. assistiert hat.</p>' : ''}
-        ${rb.length ? termineListe(r, mitAktionen, rb) : ''}
-      </section>`;
-    const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
-    const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
-    const inhalt = sicht === 'woche' ? wochenAnsicht(r, mitAktionen) : sicht === 'monat' ? monatsAnsicht(r, mitAktionen)
-      : `<h2>${titel} · 10 Wochen</h2>${termineListe(r, mitAktionen, null, leer)}`;
-    ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
-      <section class="karte">
-        ${sichtUmschalter(sicht)}
-        ${inhalt}
-        ${standZeile(r, ausGeraet)}
-      </section>${sicht === 'liste' ? rueckblick : ''}`;
+    const detailId = seitenZusatz;
+    if (detailId) {
+      const t = alleTermine(r).find((x) => x.id === detailId);
+      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><a class="td-zurueck" href="#termine">‹ Termine</a><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
+    } else {
+      const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
+      const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
+      const liste = (rb.slice().reverse()).concat(r.termine || []);
+      const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r)
+        : `<h2>${titel}</h2>${saisonKnopf}${termineKompakt(liste, leer)}`;
+      ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
+        <section class="karte">
+          ${sichtUmschalter(sicht)}
+          ${inhalt}
+          ${standZeile(r, ausGeraet)}
+        </section>`;
+      ziel.querySelectorAll('a[data-termin]').forEach((k) => k.addEventListener('click', () => { listenScroll = window.scrollY; }));
+      if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
+      else if (sicht === 'liste' && saison && $('heuteAnker') && !ausGeraet) requestAnimationFrame(() => $('heuteAnker').scrollIntoView({ block: 'start' }));
+    }
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     if ($('knopfSaison')) $('knopfSaison').addEventListener('click', () => { schreiben('usce.termineSaison', saison ? null : '1'); kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); });
     ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
@@ -925,7 +1033,7 @@ function termineLaden(b) {
       const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
       schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, neuLaden);
     });
-    $('auswahlSpeichern').addEventListener('click', async () => {
+    if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
       const daten = a === 'spieler'
         ? { spielt: Array.from(ziel.querySelectorAll('input[name=spielt]:checked')).map((x) => x.value) }
@@ -949,6 +1057,17 @@ function termineLaden(b) {
 }
 
 function startLaden(b) {
+  const fs = $('formSpielerRolle');
+  if (fs) fs.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const an = fs.dataset.wert === '1';
+    schreibAnfrage(fs, 'spielerRolle', { wert: an }, (r) => {
+      schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+      if (an) { schreiben('usce.ansicht', 'spieler'); location.hash = '#termine'; }
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+      setTimeout(() => appZeigen(r.benutzer), 600);
+    });
+  });
   if (!ANSICHTEN.some((r) => hatRolle(b, r))) return;
   const { schluessel, daten } = termineAnfrage(b);
   datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
@@ -958,7 +1077,7 @@ function startLaden(b) {
     if (!r) { ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
     const naechste = r.termine.slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
-      ${naechste.length ? `<ul class="termine">${naechste.map((t) => terminZeile(Object.assign({}, t, { training: datumText(t.datum) + ' · ' + t.training }))).join('')}</ul>` : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
+      ${naechste.length ? termineKompakt(naechste) : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
       <p><a href="#termine">Alle Termine</a></p>`;
   });
 }

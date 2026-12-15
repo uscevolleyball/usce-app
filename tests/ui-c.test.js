@@ -55,9 +55,13 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     await page.goto('http://localhost:8767/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8767/#termine'); await page.reload();
-    await page.waitForSelector('.termin details.aktion');
-    ok((await page.$$('.termin details.aktion')).length === 1, name + ': Absagen nur beim eigenen geplanten Training (Haupttrainer:in)');
-    await page.click('.termin details.aktion summary');
+    await page.waitForSelector('.tk');
+    const offen = async (id) => { await page.goto('http://localhost:8767/#termine/' + id); await page.waitForSelector('.td'); };
+    await offen('b');
+    ok(!(await page.$('.td details.aktion')), name + ': kein Absagen als 2. Trainer:in');
+    await offen('a');
+    ok((await page.$$('.td details.aktion')).length === 1, name + ': Absagen nur beim eigenen geplanten Training (Haupttrainer:in)');
+    await page.click('.td details.aktion summary');
     await page.screenshot({ path: `${OUT}/${name}-c1-absagen.png`, fullPage: true });
     await page.click('form.absage button'); // ohne Grund → Browser verhindert
     ok(!aufrufe.some(a => a.aktion === 'terminAbsagen'), name + ': Grund ist Pflicht');
@@ -67,13 +71,14 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     const ab = aufrufe.find(a => a.aktion === 'terminAbsagen');
     ok(ab && ab.id === 'a' && ab.grund === 'krank' && ab.ausfall === true, name + ': Absage mit Grund und Ausfall-Vermerk gesendet');
     await page.waitForSelector('form.zuruecknehmen', { timeout: 5000 });
-    ok((await page.$$('.termin-aus')).length === 2 && (await page.textContent('#termineInhalt')).includes('abgesagt'), name + ': nach Neuladen als abgesagt angezeigt');
+    ok(!!(await page.$('.td-kopf.tk-aus')) && (await page.textContent('#termineInhalt')).includes('abgesagt'), name + ': nach Neuladen als abgesagt angezeigt');
     await page.screenshot({ path: `${OUT}/${name}-c2-abgesagt.png`, fullPage: true });
     await page.click('form.zuruecknehmen button');
-    await page.waitForSelector('.termin details.aktion', { timeout: 5000 });
+    await page.waitForSelector('.td details.aktion', { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'terminZuruecknehmen' && a.id === 'a'), name + ': Absage zurückgenommen');
 
     // Feiertag: trotzdem stattfinden lassen
+    await offen('f');
     ok(!!(await page.$('form.trotzdem')), name + ': Feiertags-Training bietet „Findet trotzdem statt“');
     await page.click('form.trotzdem button');
     await page.waitForFunction(() => { const b = document.querySelector('form.trotzdem button'); return b && b.textContent.includes('Doch nicht'); }, null, { timeout: 5000 });

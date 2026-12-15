@@ -422,4 +422,11 @@ const sb = heute.getMonth() >= 8 ? heute.getFullYear() : heute.getFullYear() - 1
 assert.ok(r.ok && r.saison && r.rueckblickAb === sb + '-09-01', JSON.stringify({ ok: r.ok, ab: r.rueckblickAb, t: r.text }));
 assert.ok(call({ aktion: 'termine', token: basti, tage: 70 }).rueckblickAb > sb + '-09-01' || heute.getMonth() === 8);
 
+// 0.9.0: Spieler-Ansicht selbst einschalten
+r = call({ aktion: 'spielerRolle', token: philipp, wert: true });
+assert.ok(r.ok && r.benutzer.rollen.indexOf('spieler') >= 0 && B.zelle(zeileVon(B, z => z[2] === 'philipp@example.org'), 4) === 'Obmann, Trainer, Spieler');
+r = call({ aktion: 'spielerRolle', token: philipp, wert: false });
+assert.ok(r.ok && r.benutzer.rollen.indexOf('spieler') < 0);
+assert.strictEqual(call({ aktion: 'spielerRolle', token: sepp, wert: false }).fehler, 'ROLLE');
+
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');

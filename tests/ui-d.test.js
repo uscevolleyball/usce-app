@@ -55,6 +55,9 @@ const termine = (a) => {
     await page.goto('http://localhost:8768/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8768/#termine'); await page.reload();
+    const offen = async (id) => { await page.goto('http://localhost:8768/#termine/' + id); await page.waitForSelector('.td'); };
+    await page.waitForSelector('.tk');
+    await offen('e1');
     await page.waitForSelector('form.ersatz', { state: 'attached' });
 
     // Umschalter mit drei Ansichten
@@ -68,12 +71,14 @@ const termine = (a) => {
     await page.click('form.ersatz button[type=submit]');
     await page.waitForFunction(() => document.querySelector('.trainer-vertreten s'), null, { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'e1' && a.ersatz === 'Bammer Philipp'), name + ': Vertretung gesendet');
-    ok(await page.$eval('#termineInhalt .termin', li => li.querySelector('.trainer-ist').textContent.includes('Vertretung') && li.querySelector('.trainer-vertreten s').textContent === 'Ibertsberger Sebastian'),
+    ok(await page.$eval('#termineInhalt .td', li => li.querySelector('.trainer-ist').textContent.includes('Vertretung') && li.querySelector('.trainer-vertreten s').textContent === 'Ibertsberger Sebastian'),
       name + ': Vertretung hervorgehoben, Haupttrainer durchgestrichen');
-    ok(!(await page.$('#termineInhalt section:nth-of-type(2) form.absage')) && !!(await page.$('form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
+    ok(!(await page.$('.td form.absage')) && !!(await page.$('form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
 
     // Rückblick + Assistenz (max. 2)
-    ok(await page.isVisible('text=Zuletzt geleitet'), name + ': Rückblick-Karte');
+    await page.goto('http://localhost:8768/#termine'); await page.waitForSelector('.tk[data-termin=e2]');
+    ok(await page.$eval('.tk[data-termin=e2]', a => a.classList.contains('tk-alt')), name + ': vergangenes Training in der Liste');
+    await offen('e2');
     const boxen = await page.$$('form.assistenz input[name=assistenz]');
     ok(boxen.length === 3, name + ': Assistenz-Auswahl ohne Leitung (' + boxen.length + ')');
     ok(await page.$eval('form.assistenz input[value="Zöschg Jakob"]', i => i.checked), name + ': bisherige Assistenz angehakt');
@@ -88,8 +93,10 @@ const termine = (a) => {
     // Obmann: Rückblick mit Hervorhebung, keine Aktionen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     await page.click('#navi a[data-seite=termine]');
-    await page.waitForSelector('text=Rückblick · 14 Tage');
+    await page.waitForSelector('.tk[data-termin=e2]');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
+    await offen('e2');
+    ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Detail ohne Formulare');
     ok(await page.$$eval('#termineInhalt .trainer-ist', s => s.some(x => x.textContent.includes('Assistenz') && x.textContent.includes('Zöschg Jakob'))), name + ': Assistenz hervorgehoben');
     ok(await page.$$eval('#termineInhalt .trainer-plan', s => s.some(x => x.textContent.includes('Bammer Philipp'))), name + ': geplante Co-Trainer:in grau');
     await page.screenshot({ path: path.join(OUT, name + '-obmann.png'), fullPage: true });
@@ -97,22 +104,25 @@ const termine = (a) => {
     // Spieler:in
     await page.click('#ansichtLeiste button[data-ansicht=spieler]');
     await page.click('#navi a[data-seite=termine]');
-    await page.waitForSelector('form.zusage');
+    await page.waitForSelector('.tk[data-termin=k1]');
     ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Spieler-Ansicht ohne PRAE');
     ok(aufrufe.some(a => a.aktion === 'termine' && a.spieler === true), name + ': fragt Spieler-Termine an');
     ok(await page.isVisible('text=Wo ich spiele'), name + ': Auswahl „Wo ich spiele“');
+    await page.click('.tk[data-termin=k1]');
+    await page.waitForSelector('form.zusage');
     ok(await page.isVisible('text=Verantwortlich (Schlüssel)'), name + ': Kraiwiesen mit Verantwortlichen');
     const kn = await page.$$eval('form.zusage button', bs => bs.map(x => { const r = x.getBoundingClientRect(); return { y: Math.round(r.top), w: Math.round(r.width), sichtbar: getComputedStyle(x).visibility !== 'hidden' && r.width > 0 }; }));
     console.log(name + ' Zusage-Knöpfe ' + JSON.stringify(kn));
     ok(kn.length === 2 && kn.every(k => k.sichtbar && k.w >= 100) && kn[0].y === kn[1].y, name + ': Zusagen/Absagen nebeneinander');
     await page.click('form.zusage button[value=zu]');
-    await page.waitForSelector('.antwort-zu', { timeout: 5000 });
+    await page.waitForSelector('text=Meine Antwort', { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'zusage' && a.antwort === 'zu'), name + ': Zusage gesendet');
-    ok(await page.$eval('.zusagen summary', s => s.textContent.includes('✓ 2')), name + ': Zähler aktualisiert');
+    ok(await page.isVisible('text=2 Zusagen'), name + ': Zähler aktualisiert');
     await page.screenshot({ path: path.join(OUT, name + '-spieler.png'), fullPage: true });
     await page.click('form.zusage button[value=zu]');
-    await page.waitForFunction(() => !document.querySelector('.antwort-zu'), null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.body.textContent.includes('Meine Antwort'), null, { timeout: 5000 });
     ok(aufrufe.filter(a => a.aktion === 'zusage').pop().antwort === '', name + ': nochmal tippen nimmt Antwort zurück');
+    await page.click('.td-zurueck'); await page.waitForSelector('#auswahlDetails');
     await page.click('#auswahlDetails summary').catch(() => {});
     if (!(await page.$eval('#auswahlDetails', d => d.open))) await page.click('#auswahlDetails summary');
     await page.uncheck('input[name=spielt][value="Hobby Kraiwiesn"]');
