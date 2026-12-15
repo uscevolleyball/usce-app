@@ -356,15 +356,65 @@ function appBeitraege_(o) {
   return out;
 }
 
-function appBeitragFuer_(o, kader) {
-  var alle = appBeitraege_(o), haupt = null, zusatz = [];
+/**
+ * Tarifregel (Basti 15.12.): Gehört jemand zu einem Kader mit Semester-Tarif (z. B. 2LLD/3DLL + Mixed), gilt der teuerste
+ * Semester-Tarif (Großfeld); nur sonst gilt eine Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby).
+ * Zusatz (Ligabeitrag) kommt für die genannten Kader dazu.
+ */
+function appTarifWahl_(alle, kader) {
+  var sem = null, saison = null, zusatz = [];
   alle.forEach(function (x) {
     if (!x.kader.some(function (k) { return kader.indexOf(k) >= 0; })) return;
     if (/zusatz/i.test(x.art)) zusatz.push(x);
-    else if (!haupt || x.betrag > haupt.betrag) haupt = x;
+    else if (/saison/i.test(x.art)) { if (!saison || x.betrag > saison.betrag) saison = x; }
+    else if (!sem || x.betrag > sem.betrag) sem = x;
   });
-  var posten = (haupt ? [haupt] : []).concat(zusatz);
+  return { haupt: sem || saison, zusatz: zusatz };
+}
+
+function appBeitragFuer_(o, kader) {
+  var w = appTarifWahl_(appBeitraege_(o), kader);
+  var posten = (w.haupt ? [w.haupt] : []).concat(w.zusatz);
   return { posten: posten, summe: Math.round(posten.reduce(function (s, x) { return s + x.betrag; }, 0) * 100) / 100 };
+}
+
+/** Spalte der Mitgliederliste, in der eine Saisonkarte / ein Zusatz abgehakt wird. */
+function appTarifFeld_(text) {
+  if (/senior/i.test(text)) return 'saisonSenior';
+  if (/junior|kids/i.test(text)) return 'saisonJunior';
+  if (/liga/i.test(text)) return 'liga';
+  if (/mixed/i.test(text)) return 'saisonMixed';
+  return '';
+}
+
+/**
+ * Beitrag für eine Mitgliedskarte: nur was diese Person betrifft.
+ * Semester → zwei Zeilen (Spalten „1. · Sep–Feb“ / „2. · Mär–Aug“), Saisonkarte → eine Zeile (eigene Spalte,
+ * fehlt sie: bezahlt wenn ein Semester abgehakt), Zusatz → eigene Zeile (Spalte „Zusatzpaket Ligabeitrag“).
+ * Sonderregelung (Checkbox, Trainer:innen laut Finanzen) = beitragsfrei.
+ */
+function appBeitragKarte_(o, m, tarife) {
+  var w = appTarifWahl_(tarife || appBeitraege_(o), m.kader), haupt = w.haupt;
+  var sonder = m.sonder === true || m.sonder === 'TRUE';
+  var zeilen = [], art = '';
+  var z = function (text, betrag, feld, bezahlt) { return { text: text, betrag: sonder ? 0 : betrag, standard: betrag, feld: feld, bezahlt: sonder ? null : bezahlt }; };
+  if (haupt) {
+    if (/saison/i.test(haupt.art)) {
+      art = 'saison';
+      var f = appTarifFeld_(haupt.text), wert = f ? m[f] : null;
+      zeilen.push(z('Ganze Saison', haupt.betrag, wert === null || wert === undefined ? 'sem1' : f, wert === null || wert === undefined ? !!(m.sem1 || m.sem2) : !!wert));
+    } else {
+      art = 'semester';
+      zeilen.push(z('1. Semester (Sep–Feb)', haupt.betrag, 'sem1', !!m.sem1));
+      zeilen.push(z('2. Semester (Mär–Aug)', haupt.betrag, 'sem2', !!m.sem2));
+    }
+  }
+  w.zusatz.forEach(function (x) {
+    var f = appTarifFeld_(x.text), wert = f ? m[f] : null;
+    zeilen.push(z(x.text, x.betrag, wert === null || wert === undefined ? '' : f, wert === null || wert === undefined ? null : !!wert));
+  });
+  var offen = sonder ? 0 : zeilen.reduce(function (s, r) { return s + (r.bezahlt === true ? 0 : r.betrag); }, 0);
+  return { art: art, tarif: haupt ? haupt.text : '', zeilen: zeilen, sonder: sonder, offen: Math.round(offen * 100) / 100 };
 }
 
 /** Kontodaten aus dem benannten Bereich MB_Einst (Schlüssel | Wert). */
@@ -416,6 +466,11 @@ function appMeinProfil_(b) {
   var kader = m ? m.kader : b.spielt;
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
+  var tarife = appBeitraege_(o);
+  if (m) { p.karte = appBeitragKarte_(o, m, tarife); p.camp = appCampInfo_(m); }
+  var ce = appCampEinstellungen_();
+  p.campFreigegeben = ce.freigegeben;
+  if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
   if (m) {
     ['id', 'vorname', 'nachname', 'geburtsdatum', 'jahrgang', 'mobil', 'strasse', 'plz', 'ort', 'kader', 'sem1', 'sem2'].forEach(function (k) { p[k] = m[k]; });
     p.email = m.email || b.email;
@@ -427,7 +482,7 @@ function appMeinProfil_(b) {
   }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader) };
+      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife), camp: appCampInfo_(x) };
   });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
@@ -442,13 +497,22 @@ function appProfilSpeichern_(b, a) {
   var plz = String(a.plz || '').replace(/\D/g, '').slice(0, 5);
   var strasse = appText_(a.strasse, 80), ort = appText_(a.ort, 60);
   var sichtbar = a.sichtbar === 'alle' ? APP_SICHTBAR_ALLE : APP_SICHTBAR_VORSTAND;
-  var lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock(), fehler = [];
   lock.waitLock(20000);
   try {
     var r = appMeinMitglied_(o, b), m = r.m, bl = r.blatt;
     if (m && bl) {
-      var setz = function (k, v, text) { if (bl.sp[k] >= 0) { var c = bl.s.getRange(m.zeile, bl.sp[k] + 1); if (text) c.setNumberFormat('@'); c.setValue(v); } };
-      setz('mobil', mobil, true); setz('strasse', strasse); setz('plz', plz, true); setz('ort', ort);
+      // Nur geänderte Felder schreiben, kein setNumberFormat (Tabelle „Mitgliederliste“ hat typisierte Spalten).
+      // Telefon mit Apostroph, damit „+43…“ Text bleibt. Jede Zelle einzeln abgesichert.
+      var setz = function (k, v, alt, name) {
+        if (bl.sp[k] < 0 || String(v) === String(alt || '')) return;
+        try { bl.s.getRange(m.zeile, bl.sp[k] + 1).setValue(v); }
+        catch (err) { fehler.push(name); console.error('profilSpeichern ' + k + ': ' + (err && err.message || err)); }
+      };
+      setz('mobil', mobil ? "'" + mobil : '', appTelefon_(m.mobil) ? "'" + appTelefon_(m.mobil) : m.mobil, 'Handynummer');
+      setz('strasse', strasse, m.strasse, 'Straße');
+      setz('plz', plz, String(m.plz || '').replace(/\D/g, ''), 'PLZ');
+      setz('ort', ort, m.ort, 'Ort');
       if (!b.mitgliedsId && m.id) appTab_(APP.TAB_BENUTZER).getRange(b.zeile, 10).setValue(m.id);
     } else {
       var e = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0];
@@ -460,6 +524,7 @@ function appProfilSpeichern_(b, a) {
   } finally {
     lock.releaseLock();
   }
+  if (fehler && fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + '. Bitte dem Obmann melden.' };
   return { ok: true, text: 'Gespeichert.' };
 }
 
@@ -1213,10 +1278,12 @@ function appKartenAnlegen_(b, a) {
       if (g.length > 1) familien++;
       var u = benutzer[email];
       if (u) {
-        if (u.mitgliedsId || !ids) return;
+        // bestehende Zugänge: fehlende IDs mit gleicher E-Mail (Geschwister / Eltern) hinten anhängen
+        var hat = appListe_(u.mitgliedsId), fehlt = appListe_(ids).filter(function (id) { return hat.indexOf(id) < 0; });
+        if (!fehlt.length) return;
         verknuepft++;
         if (!los) return;
-        s.getRange(u.zeile, 10).setValue(ids);
+        s.getRange(u.zeile, 10).setValue(hat.concat(fehlt).join(', '));
         if (u.rollen.indexOf('spieler') >= 0 && !u.spielt.length) s.getRange(u.zeile, 9).setValue(kader.join(', '));
         return;
       }
@@ -1243,6 +1310,129 @@ function appKartenAnlegen_(b, a) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ───────────────────────────── 11. Familie verknüpfen (Obmann) ─────────────────────────────
+
+/**
+ * Verknüpft zwei Mitgliedskarten (z. B. Papa ↔ Tochter) über App-Benutzer Spalte J:
+ * Wer Karte A als eigene hat, bekommt B dazu, und umgekehrt (nur wo ein App-Zugang existiert).
+ * Eigene Karte = erste ID in J, sonst die eindeutige aktive Zeile mit gleicher E-Mail. a.trennen entfernt die Verknüpfung.
+ */
+function appFamilieVerknuepfen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var id1 = String(a.id1 || '').trim().toUpperCase(), id2 = String(a.id2 || '').trim().toUpperCase();
+  if (!/^M\d+$/.test(id1) || !/^M\d+$/.test(id2) || id1 === id2) return appFehler_('EINGABE', 'Bitte zwei verschiedene Mitglieds-IDs angeben (z. B. M0012).');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), liste = appMitgliederAlle_(o).liste;
+  var m1 = liste.filter(function (x) { return x.id === id1; })[0], m2 = liste.filter(function (x) { return x.id === id2; })[0];
+  if (!m1 || !m2) return appFehler_('EINGABE', 'Mitglieds-ID ' + (!m1 ? id1 : id2) + ' steht nicht in der Mitgliederliste.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER), geaendert = [];
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId), eigen = ids[0];
+      if (!eigen) {
+        var gleich = liste.filter(function (x) { return x.status === 'Aktiv' && x.id && appEmail_(x.email) === u.email; });
+        if (gleich.length === 1) { eigen = gleich[0].id; ids = [eigen]; }
+      }
+      var ander = eigen === id1 ? id2 : eigen === id2 ? id1 : '';
+      if (!ander) return;
+      var neu = a.trennen ? ids.filter(function (x) { return x !== ander; }) : ids.indexOf(ander) < 0 ? ids.concat([ander]) : ids;
+      if (neu.join(', ') === appListe_(u.mitgliedsId).join(', ')) return;
+      s.getRange(u.zeile, 10).setValue(neu.join(', '));
+      geaendert.push(u.name);
+    });
+    if (!geaendert.length) {
+      return { ok: true, geaendert: 0, text: a.trennen ? 'Es gab keine Verknüpfung zu entfernen.'
+        : 'Keine Änderung: Entweder sind die Karten schon verknüpft oder keine der beiden Personen hat einen eigenen App-Zugang.' };
+    }
+    CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+    var n = function (x) { return x.vorname + ' ' + x.nachname; };
+    return { ok: true, geaendert: geaendert.length,
+      text: (a.trennen ? 'Verknüpfung entfernt: ' : 'Verknüpft: ') + n(m1) + ' ↔ ' + n(m2) + '. Geändert bei: ' + geaendert.join(', ') + '.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+// ───────────────────────────── 12. Camp 2027 ─────────────────────────────
+// Vorerst gesperrt (Skripteigenschaft CAMP_FREIGABE). Anmelden nur für Turnierkader (Basti 15.12.):
+// Minis, Kleinfeld, U16 (alle), U18 (alle), U20, 2LLD, 3LLD/3DLL. Zahlung über QR-Codes (camp/anzahlung.png, camp/restbetrag.png im Web).
+
+var APP_CAMP_RE = /^(mini|kleinfeld|u16|u18|u20|2lld|3lld|3dll)/i;
+
+/** Camp-Einstellungen (Skripteigenschaft CAMP, JSON): freigegeben, plaetze, bis (JJJJ-MM-TT), info. */
+function appCampEinstellungen_() {
+  var p = PropertiesService.getScriptProperties(), roh = p.getProperty('CAMP'), e = {};
+  try { e = roh ? JSON.parse(roh) : {}; } catch (err) { e = {}; }
+  if (e.freigegeben === undefined) e.freigegeben = p.getProperty('CAMP_FREIGABE') === 'ja';
+  return { freigegeben: !!e.freigegeben, plaetze: Number(e.plaetze) || 0, bis: String(e.bis || ''), info: String(e.info || '') };
+}
+
+function appCampFreigegeben_() { return appCampEinstellungen_().freigegeben; }
+
+function appCampStand_(o, e) {
+  var n = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && x.camp; }).length;
+  var heute = Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd');
+  return { angemeldet: n, frei: e.plaetze ? Math.max(0, e.plaetze - n) : null, vorbei: !!(e.bis && e.bis < heute) };
+}
+
+function appCampInfo_(m) {
+  return { berechtigt: m.kader.some(function (k) { return APP_CAMP_RE.test(String(k).trim()); }),
+    angemeldet: !!m.camp, anzahlung: !!m.campAnz, rest: !!m.campRest };
+}
+
+/** Obmann: Camp-Anmeldung freigeben/sperren, Plätze, Anmeldeschluss und Kurzinfo festlegen. */
+function appCampFreigabe_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var e = appCampEinstellungen_();
+  if (a.wert !== undefined) e.freigegeben = !!a.wert;
+  if (a.plaetze !== undefined) e.plaetze = Math.max(0, Math.min(500, Math.floor(Number(a.plaetze) || 0)));
+  if (a.bis !== undefined) e.bis = /^\d{4}-\d{2}-\d{2}$/.test(String(a.bis)) ? String(a.bis) : '';
+  if (a.info !== undefined) e.info = appText_(a.info, 300);
+  if (e.freigegeben && (!e.plaetze || !e.bis)) return appFehler_('EINGABE', 'Zum Freigeben bitte Anzahl Plätze und Anmeldeschluss angeben.');
+  PropertiesService.getScriptProperties().setProperty('CAMP', JSON.stringify(e));
+  return { ok: true, freigegeben: e.freigegeben, camp: e, text: e.freigegeben ? 'Camp-Anmeldung ist für Mitglieder freigegeben.' : 'Gespeichert. Camp-Anmeldung ist gesperrt.' };
+}
+
+/** Hinweis für die Startseite: nur wenn freigegeben und eine eigene/verknüpfte Karte in einem Turnierkader ist. */
+function appCampHinweis_(b) {
+  var e = appCampEinstellungen_();
+  if (!e.freigegeben) return { ok: true, camp: null };
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), r = appMeinMitglied_(o, b);
+  var karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && appCampInfo_(x).berechtigt; })
+    .map(function (x) { return { id: x.id, vorname: x.vorname, angemeldet: !!x.camp }; });
+  if (!karten.length) return { ok: true, camp: null };
+  var st = appCampStand_(o, e);
+  return { ok: true, camp: { plaetze: e.plaetze, frei: st.frei, bis: e.bis, info: e.info, vorbei: st.vorbei, karten: karten } };
+}
+
+/** Mitglied meldet sich (oder ein Familienmitglied) zum Camp an bzw. ab: Spalte „Camp angemeldet“. */
+function appCampAnmelden_(b, a) {
+  if (!appCampFreigegeben_()) return appFehler_('GESPERRT', 'Die Camp-Anmeldung ist noch nicht freigegeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), r = appMeinMitglied_(o, b);
+  var x = [r.m].concat(r.weitere || []).filter(function (y) { return y && y.id && y.id === String(a.id || ''); })[0];
+  if (!x) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  if (!appCampInfo_(x).berechtigt) return appFehler_('ROLLE', 'Das Camp ist für die Turnierkader (Minis, Kleinfeld, U16, U18, U20, 2LLD, 3LLD).');
+  if (x.campAnz && !a.wert) return appFehler_('STATUS', 'Die Anzahlung ist schon verbucht. Abmelden bitte beim Obmann.');
+  var e = appCampEinstellungen_(), st = appCampStand_(o, e);
+  if (a.wert && !x.camp) {
+    if (st.vorbei) return appFehler_('STATUS', 'Der Anmeldeschluss ist vorbei.');
+    if (st.frei === 0) return appFehler_('STATUS', 'Das Camp ist leider ausgebucht.');
+  }
+  var bl = r.blatt;
+  if (!bl || bl.sp.camp < 0) return appFehler_('DATEI', 'Spalte „Camp angemeldet“ nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    bl.s.getRange(x.zeile, bl.sp.camp + 1).setValue(!!a.wert);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, text: x.vorname + (a.wert ? ' ist fürs Camp angemeldet.' : ' ist vom Camp abgemeldet.') };
 }
 
 

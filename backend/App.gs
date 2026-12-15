@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.0',
+  VERSION: '0.9.2',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -130,6 +130,10 @@ function appVerarbeiten_(a) {
     case 'praeEntscheiden': return appMitSitzung_(a.token, function (b) { return appPraeEntscheiden_(b, a); });
     case 'kartenAnlegen': return appMitSitzung_(a.token, function (b) { return appKartenAnlegen_(b, a); });
     case 'spielerRolle':  return appMitSitzung_(a.token, function (b) { return appSpielerRolle_(b, a); });
+    case 'familieVerknuepfen': return appMitSitzung_(a.token, function (b) { return appFamilieVerknuepfen_(b, a); });
+    case 'campFreigabe':  return appMitSitzung_(a.token, function (b) { return appCampFreigabe_(b, a); });
+    case 'campHinweis':   return appMitSitzung_(a.token, function (b) { return appCampHinweis_(b); });
+    case 'campAnmelden':  return appMitSitzung_(a.token, function (b) { return appCampAnmelden_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -1917,7 +1921,12 @@ function appTurniertagEntfernen_(td, person, datum, text) {
 var APP_ML_FELDER = { status: 'Status', vorname: 'Vorname', nachname: 'Nachname', jahrgang: 'Jahrgang', geburtsdatum: 'Geburts datum',
   kader: 'Kader', mobil: 'Mobilnummer', email: 'E-Mail', ort: 'Ort', plz: 'PLZ', strasse: 'Straße / Hausnummer', sonder: 'Sonder regelung',
   sem1: '1. · Sep–Feb', sem2: '2. · Mär–Aug', camp: 'Camp angemeldet', campAnz: 'Camp Anzahlung bezahlt', campRest: 'Camp Rest bezahlt',
-  id: 'Mitglieds-ID', klubraum: 'Klubraum', pdf: 'Anmeldung PDF' };
+  id: 'Mitglieds-ID', klubraum: 'Klubraum', pdf: 'Anmeldung PDF',
+  // 0.9.2: Saisonkarten / Zusatz als Checkbox-Spalten (Kopf beginnt mit diesem Text, z. B. „Saisonkarte Mixed – 180 €“)
+  saisonSenior: 'Saisonkarte Senior Hobby', saisonJunior: 'Saisonkarte Junior Hobby', saisonMixed: 'Saisonkarte Mixed', liga: 'Zusatzpaket Ligabeitrag' };
+var APP_ML_PRAEFIX = ['saisonSenior', 'saisonJunior', 'saisonMixed', 'liga'];
+// Köpfe dürfen auch die Namen aus der Finanzen-Tabelle tragen (z. B. „Ligagebühr Mixed (LL) – 20 €“)
+var APP_ML_RE = { saisonSenior: /^saisonkarte\s+senior/i, saisonJunior: /^saisonkarte\s+junior/i, saisonMixed: /^saisonkarte\s+mixed/i, liga: /^(zusatzpaket\s+)?liga/i };
 var APP_ML_TRAINER = ['vorname', 'nachname', 'jahrgang', 'geburtsdatum', 'mobil', 'kader'];
 
 function appMemberBlatt_(o) {
@@ -1928,7 +1937,12 @@ function appMemberBlatt_(o) {
   if (kz < 0) return null;
   var norm = function (t) { return String(t).replace(/\s+/g, ' ').trim(); };
   var h = kopf[kz].map(norm), sp = {};
-  Object.keys(APP_ML_FELDER).forEach(function (k) { sp[k] = h.indexOf(norm(APP_ML_FELDER[k])); });
+  Object.keys(APP_ML_FELDER).forEach(function (k) {
+    var name = norm(APP_ML_FELDER[k]);
+    sp[k] = h.indexOf(name);
+    if (sp[k] < 0 && APP_ML_PRAEFIX.indexOf(k) >= 0) sp[k] = h.findIndex(function (x) { return x.indexOf(name) === 0; });
+    if (sp[k] < 0 && APP_ML_RE[k]) sp[k] = h.findIndex(function (x) { return APP_ML_RE[k].test(x); });
+  });
   return { s: s, r0: kz + 2, sp: sp, n: h.length };
 }
 
@@ -1946,7 +1960,9 @@ function appMitgliederAlle_(o) {
     if (f('vorname') === 'Vorname') return;
     liste.push({ zeile: m.r0 + i, id: f('id'), status: f('status'), vorname: f('vorname'), nachname: f('nachname'), jahrgang: f('jahrgang'),
       geburtsdatum: f('geburtsdatum'), kader: appListe_(f('kader')), mobil: f('mobil'), email: f('email'), ort: f('ort'), plz: f('plz'),
-      strasse: f('strasse'), sonder: f('sonder'), sem1: b('sem1'), sem2: b('sem2'), camp: b('camp'), campAnz: b('campAnz'), campRest: b('campRest'),
+      strasse: f('strasse'), sonder: b('sonder'), sem1: b('sem1'), sem2: b('sem2'), camp: b('camp'), campAnz: b('campAnz'), campRest: b('campRest'),
+      saisonSenior: m.sp.saisonSenior >= 0 ? b('saisonSenior') : null, saisonJunior: m.sp.saisonJunior >= 0 ? b('saisonJunior') : null,
+      saisonMixed: m.sp.saisonMixed >= 0 ? b('saisonMixed') : null, liga: m.sp.liga >= 0 ? b('liga') : null,
       klubraum: b('klubraum') });
   });
   return { liste: liste, m: m };
@@ -1978,14 +1994,16 @@ function appMitglieder_(b, a) {
     .map(function (k) { return { name: k, anzahl: zaehler[k] }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
+  if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');
   if (kader) {
     if (!zaehler[kader] && !(obmann && kader === '–')) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
     r.kader = kader;
+    var tarife = obmann ? appBeitraege_(o) : null;
     r.mitglieder = aktiv.filter(function (x) { return kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
-        if (obmann) return x;
+        if (obmann) { x.karte = appBeitragKarte_(o, x, tarife); return x; }
         var t = {};
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
         return t;
@@ -1997,7 +2015,9 @@ function appMitglieder_(b, a) {
 /** Obmann: Beitrag bezahlt (1. / 2. Semester) in der Mitgliederliste abhaken. */
 function appMitgliedBezahlt_(b, a) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
-  var feld = a.feld === 'sem1' || a.feld === 'sem2' ? a.feld : '';
+  var namen = { sem1: '1. Semester', sem2: '2. Semester', saisonSenior: 'Saisonkarte Senior Hobby', saisonJunior: 'Saisonkarte Junior Hobby',
+    saisonMixed: 'Saisonkarte Mixed', liga: 'Ligabeitrag', campAnz: 'Camp-Anzahlung', campRest: 'Camp-Restbetrag' };
+  var feld = namen[a.feld] ? a.feld : '';
   if (!feld) return appFehler_('EINGABE', 'Ungültiges Feld.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), m = appMemberBlatt_(o);
   if (!m || m.sp[feld] < 0) return appFehler_('DATEI', 'Spalte in der Mitgliederliste nicht gefunden.');
@@ -2013,7 +2033,7 @@ function appMitgliedBezahlt_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, text: (feld === 'sem1' ? '1. Semester' : '2. Semester') + (a.wert ? ' als bezahlt markiert.' : ' wieder offen.') };
+  return { ok: true, text: namen[feld] + (a.wert ? ' als bezahlt markiert.' : ' wieder offen.') };
 }
 
 /** E-Mail-Verteiler: aktive Mitglieder je Kader mit gültiger, eindeutiger Adresse. */

@@ -1,7 +1,7 @@
-// Aufruf: node tests/backend-e.test.js backend/App.gs
+// Aufruf: node tests/backend-e.test.js backend/App.gs backend/Verein.gs
 // 0.7.0: Hallensperren, Turniertage bestätigen, Mitglieder/Kader, E-Mail-Verteiler
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
-const src = fs.readFileSync(process.argv[2], 'utf8');
+const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
 function blatt(zeilen, extra = {}) {
   const b = { z: zeilen,
@@ -91,6 +91,7 @@ const cache = new Map(), entwuerfe = [];
 const ctx = {
   console, JSON, Date, Math, String, Number, parseInt, isNaN, Object, Array,
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty: () => {} }) },
   SpreadsheetApp: { flush() {}, openById: id => { const d = dateien[id] || (id === '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc' ? obmann : null); if (!d) throw new Error('nicht da'); return { getSheetByName: n => d[n] || null, getSheets: () => Object.keys(d).map(n => Object.assign(d[n], { name: n })) }; } },
   Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
     computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),

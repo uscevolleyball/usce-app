@@ -100,6 +100,22 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.2 (Tarife, Sonderregelung, Camp 2027) – enthält 0.9.1
+
+1. **App.gs** und **Verein.gs** ersetzen, bestehende Bereitstellung → „Neue Version“, prüfen: `"version":"0.9.2"`. Danach mergen.
+2. Mitgliederliste (am 15.12. schon erledigt): am Tabellenende Checkbox-Spalten „Saisonkarte Senior Hobby – 120 €“, „Saisonkarte Junior Hobby – 120 €“, „Saisonkarte Mixed – 180 €“, „Zusatzpaket Ligabeitrag – 20 €“. Die App findet sie über den Anfang der Überschrift, die Position ist egal.
+3. Camp-QR-Codes: Bilder als `camp/anzahlung.png` und `camp/restbetrag.png` ins Repository legen (Zahlungs-QR aus dem Online-Banking oder ein EPC-QR mit IBAN, Betrag, Verwendungszweck).
+
+Tarifregel: Gehört jemand zu einem Kader mit Semester-Tarif (z. B. 2LLD/3DLL + Mixed), gilt der teuerste Semester-Tarif, sonst die Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby, Hobby Kids → Junior Hobby). Ligabeitrag für alle in 1LL/2LL Mixed (laut Finanzen). „Sonder regelung“ angehakt = kein Beitrag. Camp: Obmann legt unter Mitglieder → „Camp 2027“ Plätze, Anmeldeschluss und Kurzinfo fest und gibt frei (Skripteigenschaft CAMP, JSON); dann Hinweis auf der Startseite der betroffenen Mitglieder; anmelden dürfen Minis, Kleinfeld, U16*, U18*, U20, 2LLD, 3LLD/3DLL.
+
+## Update auf 0.9.1 (Speichern-Fehler im Profil, Beitrag auf der Karte, Familie verknüpfen)
+
+1. Im Projekt „USCE App API“ **App.gs** durch `backend/App.gs` und **Verein.gs** durch `backend/Verein.gs` ersetzen. Speichern.
+2. Bereitstellen → **Bereitstellungen verwalten** → bestehende Bereitstellung bearbeiten → Version „Neue Version“ → Bereitstellen (nicht „Neue Bereitstellung“).
+3. Prüfen: Web-App-Adresse öffnen, dort muss `"version":"0.9.1"` stehen. Danach mergen.
+
+Neu: „Meine Daten ändern“ schreibt nur geänderte Felder, ohne Zahlenformat zu setzen (typisierte Spalten der Tabelle „Mitgliederliste“); klappt ein Feld nicht, nennt die App das Feld statt „Interner Fehler“ (Details im Ausführungsprotokoll). Mitgliedskarte zeigt nur den eigenen Tarif aus Finanzen: Semester → zwei Zeilen mit bezahlt/offen, Saison → eine Zeile (bezahlt, sobald eine der beiden Semester-Spalten abgehakt ist), Zusatz extra. Spalte „Sonder regelung“: steht ein Betrag mit € drin, ersetzt er den Standardbetrag; „befreit/frei/gratis/kein Beitrag“ = 0 €; sonst nur Hinweis. Mitglieder → Mitglied öffnen → „Familie verknüpfen mit Mitglieds-ID“ (Obmann): trägt die andere ID in Spalte J bei allen Zugängen ein, deren eigene Karte eine der beiden ist (beide Richtungen, „Trennen“ entfernt es). „Mitgliederkarten anlegen“ hängt neue Geschwister mit gleicher E-Mail an bestehende Zugänge an.
+
 ## Update auf 0.9.0 (Termine wie Klubraum, Spieler-Ansicht, Termine ab 1. September, Mitgliederkarten)
 
 1. Im Projekt „USCE App API“ die Datei **App.gs** komplett durch `backend/App.gs` ersetzen, ebenso **Verein.gs** mit `backend/Verein.gs`. Speichern.
