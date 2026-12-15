@@ -102,7 +102,7 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
 ## Update auf 0.9.4 (Kassier-Ansicht, offene Mitgliedsbeiträge)
 
-Voraussetzung: 0.9.3 ist eingespielt.
+Enthält auch 0.9.3 (News, Ansichten) – ein Durchgang reicht.
 
 1. Im Skript „USCE App API“ `App.gs` und `Verein.gs` ersetzen und eine **neue Datei `Kassa.gs`** anlegen
    (Dateien → + → Skript, Name `Kassa`) und mit dem Inhalt aus `backend/Kassa.gs` füllen. Speichern.
