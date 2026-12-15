@@ -367,6 +367,43 @@ function appBeitragFuer_(o, kader) {
   return { posten: posten, summe: Math.round(posten.reduce(function (s, x) { return s + x.betrag; }, 0) * 100) / 100 };
 }
 
+/**
+ * Beitrag für eine Mitgliedskarte: nur was diese Person betrifft.
+ * Semester-Tarif → zwei Zeilen (1./2. Semester, je bezahlt aus der Mitgliederliste),
+ * Saison-Tarif → eine Zeile (bezahlt, sobald 1. oder 2. Semester abgehakt ist – Annahme),
+ * Zusatz → eigene Zeile ohne Status. Sonderregelung (Spalte „Sonder regelung“):
+ * Betrag mit € im Text ersetzt den Standardbetrag, „befreit/frei/gratis/kein Beitrag“ = 0 €, sonst nur Hinweis.
+ */
+function appBeitragKarte_(o, m, tarife) {
+  var alle = tarife || appBeitraege_(o), haupt = null, zusatz = [];
+  alle.forEach(function (x) {
+    if (!x.kader.some(function (k) { return m.kader.indexOf(k) >= 0; })) return;
+    if (/zusatz/i.test(x.art)) zusatz.push(x);
+    else if (!haupt || x.betrag > haupt.betrag) haupt = x;
+  });
+  var sonder = String(m.sonder || '').trim(), ersatz = null;
+  if (sonder) {
+    var b = sonder.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|eur)/i) || sonder.match(/(?:€|eur)\s*(\d+(?:[.,]\d{1,2})?)/i);
+    if (b) ersatz = Number(b[1].replace(',', '.'));
+    else if (/befreit|beitragsfrei|\bfrei\b|gratis|kein(?:en)?\s+beitrag/i.test(sonder)) ersatz = 0;
+  }
+  var zeilen = [], art = '';
+  if (haupt) {
+    var betrag = ersatz !== null ? ersatz : haupt.betrag;
+    if (/saison/i.test(haupt.art)) {
+      art = 'saison';
+      zeilen.push({ text: 'Ganze Saison', betrag: betrag, standard: haupt.betrag, bezahlt: !!(m.sem1 || m.sem2) });
+    } else {
+      art = 'semester';
+      zeilen.push({ text: '1. Semester (Sep–Feb)', betrag: betrag, standard: haupt.betrag, bezahlt: !!m.sem1 });
+      zeilen.push({ text: '2. Semester (Mär–Aug)', betrag: betrag, standard: haupt.betrag, bezahlt: !!m.sem2 });
+    }
+  }
+  zusatz.forEach(function (x) { zeilen.push({ text: x.text, betrag: ersatz === 0 ? 0 : x.betrag, standard: x.betrag, bezahlt: null }); });
+  var offen = zeilen.reduce(function (s, z) { return s + (z.bezahlt === true ? 0 : z.betrag); }, 0);
+  return { art: art, tarif: haupt ? haupt.text : '', zeilen: zeilen, sonder: sonder, sonderBetrag: ersatz !== null, offen: Math.round(offen * 100) / 100 };
+}
+
 /** Kontodaten aus dem benannten Bereich MB_Einst (Schlüssel | Wert). */
 function appKonto_(o) {
   var r = o.getRangeByName('MB_Einst'), k = {};
@@ -416,6 +453,8 @@ function appMeinProfil_(b) {
   var kader = m ? m.kader : b.spielt;
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
+  var tarife = appBeitraege_(o);
+  if (m) p.karte = appBeitragKarte_(o, m, tarife);
   if (m) {
     ['id', 'vorname', 'nachname', 'geburtsdatum', 'jahrgang', 'mobil', 'strasse', 'plz', 'ort', 'kader', 'sem1', 'sem2'].forEach(function (k) { p[k] = m[k]; });
     p.email = m.email || b.email;
@@ -427,7 +466,7 @@ function appMeinProfil_(b) {
   }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader) };
+      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife) };
   });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
@@ -442,13 +481,22 @@ function appProfilSpeichern_(b, a) {
   var plz = String(a.plz || '').replace(/\D/g, '').slice(0, 5);
   var strasse = appText_(a.strasse, 80), ort = appText_(a.ort, 60);
   var sichtbar = a.sichtbar === 'alle' ? APP_SICHTBAR_ALLE : APP_SICHTBAR_VORSTAND;
-  var lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock(), fehler = [];
   lock.waitLock(20000);
   try {
     var r = appMeinMitglied_(o, b), m = r.m, bl = r.blatt;
     if (m && bl) {
-      var setz = function (k, v, text) { if (bl.sp[k] >= 0) { var c = bl.s.getRange(m.zeile, bl.sp[k] + 1); if (text) c.setNumberFormat('@'); c.setValue(v); } };
-      setz('mobil', mobil, true); setz('strasse', strasse); setz('plz', plz, true); setz('ort', ort);
+      // Nur geänderte Felder schreiben, kein setNumberFormat (Tabelle „Mitgliederliste“ hat typisierte Spalten).
+      // Telefon mit Apostroph, damit „+43…“ Text bleibt. Jede Zelle einzeln abgesichert.
+      var setz = function (k, v, alt, name) {
+        if (bl.sp[k] < 0 || String(v) === String(alt || '')) return;
+        try { bl.s.getRange(m.zeile, bl.sp[k] + 1).setValue(v); }
+        catch (err) { fehler.push(name); console.error('profilSpeichern ' + k + ': ' + (err && err.message || err)); }
+      };
+      setz('mobil', mobil ? "'" + mobil : '', appTelefon_(m.mobil) ? "'" + appTelefon_(m.mobil) : m.mobil, 'Handynummer');
+      setz('strasse', strasse, m.strasse, 'Straße');
+      setz('plz', plz, String(m.plz || '').replace(/\D/g, ''), 'PLZ');
+      setz('ort', ort, m.ort, 'Ort');
       if (!b.mitgliedsId && m.id) appTab_(APP.TAB_BENUTZER).getRange(b.zeile, 10).setValue(m.id);
     } else {
       var e = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0];
@@ -460,6 +508,7 @@ function appProfilSpeichern_(b, a) {
   } finally {
     lock.releaseLock();
   }
+  if (fehler && fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + '. Bitte dem Obmann melden.' };
   return { ok: true, text: 'Gespeichert.' };
 }
 
@@ -1213,10 +1262,12 @@ function appKartenAnlegen_(b, a) {
       if (g.length > 1) familien++;
       var u = benutzer[email];
       if (u) {
-        if (u.mitgliedsId || !ids) return;
+        // bestehende Zugänge: fehlende IDs mit gleicher E-Mail (Geschwister / Eltern) hinten anhängen
+        var hat = appListe_(u.mitgliedsId), fehlt = appListe_(ids).filter(function (id) { return hat.indexOf(id) < 0; });
+        if (!fehlt.length) return;
         verknuepft++;
         if (!los) return;
-        s.getRange(u.zeile, 10).setValue(ids);
+        s.getRange(u.zeile, 10).setValue(hat.concat(fehlt).join(', '));
         if (u.rollen.indexOf('spieler') >= 0 && !u.spielt.length) s.getRange(u.zeile, 9).setValue(kader.join(', '));
         return;
       }
@@ -1240,6 +1291,51 @@ function appKartenAnlegen_(b, a) {
       + (verknuepft ? ' · ' + verknuepft + ' bestehende Zugänge verknüpft' : '') + (familien ? ' · ' + familien + '× gleiche E-Mail (Geschwister teilen einen Zugang)' : '')
       + (ohneMail.length ? ' · ' + ohneMail.length + ' ohne E-Mail (nur ID, kein Zugang)' : '') + '.' + (los ? ' Es wurde nichts gesendet.' : '');
     return r;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+// ───────────────────────────── 11. Familie verknüpfen (Obmann) ─────────────────────────────
+
+/**
+ * Verknüpft zwei Mitgliedskarten (z. B. Papa ↔ Tochter) über App-Benutzer Spalte J:
+ * Wer Karte A als eigene hat, bekommt B dazu, und umgekehrt (nur wo ein App-Zugang existiert).
+ * Eigene Karte = erste ID in J, sonst die eindeutige aktive Zeile mit gleicher E-Mail. a.trennen entfernt die Verknüpfung.
+ */
+function appFamilieVerknuepfen_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var id1 = String(a.id1 || '').trim().toUpperCase(), id2 = String(a.id2 || '').trim().toUpperCase();
+  if (!/^M\d+$/.test(id1) || !/^M\d+$/.test(id2) || id1 === id2) return appFehler_('EINGABE', 'Bitte zwei verschiedene Mitglieds-IDs angeben (z. B. M0012).');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), liste = appMitgliederAlle_(o).liste;
+  var m1 = liste.filter(function (x) { return x.id === id1; })[0], m2 = liste.filter(function (x) { return x.id === id2; })[0];
+  if (!m1 || !m2) return appFehler_('EINGABE', 'Mitglieds-ID ' + (!m1 ? id1 : id2) + ' steht nicht in der Mitgliederliste.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER), geaendert = [];
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId), eigen = ids[0];
+      if (!eigen) {
+        var gleich = liste.filter(function (x) { return x.status === 'Aktiv' && x.id && appEmail_(x.email) === u.email; });
+        if (gleich.length === 1) { eigen = gleich[0].id; ids = [eigen]; }
+      }
+      var ander = eigen === id1 ? id2 : eigen === id2 ? id1 : '';
+      if (!ander) return;
+      var neu = a.trennen ? ids.filter(function (x) { return x !== ander; }) : ids.indexOf(ander) < 0 ? ids.concat([ander]) : ids;
+      if (neu.join(', ') === appListe_(u.mitgliedsId).join(', ')) return;
+      s.getRange(u.zeile, 10).setValue(neu.join(', '));
+      geaendert.push(u.name);
+    });
+    if (!geaendert.length) {
+      return { ok: true, geaendert: 0, text: a.trennen ? 'Es gab keine Verknüpfung zu entfernen.'
+        : 'Keine Änderung: Entweder sind die Karten schon verknüpft oder keine der beiden Personen hat einen eigenen App-Zugang.' };
+    }
+    CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+    var n = function (x) { return x.vorname + ' ' + x.nachname; };
+    return { ok: true, geaendert: geaendert.length,
+      text: (a.trennen ? 'Verknüpfung entfernt: ' : 'Verknüpft: ') + n(m1) + ' ↔ ' + n(m2) + '. Geändert bei: ' + geaendert.join(', ') + '.' };
   } finally {
     lock.releaseLock();
   }

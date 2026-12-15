@@ -21,7 +21,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.0',
+  VERSION: '0.9.1',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -130,6 +130,7 @@ function appVerarbeiten_(a) {
     case 'praeEntscheiden': return appMitSitzung_(a.token, function (b) { return appPraeEntscheiden_(b, a); });
     case 'kartenAnlegen': return appMitSitzung_(a.token, function (b) { return appKartenAnlegen_(b, a); });
     case 'spielerRolle':  return appMitSitzung_(a.token, function (b) { return appSpielerRolle_(b, a); });
+    case 'familieVerknuepfen': return appMitSitzung_(a.token, function (b) { return appFamilieVerknuepfen_(b, a); });
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
