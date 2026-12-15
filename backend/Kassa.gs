@@ -11,7 +11,7 @@
  *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“. Direkt buchen darf nur Admin.
  *  - Export Monat/Saison als CSV und Beleg-ZIP, Camp-Zahlungen (Spalten Camp Anzahlung/Rest der Memberlist).
  *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Erinnerungsmail: Vorschau in der App, gesendet erst mit „Senden“.
- * Lesen dürfen Kassier und Obmann; Anträge bestätigen, Camp abhaken und PRAE als überwiesen abhaken nur der Kassier (und Admin).
+ * Lesen dürfen Kassier und Obmann; Anträge bestätigen und PRAE als überwiesen abhaken nur der Kassier, Camp-Zahlungen abhaken nur der Obmann (Admin alles).
  */
 
 var APP_KASSA_BELEG_ORDNER = 'Kassa Belege';
@@ -621,12 +621,14 @@ function appKassaCamp_(b) {
     return { id: x.id, name: x.vorname + ' ' + x.nachname, kader: x.kader.join(', '), anzahlung: x.campAnz, rest: x.campRest };
   }).sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
   return { ok: true, freigegeben: e.freigegeben, plaetze: e.plaetze, bis: e.bis, eckdaten: appCampEckdaten_(o), liste: liste,
-    kannSetzen: appKassaSchreiben_(b), stand: new Date().toISOString() };
+    kannSetzen: appKassaCampDarf_(b), stand: new Date().toISOString() };
 }
 
-/** Kassier: Camp-Anzahlung / -Rest je Kind abhaken (Memberlist-Spalten). */
+/** Obmann: Camp-Anzahlung / -Rest je Kind abhaken (Memberlist-Spalten). */
+function appKassaCampDarf_(b) { return appHatRolle_(b, 'obmann'); }   // Basti 15.12.: Camp-Zahlungen hakt der Obmann ab, Kassier sieht nur
+
 function appKassaCampSetzen_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen hakt der Kassier ab.');
+  if (!appKassaCampDarf_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen hakt der Obmann ab.');
   var feld = a.feld === 'rest' ? 'campRest' : a.feld === 'anzahlung' ? 'campAnz' : '';
   if (!feld) return appFehler_('EINGABE', 'Ungültiges Feld.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appMitgliederAlle_(o);

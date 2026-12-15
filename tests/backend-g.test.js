@@ -327,10 +327,12 @@ assert.ok(r.ok && r.anzahl >= 2, JSON.stringify(r).slice(0, 300));
 
 // Camp
 r = call({ aktion: 'kassaCamp', token: karl });
-assert.deepStrictEqual(r.liste.map(x => x.name), ['Anna Berger']); assert.strictEqual(r.eckdaten.anzahlung, '100 €'); assert.strictEqual(r.kannSetzen, true);
+assert.deepStrictEqual(r.liste.map(x => x.name), ['Anna Berger']); assert.strictEqual(r.eckdaten.anzahlung, '100 €'); assert.strictEqual(r.kannSetzen, false, 'Kassier sieht Camp nur');
+assert.strictEqual(call({ aktion: 'kassaCamp', token: basti }).kannSetzen, true, 'Obmann hakt Camp ab');
 assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: toni, id: 'M0001', feld: 'anzahlung', wert: true }).fehler, 'ROLLE');
-assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0002', feld: 'anzahlung', wert: true }).fehler, 'EINGABE', 'nicht angemeldet');
-assert.ok(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'anzahlung', wert: true }).ok);
+assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'anzahlung', wert: true }).fehler, 'ROLLE', 'Kassier hakt Camp nicht ab');
+assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0002', feld: 'anzahlung', wert: true }).fehler, 'EINGABE', 'nicht angemeldet');
+assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'anzahlung', wert: true }).ok);
 assert.strictEqual(ML.zelle(5, 17), true);
 
 // Offene Mitgliedsbeiträge (Obmann)
@@ -348,10 +350,9 @@ r = call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0002'], text: 'Hallo
 assert.ok(r.ok && mails.length === 1 && mails[0].to === 'ida@example.org' && mails[0].body === 'Hallo Ida, bitte überweisen.', JSON.stringify(mails));
 assert.ok(call({ aktion: 'beitraegeVorschau', token: basti, ids: ['M0002'] }).mails[0].zuletzt, 'Datum der letzten Erinnerung');
 assert.strictEqual(call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0001'] }).fehler, 'STATUS', 'nichts offen → nichts senden');
-// 0.9.5: Obmann sieht nur an – kein Camp-Abhaken, keine Buchung
-assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).fehler, 'ROLLE');
+// 0.9.5: Obmann hakt Camp ab, bucht aber nicht direkt
 assert.ok(call({ aktion: 'kassa', token: basti }).ok, 'Obmann liest die Kassa');
-assert.ok(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'rest', wert: true }).ok);
+assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).ok);
 
 // 0.9.5: Admin hat jede Rolle (inkl. überwiesen), Obmann nicht
 assert.ok(ctx.appHatRolle_({ rollen: ['admin'] }, 'kassier') && ctx.appKassaUeberweisenDarf_({ rollen: ['admin'] }), 'Admin darf überweisen');

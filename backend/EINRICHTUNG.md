@@ -112,7 +112,8 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 | Was | Wer |
 |---|---|
-| Ansicht „Kassier“ im Umschalter; Kassa liegt nur noch dort | Kassier schreibt; Obmann und Vize nur ansehen |
+| Ansicht „Kassier“ im Umschalter; Kassa liegt nur noch dort | Kassier hakt PRAE „überwiesen“ ab und entscheidet Anträge; Obmann und Vize sehen an |
+| Camp-Zahlungen (Kassa → Camp) und Mitgliedsbeiträge abhaken | Obmann; Kassier sieht nur |
 | **Anträge**: Buchungen (Events, Ausflüge, Turniere, Camps …) stellt der Obmann auf der Obmann-Seite als Antrag (Gruppe aus Finanzen, Betrag, Begründung, optional Angebot/Beleg). Der Kassier bestätigt oder lehnt ab (Ablehnung mit Begründung) im Reiter Kassa → Anträge. Erst die Bestätigung schreibt in die Buchungstabelle im Tab Finanzen; der Obmann bekommt eine Benachrichtigung. Neuer Tab **App-Anträge** in der Obmann-Datei (legt die App beim ersten Antrag selbst an). Der frühere Reiter „Buchung“ entfällt, direkt buchen kann nur noch Admin. | Obmann stellt, Kassier entscheidet |
 | Rolle **Admin**: alle Rechte inkl. „überwiesen“, keine zusätzlichen Benachrichtigungen | App-Betreuung (Sebastian) |
 | **Schnupperer**: Startseite → „Anmeldung Schnupperer“ → Kader → QR (mehrfach nutzbar, 60 Tage). Scan = Gast nur mit Vor-/Nachname (Gast-ID G0001 …, keine E-Mail). Gast sieht die nächsten 4 Trainings des Kaders und sagt zu/ab. Gezählt werden Zusagen zu stattgefundenen Trainings. Nach 4 zeigt die App nur noch die Anmeldung (Formular, Unterschrift mit dem Finger, PDF, Mitglieds-ID, Zeile in der Mitgliederliste mit dem Kader aus dem QR). Danach Zugang mit der angegebenen E-Mail; gibt es die E-Mail schon (Geschwister), hängt die Karte dort an und man meldet sich mit dem E-Mail-Code an. | Trainer:innen, Obmann |

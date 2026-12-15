@@ -3026,6 +3026,7 @@ function kassaCampLaden() {
     const e = r.eckdaten || {}, anz = r.liste.filter((x) => x.anzahlung).length, rest = r.liste.filter((x) => x.rest).length;
     ziel.innerHTML = `<section class="karte"><h2>Camp-Zahlungen</h2>
         ${r.freigegeben ? '' : '<p class="hinweis">Die Camp-Anmeldung ist noch nicht freigeschaltet.</p>'}
+        ${r.kannSetzen ? '' : '<p class="hinweis klein">Nur ansehen – Camp-Zahlungen hakt der Obmann ab.</p>'}
         <ul class="liste-zahlen">
           <li><span>Angemeldet</span><span></span><strong>${r.liste.length}${r.plaetze ? ' / ' + r.plaetze : ''}</strong></li>
           <li><span>Anzahlung bezahlt</span><span>${esc(e.anzahlung || '')}</span><strong>${anz}</strong></li>

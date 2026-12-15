@@ -53,7 +53,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
         antragEntscheiden: { ok: true, text: a.entscheidung === 'ja' ? 'Antrag A0002 bestätigt und in Finanzen gebucht (Turniere, Zeile 88).' : a.entscheidung === 'nein' ? 'Antrag A0002 abgelehnt.' : 'Antrag A0002 zurückgezogen.' },
         antragStellen: { ok: true, id: 'A0003', text: 'Antrag A0003 gestellt (20,00 €, Hallenmiete). Gebucht wird, sobald der Kassier bestätigt.' },
         kassaExport: a.belege ? { ok: true, name: 'Belege_Saison.zip', zip: 'UEsDBA==', anzahl: 3, fehler: [] } : { ok: true, name: 'USCE_Kassa_Saison.csv', csv: '﻿Art;Datum\r\nPRAE;Oktober 2026', zeilen: 1, text: '' },
-        kassaCamp: { ok: true, freigegeben: false, plaetze: 40, eckdaten: { anzahlung: '100 €', rest: '250 €' }, liste: [{ id: 'M0001', name: 'Anna Berger', kader: 'Kleinfeld', anzahlung: false, rest: false }], kannSetzen: true },
+        kassaCamp: { ok: true, freigegeben: false, plaetze: 40, eckdaten: { anzahlung: '100 €', rest: '250 €' }, liste: [{ id: 'M0001', name: 'Anna Berger', kader: 'Kleinfeld', anzahlung: false, rest: false }], kannSetzen: ich.rollen.includes('obmann') },
         kassaCampSetzen: { ok: true, text: 'Anna: Anzahlung bezahlt.' },
         beitraegeOffen: { ok: true, summe: 280, liste: [{ id: 'M0002', name: 'Ida Iller', kader: 'Kleinfeld', posten: [{ text: '1. Semester (Sep–Feb)', betrag: 140 }], offen: 140, hatEmail: true },
           { id: 'M0003', name: 'Otto Ohne', kader: 'U18', posten: [{ text: '1. Semester (Sep–Feb)', betrag: 140 }], offen: 140, hatEmail: false }] },
@@ -147,9 +147,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.click('.kassa-tabs [data-tab="camp"]');
     await page.waitForSelector('.kassa-camp');
     ok(/noch nicht freigeschaltet/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Hinweis Camp gesperrt');
-    await page.check('.kassa-camp input[data-feld="anzahlung"]');
-    await page.waitForFunction(() => /Anzahlung bezahlt/.test(document.querySelector('#kassaMeldung').textContent));
-    ok(aufrufe.some(a => a.aktion === 'kassaCampSetzen' && a.id === 'M0001' && a.feld === 'anzahlung' && a.wert === true), name + ': Camp-Zahlung abhaken');
+    ok(await page.$eval('.kassa-camp input[data-feld="anzahlung"]', c => c.disabled) && /hakt der Obmann ab/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Kassier sieht Camp nur');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein waagrechtes Scrollen');
     // Obmann ohne Kassier-Rolle (Philipp): Ansicht Kassier zum Ansehen, Abhaken gesperrt
     ich = PHIL;
@@ -165,6 +163,11 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.click('.kassa-tabs [data-tab="antraege"]');
     await page.waitForSelector('.antrag');
     ok(!(await page.$('.antrag-ja')) && /Nur ansehen/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Obmann bestätigt keine Anträge');
+    await page.click('.kassa-tabs [data-tab="camp"]');
+    await page.waitForSelector('.kassa-camp');
+    await page.check('.kassa-camp input[data-feld="anzahlung"]');
+    await page.waitForFunction(() => /Anzahlung bezahlt/.test(document.querySelector('#kassaMeldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'kassaCampSetzen' && a.id === 'M0001' && a.feld === 'anzahlung' && a.wert === true), name + ': Obmann hakt Camp-Zahlung ab');
     // Basti: vier Ansichten, Obmann sieht offene Beiträge
     ich = BASTI;
     await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, BASTI);
