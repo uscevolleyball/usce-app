@@ -486,7 +486,8 @@ assert.ok(k.sonder && k.offen === 0 && k.zeilen.every(z => z.betrag === 0 && z.b
 assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.appBeitragFuer_(o1, ['U18', '1LL Mixed']).posten.map(p => p.text))), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)']);
 // Spalten werden über den Kopf-Anfang gefunden; Abhaken über mitgliedBezahlt
 const mlKopf = ML.z.findIndex(z => z && z.indexOf('Vorname') >= 0);
-ML.z[mlKopf].push('Saisonkarte Senior Hobby – 120 €', 'Saisonkarte Mixed – 180 €', 'Zusatzpaket Ligabeitrag – 20 €');
+ML.z[mlKopf].push('Saisonkarte Senior Hobby – 120 €', 'Saisonkarte Mixed – 180 €', 'Ligagebühr Mixed (LL) – 20 €');
+assert.ok(ctx.appMemberBlatt_(o1).sp.liga > 0, 'Liga-Spalte unter Finanzen-Namen „Ligagebühr Mixed (LL)“ gefunden');
 r = call({ aktion: 'profil', token: basti });
 assert.ok(r.karte.zeilen[0].feld === 'saisonSenior' && r.karte.zeilen[0].bezahlt === null, 'Sonderregelung: kein Status');
 const hz = zeileVon(ML, z => z[18] === 'M0070');

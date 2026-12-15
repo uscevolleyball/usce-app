@@ -1925,6 +1925,8 @@ var APP_ML_FELDER = { status: 'Status', vorname: 'Vorname', nachname: 'Nachname'
   // 0.9.2: Saisonkarten / Zusatz als Checkbox-Spalten (Kopf beginnt mit diesem Text, z. B. „Saisonkarte Mixed – 180 €“)
   saisonSenior: 'Saisonkarte Senior Hobby', saisonJunior: 'Saisonkarte Junior Hobby', saisonMixed: 'Saisonkarte Mixed', liga: 'Zusatzpaket Ligabeitrag' };
 var APP_ML_PRAEFIX = ['saisonSenior', 'saisonJunior', 'saisonMixed', 'liga'];
+// Köpfe dürfen auch die Namen aus der Finanzen-Tabelle tragen (z. B. „Ligagebühr Mixed (LL) – 20 €“)
+var APP_ML_RE = { saisonSenior: /^saisonkarte\s+senior/i, saisonJunior: /^saisonkarte\s+junior/i, saisonMixed: /^saisonkarte\s+mixed/i, liga: /^(zusatzpaket\s+)?liga/i };
 var APP_ML_TRAINER = ['vorname', 'nachname', 'jahrgang', 'geburtsdatum', 'mobil', 'kader'];
 
 function appMemberBlatt_(o) {
@@ -1939,6 +1941,7 @@ function appMemberBlatt_(o) {
     var name = norm(APP_ML_FELDER[k]);
     sp[k] = h.indexOf(name);
     if (sp[k] < 0 && APP_ML_PRAEFIX.indexOf(k) >= 0) sp[k] = h.findIndex(function (x) { return x.indexOf(name) === 0; });
+    if (sp[k] < 0 && APP_ML_RE[k]) sp[k] = h.findIndex(function (x) { return APP_ML_RE[k].test(x); });
   });
   return { s: s, r0: kz + 2, sp: sp, n: h.length };
 }
