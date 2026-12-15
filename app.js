@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.8';
+const APP_VERSION = '0.9.9';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -496,14 +496,45 @@ function appZeigen(b) {
     seiteZeichnen();
     return;
   }
-  navi.innerHTML = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b))
-    .map((k) => `<a href="#${k}" data-seite="${k}">${SEITEN[k].titel}</a>`).join('');
+  const reiter = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b));
+  navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel}</span></a>`).join('');
+  navi.style.setProperty('--reiter', reiter.length);
   navi.hidden = false;
+  naviZiehbar(navi);
   menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
   kindLeiste(b);
   seiteZeichnen();
+}
+
+// ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
+
+function naviRaender() {
+  const n = $('navi');
+  if (!n) return;
+  const rest = n.scrollWidth - n.clientWidth;
+  n.classList.toggle('mehr-links', n.scrollLeft > 4);
+  n.classList.toggle('mehr-rechts', rest - n.scrollLeft > 4);
+}
+
+function naviZiehbar(n) {
+  if (n.dataset.ziehbar) return;
+  n.dataset.ziehbar = '1';
+  n.addEventListener('scroll', naviRaender, { passive: true });
+  window.addEventListener('resize', naviRaender);
+  // Touch scrollt nativ; Maus: gedrückt halten und ziehen
+  let start = null, gezogen = false;
+  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    if (Math.abs(dx) > 5) { gezogen = true; n.classList.add('zieht'); }
+    if (gezogen) n.scrollLeft = start.l - dx;
+  });
+  window.addEventListener('pointerup', () => { start = null; setTimeout(() => n.classList.remove('zieht'), 0); });
+  n.addEventListener('click', (e) => { if (gezogen) { e.preventDefault(); e.stopPropagation(); gezogen = false; } }, true);
+  n.addEventListener('dragstart', (e) => e.preventDefault());
 }
 
 // ── 0.9.8: Geschwister im Eltern-Zugang – Umschalter je Kind (nur Ansicht Mitglied) ──
@@ -552,7 +583,13 @@ function seiteZeichnen() {
     const aktiv = a.dataset.seite === name;
     a.classList.toggle('aktiv', aktiv);
     if (aktiv) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    // aktive Taste in den sichtbaren Bereich der Leiste holen
+    if (aktiv && $('navi').scrollWidth > $('navi').clientWidth) {
+      const n = $('navi'), ziel = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;
+      n.scrollTo({ left: Math.max(0, ziel), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
   });
+  naviRaender();
   $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine'
     ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
     + SEITEN[name].zeichnen(benutzer);
