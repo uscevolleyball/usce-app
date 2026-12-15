@@ -14,6 +14,7 @@ const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode
 const KARL = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['kassier'], kader: [], spielt: [] };
 const PHIL = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
 const BASTI = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler', 'kassier'], kader: [], spielt: [], hatTrainerdatei: true };
+const MARI = { name: 'Brunthaler Marianne', vorname: 'Marianne', email: 'm@x.at', rollen: ['vorstand', 'trainer', 'spieler'], kader: [], spielt: [], hatTrainerdatei: true };
 const MN = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const monate = []; for (let i = 0; i < 12; i++) { const d = new Date(2026, 8 + i, 1); monate.push({ jahr: d.getFullYear(), monat: d.getMonth() + 1, key: d.getFullYear() + '-' + (d.getMonth() + 1), name: MN[d.getMonth()] }); }
 const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new Date().toISOString(),
@@ -206,6 +207,16 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     const se = aufrufe.filter(a => a.aktion === 'beitraegeSenden').pop();
     ok(se && se.ids.join() === 'M0002' && se.text === 'Hallo Ida', name + ': Senden schickt Text und Auswahl');
     await page.screenshot({ path: `${OUT}/j-${name}-beitraege.png`, fullPage: true });
+    // 0.9.6: Vorstand sieht Obmann-Ansicht nur lesend, keine Kassier-Ansicht
+    ich = MARI;
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, MARI);
+    await page.reload();
+    await page.waitForSelector('#ansichtLeiste button');
+    const anM = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
+    ok(anM.join('|') === 'Mitglied|Trainer:in|Obmann', name + ': Vorstand-Ansichten ' + anM.join('|'));
+    await page.waitForSelector('#praeFreigaben');
+    ok(/Nur ansehen – Änderungen in der Obmann-Ansicht/.test(await page.textContent('#seite')), name + ': Hinweis nur ansehen');
+    ok(aufrufe.filter(a => a.aktion === 'obmann').pop().ansicht === 'obmann', name + ': Anfrage nennt die Ansicht');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
   }
