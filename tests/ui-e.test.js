@@ -118,7 +118,8 @@ const MG = (a) => {
 
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
-    ok((await page.$$('#navi a')).length === 6, name + ': Obmann: 6 Reiter (mit Kassa)');
+    ok((await page.$$('#navi a')).length === 5, name + ': Obmann: 5 Reiter (Kassa liegt in der Ansicht Kassier)');
+    ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
     await page.click('#navi a[data-seite=hallen]'); await page.waitForSelector('#formSperre');
     ok(await page.isVisible('text=1 zu prüfen'), name + ': offene Sperre gezählt');
     await page.click('form.sperre-pruefen button');
@@ -131,6 +132,17 @@ const MG = (a) => {
     await page.click('#formSperre button[type=submit]');
     await page.waitForFunction(() => document.querySelectorAll('.sperre').length === 2, null, { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'sperreSpeichern' && a.hallen.join() === 'VSE' && a.von === '17:00'), name + ': Sperre mit Zeit gesendet');
+    // ganztägig: Zeitfelder verschwinden, gesendet wird ohne Zeit
+    await page.fill('#formSperre input[name=von]', '08:00');
+    await page.check('#formSperre input[name=ganz]');
+    ok(await page.$eval('#formSperre .zeiten', z => z.hidden), name + ': ganztägig blendet Von/Bis aus');
+    await page.check('#formSperre input[value=MSE]');
+    await page.fill('#formSperre input[name=grund]', 'Turnier');
+    const vorher = aufrufe.length;
+    await page.click('#formSperre button[type=submit]');
+    await page.waitForFunction((n) => window.__n === undefined, vorher).catch(() => {});
+    await page.waitForTimeout(800);
+    ok(aufrufe.slice(vorher).some(a => a.aktion === 'sperreSpeichern' && a.von === '' && a.bis === '' && a.grund === 'Turnier'), name + ': ganztägige Sperre ohne Zeit gesendet');
     await page.screenshot({ path: path.join(OUT, name + '-hallen.png'), fullPage: true });
     const lo = await page.$('form.sperre-loeschen button');
     await lo.click();
