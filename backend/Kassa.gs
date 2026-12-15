@@ -10,7 +10,7 @@
  *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“.
  *  - Export Monat/Saison als CSV und Beleg-ZIP, Camp-Zahlungen (Spalten Camp Anzahlung/Rest der Memberlist).
  *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Erinnerungsmail: Vorschau in der App, gesendet erst mit „Senden“.
- * Lesen und buchen dürfen Kassier und Obmann; PRAE als überwiesen abhaken nur der Kassier.
+ * Lesen dürfen Kassier und Obmann; buchen, Camp abhaken und PRAE als überwiesen abhaken nur der Kassier (und Admin).
  */
 
 var APP_KASSA_BELEG_ORDNER = 'Kassa Belege';
@@ -19,9 +19,8 @@ var APP_FIN_TAB = 'Finanzen';
 var APP_FIN_OHNE = /trainergehalt|mitgliedsbeitr|camp/i;   // diese Gruppen werden aus PRAE/Memberlist befüllt
 
 function appKassaLesen_(b) { return appHatRolle_(b, 'kassier') || appHatRolle_(b, 'obmann'); }
-// Basti 15.12.: Kassier zahlt PRAE aus (nur er tippt „überwiesen“); die Oberhand über alle Finanzen behält der Obmann
-// → Buchungen und Camp-Zahlungen dürfen Kassier und Obmann schreiben.
-function appKassaSchreiben_(b) { return appHatRolle_(b, 'kassier') || appHatRolle_(b, 'obmann'); }
+// Basti 15.12. (0.9.5): Obmann und Vize sehen die Kassier-Ansicht nur an; schreiben darf nur der Kassier (Admin hat jede Rolle).
+function appKassaSchreiben_(b) { return appHatRolle_(b, 'kassier'); }   // 0.9.5: Obmann/Vize nur ansehen (Basti); Admin hat jede Rolle
 function appKassaUeberweisenDarf_(b) { return appHatRolle_(b, 'kassier'); }
 function appKassaRolleFehler_() { return appFehler_('ROLLE', 'Nur für Kassier und Obmann.'); }
 
@@ -338,7 +337,7 @@ function appKassaGruppen_(b) {
 
 /** Kassier: Buchung in die Buchungstabelle der Gruppe schreiben, Beleg (optional) im Vereins-Drive ablegen. */
 function appKassaBuchung_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Buchungen erfassen Kassier und Obmann.');
+  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Buchungen erfasst der Kassier.');
   var datum = appIsoDatum_(a.datum);
   var betrag = Number(String(a.betrag || '').replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
   var art = a.art === 'einnahme' ? 'einnahme' : a.art === 'ausgabe' ? 'ausgabe' : '';
@@ -502,7 +501,7 @@ function appKassaCamp_(b) {
 
 /** Kassier: Camp-Anzahlung / -Rest je Kind abhaken (Memberlist-Spalten). */
 function appKassaCampSetzen_(b, a) {
-  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen haken Kassier und Obmann ab.');
+  if (!appKassaSchreiben_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen hakt der Kassier ab.');
   var feld = a.feld === 'rest' ? 'campRest' : a.feld === 'anzahlung' ? 'campAnz' : '';
   if (!feld) return appFehler_('EINGABE', 'Ungültiges Feld.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appMitgliederAlle_(o);

@@ -2731,7 +2731,7 @@ async function kassaBankLaden() {
 
 async function kassaBuchungLaden(b) {
   const ziel = $('kassaInhalt');
-  if (!hatRolle(b, 'kassier') && !hatRolle(b, 'obmann')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfassen Kassier und Obmann.</p></section>'; return; }
+  if (!hatRolle(b, 'kassier')) { ziel.innerHTML = '<section class="karte"><p class="hinweis">Buchungen erfasst der Kassier. Obmann und Vize sehen die Kassa nur an.</p></section>'; return; }
   const r = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
   if (!$('kassaInhalt') || $('seite').dataset.seite !== 'kassa') return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }

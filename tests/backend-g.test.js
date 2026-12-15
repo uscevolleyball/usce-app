@@ -315,8 +315,11 @@ r = call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0002'], text: 'Hallo
 assert.ok(r.ok && mails.length === 1 && mails[0].to === 'ida@example.org' && mails[0].body === 'Hallo Ida, bitte überweisen.', JSON.stringify(mails));
 assert.ok(call({ aktion: 'beitraegeVorschau', token: basti, ids: ['M0002'] }).mails[0].zuletzt, 'Datum der letzten Erinnerung');
 assert.strictEqual(call({ aktion: 'beitraegeSenden', token: basti, ids: ['M0001'] }).fehler, 'STATUS', 'nichts offen → nichts senden');
-// Obmann darf buchen, aber nicht überweisen
-assert.ok(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).ok);
+// 0.9.5: Obmann sieht nur an – kein Camp-Abhaken, keine Buchung
+assert.strictEqual(call({ aktion: 'kassaCampSetzen', token: basti, id: 'M0001', feld: 'rest', wert: true }).fehler, 'ROLLE');
+assert.strictEqual(call({ aktion: 'kassaBuchung', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '5', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE');
+assert.ok(call({ aktion: 'kassa', token: basti }).ok, 'Obmann liest die Kassa');
+assert.ok(call({ aktion: 'kassaCampSetzen', token: karl, id: 'M0001', feld: 'rest', wert: true }).ok);
 
 // 0.9.5: Admin hat jede Rolle (inkl. überwiesen), Obmann nicht
 assert.ok(ctx.appHatRolle_({ rollen: ['admin'] }, 'kassier') && ctx.appKassaUeberweisenDarf_({ rollen: ['admin'] }), 'Admin darf überweisen');

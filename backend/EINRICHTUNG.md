@@ -102,16 +102,16 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
 ## Update auf 0.9.5 (Ansicht Kassier für Obmann, Rolle Admin, Sperre ganztägig)
 
-Nur **App.gs** hat sich geändert (Verein.gs, Kassa.gs, Push.gs bleiben).
+**App.gs** und **Kassa.gs** haben sich geändert (Verein.gs, Push.gs bleiben).
 
-1. Im Skript „USCE App API“ (Vereinskonto) den Inhalt von `App.gs` durch `backend/App.gs` ersetzen und speichern.
+1. Im Skript „USCE App API“ (Vereinskonto) den Inhalt von `App.gs` durch `backend/App.gs` und von `Kassa.gs` durch `backend/Kassa.gs` ersetzen und speichern.
 2. **Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → Version: Neue Version → Bereitstellen.** Die exec-URL muss danach `"version":"0.9.5"` zeigen.
 3. Tab **App-Benutzer**: bei Sebastian in „Rollen“ `Obmann, Trainer, Spieler, Admin` eintragen.
 4. Erst dann den Pull Request mergen.
 
 | Was | Wer |
 |---|---|
-| Ansicht „Kassier“ im Umschalter: Kassa liegt nur noch dort | Kassier, Obmann (Obmann: ansehen, Buchung/Camp; „überwiesen“ nicht) |
+| Ansicht „Kassier“ im Umschalter: Kassa liegt nur noch dort | Kassier schreibt; Obmann und Vize nur ansehen |
 | Rolle **Admin**: alle Rechte inkl. „überwiesen“, aber keine Kassier-/Obmann-Benachrichtigungen allein durch Admin | App-Betreuung (Sebastian) |
 | Hallensperre: Kästchen „ganztägig“ blendet Von/Bis aus | Obmann |
 | Offene Mitgliedsbeiträge: Hinweis „Angehakt = bekommt eine Erinnerung“ | Obmann |
