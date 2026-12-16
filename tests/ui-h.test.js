@@ -17,7 +17,7 @@ const profil = { ok: true, name: B.name, email: B.email, sichtbar: 'vorstand', m
   geburtsdatum: '01.01.1989', mobil: '+4366488878763', strasse: 'Martin Helmingerstraße 3', plz: '5201', ort: 'Seekirchen', kader: ['Hobby Kraiwiesn'], rollen: B.rollen, spielt: B.spielt,
   beitrag: { posten: [{ text: 'Saisonkarte Senior Hobby', betrag: 120 }], summe: 120 }, konto: { inhaber: 'USC Eugendorf', iban: 'AT00 1111' },
   karte: { art: 'saison', tarif: 'Saisonkarte Senior Hobby', zeilen: [{ text: 'Ganze Saison', betrag: 0, standard: 120, feld: 'saisonSenior', bezahlt: null }], sonder: true, offen: 0 },
-  camp: { berechtigt: false }, campFreigegeben: false,
+  camp: { berechtigt: false }, campFreigegeben: false, kindQrIds: ['M0070'],
   weitere: [{ id: 'M0070', vorname: 'Hannah', nachname: 'Kelnreiter', geburtsdatum: '02.02.2014', kader: ['Kleinfeld'],
     karte: { art: 'semester', tarif: 'Semester Kleinfeld', zeilen: [sem(1, true), sem(2, false)], sonder: false, offen: 140 },
     camp: { berechtigt: true, angemeldet: false, anzahlung: false, rest: false } }] };
@@ -44,6 +44,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
         campAnmelden: { ok: true, text: 'Hannah ist fürs Camp angemeldet.' },
         campFreigabe: { ok: true, freigegeben: a.wert, text: 'Camp-Anmeldung ist für Mitglieder freigegeben.' },
         verteiler: { ok: true, verteiler: [] },
+        kindQr: { ok: true, art: 'kind', link: 'https://x/#kind=abc', gueltigBis: '15.01.2027', text: 'QR für Hannah' },
         familieVerknuepfen: { ok: true, geaendert: 1, text: 'Verknüpft: Hannah Kelnreiter ↔ Sebastian Ibertsberger. Geändert bei: Ibertsberger Sebastian.' } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
@@ -110,6 +111,11 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.check('.mk-familie .camp-haken');
     await page.waitForFunction(() => /angemeldet/.test(document.querySelector('.mk-familie .camp .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'campAnmelden' && a.id === 'M0070' && a.wert === true), name + ': Camp-Anmeldung gesendet');
+    const qrKnopf = await page.$$eval('[data-kind-qr]', l => l.map(k => k.dataset.kindQr + ':' + k.textContent));
+    ok(qrKnopf.length === 1 && /M0070:Eigener QR-Zugang für Hannah/.test(qrKnopf[0]), name + ': Profil zeigt Kind-QR nur für Hannah');
+    await page.click('[data-kind-qr=M0070]');
+    await page.waitForTimeout(400);
+    ok(aufrufe.some(a => a.aktion === 'kindQr' && a.id === 'M0070'), name + ': Kind-QR-Anfrage gesendet');
     await page.click('.mk-familie .camp-qr[data-art=anzahlung]');
     await page.waitForSelector('dialog.qr-dialog .qr-fehlt:not([hidden])');
     ok(true, name + ': QR-Dialog Anzahlung (Platzhalter ohne Bild)');

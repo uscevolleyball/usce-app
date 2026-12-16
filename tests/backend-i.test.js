@@ -344,6 +344,15 @@ pruef(r.ok && ZU.z.filter(z => z[0] === 'lk3' && z[3] === 'Moser Max' && z[5] ==
 // 7) eigener QR-Zugang je Kind
 r = call({ aktion: 'kindQr', token: toni, ansicht: 'trainer', id: 'M0012' });
 pruef(r.fehler === 'ROLLE', 'fremder Kader: kein Kind-QR');
+// 0.9.11: Eltern-Zugang erstellt den QR-Zugang selbst im Profil
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
+pruef(r.ok && JSON.stringify(r.kindQrIds) === '["M0012"]', 'Profil: QR-Knopf nur für Mia: ' + JSON.stringify(r.kindQrIds));
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler', fuer: 'M0012' });
+pruef(r.ok && r.id === 'M0012' && JSON.stringify(r.kindQrIds) === '["M0012"]', 'auch nach Umschalten auf Mia: ' + JSON.stringify(r.kindQrIds));
+r = call({ aktion: 'kindQr', token: max, ansicht: 'spieler', id: 'M0012' });
+pruef(r.ok && /#kind=/.test(r.link), 'Eltern-Zugang: Kind-QR für eigenes Kind');
+r = call({ aktion: 'kindQr', token: max, ansicht: 'spieler', id: 'M0001' });
+pruef(r.fehler === 'ROLLE', 'Eltern-Zugang: kein QR für fremde Kinder');
 r = call({ aktion: 'kindQr', token: philipp, ansicht: 'trainer', id: 'M0012' });
 pruef(r.ok && /#kind=[a-f0-9]{32,}$/.test(r.link), 'Kind-QR erstellt');
 const code = r.link.split('#kind=')[1];
