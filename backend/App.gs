@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.8',
+  VERSION: '0.9.10',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -116,6 +116,7 @@ function appVerarbeiten_(a) {
     case 'turnierAbsolviert': return appMitSitzung_(a.token, function (b) { return appTurnierAbsolviert_(b, a); });
     case 'mitglieder':    return appMitSitzung_(a.token, function (b) { return appMitglieder_(b, a); });
     case 'mitgliedBezahlt': return appMitSitzung_(a.token, function (b) { return appMitgliedBezahlt_(b, a); });
+    case 'mitgliedSpeichern': return appMitSitzung_(a.token, function (b) { return appMitgliedSpeichern_(b, a); });
     case 'verteiler':     return appMitSitzung_(a.token, function (b) { return appVerteiler_(b); });
     case 'verteilerEntwurf': return appMitSitzung_(a.token, function (b) { return appVerteilerEntwurf_(b, a); });
     case 'belegHochladen': return appMitSitzung_(a.token, function (b) { return appBelegHochladen_(b, a); });
@@ -2169,6 +2170,7 @@ function appMitglieder_(b, a) {
     .map(function (k) { return { name: k, anzahl: zaehler[k] }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
+  if (obmann) r.kaderAlle = appKaderNamen_(o, alle);
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');
   if (kader) {
@@ -2185,6 +2187,124 @@ function appMitglieder_(b, a) {
       });
   }
   return r;
+}
+
+/**
+ * 0.9.10: Alle Kadernamen für die Auswahl beim Bearbeiten. Vorrang: Auswahlliste (Datenvalidierung) der Kader-Spalte,
+ * dazu Tab „Kader“ (Spalte A) und alle Kader, die schon in der Mitgliederliste stehen.
+ */
+function appKaderNamen_(o, alle) {
+  var k = {};
+  var dazu = function (t) { appListe_(t).forEach(function (x) { if (x && x !== 'Kader' && x.length <= 40) k[x] = true; }); };
+  try {
+    var m = alle.m, dv = m && m.sp.kader >= 0 ? m.s.getRange(m.r0, m.sp.kader + 1).getDataValidation() : null;
+    if (dv) {
+      var typ = dv.getCriteriaType(), w = dv.getCriteriaValues();
+      if (typ === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) (w[0] || []).forEach(dazu);
+      if (typ === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && w[0]) w[0].getDisplayValues().forEach(function (z) { z.forEach(dazu); });
+    }
+  } catch (x) { console.error('kaderNamen dv: ' + (x && x.message || x)); }
+  try {
+    var t = o.getSheetByName('Kader');
+    if (t && t.getLastRow() > 1) t.getRange(1, 1, t.getLastRow(), 1).getDisplayValues().forEach(function (z) { dazu(z[0]); });
+  } catch (x) { console.error('kaderNamen tab: ' + (x && x.message || x)); }
+  (alle.liste || []).forEach(function (x) { x.kader.forEach(function (n) { k[n] = true; }); });
+  try { Object.keys(appBekannteKader_(o)).forEach(function (n) { k[n] = true; }); } catch (x) {}   // Kader aus den Terminen (Zusagen)
+  return Object.keys(k).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); });
+}
+
+/**
+ * 0.9.10: Obmann bearbeitet ein Mitglied (Name, Geburtsdatum, Kontakt, Adresse, Kader, Status) direkt in der Mitgliederliste.
+ * Nur geänderte Zellen, Zellen mit Formel bleiben unangetastet, Telefon als Text. Vorstand ist nur lesend (Aktion nicht in APP_VORSTAND_LESEN).
+ */
+function appMitgliedSpeichern_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var vorname = appText_(a.vorname, 60), nachname = appText_(a.nachname, 60);
+  if (!vorname || !nachname) return appFehler_('EINGABE', 'Vor- und Nachname dürfen nicht leer sein.');
+  var mobilEin = String(a.mobil || '').trim(), mobil = mobilEin ? appTelefon_(mobilEin) : '';
+  var mailEin = String(a.email || '').trim(), email = mailEin ? appEmail_(mailEin) : '';
+  var geb = null, gebEin = String(a.geburtsdatum || '').trim();
+  if (gebEin) {
+    var mi = /^(\d{4})-(\d{2})-(\d{2})$/.exec(gebEin);
+    geb = mi ? new Date(Number(mi[1]), Number(mi[2]) - 1, Number(mi[3]), 12) : appDeDatum_(gebEin);
+    if (!geb || isNaN(geb.getTime()) || geb.getFullYear() < 1920 || geb > new Date()) return appFehler_('EINGABE', 'Das Geburtsdatum sieht ungültig aus.');
+  }
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(function (x) { return appText_(x, 40); }).filter(String);
+  kader = kader.filter(function (x, i) { return kader.indexOf(x) === i; });
+  var status = a.status === 'Inaktiv' ? 'Inaktiv' : 'Aktiv';
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), m = appMemberBlatt_(o);
+  if (!m) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
+  var lock = LockService.getScriptLock(), fehler = [], geaendert = [];
+  lock.waitLock(20000);
+  try {
+    var z = Number(a.zeile);
+    if (!(z >= m.r0) || z > m.s.getLastRow()) return appFehler_('EINGABE', 'Mitglied nicht gefunden.');
+    var bereich = m.s.getRange(z, 1, 1, m.n), d = bereich.getDisplayValues()[0], fo = bereich.getFormulas()[0];
+    var passt = a.id ? d[m.sp.id] === String(a.id) : (d[m.sp.vorname] === String(a.vornameAlt || '') && d[m.sp.nachname] === String(a.nachnameAlt || ''));
+    if (!passt) return appFehler_('EINGABE', 'Mitgliederliste hat sich geändert. Bitte neu laden.');
+    // Telefon/E-Mail nur prüfen, wenn sie geändert wurden (alte Einträge im Sheet dürfen unsauber bleiben)
+    var mobUnver = m.sp.mobil >= 0 && mobilEin === String(d[m.sp.mobil] || '').trim();
+    var mailUnver = m.sp.email >= 0 && mailEin === String(d[m.sp.email] || '').trim();
+    if (mobilEin && !mobil && !mobUnver) return appFehler_('EINGABE', 'Die Telefonnummer sieht ungültig aus.');
+    if (mailEin && !email && !mailUnver) return appFehler_('EINGABE', 'Die E-Mail-Adresse sieht ungültig aus.');
+    var setz = function (k, wert, vergleich, name) {
+      var sp = m.sp[k];
+      if (sp < 0 || fo[sp]) return;                              // Spalte fehlt oder Formel → nicht anfassen
+      if (String(vergleich) === String(d[sp] || '')) return;     // unverändert
+      try { m.s.getRange(z, sp + 1).setValue(wert); geaendert.push(name); }
+      catch (err) { fehler.push(name); console.error('mitgliedSpeichern ' + k + ': ' + (err && err.message || err)); }
+    };
+    setz('vorname', vorname, vorname, 'Vorname');
+    setz('nachname', nachname, nachname, 'Nachname');
+    var gebText = geb ? Utilities.formatDate(geb, 'Europe/Vienna', 'dd.MM.yyyy') : '';
+    var gebAlt = appDeDatum_(d[m.sp.geburtsdatum]);
+    var gebGleich = gebAlt && geb ? Utilities.formatDate(gebAlt, 'Europe/Vienna', 'dd.MM.yyyy') === gebText : !geb && !d[m.sp.geburtsdatum];
+    if (!gebGleich) setz('geburtsdatum', geb || '', '\u0000', 'Geburtsdatum');
+    if (!gebGleich && geb) setz('jahrgang', geb.getFullYear(), String(geb.getFullYear()), 'Jahrgang');
+    var mobAlt = appTelefon_(d[m.sp.mobil]) || d[m.sp.mobil];
+    if (!mobUnver && String(mobil) !== String(mobAlt || '')) setz('mobil', mobil ? "'" + mobil : '', '\u0000', 'Telefon');
+    if (!mailUnver && email !== String(d[m.sp.email] || '').trim().toLowerCase()) setz('email', email, '\u0000', 'E-Mail');
+    setz('strasse', appText_(a.strasse, 80), appText_(a.strasse, 80), 'Straße');
+    setz('plz', String(a.plz || '').replace(/\D/g, '').slice(0, 5), String(a.plz || '').replace(/\D/g, '').slice(0, 5), 'PLZ');
+    setz('ort', appText_(a.ort, 60), appText_(a.ort, 60), 'Ort');
+    var mailAlt = appEmail_(d[m.sp.email]);
+    var kaderAlt = appListe_(d[m.sp.kader]);
+    if (kaderAlt.join('|') !== kader.join('|')) setz('kader', kader.join(', '), '\u0000', 'Kader');
+    setz('status', status, status, 'Status');
+  } finally {
+    lock.releaseLock();
+  }
+  // Kader geändert → „Spielt in“ (Spalte I) der App-Zugänge mit dieser Mitglieds-ID nachziehen (Geschwister: Vereinigung aller Kinder)
+  if (geaendert.indexOf('Kader') >= 0 && a.id) {
+    try {
+      var proId = {};
+      appMitgliederAlle_(o).liste.forEach(function (x) { if (x.id) proId[x.id] = x.kader; });
+      appAlleBenutzer_().forEach(function (u) {
+        var ids = appListe_(u.mitgliedsId);
+        if (ids.indexOf(String(a.id)) < 0) return;
+        var neu = [];
+        ids.forEach(function (id) { (proId[id] || []).forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); }); });
+        if (neu.join('|') !== u.spielt.join('|')) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(neu.join(', '));
+      });
+    } catch (x) { console.error('mitgliedSpeichern spielt: ' + (x && x.message || x)); }
+  }
+  // E-Mail geändert → App-Zugang (App-Benutzer Spalte C) mit dieser Mitglieds-ID und der alten Adresse umstellen,
+  // damit die Anmeldung mit der neuen Adresse klappt. Gibt es die neue Adresse schon als Zugang, wird nichts überschrieben.
+  var hinweis = '';
+  if (geaendert.indexOf('E-Mail') >= 0 && a.id && mailAlt && email) {
+    try {
+      var nutzer = appAlleBenutzer_();
+      if (nutzer.some(function (u) { return u.email === email; })) hinweis = ' App-Zugang mit ' + email + ' gibt es schon – alter Zugang bleibt, bitte im Tab App-Benutzer zusammenführen.';
+      else nutzer.forEach(function (u) {
+        if (u.email !== mailAlt || appListe_(u.mitgliedsId).indexOf(String(a.id)) < 0) return;
+        appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 3).setValue(email);
+        hinweis = ' App-Zugang auf die neue Adresse umgestellt.';
+      });
+    } catch (x) { console.error('mitgliedSpeichern mail: ' + (x && x.message || x)); hinweis = ' App-Zugang bitte im Tab App-Benutzer prüfen.'; }
+  }
+  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  if (fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + (geaendert.length ? ' (gespeichert: ' + geaendert.join(', ') + ')' : '') + '.' };
+  return { ok: true, text: (geaendert.length ? 'Gespeichert: ' + geaendert.join(', ') + '.' : 'Keine Änderung.') + hinweis, geaendert: geaendert };
 }
 
 /** Obmann: Beitrag bezahlt (1. / 2. Semester) in der Mitgliederliste abhaken. */
