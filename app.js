@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.10';
+const APP_VERSION = '0.9.11';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1741,6 +1741,24 @@ function mitgliedBearbeitenVerbinden(f, b) {
   });
 }
 
+// Knopf „Eigener QR-Zugang für …“ (Mitglieder-Seite und ab 0.9.11 Profil im Eltern-Zugang)
+function kindQrHtml(id, vorname) {
+  return `<div class="kind-qr"><button type="button" class="knopf knopf-leise knopf-klein" data-kind-qr="${esc(id)}">Eigener QR-Zugang für ${esc(vorname)}</button>
+        <div class="kind-qr-ziel"></div></div>`;
+}
+
+function kindQrVerbinden(ziel) {
+  ziel.querySelectorAll('[data-kind-qr]').forEach((k) => k.addEventListener('click', async () => {
+    const box = k.parentElement.querySelector('.kind-qr-ziel');
+    k.disabled = true; box.innerHTML = '<p class="hinweis klein">QR-Code wird erstellt …</p>';
+    const a = await api('kindQr', { token: lesen(SPEICHER.token), id: k.dataset.kindQr });
+    k.disabled = false;
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) { box.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Das hat nicht geklappt.')}</p>`; return; }
+    qrBoxZeigen(box, a, a.text);
+  }));
+}
+
 async function mitgliederLaden(b) {
   const trainer = ansicht(b) !== 'obmann';
   const seite = $('seite').dataset.seite;
@@ -1774,8 +1792,7 @@ async function mitgliederLaden(b) {
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
     const marken = r.obmann && m.karte && m.karte.offen > 0 ? `<span class="marke marke-klein">${euro(m.karte.offen)} offen</span>` : '';
-    const kindQr = m.id && !nurLesendObmann(benutzer) ? `<div class="kind-qr"><button type="button" class="knopf knopf-leise knopf-klein" data-kind-qr="${esc(m.id)}">Eigener QR-Zugang für ${esc(m.vorname)}</button>
-        <div class="kind-qr-ziel"></div></div>` : '';
+    const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
     return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
@@ -1795,15 +1812,7 @@ async function mitgliederLaden(b) {
           <p class="meldung" role="status"></p></form></section>` : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
-  ziel.querySelectorAll('[data-kind-qr]').forEach((k) => k.addEventListener('click', async () => {
-    const box = k.parentElement.querySelector('.kind-qr-ziel');
-    k.disabled = true; box.innerHTML = '<p class="hinweis klein">QR-Code wird erstellt …</p>';
-    const a = await api('kindQr', { token: lesen(SPEICHER.token), id: k.dataset.kindQr });
-    k.disabled = false;
-    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
-    if (!a.ok) { box.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Das hat nicht geklappt.')}</p>`; return; }
-    qrBoxZeigen(box, a, a.text);
-  }));
+  kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
     mitgliederLaden(b);
@@ -2346,6 +2355,7 @@ async function profilLaden(b) {
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
       ${beitrag}
       ${campBlock(r.camp, r.id, r.vorname)}
+      ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
     </section>
     ${(r.weitere || []).length ? `<h2 class="familie-titel">Familie</h2>` : ''}
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
@@ -2353,6 +2363,7 @@ async function profilLaden(b) {
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
       ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname) : ''}
       ${campBlock(w.camp, w.id, w.vorname)}
+      ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     <section class="karte"><h2>Meine Daten ändern</h2>
@@ -2368,6 +2379,7 @@ async function profilLaden(b) {
       </form></section>
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+  kindQrVerbinden(ziel);
   ziel.querySelectorAll('.camp').forEach((c) => {
     const m = c.querySelector('.meldung'), h = c.querySelector('.camp-haken');
     h.addEventListener('change', async () => {
