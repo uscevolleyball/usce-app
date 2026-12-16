@@ -24,7 +24,7 @@ const termine = (a) => ({ ok: true, stand: new Date().toISOString(), von: iso(0)
     absolviert, gefuehrtVon: absolviert ? B.name : '', kannAbsolviert: !a.alle }))],
   termine: [T('a', 1), T('b', 8, { status: 'entfällt', grund: 'Sperre VSE' }), T('c', 15), T('d', 35)] });
 const MG = (a) => {
-  const r = { ok: true, obmann: a.ansicht !== 'trainer', kaderListe: a.ansicht === 'trainer' ? [{ name: 'Kleinfeld', anzahl: 2 }] : [{ name: 'Kleinfeld', anzahl: 2 }, { name: 'U18', anzahl: 1 }], ohneKader: 1, stand: '' };
+  const r = { ok: true, obmann: a.ansicht !== 'trainer', kaderAlle: a.ansicht === 'trainer' ? undefined : ['Kleinfeld', 'U13', 'U18', 'U20'], kaderListe: a.ansicht === 'trainer' ? [{ name: 'Kleinfeld', anzahl: 2 }] : [{ name: 'Kleinfeld', anzahl: 2 }, { name: 'U18', anzahl: 1 }], ohneKader: 1, stand: '' };
   if (a.kader) {
     r.kader = a.kader;
     r.mitglieder = a.ansicht === 'trainer' ? [{ vorname: 'Anna', nachname: 'Berger', jahrgang: '2014', geburtsdatum: '01.02.2014', mobil: '0660 1', kader: ['Kleinfeld'] }]
@@ -54,7 +54,7 @@ const MG = (a) => {
         turnierAbsolviert: { ok: true, text: 'Turnier bestätigt.' },
         sperren: { ok: true, sperren, jahreskalender: [{ datum: iso(9), hallen: ['VSE'] }], hallen: ['VSE', 'MSE', 'VSK'], stand: new Date().toISOString() },
         sperreSpeichern: { ok: true, text: '1 Sperre(n) eingetragen.' }, sperrePruefen: { ok: true, text: 'Als geprüft abgehakt.' }, sperreLoeschen: { ok: true, text: 'Sperre entfernt.' },
-        mitglieder: MG(a), mitgliedBezahlt: { ok: true, text: '2. Semester als bezahlt markiert.' },
+        mitglieder: MG(a), mitgliedSpeichern: { ok: true, text: 'Gespeichert: Kader, Ort.', geaendert: ['Kader', 'Ort'] }, mitgliedBezahlt: { ok: true, text: '2. Semester als bezahlt markiert.' },
         verteiler: { ok: true, verteiler: [{ kader: 'all Members', mitglieder: 3, mitMail: 2 }, { kader: 'Kleinfeld', mitglieder: 2, mitMail: 2 }] },
         verteilerEntwurf: { ok: true, text: '1 Entwurf mit 2 Adressen im Vereins-Gmail erstellt.' },
         eingaben: { ok: true, gruppen: ['Kleinfeld'], gesperrt: [], sondertage: [{ datum: iso(3), art: 'turnier', text: 'Turnier: X (Kleinfeld)' }], freiTage: [], belege: [], stand: '' } }[a.aktion];
@@ -121,6 +121,10 @@ const MG = (a) => {
     ok((await page.$$('#navi a')).length === 8, name + ': Obmann: 8 Reiter inkl. Gehalt, Anwesenheit, Buffet (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
     await page.click('#navi a[data-seite=hallen]'); await page.waitForSelector('#formSperre');
+    // 0.9.10: Datum/Von/Bis bleiben in der Karte und überlappen nicht
+    const fb = await page.evaluate(() => { const k = document.querySelector('#formSperre').getBoundingClientRect(), g = (n) => document.querySelector('#formSperre [name=' + n + ']').getBoundingClientRect();
+      const d = g('datum'), v = g('von'), b = g('bis'); return { drin: [d, v, b].every(x => x.left >= k.left - 1 && x.right <= k.right + 1), frei: v.right <= b.left + 0.5 }; });
+    ok(fb.drin && fb.frei, name + ': Datum/Von/Bis innerhalb der Karte, ohne Überlappung ' + JSON.stringify(fb));
     ok(await page.isVisible('text=1 zu prüfen'), name + ': offene Sperre gezählt');
     await page.click('form.sperre-pruefen button');
     await page.waitForSelector('text=Wieder offen', { timeout: 5000 });
@@ -159,6 +163,19 @@ const MG = (a) => {
     await page.check('.bezahlt-haken[data-feld=sem2]');
     await page.waitForSelector('text=als bezahlt markiert');
     ok(aufrufe.some(a => a.aktion === 'mitgliedBezahlt' && a.feld === 'sem2' && a.wert === true && a.id === 'M0001'), name + ': Beitrag abgehakt');
+    // 0.9.10: Mitglied bearbeiten + Kader zuweisen
+    await page.click('.mitglied .bearbeiten-auf');
+    ok(await page.isVisible('.mitglied-bearbeiten input[name=kader][value=U18]'), name + ': alle Kader zur Auswahl');
+    ok(await page.isChecked('.mitglied-bearbeiten input[name=kader][value=Kleinfeld]'), name + ': eigener Kader angehakt');
+    ok(await page.inputValue('.mitglied-bearbeiten input[name=geburtsdatum]') === '2014-02-01', name + ': Geburtsdatum vorbefüllt');
+    await page.check('.mitglied-bearbeiten input[name=kader][value=U18]');
+    await page.uncheck('.mitglied-bearbeiten input[name=kader][value=U13]');
+    await page.fill('.mitglied-bearbeiten input[name=ort]', 'Seekirchen');
+    await page.screenshot({ path: path.join(OUT, name + '-mitglied-bearbeiten.png'), fullPage: false });
+    await page.click('.mitglied-bearbeiten button[type=submit]');
+    await page.waitForSelector('text=Gespeichert: Kader, Ort');
+    const sp = aufrufe.find(a => a.aktion === 'mitgliedSpeichern');
+    ok(sp && sp.id === 'M0001' && sp.kader.join() === 'Kleinfeld,U18' && sp.ort === 'Seekirchen' && sp.geburtsdatum === '2014-02-01', name + ': Mitglied gespeichert ' + JSON.stringify(sp && sp.kader));
     await page.waitForSelector('#formVerteiler');
     await page.selectOption('#formVerteiler select', 'Kleinfeld');
     await page.fill('#formVerteiler input[name=betreff]', 'Training');
