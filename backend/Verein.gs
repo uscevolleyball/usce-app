@@ -76,11 +76,14 @@ function AppTaeglich() {
   return r;
 }
 
-/** Einmalig im Vereinskonto ausführen: Tagestrigger für AppTaeglich (7 Uhr). */
+/** Einmalig im Vereinskonto ausführen: AppTaeglich (7 Uhr) und ab 0.9.14 AppViertelstunde (Mindestteilnehmer). */
 function AppTriggerEinrichten() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'AppTaeglich') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['AppTaeglich', 'AppViertelstunde'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
   ScriptApp.newTrigger('AppTaeglich').timeBased().everyDays(1).atHour(7).inTimezone('Europe/Vienna').create();
-  return 'Trigger AppTaeglich (täglich 7 Uhr) eingerichtet.';
+  ScriptApp.newTrigger('AppViertelstunde').timeBased().everyMinutes(15).create();
+  return 'Trigger eingerichtet: AppTaeglich (täglich 7 Uhr), AppViertelstunde (alle 15 Minuten).';
 }
 
 
@@ -1880,13 +1883,18 @@ function appAbsageNews_(o, b) {
 function appPflichtOffenNews_(o, b) {
   if (!b.spielt.length) return [];
   var hIso = appIso_(appHeute_()), grenze = appIso_(new Date(appHeute_().getTime() + APP_NEWS_PFLICHT_TAGE * 864e5));
+  var grenze2 = appIso_(new Date(appHeute_().getTime() + 2 * 864e5));
   var zusagen = appZusagenLesen_(o), out = [];
   appTermineRoh_(o).forEach(function (t) {
-    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || !appPflichtKader_(t.kader) || appTerminBegonnen_(t)) return;
+    // 0.9.14: auch Trainings mit Anmeldefrist (Trainingsregel), dort ab 2 Tage vorher
+    var pflicht = appPflichtKader_(t.kader), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
+    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || (!pflicht && !regel) || appTerminBegonnen_(t)) return;
+    if (!pflicht && t.datum > grenze2) return;
     if (!appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
     if ((zusagen[t.id] || []).some(function (x) { return appMeineZeile_(x.email, x.name, b); })) return;
+    var frist = regel && Number(regel.frist) ? ' Anmeldefrist: ' + appMinText_(appWienMin_(t.datum, t.beginn) - Number(regel.frist) * 60) + ', danach zählt eine Zusage als Spätmeldung.' : '';
     out.push({ id: 'Z|' + t.id, art: 'pflicht', titel: 'Bitte zu- oder absagen: ' + t.training, datum: t.datum, von: t.beginn, bis: t.ende,
-      text: 'In deinem Kader gilt An-/Abmeldepflicht. Bei einer Absage bitte den Grund angeben.', termin: t.id, sortierung: '' });
+      text: (pflicht ? 'In deinem Kader gilt An-/Abmeldepflicht. Bei einer Absage bitte den Grund angeben.' : 'Damit das Training stattfindet, braucht es genug Anmeldungen.') + frist, termin: t.id, sortierung: '' });
   });
   return out.sort(function (x, y) { return (x.datum + x.von).localeCompare(y.datum + y.von); });
 }
@@ -2679,4 +2687,193 @@ function appZugaengePruefen_(b) {
   r.ok = true;
   r.summe = Object.keys(r).filter(function (k) { return Array.isArray(r[k]); }).reduce(function (s, k) { return s + r[k].length; }, 0);
   return r;
+}
+
+
+// ───────────── 0.9.14: Trainingsregeln, Ampel, Mindestteilnehmer (Basti 16.12.) ─────────────
+// Jede Haupttrainerin / jeder Haupttrainer legt je Training fest: Mindestteilnehmer (Pflicht), Maximum (optional),
+// Anmeldefrist in Stunden vor Beginn (Standard 24) und erlaubte Spätmeldungen je Semester (Standard 3).
+// Gespeichert in der Skripteigenschaft TRAININGSREGELN (JSON je Trainingsname aus Spalte F im Tab „Termine“).
+// Spätmeldung = Zusage nach der Frist; sie wird in „App-Zusagen“ Spalte J markiert. Sind die Spätmeldungen aufgebraucht,
+// ist nach der Frist keine Zusage mehr möglich (Ampel rot). AppViertelstunde prüft 1 h vor Beginn das Minimum und
+// sagt das Training ab (Push an Zusagen + Haupttrainer:in), wenn zu wenige zugesagt haben und „automatisch absagen“ an ist.
+
+var APP_REGEL_FRIST = 24, APP_REGEL_SPAET = 3, APP_MINDEST_VORLAUF = 60;
+
+function appRegeln_() { return appJsonProp_('TRAININGSREGELN'); }
+function appRegelFuer_(training) { var r = appRegeln_()[String(training || '').trim()]; return r && r.min ? r : null; }
+
+/** Minuten seit 1970 für ein Wiener Datum + Uhrzeit (beide Seiten gleich gerechnet, Zeitzone kürzt sich heraus). */
+function appWienMin_(iso, hm) {
+  var p = String(iso).split('-'), z = /(\d{1,2}):(\d{2})/.exec(String(hm || '')) || [0, 0, 0];
+  return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), Number(z[1]), Number(z[2])) / 60000;
+}
+function appJetztMin_() { return appWienMin_(appIso_(appHeute_()), Utilities.formatDate(new Date(), 'Europe/Vienna', 'HH:mm')); }
+function appMinText_(min) {
+  var d = new Date(min * 60000);
+  return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getUTCDay()] + ' ' + ('0' + d.getUTCDate()).slice(-2) + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '. '
+    + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+}
+
+/** Beginn des laufenden Semesters (1.9. bzw. 1.3.). */
+function appSemesterBeginn_(d) {
+  d = d || appHeute_();
+  var m = d.getMonth();
+  return m >= 8 ? new Date(d.getFullYear(), 8, 1) : m < 2 ? new Date(d.getFullYear() - 1, 8, 1) : new Date(d.getFullYear(), 2, 1);
+}
+
+/** Spätmeldungen der Person für dieses Training im laufenden Semester (ohne den Termin ohneId). */
+function appSpaetBenutzt_(zusagen, b, training, ohneId) {
+  var ab = appSemesterBeginn_(), n = 0, tr = appNorm_(training);
+  Object.keys(zusagen).forEach(function (id) {
+    if (id === ohneId) return;
+    zusagen[id].forEach(function (x) {
+      if (!x.spaet || x.antwort !== 'zu' || appNorm_(x.training) !== tr || !appMeineZeile_(x.email, x.name, b)) return;
+      if (x.zeit instanceof Date && x.zeit < ab) return;
+      n++;
+    });
+  });
+  return n;
+}
+
+/** Zusage gegen die Regel prüfen. t = Termin (id, datum ISO, beginn, training). → { spaet, text } oder { fehler } */
+function appRegelPruefen_(o, b, t, alteZeile) {
+  var r = appRegelFuer_(t.training);
+  if (!r) return { spaet: false };
+  var schonZu = alteZeile && String(alteZeile[5]) === 'zu';
+  var zusagen = appZusagenLesen_(o), zs = zusagen[t.id] || [];
+  if (schonZu) return { spaet: alteZeile[9] === true || String(alteZeile[9]).toUpperCase() === 'TRUE' };
+  if (r.max) {
+    var zu = zs.filter(function (x) { return x.antwort === 'zu' && !appMeineZeile_(x.email, x.name, b); }).length;
+    if (zu >= r.max) return { fehler: 'Das Training ist voll (höchstens ' + r.max + ' Teilnehmer:innen).' };
+  }
+  var frist = Number(r.frist) || 0;
+  if (frist <= 0 || appIstNurGast_(b)) return { spaet: false };
+  var fristMin = appWienMin_(t.datum, t.beginn) - frist * 60;
+  if (appJetztMin_() <= fristMin) return { spaet: false };
+  var limit = r.spaet === 0 ? 0 : Number(r.spaet) || 0, benutzt = appSpaetBenutzt_(zusagen, b, t.training, t.id);
+  if (benutzt >= limit) return { fehler: 'Die Anmeldefrist (' + frist + ' h vor Beginn) ist vorbei' + (limit ? ' und deine ' + limit + ' Spätmeldungen in diesem Semester sind aufgebraucht' : '') + '. Bitte melde dich direkt bei deiner Trainerin bzw. deinem Trainer.' };
+  var rest = limit - benutzt - 1;
+  return { spaet: true, text: 'Spätmeldung ' + (benutzt + 1) + ' von ' + limit + ' in diesem Semester. ' + (rest > 0 ? 'Noch ' + rest + ' übrig.' : 'Achtung: Beim nächsten Mal ist nach der Frist keine Nachmeldung mehr möglich.') };
+}
+
+/** Anzeige im Termin (Ansicht Mitglied): Frist, Ampel, Min/Max, Anzahl Zusagen. */
+function appRegelInfo_(t, b, zs, zusagen) {
+  var r = appRegelFuer_(t.training);
+  if (!r) return;
+  var zu = zs.filter(function (x) { return x.antwort === 'zu'; }).length;
+  t.regel = { min: r.min, max: r.max || 0, frist: Number(r.frist) || 0, zu: zu };
+  if (r.max && zu >= r.max && t.meineAntwort !== 'zu') t.voll = true;
+  if (!t.regel.frist || appIstNurGast_(b)) return;
+  var fristMin = appWienMin_(t.datum, t.beginn) - t.regel.frist * 60, limit = Number(r.spaet) || 0;
+  t.fristText = appMinText_(fristMin);
+  t.nachFrist = appJetztMin_() > fristMin;
+  var benutzt = appSpaetBenutzt_(zusagen, b, t.training, t.id);
+  t.ampel = { benutzt: benutzt, limit: limit, farbe: benutzt >= limit ? 'rot' : benutzt >= limit - 1 ? 'gelb' : 'gruen' };
+  t.spaetGesperrt = t.nachFrist && benutzt >= limit && t.meineAntwort !== 'zu';
+}
+
+/** Trainings, in denen ich Haupttrainer:in bin (ab heute); Ansicht Obmann: alle. */
+function appRegelTrainings_(o, b, alle) {
+  var hIso = appIso_(appHeute_()), name = appNorm_(b.name), m = {};
+  appTermineRoh_(o).forEach(function (t) {
+    if (t.datum < hIso || !t.training) return;
+    if (!alle && appNorm_(t.haupt) !== name) return;
+    var e = m[t.training] = m[t.training] || { training: String(t.training), kader: {}, haupt: {} };
+    appListe_(t.kader).forEach(function (k) { e.kader[k] = true; });
+    if (t.haupt) e.haupt[t.haupt] = true;
+  });
+  return Object.keys(m).sort(function (x, y) { return x.localeCompare(y, 'de'); }).map(function (k) {
+    return { training: k, kader: Object.keys(m[k].kader), haupt: Object.keys(m[k].haupt) };
+  });
+}
+
+function appTrainingsRegeln_(b, a) {
+  var alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
+  if (!alle && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), regeln = appRegeln_();
+  var liste = appRegelTrainings_(o, b, alle).map(function (x) { x.regel = regeln[x.training] && regeln[x.training].min ? regeln[x.training] : null; return x; });
+  var eigene = alle ? appRegelTrainings_(o, b, false).map(function (x) { return x.training; }) : liste.map(function (x) { return x.training; });
+  return { ok: true, trainings: liste, offen: liste.filter(function (x) { return !x.regel && eigene.indexOf(x.training) >= 0; }).map(function (x) { return x.training; }),
+    darfAlle: alle && !b.nurLesen, standard: { frist: APP_REGEL_FRIST, spaet: APP_REGEL_SPAET } };
+}
+
+function appTrainingsRegelSpeichern_(b, a) {
+  var alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!alle && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), training = String(a.training || '').trim();
+  var meine = appRegelTrainings_(o, b, alle).map(function (x) { return x.training; });
+  if (!training || meine.indexOf(training) < 0) return appFehler_('ROLLE', 'Regeln stellt die Haupttrainerin bzw. der Haupttrainer des Trainings ein.');
+  var ganz = function (x) { return String(x === undefined || x === null ? '' : x).trim() === '' ? null : Math.round(Number(x)); };
+  var min = ganz(a.min), max = ganz(a.max), frist = ganz(a.frist), spaet = ganz(a.spaet);
+  if (!(min >= 1 && min <= 60)) return appFehler_('EINGABE', 'Bitte die Mindestteilnehmerzahl angeben (1–60).');
+  if (max !== null && (isNaN(max) || max < min || max > 99)) return appFehler_('EINGABE', 'Das Maximum muss leer oder mindestens so groß wie das Minimum sein.');
+  if (frist === null) frist = APP_REGEL_FRIST;
+  if (isNaN(frist) || frist < 0 || frist > 168) return appFehler_('EINGABE', 'Anmeldefrist: 0 bis 168 Stunden.');
+  if (spaet === null) spaet = APP_REGEL_SPAET;
+  if (isNaN(spaet) || spaet < 0 || spaet > 20) return appFehler_('EINGABE', 'Spätmeldungen: 0 bis 20 je Semester.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var regeln = appRegeln_();
+    regeln[training] = { min: min, max: max || 0, frist: frist, spaet: spaet, auto: a.auto !== false && a.auto !== 'false', von: b.name, am: appIso_(appHeute_()) };
+    appJsonPropSetzen_('TRAININGSREGELN', regeln);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Gespeichert: ' + training + ' · mind. ' + min + (max ? ', höchstens ' + max : '') + ' · Frist ' + frist + ' h · ' + spaet + ' Spätmeldungen je Semester.' };
+}
+
+/** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
+function AppViertelstunde() {
+  var r = appMindestPruefen_();
+  if (r.abgesagt.length) Logger.log(JSON.stringify(r));
+  return r;
+}
+
+function appMindestPruefen_() {
+  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [] };
+  if (!Object.keys(regeln).length) return out;
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), hIso = appIso_(appHeute_()), jetzt = appJetztMin_();
+  var erledigt = appJsonProp_('MINDEST_GEPRUEFT'), neuErledigt = {};
+  Object.keys(erledigt).forEach(function (id) { if (erledigt[id] >= hIso) neuErledigt[id] = erledigt[id]; });   // nur heute behalten
+  var zusagen = appZusagenLesen_(o), benutzer = null;
+  appTermineRoh_(o).forEach(function (t) {
+    if (t.datum !== hIso || t.status !== 'geplant' || neuErledigt[t.id]) return;
+    var r = regeln[String(t.training || '').trim()];
+    if (!r || !r.min || r.auto === false) return;
+    var bis = appWienMin_(t.datum, t.beginn) - jetzt;
+    if (bis <= 0 || bis > APP_MINDEST_VORLAUF) return;
+    neuErledigt[t.id] = hIso;
+    out.geprueft++;
+    var zu = (zusagen[t.id] || []).filter(function (x) { return x.antwort === 'zu'; });
+    if (zu.length >= r.min) return;
+    var grund = 'Zu wenige Anmeldungen (' + zu.length + ' von mindestens ' + r.min + ')';
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    var w;
+    try {
+      var z = appTerminZeile_(tm, t.id);
+      if (!z || String(z.werte[11] || 'geplant') !== 'geplant') return;
+      w = z.werte;
+      tm.getRange(z.zeile, 12, 1, 2).setValues([['abgesagt', grund]]);
+      tm.getRange(z.zeile, 16, 1, 2).setValues([['App (Mindestteilnehmer)', new Date()]]);
+    } finally {
+      lock.releaseLock();
+    }
+    benutzer = benutzer || appAlleBenutzer_();
+    var ht = benutzer.filter(function (u) { return u.aktiv && t.haupt && appNorm_(u.name) === appNorm_(t.haupt); })[0];
+    if (ht && ht.trainerDatei && !appSpielerTraining_(t) && w[1] instanceof Date)
+      appAusfallVermerken_({ trainerDatei: ht.trainerDatei }, w[1], w[3], w[4], 'Ausgefallen (zu wenige Anmeldungen): ' + t.training);
+    appPushAn_(zu.map(function (x) { return x.email; }).concat(ht ? [ht.email] : []), {
+      titel: 'Training fällt aus: ' + t.training,
+      text: appDeText_(appDatum_(t.datum)) + ', ' + t.beginn + ' – ' + grund + '.',
+      url: './#termine/' + encodeURIComponent(t.id), tag: 'termin-' + t.id
+    });
+    out.abgesagt.push({ id: t.id, training: t.training, zu: zu.length, min: r.min });
+  });
+  appJsonPropSetzen_('MINDEST_GEPRUEFT', neuErledigt);
+  if (out.abgesagt.length) CacheService.getScriptCache().put('gen', Date.now() + '-m', 21600);
+  return out;
 }

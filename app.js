@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.13';
+const APP_VERSION = '0.9.14';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -544,6 +544,7 @@ function appZeigen(b) {
   ansichtLeiste(b);
   kindLeiste(b);
   seiteZeichnen();
+  if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -878,14 +879,34 @@ function termineListe(r, mitAktionen, liste, leer) {
 /** Liste aller aktiven Trainer:innen (für Vertretung und Assistenz), kommt mit den Terminen. */
 let trainerListe = [];
 
+/** 0.9.14: Frist, Ampel (Spätmeldungen) und Teilnehmergrenzen über den Zu-/Absage-Knöpfen. */
+function regelZeile(t) {
+  const teile = [];
+  if (t.fristText) teile.push(t.nachFrist ? `Anmeldefrist vorbei (${esc(t.fristText)})` : `Anmelden bis ${esc(t.fristText)}`);
+  if (t.regel) teile.push(`${t.regel.zu} zugesagt · mind. ${t.regel.min}${t.regel.max ? ` · höchstens ${t.regel.max}` : ''}`);
+  if (!teile.length) return '';
+  const a = t.ampel;
+  const punkte = a && a.limit ? `<span class="ampel ampel-${a.farbe}" title="Spätmeldungen in diesem Semester: ${a.benutzt} von ${a.limit}">${Array.from({ length: a.limit }, (_, i) => `<i class="${i < a.benutzt ? 'voll' : ''}"></i>`).join('')}</span>` : '';
+  let hinweis = '';
+  if (t.spaetGesperrt) hinweis = '<p class="hinweis klein warn-text">Deine Spätmeldungen für dieses Semester sind aufgebraucht – nach der Frist ist keine Zusage mehr möglich. Absagen geht immer.</p>';
+  else if (t.nachFrist && t.meineAntwort !== 'zu' && a) hinweis = `<p class="hinweis klein">Eine Zusage jetzt zählt als Spätmeldung (${a.benutzt} von ${a.limit} genutzt).</p>`;
+  else if (t.voll && t.meineAntwort !== 'zu') hinweis = '<p class="hinweis klein warn-text">Das Training ist voll.</p>';
+  return `<p class="regel-zeile hinweis klein">${teile.join(' · ')} ${punkte}</p>${hinweis}`;
+}
+
 /** Aktionen je Termin: Zu-/Absage, Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
   const teile = [];
   if (t.kannZusagen) {
+    // 0.9.14: Krank-Knopf, Anmeldefrist/Ampel, Maximum
+    const zuGesperrt = t.meineAntwort !== 'zu' && (t.spaetGesperrt || t.voll);
+    const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank';
     teile.push(`<form class="zusage" data-id="${esc(t.id)}">
+        ${regelZeile(t)}
         <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
-          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}">Zusagen</button>
-          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab'}">Absagen</button>
+          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}"${zuGesperrt ? ' disabled' : ''}>${t.voll && zuGesperrt ? 'Voll' : 'Zusagen'}</button>
+          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' && !krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab' && !krank}">Absagen</button>
+          <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
         </div>
         ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
         <div class="absage-grund" hidden>
@@ -1231,7 +1252,7 @@ function termineLaden(b) {
       const t = alleTermine(r).find((x) => x.id === detailId);
       ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
     } else {
-      const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
+      const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
       const liste = (rb.slice().reverse()).concat(r.termine || []);
       const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r)
@@ -1253,6 +1274,7 @@ function termineLaden(b) {
     }));
     ziel.querySelectorAll('[data-tag]').forEach((k) => k.addEventListener('click', () => { kalenderTag = k.dataset.tag; termineNeuZeichnen(); }));
     if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
+    if ($('regelnDetails')) $('regelnDetails').addEventListener('toggle', () => { if ($('regelnDetails').open) regelnLaden(); });
     const neuLaden = (antwort) => {
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
       setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
@@ -1299,9 +1321,15 @@ function termineLaden(b) {
         schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, neuLaden);
         return;
       }
+      if (wahl === 'krank') {   // 0.9.14: ein Tipp = Absage mit Grund „Krank“; nochmal tippen = zurücknehmen
+        const weg = bisher && bisher.value === 'krank';
+        schreibAnfrage(f, 'zusage', weg ? { id: f.dataset.id, antwort: '' } : { id: f.dataset.id, antwort: 'ab', grund: 'krank' }, neuLaden);
+        return;
+      }
       if (wahl === 'ab' && !(bisher && bisher.value === 'ab') && panel) { panel.hidden = !panel.hidden; if (!panel.hidden) f.abgrund.focus(); return; }
       const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
-      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, neuLaden);
+      // Spätmeldung: Hinweis (x von y) etwas länger stehen lassen
+      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, (r) => (r && r.spaet && /Spätmeldung/.test(r.text || '') ? setTimeout(() => neuLaden(r), 3500) : neuLaden(r)));
     });
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
@@ -3976,4 +4004,80 @@ async function kindQrEinloesen(code) {
   history.replaceState(null, '', location.pathname + '#start');
   v.hidden = true;
   appZeigen(r.benutzer);
+}
+
+
+// ── 0.9.14: Trainingsregeln (Haupttrainer:in): Mindestteilnehmer Pflicht, Maximum optional, Anmeldefrist, Spätmeldungen ──
+
+function regelnKarte() {
+  return `<section class="karte"><details id="regelnDetails"><summary>Trainingsregeln: Mindestteilnehmer, Anmeldefrist, Ampel</summary>
+      <div id="regelnInhalt"><p class="hinweis">Wird geladen …</p></div></details></section>`;
+}
+
+function regelText(g) {
+  return g ? `mind. ${g.min}${g.max ? ' · höchstens ' + g.max : ''} · Frist ${g.frist} h · ${g.spaet} Spätmeldungen/Semester${g.auto === false ? ' · keine automatische Absage' : ''}` : 'noch nicht festgelegt';
+}
+
+async function regelnLaden() {
+  const ziel = $('regelnInhalt');
+  if (!ziel) return;
+  const r = await api('trainingsRegeln', { token: lesen(SPEICHER.token) });
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Konnte nicht geladen werden.')}</p>`; return; }
+  if (!r.trainings.length) { ziel.innerHTML = '<p class="hinweis">Du bist bei keinem kommenden Training als Haupttrainer:in eingetragen.</p>'; return; }
+  ziel.innerHTML = `<p class="hinweis klein">Sind 1 Stunde vor Beginn weniger als das Minimum angemeldet, fällt das Training automatisch aus (Push an alle Zusagen und an dich). Nach der Anmeldefrist zählt eine Zusage als Spätmeldung; sind die Spätmeldungen eines Semesters aufgebraucht, ist danach keine Zusage mehr möglich.</p>
+    <ul class="liste regel-liste">${r.trainings.map((x) => `<li><div><strong>${esc(x.training)}</strong><br><span class="hinweis klein">${esc(x.kader.join(', '))}${r.darfAlle && x.haupt.length ? ' · ' + esc(x.haupt.join(', ')) : ''}</span><br><span class="klein${x.regel ? '' : ' warn-text'}">${esc(regelText(x.regel))}</span></div>
+      <button type="button" class="knopf knopf-klein knopf-leise" data-regel="${esc(x.training)}">${x.regel ? 'Ändern' : 'Festlegen'}</button></li>`).join('')}</ul>`;
+  ziel.querySelectorAll('[data-regel]').forEach((k) => k.addEventListener('click', () => {
+    const x = r.trainings.find((y) => y.training === k.dataset.regel);
+    regelDialog([x], r.standard, false, regelnLaden);
+  }));
+}
+
+let regelGeprueft = false;
+async function regelPflichtPruefen() {
+  if (regelGeprueft || !benutzer || !hatRolle(benutzer, 'trainer')) return;
+  regelGeprueft = true;
+  const r = await api('trainingsRegeln', { token: lesen(SPEICHER.token) });
+  if (!r.ok || !(r.offen || []).length) return;
+  regelDialog(r.trainings.filter((x) => r.offen.indexOf(x.training) >= 0), r.standard, true, () => { if ($('regelnInhalt')) regelnLaden(); });
+}
+
+/** Dialog: Regeln für ein oder mehrere Trainings. pflicht = beim ersten Öffnen nach dem Update, nicht wegklickbar. */
+function regelDialog(liste, standard, pflicht, fertig) {
+  const d = document.createElement('dialog');
+  d.className = 'qr-dialog regel-dialog';
+  const feld = (x, i) => {
+    const g = x.regel || {};
+    return `<form class="regel-form" data-training="${esc(x.training)}">
+      <h3>${esc(x.training)}</h3><p class="hinweis klein">${esc(x.kader.join(', '))}</p>
+      <div class="regel-gitter">
+        <label>Mindestteilnehmer <span class="pflicht">*</span><input type="number" name="min" min="1" max="60" inputmode="numeric" required value="${g.min || ''}"></label>
+        <label>Maximum <span class="hinweis klein">(optional)</span><input type="number" name="max" min="1" max="99" inputmode="numeric" value="${g.max || ''}"></label>
+        <label>Anmeldefrist (Stunden vorher)<input type="number" name="frist" min="0" max="168" inputmode="numeric" value="${g.frist != null ? g.frist : standard.frist}"></label>
+        <label>Spätmeldungen je Semester<input type="number" name="spaet" min="0" max="20" inputmode="numeric" value="${g.spaet != null ? g.spaet : standard.spaet}"></label>
+      </div>
+      <label class="auswahl"><input type="checkbox" name="auto"${g.auto === false ? '' : ' checked'}> Training automatisch absagen, wenn 1 h vorher das Minimum fehlt</label>
+      <button type="submit" class="knopf knopf-klein">Speichern</button>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  };
+  d.innerHTML = `<h2>${pflicht ? 'Bitte kurz einstellen' : 'Trainingsregeln'}</h2>
+    ${pflicht ? '<p class="hinweis">Neu in der App: Für jedes Training, das du als Haupttrainer:in leitest, brauchen wir die <strong>Mindestteilnehmerzahl</strong>. Maximum, Anmeldefrist und Spätmeldungen kannst du anpassen (Standard 24 h und 3 je Semester). Später änderbar unter Termine → Trainingsregeln.</p>' : ''}
+    ${liste.map(feld).join('')}
+    ${pflicht ? '' : '<button type="button" class="knopf knopf-klein knopf-leise zu">Schließen</button>'}`;
+  let offen = liste.length;
+  d.querySelectorAll('form.regel-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'trainingsRegelSpeichern', { training: f.dataset.training, min: f.min.value, max: f.max.value, frist: f.frist.value, spaet: f.spaet.value, auto: f.auto.checked }, () => {
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+      if (!f.dataset.fertig) { f.dataset.fertig = '1'; offen--; }
+      f.classList.add('erledigt');
+      if (offen <= 0) setTimeout(() => d.close(), pflicht ? 900 : 600);
+    });
+  }));
+  if (pflicht) d.addEventListener('cancel', (e) => e.preventDefault());
+  const zu = d.querySelector('.zu');
+  if (zu) zu.addEventListener('click', () => d.close());
+  d.addEventListener('close', () => { d.remove(); if (fertig) fertig(); });
+  document.body.appendChild(d);
+  d.showModal();
 }

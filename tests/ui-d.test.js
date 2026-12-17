@@ -113,7 +113,7 @@ const termine = (a) => {
     ok(await page.isVisible('text=Verantwortlich (Schlüssel)'), name + ': Kraiwiesen mit Verantwortlichen');
     const kn = await page.$$eval('form.zusage .zusage-knoepfe button', bs => bs.map(x => { const r = x.getBoundingClientRect(); return { y: Math.round(r.top), w: Math.round(r.width), sichtbar: getComputedStyle(x).visibility !== 'hidden' && r.width > 0 }; }));
     console.log(name + ' Zusage-Knöpfe ' + JSON.stringify(kn));
-    ok(kn.length === 2 && kn.every(k => k.sichtbar && k.w >= 100) && kn[0].y === kn[1].y, name + ': Zusagen/Absagen nebeneinander');
+    ok(kn.length === 3 && kn.every(k => k.sichtbar && k.w >= 80) && kn.every(k => k.y === kn[0].y), name + ': Zusagen/Absagen/Krank nebeneinander');
     await page.click('form.zusage button[value=zu]');
     await page.waitForSelector('text=Meine Antwort', { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'zusage' && a.antwort === 'zu'), name + ': Zusage gesendet');

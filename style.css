@@ -945,3 +945,24 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 .reaktiv-form { border-bottom: 1px solid var(--rand); padding-bottom: 10px; margin-bottom: 10px; }
 .reaktiv-form .kader-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 10px; margin-bottom: 8px; }
 #inaktivKarte p { margin: 8px 0; }
+
+/* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */
+.zusage-knoepfe .knopf[value="krank"] { flex: 0.9 1 0; }
+.knopf:disabled { opacity: .45; cursor: not-allowed; }
+.regel-zeile { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.warn-text { color: var(--gold-hell); }
+.ampel { display: inline-flex; gap: 4px; vertical-align: middle; }
+.ampel i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-block; box-sizing: border-box; }
+.ampel i.voll { background: currentColor; }
+.ampel-gruen { color: var(--gruen); } .ampel-gelb { color: var(--gold-hell); } .ampel-rot { color: var(--rot); }
+.regel-dialog { width: min(92vw, 440px); max-width: min(92vw, 440px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; }
+.regel-form { border-top: 1px solid var(--rand); padding-top: 10px; margin-top: 10px; display: grid; gap: 8px; }
+.regel-form h3 { margin: 0; }
+.regel-form > .hinweis { margin: 0; }
+.regel-form.erledigt h3::after { content: ' ✓'; color: var(--gruen); }
+.regel-gitter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.regel-gitter label { display: grid; gap: 4px; min-width: 0; font-size: .9em; }
+.regel-gitter input { width: 100%; min-width: 0; box-sizing: border-box; }
+.regel-form .pflicht { color: var(--rot); }
+.regel-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.regel-liste li > div { min-width: 0; }
