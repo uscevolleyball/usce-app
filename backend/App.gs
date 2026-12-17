@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.15',
+  VERSION: '0.9.16',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -80,7 +80,7 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
@@ -187,6 +187,17 @@ function appVerarbeiten_(a) {
     case 'profilBild':    return appMitSitzung_(a.token, function (b) { return appProfilBild_(b, a); });
     case 'spitzname':     return appMitSitzung_(a.token, function (b) { return appSpitznameSetzen_(b, a); });
     case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
+    case 'spieltage':     return appMitSitzung_(a.token, function (b) { return appSpieltage_(b, a); });
+    case 'spieltagSpeichern': return appMitSitzung_(a.token, function (b) { return appSpieltagSpeichern_(b, a); });
+    case 'spieltagLoeschen': return appMitSitzung_(a.token, function (b) { return appSpieltagLoeschen_(b, a); });
+    case 'livestream':    return appMitSitzung_(a.token, function (b) { return appLivestreamSetzen_(b, a); });
+    case 'events':        return appMitSitzung_(a.token, function (b) { return appEvents_(b, a); });
+    case 'terminExtras':  return appMitSitzung_(a.token, function (b) { return appTerminExtras_(b, a); });
+    case 'chatSenden':    return appMitSitzung_(a.token, function (b) { return appChatSenden_(b, a); });
+    case 'chatLoeschen':  return appMitSitzung_(a.token, function (b) { return appChatLoeschen_(b, a); });
+    case 'fahrtSpeichern': return appMitSitzung_(a.token, function (b) { return appFahrtSpeichern_(b, a); });
+    case 'fahrtMitfahren': return appMitSitzung_(a.token, function (b) { return appFahrtMitfahren_(b, a); });
+    case 'fahrtLoeschen': return appMitSitzung_(a.token, function (b) { return appFahrtLoeschen_(b, a); });
     case 'trainingsRegeln': return appMitSitzung_(a.token, function (b) { return appTrainingsRegeln_(b, a); });
     case 'trainingsRegelSpeichern': return appMitSitzung_(a.token, function (b) { return appTrainingsRegelSpeichern_(b, a); });
     case 'inaktivSetzen': return appMitSitzung_(a.token, function (b) { return appInaktivSetzen_(b, a); });
@@ -1876,12 +1887,16 @@ function appSperrenZeilen_(o) {
 function appJkDaten_(o) {
   var s = o.getSheetByName('JK-Daten');
   if (!s || s.getLastRow() < 2) return [];
-  return s.getRange(2, 1, s.getLastRow() - 1, 4).getDisplayValues().map(function (z) {
+  var jk = s.getRange(2, 1, s.getLastRow() - 1, 4).getDisplayValues().map(function (z) {
     var iso = appIsoAusDe_(z[0]);
     var sp = String(z[3] || '');
-    return { d: iso ? appDatum_(iso) : null, kader: String(z[1] || '').trim(), bezeichnung: String(z[2] || '').trim(),
-      hallen: /alle/i.test(sp) ? APP_HALLEN.slice() : APP_HALLEN.filter(function (h) { return sp.indexOf(h) >= 0; }) };
+    var bez = String(z[2] || '').trim();
+    return { d: iso ? appDatum_(iso) : null, kader: String(z[1] || '').trim(), bezeichnung: bez,
+      hallen: /alle/i.test(sp) ? APP_HALLEN.slice() : APP_HALLEN.filter(function (h) { return sp.indexOf(h) >= 0; }),
+      ort: typeof appSpieltagOrt_ === 'function' ? appSpieltagOrt_(bez) : '', quelle: 'jk' };
   }).filter(function (j) { return j.d; });
+  // 0.9.16: Spieltage aus der Turnierplanung der App (Tab „App-Spieltage“) – gleicher Aufbau, Ort als eigenes Feld
+  return typeof appSpieltageApp_ === 'function' ? appSpieltageApp_(o, jk) : jk;
 }
 
 /** Neue Sperre(n) anlegen oder eine bestehende ändern (Zeit begrenzen, Grund). Von/Bis leer = ganzer Tag. */
@@ -2599,7 +2614,7 @@ function appIcsText_(tok, p) {
       appJkDaten_(o).forEach(function (j) {
         if (!j.kader || j.d < ab || j.d > bis) return;
         // Basti 17.12.: Heimspiel nur, wenn als Ort VS oder MS Eugendorf angegeben ist (nicht, weil eine Halle gesperrt ist)
-        var ort = appSpieltagOrt_(j.bezeichnung), heim = appIstHeimOrt_(ort);
+        var ort = j.ort || appSpieltagOrt_(j.bezeichnung), heim = appIstHeimOrt_(ort);
         if (art === 'heimspiele' && !heim) return;
         appListe_(j.kader).forEach(function (k) {
           if (kader.length && kader.indexOf(k) < 0) return;

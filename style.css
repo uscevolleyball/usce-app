@@ -236,7 +236,7 @@ li { margin-bottom: 4px; }
 /* ── Anmeldung und Navigation (Phase A) ── */
 label { display: block; font-weight: 600; margin: 4px 0 6px; }
 
-input[type="email"], input[type="text"], input[type="tel"], input:not([type]) {
+input[type="email"], input[type="text"], input[type="tel"], input:not([type]), input[type="url"], input[type="number"] {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -983,3 +983,49 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 .pb-spitz { display: grid; gap: 8px; margin-top: 10px; }
 .pb-spitz input { width: 100%; box-sizing: border-box; }
 .mk-kopf img.mk-bild { border-radius: 50%; object-fit: cover; }
+
+/* 0.9.16: Spieltage, Events, Live, Fahrgemeinschaft, Chat */
+.st-liste, .chat-liste, .fahrt-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.st-eintrag { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--rand); }
+.st-eintrag.st-vorbei { opacity: .6; }
+.st-heim .st-datum { background: var(--gold); color: var(--auf-gold); }
+.st-datum { display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--gold-flaeche-2); padding: 4px 0; font-size: .85rem; }
+.st-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-live { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.live-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; width: 100%; }
+.live-form label { min-width: 0; display: grid; gap: 2px; font-size: .85rem; }
+.live-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+.live-form .meldung { grid-column: 1 / -1; margin: 0; }
+.live-knopf { text-decoration: none; }
+.live-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.live-liste li > div { min-width: 0; display: flex; flex-direction: column; }
+.ev-liste .live-knopf { margin-top: 6px; margin-right: 6px; }
+details.extras { border-top: 1px solid var(--rand); padding: 8px 0; }
+details.extras:first-child { border-top: 0; }
+details.extras > summary { font-weight: 700; cursor: pointer; }
+.fahrt { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.fahrt > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-liste { margin: 8px 0; max-height: 50vh; overflow-y: auto; }
+.chat-zeile { display: flex; gap: 8px; align-items: flex-start; }
+.chat-meins { flex-direction: row-reverse; }
+.chat-blase { position: relative; background: var(--gold-flaeche); border-radius: 12px; padding: 6px 10px; min-width: 0; max-width: 80%; overflow-wrap: anywhere; }
+.chat-meins .chat-blase { background: var(--gold-flaeche-2); }
+.chat-blase p { margin: 2px 0 0; }
+.chat-weg { position: absolute; top: 2px; right: 4px; background: none; border: 0; color: var(--text-leise); cursor: pointer; }
+.ava-klein { width: 30px; height: 30px; font-size: .85rem; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.chat-form input { min-width: 0; width: 100%; box-sizing: border-box; }
+.chat-form .meldung { grid-column: 1 / -1; margin: 0; }
+.einfuegen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.einfuegen .einf-name { flex-basis: 100%; overflow-wrap: anywhere; }
+.label-text { display: block; margin-bottom: 4px; }
+/* 0.9.16: Live-Link-Formular kompakt */
+.st-live .live-knopf { width: auto; flex: 0 0 auto; min-height: 36px; margin: 0; padding: 6px 14px; }
+.live-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.live-form label { font-weight: 600; }
+.live-form input { margin-bottom: 0; min-height: 40px; font-size: 1rem; }
+.live-form .knopf-klein { margin: 0; }
+.st-eintrag .st-live { grid-column: 2 / -1; margin-top: 0; }
+.st-eintrag .st-live:empty { display: none; }
+.st-live .live-form { flex: 1 1 100%; }
+.st-eintrag > .knopf-klein { margin: 0; }

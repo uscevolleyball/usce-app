@@ -1741,6 +1741,7 @@ function appNews_(b, a) {
   if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
+  try { liste = appLiveNews_(o).concat(liste); } catch (x) { console.error('Live-News: ' + (x && x.stack || x)); }   // 0.9.16
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
@@ -2120,6 +2121,12 @@ function appBuffet_(b, a) {
     r.turniere = {};
     appJkDaten_(o).forEach(function (j) { var d = appIso_(j.d); if (d >= hIso && j.kader) r.turniere[d] = (r.turniere[d] || []).concat(appListe_(j.kader)); });
     r.vorlage = { dienste: APP_BUFFET_DIENSTE.join('\n'), bring: APP_BUFFET_BRING.join('\n') };
+    // 0.9.16: Heimspiele aus der Turnierplanung als Auswahl (Datum, Anlass, Halle)
+    r.heimspiele = [];
+    appJkDaten_(o).forEach(function (j) {
+      var d = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung);
+      if (d >= hIso && j.kader && appIstHeimOrt_(ort)) r.heimspiele.push({ datum: d, anlass: 'Heimspiel ' + j.kader + (j.bezeichnung ? ': ' + j.bezeichnung : ''), halle: /MS|Mittelschule|MSE/i.test(ort) ? 'MSE' : 'VSE', kader: appListe_(j.kader) });
+    });
   }
   return r;
 }
@@ -2972,4 +2979,318 @@ function appBilder_(b, a) {
     if (hit) out[h] = hit;
   });
   return { ok: true, bilder: out };
+}
+
+
+// ───────────── 0.9.16: Turnierplanung, Events, Livestream, Chat und Fahrgemeinschaft je Termin ─────────────
+// Spieltage: Jahreskalender (JK-Daten, pflegt der Obmann in der Datei) + Tab „App-Spieltage“ (Obmann und Haupttrainer:innen
+// für ihre Kader in der App). Heimspiel = Ort VS/MS Eugendorf. Livestream-Links (YouTube) je Spieltag in der Skripteigenschaft
+// LIVESTREAMS; sie erscheinen im Newsfeed und in der Bibliothek (Seite Live). Chat: Tab „App-Chat“. Fahrgemeinschaften: Tab „App-Fahrten“.
+
+var APP_TAB_SPIELTAG = 'App-Spieltage';
+var APP_KOPF_SPIELTAG = ['ID', 'Datum', 'Kader', 'Bezeichnung', 'Ort', 'Beginn', 'Eingetragen von', 'Eingetragen am'];
+var APP_TAB_CHAT = 'App-Chat';
+var APP_KOPF_CHAT = ['Termin-ID', 'Zeit', 'Name', 'E-Mail', 'Text', 'Gelöscht'];
+var APP_TAB_FAHRT = 'App-Fahrten';
+var APP_KOPF_FAHRT = ['ID', 'Termin-ID', 'Fahrer:in', 'E-Mail', 'Abfahrt', 'Hinfahrt', 'Rückfahrt', 'Plätze', 'Treffpunkt', 'Beschreibung', 'Mitfahrer (JSON)', 'Erstellt am'];
+var APP_YOUTUBE_RE = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|live\/|embed\/)|youtu\.be\/)[\w\-?=&#.%\/]+$/i;
+
+function appSpieltagTab_(o) {
+  return o.getSheetByName(APP_TAB_SPIELTAG) || appBlatt_(o, APP_TAB_SPIELTAG, 'Spieltage aus der Turnierplanung der App (Obmann, Haupttrainer:innen)',
+    APP_KOPF_SPIELTAG, [80, 100, 200, 220, 200, 70, 180, 130]);
+}
+
+/** JK-Liste um die App-Spieltage ergänzen (gleicher Tag + Kader aus dem Jahreskalender hat Vorrang, übernimmt aber den Ort). */
+function appSpieltageApp_(o, jk) {
+  var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), out = jk.slice();
+  zeilen.forEach(function (z, i) {
+    var id = String(z[0] || '').trim(), d = z[1] instanceof Date ? z[1] : (appIsoDatum_(String(z[1])) || null);
+    if (!id || !d) return;
+    var iso = appIso_(d), ort = String(z[4] || '').trim();
+    var kader = appListe_(z[2]).filter(function (k) {
+      var gleich = jk.filter(function (j) { return appIso_(j.d) === iso && appListe_(j.kader).indexOf(k) >= 0; })[0];
+      if (gleich) { if (ort && !gleich.ort) gleich.ort = ort; return false; }
+      return true;
+    });
+    if (!kader.length) return;
+    out.push({ d: new Date(d.getFullYear(), d.getMonth(), d.getDate()), kader: kader.join(', '), bezeichnung: String(z[3] || '').trim(), hallen: [], ort: ort,
+      beginn: appZeitText_(z[5]), quelle: 'app', sid: id, zeile: APP.R0 + i, von: String(z[6] || '').trim() });
+  });
+  return out;
+}
+
+function appLiveLinks_() { return appJsonProp_('LIVESTREAMS'); }
+function appLiveSchluessel_(iso, kader) { return iso + '|' + kader; }
+
+/** Darf b Spieltage für diesen Kader eintragen? Obmann (schreibend) alle, Haupttrainer:innen ihre Kader. */
+function appDarfSpieltag_(o, b, kaderListe, alle) {
+  if (alle && appHatRolle_(b, 'obmann') && !b.nurLesen) return true;
+  if (!appHatRolle_(b, 'trainer')) return false;
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name);
+  return kaderListe.length > 0 && kaderListe.every(function (k) { return (haupt[k] || []).some(function (n) { return appNorm_(n) === name; }); });
+}
+
+function appMeineHauptKader_(o, b) {
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name);
+  return Object.keys(haupt).filter(function (k) { return haupt[k].some(function (n) { return appNorm_(n) === name; }); });
+}
+
+/** Alle Spieltage der Saison (Monatsansicht in der App). */
+function appSpieltage_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
+  var ab = appSaisonBeginn_(appHeute_()), bis = new Date(ab.getFullYear() + 1, 7, 31), live = appLiveLinks_();
+  var hauptK = appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen;
+  var liste = appJkDaten_(o).filter(function (j) { return j.kader && j.d >= ab && j.d <= bis; }).map(function (j) {
+    var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), kader = appListe_(j.kader);
+    var links = {};
+    kader.forEach(function (k) { var u = live[appLiveSchluessel_(iso, k)]; if (u) links[k] = u; });
+    var meins = kader.some(function (k) { return hauptK.indexOf(k) >= 0; });
+    return { id: j.sid || ('JK|' + iso), quelle: j.quelle, datum: iso, kader: kader, bezeichnung: j.bezeichnung, ort: ort, beginn: j.beginn || '',
+      heim: appIstHeimOrt_(ort), live: links, von: j.von || '',
+      darfAendern: j.quelle === 'app' && (obmannDarf || appDarfSpieltag_(o, b, kader, false)), darfLive: obmannDarf || meins };
+  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+  return { ok: true, spieltage: liste, darfEintragen: obmannDarf || hauptK.length > 0, kaderWahl: obmannDarf ? Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }) : hauptK.sort(),
+    orte: APP_SPIELORTE, stand: new Date().toISOString() };
+}
+
+function appSpieltagSpeichern_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann';
+  var d = appIsoDatum_(a.datum);
+  if (!d) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
+  var bekannt = appBekannteKader_(o);
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k) { return bekannt[k]; });
+  if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
+  if (!appDarfSpieltag_(o, b, kader, alle)) return appFehler_('ROLLE', 'Spieltage tragen der Obmann und die Haupttrainer:innen des Kaders ein.');
+  var ort = String(a.ort || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!ort) return appFehler_('EINGABE', 'Bitte den Ort angeben (z. B. MS Eugendorf, Oberndorf Stadthalle).');
+  var bez = String(a.bezeichnung || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Spieltag';
+  var beginn = String(a.beginn || '').trim();
+  if (beginn && !/^\d{1,2}:\d{2}$/.test(beginn)) return appFehler_('EINGABE', 'Beginn bitte als hh:mm.');
+  var s = appSpieltagTab_(o), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), zeile = 0, id = String(a.id || '').trim();
+    if (id) {
+      zeilen.forEach(function (z, i) { if (String(z[0]).trim() === id) zeile = APP.R0 + i; });
+      if (!zeile) return appFehler_('EINGABE', 'Spieltag nicht gefunden. Bitte neu laden.');
+      var alt = zeilen[zeile - APP.R0];
+      if (!appDarfSpieltag_(o, b, appListe_(alt[2]), alle)) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
+    } else {
+      var n = zeilen.reduce(function (m, z) { var x = /^S(\d+)$/.exec(String(z[0]).trim()); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
+      id = 'S' + ('000' + n).slice(-4);
+      zeile = Math.max(s.getLastRow() + 1, APP.R0);
+    }
+    s.getRange(zeile, 1, 1, APP_KOPF_SPIELTAG.length).setValues([[id, d, kader.join(', '), bez, ort, beginn, b.name, new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, id: id, heim: appIstHeimOrt_(ort), text: 'Spieltag gespeichert' + (appIstHeimOrt_(ort) ? ' – Heimspiel, erscheint bei Events und im Buffet.' : '.') };
+}
+
+function appSpieltagLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_SPIELTAG), id = String(a.id || '').trim();
+  if (!s || !id) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), i = -1;
+    zeilen.forEach(function (z, k) { if (String(z[0]).trim() === id) i = k; });
+    if (i < 0) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+    if (!appDarfSpieltag_(o, b, appListe_(zeilen[i][2]), a.ansicht === 'obmann')) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
+    s.deleteRow(APP.R0 + i);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Spieltag gelöscht.' };
+}
+
+/** YouTube-Link zu einem Spieltag (je Kader) setzen oder entfernen. */
+function appLivestreamSetzen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), iso = String(a.datum || ''), k = String(a.kader || '').trim();
+  var url = String(a.url || '').trim();
+  if (!appIsoDatum_(iso) || !k) return appFehler_('EINGABE', 'Spieltag fehlt.');
+  if (url && !APP_YOUTUBE_RE.test(url)) return appFehler_('EINGABE', 'Bitte einen YouTube-Link einfügen (https://youtube.com/… oder https://youtu.be/…).');
+  var obmannDarf = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obmannDarf && appMeineHauptKader_(o, b).indexOf(k) < 0) return appFehler_('ROLLE', 'Den Livestream tragen Obmann oder Haupttrainer:in des Kaders ein.');
+  var ok = appJkDaten_(o).some(function (j) { return appIso_(j.d) === iso && appListe_(j.kader).indexOf(k) >= 0; });
+  if (!ok) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var l = appLiveLinks_();
+    if (url) l[appLiveSchluessel_(iso, k)] = url; else delete l[appLiveSchluessel_(iso, k)];
+    appJsonPropSetzen_('LIVESTREAMS', l);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: url ? 'Livestream gespeichert – erscheint im Newsfeed und auf der Seite Live.' : 'Livestream entfernt.' };
+}
+
+/** Events (alle Ansichten): Heimspiele und Vereins-Veranstaltungen der nächsten 120 Tage; Live: alle Übertragungen der Saison. */
+function appEvents_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), hIso = appIso_(appHeute_()), bis = appIso_(new Date(appHeute_().getTime() + 120 * 864e5));
+  var live = appLiveLinks_(), events = [], bibliothek = [];
+  appJkDaten_(o).forEach(function (j) {
+    if (!j.kader) return;
+    var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), heim = appIstHeimOrt_(ort);
+    appListe_(j.kader).forEach(function (k) {
+      var u = live[appLiveSchluessel_(iso, k)];
+      if (u) bibliothek.push({ datum: iso, kader: k, bezeichnung: j.bezeichnung, ort: ort, url: u, heim: heim });
+    });
+    if (heim && iso >= hIso && iso <= bis) {
+      var links = {};
+      appListe_(j.kader).forEach(function (k) { if (live[appLiveSchluessel_(iso, k)]) links[k] = live[appLiveSchluessel_(iso, k)]; });
+      events.push({ art: 'heimspiel', datum: iso, beginn: j.beginn || '', titel: 'Heimspiel ' + j.kader + (j.bezeichnung && !/^(turnier|spieltag)$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
+        ort: ort, kader: appListe_(j.kader), live: links, termin: appTurnierId_(iso, appListe_(j.kader)[0]) });
+    }
+  });
+  appNewsLesen_(o).forEach(function (n) {
+    if (n.art !== 'veranstaltung' || !n.datum || n.datum < hIso || n.datum > bis) return;
+    events.push({ art: 'veranstaltung', datum: n.datum, beginn: n.von || '', titel: n.titel, ort: n.ort || '', text: n.text || '', termin: 'V|' + n.id, fuer: n.alle ? 'Alle' : n.kader.join(', ') });
+  });
+  events.sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+  bibliothek.sort(function (x, y) { return y.datum.localeCompare(x.datum); });
+  return { ok: true, events: events, live: bibliothek, heute: hIso };
+}
+
+/** News: Livestream am Spieltag (Vortag bis Folgetag) – für alle. */
+function appLiveNews_(o) {
+  var live = appLiveLinks_(), h = appHeute_(), von = appIso_(new Date(h.getTime() - 864e5)), bis = appIso_(new Date(h.getTime() + 864e5)), out = [];
+  Object.keys(live).forEach(function (key) {
+    var teile = key.split('|'), iso = teile[0], k = teile.slice(1).join('|');
+    if (iso < von || iso > bis) return;
+    out.push({ id: 'L|' + key, art: 'live', titel: (iso < appIso_(h) ? 'Livestream zum Nachsehen: ' : 'Livestream: ') + k, datum: iso,
+      text: 'Auf YouTube ansehen', url: live[key], link: '#live', sortierung: '' });
+  });
+  return out;
+}
+
+// ── Chat und Fahrgemeinschaft je Termin ──
+
+function appChatTab_(o) {
+  return o.getSheetByName(APP_TAB_CHAT) || appBlatt_(o, APP_TAB_CHAT, 'Chat je Termin (aus der App)', APP_KOPF_CHAT, [140, 130, 180, 220, 420, 80]);
+}
+function appFahrtTab_(o) {
+  return o.getSheetByName(APP_TAB_FAHRT) || appBlatt_(o, APP_TAB_FAHRT, 'Fahrgemeinschaften je Termin (aus der App)', APP_KOPF_FAHRT,
+    [70, 140, 180, 220, 130, 70, 70, 60, 180, 260, 300, 130]);
+}
+
+function appTerminIdGueltig_(id) { return /^[\w|:.\- äöüÄÖÜß]{2,80}$/.test(String(id || '')); }
+
+function appTerminExtras_(b, a) {
+  if (appIstNurGast_(b)) return { ok: true, chat: [], fahrten: [] };
+  var id = String(a.id || '').trim();
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ich = appPersonKey_(b.email, b.name), obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  var chat = [];
+  appZeilenWerte_(o, APP_TAB_CHAT, APP_KOPF_CHAT.length).forEach(function (z, i) {
+    if (String(z[0]).trim() !== id || z[5] === true) return;
+    var kopf = appPersonKopf_(z[3], z[2], '');
+    chat.push({ zeile: APP.R0 + i, zeit: z[1] instanceof Date ? z[1].toISOString() : String(z[1]), name: kopf.n, voll: String(z[2]), k: kopf.k, text: String(z[4]),
+      meins: appPersonKey_(z[3], z[2]) === ich, darfLoeschen: obm || appPersonKey_(z[3], z[2]) === ich });
+  });
+  var fahrten = appFahrtenLesen_(o).filter(function (f) { return f.termin === id; }).map(function (f) {
+    var mf = f.mit.map(function (m) { return { name: appPersonKopf_(m.email, m.name, '').n, ich: appPersonKey_(m.email, m.name) === ich }; });
+    return { id: f.id, fahrer: appPersonKopf_(f.email, f.fahrer, '').n, fahrerVoll: f.fahrer, abfahrt: f.abfahrt, hin: f.hin, rueck: f.rueck, plaetze: f.plaetze,
+      frei: Math.max(0, f.plaetze - f.mit.length), treffpunkt: f.treffpunkt, text: f.text, mitfahrer: mf, meine: appPersonKey_(f.email, f.fahrer) === ich,
+      binDabei: mf.some(function (m) { return m.ich; }) };
+  });
+  return { ok: true, chat: chat.slice(-100), fahrten: fahrten };
+}
+
+function appChatSenden_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var id = String(a.id || '').trim(), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  if (!text) return appFehler_('EINGABE', 'Bitte eine Nachricht schreiben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appChatTab_(o);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_CHAT.length).setValues([[id, new Date(), b.name, b.email, text, false]]); }
+  finally { lock.releaseLock(); }
+  return { ok: true, text: 'Gesendet.' };
+}
+
+function appChatLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_CHAT), zeile = Number(a.zeile);
+  if (!s || !(zeile >= APP.R0) || zeile > s.getLastRow()) return appFehler_('EINGABE', 'Nachricht nicht gefunden.');
+  var z = s.getRange(zeile, 1, 1, APP_KOPF_CHAT.length).getValues()[0];
+  if (String(z[0]).trim() !== String(a.id || '').trim()) return appFehler_('EINGABE', 'Nachricht nicht gefunden. Bitte neu laden.');
+  var obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obm && appPersonKey_(z[3], z[2]) !== appPersonKey_(b.email, b.name)) return appFehler_('ROLLE', 'Nur eigene Nachrichten.');
+  s.getRange(zeile, 6).setValue(true);
+  return { ok: true, text: 'Nachricht gelöscht.' };
+}
+
+function appFahrtenLesen_(o) {
+  return appZeilenWerte_(o, APP_TAB_FAHRT, APP_KOPF_FAHRT.length).map(function (z, i) {
+    var mit = [];
+    try { mit = JSON.parse(z[10] || '[]') || []; } catch (x) { mit = []; }
+    return { zeile: APP.R0 + i, id: String(z[0]).trim(), termin: String(z[1]).trim(), fahrer: String(z[2]).trim(), email: String(z[3]).trim(),
+      abfahrt: z[4] instanceof Date ? Utilities.formatDate(z[4], 'Europe/Vienna', "yyyy-MM-dd'T'HH:mm") : String(z[4] || ''),
+      hin: z[5] === true, rueck: z[6] === true, plaetze: Number(z[7]) || 0, treffpunkt: String(z[8] || ''), text: String(z[9] || ''), mit: mit };
+  }).filter(function (f) { return f.id; });
+}
+
+function appFahrtSpeichern_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var id = String(a.termin || '').trim();
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  var abfahrt = String(a.abfahrt || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(abfahrt)) return appFehler_('EINGABE', 'Bitte Datum und Uhrzeit der Abfahrt angeben.');
+  var hin = a.hin === true, rueck = a.rueck === true, plaetze = Math.round(Number(a.plaetze));
+  if (!hin && !rueck) return appFehler_('EINGABE', 'Bitte Hinfahrt und/oder Rückfahrt anhaken.');
+  if (!(plaetze >= 1 && plaetze <= 8)) return appFehler_('EINGABE', 'Freie Plätze: 1 bis 8.');
+  var treff = String(a.treffpunkt || '').replace(/\s+/g, ' ').trim().slice(0, 100), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!treff) return appFehler_('EINGABE', 'Bitte einen Treffpunkt angeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appFahrtTab_(o), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var fid;
+  try {
+    var alle = appFahrtenLesen_(o);
+    var n = alle.reduce(function (m, f) { var x = /^F(\d+)$/.exec(f.id); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
+    fid = 'F' + ('000' + n).slice(-4);
+    s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FAHRT.length).setValues([[fid, id, b.name, b.email, abfahrt.replace('T', ' '), hin, rueck, plaetze, treff, text, '[]', new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, id: fid, text: 'Fahrgemeinschaft angelegt – du bist als Fahrer:in eingetragen.' };
+}
+
+function appFahrtMitfahren_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appFahrtTab_(o), lock = LockService.getScriptLock(), ich = appPersonKey_(b.email, b.name), f, dabei;
+  lock.waitLock(20000);
+  try {
+    f = appFahrtenLesen_(o).filter(function (x) { return x.id === String(a.fid || '').trim(); })[0];
+    if (!f) return appFehler_('EINGABE', 'Fahrgemeinschaft nicht gefunden. Bitte neu laden.');
+    if (appPersonKey_(f.email, f.fahrer) === ich) return appFehler_('EINGABE', 'Du bist die Fahrerin bzw. der Fahrer.');
+    var mit = f.mit.filter(function (m) { return appPersonKey_(m.email, m.name) !== ich; });
+    dabei = a.an !== false;
+    if (dabei) {
+      if (mit.length >= f.plaetze) return appFehler_('STATUS', 'Leider kein Platz mehr frei.');
+      mit.push({ name: b.name, email: b.email });
+    }
+    s.getRange(f.zeile, 11).setValue(JSON.stringify(mit));
+  } finally {
+    lock.releaseLock();
+  }
+  appPushAn_([f.email], { titel: dabei ? 'Mitfahrer:in: ' + b.vorname : 'Abgemeldet: ' + b.vorname, text: 'Fahrgemeinschaft ' + f.abfahrt.replace('T', ' ') + ' ab ' + f.treffpunkt,
+    url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
+  return { ok: true, text: dabei ? 'Du fährst mit.' : 'Abgemeldet.' };
+}
+
+function appFahrtLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_FAHRT);
+  var f = s ? appFahrtenLesen_(o).filter(function (x) { return x.id === String(a.fid || '').trim(); })[0] : null;
+  if (!f) return appFehler_('EINGABE', 'Fahrgemeinschaft nicht gefunden.');
+  var obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obm && appPersonKey_(f.email, f.fahrer) !== appPersonKey_(b.email, b.name)) return appFehler_('ROLLE', 'Nur die Fahrerin bzw. der Fahrer.');
+  s.deleteRow(f.zeile);
+  appPushAn_(f.mit.map(function (m) { return m.email; }), { titel: 'Fahrgemeinschaft abgesagt', text: f.fahrer + ': ' + f.abfahrt.replace('T', ' ') + ' ab ' + f.treffpunkt,
+    url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
+  return { ok: true, text: 'Fahrgemeinschaft gelöscht.' };
 }

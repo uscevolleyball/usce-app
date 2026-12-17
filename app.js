@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.15';
+const APP_VERSION = '0.9.16';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -469,6 +469,9 @@ const SEITEN = {
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier'), zeichnen: seiteBuffet },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
+  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
+  events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
+  live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
   kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
 
@@ -668,7 +671,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -687,7 +690,7 @@ function newsEintrag(n, darf) {
       <div><strong>${titel}</strong>
         <span class="news-zeit">${esc(newsZeit(n))}</span>
         ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
-        ${n.text ? `<span class="news-text">${esc(n.text)}</span>` : ''}
+        ${n.text ? `<span class="news-text">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.text)} ↗</a>` : esc(n.text)}</span>` : ''}
         ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
         ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
       </div></li>`;
@@ -1228,7 +1231,8 @@ function terminDetail(t, mitAktionen) {
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
       ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
-    </section>`;
+    </section>
+    ${t.typ === 'buffet' || (benutzer && istGast(benutzer)) ? '' : `<section class="karte" id="terminExtras" data-id="${esc(t.id)}"><p class="hinweis klein">Fahrgemeinschaft und Chat werden geladen …</p></section>`}`;
 }
 
 function termineLaden(b) {
@@ -1250,7 +1254,7 @@ function termineLaden(b) {
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
-      setTimeout(() => bilderLaden(ziel), 0);
+      setTimeout(() => { bilderLaden(ziel); if ($('terminExtras')) extrasLaden($('terminExtras').dataset.id); }, 0);
       ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
     } else {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
@@ -1542,7 +1546,7 @@ function eingabenLaden() {
       <section class="karte">
         <h2>Beleg hochladen</h2>
         <form id="formBeleg" class="formular">
-          <label>Rechnung (PDF oder Foto)<input type="file" name="datei" accept="application/pdf,image/*" required></label>
+          <div><span class="label-text">Rechnung (PDF oder Foto)</span>${einfuegenHtml()}</div>
           <div class="zeile-2">
             <label>Datum<input type="date" name="datum" required value="${heute}"></label>
             <label>Betrag in €<input type="text" name="betrag" inputmode="decimal" required placeholder="0,00"></label>
@@ -1615,9 +1619,9 @@ function eingabenFormulare(ziel, r) {
   const fb = $('formBeleg');
   fb.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const datei = fb.datei.files[0];
+    const datei = einfuegenDatei(fb);
     const m = fb.querySelector('.meldung');
-    if (!datei) return;
+    if (!datei) { m.textContent = 'Bitte eine Rechnung einfügen (Datei, Bild oder Scan).'; m.classList.add('fehler'); return; }
     if (monatGesperrt(r, fb.datum.value)) { m.textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
     m.textContent = 'Datei wird vorbereitet …';
     let teil;
@@ -3404,7 +3408,7 @@ function antragFormHtml(gruppen) {
         <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
       <label><span id="antragBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required placeholder="z. B. Turnier Linz, Busmiete"></label>
       <label>Begründung / Notiz für den Kassier <input name="notiz" maxlength="300"></label>
-      <label>Angebot oder Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
+      <div><span class="label-text">Angebot oder Beleg (Foto oder PDF, optional)</span>${einfuegenHtml()}</div>
       <button type="submit" class="knopf">Antrag an den Kassier senden</button>
       <p class="meldung" role="status" aria-live="polite"></p>
     </form>`;
@@ -3421,7 +3425,7 @@ function antragFormVerbinden(f, gruppen, danach) {
     e.preventDefault();
     const m = f.querySelector('.meldung'), d = { gruppe: f.gruppe.value, art: f.art.value, datum: f.datum.value, betrag: f.betrag.value,
       bezeichnung: f.bezeichnung.value.trim(), notiz: f.notiz.value.trim() };
-    const datei = f.datei.files[0];
+    const datei = einfuegenDatei(f);
     if (datei) {
       m.textContent = 'Beleg wird vorbereitet …';
       let teil;
@@ -3429,7 +3433,7 @@ function antragFormVerbinden(f, gruppen, danach) {
       if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
       Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
     }
-    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('antraege'); danach(); }, 120000);
+    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; einfuegenLeeren(f); cacheVerwerfen('antraege'); danach(); }, 120000);
   });
 }
 
@@ -3869,6 +3873,7 @@ function buffetFormular(r, x) {
   x = x || { datum: '', anlass: '', halle: 'VSE', team: '', dienste: r.vorlage.dienste, bring: r.vorlage.bring, info: '' };
   return `<form id="formBuffet" class="formular" data-id="${esc(x.id || '')}">
       <h3>${x.id ? 'Heimspiel-Buffet ändern' : 'Neues Heimspiel-Buffet'}</h3>
+      ${!x.id && (r.heimspiele || []).length ? `<label>Heimspiel aus der Turnierplanung <select name="heimspielWahl"><option value="">– wählen oder unten selbst ausfüllen –</option>${r.heimspiele.map((h, i) => `<option value="${i}" data-datum="${esc(h.datum)}" data-anlass="${esc(h.anlass)}" data-halle="${esc(h.halle)}">${esc(kurzDatum(h.datum))} · ${esc(h.anlass)}</option>`).join('')}</select></label>` : ''}
       <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label>
         <label>Halle <select name="halle">${Object.keys(HALLEN_NAMEN).map((h) => `<option value="${h}"${h === x.halle ? ' selected' : ''}>${HALLEN_NAMEN[h]}</option>`).join('')}</select></label></div>
       <label>Anlass <input name="anlass" maxlength="80" placeholder="z. B. Turnier 3DLL" value="${esc(x.anlass)}"></label>
@@ -4173,4 +4178,249 @@ function profilBildBinden(r) {
     e.preventDefault();
     schreibAnfrage(e.target, 'spitzname', { spitzname: e.target.spitzname.value.trim() }, () => cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'));
   });
+}
+
+
+// ── 0.9.16: Turnierplanung (Spieltage), Events, Live-Bibliothek, Fahrgemeinschaft + Chat je Termin ──
+
+document.addEventListener('change', (e) => {
+  const w = e.target.closest && e.target.closest('select[name=heimspielWahl]');
+  if (!w || !w.value) return;
+  const o = w.selectedOptions[0], f = w.form;
+  f.datum.value = o.dataset.datum; f.anlass.value = o.dataset.anlass; f.halle.value = o.dataset.halle;
+  f.datum.dispatchEvent(new Event('change', { bubbles: true })); f.datum.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+const MONATE_LANG = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+function liveKnoepfe(st, darf) {
+  return st.kader.map((k) => {
+    const u = (st.live || {})[k];
+    return `${u ? `<a class="knopf knopf-klein live-knopf" href="${esc(u)}" target="_blank" rel="noopener">🔴 Live ${st.kader.length > 1 ? esc(k) : ''}</a>` : ''}
+      ${darf ? `<form class="live-form" data-datum="${esc(st.datum)}" data-kader="${esc(k)}"><label>YouTube-Link${st.kader.length > 1 ? ' ' + esc(k) : ''}<input type="url" name="url" value="${esc(u || '')}" placeholder="https://youtube.com/live/…"></label>
+        <button type="submit" class="knopf knopf-klein knopf-leise">Speichern</button><p class="meldung" role="status"></p></form>` : ''}`;
+  }).join('');
+}
+
+function spieltagFormular(r, x) {
+  x = x || { datum: '', kader: [], bezeichnung: '', ort: '', beginn: '' };
+  return `<form id="formSpieltag" class="formular" data-id="${esc(x.id || '')}"><h3>${x.id ? 'Spieltag ändern' : 'Neuer Spieltag'}</h3>
+      <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label><label>Beginn <input type="time" name="beginn" value="${esc(x.beginn || '')}"></label></div>
+      <p class="hinweis klein">Kader</p><div class="auswahl-gitter">${r.kaderWahl.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kader.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+      <label>Ort <input name="ort" list="stOrte" required maxlength="80" value="${esc(x.ort)}" placeholder="z. B. MS Eugendorf"></label>
+      <datalist id="stOrte">${(r.orte || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <p class="hinweis klein">VS Eugendorf oder MS Eugendorf = Heimspiel (erscheint bei Events und im Buffet).</p>
+      <label>Bezeichnung <input name="bezeichnung" maxlength="80" value="${esc(x.bezeichnung)}" placeholder="z. B. Landesmeisterschaft"></label>
+      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button>${x.id ? '<button type="button" class="knopf knopf-klein knopf-warn" id="stLoeschen">Löschen</button>' : ''}<button type="button" class="knopf knopf-klein knopf-leise" id="stAbbrechen">Abbrechen</button></div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+async function spieltageLaden() {
+  const ziel = $('stInhalt');
+  const r = await api('spieltage', { token: lesen(SPEICHER.token) });
+  if (!$('stInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  const heute = new Date().toISOString().slice(0, 10), monate = {};
+  r.spieltage.forEach((st) => { const m = st.datum.slice(0, 7); (monate[m] = monate[m] || []).push(st); });
+  const eintrag = (st) => `<li class="st-eintrag${st.heim ? ' st-heim' : ''}${st.datum < heute ? ' st-vorbei' : ''}">
+      <div class="st-datum"><strong>${esc(st.datum.slice(8, 10))}.</strong><span>${esc(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(st.datum + 'T12:00').getDay()])}</span></div>
+      <div class="st-text"><span><strong>${st.heim ? '🏠 ' : ''}${esc(st.kader.join(', '))}</strong>${st.bezeichnung ? ` · ${esc(st.bezeichnung)}` : ''}</span>
+        <span class="hinweis klein">${st.ort ? '📍 ' + esc(st.ort) : 'Ort fehlt'}${st.beginn ? ' · ' + esc(st.beginn) : ''}${st.quelle === 'jk' ? ' · Jahreskalender' : st.von ? ' · ' + esc(st.von) : ''}</span>
+      </div>
+      ${st.darfAendern ? `<button type="button" class="knopf knopf-klein knopf-leise" data-st="${esc(st.id)}">Ändern</button>` : '<span></span>'}
+      <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}</div></li>`;
+  ziel.innerHTML = `<section class="karte"><h2>Spieltage ${esc(r.spieltage.length ? '' : '')}</h2>
+      <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
+      ${r.darfEintragen ? '<div id="stFormular"><button type="button" class="knopf knopf-klein" id="stNeu">+ Spieltag eintragen</button></div>' : ''}
+      ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
+    </section>`;
+  const formular = (x) => {
+    $('stFormular').innerHTML = spieltagFormular(r, x);
+    $('stAbbrechen').addEventListener('click', spieltageLaden);
+    if ($('stLoeschen')) $('stLoeschen').addEventListener('click', () => schreibAnfrage($('formSpieltag'), 'spieltagLoeschen', { id: x.id }, () => setTimeout(spieltageLaden, 600)));
+    $('formSpieltag').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      schreibAnfrage(f, 'spieltagSpeichern', { id: f.dataset.id, datum: f.datum.value, beginn: f.beginn.value, ort: f.ort.value.trim(), bezeichnung: f.bezeichnung.value.trim(),
+        kader: Array.from(f.querySelectorAll('input[name=kader]:checked')).map((c) => c.value) }, () => { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); setTimeout(spieltageLaden, 900); });
+    });
+    $('formSpieltag').scrollIntoView({ block: 'start' });
+  };
+  if ($('stNeu')) $('stNeu').addEventListener('click', () => formular(null));
+  ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => { if ($('stFormular')) formular(r.spieltage.find((x) => x.id === k.dataset.st)); }));
+  liveFormenBinden(ziel, spieltageLaden);
+  const akt = $('st-' + heute.slice(0, 7));
+  if (akt) requestAnimationFrame(() => akt.scrollIntoView({ block: 'start' }));
+}
+
+function liveFormenBinden(ziel, danach) {
+  ziel.querySelectorAll('form.live-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'livestream', { datum: f.dataset.datum, kader: f.dataset.kader, url: f.url.value.trim() }, () => setTimeout(danach, 900));
+  }));
+}
+
+async function eventsLaden(art) {
+  const ziel = $('evInhalt');
+  const r = await api('events', { token: lesen(SPEICHER.token) });
+  if (!$('evInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  if (art === 'live') {
+    const kommend = r.live.filter((x) => x.datum >= r.heute).reverse(), vorbei = r.live.filter((x) => x.datum < r.heute);
+    const z = (x) => `<li><div><strong>${esc(x.kader)}</strong>${x.bezeichnung ? ' · ' + esc(x.bezeichnung) : ''}<span class="hinweis klein">${esc(datumText(x.datum))}${x.ort ? ' · ' + esc(x.ort) : ''}</span></div>
+      <a class="knopf knopf-klein live-knopf" href="${esc(x.url)}" target="_blank" rel="noopener">${x.datum < r.heute ? '▶ Ansehen' : '🔴 Live'}</a></li>`;
+    ziel.innerHTML = `<section class="karte"><h2>🔴 Live</h2><p class="hinweis klein">Livestreams unserer Spiele auf YouTube. Den Link tragen Obmann oder Haupttrainer:in beim Spieltag ein.</p>
+        ${kommend.length ? `<h3>Demnächst</h3><ul class="liste live-liste">${kommend.map(z).join('')}</ul>` : '<p class="hinweis">Gerade ist kein Livestream angekündigt.</p>'}</section>
+      <section class="karte"><h2>Bibliothek</h2>${vorbei.length ? `<ul class="liste live-liste">${vorbei.map(z).join('')}</ul>` : '<p class="hinweis">Noch keine vergangenen Übertragungen.</p>'}</section>`;
+    return;
+  }
+  const ev = (x) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>
+      <div><strong>${x.termin ? `<a href="#termine/${encodeURIComponent(x.termin)}">${esc(x.titel)}</a>` : esc(x.titel)}</strong>
+        <span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}
+        ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
+        ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}</div></li>`;
+  ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">Heimspiele und Vereinsfeste der nächsten Monate.</p>
+      ${r.events.length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
+}
+
+// Fahrgemeinschaft + Chat im Termin
+function zeitKurz(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+
+async function extrasLaden(id) {
+  if (!$('terminExtras') || $('terminExtras').dataset.id !== id) return;
+  const r = await api('terminExtras', { token: lesen(SPEICHER.token), id });
+  const ziel = $('terminExtras');
+  if (!ziel || ziel.dataset.id !== id) return;
+  if (!r.ok) { ziel.innerHTML = `<p class="hinweis klein">${esc(r.text || 'Fahrgemeinschaft und Chat nicht geladen.')}</p>`; return; }
+  const fahrt = (f) => `<li class="fahrt"><div><strong>🚗 ${esc(f.fahrer)}</strong> · ${esc(zeitKurz(f.abfahrt.replace(' ', 'T')))} · ${[f.hin ? 'Hinfahrt' : '', f.rueck ? 'Rückfahrt' : ''].filter(Boolean).join(' + ')}
+      <span class="hinweis klein">📍 ${esc(f.treffpunkt)} · ${f.frei} von ${f.plaetze} Plätzen frei${f.mitfahrer.length ? ' · mit: ' + f.mitfahrer.map((m) => esc(m.name)).join(', ') : ''}</span>
+      ${f.text ? `<span class="news-text">${esc(f.text)}</span>` : ''}</div>
+      ${f.meine ? `<button type="button" class="knopf knopf-klein knopf-leise" data-fahrt-weg="${esc(f.id)}">Löschen</button>`
+        : `<button type="button" class="knopf knopf-klein ${f.binDabei ? 'knopf-leise' : ''}" data-fahrt="${esc(f.id)}" data-an="${f.binDabei ? '' : '1'}"${!f.binDabei && !f.frei ? ' disabled' : ''}>${f.binDabei ? 'Doch nicht' : 'Mitfahren'}</button>`}</li>`;
+  const nachricht = (c) => `<li class="chat-zeile${c.meins ? ' chat-meins' : ''}"><span class="ava ava-klein" data-pk="${esc(c.k)}">${esc((c.name || '?').charAt(0))}</span>
+      <div class="chat-blase"><strong>${esc(c.name)}</strong> <span class="hinweis klein">${esc(zeitKurz(c.zeit))}</span><p>${esc(c.text)}</p>
+      ${c.darfLoeschen ? `<button type="button" class="chat-weg" data-chat-weg="${c.zeile}" aria-label="Nachricht löschen">✕</button>` : ''}</div></li>`;
+  ziel.innerHTML = `<details class="extras" ${r.fahrten.length ? 'open' : ''}><summary>🚗 Fahrgemeinschaft${r.fahrten.length ? ` (${r.fahrten.length})` : ''}</summary>
+      ${r.fahrten.length ? `<ul class="liste fahrt-liste">${r.fahrten.map(fahrt).join('')}</ul>` : '<p class="hinweis klein">Noch keine Fahrgemeinschaft.</p>'}
+      <details class="aktion aktion-neutral"><summary>+ Ich fahre (neue Fahrgemeinschaft)</summary>
+        <form id="formFahrt" class="formular"><label>Abfahrt <input type="datetime-local" name="abfahrt" required></label>
+          <div class="auswahl-gitter"><label class="auswahl"><input type="checkbox" name="hin" checked> Hinfahrt</label><label class="auswahl"><input type="checkbox" name="rueck"> Rückfahrt</label></div>
+          <div class="feld-reihe"><label>Freie Plätze <input type="number" name="plaetze" min="1" max="8" value="3" inputmode="numeric"></label><label>Treffpunkt <input name="treffpunkt" maxlength="100" required placeholder="z. B. Parkplatz VS Eugendorf"></label></div>
+          <label>Beschreibung <input name="text" maxlength="300" placeholder="optional"></label>
+          <button type="submit" class="knopf knopf-klein">Anlegen</button><p class="meldung" role="status"></p></form></details></details>
+    <details class="extras" open><summary>💬 Chat${r.chat.length ? ` (${r.chat.length})` : ''}</summary>
+      ${r.chat.length ? `<ul class="chat-liste">${r.chat.map(nachricht).join('')}</ul>` : '<p class="hinweis klein">Noch keine Nachrichten.</p>'}
+      <form id="formChat" class="chat-form"><input name="text" maxlength="500" placeholder="Nachricht an alle in diesem Termin" autocomplete="off" required>
+        <button type="submit" class="knopf knopf-klein">Senden</button><p class="meldung" role="status"></p></form></details>`;
+  const neu = () => setTimeout(() => extrasLaden(id), 500);
+  ziel.querySelector('#formChat').addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(e.target, 'chatSenden', { id, text: e.target.text.value.trim() }, neu); });
+  ziel.querySelector('#formFahrt').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target;
+    schreibAnfrage(f, 'fahrtSpeichern', { termin: id, abfahrt: f.abfahrt.value, hin: f.hin.checked, rueck: f.rueck.checked, plaetze: f.plaetze.value, treffpunkt: f.treffpunkt.value.trim(), text: f.text.value.trim() }, neu);
+  });
+  ziel.querySelectorAll('[data-fahrt]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; const a = await api('fahrtMitfahren', { token: lesen(SPEICHER.token), fid: k.dataset.fahrt, an: k.dataset.an === '1' }); if (!a.ok) alertMeldung(ziel, a.text); neu(); }));
+  ziel.querySelectorAll('[data-fahrt-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('fahrtLoeschen', { token: lesen(SPEICHER.token), fid: k.dataset.fahrtWeg }); neu(); }));
+  ziel.querySelectorAll('[data-chat-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('chatLoeschen', { token: lesen(SPEICHER.token), id, zeile: Number(k.dataset.chatWeg) }); neu(); }));
+  bilderLaden(ziel);
+}
+
+function alertMeldung(ziel, text) {
+  const p = document.createElement('p'); p.className = 'meldung fehler'; p.textContent = text || 'Das hat nicht geklappt.'; ziel.prepend(p);
+}
+
+
+// ── 0.9.16: „Einfügen“ wie in WhatsApp: Datei, Bild oder Dokument scannen (Kamera → PDF, mehrere Seiten) ──
+
+function einfuegenHtml() {
+  return `<div class="einfuegen">
+      <label class="knopf knopf-klein knopf-leise">📎 Datei<input type="file" class="einf-datei" accept="application/pdf,image/*" hidden></label>
+      <label class="knopf knopf-klein knopf-leise">🖼️ Bild<input type="file" class="einf-bild" accept="image/*" hidden></label>
+      <label class="knopf knopf-klein knopf-leise">📷 Dokument scannen<input type="file" class="einf-scan" accept="image/*" capture="environment" hidden></label>
+      <span class="einf-name hinweis klein">Noch nichts eingefügt.</span>
+      <button type="button" class="knopf knopf-klein knopf-leise einf-weg" hidden>✕ Entfernen</button></div>`;
+}
+
+function einfuegenDatei(form) { return form._einfuegen || null; }
+function einfuegenLeeren(form) {
+  form._einfuegen = null; form._scanSeiten = [];
+  const n = form.querySelector('.einf-name'), w = form.querySelector('.einf-weg');
+  if (n) n.textContent = 'Noch nichts eingefügt.';
+  if (w) w.hidden = true;
+}
+
+document.addEventListener('change', async (e) => {
+  const inp = e.target;
+  if (!inp.closest || !inp.closest('.einfuegen')) return;
+  const form = inp.form || inp.closest('form'), f = inp.files && inp.files[0];
+  if (!form || !f) return;
+  const name = form.querySelector('.einf-name'), weg = form.querySelector('.einf-weg');
+  if (inp.classList.contains('einf-scan')) {
+    name.textContent = 'Seite wird verarbeitet …';
+    try {
+      form._scanSeiten = (form._scanSeiten || []).concat([await scanSeite(f)]);
+      const pdf = scanPdf(form._scanSeiten), heute = new Date().toISOString().slice(0, 10);
+      form._einfuegen = new File([pdf], `Scan_${heute}.pdf`, { type: 'application/pdf' });
+      name.textContent = `📄 Scan als PDF · ${form._scanSeiten.length} Seite${form._scanSeiten.length > 1 ? 'n' : ''} – „Dokument scannen“ fügt eine weitere Seite hinzu.`;
+    } catch (x) { name.textContent = 'Foto konnte nicht gelesen werden.'; }
+  } else {
+    form._scanSeiten = [];
+    form._einfuegen = f;
+    name.textContent = (inp.classList.contains('einf-bild') ? '🖼️ ' : '📎 ') + f.name;
+  }
+  weg.hidden = !form._einfuegen;
+  inp.value = '';
+});
+document.addEventListener('click', (e) => {
+  const w = e.target.closest && e.target.closest('.einf-weg');
+  if (w) einfuegenLeeren(w.closest('form'));
+});
+
+/** Foto → JPEG-Seite (max. 1600 px, leicht aufgehellt/kontrastreicher wie ein Scan). */
+function scanSeite(datei) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      const f = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const g = c.getContext('2d');
+      g.filter = 'grayscale(1) contrast(1.35) brightness(1.08)';
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const b64 = c.toDataURL('image/jpeg', 0.8).split(',')[1], bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      ok({ w: c.width, h: c.height, jpeg: bytes });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild')); };
+    img.src = url;
+  });
+}
+
+/** Minimaler PDF-Schreiber: je Seite ein JPEG, auf A4 eingepasst. */
+function scanPdf(seiten) {
+  const enc = new TextEncoder(), teile = [], offsets = [];
+  let laenge = 0;
+  const add = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; teile.push(b); laenge += b.length; };
+  const n = seiten.length, objNr = (i, k) => 3 + i * 3 + k;   // k: 0 Seite, 1 Inhalt, 2 Bild
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const obj = (nr, body) => { offsets[nr] = laenge; add(`${nr} 0 obj\n`); body(); add('\nendobj\n'); };
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add(`<< /Type /Pages /Count ${n} /Kids [${seiten.map((_, i) => objNr(i, 0) + ' 0 R').join(' ')}] >>`));
+  seiten.forEach((s, i) => {
+    const W = 595, H = 842, rand = 24, f = Math.min((W - 2 * rand) / s.w, (H - 2 * rand) / s.h);
+    const w = (s.w * f).toFixed(2), h = (s.h * f).toFixed(2), x = ((W - s.w * f) / 2).toFixed(2), y = ((H - s.h * f) / 2).toFixed(2);
+    const inhalt = `q ${w} 0 0 ${h} ${x} ${y} cm /Im${i} Do Q`;
+    obj(objNr(i, 0), () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${objNr(i, 2)} 0 R >> >> /Contents ${objNr(i, 1)} 0 R >>`));
+    obj(objNr(i, 1), () => add(`<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`));
+    obj(objNr(i, 2), () => { add(`<< /Type /XObject /Subtype /Image /Width ${s.w} /Height ${s.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${s.jpeg.length} >>\nstream\n`); add(s.jpeg); add('\nendstream'); });
+  });
+  const anzahl = 3 + n * 3, xref = laenge;
+  add(`xref\n0 ${anzahl}\n0000000000 65535 f \n`);
+  for (let i = 1; i < anzahl; i++) add(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  add(`trailer\n<< /Size ${anzahl} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out = new Uint8Array(laenge); let p = 0;
+  teile.forEach((b) => { out.set(b, p); p += b.length; });
+  return out;
 }
