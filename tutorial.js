@@ -46,12 +46,20 @@ const THEMEN = [
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
+  { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
+    text: ['Im Termin auf einen runden Kopf bei Zusagen/Absagen tippen → das Profil dieser Person öffnet sich.',
+      'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
+      '<strong>‹ Zurück</strong> oben links bringt dich immer genau dorthin, woher du gekommen bist.'],
+    tour: [{ seite: 'termine', ziel: '.tk[data-termin]', text: 'Tipp auf ein Training.', klick: true },
+      { ziel: '.pkopf-link', text: 'Tipp auf eine Person – ihr Profil öffnet sich.', klick: true },
+      { ziel: '.person-karte [data-zurueck]', text: '‹ Zurück bringt dich wieder in den Termin.' }] },
+
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
-    tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.termin, #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+    tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.tk[data-termin], #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' },
       { ziel: '#terminExtras', text: 'Darunter: Fahrgemeinschaft und Chat für diesen Termin.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
@@ -391,6 +399,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Termin bearbeiten: im Termin oben rechts ✏️ – Ort, Uhrzeit, Haupttrainer:in. Auf Wunsch für alle künftigen Termine; Trainerdateien und Tab Trainings ziehen mit.', thema: 'o-bearbeiten' },
     { kapitel: 'obmann', text: 'Mitgliederliste: eine Spalte je Semester bzw. Saisonkarte, Fälligkeit erst in der aufgeklappten Karte.', thema: 'o-mitglieder' },
     { kapitel: 'spieler', text: 'Eltern: eigener Zugang fürs Kind per QR-Code im Profil.', thema: 'kindqr' },
+    { kapitel: 'grund', text: 'Im Termin auf eine Person tippen öffnet ihr Profil; ‹ Zurück führt dorthin, woher du kamst.', thema: 'person' },
     { kapitel: 'grund', text: 'Neu: diese Karte – nach jedem Update siehst du hier, was sich geändert hat.' }] }
 ];
 

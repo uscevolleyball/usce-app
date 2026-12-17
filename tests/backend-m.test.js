@@ -275,3 +275,16 @@ r = call({ aktion: 'werSetzen', token: basti, wer: 'eltern' });
 ok(r.ok && r.wer === 'eltern' && r.benutzer.wer === 'eltern' && /eltern/.test(props.WER), 'werSetzen: Elternteil gespeichert (ScriptProperty WER)');
 r = call({ aktion: 'ich', token: basti });
 ok(r.ok && r.benutzer.wer === 'eltern', 'ich liefert die Wahl mit');
+
+// 0.9.18: Profil einer Person aus den Köpfen – Sichtbarkeit je Ansicht
+const hSepp = ctx.appKeyHash_(ctx.appPersonKey_('sepp@example.org', 'Huber Sepp')), hToni = ctx.appKeyHash_(ctx.appPersonKey_('toni@example.org', 'Trainer Toni'));
+r = call({ aktion: 'person', token: rita, k: hSepp, ansicht: 'spieler' });
+ok(r.ok && r.stufe === 'mitglied' && r.nachname === 'Huber' && !r.mobil && !r.email, 'Person als Mitglied: Name + Kader (alle Mitglieder), keine Kontaktdaten');
+r = call({ aktion: 'person', token: sepp, k: hToni, ansicht: 'spieler' });
+ok(r.ok && !r.nachname && r.anzeige === 'Toni' && /Trainer:innen und der Obmann/.test(r.hinweis), 'Person ohne Freigabe: nur Vorname + Hinweis');
+r = call({ aktion: 'person', token: basti, k: hSepp, ansicht: 'obmann' });
+ok(r.ok && r.stufe === 'obmann' && r.email === 'sepp@example.org', 'Person als Obmann: alle Stammdaten');
+r = call({ aktion: 'person', token: sepp, k: hSepp, ansicht: 'obmann' });
+ok(r.ok && r.stufe === 'mitglied' && r.ich, 'Ansicht Obmann ohne Obmann-Rolle bringt nichts extra');
+r = call({ aktion: 'person', token: sepp, k: 'f'.repeat(24) });
+ok(!r.ok, 'unbekannte Person abgelehnt');

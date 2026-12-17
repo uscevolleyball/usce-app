@@ -2941,6 +2941,59 @@ function appPersonKopf_(email, name, antwort) {
   return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
 }
 
+/**
+ * 0.9.18: Profil einer Person aus den Zu-/Absage-Köpfen (a.k = Schlüssel-Hash).
+ * Sichtbarkeit: Obmann/Vorstand (Ansicht Obmann) alles; Trainer:in (Ansicht Trainer:in) bei eigenen Kadern
+ * Geburtsdatum + Telefon; Mitglieder Name + Kader nur, wenn die Person „alle Mitglieder“ gewählt hat, sonst nur Vor-/Spitzname.
+ */
+function appPerson_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var h = String(a.k || '');
+  if (!/^[0-9a-f]{24}$/.test(h)) return appFehler_('EINGABE', 'Unbekannte Person.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appAlleBenutzer_(), treffer = null, mliste = null;
+  alle.some(function (u) { if (u.email && appKeyHash_(appPersonKey_(u.email, u.name)) === h) { treffer = { u: u, name: u.name }; return true; } return false; });
+  if (!treffer) {
+    mliste = appMitgliederAlle_(o).liste;
+    alle.some(function (u) {
+      return appListe_(u.mitgliedsId).some(function (id) {
+        var m = mliste.filter(function (x) { return x.id === id; })[0];
+        if (!m) return false;
+        var n1 = m.nachname + ' ' + m.vorname;
+        if (appKeyHash_(appPersonKey_(u.email, n1)) === h) { treffer = { u: u, name: n1, m: m }; return true; }
+        return false;
+      });
+    });
+  }
+  if (!treffer) return appFehler_('EINGABE', 'Diese Person ist nicht (mehr) in der App.');
+  var u = treffer.u, name = treffer.name;
+  if (!treffer.m) {
+    mliste = mliste || appMitgliederAlle_(o).liste;
+    var ids = appListe_(u.mitgliedsId), nn = appNorm_(name);
+    treffer.m = mliste.filter(function (x) { return ids.indexOf(x.id) >= 0 && (appNorm_(x.nachname + ' ' + x.vorname) === nn || appNorm_(x.vorname + ' ' + x.nachname) === nn); })[0]
+      || (ids.length === 1 ? mliste.filter(function (x) { return x.id === ids[0]; })[0] : null);
+  }
+  var m = treffer.m, kader = m ? m.kader : u.spielt;
+  var ansicht = String(a.ansicht || ''), stufe = 'mitglied';
+  if (ansicht === 'obmann' && (appHatRolle_(b, 'obmann') || appHatRolle_(b, 'vorstand'))) stufe = 'obmann';
+  else if (ansicht === 'trainer' && appHatRolle_(b, 'trainer')) {
+    var meine = appMeineKader_(o, b);
+    if (kader.some(function (k) { return meine[k]; })) stufe = 'trainer';
+  }
+  var teile = name.split(/\s+/), vor = m ? m.vorname : appVorname_(name), nach = m ? m.nachname : teile.slice(0, -1).join(' ');
+  var p = { ok: true, k: h, anzeige: appSpitznamenAlle_()[h] || vor, stufe: stufe, ich: u.email === b.email && appNorm_(name) === appNorm_(b.name),
+    trainer: u.rollen.indexOf('trainer') >= 0 };
+  var offen = stufe !== 'mitglied' || u.sichtbar === APP_SICHTBAR_ALLE || p.ich;
+  if (offen) { p.vorname = vor; p.nachname = nach; p.kader = kader; }
+  else p.hinweis = 'Mehr sehen nur Trainer:innen und der Obmann (Einstellung im Profil dieser Person).';
+  if (stufe === 'trainer' || stufe === 'obmann') { p.geburtsdatum = m ? (m.geburtsdatum || m.jahrgang) : ''; p.mobil = m ? m.mobil : ''; }
+  if (stufe === 'obmann') {
+    p.email = (m && m.email) || (u.email.indexOf('.invalid') > 0 ? '' : u.email);
+    p.adresse = m ? [m.strasse, [m.plz, m.ort].filter(String).join(' ')].filter(String).join(', ') : '';
+    p.id = m ? m.id : ''; p.status = m ? m.status : '';
+  }
+  return p;
+}
+
 function appSpitznameSetzen_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
   var t = String(a.spitzname || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, APP_SPITZNAME_MAX);

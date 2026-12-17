@@ -1103,3 +1103,10 @@ body.mit-navi .fuss {
 body.mit-navi .fuss p:not(.version) { display: none; }
 /* Hintergrund hinter der (rechts ausgeblendeten) Tab-Leiste, damit kein Seiteninhalt durchscheint */
 body.mit-navi::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(86px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--flaeche) 80%, #000); z-index: 19; pointer-events: none; }
+/* 0.9.18: Köpfe im Termin führen ins Profil der Person */
+a.pkopf-link { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+a.pkopf-link:active .ava, a.pkopf-link:focus-visible .ava { outline: 2px solid var(--gold); outline-offset: 2px; }
+.person-kopf { display: flex; gap: 14px; align-items: center; margin: 10px 0 12px; }
+.person-kopf h2 { margin: 0; }
+.person-kopf p { margin: 2px 0 4px; }
+.person-kader { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }

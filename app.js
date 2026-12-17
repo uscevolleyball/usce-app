@@ -3666,6 +3666,7 @@ function beitraegeOffenLaden() {
 }
 
 SEITEN.start.laden = startLaden;
+SEITEN.person = { titel: 'Person', versteckt: true, sichtbar: (b) => !!b && !istGast(b), zeichnen: seitePerson, laden: personLaden };   // 0.9.18
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
@@ -4117,7 +4118,37 @@ const bildSpeicher = {};   // Schlüssel → data-URL ('' = kein Bild), nur im S
 
 function kopfHtml(p) {
   const init = esc((p.n || '?').trim().charAt(0).toUpperCase());
-  return `<figure class="pkopf${p.a === 'ab' ? ' pkopf-ab' : ''}"><span class="ava" data-pk="${esc(p.k)}">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span><figcaption>${esc(p.n)}</figcaption></figure>`;
+  return `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}"><figure class="pkopf${p.a === 'ab' ? ' pkopf-ab' : ''}"><span class="ava" data-pk="${esc(p.k)}">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span><figcaption>${esc(p.n)}</figcaption></figure></a>`;
+}
+
+// ── 0.9.18: Profil einer Person (Tipp auf einen Kopf im Termin) – „‹ Zurück“ führt dorthin, woher man kam ──
+
+function seitePerson() {
+  return `<section class="karte person-karte"><div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button></div>
+      <div id="personInhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
+}
+
+async function personLaden() {
+  const k = seitenZusatz, seite = $('seite').dataset.seite;
+  const ziel = $('personInhalt');
+  if (!ziel) return;
+  if (!/^[0-9a-f]{24}$/.test(k)) { ziel.innerHTML = '<p class="meldung fehler">Unbekannte Person.</p>'; return; }
+  const r = await api('person', { token: lesen(SPEICHER.token), k });
+  if ($('seite').dataset.seite !== seite || seitenZusatz !== k || !$('personInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Das hat nicht geklappt.')}</p>`; return; }
+  const zeile = (t, w, html) => (w ? `<div class="karte-zeile"><span>${t}</span><span>${html ? w : esc(w)}</span></div>` : '');
+  const voll = [r.vorname, r.nachname].filter(Boolean).join(' ');
+  const tel = r.mobil ? `<a href="tel:${esc(String(r.mobil).replace(/[^+\d]/g, ''))}">${esc(r.mobil)}</a>` : '';
+  ziel.innerHTML = `<div class="person-kopf"><span class="ava ava-gross" data-pk="${esc(r.k)}">${esc((r.anzeige || '?').charAt(0).toUpperCase())}</span>
+      <div><h2>${esc(r.anzeige || r.vorname || '')}</h2>${voll && voll !== r.anzeige ? `<p class="leise">${esc(voll)}</p>` : ''}
+        ${r.trainer ? '<span class="marke marke-klein">Trainer:in</span>' : ''}</div></div>
+    ${(r.kader || []).length ? `<div class="person-kader">${r.kader.map((x) => `<span class="marke">${esc(x)}</span>`).join(' ')}</div>` : ''}
+    <div class="person-daten">${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('Telefon', tel, true)}
+      ${zeile('E-Mail', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '', true)}${zeile('Adresse', r.adresse)}${zeile('Mitglieds-ID', r.id)}${zeile('Status', r.status)}</div>
+    ${r.hinweis ? `<p class="hinweis klein">${esc(r.hinweis)}</p>` : ''}
+    ${r.ich && SEITEN.profil.sichtbar(benutzer) ? '<p><a href="#profil">Das bist du – zum eigenen Profil</a></p>' : ''}`;
+  bilderLaden(ziel);
 }
 
 function koepfeZeilen(z) {

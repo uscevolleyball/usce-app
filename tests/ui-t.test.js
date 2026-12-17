@@ -98,6 +98,42 @@ async function seite(browser, opt, b, init) {
     ok(await o.page.$('#karteUpdate') === null, name + ': bleibt nach Neustart weg');
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
     await o.ctx.close();
+
+    // 3) Tipp auf einen Kopf im Termin → Profil der Person, „‹ Zurück“ führt in den Termin zurück
+    const SP = { name: 'Huber Sepp', vorname: 'Sepp', email: 's@x.at', rollen: ['spieler'], kader: [], spielt: ['U13'], mitgliedsId: 'M0001', wer: 'kind' };
+    const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    const tm = Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['U13'] }, termine: [{ id: 'a1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'U13 Training', kader: 'U13', ort: 'VS Eugendorf', halle: 'VSE',
+      haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [], kannZusagen: true, meineAntwort: 'zu',
+      zusagen: { zu: ['Lang Lena'], ab: [], koepfe: [{ k: 'b'.repeat(24), n: 'Lena', a: 'zu' }] } }] });
+    const ctx3 = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    await ctx3.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'x'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.ansicht', 'spieler'); } catch (e) { /* leer */ } });
+    const p3 = await ctx3.newPage(); const f3 = []; p3.on('pageerror', e => f3.push(e.message)); const a3 = [];
+    await p3.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+    await p3.route(API, r => {
+      const a = JSON.parse(r.request().postData()); a3.push(a);
+      const antw = { ich: { ok: true, benutzer: SP }, termine: tm, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} }, terminExtras: { ok: true, chat: [], fahrten: [] },
+        person: { ok: true, k: a.k, anzeige: 'Lena', stufe: 'mitglied', vorname: 'Lena', nachname: 'Lang', kader: ['U13'], trainer: false } }[a.aktion];
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true }) });
+    });
+    await p3.goto('http://localhost:8780/');
+    await p3.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); }, SP);
+    await p3.goto('http://localhost:8780/#termine'); await p3.reload();
+    await p3.waitForSelector('.tk[data-termin]');
+    await p3.click('.tk[data-termin]');
+    await p3.waitForSelector('.pkopf-link');
+    const vorher = await p3.evaluate(() => location.hash);
+    await p3.click('.pkopf-link');
+    await p3.waitForFunction(() => /Lang/.test(document.getElementById('personInhalt')?.textContent || ''));
+    ok(a3.some(a => a.aktion === 'person' && a.k === 'b'.repeat(24) && a.ansicht === 'spieler'), name + ': Profil der Person geladen (mit Ansicht)');
+    ok(/U13/.test(await p3.textContent('#personInhalt')) && !/Telefon/.test(await p3.textContent('#personInhalt')), name + ': Mitglied sieht Name + Kader, kein Telefon');
+    await p3.screenshot({ path: `${OUT}/${name}-person.png` });
+    const zb = await p3.evaluate(() => { const z = document.querySelector('.person-karte [data-zurueck]').getBoundingClientRect(), k = document.querySelector('.person-karte').getBoundingClientRect(); return z.left - k.left < 40 && z.top - k.top < 40; });
+    ok(zb, name + ': Zurück oben links');
+    await p3.click('.person-karte [data-zurueck]');
+    await p3.waitForFunction((h) => location.hash === h, vorher);
+    ok(true, name + ': Zurück führt in den Termin (' + vorher + ')');
+    ok(f3.length === 0, name + ': keine JS-Fehler (Person) ' + f3.join(' | '));
+    await ctx3.close();
   }
   await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exitCode = 1; srv.close(); });

@@ -188,6 +188,7 @@ function appVerarbeiten_(a) {
     case 'profilBild':    return appMitSitzung_(a.token, function (b) { return appProfilBild_(b, a); });
     case 'spitzname':     return appMitSitzung_(a.token, function (b) { return appSpitznameSetzen_(b, a); });
     case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
+    case 'person':        return appMitSitzung_(a.token, function (b) { return appPerson_(b, a); });
     case 'spieltage':     return appMitSitzung_(a.token, function (b) { return appSpieltage_(b, a); });
     case 'spieltagSpeichern': return appMitSitzung_(a.token, function (b) { return appSpieltagSpeichern_(b, a); });
     case 'spieltagLoeschen': return appMitSitzung_(a.token, function (b) { return appSpieltagLoeschen_(b, a); });
