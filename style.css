@@ -1213,3 +1213,50 @@ body.ansicht-zwei #ansichtApp { padding-top: 66px; }
 }
 .kopf h1 { white-space: nowrap; font-size: clamp(1.25rem, 6.2vw, 2rem); }
 body.ansicht-zwei .kopf { padding-bottom: 22px; }
+/* 0.9.21 (Basti 17.12.): Emblem deutlich größer, frei stehend links oben und über die Ansichts-Reihen hängend;
+   Hintergrund im Gerät durchsichtig gemacht (.emblem-frei), daher kein schwarzer Kasten mehr im Hellmodus */
+.kopf .emblem { position: absolute; left: calc(env(safe-area-inset-left) + 6px); top: calc(env(safe-area-inset-top) + 4px);
+  width: 96px; height: 96px; margin: 0 !important; z-index: 3; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+.kopf .emblem.emblem-frei { mix-blend-mode: normal; }
+.kopf { padding-left: calc(env(safe-area-inset-left) + 110px); }
+body.mit-ansicht .kopf .emblem { width: 124px; height: 124px; }
+body.mit-ansicht .kopf { padding-left: calc(env(safe-area-inset-left) + 136px); }
+body.mit-ansicht .kopf > .ansicht-leiste { padding-left: 140px; }
+body.ansicht-zwei .kopf .emblem { width: 156px; height: 156px; }
+body.ansicht-zwei .kopf { padding-left: calc(env(safe-area-inset-left) + 160px); }
+body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 166px; }
+.kopf h1 { font-size: clamp(1.1rem, 5.4vw, 2rem); }
+@media (min-width: 700px) {
+  .kopf .emblem { left: calc(env(safe-area-inset-left) + 16px); }
+  body.mit-ansicht .kopf .emblem { width: 140px; height: 140px; }
+  body.ansicht-zwei .kopf .emblem { width: 170px; height: 170px; }
+  .kopf, body.mit-ansicht .kopf { padding-left: calc(env(safe-area-inset-left) + 180px); }
+  body.ansicht-zwei .kopf { padding-left: calc(env(safe-area-inset-left) + 200px); }
+  body.mit-ansicht .kopf > .ansicht-leiste, body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 200px; }
+}
+/* 0.9.21: Update-Karussell endlos, nur waagrecht wischen; senkrecht scrollt die Seite. Keine Stapelkanten mehr (Basti: Rand oben) */
+.neu-stapel { padding-top: 0; }
+.neu-stapel::before, .neu-stapel::after { content: none; display: none; }
+.neu-bahn { display: block; overflow: visible; overflow-x: clip; scroll-snap-type: none; touch-action: pan-y; position: relative; }
+.neu-bahn > .karte-update { position: relative; width: 100%; transform: none; opacity: 1; will-change: auto; }
+.neu-bahn > .karte-update[hidden] { display: none; }
+.neu-bahn > .karte-update.neu-nachbar { position: absolute; top: 0; left: 0; }
+.neu-punkte i { cursor: pointer; }
+.neu-bahn { -webkit-user-select: none; user-select: none; }
+
+/* 0.9.21 Trikots als aufklappbarer Baum (Basti 17.12.) */
+.tr-knoten > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .55rem .2rem; -webkit-user-select: none; user-select: none; }
+.tr-knoten > summary::-webkit-details-marker { display: none; }
+.tr-knoten > summary::before { content: '▸'; color: var(--gold, #d5ae49); font-size: .95rem; width: 1rem; flex: 0 0 1rem; transition: transform .18s ease; }
+.tr-knoten[open] > summary::before { transform: rotate(90deg); }
+.tr-k-titel { font-weight: 700; }
+.tr-k-info { font-size: .8rem; opacity: .75; margin-left: auto; }
+.tr-knoten-inhalt { padding: 0 0 .6rem 1.1rem; border-left: 2px solid rgba(213, 174, 73, .35); margin-left: .45rem; min-width: 0; }
+.tr-baum .tr-gruppe { border-top: 1px solid rgba(127, 127, 127, .25); }
+.tr-baum .tr-gruppe:first-of-type { border-top: 0; }
+.tr-kader > summary { padding: .4rem .2rem; }
+.tr-baum-kopf { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.tr-baum-kopf h2 { margin: 0; }
+details.tr-karte > summary { padding: 0; font-size: 1.05rem; }
+details.tr-karte[open] > summary { margin-bottom: .6rem; }
+@media (prefers-reduced-motion: reduce) { .tr-knoten > summary::before { transition: none; } }
