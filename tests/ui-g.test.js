@@ -22,6 +22,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
@@ -49,7 +50,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     await page.goto('http://localhost:8771/#termine'); await page.reload();
     await page.waitForSelector('.tk');
     ok((await page.$$('.tk-tag')).length >= 4, name + ': Liste nach Tagen');
-    const farben = await page.$$eval('.tk', l => l.map(e => getComputedStyle(e).backgroundColor));
+    const farben = await page.$$eval('.tk', l => l.map(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor));
     ok(new Set(farben).size >= 4, name + ': verschiedene Kaderfarben');
     ok(await page.$eval('.tk[data-termin="u1"]', e => e.classList.contains('tk-aus') && e.textContent.includes('Halle gesperrt')), name + ': entfallen grau mit Grund');
     await page.screenshot({ path: `${OUT}/g-${name}-liste.png`, fullPage: true });

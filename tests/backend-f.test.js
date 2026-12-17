@@ -38,7 +38,7 @@ function blatt(zeilen, extra = {}) {
     insertColumnsAfter() {}, getName() { return this.name; }, getSheetId() { return 77; }, getRowHeight() { return 20; },
     appendRow(row) { this.z.length = this.getLastRow(); this.z.push(row.slice()); },
     getImages() { return this.bilder; },
-    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', setWidth() { return bi; }, setHeight(h) { bi.h = h; return bi; },
+    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', w: 100, h: 40, setWidth(w) { bi.w = w; return bi; }, setHeight(h) { bi.h = h; return bi; }, getWidth() { return bi.w; }, getHeight() { return bi.h; }, getAnchorCell() { return { getRow: () => bi.r }; },
       setAltTextTitle(t) { bi.titel = t; return bi; }, getAltTextTitle() { return bi.titel; }, remove() { self.bilder.splice(self.bilder.indexOf(bi), 1); } };
       this.bilder.push(bi); bilderAlle.push(bi); return bi; },
   };
@@ -339,8 +339,16 @@ assert.ok(r.ok && r.kassier, JSON.stringify(r));
 assert.deepStrictEqual(r.liste.filter(x => x.status === 'übermittelt').map(x => x.name), ['Bammer Philipp', 'Ibertsberger Sebastian']);
 assert.strictEqual(r.liste.find(x => x.monat === 10).status, 'überwiesen');
 // PDF ansehen (noch keins gespeichert → aus Snapshot mit Unterschrift)
+// 17.12.: alte, von Hand eingefügte Unterschrift (Zeile 36) wird für den Export ausgeblendet und danach wiederhergestellt
+const alteSig = S['PRAE'].insertImage({}, 16, 36, 0, 0); alteSig.w = 150; alteSig.h = 50; alteSig.titel = 'Bild';
+const wahrend = [];
+const fetchAlt = ctx.UrlFetchApp.fetch; ctx.UrlFetchApp.fetch = (u, o) => { wahrend.push([alteSig.w, alteSig.h]); return fetchAlt(u, o); };
 bilderAlle.length = 0;
 r = call({ aktion: 'praePdf', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11 });
+ctx.UrlFetchApp.fetch = fetchAlt;
+assert.deepStrictEqual(wahrend[0], [1, 1], 'alte Unterschrift beim Export 1×1 px');
+assert.ok(alteSig.w === 150 && alteSig.h === 50, 'alte Unterschrift danach wiederhergestellt');
+alteSig.remove();
 assert.ok(r.ok && r.pdf === Buffer.from([37, 80, 68, 70]).toString('base64') && r.name === '11.2026_PRAE_Ibertsberger_Sebastian.pdf', JSON.stringify(r).slice(0, 200));
 assert.strictEqual(bilderAlle.length, 1); assert.strictEqual(bilderAlle[0].c, 16);
 assert.strictEqual(S['PRAE'].getImages().length, 0, 'Unterschrift nach dem Export wieder entfernt');
@@ -392,6 +400,7 @@ assert.strictEqual(ctx.appKassier_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK
 ML.appendRow(['Aktiv', true, 'Lisa', 'Sommer', 2015, '05.05.2015', 'Kleinfeld', '0660 7', 'sommer@example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Aktiv', true, 'Tom', 'Sommer', 2012, '06.06.2012', 'U18', '0660 7', 'Sommer@Example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Aktiv', true, 'Otto', 'Ohne', 2011, '', 'U18', '', '', '', '', '', '', false, false, false, false, false, '', '']);
+ML.appendRow(['Inaktiv', true, 'Ina', 'Pause', 2010, '', 'U18', '', 'pause@example.org', '', '', '', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Ausgetreten', true, 'Alt', 'Weg', 2000, '', 'U18', '', 'weg@example.org', '', '', '', '', false, false, false, false, false, '', '']);
 const vorher = B.getLastRow();
 assert.strictEqual(call({ aktion: 'kartenAnlegen', token: toni }).fehler, 'ROLLE');
@@ -408,6 +417,8 @@ assert.strictEqual(ML.zelle(zeileVon(ML, z => z[2] === 'Alt'), 19), '', 'Ausgetr
 const sz = zeileVon(B, z => z[2] === 'sommer@example.org');
 assert.ok(sz > 0 && B.zelle(sz, 4) === 'Spieler' && B.zelle(sz, 9) === 'Kleinfeld, U18' && B.zelle(sz, 10) === lisaId + ', ' + tomId, JSON.stringify(B.z[sz - 1]));
 assert.ok(!zeileVon(B, z => z[2] === 'weg@example.org'));
+const pz = zeileVon(B, z => z[2] === 'pause@example.org');
+assert.ok(pz > 0 && B.zelle(pz, 1) === true && /inaktiv/.test(B.zelle(pz, 7)) && /^M\d{4}$/.test(B.zelle(pz, 10)), 'Inaktive bekommen ID + Zugang: ' + JSON.stringify(B.z[pz - 1]));
 const anzahl = B.getLastRow();
 r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
 assert.ok(r.ok && r.neu === 0 && r.idsNeu === 0 && B.getLastRow() === anzahl, 'zweiter Lauf legt nichts doppelt an');

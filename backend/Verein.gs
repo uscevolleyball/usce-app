@@ -76,11 +76,14 @@ function AppTaeglich() {
   return r;
 }
 
-/** Einmalig im Vereinskonto ausführen: Tagestrigger für AppTaeglich (7 Uhr). */
+/** Einmalig im Vereinskonto ausführen: AppTaeglich (7 Uhr) und ab 0.9.14 AppViertelstunde (Mindestteilnehmer). */
 function AppTriggerEinrichten() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'AppTaeglich') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['AppTaeglich', 'AppViertelstunde'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
   ScriptApp.newTrigger('AppTaeglich').timeBased().everyDays(1).atHour(7).inTimezone('Europe/Vienna').create();
-  return 'Trigger AppTaeglich (täglich 7 Uhr) eingerichtet.';
+  ScriptApp.newTrigger('AppViertelstunde').timeBased().everyMinutes(15).create();
+  return 'Trigger eingerichtet: AppTaeglich (täglich 7 Uhr), AppViertelstunde (alle 15 Minuten).';
 }
 
 
@@ -499,6 +502,7 @@ function appBeitraege_(o) {
 function appTarifWahl_(alle, kader) {
   var sem = null, saison = null, zusatz = [];
   alle.forEach(function (x) {
+    if (/trikot|camp/i.test(x.text)) return;   // 0.9.12: Trikot/Camp sind keine Mitgliedsbeiträge
     if (!x.kader.some(function (k) { return kader.indexOf(k) >= 0; })) return;
     if (/zusatz/i.test(x.art)) zusatz.push(x);
     else if (/saison/i.test(x.art)) { if (!saison || x.betrag > saison.betrag) saison = x; }
@@ -556,7 +560,7 @@ function appBeitragKarte_(o, m, tarife) {
 function appKonto_(o) {
   var r = o.getRangeByName('MB_Einst'), k = {};
   if (r) r.getDisplayValues().forEach(function (z) { if (String(z[0]).trim()) k[String(z[0]).trim()] = String(z[1] || '').trim(); });
-  return { inhaber: k['Kontoinhaber'] || 'USC Eugendorf, Sektion Volleyball', iban: k['IBAN'] || '' };
+  return { inhaber: k['Kontoinhaber'] || 'USC Eugendorf, Sektion Volleyball', iban: k['IBAN'] || '', bic: k['BIC'] || '' };
 }
 
 /** Gmail-Entwurf im Vereinskonto (nichts wird gesendet). */
@@ -602,7 +606,8 @@ function appMeinProfil_(b) {
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
-  if (m) { p.karte = appBeitragKarte_(o, m, tarife); p.camp = appCampInfo_(m); }
+  var meld = m ? appZahlungMeldungen_(o) : {};
+  if (m) { p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
   var ce = appCampEinstellungen_();
   p.campFreigegeben = ce.freigegeben;
   if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
@@ -615,9 +620,11 @@ function appMeinProfil_(b) {
     p.mobil = e ? e.mobil.replace(/^'/, '') : ''; p.geburtsdatum = e && e.geb instanceof Date ? Utilities.formatDate(e.geb, 'Europe/Vienna', 'dd.MM.yyyy') : '';
     p.kader = b.spielt;
   }
+  // 0.9.15: Profilbild + Spitzname der Person, für die der Zugang gerade handelt (bei Eltern: das gewählte Kind)
+  try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); } catch (x) { console.error('Profilbild: ' + x); }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife), camp: appCampInfo_(x) };
+      beitrag: appBeitragFuer_(o, x.kader), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x) };
   });
   // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
   var famIds = appListe_(b.mitgliedsId);
@@ -744,6 +751,7 @@ function appAnmeldungAnlegen_(b, a) {
     if (doppelt) return appFehler_('VORHANDEN', d.vor + ' ' + d.nach + ' steht schon in der Mitgliederliste' + (doppelt.id ? ' (' + doppelt.id + ')' : '') + '.');
     zeile = appMemberZeileEinfuegen_(bl, alle.liste, { vor: d.vor, nach: d.nach, geb: geb, kader: kader.join(', '), tel: tel, mail: d.mail, ort: d.ort, str: d.str, plz: d.plz });
     id = appMitgliedsIdVergeben_(bl, zeile);
+    appEintrittMerken_(id);
     if (pdf) {
       var f = appOrdner_(DriveApp.getRootFolder(), APP_ANMELDE_ORDNER)
         .createFile(Utilities.newBlob(Utilities.base64Decode(pdf), 'application/pdf', 'Anmeldung ' + id + ' ' + (d.vor + ' ' + d.nach).replace(/[\\/:*?"<>|]/g, '') + '.pdf'));
@@ -1061,6 +1069,17 @@ function appPraeFormularPdf_(ss, snap, monat, jahr, sigTrainer, sigVerein, name)
   blatt.getRange('A38').setValue(letzter).setNumberFormat('dd.MM.yyyy');
   blatt.getRange('A45').setValue(letzter).setNumberFormat('dd.MM.yyyy');
   blatt.getImages().forEach(function (b) { if (b.getAltTextTitle() === 'App-Unterschrift') b.remove(); });
+  // 17.12. (Basti): alte, von Hand eingefügte Unterschrift-Bilder im Unterschriftsbereich (Zeilen 30–47) lagen im PDF unter
+  // der neuen. Für den Export auf 1×1 px verkleinern und danach wiederherstellen – die Trainerdatei bleibt unverändert.
+  var versteckt = [];
+  blatt.getImages().forEach(function (b) {
+    try {
+      var z = b.getAnchorCell().getRow();
+      if (z < 30 || z > 47) return;
+      versteckt.push({ b: b, w: b.getWidth(), h: b.getHeight() });
+      b.setWidth(1).setHeight(1);
+    } catch (x) { console.error('PRAE altes Bild: ' + (x && x.message || x)); }
+  });
   var bilder = [];
   try {
     if (sigTrainer) bilder.push(appBildUeberZeile_(blatt, sigTrainer, 16, 38, 170, 44));
@@ -1074,6 +1093,7 @@ function appPraeFormularPdf_(ss, snap, monat, jahr, sigTrainer, sigVerein, name)
     return antwort.getBlob().setName(('0' + monat).slice(-2) + '.' + jahr + '_PRAE_' + String(name).replace(/[^\wäöüÄÖÜß -]/g, '').replace(/\s+/g, '_') + '.pdf');
   } finally {
     bilder.forEach(function (b) { try { b.remove(); } catch (x) { } });
+    versteckt.forEach(function (v) { try { v.b.setWidth(v.w).setHeight(v.h); } catch (x) { } });
   }
 }
 
@@ -1401,7 +1421,8 @@ function appKartenAnlegen_(b, a) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var aktiv = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv'; });
+    // 0.9.13 (Basti 16.12.): auch Inaktive bekommen ID und Zugang – sie sehen in der App nur „Reaktivieren“
+    var aktiv = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' || x.status === 'Inaktiv'; });
     // 1) Mitglieds-IDs
     var ohneId = aktiv.filter(function (x) { return !x.id; });
     if (los && ohneId.length && bl.sp.id >= 0) {
@@ -1438,7 +1459,7 @@ function appKartenAnlegen_(b, a) {
         return;
       }
       neu.push([true, g[0].nachname + ' ' + g[0].vorname, email, 'Spieler', '', '',
-        'Mitgliedskarte aus Mitgliederliste ' + heute + (g.length > 1 ? ' · gleiche E-Mail: ' + g.map(function (x) { return x.vorname; }).join(', ') : ''),
+        'Mitgliedskarte aus Mitgliederliste ' + heute + (g.every(function (x) { return x.status === 'Inaktiv'; }) ? ' · inaktiv' : '') + (g.length > 1 ? ' · gleiche E-Mail: ' + g.map(function (x) { return x.vorname; }).join(', ') : ''),
         false, kader.join(', '), ids, APP_SICHTBAR_VORSTAND, '']);
     });
     if (los && neu.length) {
@@ -1451,9 +1472,10 @@ function appKartenAnlegen_(b, a) {
       s.getRange(z, 8, neu.length, 1).insertCheckboxes();
     }
     if (los) CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
-    var r = { ok: true, vorschau: !los, aktiv: aktiv.length, idsNeu: ohneId.length, neu: neu.length, verknuepft: verknuepft, familien: familien,
+    var inaktivN = aktiv.filter(function (x) { return x.status === 'Inaktiv'; }).length;
+    var r = { ok: true, vorschau: !los, aktiv: aktiv.length, inaktiv: inaktivN, idsNeu: ohneId.length, neu: neu.length, verknuepft: verknuepft, familien: familien,
       ohneMail: ohneMail.length, ohneMailNamen: ohneMail.slice(0, 30) };
-    r.text = (los ? 'Erledigt: ' : 'Vorschau: ') + aktiv.length + ' aktive Mitglieder · ' + ohneId.length + ' neue Mitglieds-IDs · ' + neu.length + ' neue App-Zugänge'
+    r.text = (los ? 'Erledigt: ' : 'Vorschau: ') + (aktiv.length - inaktivN) + ' aktive + ' + inaktivN + ' inaktive Mitglieder · ' + ohneId.length + ' neue Mitglieds-IDs · ' + neu.length + ' neue App-Zugänge'
       + (verknuepft ? ' · ' + verknuepft + ' bestehende Zugänge verknüpft' : '') + (familien ? ' · ' + familien + '× gleiche E-Mail (ein Eltern-Zugang, jedes Kind sagt über den Umschalter selbst zu/ab)' : '')
       + (ohneMail.length ? ' · ' + ohneMail.length + ' ohne E-Mail (nur ID, kein Zugang)' : '') + '.' + (los ? ' Es wurde nichts gesendet.' : '');
     return r;
@@ -1715,6 +1737,11 @@ function appNews_(b, a) {
   liste = oben.concat(liste);
   // 0.9.7: eigene PRAE-Stände (übermittelt, freigegeben/zurückgewiesen, überwiesen) je 7 Tage, ganz oben – nur Ansicht Trainer:in
   if (modus === 'trainer' && appHatRolle_(b, 'trainer')) liste = appPraeNews_(o, b).concat(liste);
+  // 0.9.12: gemeldete Zahlungen ganz oben für den Obmann (bis er sie bestätigt)
+  if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann') { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
+  try { liste = appLiveNews_(o).concat(liste); } catch (x) { console.error('Live-News: ' + (x && x.stack || x)); }   // 0.9.16
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
@@ -1859,13 +1886,18 @@ function appAbsageNews_(o, b) {
 function appPflichtOffenNews_(o, b) {
   if (!b.spielt.length) return [];
   var hIso = appIso_(appHeute_()), grenze = appIso_(new Date(appHeute_().getTime() + APP_NEWS_PFLICHT_TAGE * 864e5));
+  var grenze2 = appIso_(new Date(appHeute_().getTime() + 2 * 864e5));
   var zusagen = appZusagenLesen_(o), out = [];
   appTermineRoh_(o).forEach(function (t) {
-    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || !appPflichtKader_(t.kader) || appTerminBegonnen_(t)) return;
+    // 0.9.14: auch Trainings mit Anmeldefrist (Trainingsregel), dort ab 2 Tage vorher
+    var pflicht = appPflichtKader_(t.kader), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
+    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || (!pflicht && !regel) || appTerminBegonnen_(t)) return;
+    if (!pflicht && t.datum > grenze2) return;
     if (!appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
     if ((zusagen[t.id] || []).some(function (x) { return appMeineZeile_(x.email, x.name, b); })) return;
+    var frist = regel && Number(regel.frist) ? ' Anmeldefrist: ' + appMinText_(appWienMin_(t.datum, t.beginn) - Number(regel.frist) * 60) + ', danach zählt eine Zusage als Spätmeldung.' : '';
     out.push({ id: 'Z|' + t.id, art: 'pflicht', titel: 'Bitte zu- oder absagen: ' + t.training, datum: t.datum, von: t.beginn, bis: t.ende,
-      text: 'In deinem Kader gilt An-/Abmeldepflicht. Bei einer Absage bitte den Grund angeben.', termin: t.id, sortierung: '' });
+      text: (pflicht ? 'In deinem Kader gilt An-/Abmeldepflicht. Bei einer Absage bitte den Grund angeben.' : 'Damit das Training stattfindet, braucht es genug Anmeldungen.') + frist, termin: t.id, sortierung: '' });
   });
   return out.sort(function (x, y) { return (x.datum + x.von).localeCompare(y.datum + y.von); });
 }
@@ -2089,6 +2121,12 @@ function appBuffet_(b, a) {
     r.turniere = {};
     appJkDaten_(o).forEach(function (j) { var d = appIso_(j.d); if (d >= hIso && j.kader) r.turniere[d] = (r.turniere[d] || []).concat(appListe_(j.kader)); });
     r.vorlage = { dienste: APP_BUFFET_DIENSTE.join('\n'), bring: APP_BUFFET_BRING.join('\n') };
+    // 0.9.16: Heimspiele aus der Turnierplanung als Auswahl (Datum, Anlass, Halle)
+    r.heimspiele = [];
+    appJkDaten_(o).forEach(function (j) {
+      var d = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung);
+      if (d >= hIso && j.kader && appIstHeimOrt_(ort)) r.heimspiele.push({ datum: d, anlass: 'Heimspiel ' + j.kader + (j.bezeichnung ? ': ' + j.bezeichnung : ''), halle: /MS|Mittelschule|MSE/i.test(ort) ? 'MSE' : 'VSE', kader: appListe_(j.kader) });
+    });
   }
   return r;
 }
@@ -2257,7 +2295,7 @@ function appKinderVon_(b) {
   var liste = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste;
   var r = ids.map(function (id) {
     var m = liste.filter(function (x) { return x.id === id; })[0];
-    return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader } : null;
+    return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader, status: m.status } : null;
   }).filter(Boolean);
   CacheService.getScriptCache().put(key, JSON.stringify(r), 600);
   return r;
@@ -2343,4 +2381,916 @@ function appKindEinloesen_(a) {
   }
   var sz = appSitzungAnlegen_(email, a.geraet);
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(appBenutzer_(email)), text: 'Hallo ' + vor + '! Du bist angemeldet.' };
+}
+
+
+// ───────────── 0.9.12: Zahlungen – Fälligkeit, Meldung durch Mitglied, Bestätigung durch Obmann ─────────────
+//
+// Basti 16.12.: Mitglied hakt „habe bezahlt“ je Kartenzeile an → Obmann bekommt eine News (+ Push) und bestätigt mit
+// seinem eigenen Haken (= Haken in der Mitgliederliste). Bestätigt ist eine Zahlung erst, wenn beide Haken gesetzt sind.
+// Bestand: Haken, die der Obmann schon vor 0.9.12 gesetzt hat (ohne Meldung), gelten weiter als bezahlt.
+
+var APP_TAB_ZAHLUNG = 'App-Zahlungen';
+var APP_KOPF_ZAHLUNG = ['Gemeldet am', 'Mitglieds-ID', 'Name', 'Feld', 'Bezeichnung', 'Betrag €', 'Gemeldet von', 'Status'];
+var APP_ZAHLUNG_FAELLIG_TAGE = 14;
+var APP_TRIKOT_PREIS = 40;            // Basti 17.12.: 40 € je Trikot (gilt, solange in Finanzen keine Zeile „Trikot“ steht)   // 2 Wochen nach Semesterbeginn (1.9. bzw. 1.3.)
+
+function appZahlungTab_(o) {
+  return o.getSheetByName(APP_TAB_ZAHLUNG) || appBlatt_(o, APP_TAB_ZAHLUNG, 'Zahlungen, die Mitglieder in der App als bezahlt gemeldet haben (Obmann bestätigt per Haken in der Mitgliederliste)',
+    APP_KOPF_ZAHLUNG, [130, 95, 200, 110, 220, 80, 220, 110]);
+}
+
+/** Aktuelle Meldungen je „ID|Feld“ (letzte Zeile zählt; Status Gemeldet oder Zurückgezogen). */
+function appZahlungMeldungen_(o) {
+  var s = o.getSheetByName(APP_TAB_ZAHLUNG), out = {};
+  if (!s || s.getLastRow() < APP.R0) return out;
+  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_ZAHLUNG.length).getValues().forEach(function (z, i) {
+    var id = String(z[1] || '').trim(), feld = String(z[3] || '').trim();
+    if (!id || !feld) return;
+    var am = z[0] instanceof Date ? z[0] : (z[0] ? new Date(z[0]) : null);
+    out[id + '|' + feld] = { id: id, name: String(z[2] || ''), feld: feld, text: String(z[4] || ''), betrag: Number(z[5]) || 0, von: String(z[6] || ''),
+      am: am && !isNaN(am.getTime()) ? appIso_(am) : '', aktiv: !/zur(ü|ue)ck/i.test(String(z[7] || '')), zeile: APP.R0 + i };
+  });
+  return out;
+}
+
+/** Saisonbeginn (Jahr des 1.9.) für ein Datum. */
+function appSaisonJahr_(d) { d = d || appHeute_(); return d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; }
+
+/** Fälligkeit einer Kartenzeile: 2. Semester → 1.3. + 14 Tage, alles andere → 1.9. + 14 Tage der laufenden Saison. */
+function appZahlungFaellig_(feld) {
+  var j = appSaisonJahr_();
+  var start = feld === 'sem2' ? new Date(j + 1, 2, 1, 12) : new Date(j, 8, 1, 12);
+  return appIso_(new Date(start.getTime() + APP_ZAHLUNG_FAELLIG_TAGE * 864e5));
+}
+
+// Eintrittsregel (Basti 17.12.): sobald das Anmeldeformular eingeht, ist die Zahlungsfrist 2 Wochen.
+// Eingangsdatum je Mitglieds-ID in der Skripteigenschaft EINTRITT (JSON {"M0201":"2026-12-17"}), gesetzt beim Anlegen über die App.
+var appEintrittCache_ = null;
+function appEintritte_() {
+  if (appEintrittCache_) return appEintrittCache_;
+  try { appEintrittCache_ = JSON.parse(PropertiesService.getScriptProperties().getProperty('EINTRITT') || '{}') || {}; } catch (x) { appEintrittCache_ = {}; }
+  return appEintrittCache_;
+}
+function appEintrittMerken_(id, iso) {
+  if (!id) return;
+  try {
+    var p = PropertiesService.getScriptProperties(), e = JSON.parse(p.getProperty('EINTRITT') || '{}') || {};
+    e[id] = iso || appIso_(appHeute_());
+    p.setProperty('EINTRITT', JSON.stringify(e));
+    appEintrittCache_ = e;
+  } catch (x) { console.error('Eintritt merken: ' + (x && x.message || x)); }
+}
+
+/** Ergänzt die Zeilen einer Beitragskarte um Fälligkeit und Meldung des Mitglieds. */
+function appKarteZahlung_(karte, id, meld) {
+  if (!karte) return karte;
+  var ein = id ? appEintritte_()[id] : '';
+  var einFrist = ein ? appIso_(new Date(appDatum_(ein).getTime() + APP_ZAHLUNG_FAELLIG_TAGE * 864e5)) : '';
+  karte.zeilen.forEach(function (z) {
+    if (!z.feld) return;
+    z.faellig = appZahlungFaellig_(z.feld);
+    if (einFrist && einFrist > z.faellig) z.faellig = einFrist;   // später eingetreten: 2 Wochen ab Anmeldung
+    var x = id && meld[id + '|' + z.feld];
+    z.gemeldet = x && x.aktiv ? (x.am || true) : '';
+  });
+  return karte;
+}
+
+/** Mitglied (oder Elternteil für ein Familienmitglied): „habe bezahlt“ melden bzw. zurücknehmen. */
+function appZahlungMelden_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var r = appMeinMitglied_(o, b), meine = [r.m].concat(r.weitere || []).filter(Boolean);
+  var m = meine.filter(function (x) { return x.id && x.id === String(a.id || ''); })[0];
+  if (!m) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  var karte = appBeitragKarte_(o, m), z = karte.zeilen.filter(function (x) { return x.feld && x.feld === String(a.feld || ''); })[0];
+  if (!z || karte.sonder) return appFehler_('EINGABE', 'Für diese Karte ist keine Zahlung vorgesehen.');
+  var name = m.vorname + ' ' + m.nachname, s = appZahlungTab_(o), meld = appZahlungMeldungen_(o)[m.id + '|' + z.feld];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (a.wert) {
+      if (z.bezahlt === true) return { ok: true, text: 'Schon vom Obmann bestätigt – danke!' };
+      if (meld && meld.aktiv) return { ok: true, text: 'Schon gemeldet.' };
+      s.appendRow([new Date(), m.id, name, z.feld, (karte.tarif && z.feld !== 'liga' ? karte.tarif + ' · ' : '') + z.text, z.betrag, b.email, 'Gemeldet']);
+    } else {
+      if (z.bezahlt === true) return appFehler_('EINGABE', 'Der Obmann hat die Zahlung schon bestätigt.');
+      if (meld && meld.aktiv) s.getRange(meld.zeile, 8).setValue('Zurückgezogen');
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  if (a.wert) appPushAn_(appObmannMails_(), { titel: 'Zahlung gemeldet: ' + name, text: z.text + ' · ' + appEuro_(z.betrag) + ' – bitte prüfen', url: './#mitglieder', tag: 'zahlung-' + m.id + '-' + z.feld });
+  return { ok: true, gemeldet: !!a.wert, text: a.wert ? 'Danke! Der Obmann prüft die Zahlung und bestätigt sie.' : 'Meldung zurückgenommen.' };
+}
+
+/** Offene Meldungen (Mitglied hat gemeldet, Obmann-Haken fehlt) – für News und Mitglieder-Seite des Obmanns. */
+function appZahlungenOffen_(o, alle) {
+  var meld = appZahlungMeldungen_(o), keys = Object.keys(meld).filter(function (k) { return meld[k].aktiv; });
+  if (!keys.length) return [];
+  alle = alle || appMitgliederAlle_(o);
+  var proId = {}, tarife = appBeitraege_(o), out = [];
+  alle.liste.forEach(function (x) { if (x.id) proId[x.id] = x; });
+  keys.forEach(function (k) {
+    var x = meld[k], m = proId[x.id];
+    if (!m) return;
+    var z = appBeitragKarte_(o, m, tarife).zeilen.filter(function (y) { return y.feld === x.feld; })[0];
+    if (!z || z.bezahlt === true) return;
+    out.push({ zeile: m.zeile, id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader, feld: x.feld, text: x.text || z.text, betrag: z.betrag, am: x.am });
+  });
+  return out.sort(function (p, q) { return String(p.am).localeCompare(String(q.am)); });
+}
+
+function appZahlungNews_(o) {
+  return appZahlungenOffen_(o).map(function (x) {
+    return { id: 'ZM|' + x.id + '|' + x.feld, art: 'zahlung', titel: 'Zahlung gemeldet: ' + x.vorname + ' ' + x.nachname, datum: x.am,
+      text: x.text + ' · ' + appEuro_(x.betrag) + ' – bitte prüfen und bestätigen', link: '#mitglieder', sortierung: '' };
+  });
+}
+
+/** Obmann: alle aktiven Mitglieder mit Beitragszeilen für den Kontoauszug-Abgleich (CSV bleibt am Gerät). */
+function appZahlungAbgleich_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appMitgliederAlle_(o), tarife = appBeitraege_(o);
+  return { ok: true, mitglieder: alle.liste.filter(function (x) { return x.status === 'Aktiv' && x.zeile; }).map(function (x) {
+    var k = appBeitragKarte_(o, x, tarife);
+    return { zeile: x.zeile, id: x.id, vorname: x.vorname, nachname: x.nachname, kader: x.kader, tarif: k.tarif, sonder: k.sonder,
+      zeilen: k.zeilen.filter(function (z) { return z.feld; }).map(function (z) { return { feld: z.feld, text: z.text, betrag: z.betrag, bezahlt: z.bezahlt }; }) };
+  }) };
+}
+
+/** Trikot-Preis aus der Tariftabelle in Finanzen (Zeile, deren Text „Trikot“ enthält), sonst ohne Betrag. */
+function appTrikot_(o, tarife) {
+  var t = (tarife || appBeitraege_(o)).filter(function (x) { return /trikot/i.test(x.text); })[0];
+  return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: APP_TRIKOT_PREIS };
+}
+
+/**
+ * Erinnerung (Basti 17.12.): offene Beiträge der eigenen Karte(n) ab 7 Tage vor Fälligkeit oben im Newsfeed der Startseite,
+ * bis das Mitglied „Ich habe bezahlt“ meldet oder der Obmann abhakt. Kein Mail-/Push-Versand.
+ */
+var APP_BEITRAG_VORLAUF = 7;
+function appBeitragErinnerung_(o, b) {
+  var r = appMeinMitglied_(o, b), karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && x.id; });
+  if (!karten.length) return [];
+  var meld = appZahlungMeldungen_(o), tarife = appBeitraege_(o), hIso = appIso_(appHeute_());
+  var grenze = appIso_(new Date(appHeute_().getTime() + APP_BEITRAG_VORLAUF * 864e5)), out = [];
+  karten.forEach(function (m) {
+    var k = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld);
+    if (k.sonder) return;
+    k.zeilen.forEach(function (z) {
+      if (!z.feld || z.bezahlt !== false || z.gemeldet || !z.faellig || z.faellig > grenze) return;
+      var vorbei = z.faellig < hIso;
+      out.push({ id: 'BE|' + m.id + '|' + z.feld, art: 'beitrag', titel: (vorbei ? 'Mitgliedsbeitrag überfällig: ' : 'Mitgliedsbeitrag fällig: ') + m.vorname,
+        datum: z.faellig, text: z.text + ' · ' + appEuro_(z.betrag) + (vorbei ? ' – fällig seit ' : ' – fällig am ') + appDeText_(appDatum_(z.faellig)) + '. Zahlen und „Ich habe bezahlt“ im Profil.',
+        link: '#profil', sortierung: '' });
+    });
+  });
+  return out;
+}
+
+
+// ───────────── 0.9.13: Inaktiv setzen / Reaktivieren (Basti 16.12.) ─────────────
+// Profil → „Inaktiv setzen“: Mitgliederliste Status = Inaktiv. Wer nur Mitglied ist (keine Trainer-/Obmann-Rolle), sieht dann nur
+// die Startseite mit „Reaktivieren“. Reaktivieren → Status Aktiv, News + Push an den Obmann; er weist den Kader zu (alter Kader
+// vorgeschlagen) oder lässt den Eintrag offen. Merkliste in den Skripteigenschaften INAKTIV / REAKTIV (JSON je Mitglieds-ID).
+
+function appJsonProp_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k) || '{}') || {}; } catch (x) { return {}; } }
+function appJsonPropSetzen_(k, v) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(v)); }
+
+/** Status der Karte, für die der Zugang gerade handelt (erste ID in Spalte J). */
+function appKontoStatus_(b) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return '';
+  var key = 'kst:' + appHash_(id + '|' + appGen_()), c = CacheService.getScriptCache().get(key);
+  if (c) return c === '-' ? '' : c;
+  var m = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste.filter(function (x) { return x.id === id; })[0];
+  var st = m ? m.status : '';
+  CacheService.getScriptCache().put(key, st || '-', 600);
+  return st;
+}
+
+/** Nur-Mitglied (keine weitere Rolle) mit inaktiver Karte → App gesperrt bis auf „Reaktivieren“. */
+function appGesperrtInaktiv_(b) {
+  var andere = b.rollen.some(function (r) { return r !== 'spieler'; });
+  if (andere) return false;
+  var ids = appListe_(b.mitgliedsId);
+  if (ids.length > 1) {   // Familie: gesperrt erst, wenn alle Karten inaktiv sind
+    var k = appKinderVon_(b);
+    return k.length > 0 && k.every(function (x) { return x.status === 'Inaktiv'; });
+  }
+  return appKontoStatus_(b) === 'Inaktiv';
+}
+
+function appStatusSchreiben_(o, id, status) {
+  var bl = appMemberBlatt_(o);
+  if (!bl || bl.sp.status < 0 || bl.sp.id < 0) throw new Error('Mitgliederliste nicht gefunden.');
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === id; })[0];
+  if (!m) return null;
+  bl.s.getRange(m.zeile, bl.sp.status + 1).setValue(status);
+  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  return m;
+}
+
+function appInaktivSetzen_(b, a) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return appFehler_('EINGABE', 'Für diesen Zugang gibt es keine Mitgliedskarte.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var m = appStatusSchreiben_(o, id, 'Inaktiv');
+    if (!m) return appFehler_('EINGABE', 'Mitgliedskarte ' + id + ' nicht gefunden.');
+    var ina = appJsonProp_('INAKTIV'); ina[id] = { am: appIso_(appHeute_()), kader: m.kader };
+    appJsonPropSetzen_('INAKTIV', ina);
+    var re = appJsonProp_('REAKTIV'); delete re[id]; appJsonPropSetzen_('REAKTIV', re);
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Du bist jetzt inaktiv. Zum Wiederkommen auf der Startseite „Reaktivieren“ tippen.', gesperrt: appGesperrtInaktiv_(b) || b.rollen.length === 1 };
+}
+
+function appReaktivieren_(b, a) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return appFehler_('EINGABE', 'Für diesen Zugang gibt es keine Mitgliedskarte.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), m;
+  lock.waitLock(20000);
+  try {
+    m = appStatusSchreiben_(o, id, 'Aktiv');
+    if (!m) return appFehler_('EINGABE', 'Mitgliedskarte ' + id + ' nicht gefunden.');
+    var ina = appJsonProp_('INAKTIV'), re = appJsonProp_('REAKTIV');
+    re[id] = { am: appIso_(appHeute_()), name: m.vorname + ' ' + m.nachname, kaderAlt: (ina[id] && ina[id].kader && ina[id].kader.length) ? ina[id].kader : m.kader };
+    delete ina[id];
+    appJsonPropSetzen_('INAKTIV', ina); appJsonPropSetzen_('REAKTIV', re);
+  } finally { lock.releaseLock(); }
+  appPushAn_(appObmannMails_(), { titel: 'Reaktiviert: ' + m.vorname + ' ' + m.nachname, text: 'Bitte Kader zuweisen.', url: './#mitglieder', tag: 'reaktiv-' + id });
+  return { ok: true, text: 'Willkommen zurück! Der Obmann teilt dich wieder einem Kader zu.' };
+}
+
+/** Offene Reaktivierungen für den Obmann (News + Mitglieder-Seite). */
+function appReaktiviert_(o) {
+  var re = appJsonProp_('REAKTIV'), ids = Object.keys(re);
+  if (!ids.length) return [];
+  var liste = appMitgliederAlle_(o).liste;
+  return ids.map(function (id) {
+    var m = liste.filter(function (x) { return x.id === id; })[0];
+    return m ? { id: id, zeile: m.zeile, vorname: m.vorname, nachname: m.nachname, kader: m.kader, kaderAlt: re[id].kaderAlt || [], am: re[id].am } : null;
+  }).filter(Boolean);
+}
+
+function appReaktivNews_(o) {
+  return appReaktiviert_(o).map(function (x) {
+    return { id: 'RA|' + x.id, art: 'reaktiv', titel: 'Reaktiviert: ' + x.vorname + ' ' + x.nachname, datum: x.am,
+      text: 'Kader zuweisen' + (x.kaderAlt.length ? ' (vorher: ' + x.kaderAlt.join(', ') + ')' : ''), link: '#mitglieder', sortierung: '' };
+  });
+}
+
+/** Obmann weist nach der Reaktivierung den Kader zu (Mitgliederliste + „Spielt in“ der Zugänge). */
+function appReaktivZuweisen_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var id = String(a.id || '').trim().toUpperCase();
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(function (x) { return appText_(x, 40); }).filter(String);
+  if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), bl = appMemberBlatt_(o);
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === id; })[0];
+  if (!bl || !m) return appFehler_('EINGABE', 'Mitglied ' + id + ' nicht gefunden.');
+  bl.s.getRange(m.zeile, bl.sp.kader + 1).setValue(kader.join(', '));
+  try {
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId);
+      if (ids.indexOf(id) < 0) return;
+      var neu = u.spielt.slice();
+      kader.forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); });
+      if (ids[0] === id && ids.length === 1) neu = kader.slice();
+      appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(neu.join(', '));
+    });
+  } catch (x) { console.error('reaktivZuweisen spielt: ' + (x && x.message || x)); }
+  var re = appJsonProp_('REAKTIV'); delete re[id]; appJsonPropSetzen_('REAKTIV', re);
+  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  return { ok: true, text: m.vorname + ' ' + m.nachname + ' ist jetzt in ' + kader.join(', ') + '.' };
+}
+
+/**
+ * 0.9.13: Obmann – Zugänge prüfen (nur lesen): passt App-Benutzer zur Mitgliederliste?
+ * Meldet IDs ohne Zugang, Zugänge mit unbekannten IDs, IDs in mehreren Zugängen, Kind-QR-Zugänge, doppelte E-Mails,
+ * Mitglieder ohne ID und Zugänge mit ausgeschaltetem Aktiv-Haken (die sich nicht anmelden und daher nicht reaktivieren können).
+ */
+function appZugaengePruefen_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ml = appMitgliederAlle_(o).liste, nutzer = appAlleBenutzer_();
+  var proId = {}, mlId = {};
+  ml.forEach(function (x) { if (x.id) mlId[x.id] = x; });
+  nutzer.forEach(function (u) { appListe_(u.mitgliedsId).forEach(function (id) { (proId[id] = proId[id] || []).push(u); }); });
+  var name = function (x) { return x.nachname + ' ' + x.vorname + ' (' + x.id + ')'; };
+  var mails = {};
+  nutzer.forEach(function (u) { if (u.email) (mails[u.email] = mails[u.email] || []).push(u.name); });
+  var r = {
+    ohneZugang: ml.filter(function (x) { return x.id && (x.status === 'Aktiv' || x.status === 'Inaktiv') && !proId[x.id] && appEmail_(x.email); }).map(name),
+    ohneId: ml.filter(function (x) { return !x.id && (x.status === 'Aktiv' || x.status === 'Inaktiv'); }).map(function (x) { return x.nachname + ' ' + x.vorname; }),
+    unbekannteId: nutzer.filter(function (u) { return appListe_(u.mitgliedsId).some(function (id) { return !mlId[id]; }); })
+      .map(function (u) { return u.name + ': ' + appListe_(u.mitgliedsId).filter(function (id) { return !mlId[id]; }).join(', '); }),
+    mehrfach: Object.keys(proId).filter(function (id) { return proId[id].length > 1; })
+      .map(function (id) { return id + (mlId[id] ? ' ' + mlId[id].vorname + ' ' + mlId[id].nachname : '') + ': ' + proId[id].map(function (u) { return u.name; }).join(' · '); }),
+    kindZugang: nutzer.filter(function (u) { return /@kind\.usce\.invalid$/.test(u.email); }).map(function (u) { return u.name + ' (' + u.email.split('@')[0].toUpperCase() + ')'; }),
+    gleicheMail: Object.keys(mails).filter(function (e) { return mails[e].length > 1; }).map(function (e) { return e + ': ' + mails[e].join(' · '); }),
+    hakenAus: nutzer.filter(function (u) { return !u.aktiv && u.email && appListe_(u.mitgliedsId).some(function (id) { return mlId[id]; }); })
+      .map(function (u) { var m = mlId[appListe_(u.mitgliedsId)[0]]; return u.name + (m ? ' · ' + m.status : ''); })
+  };
+  r.ok = true;
+  r.summe = Object.keys(r).filter(function (k) { return Array.isArray(r[k]); }).reduce(function (s, k) { return s + r[k].length; }, 0);
+  return r;
+}
+
+
+// ───────────── 0.9.14: Trainingsregeln, Ampel, Mindestteilnehmer (Basti 16.12.) ─────────────
+// Jede Haupttrainerin / jeder Haupttrainer legt je Training fest: Mindestteilnehmer (Pflicht), Maximum (optional),
+// Anmeldefrist in Stunden vor Beginn (Standard 24) und erlaubte Spätmeldungen je Semester (Standard 3).
+// Gespeichert in der Skripteigenschaft TRAININGSREGELN (JSON je Trainingsname aus Spalte F im Tab „Termine“).
+// Spätmeldung = Zusage nach der Frist; sie wird in „App-Zusagen“ Spalte J markiert. Sind die Spätmeldungen aufgebraucht,
+// ist nach der Frist keine Zusage mehr möglich (Ampel rot). AppViertelstunde prüft 1 h vor Beginn das Minimum und
+// sagt das Training ab (Push an Zusagen + Haupttrainer:in), wenn zu wenige zugesagt haben und „automatisch absagen“ an ist.
+
+var APP_REGEL_FRIST = 24, APP_REGEL_SPAET = 3, APP_MINDEST_VORLAUF = 60;
+
+function appRegeln_() { return appJsonProp_('TRAININGSREGELN'); }
+function appRegelFuer_(training) { var r = appRegeln_()[String(training || '').trim()]; return r && r.min ? r : null; }
+
+/** Minuten seit 1970 für ein Wiener Datum + Uhrzeit (beide Seiten gleich gerechnet, Zeitzone kürzt sich heraus). */
+function appWienMin_(iso, hm) {
+  var p = String(iso).split('-'), z = /(\d{1,2}):(\d{2})/.exec(String(hm || '')) || [0, 0, 0];
+  return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), Number(z[1]), Number(z[2])) / 60000;
+}
+function appJetztMin_() { return appWienMin_(appIso_(appHeute_()), Utilities.formatDate(new Date(), 'Europe/Vienna', 'HH:mm')); }
+function appMinText_(min) {
+  var d = new Date(min * 60000);
+  return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getUTCDay()] + ' ' + ('0' + d.getUTCDate()).slice(-2) + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '. '
+    + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+}
+
+/** Beginn des laufenden Semesters (1.9. bzw. 1.3.). */
+function appSemesterBeginn_(d) {
+  d = d || appHeute_();
+  var m = d.getMonth();
+  return m >= 8 ? new Date(d.getFullYear(), 8, 1) : m < 2 ? new Date(d.getFullYear() - 1, 8, 1) : new Date(d.getFullYear(), 2, 1);
+}
+
+/** Spätmeldungen der Person für dieses Training im laufenden Semester (ohne den Termin ohneId). */
+function appSpaetBenutzt_(zusagen, b, training, ohneId) {
+  var ab = appSemesterBeginn_(), n = 0, tr = appNorm_(training);
+  Object.keys(zusagen).forEach(function (id) {
+    if (id === ohneId) return;
+    zusagen[id].forEach(function (x) {
+      if (!x.spaet || x.antwort !== 'zu' || appNorm_(x.training) !== tr || !appMeineZeile_(x.email, x.name, b)) return;
+      if (x.zeit instanceof Date && x.zeit < ab) return;
+      n++;
+    });
+  });
+  return n;
+}
+
+/** Zusage gegen die Regel prüfen. t = Termin (id, datum ISO, beginn, training). → { spaet, text } oder { fehler } */
+function appRegelPruefen_(o, b, t, alteZeile) {
+  var r = appRegelFuer_(t.training);
+  if (!r) return { spaet: false };
+  var schonZu = alteZeile && String(alteZeile[5]) === 'zu';
+  var zusagen = appZusagenLesen_(o), zs = zusagen[t.id] || [];
+  if (schonZu) return { spaet: alteZeile[9] === true || String(alteZeile[9]).toUpperCase() === 'TRUE' };
+  if (r.max) {
+    var zu = zs.filter(function (x) { return x.antwort === 'zu' && !appMeineZeile_(x.email, x.name, b); }).length;
+    if (zu >= r.max) return { fehler: 'Das Training ist voll (höchstens ' + r.max + ' Teilnehmer:innen).' };
+  }
+  var frist = Number(r.frist) || 0;
+  if (frist <= 0 || appIstNurGast_(b)) return { spaet: false };
+  var fristMin = appWienMin_(t.datum, t.beginn) - frist * 60;
+  if (appJetztMin_() <= fristMin) return { spaet: false };
+  var limit = r.spaet === 0 ? 0 : Number(r.spaet) || 0, benutzt = appSpaetBenutzt_(zusagen, b, t.training, t.id);
+  if (benutzt >= limit) return { fehler: 'Die Anmeldefrist (' + frist + ' h vor Beginn) ist vorbei' + (limit ? ' und deine ' + limit + ' Spätmeldungen in diesem Semester sind aufgebraucht' : '') + '. Bitte melde dich direkt bei deiner Trainerin bzw. deinem Trainer.' };
+  var rest = limit - benutzt - 1;
+  return { spaet: true, text: 'Spätmeldung ' + (benutzt + 1) + ' von ' + limit + ' in diesem Semester. ' + (rest > 0 ? 'Noch ' + rest + ' übrig.' : 'Achtung: Beim nächsten Mal ist nach der Frist keine Nachmeldung mehr möglich.') };
+}
+
+/** Anzeige im Termin (Ansicht Mitglied): Frist, Ampel, Min/Max, Anzahl Zusagen. */
+function appRegelInfo_(t, b, zs, zusagen) {
+  var r = appRegelFuer_(t.training);
+  if (!r) return;
+  var zu = zs.filter(function (x) { return x.antwort === 'zu'; }).length;
+  t.regel = { min: r.min, max: r.max || 0, frist: Number(r.frist) || 0, zu: zu };
+  if (r.max && zu >= r.max && t.meineAntwort !== 'zu') t.voll = true;
+  if (!t.regel.frist || appIstNurGast_(b)) return;
+  var fristMin = appWienMin_(t.datum, t.beginn) - t.regel.frist * 60, limit = Number(r.spaet) || 0;
+  t.fristText = appMinText_(fristMin);
+  t.nachFrist = appJetztMin_() > fristMin;
+  var benutzt = appSpaetBenutzt_(zusagen, b, t.training, t.id);
+  t.ampel = { benutzt: benutzt, limit: limit, farbe: benutzt >= limit ? 'rot' : benutzt >= limit - 1 ? 'gelb' : 'gruen' };
+  t.spaetGesperrt = t.nachFrist && benutzt >= limit && t.meineAntwort !== 'zu';
+}
+
+/** Trainings, in denen ich Haupttrainer:in bin (ab heute); Ansicht Obmann: alle. */
+function appRegelTrainings_(o, b, alle) {
+  var hIso = appIso_(appHeute_()), name = appNorm_(b.name), m = {};
+  appTermineRoh_(o).forEach(function (t) {
+    if (t.datum < hIso || !t.training) return;
+    if (!alle && appNorm_(t.haupt) !== name) return;
+    var e = m[t.training] = m[t.training] || { training: String(t.training), kader: {}, haupt: {} };
+    appListe_(t.kader).forEach(function (k) { e.kader[k] = true; });
+    if (t.haupt) e.haupt[t.haupt] = true;
+  });
+  return Object.keys(m).sort(function (x, y) { return x.localeCompare(y, 'de'); }).map(function (k) {
+    return { training: k, kader: Object.keys(m[k].kader), haupt: Object.keys(m[k].haupt) };
+  });
+}
+
+function appTrainingsRegeln_(b, a) {
+  var alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
+  if (!alle && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), regeln = appRegeln_();
+  var liste = appRegelTrainings_(o, b, alle).map(function (x) { x.regel = regeln[x.training] && regeln[x.training].min ? regeln[x.training] : null; return x; });
+  var eigene = alle ? appRegelTrainings_(o, b, false).map(function (x) { return x.training; }) : liste.map(function (x) { return x.training; });
+  return { ok: true, trainings: liste, offen: liste.filter(function (x) { return !x.regel && eigene.indexOf(x.training) >= 0; }).map(function (x) { return x.training; }),
+    darfAlle: alle && !b.nurLesen, standard: { frist: APP_REGEL_FRIST, spaet: APP_REGEL_SPAET } };
+}
+
+function appTrainingsRegelSpeichern_(b, a) {
+  var alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!alle && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), training = String(a.training || '').trim();
+  var meine = appRegelTrainings_(o, b, alle).map(function (x) { return x.training; });
+  if (!training || meine.indexOf(training) < 0) return appFehler_('ROLLE', 'Regeln stellt die Haupttrainerin bzw. der Haupttrainer des Trainings ein.');
+  var ganz = function (x) { return String(x === undefined || x === null ? '' : x).trim() === '' ? null : Math.round(Number(x)); };
+  var min = ganz(a.min), max = ganz(a.max), frist = ganz(a.frist), spaet = ganz(a.spaet);
+  if (!(min >= 1 && min <= 60)) return appFehler_('EINGABE', 'Bitte die Mindestteilnehmerzahl angeben (1–60).');
+  if (max !== null && (isNaN(max) || max < min || max > 99)) return appFehler_('EINGABE', 'Das Maximum muss leer oder mindestens so groß wie das Minimum sein.');
+  if (frist === null) frist = APP_REGEL_FRIST;
+  if (isNaN(frist) || frist < 0 || frist > 168) return appFehler_('EINGABE', 'Anmeldefrist: 0 bis 168 Stunden.');
+  if (spaet === null) spaet = APP_REGEL_SPAET;
+  if (isNaN(spaet) || spaet < 0 || spaet > 20) return appFehler_('EINGABE', 'Spätmeldungen: 0 bis 20 je Semester.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var regeln = appRegeln_();
+    regeln[training] = { min: min, max: max || 0, frist: frist, spaet: spaet, auto: a.auto !== false && a.auto !== 'false', von: b.name, am: appIso_(appHeute_()) };
+    appJsonPropSetzen_('TRAININGSREGELN', regeln);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Gespeichert: ' + training + ' · mind. ' + min + (max ? ', höchstens ' + max : '') + ' · Frist ' + frist + ' h · ' + spaet + ' Spätmeldungen je Semester.' };
+}
+
+/** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
+function AppViertelstunde() {
+  var r = appMindestPruefen_();
+  if (r.abgesagt.length) Logger.log(JSON.stringify(r));
+  return r;
+}
+
+function appMindestPruefen_() {
+  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [] };
+  if (!Object.keys(regeln).length) return out;
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), hIso = appIso_(appHeute_()), jetzt = appJetztMin_();
+  var erledigt = appJsonProp_('MINDEST_GEPRUEFT'), neuErledigt = {};
+  Object.keys(erledigt).forEach(function (id) { if (erledigt[id] >= hIso) neuErledigt[id] = erledigt[id]; });   // nur heute behalten
+  var zusagen = appZusagenLesen_(o), benutzer = null;
+  appTermineRoh_(o).forEach(function (t) {
+    if (t.datum !== hIso || t.status !== 'geplant' || neuErledigt[t.id]) return;
+    var r = regeln[String(t.training || '').trim()];
+    if (!r || !r.min || r.auto === false) return;
+    var bis = appWienMin_(t.datum, t.beginn) - jetzt;
+    if (bis <= 0 || bis > APP_MINDEST_VORLAUF) return;
+    neuErledigt[t.id] = hIso;
+    out.geprueft++;
+    var zu = (zusagen[t.id] || []).filter(function (x) { return x.antwort === 'zu'; });
+    if (zu.length >= r.min) return;
+    var grund = 'Zu wenige Anmeldungen (' + zu.length + ' von mindestens ' + r.min + ')';
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    var w;
+    try {
+      var z = appTerminZeile_(tm, t.id);
+      if (!z || String(z.werte[11] || 'geplant') !== 'geplant') return;
+      w = z.werte;
+      tm.getRange(z.zeile, 12, 1, 2).setValues([['abgesagt', grund]]);
+      tm.getRange(z.zeile, 16, 1, 2).setValues([['App (Mindestteilnehmer)', new Date()]]);
+    } finally {
+      lock.releaseLock();
+    }
+    benutzer = benutzer || appAlleBenutzer_();
+    var ht = benutzer.filter(function (u) { return u.aktiv && t.haupt && appNorm_(u.name) === appNorm_(t.haupt); })[0];
+    if (ht && ht.trainerDatei && !appSpielerTraining_(t) && w[1] instanceof Date)
+      appAusfallVermerken_({ trainerDatei: ht.trainerDatei }, w[1], w[3], w[4], 'Ausgefallen (zu wenige Anmeldungen): ' + t.training);
+    appPushAn_(zu.map(function (x) { return x.email; }).concat(ht ? [ht.email] : []), {
+      titel: 'Training fällt aus: ' + t.training,
+      text: appDeText_(appDatum_(t.datum)) + ', ' + t.beginn + ' – ' + grund + '.',
+      url: './#termine/' + encodeURIComponent(t.id), tag: 'termin-' + t.id
+    });
+    out.abgesagt.push({ id: t.id, training: t.training, zu: zu.length, min: r.min });
+  });
+  appJsonPropSetzen_('MINDEST_GEPRUEFT', neuErledigt);
+  if (out.abgesagt.length) CacheService.getScriptCache().put('gen', Date.now() + '-m', 21600);
+  return out;
+}
+
+
+
+// ───────────── 0.9.15: Profilbild, Spitzname, Köpfe in der Zu-/Absage-Liste (Basti 15.12.) ─────────────
+// Bild: im Gerät auf 256×256 JPEG verkleinert, im Vereins-Drive „App Profilbilder“ (privat, nie freigegeben) abgelegt
+// und nur über die API an angemeldete Mitglieder ausgeliefert. Upload nur mit Zustimmung (bei Kindern: Elternteil).
+// Schlüssel je Person = E-Mail|Name (Geschwister teilen sich die Eltern-Adresse). Skripteigenschaften PB_<hash> (Datei-ID)
+// und SN_<hash> (Spitzname). Gäste sehen keine Bilder.
+
+var APP_BILD_ORDNER = 'App Profilbilder', APP_BILD_MAX = 90000, APP_SPITZNAME_MAX = 20;
+var APP_SN_ALLE = null;
+
+function appPersonKey_(email, name) { return appEmail_(email) + '|' + appNorm_(name); }
+function appKeyHash_(k) { return appHash_(k).slice(0, 24); }
+
+function appSpitznamenAlle_() {
+  if (APP_SN_ALLE) return APP_SN_ALLE;
+  var alle = {}, props = {};
+  try { var pr = PropertiesService.getScriptProperties(); props = typeof pr.getProperties === 'function' ? pr.getProperties() : {}; } catch (x) { props = {}; }
+  Object.keys(props).forEach(function (k) { if (k.indexOf('SN_') === 0) alle[k.slice(3)] = props[k]; });
+  return (APP_SN_ALLE = alle);
+}
+function appSpitzname_(key) { return appSpitznamenAlle_()[appKeyHash_(key)] || ''; }
+
+/** { k: Schlüssel-Hash, n: Spitzname oder Vorname, a: zu|ab } */
+function appPersonKopf_(email, name, antwort) {
+  var k = appPersonKey_(email, name), h = appKeyHash_(k);
+  return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
+}
+
+function appSpitznameSetzen_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var t = String(a.spitzname || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, APP_SPITZNAME_MAX);
+  var h = appKeyHash_(appPersonKey_(b.email, b.name)), pr = PropertiesService.getScriptProperties();
+  if (t) pr.setProperty('SN_' + h, t); else if (typeof pr.deleteProperty === 'function') pr.deleteProperty('SN_' + h); else pr.setProperty('SN_' + h, '');
+  APP_SN_ALLE = null;
+  appCacheNachSchreiben_(b);
+  return { ok: true, spitzname: t, text: t ? 'Spitzname gespeichert: ' + t : 'Spitzname entfernt – angezeigt wird dein Vorname.' };
+}
+
+function appBildLesen_(key) {
+  var h = appKeyHash_(key), c = CacheService.getScriptCache(), hit = c.get('pb:' + h);
+  if (hit !== null && hit !== undefined) return hit || '';
+  var id = PropertiesService.getScriptProperties().getProperty('PB_' + h), url = '';
+  if (id) {
+    try { var bl = DriveApp.getFileById(id).getBlob(); url = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); }
+    catch (x) { url = ''; }
+  }
+  try { c.put('pb:' + h, url, 21600); } catch (x) { }
+  return url;
+}
+
+function appProfilBild_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var key = appPersonKey_(b.email, b.name), h = appKeyHash_(key), pr = PropertiesService.getScriptProperties();
+  var altId = pr.getProperty('PB_' + h);
+  if (a.entfernen) {
+    if (altId) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
+    if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
+    CacheService.getScriptCache().put('pb:' + h, '', 21600);
+    appCacheNachSchreiben_(b);
+    return { ok: true, bild: '', text: 'Profilbild entfernt.' };
+  }
+  if (a.zustimmung !== true) return appFehler_('EINGABE', 'Bitte bestätige, dass das Bild in der App für Vereinsmitglieder sichtbar sein darf.');
+  var m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(a.bild || ''));
+  if (!m) return appFehler_('EINGABE', 'Bild nicht lesbar. Bitte ein Foto (JPG/PNG) wählen.');
+  if (m[2].length > APP_BILD_MAX * 4 / 3) return appFehler_('EINGABE', 'Bild zu groß. Bitte ein anderes Foto wählen.');
+  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], h + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]));
+  var f = appOrdner_(null, APP_BILD_ORDNER).createFile(blob);
+  pr.setProperty('PB_' + h, f.getId());
+  if (altId && altId !== f.getId()) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
+  var url = 'data:image/' + m[1] + ';base64,' + m[2];
+  try { CacheService.getScriptCache().put('pb:' + h, url, 21600); } catch (x) { }
+  appCacheNachSchreiben_(b);
+  return { ok: true, bild: url, text: 'Profilbild gespeichert.' };
+}
+
+/** Bilder zu Schlüsseln (aus der Zu-/Absage-Liste), höchstens 40 je Aufruf; nur angemeldete Mitglieder. */
+function appBilder_(b, a) {
+  if (appIstNurGast_(b)) return { ok: true, bilder: {} };
+  var keys = (Array.isArray(a.keys) ? a.keys : []).map(String).filter(function (k) { return /^[0-9a-f]{24}$/.test(k); }).slice(0, 40);
+  var pr = PropertiesService.getScriptProperties(), c = CacheService.getScriptCache(), out = {};
+  keys.forEach(function (h) {
+    var hit = c.get('pb:' + h);
+    if (hit === null || hit === undefined) {
+      var id = pr.getProperty('PB_' + h);
+      hit = '';
+      if (id) { try { var bl = DriveApp.getFileById(id).getBlob(); hit = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (x) { } }
+      try { c.put('pb:' + h, hit, 21600); } catch (x) { }
+    }
+    if (hit) out[h] = hit;
+  });
+  return { ok: true, bilder: out };
+}
+
+
+// ───────────── 0.9.16: Turnierplanung, Events, Livestream, Chat und Fahrgemeinschaft je Termin ─────────────
+// Spieltage: Jahreskalender (JK-Daten, pflegt der Obmann in der Datei) + Tab „App-Spieltage“ (Obmann und Haupttrainer:innen
+// für ihre Kader in der App). Heimspiel = Ort VS/MS Eugendorf. Livestream-Links (YouTube) je Spieltag in der Skripteigenschaft
+// LIVESTREAMS; sie erscheinen im Newsfeed und in der Bibliothek (Seite Live). Chat: Tab „App-Chat“. Fahrgemeinschaften: Tab „App-Fahrten“.
+
+var APP_TAB_SPIELTAG = 'App-Spieltage';
+var APP_KOPF_SPIELTAG = ['ID', 'Datum', 'Kader', 'Bezeichnung', 'Ort', 'Beginn', 'Eingetragen von', 'Eingetragen am'];
+var APP_TAB_CHAT = 'App-Chat';
+var APP_KOPF_CHAT = ['Termin-ID', 'Zeit', 'Name', 'E-Mail', 'Text', 'Gelöscht'];
+var APP_TAB_FAHRT = 'App-Fahrten';
+var APP_KOPF_FAHRT = ['ID', 'Termin-ID', 'Fahrer:in', 'E-Mail', 'Abfahrt', 'Hinfahrt', 'Rückfahrt', 'Plätze', 'Treffpunkt', 'Beschreibung', 'Mitfahrer (JSON)', 'Erstellt am'];
+var APP_YOUTUBE_RE = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|live\/|embed\/)|youtu\.be\/)[\w\-?=&#.%\/]+$/i;
+
+function appSpieltagTab_(o) {
+  return o.getSheetByName(APP_TAB_SPIELTAG) || appBlatt_(o, APP_TAB_SPIELTAG, 'Spieltage aus der Turnierplanung der App (Obmann, Haupttrainer:innen)',
+    APP_KOPF_SPIELTAG, [80, 100, 200, 220, 200, 70, 180, 130]);
+}
+
+/** JK-Liste um die App-Spieltage ergänzen (gleicher Tag + Kader aus dem Jahreskalender hat Vorrang, übernimmt aber den Ort). */
+function appSpieltageApp_(o, jk) {
+  var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), out = jk.slice();
+  zeilen.forEach(function (z, i) {
+    var id = String(z[0] || '').trim(), d = z[1] instanceof Date ? z[1] : (appIsoDatum_(String(z[1])) || null);
+    if (!id || !d) return;
+    var iso = appIso_(d), ort = String(z[4] || '').trim();
+    var kader = appListe_(z[2]).filter(function (k) {
+      var gleich = jk.filter(function (j) { return appIso_(j.d) === iso && appListe_(j.kader).indexOf(k) >= 0; })[0];
+      if (gleich) { if (ort && !gleich.ort) gleich.ort = ort; return false; }
+      return true;
+    });
+    if (!kader.length) return;
+    out.push({ d: new Date(d.getFullYear(), d.getMonth(), d.getDate()), kader: kader.join(', '), bezeichnung: String(z[3] || '').trim(), hallen: [], ort: ort,
+      beginn: appZeitText_(z[5]), quelle: 'app', sid: id, zeile: APP.R0 + i, von: String(z[6] || '').trim() });
+  });
+  return out;
+}
+
+function appLiveLinks_() { return appJsonProp_('LIVESTREAMS'); }
+function appLiveSchluessel_(iso, kader) { return iso + '|' + kader; }
+
+/** Darf b Spieltage für diesen Kader eintragen? Obmann (schreibend) alle, Haupttrainer:innen ihre Kader. */
+function appDarfSpieltag_(o, b, kaderListe, alle) {
+  if (alle && appHatRolle_(b, 'obmann') && !b.nurLesen) return true;
+  if (!appHatRolle_(b, 'trainer')) return false;
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name);
+  return kaderListe.length > 0 && kaderListe.every(function (k) { return (haupt[k] || []).some(function (n) { return appNorm_(n) === name; }); });
+}
+
+function appMeineHauptKader_(o, b) {
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name);
+  return Object.keys(haupt).filter(function (k) { return haupt[k].some(function (n) { return appNorm_(n) === name; }); });
+}
+
+/** Alle Spieltage der Saison (Monatsansicht in der App). */
+function appSpieltage_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
+  var ab = appSaisonBeginn_(appHeute_()), bis = new Date(ab.getFullYear() + 1, 7, 31), live = appLiveLinks_();
+  var hauptK = appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen;
+  var liste = appJkDaten_(o).filter(function (j) { return j.kader && j.d >= ab && j.d <= bis; }).map(function (j) {
+    var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), kader = appListe_(j.kader);
+    var links = {};
+    kader.forEach(function (k) { var u = live[appLiveSchluessel_(iso, k)]; if (u) links[k] = u; });
+    var meins = kader.some(function (k) { return hauptK.indexOf(k) >= 0; });
+    return { id: j.sid || ('JK|' + iso), quelle: j.quelle, datum: iso, kader: kader, bezeichnung: j.bezeichnung, ort: ort, beginn: j.beginn || '',
+      heim: appIstHeimOrt_(ort), live: links, von: j.von || '',
+      darfAendern: j.quelle === 'app' && (obmannDarf || appDarfSpieltag_(o, b, kader, false)), darfLive: obmannDarf || meins };
+  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+  return { ok: true, spieltage: liste, darfEintragen: obmannDarf || hauptK.length > 0, kaderWahl: obmannDarf ? Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }) : hauptK.sort(),
+    orte: APP_SPIELORTE, stand: new Date().toISOString() };
+}
+
+function appSpieltagSpeichern_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann';
+  var d = appIsoDatum_(a.datum);
+  if (!d) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
+  var bekannt = appBekannteKader_(o);
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k) { return bekannt[k]; });
+  if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
+  if (!appDarfSpieltag_(o, b, kader, alle)) return appFehler_('ROLLE', 'Spieltage tragen der Obmann und die Haupttrainer:innen des Kaders ein.');
+  var ort = String(a.ort || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!ort) return appFehler_('EINGABE', 'Bitte den Ort angeben (z. B. MS Eugendorf, Oberndorf Stadthalle).');
+  var bez = String(a.bezeichnung || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Spieltag';
+  var beginn = String(a.beginn || '').trim();
+  if (beginn && !/^\d{1,2}:\d{2}$/.test(beginn)) return appFehler_('EINGABE', 'Beginn bitte als hh:mm.');
+  var s = appSpieltagTab_(o), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), zeile = 0, id = String(a.id || '').trim();
+    if (id) {
+      zeilen.forEach(function (z, i) { if (String(z[0]).trim() === id) zeile = APP.R0 + i; });
+      if (!zeile) return appFehler_('EINGABE', 'Spieltag nicht gefunden. Bitte neu laden.');
+      var alt = zeilen[zeile - APP.R0];
+      if (!appDarfSpieltag_(o, b, appListe_(alt[2]), alle)) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
+    } else {
+      var n = zeilen.reduce(function (m, z) { var x = /^S(\d+)$/.exec(String(z[0]).trim()); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
+      id = 'S' + ('000' + n).slice(-4);
+      zeile = Math.max(s.getLastRow() + 1, APP.R0);
+    }
+    s.getRange(zeile, 1, 1, APP_KOPF_SPIELTAG.length).setValues([[id, d, kader.join(', '), bez, ort, beginn, b.name, new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, id: id, heim: appIstHeimOrt_(ort), text: 'Spieltag gespeichert' + (appIstHeimOrt_(ort) ? ' – Heimspiel, erscheint bei Events und im Buffet.' : '.') };
+}
+
+function appSpieltagLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_SPIELTAG), id = String(a.id || '').trim();
+  if (!s || !id) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), i = -1;
+    zeilen.forEach(function (z, k) { if (String(z[0]).trim() === id) i = k; });
+    if (i < 0) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+    if (!appDarfSpieltag_(o, b, appListe_(zeilen[i][2]), a.ansicht === 'obmann')) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
+    s.deleteRow(APP.R0 + i);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Spieltag gelöscht.' };
+}
+
+/** YouTube-Link zu einem Spieltag (je Kader) setzen oder entfernen. */
+function appLivestreamSetzen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), iso = String(a.datum || ''), k = String(a.kader || '').trim();
+  var url = String(a.url || '').trim();
+  if (!appIsoDatum_(iso) || !k) return appFehler_('EINGABE', 'Spieltag fehlt.');
+  if (url && !APP_YOUTUBE_RE.test(url)) return appFehler_('EINGABE', 'Bitte einen YouTube-Link einfügen (https://youtube.com/… oder https://youtu.be/…).');
+  var obmannDarf = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obmannDarf && appMeineHauptKader_(o, b).indexOf(k) < 0) return appFehler_('ROLLE', 'Den Livestream tragen Obmann oder Haupttrainer:in des Kaders ein.');
+  var ok = appJkDaten_(o).some(function (j) { return appIso_(j.d) === iso && appListe_(j.kader).indexOf(k) >= 0; });
+  if (!ok) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var l = appLiveLinks_();
+    if (url) l[appLiveSchluessel_(iso, k)] = url; else delete l[appLiveSchluessel_(iso, k)];
+    appJsonPropSetzen_('LIVESTREAMS', l);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: url ? 'Livestream gespeichert – erscheint im Newsfeed und auf der Seite Live.' : 'Livestream entfernt.' };
+}
+
+/** Events (alle Ansichten): Heimspiele und Vereins-Veranstaltungen der nächsten 120 Tage; Live: alle Übertragungen der Saison. */
+function appEvents_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), hIso = appIso_(appHeute_()), bis = appIso_(new Date(appHeute_().getTime() + 120 * 864e5));
+  var live = appLiveLinks_(), events = [], bibliothek = [];
+  appJkDaten_(o).forEach(function (j) {
+    if (!j.kader) return;
+    var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), heim = appIstHeimOrt_(ort);
+    appListe_(j.kader).forEach(function (k) {
+      var u = live[appLiveSchluessel_(iso, k)];
+      if (u) bibliothek.push({ datum: iso, kader: k, bezeichnung: j.bezeichnung, ort: ort, url: u, heim: heim });
+    });
+    if (heim && iso >= hIso && iso <= bis) {
+      var links = {};
+      appListe_(j.kader).forEach(function (k) { if (live[appLiveSchluessel_(iso, k)]) links[k] = live[appLiveSchluessel_(iso, k)]; });
+      events.push({ art: 'heimspiel', datum: iso, beginn: j.beginn || '', titel: 'Heimspiel ' + j.kader + (j.bezeichnung && !/^(turnier|spieltag)$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
+        ort: ort, kader: appListe_(j.kader), live: links, termin: appTurnierId_(iso, appListe_(j.kader)[0]) });
+    }
+  });
+  appNewsLesen_(o).forEach(function (n) {
+    if (n.art !== 'veranstaltung' || !n.datum || n.datum < hIso || n.datum > bis) return;
+    events.push({ art: 'veranstaltung', datum: n.datum, beginn: n.von || '', titel: n.titel, ort: n.ort || '', text: n.text || '', termin: 'V|' + n.id, fuer: n.alle ? 'Alle' : n.kader.join(', ') });
+  });
+  events.sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+  bibliothek.sort(function (x, y) { return y.datum.localeCompare(x.datum); });
+  return { ok: true, events: events, live: bibliothek, heute: hIso };
+}
+
+/** News: Livestream am Spieltag (Vortag bis Folgetag) – für alle. */
+function appLiveNews_(o) {
+  var live = appLiveLinks_(), h = appHeute_(), von = appIso_(new Date(h.getTime() - 864e5)), bis = appIso_(new Date(h.getTime() + 864e5)), out = [];
+  Object.keys(live).forEach(function (key) {
+    var teile = key.split('|'), iso = teile[0], k = teile.slice(1).join('|');
+    if (iso < von || iso > bis) return;
+    out.push({ id: 'L|' + key, art: 'live', titel: (iso < appIso_(h) ? 'Livestream zum Nachsehen: ' : 'Livestream: ') + k, datum: iso,
+      text: 'Auf YouTube ansehen', url: live[key], link: '#live', sortierung: '' });
+  });
+  return out;
+}
+
+// ── Chat und Fahrgemeinschaft je Termin ──
+
+function appChatTab_(o) {
+  return o.getSheetByName(APP_TAB_CHAT) || appBlatt_(o, APP_TAB_CHAT, 'Chat je Termin (aus der App)', APP_KOPF_CHAT, [140, 130, 180, 220, 420, 80]);
+}
+function appFahrtTab_(o) {
+  return o.getSheetByName(APP_TAB_FAHRT) || appBlatt_(o, APP_TAB_FAHRT, 'Fahrgemeinschaften je Termin (aus der App)', APP_KOPF_FAHRT,
+    [70, 140, 180, 220, 130, 70, 70, 60, 180, 260, 300, 130]);
+}
+
+function appTerminIdGueltig_(id) { return /^[\w|:.\- äöüÄÖÜß]{2,80}$/.test(String(id || '')); }
+
+function appTerminExtras_(b, a) {
+  if (appIstNurGast_(b)) return { ok: true, chat: [], fahrten: [] };
+  var id = String(a.id || '').trim();
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ich = appPersonKey_(b.email, b.name), obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  var chat = [];
+  appZeilenWerte_(o, APP_TAB_CHAT, APP_KOPF_CHAT.length).forEach(function (z, i) {
+    if (String(z[0]).trim() !== id || z[5] === true) return;
+    var kopf = appPersonKopf_(z[3], z[2], '');
+    chat.push({ zeile: APP.R0 + i, zeit: z[1] instanceof Date ? z[1].toISOString() : String(z[1]), name: kopf.n, voll: String(z[2]), k: kopf.k, text: String(z[4]),
+      meins: appPersonKey_(z[3], z[2]) === ich, darfLoeschen: obm || appPersonKey_(z[3], z[2]) === ich });
+  });
+  var fahrten = appFahrtenLesen_(o).filter(function (f) { return f.termin === id; }).map(function (f) {
+    var mf = f.mit.map(function (m) { return { name: appPersonKopf_(m.email, m.name, '').n, ich: appPersonKey_(m.email, m.name) === ich }; });
+    return { id: f.id, fahrer: appPersonKopf_(f.email, f.fahrer, '').n, fahrerVoll: f.fahrer, abfahrt: f.abfahrt, hin: f.hin, rueck: f.rueck, plaetze: f.plaetze,
+      frei: Math.max(0, f.plaetze - f.mit.length), treffpunkt: f.treffpunkt, text: f.text, mitfahrer: mf, meine: appPersonKey_(f.email, f.fahrer) === ich,
+      binDabei: mf.some(function (m) { return m.ich; }) };
+  });
+  return { ok: true, chat: chat.slice(-100), fahrten: fahrten };
+}
+
+function appChatSenden_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var id = String(a.id || '').trim(), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  if (!text) return appFehler_('EINGABE', 'Bitte eine Nachricht schreiben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appChatTab_(o);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_CHAT.length).setValues([[id, new Date(), b.name, b.email, text, false]]); }
+  finally { lock.releaseLock(); }
+  return { ok: true, text: 'Gesendet.' };
+}
+
+function appChatLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_CHAT), zeile = Number(a.zeile);
+  if (!s || !(zeile >= APP.R0) || zeile > s.getLastRow()) return appFehler_('EINGABE', 'Nachricht nicht gefunden.');
+  var z = s.getRange(zeile, 1, 1, APP_KOPF_CHAT.length).getValues()[0];
+  if (String(z[0]).trim() !== String(a.id || '').trim()) return appFehler_('EINGABE', 'Nachricht nicht gefunden. Bitte neu laden.');
+  var obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obm && appPersonKey_(z[3], z[2]) !== appPersonKey_(b.email, b.name)) return appFehler_('ROLLE', 'Nur eigene Nachrichten.');
+  s.getRange(zeile, 6).setValue(true);
+  return { ok: true, text: 'Nachricht gelöscht.' };
+}
+
+function appFahrtenLesen_(o) {
+  return appZeilenWerte_(o, APP_TAB_FAHRT, APP_KOPF_FAHRT.length).map(function (z, i) {
+    var mit = [];
+    try { mit = JSON.parse(z[10] || '[]') || []; } catch (x) { mit = []; }
+    return { zeile: APP.R0 + i, id: String(z[0]).trim(), termin: String(z[1]).trim(), fahrer: String(z[2]).trim(), email: String(z[3]).trim(),
+      abfahrt: z[4] instanceof Date ? Utilities.formatDate(z[4], 'Europe/Vienna', "yyyy-MM-dd'T'HH:mm") : String(z[4] || ''),
+      hin: z[5] === true, rueck: z[6] === true, plaetze: Number(z[7]) || 0, treffpunkt: String(z[8] || ''), text: String(z[9] || ''), mit: mit };
+  }).filter(function (f) { return f.id; });
+}
+
+function appFahrtSpeichern_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var id = String(a.termin || '').trim();
+  if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  var abfahrt = String(a.abfahrt || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(abfahrt)) return appFehler_('EINGABE', 'Bitte Datum und Uhrzeit der Abfahrt angeben.');
+  var hin = a.hin === true, rueck = a.rueck === true, plaetze = Math.round(Number(a.plaetze));
+  if (!hin && !rueck) return appFehler_('EINGABE', 'Bitte Hinfahrt und/oder Rückfahrt anhaken.');
+  if (!(plaetze >= 1 && plaetze <= 8)) return appFehler_('EINGABE', 'Freie Plätze: 1 bis 8.');
+  var treff = String(a.treffpunkt || '').replace(/\s+/g, ' ').trim().slice(0, 100), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!treff) return appFehler_('EINGABE', 'Bitte einen Treffpunkt angeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appFahrtTab_(o), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var fid;
+  try {
+    var alle = appFahrtenLesen_(o);
+    var n = alle.reduce(function (m, f) { var x = /^F(\d+)$/.exec(f.id); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
+    fid = 'F' + ('000' + n).slice(-4);
+    s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FAHRT.length).setValues([[fid, id, b.name, b.email, abfahrt.replace('T', ' '), hin, rueck, plaetze, treff, text, '[]', new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, id: fid, text: 'Fahrgemeinschaft angelegt – du bist als Fahrer:in eingetragen.' };
+}
+
+function appFahrtMitfahren_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appFahrtTab_(o), lock = LockService.getScriptLock(), ich = appPersonKey_(b.email, b.name), f, dabei;
+  lock.waitLock(20000);
+  try {
+    f = appFahrtenLesen_(o).filter(function (x) { return x.id === String(a.fid || '').trim(); })[0];
+    if (!f) return appFehler_('EINGABE', 'Fahrgemeinschaft nicht gefunden. Bitte neu laden.');
+    if (appPersonKey_(f.email, f.fahrer) === ich) return appFehler_('EINGABE', 'Du bist die Fahrerin bzw. der Fahrer.');
+    var mit = f.mit.filter(function (m) { return appPersonKey_(m.email, m.name) !== ich; });
+    dabei = a.an !== false;
+    if (dabei) {
+      if (mit.length >= f.plaetze) return appFehler_('STATUS', 'Leider kein Platz mehr frei.');
+      mit.push({ name: b.name, email: b.email });
+    }
+    s.getRange(f.zeile, 11).setValue(JSON.stringify(mit));
+  } finally {
+    lock.releaseLock();
+  }
+  appPushAn_([f.email], { titel: dabei ? 'Mitfahrer:in: ' + b.vorname : 'Abgemeldet: ' + b.vorname, text: 'Fahrgemeinschaft ' + f.abfahrt.replace('T', ' ') + ' ab ' + f.treffpunkt,
+    url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
+  return { ok: true, text: dabei ? 'Du fährst mit.' : 'Abgemeldet.' };
+}
+
+function appFahrtLoeschen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_TAB_FAHRT);
+  var f = s ? appFahrtenLesen_(o).filter(function (x) { return x.id === String(a.fid || '').trim(); })[0] : null;
+  if (!f) return appFehler_('EINGABE', 'Fahrgemeinschaft nicht gefunden.');
+  var obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
+  if (!obm && appPersonKey_(f.email, f.fahrer) !== appPersonKey_(b.email, b.name)) return appFehler_('ROLLE', 'Nur die Fahrerin bzw. der Fahrer.');
+  s.deleteRow(f.zeile);
+  appPushAn_(f.mit.map(function (m) { return m.email; }), { titel: 'Fahrgemeinschaft abgesagt', text: f.fahrer + ': ' + f.abfahrt.replace('T', ' ') + ' ab ' + f.treffpunkt,
+    url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
+  return { ok: true, text: 'Fahrgemeinschaft gelöscht.' };
 }

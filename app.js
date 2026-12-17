@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.11';
+const APP_VERSION = '0.9.17';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -155,21 +155,40 @@ async function kalenderLaden(neu) {
     ziel.innerHTML = `<p class="meldung fehler">${esc(r.fehler === 'NETZ' ? r.text : 'Das Kalender-Abo ist noch nicht freigeschaltet.')}</p>`;
     return;
   }
-  const https = API_URL + '?ics=' + encodeURIComponent(r.abo);
-  const webcal = https.replace(/^https:/, 'webcal:');
-  const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
-  ziel.innerHTML = `<p class="hinweis">Deine Trainings der nächsten 4 Monate im Handykalender. Der Kalender aktualisiert sich von selbst (meist alle paar Stunden).</p>
-    <a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
-    <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
-    <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>
+  // 0.9.13: Auswahl – meine Termine, alle Trainings eines Kaders (Trainer:innen), Spieltage oder Heimspiele eines Kaders
+  const kl = (r.kaderListe || []).length ? r.kaderListe : (r.spielt || []);
+  ziel.innerHTML = `<p class="hinweis"><strong>Kostenlos (free)</strong> – kein Bezahl-Abo. Termine kommen in deinen Handykalender und aktualisieren sich etwa stündlich. Jeder Eintrag zeigt die Zahl der Zu- und Absagen und hat einen Link direkt in den Termin der App; 2 Tage vorher erinnert dich der Kalender ans Zu- oder Absagen.</p>
+    <fieldset class="hallen-wahl kal-wahl"><legend>Was abonnieren?</legend>
+      <label class="auswahl"><input type="radio" name="kalArt" value="meine" checked> Meine Termine</label>
+      ${r.trainer ? '<label class="auswahl"><input type="radio" name="kalArt" value="kader"> Alle Trainings eines Kaders</label>' : ''}
+      <label class="auswahl"><input type="radio" name="kalArt" value="spieltage"> Alle Spieltage eines Kaders (Zuschauen)</label>
+      <label class="auswahl"><input type="radio" name="kalArt" value="heimspiele"> Nur Heimspiele eines Kaders</label>
+    </fieldset>
+    <label class="kal-kader" hidden>Kader<select id="kalKader">${kl.map((k) => `<option${(r.spielt || []).includes(k) ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <div id="kalLinks"></div>
     <p class="hinweis">Der Link ist persönlich, bitte nicht weitergeben.</p>
     <button type="button" class="knopf knopf-leise knopf-klein" id="kalenderNeu">Neuen Link erzeugen</button>
     <p id="kalenderMeldung" class="hinweis" role="status" aria-live="polite">${r.neu && neu ? 'Neuer Link erstellt. Der alte zeigt ab jetzt keine Termine mehr.' : ''}</p>`;
-  document.getElementById('kalenderKopieren').addEventListener('click', async () => {
-    let ok = false;
-    try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
-    document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
-  });
+  let https = '';
+  const links = () => {
+    const art = ziel.querySelector('input[name=kalArt]:checked').value;
+    ziel.querySelector('.kal-kader').hidden = art === 'meine';
+    const k = $('kalKader').value;
+    https = API_URL + '?ics=' + encodeURIComponent(r.abo) + (art !== 'meine' && k ? '&art=' + art + '&k=' + encodeURIComponent(k) : '');
+    const webcal = https.replace(/^https:/, 'webcal:');
+    const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
+    $('kalLinks').innerHTML = `<a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
+      <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
+      <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>`;
+    document.getElementById('kalenderKopieren').addEventListener('click', async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
+      document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
+    });
+  };
+  ziel.querySelectorAll('input[name=kalArt]').forEach((x) => x.addEventListener('change', links));
+  $('kalKader').addEventListener('change', links);
+  links();
   kalenderErneuern = false;
   document.getElementById('kalenderNeu').addEventListener('click', (e) => {
     if (!kalenderErneuern) {
@@ -315,6 +334,14 @@ document.getElementById('knopfUpdate').addEventListener('click', async () => {
 const API_URL = ((window.USCE_CONFIG || {}).apiUrl || '').trim();
 const SPEICHER = { token: 'usce.token', benutzer: 'usce.benutzer', email: 'usce.email' };
 const $ = (id) => document.getElementById(id);
+// 0.9.13: „‹ Zurück“ im Termin-Detail – zurück zur vorherigen Seite (Liste), sonst zu den Terminen
+document.addEventListener('click', (e) => {
+  const k = e.target.closest && e.target.closest('[data-zurueck]');
+  if (!k) return;
+  e.preventDefault();
+  if (history.length > 1 && document.referrer !== 'about:blank' && sessionStorage.getItem('usce.innen')) history.back(); else location.hash = '#termine';
+});
+window.addEventListener('hashchange', () => { try { sessionStorage.setItem('usce.innen', '1'); } catch (x) { /* privat */ } });
 
 function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lesenJson(k) { try { return JSON.parse(lesen(k) || 'null'); } catch (e) { return null; } }
@@ -352,7 +379,7 @@ function benutzerAusSpeicher() {
 // ── Login-Ansicht ──
 
 function loginZeigen() {
-  $('ansichtApp').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
   $('navi').hidden = true;
   menueBenutzer(null);
   $('ansichtLogin').hidden = false;
@@ -442,6 +469,9 @@ const SEITEN = {
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier'), zeichnen: seiteBuffet },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
+  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
+  events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
+  live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
   kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
 };
 
@@ -459,9 +489,12 @@ function ansicht(b) {
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
-  if (moeglich.length < 2) { bar.hidden = true; return; }
+  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht'); return; }
   const a = ansicht(b);
-  bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
+  const kopf = document.querySelector('.kopf');
+  if (kopf && bar.parentElement !== kopf) kopf.appendChild(bar);   // 0.9.13: fest auf dem Goldstrich der Kopfzeile
+  document.body.classList.add('mit-ansicht');
+  bar.innerHTML = `<div class="umschalter" role="group" aria-label="Ansicht wählen">
       ${moeglich.map((r) => `<button type="button" data-ansicht="${r}" class="${a === r ? 'aktiv' : ''}" aria-pressed="${a === r}">${ANSICHT_NAME[r]}</button>`).join('')}
     </div>`;
   bar.hidden = false;
@@ -488,15 +521,23 @@ function appZeigen(b) {
   $('ansichtLogin').hidden = true;
   $('ansichtApp').hidden = false;
   const navi = $('navi');
+  if (b.gesperrt) {   // 0.9.13: inaktiv – nur Startseite mit „Reaktivieren“
+    navi.innerHTML = ''; navi.hidden = true;
+    document.body.classList.remove('mit-navi');
+    $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
+    menueBenutzer(b);
+    inaktivZeigen(b);
+    return;
+  }
   if (istGast(b)) {
     navi.innerHTML = ''; navi.hidden = true;
     document.body.classList.remove('mit-navi');
-    $('ansichtLeiste').hidden = true;
+    $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
     menueBenutzer(b);
     seiteZeichnen();
     return;
   }
-  const reiter = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b));
+  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
   navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel}</span></a>`).join('');
   navi.style.setProperty('--reiter', reiter.length);
   navi.hidden = false;
@@ -506,6 +547,8 @@ function appZeigen(b) {
   ansichtLeiste(b);
   kindLeiste(b);
   seiteZeichnen();
+  if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
+  setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -548,7 +591,7 @@ function kindAktiv(b) {
 
 function kindLeiste(b) {
   let bar = $('kindLeiste');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('ansichtLeiste').after(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('seite').before(bar); }
   const aktiv = kindAktiv(b);
   if (!aktiv) { bar.hidden = true; return; }
   bar.innerHTML = `<span>Für</span><div class="umschalter" role="group" aria-label="Für welches Kind">
@@ -573,6 +616,7 @@ let seitenZusatz = '';   // z. B. Termin-ID bei #termine/<id>
 
 function seiteZeichnen() {
   if (!benutzer) return;
+  if (benutzer.gesperrt) { inaktivZeigen(benutzer); return; }
   if (istGast(benutzer)) { gastSeite(); return; }
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   const schraeg = name.indexOf('/');
@@ -608,8 +652,8 @@ function seiteStart(b) {
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
   return `<section class="karte">
-      <h2>Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
-      <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
+      <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
+      ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
     </section>
     <div id="startNews"></div>
     <div id="startCamp"></div>
@@ -628,7 +672,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -641,13 +685,13 @@ function newsZeit(n) {
 function newsEintrag(n, darf) {
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
-    : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : esc(n.titel);
+    : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
   return `<li class="news-eintrag news-${esc(n.art)}">
       <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
       <div><strong>${titel}</strong>
         <span class="news-zeit">${esc(newsZeit(n))}</span>
         ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
-        ${n.text ? `<span class="news-text">${esc(n.text)}</span>` : ''}
+        ${n.text ? `<span class="news-text">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.text)} ↗</a>` : esc(n.text)}</span>` : ''}
         ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
         ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
       </div></li>`;
@@ -839,14 +883,34 @@ function termineListe(r, mitAktionen, liste, leer) {
 /** Liste aller aktiven Trainer:innen (für Vertretung und Assistenz), kommt mit den Terminen. */
 let trainerListe = [];
 
+/** 0.9.14: Frist, Ampel (Spätmeldungen) und Teilnehmergrenzen über den Zu-/Absage-Knöpfen. */
+function regelZeile(t) {
+  const teile = [];
+  if (t.fristText) teile.push(t.nachFrist ? `Anmeldefrist vorbei (${esc(t.fristText)})` : `Anmelden bis ${esc(t.fristText)}`);
+  if (t.regel) teile.push(`${t.regel.zu} zugesagt · mind. ${t.regel.min}${t.regel.max ? ` · höchstens ${t.regel.max}` : ''}`);
+  if (!teile.length) return '';
+  const a = t.ampel;
+  const punkte = a && a.limit ? `<span class="ampel ampel-${a.farbe}" title="Spätmeldungen in diesem Semester: ${a.benutzt} von ${a.limit}">${Array.from({ length: a.limit }, (_, i) => `<i class="${i < a.benutzt ? 'voll' : ''}"></i>`).join('')}</span>` : '';
+  let hinweis = '';
+  if (t.spaetGesperrt) hinweis = '<p class="hinweis klein warn-text">Deine Spätmeldungen für dieses Semester sind aufgebraucht – nach der Frist ist keine Zusage mehr möglich. Absagen geht immer.</p>';
+  else if (t.nachFrist && t.meineAntwort !== 'zu' && a) hinweis = `<p class="hinweis klein">Eine Zusage jetzt zählt als Spätmeldung (${a.benutzt} von ${a.limit} genutzt).</p>`;
+  else if (t.voll && t.meineAntwort !== 'zu') hinweis = '<p class="hinweis klein warn-text">Das Training ist voll.</p>';
+  return `<p class="regel-zeile hinweis klein">${teile.join(' · ')} ${punkte}</p>${hinweis}`;
+}
+
 /** Aktionen je Termin: Zu-/Absage, Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
   const teile = [];
   if (t.kannZusagen) {
+    // 0.9.14: Krank-Knopf, Anmeldefrist/Ampel, Maximum
+    const zuGesperrt = t.meineAntwort !== 'zu' && (t.spaetGesperrt || t.voll);
+    const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank';
     teile.push(`<form class="zusage" data-id="${esc(t.id)}">
+        ${regelZeile(t)}
         <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
-          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}">Zusagen</button>
-          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab'}">Absagen</button>
+          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}"${zuGesperrt ? ' disabled' : ''}>${t.voll && zuGesperrt ? 'Voll' : 'Zusagen'}</button>
+          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' && !krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab' && !krank}">Absagen</button>
+          <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
         </div>
         ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
         <div class="absage-grund" hidden>
@@ -1155,7 +1219,7 @@ function terminDetail(t, mitAktionen) {
   const z = t.zusagen || { zu: [], ab: [] };
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
-      <a class="td-zurueck" href="#termine">‹ Termine</a>
+      <button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -1164,11 +1228,12 @@ function terminDetail(t, mitAktionen) {
       ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
-      ${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
-      ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}
+      ${z.koepfe ? koepfeZeilen(z) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
+      ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
       ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
-    </section>`;
+    </section>
+    ${t.typ === 'buffet' || (benutzer && istGast(benutzer)) ? '' : `<section class="karte" id="terminExtras" data-id="${esc(t.id)}"><p class="hinweis klein">Fahrgemeinschaft und Chat werden geladen …</p></section>`}`;
 }
 
 function termineLaden(b) {
@@ -1190,9 +1255,10 @@ function termineLaden(b) {
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
-      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><a class="td-zurueck" href="#termine">‹ Termine</a><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
+      setTimeout(() => { bilderLaden(ziel); if ($('terminExtras')) extrasLaden($('terminExtras').dataset.id); }, 0);
+      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
     } else {
-      const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
+      const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
       const liste = (rb.slice().reverse()).concat(r.termine || []);
       const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r)
@@ -1214,6 +1280,7 @@ function termineLaden(b) {
     }));
     ziel.querySelectorAll('[data-tag]').forEach((k) => k.addEventListener('click', () => { kalenderTag = k.dataset.tag; termineNeuZeichnen(); }));
     if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
+    if ($('regelnDetails')) $('regelnDetails').addEventListener('toggle', () => { if ($('regelnDetails').open) regelnLaden(); });
     const neuLaden = (antwort) => {
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
       setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
@@ -1260,9 +1327,15 @@ function termineLaden(b) {
         schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, neuLaden);
         return;
       }
+      if (wahl === 'krank') {   // 0.9.14: ein Tipp = Absage mit Grund „Krank“; nochmal tippen = zurücknehmen
+        const weg = bisher && bisher.value === 'krank';
+        schreibAnfrage(f, 'zusage', weg ? { id: f.dataset.id, antwort: '' } : { id: f.dataset.id, antwort: 'ab', grund: 'krank' }, neuLaden);
+        return;
+      }
       if (wahl === 'ab' && !(bisher && bisher.value === 'ab') && panel) { panel.hidden = !panel.hidden; if (!panel.hidden) f.abgrund.focus(); return; }
       const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
-      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, neuLaden);
+      // Spätmeldung: Hinweis (x von y) etwas länger stehen lassen
+      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, (r) => (r && r.spaet && /Spätmeldung/.test(r.text || '') ? setTimeout(() => neuLaden(r), 3500) : neuLaden(r)));
     });
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
@@ -1474,7 +1547,7 @@ function eingabenLaden() {
       <section class="karte">
         <h2>Beleg hochladen</h2>
         <form id="formBeleg" class="formular">
-          <label>Rechnung (PDF oder Foto)<input type="file" name="datei" accept="application/pdf,image/*" required></label>
+          <div><span class="label-text">Rechnung (PDF oder Foto)</span>${einfuegenHtml()}</div>
           <div class="zeile-2">
             <label>Datum<input type="date" name="datum" required value="${heute}"></label>
             <label>Betrag in €<input type="text" name="betrag" inputmode="decimal" required placeholder="0,00"></label>
@@ -1547,9 +1620,9 @@ function eingabenFormulare(ziel, r) {
   const fb = $('formBeleg');
   fb.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const datei = fb.datei.files[0];
+    const datei = einfuegenDatei(fb);
     const m = fb.querySelector('.meldung');
-    if (!datei) return;
+    if (!datei) { m.textContent = 'Bitte eine Rechnung einfügen (Datei, Bild oder Scan).'; m.classList.add('fehler'); return; }
     if (monatGesperrt(r, fb.datum.value)) { m.textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
     m.textContent = 'Datei wird vorbereitet …';
     let teil;
@@ -1685,9 +1758,20 @@ function seiteMitglieder() {
 function bezahltFelder(m) {
   if (m.karte && m.karte.sonder) return [];
   if (m.karte && m.karte.zeilen.length) {
-    return m.karte.zeilen.filter((z) => z.feld).map((z) => [z.feld, z.feld === 'sem1' && m.karte.art === 'saison' ? m.karte.tarif + ' (1. Semester-Spalte)' : z.feld.startsWith('sem') ? z.text : z.feld === 'liga' ? z.text : m.karte.tarif, z.bezahlt]);
+    return m.karte.zeilen.filter((z) => z.feld).map((z) => [z.feld, z.feld === 'sem1' && m.karte.art === 'saison' ? m.karte.tarif + ' (1. Semester-Spalte)' : z.feld.startsWith('sem') ? z.text : z.feld === 'liga' ? z.text : m.karte.tarif, z.bezahlt, z.gemeldet]);
   }
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
+}
+
+/** Obmann-Liste: grüner Haken, oder rotes X mit der nächsten Fälligkeit; „gemeldet“, wenn das Mitglied bezahlt gemeldet hat. */
+function mitgliedZahlMarke(m) {
+  const k = m.karte;
+  if (!k || k.sonder || !k.zeilen.length) return '';
+  const offen = k.zeilen.filter((z) => z.bezahlt === false);
+  if (!offen.length) return '<span class="bz-status bz-ok" title="bezahlt">✓</span>';
+  const gem = offen.some((z) => z.gemeldet);
+  const f = offen.map((z) => z.faellig).filter(Boolean).sort()[0];
+  return `<span class="bz-status bz-x" title="offen">✗</span>${f ? `<span class="bz-faellig klein">fällig ${esc(deDatum(f))}</span>` : ''}${gem ? ' <span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}`;
 }
 
 // 0.9.10: Obmann bearbeitet ein Mitglied (Stammdaten, Kader, Status) – schreibt direkt in die Mitgliederliste
@@ -1785,13 +1869,13 @@ async function mitgliederLaden(b) {
       ['Sonderregelung', m.sonder === true ? 'ja · kein Beitrag' : ''], ['Tarif', m.karte && m.karte.tarif], ['Mitglieds-ID', m.id]
     ].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${z[2] ? z[1] : esc(z[1])}</span></div>`).join('');
     const bezahlt = r.obmann ? `<div class="bezahlt">
-        ${bezahltFelder(m).map(([f, t, wert]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt</label>`).join('')}
+        ${bezahltFelder(m).map(([f, t, wert, gem]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt${gem ? ` <span class="marke marke-klein marke-gemeldet">Mitglied meldet bezahlt${typeof gem === 'string' ? ' · ' + esc(deDatum(gem)) : ''}</span>` : ''}</label>`).join('')}
         ${m.camp ? `<p class="hinweis klein">Camp angemeldet</p>${[['campAnz', 'Camp-Anzahlung'], ['campRest', 'Camp-Restbetrag']].map(([f, t]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${m[f] ? ' checked' : ''}> ${t} bezahlt</label>`).join('')}` : ''}
         <p class="meldung" role="status"></p></div>
         ${m.id ? `<form class="familie-form formular" data-id="${esc(m.id)}"><label>Familie verknüpfen mit Mitglieds-ID<input name="id2" placeholder="z. B. M0012" maxlength="8" autocapitalize="characters"></label>
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
-    const marken = r.obmann && m.karte && m.karte.offen > 0 ? `<span class="marke marke-klein">${euro(m.karte.offen)} offen</span>` : '';
+    const marken = r.obmann ? mitgliedZahlMarke(m) : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
     return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
@@ -1799,7 +1883,17 @@ async function mitgliederLaden(b) {
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
       ${trainer ? '<p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p>' : ''}</section>` : '';
-  ziel.innerHTML = `<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  const gemeldet = r.obmann && (r.zahlungenOffen || []).length ? `<section class="karte karte-hinweis" id="zahlungenOffen"><h2>Gemeldete Zahlungen · ${r.zahlungenOffen.length}</h2>
+      <p class="hinweis klein">Diese Mitglieder haben „Ich habe bezahlt“ angehakt. Erst mit deinem Haken ist die Zahlung bestätigt.</p>
+      <ul class="zahlungen-offen">${r.zahlungenOffen.map((x) => `<li><label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${esc(x.feld)}" data-zeile="${x.zeile}" data-id="${esc(x.id)}" data-vorname="${esc(x.vorname)}" data-nachname="${esc(x.nachname)}">
+        <span><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> · ${esc(x.text)} · ${euro(x.betrag)}<br><span class="hinweis klein">${esc((x.kader || []).join(', '))}${x.am ? ' · gemeldet am ' + esc(deDatum(x.am)) : ''}</span></span></label></li>`).join('')}</ul>
+      <div class="bezahlt"><p class="meldung" role="status"></p></div></section>` : '';
+  const reakt = r.obmann && (r.reaktiviert || []).length ? `<section class="karte karte-hinweis" id="reaktiviert"><h2>Reaktiviert · Kader zuweisen</h2>
+      ${r.reaktiviert.map((x) => `<form class="reaktiv-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> <span class="hinweis klein">${esc(x.id)}${x.am ? ' · reaktiviert am ' + esc(deDatum(x.am)) : ''}${x.kaderAlt.length ? ' · vorher: ' + esc(x.kaderAlt.join(', ')) : ''}</span></p>
+        <div class="kader-wahl">${(r.kaderAlle || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kaderAlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+        <button type="submit" class="knopf knopf-klein">Kader speichern</button><p class="meldung" role="status"></p></form>`).join('')}
+      <p class="hinweis klein">Der frühere Kader ist vorgeschlagen. Weißt du noch nicht, wohin? Einfach später erledigen – der Eintrag bleibt hier stehen.</p></section>` : '';
+  ziel.innerHTML = `${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2>
         <form id="formCamp" class="formular">
@@ -1810,15 +1904,46 @@ async function mitgliederLaden(b) {
           <button type="submit" class="knopf knopf-klein">Speichern</button>
           <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
           <p class="meldung" role="status"></p></form></section>` : ''}
+      ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
+        <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
+        <button type="button" class="knopf knopf-leise knopf-klein" id="knopfZugaenge">Jetzt prüfen</button><div id="zugaengeErgebnis"></div></section>` : ''}
+      ${r.obmann && !nurLesendObmann(benutzer) ? abgleichKarteHtml() : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
+  const kz = $('knopfZugaenge');
+  if (kz) kz.addEventListener('click', async () => {
+    const z = $('zugaengeErgebnis');
+    z.innerHTML = '<p class="hinweis">Wird geprüft …</p>';
+    const a = await api('zugaengePruefen', { token: lesen(SPEICHER.token), ansicht: 'obmann' }, 60000);
+    if (!a.ok) { z.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Prüfung fehlgeschlagen.')}</p>`; return; }
+    const teile = [['ohneZugang', 'Mitglieder mit E-Mail, aber ohne App-Zugang', '„Mitgliederkarten anlegen“ legt sie an.'],
+      ['ohneId', 'Mitglieder ohne Mitglieds-ID', '„Mitgliederkarten anlegen“ vergibt IDs.'],
+      ['hakenAus', 'Zugänge mit ausgeschaltetem Aktiv-Haken', 'Können sich nicht anmelden – auch nicht zum Reaktivieren.'],
+      ['mehrfach', 'Mitglieds-ID in mehreren Zugängen', 'Gewollt bei Eltern + eigenem Kind-Zugang, sonst zusammenführen.'],
+      ['gleicheMail', 'Gleiche E-Mail in mehreren Zugängen', ''],
+      ['unbekannteId', 'Zugänge mit ID, die es in der Mitgliederliste nicht gibt', ''],
+      ['kindZugang', 'Eigene Kind-QR-Zugänge', 'Zur Info.']];
+    z.innerHTML = a.summe ? teile.filter(([k]) => a[k].length).map(([k, t, h]) => `<details class="pruef-gruppe"><summary>${esc(t)} <span class="marke marke-klein">${a[k].length}</span></summary>
+        ${h ? `<p class="hinweis klein">${esc(h)}</p>` : ''}<ul class="liste">${a[k].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')
+      : '<p class="bz-ok">✓ Alles stimmig.</p>';
+  });
+  const ad = $('abgleichDatei');
+  if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
+  ziel.querySelectorAll('.reaktiv-form').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung'), kader = [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value);
+    m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('reaktivZuweisen', { token: lesen(SPEICHER.token), id: f.dataset.id, kader });
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (a.ok) f.querySelector('button').disabled = true;
+  }));
   kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
     mitgliederLaden(b);
   }));
   ziel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
-    const m = h.closest('.bezahlt').querySelector('.meldung');
+    const m = (h.closest('.bezahlt') || h.closest('section').querySelector('.bezahlt')).querySelector('.meldung');
     h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
     const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: Number(h.dataset.zeile), id: h.dataset.id,
       vorname: h.dataset.vorname, nachname: h.dataset.nachname, feld: h.dataset.feld, wert: h.checked });
@@ -2163,7 +2288,7 @@ function schnupperCode() {
 
 /** Schnupper-QR einlösen: nur Vor- und Nachname, keine E-Mail, kein Konto. */
 async function schnupperZeigen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">QR-Code wird geprüft …</p>';
@@ -2241,7 +2366,7 @@ function einladungsCode() {
 }
 
 async function einladungZeigen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">Einladung wird geprüft …</p>';
@@ -2319,15 +2444,14 @@ async function profilLaden(b) {
   const zeile = (k, v) => (v ? `<div class="karte-zeile"><span>${k}</span><span>${esc(v)}</span></div>` : '');
   const ueberweisung = (vor, nach) => (r.konto && r.konto.iban ? `<p class="hinweis klein">Überweisung an ${esc(r.konto.inhaber)} · ${esc(r.konto.iban)} · Verwendungszweck: Mitgliedsbeitrag ${esc(vor)} ${esc(nach)}</p>` : '');
   // 0.9.2: nur der Beitrag, der diese Person betrifft (Semester- oder Saisontarif); Sonderregelung = beitragsfrei
-  const beitragKarte = (k, vor, nach) => {
+  const beitragKarte = (k, vor, nach, id) => {
     if (!k) return '';
     if (k.sonder) return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
       <p class="sonderregelung"><strong>Sonderregelung:</strong> kein Mitgliedsbeitrag.</p></div>`;
     if (!k.zeilen.length) return '';
-    const status = (z) => (z.bezahlt === true ? '<span class="bz-ok">✓ bezahlt</span>' : z.bezahlt === false ? '<span class="bz-offen">offen</span>' : '');
     return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
-      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${euro(z.betrag)}</span>${status(z)}</div>`).join('')}
-      ${k.offen > 0 ? `<div class="karte-zeile summe"><span>Noch offen</span><span>${euro(k.offen)}</span></div>${ueberweisung(vor, nach)}` : '<p class="hinweis klein">Alles bezahlt – danke!</p>'}</div>`;
+      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${euro(z.betrag)}</span>${zahlStatus(z)}</div>${zahlHaken(z, id, k, vor, nach)}`).join('')}
+      ${k.offen > 0 ? '' : '<p class="hinweis klein">Alles bezahlt – danke!</p>'}</div>`;
   };
   // Camp 2027: nur Turnierkader; gesperrt bis der Obmann freigibt
   const campBlock = (c, id, vor) => {
@@ -2340,7 +2464,10 @@ async function profilLaden(b) {
       <div class="knopf-reihe">${zahl('anzahlung', 'Anzahlung', c.anzahlung)}${zahl('restbetrag', 'Restbetrag', c.rest)}</div>
       <p class="meldung" role="status"></p></div>`;
   };
-  const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname)
+  zahlKonto = r.konto;
+  const trikot = (id, vor, nach) => (id && r.trikot ? `<div class="beitrag trikot"><h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>
+      <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot)}" data-titel="Trikot ${esc(vor)}">Trikot zahlen</button></div>` : '');
+  const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname, r.id)
     : r.beitrag && r.beitrag.posten.length ? `<div class="beitrag">${r.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('')}
       ${r.beitrag.posten.length > 1 ? `<div class="karte-zeile summe"><span>Summe</span><span>${euro(r.beitrag.summe)}</span></div>` : ''}
       ${ueberweisung(r.vorname, r.nachname)}</div>` : '';
@@ -2350,10 +2477,10 @@ async function profilLaden(b) {
       ${r.probe.eingeladenVon ? `<p class="hinweis klein">Eingeladen von ${esc(r.probe.eingeladenVon)}</p>` : ''}</section>` : '';
   ziel.innerHTML = `${probe}
     <section class="karte mitgliedskarte">
-      <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
+      <div class="mk-kopf"><img src="${r.bild ? esc(r.bild) : 'icons/icon-192.png'}" alt=""${r.bild ? ' class="mk-bild"' : ''}><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
-      ${beitrag}
+      ${beitrag}${trikot(r.id, r.vorname, r.nachname)}
       ${campBlock(r.camp, r.id, r.vorname)}
       ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
     </section>
@@ -2361,7 +2488,7 @@ async function profilLaden(b) {
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
-      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname) : ''}
+      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname, w.id) : ''}${trikot(w.id, w.vorname, w.nachname)}
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
@@ -2377,9 +2504,28 @@ async function profilLaden(b) {
         </fieldset>
         <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p>
       </form></section>
+    ${r.mitglied ? `<section class="karte" id="inaktivSetzenKarte"><h2>Pause vom Verein?</h2>
+      <p class="hinweis klein">„Inaktiv setzen“ meldet ${esc(r.vorname)} in der Mitgliederliste als inaktiv. Danach zeigt die App nur noch die Startseite mit „Reaktivieren“ – zurückkommen geht jederzeit mit einem Tipp.</p>
+      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button><p class="meldung" role="status"></p></section>` : ''}
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+  ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
+  profilBildBinden(r);
   kindQrVerbinden(ziel);
+  zahlungVerbinden(ziel);
+  const ki = $('knopfInaktiv');
+  if (ki) {
+    let sicher = false;
+    ki.addEventListener('click', async () => {
+      const m = ki.nextElementSibling;
+      if (!sicher) { sicher = true; ki.textContent = `Wirklich? ${r.vorname} inaktiv setzen`; ki.classList.add('knopf-warnung'); return; }
+      ki.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('inaktivSetzen', { token: lesen(SPEICHER.token) });
+      if (!a.ok) { ki.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+      m.textContent = a.text;
+      benutzerNeuLaden();
+    });
+  }
   ziel.querySelectorAll('.camp').forEach((c) => {
     const m = c.querySelector('.meldung'), h = c.querySelector('.camp-haken');
     h.addEventListener('change', async () => {
@@ -2970,6 +3116,204 @@ async function kassaQr(k) {
     <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen.</p></div>`;
 }
 
+// ── 0.9.12: Zahlungen – Status je Kartenzeile, „habe bezahlt“ melden, Zahlen mit QR, Kontoauszug-Abgleich ──
+
+/** Verwendungszweck nach Bastis Vorgabe (16.12.): vollständiger Name + Zweck. */
+const ZAHL_ZWECK = { sem1: 'Mitgliedsbeitrag 1.Semester', sem2: 'Mitgliedsbeitrag 2.Semester', saisonSenior: 'Mitgliedsbeitrag Saison Hobby',
+  saisonJunior: 'Mitgliedsbeitrag Saison Anfänger', saisonMixed: 'Mitgliedsbeitrag Mixed', liga: 'Mixedligazusatz', trikot: 'Trikot', camp: 'Camp2027' };
+function zahlZweck(feld, karte) {
+  if (feld === 'sem1' && karte && karte.art === 'saison') {
+    const t = karte.tarif || '';
+    return /mixed/i.test(t) ? ZAHL_ZWECK.saisonMixed : /junior|anf/i.test(t) ? ZAHL_ZWECK.saisonJunior : ZAHL_ZWECK.saisonSenior;
+  }
+  return ZAHL_ZWECK[feld] || 'Mitgliedsbeitrag';
+}
+function deDatum(iso) { const [j, m, t] = String(iso || '').split('-'); return t ? `${t}.${m}.${j}` : ''; }
+
+/** Status einer Kartenzeile: grüner Haken oder rotes X mit Fälligkeit. */
+function zahlStatus(z) {
+  if (z.bezahlt === true) return '<span class="bz-zust"><span class="bz-status bz-ok" title="bezahlt">✓</span></span>';
+  if (z.bezahlt === null || z.bezahlt === undefined) return '';
+  const heute = new Date().toISOString().slice(0, 10);
+  return '<span class="bz-zust"><span class="bz-status bz-x" title="offen">✗</span></span>';
+}
+function faelligText(z) {
+  if (z.bezahlt !== false) return '';
+  const heute = new Date().toISOString().slice(0, 10);
+  return `<span class="bz-faellig">${z.faellig ? (z.faellig < heute ? 'fällig seit ' : 'fällig am ') + deDatum(z.faellig) : 'offen'}</span>`;
+}
+
+/** Zwei Haken je Zeile: Mitglied meldet, Obmann bestätigt (nur anzeigen). */
+function zahlHaken(z, id, karte, vor, nach) {
+  if (!z.feld || z.bezahlt === null || z.bezahlt === undefined) return '';
+  const ich = z.bezahlt === true || !!z.gemeldet;
+  const zweck = `${vor} ${nach} ${zahlZweck(z.feld, karte)}`;
+  return `<div class="zahl-haken" data-id="${esc(id)}" data-feld="${esc(z.feld)}">${faelligText(z)}
+      <label class="auswahl klein"><input type="checkbox" class="zahl-melden"${ich ? ' checked' : ''}${z.bezahlt === true ? ' disabled' : ''}> Ich habe bezahlt</label>
+      <label class="auswahl klein obmann-haken"><input type="checkbox" disabled${z.bezahlt === true ? ' checked' : ''}> Obmann bestätigt</label>
+      ${z.bezahlt !== true && z.betrag > 0 ? `<button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${z.betrag}" data-zweck="${esc(zweck)}" data-titel="${esc(z.text + " · " + vor)}">Zahlen</button>` : ''}
+      <p class="meldung klein" role="status"></p></div>`;
+}
+
+let zahlKonto = null;
+async function zahlDialog(titel, betrag, zweck) {
+  const k = zahlKonto || {};
+  const d = document.createElement('dialog');
+  d.className = 'qr-dialog zahl-dialog';
+  let svg = '';
+  if (k.iban) {
+    let epc = epcText(k.inhaber, String(k.iban).replace(/\s/g, ''), k.bic, betrag || 0, zweck);
+    if (!betrag) epc = epc.replace('\nEUR0.00\n', '\n\n');   // ohne Betrag: Betrag in der Banking-App eingeben
+    try { svg = await qrSvg(epc); } catch (e) { svg = ''; }
+  }
+  const zeile = (n, w, kopie) => `<div class="karte-zeile"><span>${n}</span><span>${esc(w)}</span>${kopie ? `<button type="button" class="knopf knopf-klein knopf-leise" data-kopie="${esc(kopie)}">Kopieren</button>` : ''}</div>`;
+  d.innerHTML = `<h2>${esc(titel)}</h2>
+    ${k.iban ? `<div class="zahl-qr">${svg || '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'}</div>
+      <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen – Empfänger, IBAN, Betrag und Verwendungszweck sind dann schon ausgefüllt.</p>
+      ${zeile('Empfänger', k.inhaber)}${zeile('IBAN', ibanText(k.iban), String(k.iban).replace(/\s/g, ''))}
+      ${betrag ? zeile('Betrag', euro(betrag), Number(betrag).toFixed(2).replace('.', ',')) : ''}${zeile('Zweck', zweck, zweck)}`
+    : '<p class="meldung fehler">Die Bankverbindung des Vereins ist noch nicht hinterlegt. Bitte beim Obmann melden.</p>'}
+    <p class="hinweis klein">Danach unten „Ich habe bezahlt“ anhaken – der Obmann bestätigt die Zahlung.</p>
+    <button type="button" class="knopf knopf-klein zu">Schließen</button>`;
+  d.querySelectorAll('[data-kopie]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.kopie); b.textContent = 'Kopiert ✓'; } catch (e) { b.textContent = 'Nicht möglich'; }
+  }));
+  d.querySelector('.zu').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+}
+
+function zahlungVerbinden(ziel) {
+  ziel.querySelectorAll('.zahl-knopf').forEach((k) => k.addEventListener('click', () => zahlDialog(k.dataset.titel, Number(k.dataset.betrag), k.dataset.zweck)));
+  ziel.querySelectorAll('.zahl-melden').forEach((h) => h.addEventListener('change', async () => {
+    const box = h.closest('.zahl-haken'), m = box.querySelector('.meldung');
+    h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('zahlungMelden', { token: lesen(SPEICHER.token), id: box.dataset.id, feld: box.dataset.feld, wert: h.checked });
+    h.disabled = false;
+    if (!a.ok) h.checked = !h.checked;
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+  }));
+}
+
+// Kontoauszug-Abgleich (Obmann): CSV wird nur am Gerät gelesen, nichts davon wird gespeichert oder hochgeladen.
+function csvZerlegen(text) {
+  const zeile1 = text.split(/\r?\n/).find((z) => z.trim()) || '';
+  const trenn = [';', '\t', ','].map((t) => [t, zeile1.split(t).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const out = []; let feld = '', reihe = [], q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { feld += '"'; i++; } else if (c === '"') q = false; else feld += c; }
+    else if (c === '"') q = true;
+    else if (c === trenn) { reihe.push(feld); feld = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; reihe.push(feld); if (reihe.some((x) => x.trim())) out.push(reihe); reihe = []; feld = ''; }
+    else feld += c;
+  }
+  reihe.push(feld); if (reihe.some((x) => x.trim())) out.push(reihe);
+  return out;
+}
+function csvBetrag(t) {
+  let s = String(t || '').replace(/[^\d,.\-+]/g, '');
+  if (!/\d/.test(s)) return NaN;
+  if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
+  return Number(s);
+}
+function normName(t) {
+  return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/** Zweck-Stichwort → Feld der Mitgliederliste. */
+function zweckFeld(t) {
+  const n = normName(t);
+  if (/mixed ?liga|liga ?zusatz|ligazusatz|ligabeitrag|ligagebuehr/.test(n)) return 'liga';
+  if (/1 ?\.? ?sem|erste[sn]? sem/.test(n)) return 'sem1';
+  if (/2 ?\.? ?sem|zweite[sn]? sem/.test(n)) return 'sem2';
+  if (/mixed/.test(n)) return 'saisonMixed';
+  if (/saison|anfaenger|hobby/.test(n)) return 'saison';
+  if (/trikot/.test(n)) return 'trikot';
+  if (/camp/.test(n)) return 'camp';
+  return '';
+}
+function csvBuchungen(zeilen) {
+  const kopfI = zeilen.findIndex((z) => z.some((x) => /betrag|amount/i.test(x)));
+  const kopf = kopfI >= 0 ? zeilen[kopfI] : [];
+  let bI = kopf.findIndex((x) => /^\s*betrag|amount/i.test(x));
+  const dI = kopf.findIndex((x) => /datum|date/i.test(x));
+  const daten = zeilen.slice(kopfI + 1);
+  if (bI < 0) {   // ohne Kopf: Spalte mit den meisten Zahlen mit Komma
+    const n = (daten[0] || []).length;
+    let best = -1, bestZ = 0;
+    for (let i = 0; i < n; i++) { const c = daten.filter((z) => /^-?[\d.]+,\d{2}$/.test(String(z[i] || '').trim())).length; if (c > bestZ) { best = i; bestZ = c; } }
+    bI = best;
+  }
+  return daten.map((z) => ({ datum: dI >= 0 ? z[dI] : '', betrag: csvBetrag(z[bI]), text: z.filter((_, i) => i !== bI && i !== dI).join(' ') }))
+    .filter((x) => x.betrag > 0);
+}
+function abgleichVorschlaege(buchungen, mitglieder) {
+  const namen = mitglieder.map((m) => ({ m, teile: normName(m.vorname).split(' ').concat(normName(m.nachname).split(' ')).filter((t) => t.length > 1) }));
+  return buchungen.map((b) => {
+    const wort = ' ' + normName(b.text) + ' ';
+    const treffer = namen.filter((x) => x.teile.length >= 2 && x.teile.every((t) => wort.includes(' ' + t + ' '))).map((x) => x.m);
+    const v = { buchung: b, treffer, feld: zweckFeld(b.text) };
+    if (treffer.length === 1) {
+      const m = treffer[0], offen = m.zeilen.filter((z) => z.bezahlt === false);
+      let z = null;
+      if (v.feld === 'saison') z = m.zeilen.find((y) => y.feld !== 'sem2' && y.feld !== 'liga');
+      else if (v.feld) z = m.zeilen.find((y) => y.feld === v.feld);
+      if (!z && !v.feld) z = offen.find((y) => Math.abs(y.betrag - b.betrag) < 0.01);
+      v.zeile = z || null;
+      v.sicher = !!z && z.bezahlt === false && (Math.abs(z.betrag - b.betrag) < 0.01 || !!v.feld);
+    }
+    return v;
+  });
+}
+
+function abgleichKarteHtml() {
+  return `<section class="karte" id="abgleichKarte"><h2>Kontoauszug abgleichen</h2>
+    <p class="hinweis klein">CSV-Export vom Bankkonto wählen. Die Datei wird nur auf diesem Gerät gelesen und nirgends gespeichert. Treffer = vollständiger Name im Buchungstext; der Zweck (z. B. „Mitgliedsbeitrag 2.Semester“) bestimmt die Zeile, sonst der passende Betrag.</p>
+    <label class="knopf knopf-klein knopf-leise datei-knopf">CSV wählen<input type="file" id="abgleichDatei" accept=".csv,text/csv,text/plain" hidden></label>
+    <div id="abgleichErgebnis"></div></section>`;
+}
+
+async function abgleichStarten(datei, b) {
+  const ziel = $('abgleichErgebnis');
+  ziel.innerHTML = '<p class="hinweis">Wird gelesen …</p>';
+  let text = await datei.text();
+  if (text.includes('\uFFFD')) { const buf = await datei.arrayBuffer(); text = new TextDecoder('windows-1252').decode(buf); }
+  const buchungen = csvBuchungen(csvZerlegen(text));
+  if (!buchungen.length) { ziel.innerHTML = '<p class="meldung fehler">Keine Eingänge (positive Beträge) in der Datei gefunden.</p>'; return; }
+  const r = await api('zahlungAbgleich', { token: lesen(SPEICHER.token), ansicht: 'obmann' }, 60000);
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Mitglieder konnten nicht geladen werden.')}</p>`; return; }
+  const v = abgleichVorschlaege(buchungen, r.mitglieder);
+  const zuordnung = v.filter((x) => x.treffer.length === 1 && x.zeile);
+  const rest = v.length - zuordnung.length;
+  ziel.innerHTML = `<p class="hinweis klein">${buchungen.length} Eingänge gelesen · ${zuordnung.length} zugeordnet · ${rest} ohne eindeutigen Treffer</p>
+    <ul class="abgleich-liste">${zuordnung.map((x, i) => {
+      const m = x.treffer[0], z = x.zeile, schon = z.bezahlt === true;
+      return `<li class="${schon ? 'schon' : x.sicher ? '' : 'unsicher'}"><label class="auswahl"><input type="checkbox" class="abgleich-haken" data-i="${i}"${schon ? ' disabled checked' : x.sicher ? ' checked' : ''}>
+        <span><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong> · ${esc(z.text)} (${euro(z.betrag)})<br>
+        <span class="hinweis klein">${esc(x.buchung.datum)} · ${euro(x.buchung.betrag)} · ${esc(x.buchung.text.slice(0, 90))}</span>
+        ${schon ? '<span class="hinweis klein">schon bestätigt</span>' : x.sicher ? '' : '<span class="hinweis klein">Betrag passt nicht genau – bitte prüfen</span>'}</span></label></li>`;
+    }).join('')}</ul>
+    ${zuordnung.some((x) => x.zeile.bezahlt !== true) ? '<button type="button" class="knopf knopf-klein" id="abgleichBestaetigen">Ausgewählte als bezahlt bestätigen</button>' : ''}
+    ${rest ? `<details class="abgleich-rest"><summary>${rest} ohne Zuordnung</summary><ul class="liste">${v.filter((x) => !(x.treffer.length === 1 && x.zeile)).map((x) => `<li>${esc(x.buchung.datum)} · ${euro(x.buchung.betrag)} · ${esc(x.buchung.text.slice(0, 90))}${x.treffer.length > 1 ? ' <span class="hinweis klein">(mehrere Namen passen)</span>' : ''}</li>`).join('')}</ul></details>` : ''}
+    <p class="meldung" role="status"></p>`;
+  const k = $('abgleichBestaetigen');
+  if (k) k.addEventListener('click', async () => {
+    const m = ziel.querySelector('.meldung'), haken = [...ziel.querySelectorAll('.abgleich-haken:checked:not([disabled])')];
+    if (!haken.length) { m.textContent = 'Nichts ausgewählt.'; return; }
+    k.disabled = true; let ok = 0, fehler = 0;
+    for (const h of haken) {
+      const x = zuordnung[Number(h.dataset.i)], mi = x.treffer[0];
+      m.textContent = `Wird gespeichert … ${ok + fehler + 1}/${haken.length}`;
+      const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: mi.zeile, id: mi.id, vorname: mi.vorname, nachname: mi.nachname, feld: x.zeile.feld, wert: true });
+      if (a.ok) { ok++; h.disabled = true; h.closest('li').classList.add('schon'); } else fehler++;
+    }
+    m.textContent = `${ok} bestätigt${fehler ? `, ${fehler} fehlgeschlagen` : ''}.`; m.classList.toggle('fehler', !!fehler);
+    k.disabled = false;
+  });
+}
+
 function ibanText(iban) { return String(iban || '').replace(/(.{4})/g, '$1 ').trim(); }
 
 // ── Budget ──
@@ -3065,7 +3409,7 @@ function antragFormHtml(gruppen) {
         <label>Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
       <label><span id="antragBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required placeholder="z. B. Turnier Linz, Busmiete"></label>
       <label>Begründung / Notiz für den Kassier <input name="notiz" maxlength="300"></label>
-      <label>Angebot oder Beleg (Foto oder PDF, optional) <input type="file" name="datei" accept="image/*,application/pdf"></label>
+      <div><span class="label-text">Angebot oder Beleg (Foto oder PDF, optional)</span>${einfuegenHtml()}</div>
       <button type="submit" class="knopf">Antrag an den Kassier senden</button>
       <p class="meldung" role="status" aria-live="polite"></p>
     </form>`;
@@ -3082,7 +3426,7 @@ function antragFormVerbinden(f, gruppen, danach) {
     e.preventDefault();
     const m = f.querySelector('.meldung'), d = { gruppe: f.gruppe.value, art: f.art.value, datum: f.datum.value, betrag: f.betrag.value,
       bezeichnung: f.bezeichnung.value.trim(), notiz: f.notiz.value.trim() };
-    const datei = f.datei.files[0];
+    const datei = einfuegenDatei(f);
     if (datei) {
       m.textContent = 'Beleg wird vorbereitet …';
       let teil;
@@ -3090,7 +3434,7 @@ function antragFormVerbinden(f, gruppen, danach) {
       if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
       Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
     }
-    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; f.datei.value = ''; cacheVerwerfen('antraege'); danach(); }, 120000);
+    schreibAnfrage(f, 'antragStellen', d, () => { f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; einfuegenLeeren(f); cacheVerwerfen('antraege'); danach(); }, 120000);
   });
 }
 
@@ -3343,6 +3687,33 @@ async function abmelden() {
 }
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */
+/** 0.9.13: Inaktive Mitglieder sehen nur diese Karte. */
+function inaktivZeigen(b) {
+  const s = $('seite');
+  s.dataset.seite = 'inaktiv';
+  s.innerHTML = `<section class="karte karte-hinweis" id="inaktivKarte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2>
+      <p>Du bist derzeit <strong>inaktiv</strong> gemeldet. Trainings, Termine und Zu-/Absagen sind deshalb ausgeblendet.</p>
+      <p>Du möchtest wieder mitmachen? Tippe auf <strong>Reaktivieren</strong>. Der Obmann bekommt eine Nachricht und teilt dich wieder einer Trainingsgruppe zu – bis dahin siehst du vielleicht noch keine Trainings. Der Mitgliedsbeitrag ist ab der Reaktivierung wieder fällig (2 Wochen Frist).</p>
+      <p class="hinweis klein">Fragen? Schreib deiner Trainerin / deinem Trainer oder dem Obmann.</p>
+      <button type="button" class="knopf" id="knopfReaktivieren">Reaktivieren</button>
+      <p class="meldung" role="status" aria-live="polite"></p></section>`;
+  $('knopfReaktivieren').addEventListener('click', async () => {
+    const k = $('knopfReaktivieren'), m = s.querySelector('.meldung');
+    k.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('reaktivieren', { token: lesen(SPEICHER.token) });
+    if (!a.ok) { k.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    m.textContent = a.text;
+    benutzerNeuLaden();
+  });
+}
+
+async function benutzerNeuLaden() {
+  const r = await api('ich', { token: lesen(SPEICHER.token) });
+  if (!r.ok) return;
+  schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+  setTimeout(() => { location.hash = '#start'; appZeigen(r.benutzer); }, 1200);
+}
+
 async function starten() {
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }
@@ -3503,6 +3874,7 @@ function buffetFormular(r, x) {
   x = x || { datum: '', anlass: '', halle: 'VSE', team: '', dienste: r.vorlage.dienste, bring: r.vorlage.bring, info: '' };
   return `<form id="formBuffet" class="formular" data-id="${esc(x.id || '')}">
       <h3>${x.id ? 'Heimspiel-Buffet ändern' : 'Neues Heimspiel-Buffet'}</h3>
+      ${!x.id && (r.heimspiele || []).length ? `<label>Heimspiel aus der Turnierplanung <select name="heimspielWahl"><option value="">– wählen oder unten selbst ausfüllen –</option>${r.heimspiele.map((h, i) => `<option value="${i}" data-datum="${esc(h.datum)}" data-anlass="${esc(h.anlass)}" data-halle="${esc(h.halle)}">${esc(kurzDatum(h.datum))} · ${esc(h.anlass)}</option>`).join('')}</select></label>` : ''}
       <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label>
         <label>Halle <select name="halle">${Object.keys(HALLEN_NAMEN).map((h) => `<option value="${h}"${h === x.halle ? ' selected' : ''}>${HALLEN_NAMEN[h]}</option>`).join('')}</select></label></div>
       <label>Anlass <input name="anlass" maxlength="80" placeholder="z. B. Turnier 3DLL" value="${esc(x.anlass)}"></label>
@@ -3623,7 +3995,7 @@ function buffetLaden() {
 // ── 0.9.8: eigener QR-Zugang je Kind einlösen ──
 
 async function kindQrEinloesen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   if (lesen(SPEICHER.token)) {
@@ -3641,4 +4013,415 @@ async function kindQrEinloesen(code) {
   history.replaceState(null, '', location.pathname + '#start');
   v.hidden = true;
   appZeigen(r.benutzer);
+}
+
+
+// ── 0.9.14: Trainingsregeln (Haupttrainer:in): Mindestteilnehmer Pflicht, Maximum optional, Anmeldefrist, Spätmeldungen ──
+
+function regelnKarte() {
+  return `<section class="karte"><details id="regelnDetails"><summary>Trainingsregeln: Mindestteilnehmer, Anmeldefrist, Ampel</summary>
+      <div id="regelnInhalt"><p class="hinweis">Wird geladen …</p></div></details></section>`;
+}
+
+function regelText(g) {
+  return g ? `mind. ${g.min}${g.max ? ' · höchstens ' + g.max : ''} · Frist ${g.frist} h · ${g.spaet} Spätmeldungen/Semester${g.auto === false ? ' · keine automatische Absage' : ''}` : 'noch nicht festgelegt';
+}
+
+async function regelnLaden() {
+  const ziel = $('regelnInhalt');
+  if (!ziel) return;
+  const r = await api('trainingsRegeln', { token: lesen(SPEICHER.token) });
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Konnte nicht geladen werden.')}</p>`; return; }
+  if (!r.trainings.length) { ziel.innerHTML = '<p class="hinweis">Du bist bei keinem kommenden Training als Haupttrainer:in eingetragen.</p>'; return; }
+  ziel.innerHTML = `<p class="hinweis klein">Sind 1 Stunde vor Beginn weniger als das Minimum angemeldet, fällt das Training automatisch aus (Push an alle Zusagen und an dich). Nach der Anmeldefrist zählt eine Zusage als Spätmeldung; sind die Spätmeldungen eines Semesters aufgebraucht, ist danach keine Zusage mehr möglich.</p>
+    <ul class="liste regel-liste">${r.trainings.map((x) => `<li><div><strong>${esc(x.training)}</strong><br><span class="hinweis klein">${esc(x.kader.join(', '))}${r.darfAlle && x.haupt.length ? ' · ' + esc(x.haupt.join(', ')) : ''}</span><br><span class="klein${x.regel ? '' : ' warn-text'}">${esc(regelText(x.regel))}</span></div>
+      <button type="button" class="knopf knopf-klein knopf-leise" data-regel="${esc(x.training)}">${x.regel ? 'Ändern' : 'Festlegen'}</button></li>`).join('')}</ul>`;
+  ziel.querySelectorAll('[data-regel]').forEach((k) => k.addEventListener('click', () => {
+    const x = r.trainings.find((y) => y.training === k.dataset.regel);
+    regelDialog([x], r.standard, false, regelnLaden);
+  }));
+}
+
+let regelGeprueft = false;
+async function regelPflichtPruefen() {
+  if (regelGeprueft || !benutzer || !hatRolle(benutzer, 'trainer')) return;
+  regelGeprueft = true;
+  const r = await api('trainingsRegeln', { token: lesen(SPEICHER.token) });
+  if (!r.ok || !(r.offen || []).length) return;
+  regelDialog(r.trainings.filter((x) => r.offen.indexOf(x.training) >= 0), r.standard, true, () => { if ($('regelnInhalt')) regelnLaden(); });
+}
+
+/** Dialog: Regeln für ein oder mehrere Trainings. pflicht = beim ersten Öffnen nach dem Update, nicht wegklickbar. */
+function regelDialog(liste, standard, pflicht, fertig) {
+  const d = document.createElement('dialog');
+  d.className = 'qr-dialog regel-dialog';
+  const feld = (x, i) => {
+    const g = x.regel || {};
+    return `<form class="regel-form" data-training="${esc(x.training)}">
+      <h3>${esc(x.training)}</h3><p class="hinweis klein">${esc(x.kader.join(', '))}</p>
+      <div class="regel-gitter">
+        <label>Mindestteilnehmer <span class="pflicht">*</span><input type="number" name="min" min="1" max="60" inputmode="numeric" required value="${g.min || ''}"></label>
+        <label>Maximum <span class="hinweis klein">(optional)</span><input type="number" name="max" min="1" max="99" inputmode="numeric" value="${g.max || ''}"></label>
+        <label>Anmeldefrist (Stunden vorher)<input type="number" name="frist" min="0" max="168" inputmode="numeric" value="${g.frist != null ? g.frist : standard.frist}"></label>
+        <label>Spätmeldungen je Semester<input type="number" name="spaet" min="0" max="20" inputmode="numeric" value="${g.spaet != null ? g.spaet : standard.spaet}"></label>
+      </div>
+      <label class="auswahl"><input type="checkbox" name="auto"${g.auto === false ? '' : ' checked'}> Training automatisch absagen, wenn 1 h vorher das Minimum fehlt</label>
+      <button type="submit" class="knopf knopf-klein">Speichern</button>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  };
+  d.innerHTML = `<h2>${pflicht ? 'Bitte kurz einstellen' : 'Trainingsregeln'}</h2>
+    ${pflicht ? '<p class="hinweis">Neu in der App: Für jedes Training, das du als Haupttrainer:in leitest, brauchen wir die <strong>Mindestteilnehmerzahl</strong>. Maximum, Anmeldefrist und Spätmeldungen kannst du anpassen (Standard 24 h und 3 je Semester). Später änderbar unter Termine → Trainingsregeln.</p>' : ''}
+    ${liste.map(feld).join('')}
+    ${pflicht ? '' : '<button type="button" class="knopf knopf-klein knopf-leise zu">Schließen</button>'}`;
+  let offen = liste.length;
+  d.querySelectorAll('form.regel-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'trainingsRegelSpeichern', { training: f.dataset.training, min: f.min.value, max: f.max.value, frist: f.frist.value, spaet: f.spaet.value, auto: f.auto.checked }, () => {
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+      if (!f.dataset.fertig) { f.dataset.fertig = '1'; offen--; }
+      f.classList.add('erledigt');
+      if (offen <= 0) setTimeout(() => d.close(), pflicht ? 900 : 600);
+    });
+  }));
+  if (pflicht) d.addEventListener('cancel', (e) => e.preventDefault());
+  const zu = d.querySelector('.zu');
+  if (zu) zu.addEventListener('click', () => d.close());
+  d.addEventListener('close', () => { d.remove(); if (fertig) fertig(); });
+  document.body.appendChild(d);
+  d.showModal();
+}
+
+
+// ── 0.9.15: Profilbild + Spitzname; runde Köpfe in der Zu-/Absage-Liste ──
+
+const bildSpeicher = {};   // Schlüssel → data-URL ('' = kein Bild), nur im Speicher dieser Sitzung
+
+function kopfHtml(p) {
+  const init = esc((p.n || '?').trim().charAt(0).toUpperCase());
+  return `<figure class="pkopf${p.a === 'ab' ? ' pkopf-ab' : ''}"><span class="ava" data-pk="${esc(p.k)}">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span><figcaption>${esc(p.n)}</figcaption></figure>`;
+}
+
+function koepfeZeilen(z) {
+  const zu = z.koepfe.filter((p) => p.a === 'zu'), ab = z.koepfe.filter((p) => p.a === 'ab');
+  return `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">👥</span><div><strong>${zu.length} Zusagen</strong>
+      ${zu.length ? `<div class="koepfe">${zu.map(kopfHtml).join('')}</div>` : '<span>–</span>'}</div></div>
+    ${ab.length ? `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">🚫</span><div><strong>${ab.length} Absagen</strong>
+      <div class="koepfe">${ab.map(kopfHtml).join('')}</div>${z.abText ? `<span class="hinweis klein">${z.abText.map(esc).join(', ')}</span>` : ''}</div></div>` : ''}`;
+}
+
+async function bilderLaden(ziel) {
+  const offen = Array.from(new Set(Array.from(ziel.querySelectorAll('.ava[data-pk]')).map((x) => x.dataset.pk))).filter((k) => !(k in bildSpeicher));
+  if (offen.length) {
+    const r = await api('bilder', { token: lesen(SPEICHER.token), keys: offen.slice(0, 40) });
+    if (!r.ok) return;
+    offen.slice(0, 40).forEach((k) => { bildSpeicher[k] = (r.bilder || {})[k] || ''; });
+  }
+  ziel.querySelectorAll('.ava[data-pk]').forEach((x) => {
+    const u = bildSpeicher[x.dataset.pk];
+    if (u && !x.querySelector('img')) x.innerHTML = `<img src="${esc(u)}" alt="">`;
+  });
+}
+
+function profilBildKarte(r) {
+  if (!r.personKey && r.personKey !== '') return '';
+  return `<section class="karte" id="profilBildKarte"><h2>Profilbild &amp; Spitzname</h2>
+      <div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Profilbild">` : esc((r.spitzname || r.vorname || '?').charAt(0).toUpperCase())}</span>
+        <div class="pb-knoepfe">
+          <label class="knopf knopf-klein knopf-leise pb-wahl">📷 Foto wählen<input type="file" accept="image/*" id="pbDatei" hidden></label>
+          ${r.bild ? '<button type="button" class="knopf knopf-klein knopf-leise" id="pbEntfernen">Bild entfernen</button>' : ''}
+        </div></div>
+      <label class="auswahl"><input type="checkbox" id="pbZustimmung"> Das Bild darf in der App für angemeldete Vereinsmitglieder sichtbar sein (bei Kindern: Zustimmung eines Elternteils).</label>
+      <p class="hinweis klein">Das Bild wird verkleinert im Vereins-Drive gespeichert, nicht öffentlich. Es erscheint rund in den Zu- und Absagen.</p>
+      <form id="pbSpitzForm" class="pb-spitz"><label>Spitzname <span class="hinweis klein">(statt Vorname in den Listen)</span><input name="spitzname" maxlength="20" value="${esc(r.spitzname || '')}" placeholder="${esc(r.vorname || '')}"></label>
+        <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>
+      <p class="meldung" id="pbMeldung" role="status" aria-live="polite"></p></section>`;
+}
+
+/** Foto im Gerät quadratisch zuschneiden und auf 256 px verkleinern (JPEG). */
+function bildVerkleinern(datei) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+}
+
+function profilBildBinden(r) {
+  const m = $('pbMeldung');
+  if (!m) return;
+  const zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
+  $('pbDatei').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!$('pbZustimmung').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
+    zeig('Wird verkleinert und gespeichert …');
+    let bild;
+    try { bild = await bildVerkleinern(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    const a = await api('profilBild', { token: lesen(SPEICHER.token), bild, zustimmung: true }, 60000);
+    if (!a.ok) { zeig(a.text || 'Nicht gespeichert.', true); return; }
+    Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]);
+    zeig(a.text);
+    setTimeout(seiteZeichnen, 800);
+  });
+  if ($('pbEntfernen')) $('pbEntfernen').addEventListener('click', async () => {
+    const a = await api('profilBild', { token: lesen(SPEICHER.token), entfernen: true });
+    zeig(a.text || '', !a.ok);
+    if (a.ok) { Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]); setTimeout(seiteZeichnen, 800); }
+  });
+  $('pbSpitzForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(e.target, 'spitzname', { spitzname: e.target.spitzname.value.trim() }, () => cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'));
+  });
+}
+
+
+// ── 0.9.16: Turnierplanung (Spieltage), Events, Live-Bibliothek, Fahrgemeinschaft + Chat je Termin ──
+
+document.addEventListener('change', (e) => {
+  const w = e.target.closest && e.target.closest('select[name=heimspielWahl]');
+  if (!w || !w.value) return;
+  const o = w.selectedOptions[0], f = w.form;
+  f.datum.value = o.dataset.datum; f.anlass.value = o.dataset.anlass; f.halle.value = o.dataset.halle;
+  f.datum.dispatchEvent(new Event('change', { bubbles: true })); f.datum.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+const MONATE_LANG = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+function liveKnoepfe(st, darf) {
+  return st.kader.map((k) => {
+    const u = (st.live || {})[k];
+    return `${u ? `<a class="knopf knopf-klein live-knopf" href="${esc(u)}" target="_blank" rel="noopener">🔴 Live ${st.kader.length > 1 ? esc(k) : ''}</a>` : ''}
+      ${darf ? `<form class="live-form" data-datum="${esc(st.datum)}" data-kader="${esc(k)}"><label>YouTube-Link${st.kader.length > 1 ? ' ' + esc(k) : ''}<input type="url" name="url" value="${esc(u || '')}" placeholder="https://youtube.com/live/…"></label>
+        <button type="submit" class="knopf knopf-klein knopf-leise">Speichern</button><p class="meldung" role="status"></p></form>` : ''}`;
+  }).join('');
+}
+
+function spieltagFormular(r, x) {
+  x = x || { datum: '', kader: [], bezeichnung: '', ort: '', beginn: '' };
+  return `<form id="formSpieltag" class="formular" data-id="${esc(x.id || '')}"><h3>${x.id ? 'Spieltag ändern' : 'Neuer Spieltag'}</h3>
+      <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label><label>Beginn <input type="time" name="beginn" value="${esc(x.beginn || '')}"></label></div>
+      <p class="hinweis klein">Kader</p><div class="auswahl-gitter">${r.kaderWahl.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kader.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+      <label>Ort <input name="ort" list="stOrte" required maxlength="80" value="${esc(x.ort)}" placeholder="z. B. MS Eugendorf"></label>
+      <datalist id="stOrte">${(r.orte || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <p class="hinweis klein">VS Eugendorf oder MS Eugendorf = Heimspiel (erscheint bei Events und im Buffet).</p>
+      <label>Bezeichnung <input name="bezeichnung" maxlength="80" value="${esc(x.bezeichnung)}" placeholder="z. B. Landesmeisterschaft"></label>
+      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button>${x.id ? '<button type="button" class="knopf knopf-klein knopf-warn" id="stLoeschen">Löschen</button>' : ''}<button type="button" class="knopf knopf-klein knopf-leise" id="stAbbrechen">Abbrechen</button></div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+async function spieltageLaden() {
+  const ziel = $('stInhalt');
+  const r = await api('spieltage', { token: lesen(SPEICHER.token) });
+  if (!$('stInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  const heute = new Date().toISOString().slice(0, 10), monate = {};
+  r.spieltage.forEach((st) => { const m = st.datum.slice(0, 7); (monate[m] = monate[m] || []).push(st); });
+  const eintrag = (st) => `<li class="st-eintrag${st.heim ? ' st-heim' : ''}${st.datum < heute ? ' st-vorbei' : ''}">
+      <div class="st-datum"><strong>${esc(st.datum.slice(8, 10))}.</strong><span>${esc(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(st.datum + 'T12:00').getDay()])}</span></div>
+      <div class="st-text"><span><strong>${st.heim ? '🏠 ' : ''}${esc(st.kader.join(', '))}</strong>${st.bezeichnung ? ` · ${esc(st.bezeichnung)}` : ''}</span>
+        <span class="hinweis klein">${st.ort ? '📍 ' + esc(st.ort) : 'Ort fehlt'}${st.beginn ? ' · ' + esc(st.beginn) : ''}${st.quelle === 'jk' ? ' · Jahreskalender' : st.von ? ' · ' + esc(st.von) : ''}</span>
+      </div>
+      ${st.darfAendern ? `<button type="button" class="knopf knopf-klein knopf-leise" data-st="${esc(st.id)}">Ändern</button>` : '<span></span>'}
+      <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}</div></li>`;
+  ziel.innerHTML = `<section class="karte"><h2>Spieltage ${esc(r.spieltage.length ? '' : '')}</h2>
+      <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
+      ${r.darfEintragen ? '<div id="stFormular"><button type="button" class="knopf knopf-klein" id="stNeu">+ Spieltag eintragen</button></div>' : ''}
+      ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
+    </section>`;
+  const formular = (x) => {
+    $('stFormular').innerHTML = spieltagFormular(r, x);
+    $('stAbbrechen').addEventListener('click', spieltageLaden);
+    if ($('stLoeschen')) $('stLoeschen').addEventListener('click', () => schreibAnfrage($('formSpieltag'), 'spieltagLoeschen', { id: x.id }, () => setTimeout(spieltageLaden, 600)));
+    $('formSpieltag').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      schreibAnfrage(f, 'spieltagSpeichern', { id: f.dataset.id, datum: f.datum.value, beginn: f.beginn.value, ort: f.ort.value.trim(), bezeichnung: f.bezeichnung.value.trim(),
+        kader: Array.from(f.querySelectorAll('input[name=kader]:checked')).map((c) => c.value) }, () => { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); setTimeout(spieltageLaden, 900); });
+    });
+    $('formSpieltag').scrollIntoView({ block: 'start' });
+  };
+  if ($('stNeu')) $('stNeu').addEventListener('click', () => formular(null));
+  ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => { if ($('stFormular')) formular(r.spieltage.find((x) => x.id === k.dataset.st)); }));
+  liveFormenBinden(ziel, spieltageLaden);
+  const akt = $('st-' + heute.slice(0, 7));
+  if (akt) requestAnimationFrame(() => akt.scrollIntoView({ block: 'start' }));
+}
+
+function liveFormenBinden(ziel, danach) {
+  ziel.querySelectorAll('form.live-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'livestream', { datum: f.dataset.datum, kader: f.dataset.kader, url: f.url.value.trim() }, () => setTimeout(danach, 900));
+  }));
+}
+
+async function eventsLaden(art) {
+  const ziel = $('evInhalt');
+  const r = await api('events', { token: lesen(SPEICHER.token) });
+  if (!$('evInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  if (art === 'live') {
+    const lv = r.live || []; const kommend = lv.filter((x) => x.datum >= r.heute).reverse(), vorbei = lv.filter((x) => x.datum < r.heute);
+    const z = (x) => `<li><div><strong>${esc(x.kader)}</strong>${x.bezeichnung ? ' · ' + esc(x.bezeichnung) : ''}<span class="hinweis klein">${esc(datumText(x.datum))}${x.ort ? ' · ' + esc(x.ort) : ''}</span></div>
+      <a class="knopf knopf-klein live-knopf" href="${esc(x.url)}" target="_blank" rel="noopener">${x.datum < r.heute ? '▶ Ansehen' : '🔴 Live'}</a></li>`;
+    ziel.innerHTML = `<section class="karte"><h2>🔴 Live</h2><p class="hinweis klein">Livestreams unserer Spiele auf YouTube. Den Link tragen Obmann oder Haupttrainer:in beim Spieltag ein.</p>
+        ${kommend.length ? `<h3>Demnächst</h3><ul class="liste live-liste">${kommend.map(z).join('')}</ul>` : '<p class="hinweis">Gerade ist kein Livestream angekündigt.</p>'}</section>
+      <section class="karte"><h2>Bibliothek</h2>${vorbei.length ? `<ul class="liste live-liste">${vorbei.map(z).join('')}</ul>` : '<p class="hinweis">Noch keine vergangenen Übertragungen.</p>'}</section>`;
+    return;
+  }
+  const ev = (x) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>
+      <div><strong>${x.termin ? `<a href="#termine/${encodeURIComponent(x.termin)}">${esc(x.titel)}</a>` : esc(x.titel)}</strong>
+        <span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}
+        ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
+        ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}</div></li>`;
+  ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">Heimspiele und Vereinsfeste der nächsten Monate.</p>
+      ${(r.events || []).length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
+}
+
+// Fahrgemeinschaft + Chat im Termin
+function zeitKurz(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+
+async function extrasLaden(id) {
+  if (!$('terminExtras') || $('terminExtras').dataset.id !== id) return;
+  const r = await api('terminExtras', { token: lesen(SPEICHER.token), id });
+  const ziel = $('terminExtras');
+  if (!ziel || ziel.dataset.id !== id) return;
+  if (!r.ok) { ziel.innerHTML = `<p class="hinweis klein">${esc(r.text || 'Fahrgemeinschaft und Chat nicht geladen.')}</p>`; return; }
+  const fahrt = (f) => `<li class="fahrt"><div><strong>🚗 ${esc(f.fahrer)}</strong> · ${esc(zeitKurz(f.abfahrt.replace(' ', 'T')))} · ${[f.hin ? 'Hinfahrt' : '', f.rueck ? 'Rückfahrt' : ''].filter(Boolean).join(' + ')}
+      <span class="hinweis klein">📍 ${esc(f.treffpunkt)} · ${f.frei} von ${f.plaetze} Plätzen frei${f.mitfahrer.length ? ' · mit: ' + f.mitfahrer.map((m) => esc(m.name)).join(', ') : ''}</span>
+      ${f.text ? `<span class="news-text">${esc(f.text)}</span>` : ''}</div>
+      ${f.meine ? `<button type="button" class="knopf knopf-klein knopf-leise" data-fahrt-weg="${esc(f.id)}">Löschen</button>`
+        : `<button type="button" class="knopf knopf-klein ${f.binDabei ? 'knopf-leise' : ''}" data-fahrt="${esc(f.id)}" data-an="${f.binDabei ? '' : '1'}"${!f.binDabei && !f.frei ? ' disabled' : ''}>${f.binDabei ? 'Doch nicht' : 'Mitfahren'}</button>`}</li>`;
+  const nachricht = (c) => `<li class="chat-zeile${c.meins ? ' chat-meins' : ''}"><span class="ava ava-klein" data-pk="${esc(c.k)}">${esc((c.name || '?').charAt(0))}</span>
+      <div class="chat-blase"><strong>${esc(c.name)}</strong> <span class="hinweis klein">${esc(zeitKurz(c.zeit))}</span><p>${esc(c.text)}</p>
+      ${c.darfLoeschen ? `<button type="button" class="chat-weg" data-chat-weg="${c.zeile}" aria-label="Nachricht löschen">✕</button>` : ''}</div></li>`;
+  ziel.innerHTML = `<details class="extras" ${r.fahrten.length ? 'open' : ''}><summary>🚗 Fahrgemeinschaft${r.fahrten.length ? ` (${r.fahrten.length})` : ''}</summary>
+      ${r.fahrten.length ? `<ul class="liste fahrt-liste">${r.fahrten.map(fahrt).join('')}</ul>` : '<p class="hinweis klein">Noch keine Fahrgemeinschaft.</p>'}
+      <details class="aktion aktion-neutral"><summary>+ Ich fahre (neue Fahrgemeinschaft)</summary>
+        <form id="formFahrt" class="formular"><label>Abfahrt <input type="datetime-local" name="abfahrt" required></label>
+          <div class="auswahl-gitter"><label class="auswahl"><input type="checkbox" name="hin" checked> Hinfahrt</label><label class="auswahl"><input type="checkbox" name="rueck"> Rückfahrt</label></div>
+          <div class="feld-reihe"><label>Freie Plätze <input type="number" name="plaetze" min="1" max="8" value="3" inputmode="numeric"></label><label>Treffpunkt <input name="treffpunkt" maxlength="100" required placeholder="z. B. Parkplatz VS Eugendorf"></label></div>
+          <label>Beschreibung <input name="text" maxlength="300" placeholder="optional"></label>
+          <button type="submit" class="knopf knopf-klein">Anlegen</button><p class="meldung" role="status"></p></form></details></details>
+    <details class="extras" open><summary>💬 Chat${r.chat.length ? ` (${r.chat.length})` : ''}</summary>
+      ${r.chat.length ? `<ul class="chat-liste">${r.chat.map(nachricht).join('')}</ul>` : '<p class="hinweis klein">Noch keine Nachrichten.</p>'}
+      <form id="formChat" class="chat-form"><input name="text" maxlength="500" placeholder="Nachricht an alle in diesem Termin" autocomplete="off" required>
+        <button type="submit" class="knopf knopf-klein">Senden</button><p class="meldung" role="status"></p></form></details>`;
+  const neu = () => setTimeout(() => extrasLaden(id), 500);
+  ziel.querySelector('#formChat').addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(e.target, 'chatSenden', { id, text: e.target.text.value.trim() }, neu); });
+  ziel.querySelector('#formFahrt').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target;
+    schreibAnfrage(f, 'fahrtSpeichern', { termin: id, abfahrt: f.abfahrt.value, hin: f.hin.checked, rueck: f.rueck.checked, plaetze: f.plaetze.value, treffpunkt: f.treffpunkt.value.trim(), text: f.text.value.trim() }, neu);
+  });
+  ziel.querySelectorAll('[data-fahrt]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; const a = await api('fahrtMitfahren', { token: lesen(SPEICHER.token), fid: k.dataset.fahrt, an: k.dataset.an === '1' }); if (!a.ok) alertMeldung(ziel, a.text); neu(); }));
+  ziel.querySelectorAll('[data-fahrt-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('fahrtLoeschen', { token: lesen(SPEICHER.token), fid: k.dataset.fahrtWeg }); neu(); }));
+  ziel.querySelectorAll('[data-chat-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('chatLoeschen', { token: lesen(SPEICHER.token), id, zeile: Number(k.dataset.chatWeg) }); neu(); }));
+  bilderLaden(ziel);
+}
+
+function alertMeldung(ziel, text) {
+  const p = document.createElement('p'); p.className = 'meldung fehler'; p.textContent = text || 'Das hat nicht geklappt.'; ziel.prepend(p);
+}
+
+
+// ── 0.9.16: „Einfügen“ wie in WhatsApp: Datei, Bild oder Dokument scannen (Kamera → PDF, mehrere Seiten) ──
+
+function einfuegenHtml() {
+  return `<div class="einfuegen">
+      <label class="knopf knopf-klein knopf-leise">📎 Datei<input type="file" class="einf-datei" accept="application/pdf,image/*" hidden></label>
+      <label class="knopf knopf-klein knopf-leise">🖼️ Bild<input type="file" class="einf-bild" accept="image/*" hidden></label>
+      <label class="knopf knopf-klein knopf-leise">📷 Dokument scannen<input type="file" class="einf-scan" accept="image/*" capture="environment" hidden></label>
+      <span class="einf-name hinweis klein">Noch nichts eingefügt.</span>
+      <button type="button" class="knopf knopf-klein knopf-leise einf-weg" hidden>✕ Entfernen</button></div>`;
+}
+
+function einfuegenDatei(form) { return form._einfuegen || null; }
+function einfuegenLeeren(form) {
+  form._einfuegen = null; form._scanSeiten = [];
+  const n = form.querySelector('.einf-name'), w = form.querySelector('.einf-weg');
+  if (n) n.textContent = 'Noch nichts eingefügt.';
+  if (w) w.hidden = true;
+}
+
+document.addEventListener('change', async (e) => {
+  const inp = e.target;
+  if (!inp.closest || !inp.closest('.einfuegen')) return;
+  const form = inp.form || inp.closest('form'), f = inp.files && inp.files[0];
+  if (!form || !f) return;
+  const name = form.querySelector('.einf-name'), weg = form.querySelector('.einf-weg');
+  if (inp.classList.contains('einf-scan')) {
+    name.textContent = 'Seite wird verarbeitet …';
+    try {
+      form._scanSeiten = (form._scanSeiten || []).concat([await scanSeite(f)]);
+      const pdf = scanPdf(form._scanSeiten), heute = new Date().toISOString().slice(0, 10);
+      form._einfuegen = new File([pdf], `Scan_${heute}.pdf`, { type: 'application/pdf' });
+      name.textContent = `📄 Scan als PDF · ${form._scanSeiten.length} Seite${form._scanSeiten.length > 1 ? 'n' : ''} – „Dokument scannen“ fügt eine weitere Seite hinzu.`;
+    } catch (x) { name.textContent = 'Foto konnte nicht gelesen werden.'; }
+  } else {
+    form._scanSeiten = [];
+    form._einfuegen = f;
+    name.textContent = (inp.classList.contains('einf-bild') ? '🖼️ ' : '📎 ') + f.name;
+  }
+  weg.hidden = !form._einfuegen;
+  inp.value = '';
+});
+document.addEventListener('click', (e) => {
+  const w = e.target.closest && e.target.closest('.einf-weg');
+  if (w) einfuegenLeeren(w.closest('form'));
+});
+
+/** Foto → JPEG-Seite (max. 1600 px, leicht aufgehellt/kontrastreicher wie ein Scan). */
+function scanSeite(datei) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      const f = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const g = c.getContext('2d');
+      g.filter = 'grayscale(1) contrast(1.35) brightness(1.08)';
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const b64 = c.toDataURL('image/jpeg', 0.8).split(',')[1], bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      ok({ w: c.width, h: c.height, jpeg: bytes });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild')); };
+    img.src = url;
+  });
+}
+
+/** Minimaler PDF-Schreiber: je Seite ein JPEG, auf A4 eingepasst. */
+function scanPdf(seiten) {
+  const enc = new TextEncoder(), teile = [], offsets = [];
+  let laenge = 0;
+  const add = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; teile.push(b); laenge += b.length; };
+  const n = seiten.length, objNr = (i, k) => 3 + i * 3 + k;   // k: 0 Seite, 1 Inhalt, 2 Bild
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const obj = (nr, body) => { offsets[nr] = laenge; add(`${nr} 0 obj\n`); body(); add('\nendobj\n'); };
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add(`<< /Type /Pages /Count ${n} /Kids [${seiten.map((_, i) => objNr(i, 0) + ' 0 R').join(' ')}] >>`));
+  seiten.forEach((s, i) => {
+    const W = 595, H = 842, rand = 24, f = Math.min((W - 2 * rand) / s.w, (H - 2 * rand) / s.h);
+    const w = (s.w * f).toFixed(2), h = (s.h * f).toFixed(2), x = ((W - s.w * f) / 2).toFixed(2), y = ((H - s.h * f) / 2).toFixed(2);
+    const inhalt = `q ${w} 0 0 ${h} ${x} ${y} cm /Im${i} Do Q`;
+    obj(objNr(i, 0), () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${objNr(i, 2)} 0 R >> >> /Contents ${objNr(i, 1)} 0 R >>`));
+    obj(objNr(i, 1), () => add(`<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`));
+    obj(objNr(i, 2), () => { add(`<< /Type /XObject /Subtype /Image /Width ${s.w} /Height ${s.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${s.jpeg.length} >>\nstream\n`); add(s.jpeg); add('\nendstream'); });
+  });
+  const anzahl = 3 + n * 3, xref = laenge;
+  add(`xref\n0 ${anzahl}\n0000000000 65535 f \n`);
+  for (let i = 1; i < anzahl; i++) add(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  add(`trailer\n<< /Size ${anzahl} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out = new Uint8Array(laenge); let p = 0;
+  teile.forEach((b) => { out.set(b, p); p += b.length; });
+  return out;
 }

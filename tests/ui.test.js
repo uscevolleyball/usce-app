@@ -19,6 +19,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 800 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const anfragen = [];
@@ -31,7 +32,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
       const antw = { codeAnfordern: { ok: true, minuten: 10 },
         codePruefen: a.code === '123456' ? { ok: true, token: TOK, benutzer: b } : { ok: false, fehler: 'CODE', text: 'Code falsch. Noch 4 Versuche.' },
         ich: sitzungGueltig ? { ok: true, benutzer: b } : { ok: false, fehler: 'SITZUNG', text: 'Bitte neu anmelden.' },
-        abmelden: { ok: true }, kalenderAbo: { ok: true, abo: (a.neu ? 'B' : 'A').repeat(64), neu: !!a.neu } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
+        abmelden: { ok: true }, kalenderAbo: { ok: true, abo: (a.neu ? 'B' : 'A').repeat(64), neu: !!a.neu, kaderListe: ['Kleinfeld', 'U18'], spielt: ['U18'], trainer: true } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8765/');
@@ -51,7 +52,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.click('#formCode button[type=submit]');
     await page.waitForSelector('#navi:not([hidden])');
     ok((await page.textContent('#seite')).includes('Hallo Sebastian'), name + ': Startseite mit Name');
-    ok((await page.$$('#navi a')).length === 6 && await page.isVisible('#ansichtLeiste'), name + ': 6 Reiter (inkl. Anwesenheit) und Ansicht-Umschalter für Obmann+Trainer');
+    ok((await page.$$('#navi a')).length === 9 && await page.isVisible('#ansichtLeiste'), name + ': 9 Reiter (inkl. Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer');
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
     await page.click('#ansichtLeiste button[data-ansicht=obmann]'); await page.waitForSelector('#navi a[data-seite=obmann]'); await page.click('#navi a[data-seite=obmann]'); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
     ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
@@ -78,6 +79,10 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.waitForSelector('#kalenderKopieren');
     const webcal = await page.getAttribute('#kalenderInhalt a.knopf', 'href');
     ok(webcal.startsWith('webcal://script.google.com/') && webcal.endsWith('?ics=' + 'A'.repeat(64)), name + ': Abo-Link webcal');
+    ok(/free/.test(await page.textContent('#menueKalender summary')), name + ': Kalender-Abo (free) im Menü');
+    await page.check('#kalenderInhalt input[value=heimspiele]');
+    ok((await page.getAttribute('#kalenderInhalt a.knopf', 'href')).endsWith('&art=heimspiele&k=U18'), name + ': Heimspiele U18 abonnierbar');
+    await page.check('#kalenderInhalt input[value=meine]');
     await page.click('#kalenderNeu'); ok((await page.textContent('#kalenderNeu')).includes('Wirklich'), name + ': Neuer Link fragt nach');
     await page.click('#kalenderNeu'); await page.waitForSelector('#kalenderMeldung:has-text("Neuer Link")');
     ok((await page.getAttribute('#kalenderInhalt a.knopf', 'href')).endsWith('B'.repeat(64)), name + ': neuer Link erzeugt');
@@ -114,7 +119,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.evaluate(([t, b]) => { localStorage.setItem('usce.token', t); localStorage.setItem('usce.benutzer', b); }, [TOK, tom]);
     await page.unroute(API); await page.route(API, r => r.abort());
     await page.reload(); await page.waitForSelector('#offlineHinweis:not([hidden])');
-    ok((await page.$$('#navi a')).length === 6, name + ': Trainer ohne Obmann-Reiter, offline nutzbar');
+    ok((await page.$$('#navi a')).length === 9, name + ': Trainer ohne Obmann-Reiter, offline nutzbar');
     await page.screenshot({ path: `${OUT}/${name}-4-offline.png` });
     ok(textPlain, name + ': alle Anfragen text/plain (keine CORS-Vorabanfrage)');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));

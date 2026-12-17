@@ -108,7 +108,10 @@ assert.strictEqual(ev, 2, 'eigene Trainings in 120 Tagen (t1 und t4), nicht gest
 const iso = d => d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
 assert.ok(t.includes('DTSTART;TZID=Europe/Vienna:' + iso(heute) + 'T180000'));
 assert.ok(t.includes('DTEND;TZID=Europe/Vienna:' + iso(heute) + 'T200000'));
-assert.ok(t.includes('UID:t1@usce-app') && t.includes('SUMMARY:Kleinfeld') && t.includes('LOCATION:VS Eugendorf · VSE'));
+assert.ok(t.includes('UID:t1@usce-app') && t.includes('SUMMARY:Kleinfeld') && t.includes('LOCATION:VS Eugendorf\r\n') && !/LOCATION:[^\r]*VSE/.test(t), 'Ort ohne Hallenkürzel');
+assert.ok(t.includes('REFRESH-INTERVAL;VALUE=DURATION:PT1H'), 'stündlich');
+assert.ok(t.includes('TRIGGER:-P2D') && t.includes('URL:https://uscevolleyball.github.io/usce-app/#termine/t1'), 'Erinnerung 2 Tage + Link in den Termin');
+assert.ok(/0 Zusagen\\, 0 Absagen/.test(t), 'Anzahl Zu-/Absagen');
 assert.ok(t.includes('Haupttrainer:in: Ibertsberger Sebastian'));
 assert.ok(t.split('\r\n').every(z => z.length <= 75), 'Zeilen gefaltet');
 assert.ok(!t.includes('DATEI-S'), 'keine Datei-IDs');
@@ -127,6 +130,19 @@ assert.ok(ctx.appIcsText_(r.abo).includes('BEGIN:VEVENT'), 'neuer Link funktioni
 obmann['App-Benutzer'].z[2][0] = false;
 assert.ok(!ctx.appIcsText_(r.abo).includes('BEGIN:VEVENT'), 'deaktivierte Person bekommt nichts');
 obmann['App-Benutzer'].z[2][0] = true;
+
+// 0.9.13: Auswahl – alle Trainings eines Kaders, Spieltage, Heimspiele
+obmann['JK-Daten'] = blatt([['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt'], [de(plus(3)), 'Kleinfeld', 'Heimturnier MS Eugendorf', ''], [de(plus(9)), 'Kleinfeld, U18', 'Oberndorf Stadthalle', 'VSE']]);
+const abo2 = call({ aktion: 'kalenderAbo', token: basti }).abo;
+let k = ctx.doGet({ parameter: { ics: abo2, art: 'kader', k: 'U18' } }).t;
+assert.ok(k.includes('X-WR-CALNAME:USCE U18') && /SUMMARY:(ENTFÄLLT: )?U18/.test(k) && !k.includes('SUMMARY:Kleinfeld'), 'Kader-Abo U18');
+k = ctx.doGet({ parameter: { ics: abo2, art: 'spieltage', k: 'Kleinfeld' } }).t;
+assert.strictEqual(k.split('BEGIN:VEVENT').length - 1, 2, 'Spieltage Kleinfeld');
+assert.ok(k.includes('SUMMARY:Heimspiel Kleinfeld: Heimturnier MS Eugendorf') && k.includes('LOCATION:MS Eugendorf') && k.includes('SUMMARY:Spieltag Kleinfeld: Oberndorf Stadthalle') && k.includes('LOCATION:Oberndorf Stadthalle') && k.includes('DTSTART;VALUE=DATE:'), 'Heimspiel ganztägig');
+k = ctx.doGet({ parameter: { ics: abo2, art: 'heimspiele', k: 'Kleinfeld' } }).t;
+assert.strictEqual(k.split('BEGIN:VEVENT').length - 1, 1, 'nur Heimspiele');
+r = call({ aktion: 'kalenderAbo', token: basti });
+assert.ok(Array.isArray(r.kaderListe), 'Kaderliste fürs Abo');
 
 // Sonderzeichen
 assert.strictEqual(ctx.appIcsText_esc_('a,b;c\nd\\'), 'a\\,b\;c\\nd\\\\');
