@@ -1260,3 +1260,6 @@ body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 166px; }
 details.tr-karte > summary { padding: 0; font-size: 1.05rem; }
 details.tr-karte[open] > summary { margin-bottom: .6rem; }
 @media (prefers-reduced-motion: reduce) { .tr-knoten > summary::before { transition: none; } }
+/* 0.9.22: Update-Karten drehen wieder als 3D-Würfel */
+.neu-bahn { perspective: 1100px; perspective-origin: 50% 50%; }
+.neu-bahn > .karte-update { backface-visibility: hidden; -webkit-backface-visibility: hidden; }

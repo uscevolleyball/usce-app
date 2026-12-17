@@ -41,7 +41,7 @@ const THEMEN = [
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
       '<strong>Nach links oder rechts wischen</strong> dreht den Stapel wie einen Würfel zum nächsten bzw. vorigen Reiter und öffnet ihn. Die Punkte zeigen, wo du im Stapel bist. Am PC: mit der Maus ziehen oder Pfeiltasten.',
       'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
-      'Genauso die <strong>Update-Karten</strong> auf der Startseite: seitlich wischen blättert endlos weiter, nach unten wischen scrollt ganz normal die Seite.'],
+      'Genauso die <strong>Update-Karten</strong> auf der Startseite: seitlich wischen dreht sie wie einen Würfel endlos weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht zum nächsten.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
     text: ['☰ oben rechts: hell/dunkel, Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
@@ -427,6 +427,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.22', punkte: [
+    { kapitel: 'grund', text: 'Update-Karten drehen beim Wischen wieder als 3D-Würfel – wie die Reiter-Stapel unten.', thema: 'stapel' }] },
   { version: '0.9.21', punkte: [
     { kapitel: 'obmann', text: 'Trikot-Reiter als Baum: alle Trikot-Gruppen und darunter jeder Kader zum Auf- und Zuklappen („Alle auf/zu“). Kader ohne Trikot-Gruppe stehen unten mit „+ Gruppe“.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Trikot-Reiter: deine Kader einzeln aufklappen, Nummern direkt im Kader vergeben.', thema: 't-trikot' },
@@ -510,16 +512,23 @@ function neuKarussell(bahn, punkte) {
   let akt = 0, zug = null, laeuft = false;
   const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const zeigen = () => {
-    karten.forEach((k, i) => { k.hidden = i !== akt; k.classList.remove('neu-nachbar'); k.style.transform = ''; k.style.transition = ''; });
+    karten.forEach((k, i) => { k.hidden = i !== akt; k.classList.remove('neu-nachbar'); k.style.transform = ''; k.style.transition = ''; k.style.transformOrigin = ''; k.style.filter = ''; });
     punkte.forEach((p, i) => p.classList.toggle('an', i === akt));
   };
   const nachbar = (r) => karten[(akt + r + n) % n];
+  // 3D-Würfel (wie die Reiter-Stapel): jede Karte dreht um die Kante, die sie mit der Nachbarkarte teilt.
+  const lage = (k, x) => {
+    const w = bahn.clientWidth || 1, q = Math.max(-1, Math.min(1, x / w));
+    k.style.transformOrigin = x < 0 ? 'right center' : 'left center';
+    k.style.transform = ruhig ? `translateX(${x}px)` : `translateX(${x}px) rotateY(${q * 90}deg)`;
+    k.style.filter = q ? `brightness(${1 - Math.abs(q) * 0.35})` : '';
+  };
   const setze = (dx) => {
     const w = bahn.clientWidth || 1, r = dx < 0 ? 1 : -1, nb = nachbar(r);
     karten.forEach((k) => { if (k !== karten[akt] && k !== nb) { k.hidden = true; k.classList.remove('neu-nachbar'); } });
     nb.hidden = false; nb.classList.add('neu-nachbar');
-    karten[akt].style.transform = `translateX(${dx}px)`;
-    nb.style.transform = `translateX(${dx + (r > 0 ? w : -w)}px)`;
+    lage(karten[akt], dx);
+    lage(nb, dx + (r > 0 ? w : -w));
   };
   const weiter = (r, dx) => {
     if (laeuft || n < 2) return;
@@ -528,10 +537,10 @@ function neuKarussell(bahn, punkte) {
     if (ruhig) { akt = (akt + r + n) % n; zeigen(); laeuft = false; return; }
     setze(dx === undefined ? (r > 0 ? -1 : 1) : dx);
     bahn.getBoundingClientRect();
-    [karten[akt], nb].forEach((k) => { k.style.transition = 'transform .28s cubic-bezier(.3, .7, .3, 1)'; });
-    karten[akt].style.transform = `translateX(${r > 0 ? -w : w}px)`;
-    nb.style.transform = 'translateX(0)';
-    setTimeout(() => { akt = (akt + r + n) % n; zeigen(); laeuft = false; }, 290);
+    [karten[akt], nb].forEach((k) => { k.style.transition = 'transform .42s cubic-bezier(.3, .7, .3, 1), filter .42s ease'; });
+    lage(karten[akt], r > 0 ? -w : w);
+    lage(nb, 0);
+    setTimeout(() => { akt = (akt + r + n) % n; zeigen(); laeuft = false; }, 440);
   };
   bahn.addEventListener('pointerdown', (e) => {
     if (laeuft || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button, a, input')) { zug = null; return; }
@@ -556,10 +565,10 @@ function neuKarussell(bahn, punkte) {
     if (e.type !== 'pointercancel' && (Math.abs(dx) > bahn.clientWidth * 0.25 || (tempo > 0.35 && Math.abs(dx) > 24))) weiter(dx < 0 ? 1 : -1, dx);
     else {
       const nb = bahn.querySelector('.neu-nachbar');
-      [karten[akt], nb].filter(Boolean).forEach((k) => { k.style.transition = 'transform .22s ease'; });
-      karten[akt].style.transform = 'translateX(0)';
-      if (nb) nb.style.transform = `translateX(${dx < 0 ? bahn.clientWidth : -bahn.clientWidth}px)`;
-      setTimeout(zeigen, 230);
+      [karten[akt], nb].filter(Boolean).forEach((k) => { k.style.transition = 'transform .25s ease, filter .25s ease'; });
+      lage(karten[akt], 0);
+      if (nb) lage(nb, dx < 0 ? bahn.clientWidth : -bahn.clientWidth);
+      setTimeout(zeigen, 260);
     }
   };
   bahn.addEventListener('pointerup', los);
