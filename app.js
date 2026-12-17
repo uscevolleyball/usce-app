@@ -1,14 +1,33 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.20';
+const APP_VERSION = '0.9.21';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
 // (iPhone setzt Home-Bildschirm-Apps oft nur fort, ohne neu zu laden)
 const emblemBild = document.querySelector('.emblem');
 function emblemNeuLaden() {
-  emblemBild.src = 'emblem/aktuell.png?t=' + Date.now();
+  // 0.9.21: schwarzen Bildhintergrund im Gerät durchsichtig machen – das Emblem hängt über den Goldstrich und
+  // stand im Hellmodus als schwarzer Kasten auf der hellen Seite (mix-blend-mode wirkt dort nicht).
+  const url = 'emblem/aktuell.png?t=' + Date.now(), img = new Image();
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas'), f = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const m = Math.max(p[i], p[i + 1], p[i + 2]);
+        if (m < 28) p[i + 3] = 0; else if (m < 64) p[i + 3] = Math.min(p[i + 3], Math.round((m - 28) / 36 * 255));
+      }
+      g.putImageData(d, 0, 0);
+      emblemBild.src = c.toDataURL('image/png');
+      emblemBild.classList.add('emblem-frei');
+    } catch (e) { emblemBild.src = url; }
+  };
+  img.onerror = () => { emblemBild.src = url; };
+  img.src = url;
 }
 emblemNeuLaden();
 
@@ -4808,7 +4827,7 @@ function trikotVarianteHtml(v, g, extra) {
 function trikotSponsorenKarte(r) {
   const darf = r.darfVerwalten;
   if (!darf && !r.sponsoren.length) return '';
-  return `<section class="karte" id="trSponsoren"><h2>Sponsoren auf dem Trikot</h2>
+  return `<details class="karte tr-knoten tr-karte" id="trSponsoren" data-knoten="sponsoren"${trikotOffen().has('sponsoren') ? ' open' : ''}><summary><span class="tr-k-titel">🏷️ Sponsoren auf dem Trikot</span><span class="tr-k-info">${r.sponsoren.length} Logo${r.sponsoren.length === 1 ? '' : 's'} · ${r.sponsoren.filter((s) => s.pflicht).length} Pflicht</span></summary>
       <p class="hinweis klein">${darf ? 'Logos hochladen und festlegen, welche Sponsoren auf jedes Trikot müssen. Eigene Designs von Trainer:innen müssen alle Pflicht-Sponsoren enthalten.' : 'Diese Sponsoren müssen auf jedes Trikot-Design.'}</p>
       <div class="tr-sponsoren">${r.sponsoren.filter((s) => darf || s.pflicht).map((s) => `<figure class="tr-sponsor"><img data-tb="${esc(s.bild)}" alt="${esc(s.name)}">
         <figcaption><strong>${esc(s.name)}</strong>${darf ? `<label class="auswahl klein"><input type="checkbox" data-sp-pflicht="${esc(s.id)}"${s.pflicht ? ' checked' : ''}> Pflicht</label>
@@ -4817,7 +4836,7 @@ function trikotSponsorenKarte(r) {
         <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Logo wählen<input type="file" name="datei" accept="image/*" hidden></label>
         <label class="auswahl"><input type="checkbox" name="pflicht" checked> Muss aufs Trikot</label>
         <button type="submit" class="knopf knopf-klein">Hochladen</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
-      <p class="meldung" id="trSpMeldung" role="status" aria-live="polite"></p></section>`;
+      <p class="meldung" id="trSpMeldung" role="status" aria-live="polite"></p></details>`;
 }
 
 function trikotGruppeFormular(r, g) {
@@ -4836,8 +4855,24 @@ function trikotGruppeFormular(r, g) {
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
 }
 
+/** 0.9.21 (Basti 17.12.): Trikot-Gruppen und alle Kader als aufklappbarer Baum (wie ein Modellbaum); Zustand am Gerät gemerkt. */
+function trikotOffen() { try { return new Set(JSON.parse(lesen('usce.trikot.offen') || '[]')); } catch (e) { return new Set(); } }
+function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
+  return `<details class="tr-knoten${klasse ? ' ' + klasse : ''}"${htmlId ? ` id="${esc(htmlId)}"` : ''} data-knoten="${esc(id)}"${trikotOffen().has(id) ? ' open' : ''}>
+      <summary>${kopf}</summary><div class="tr-knoten-inhalt">${inhalt}</div></details>`;
+}
+
+function trikotNummernListe(r, g, mitglieder) {
+  return `<ul class="tr-nummern">${mitglieder.map((m) => {
+    const v = g.varianten.find((x) => x.id === m.stimme);
+    return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${m.kader.length > 1 ? esc(m.kader.join(', ')) + ' · ' : ''}${m.groesse ? 'Größe ' + esc(m.groesse) : ''}${v ? (m.groesse ? ' · ' : '') + '👍 ' + esc(v.name) : ''}</span></span>
+      ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
+        : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}</li>`;
+  }).join('') || '<li class="hinweis">Keine aktiven Mitglieder.</li>'}</ul>`;
+}
+
 function trikotGruppeKarte(r, g) {
-  const frei = g.varianten.filter((v) => v.status === 'frei').length;
+  const frei = g.varianten.filter((v) => v.status === 'frei').length, antr = g.varianten.filter((v) => v.status === 'antrag').length;
   const obm = r.darfVerwalten;
   const variantKnopf = (v) => {
     if (obm && v.status === 'antrag') return `<div class="knopf-reihe"><button type="button" class="knopf-mini" data-tr-frei="${esc(v.id)}">Freigeben</button><button type="button" class="knopf-mini" data-tr-ab="${esc(v.id)}">Ablehnen</button></div>`;
@@ -4846,24 +4881,32 @@ function trikotGruppeKarte(r, g) {
   };
   const hochladen = obm ? (frei < 4) : g.darfDesign;
   const pflicht = r.pflicht || [];
-  return `<section class="karte tr-gruppe" id="tr-${esc(g.id)}"><h2>👕 ${esc(g.name)}</h2>
-      <div class="person-kader">${g.kader.map((k) => `<span class="chip">${esc(k)}</span>`).join('')}</div>
-      <p class="hinweis klein">${esc(trikotBereich(g))}</p>
-      ${obm ? `<button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Gruppe bearbeiten</button><div class="tr-bearbeiten"></div>` : ''}
-      <h3 class="tag">Varianten (${frei} von höchstens 4) – die Mehrheit im Kader entscheidet</h3>
+  const vergeben = g.mitglieder.filter((m) => m.nummer).length;
+  const kopf = `<span class="tr-k-titel">👕 ${esc(g.name)}</span><span class="tr-k-info">${g.kader.length} Kader · ${frei} Variante${frei === 1 ? '' : 'n'}${antr ? ` · 📝 ${antr}` : ''}${g.ohneNummern ? ' · ohne Nummern' : ` · ${vergeben}/${g.mitglieder.length} Nummern`}</span>`;
+  const varianten = `<h3 class="tag">Varianten (${frei} von höchstens 4) – die Mehrheit im Kader entscheidet</h3>
       <div class="tr-varianten">${g.varianten.map((v) => trikotVarianteHtml(v, g, variantKnopf(v))).join('') || '<p class="hinweis">Noch keine Varianten.</p>'}</div>
       ${hochladen ? `<form class="formular tr-hoch tr-var-form" data-gruppe="${esc(g.id)}"><label>${obm ? 'Neue Variante' : 'Eigenes Design einreichen'}<input name="name" maxlength="40" required placeholder="z. B. Heim schwarz-gold"></label>
         <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Bild wählen<input type="file" name="datei" accept="image/*" hidden></label>
         ${!obm && pflicht.length ? `<label class="auswahl"><input type="checkbox" name="sponsorenOk"> Alle Pflicht-Sponsoren sind drauf: ${esc(pflicht.join(', '))}</label>` : ''}
-        <button type="submit" class="knopf knopf-klein">${obm ? 'Hochladen' : 'Als Antrag an den Obmann'}</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
-      ${g.ohneNummern ? '' : `<h3 class="tag">Nummern (${g.mitglieder.filter((m) => m.nummer).length} von ${g.mitglieder.length} vergeben)</h3>
-      <ul class="tr-nummern">${g.mitglieder.map((m) => {
-        const v = g.varianten.find((x) => x.id === m.stimme);
-        return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${esc(m.kader.join(', '))}${m.groesse ? ' · Größe ' + esc(m.groesse) : ''}${v ? ' · 👍 ' + esc(v.name) : ''}</span></span>
-          ${r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
-            : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}</li>`;
-      }).join('') || '<li class="hinweis">Keine aktiven Mitglieder in diesen Kadern.</li>'}</ul>`}
-    </section>`;
+        <button type="submit" class="knopf knopf-klein">${obm ? 'Hochladen' : 'Als Antrag an den Obmann'}</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}`;
+  const kader = g.kader.map((k) => {
+    const ms = g.mitglieder.filter((m) => m.kader.includes(k));
+    return trikotKnoten(g.id + '|' + k, `<span class="tr-k-titel">${esc(k)}</span><span class="tr-k-info">${ms.length} Mitglied${ms.length === 1 ? '' : 'er'}${g.ohneNummern ? '' : ` · ${ms.filter((m) => m.nummer).length} Nummern`}</span>`,
+      trikotNummernListe(r, g, ms), 'tr-kader');
+  }).join('');
+  return trikotKnoten(g.id, kopf, `<p class="hinweis klein">${esc(trikotBereich(g))}</p>
+      ${obm ? `<button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Gruppe bearbeiten</button><div class="tr-bearbeiten"></div>` : ''}
+      ${trikotKnoten(g.id + '|varianten', `<span class="tr-k-titel">🖼️ Varianten</span><span class="tr-k-info">${frei} frei${antr ? ` · ${antr} Antrag` : ''}</span>`, varianten, 'tr-kader')}
+      ${kader}`, 'tr-gruppe', 'tr-' + g.id);
+}
+
+function trikotOhneGruppe(r) {
+  if (!r.darfVerwalten) return '';
+  const drin = new Set(r.gruppen.flatMap((g) => g.kader));
+  const rest = (r.kaderAlle || []).filter((k) => !drin.has(k));
+  if (!rest.length) return '';
+  return trikotKnoten('ohne', `<span class="tr-k-titel">Ohne Trikot-Gruppe</span><span class="tr-k-info">${rest.length} Kader</span>`,
+    `<ul class="tr-nummern">${rest.map((k) => `<li><span class="tr-name">${esc(k)}</span><button type="button" class="knopf-mini" data-tr-neu-kader="${esc(k)}">+ Gruppe</button></li>`).join('')}</ul>`, 'tr-gruppe');
 }
 
 async function trikotLaden() {
@@ -4876,12 +4919,29 @@ async function trikotLaden() {
   ziel.innerHTML = `<section class="karte"><h2>Trikots</h2>
       <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'
         : 'Nummern deiner Kader vergeben, auch Ersatz-Nummern (ohne Namen). ' + (r.gruppen.some((g) => g.darfDesign) ? 'Eigene Designs reichst du als Antrag beim Obmann ein.' : '')}</p>
-      ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#tr-${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
+      ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#trikot" data-tr-gehe="${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
       ${r.darfVerwalten ? '<button type="button" class="knopf knopf-klein" id="trNeueGruppe">+ Trikot-Gruppe anlegen</button><div id="trNeuFormular"></div>' : ''}
       <p class="meldung" id="trMeldung" role="status" aria-live="polite"></p></section>
     ${trikotSponsorenKarte(r)}
-    ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}`;
+    <section class="karte tr-baum"><div class="tr-baum-kopf"><h2>Kader &amp; Trikots</h2><div class="knopf-reihe"><button type="button" class="knopf-mini" data-tr-alle="auf">Alle auf</button><button type="button" class="knopf-mini" data-tr-alle="zu">Alle zu</button></div></div>
+      ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p>'}
+      ${trikotOhneGruppe(r)}</section>`;
   trikotBilderLaden(ziel);
+  const merken = () => { try { localStorage.setItem('usce.trikot.offen', JSON.stringify(Array.from(ziel.querySelectorAll('details.tr-knoten[open]')).map((d) => d.dataset.knoten))); } catch (x) { /* privat */ } };
+  ziel.querySelectorAll('details.tr-knoten').forEach((d) => d.addEventListener('toggle', merken));
+  ziel.querySelectorAll('[data-tr-alle]').forEach((k) => k.addEventListener('click', () => {
+    const auf = k.dataset.trAlle === 'auf';
+    ziel.querySelectorAll('.tr-baum details.tr-knoten').forEach((d) => { d.open = auf; });
+    merken();
+  }));
+  ziel.querySelectorAll('[data-tr-gehe]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const g = $('tr-' + a.dataset.trGehe); if (!g) return;
+    g.open = true;
+    const v = g.querySelector('details[data-knoten$="|varianten"]'); if (v) v.open = true;
+    merken();
+    (v || g).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   const meld = (el, t, f) => { if (el) { el.textContent = t; el.classList.toggle('fehler', !!f); } };
   const neu = () => setTimeout(trikotLaden, 700);
   const aufruf = async (aktion, daten, el) => {
@@ -4906,7 +4966,13 @@ async function trikotLaden() {
         design: Array.from(f.querySelectorAll('input[name=design]:checked')).map((c) => c.value) }, neu);
     });
   };
-  if ($('trNeueGruppe')) $('trNeueGruppe').addEventListener('click', () => { $('trNeuFormular').innerHTML = trikotGruppeFormular(r, null); gruppeForm($('trNeuFormular').querySelector('form')); });
+  const neueGruppe = (kader) => {
+    $('trNeuFormular').innerHTML = trikotGruppeFormular(r, kader ? { name: kader, kader: [kader], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] } : null);
+    const f = $('trNeuFormular').querySelector('form'); gruppeForm(f);
+    if (kader) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  if ($('trNeueGruppe')) $('trNeueGruppe').addEventListener('click', () => neueGruppe(null));
+  ziel.querySelectorAll('[data-tr-neu-kader]').forEach((k) => k.addEventListener('click', () => neueGruppe(k.dataset.trNeuKader)));
   ziel.querySelectorAll('[data-tr-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
     const box = k.nextElementSibling; box.innerHTML = trikotGruppeFormular(r, r.gruppen.find((g) => g.id === k.dataset.trBearbeiten)); gruppeForm(box.querySelector('form'));
   }));
