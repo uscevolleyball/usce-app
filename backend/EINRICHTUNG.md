@@ -100,6 +100,14 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.11
+
+Eltern-Zugang (mehrere Mitglieds-IDs in App-Benutzer Spalte J) kann im Profil unter Familie den „Eigenen QR-Zugang“ für jedes Kind erstellen.
+
+1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
+3. Prüfen: die exec-URL meldet `"version":"0.9.11"`.
+
 ## Update auf 0.9.10 (Mitglied bearbeiten)
 
 1. Im Vereinskonto im Skript „USCE App API“ den Inhalt von `App.gs` durch die neue Version ersetzen (Verein.gs, Kassa.gs, Push.gs bleiben).
