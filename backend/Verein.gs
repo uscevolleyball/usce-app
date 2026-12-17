@@ -619,6 +619,13 @@ function appMeinProfil_(b) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
       beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife), camp: appCampInfo_(x) };
   });
+  // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
+  var famIds = appListe_(b.mitgliedsId);
+  if (famIds.length > 1) {
+    var konto = appNorm_(b.kontoName || b.name), alleM = [m].concat(r.weitere || []).filter(Boolean);
+    p.kindQrIds = alleM.filter(function (x) { return x.id && appNorm_(x.nachname + ' ' + x.vorname) !== konto && appNorm_(x.vorname + ' ' + x.nachname) !== konto; })
+      .map(function (x) { return x.id; });
+  }
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
   return p;
@@ -2262,6 +2269,7 @@ function appKindWechseln_(b, id) {
   if (ids.length < 2 || ids.indexOf(id) < 0) return;
   var k = appKinderVon_(b).filter(function (x) { return x.id === id; })[0];
   if (!k) return;
+  b.kontoName = b.kontoName || b.name;   // 0.9.11: Name des Zugangs (Elternteil) merken – für Kind-QR im Profil
   b.name = k.name;
   b.vorname = k.vorname;
   if (k.kader.length) b.spielt = k.kader;
@@ -2272,12 +2280,14 @@ function appKindWechseln_(b, id) {
 /** Obmann / Trainer:in: einmaliger QR-Zugang für ein Kind (Mitglieds-ID). */
 function appKindQr_(b, a) {
   var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen;
-  if (!obmann && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur Trainer:innen und Obmann.');
   var id = String(a.id || '').trim().toUpperCase();
+  // 0.9.11: Eltern-Zugang mit mehreren Mitglieds-IDs darf für die eigenen Kinder einen QR-Zugang erstellen
+  var familie = appListe_(b.mitgliedsId), eigenesKind = familie.length > 1 && familie.indexOf(id) >= 0;
+  if (!obmann && !eigenesKind && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur Trainer:innen, Obmann oder Eltern der Familie.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && x.id === id; })[0];
   if (!m) return appFehler_('EINGABE', 'Mitglied ' + id + ' nicht gefunden (Mitglieds-ID fehlt?).');
-  if (!obmann) {
+  if (!obmann && !eigenesKind) {
     var meine = appMeineKader_(o, b);
     if (!m.kader.some(function (k) { return meine[k]; })) return appFehler_('ROLLE', 'QR-Zugänge nur für Kids deiner Kader.');
   }
