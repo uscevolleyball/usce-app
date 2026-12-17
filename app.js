@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.18';
+const APP_VERSION = '0.9.19';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -927,11 +927,38 @@ function trainerZeilen(t) {
     const leitet = !t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in' && ist;
     const klasse = vertreten ? 'trainer-vertreten' : leitet ? 'trainer-ist' : ist ? 'trainer-plan' : '';
     const name = vertreten ? `<s>${esc(x.name)}</s>` : esc(x.name);
-    return `<span class="leise trainer-zeile ${klasse}"><em>${esc(x.funktion)}</em> ${name}</span>`;
+    return `<span class="leise trainer-zeile ${klasse}"><em>${esc(/verantwortlich/i.test(x.funktion) ? '🔑' : x.funktion)}</em> ${name}</span>`;
   });
   if (t.gefuehrtVon) teile.unshift(`<span class="trainer-zeile trainer-ist"><em>Vertretung</em> ${esc(t.gefuehrtVon)}</span>`);
   if ((t.assistenz || []).length) teile.push(`<span class="trainer-zeile trainer-ist"><em>Assistenz</em> ${t.assistenz.map(esc).join(', ')}</span>`);
   return teile.join('');
+}
+
+/** Kurze Funktionsbezeichnung unter dem Kopf (alle Trainer:innen haben einen Schlüssel – nur bei Kraiwiesen-Verantwortlichen 🔑). */
+function funktionKurz(f) {
+  f = String(f || '');
+  return /verantwortlich/i.test(f) ? '🔑' : /^haupt/i.test(f) ? 'Haupt' : /ersatz/i.test(f) ? 'Ersatz' : /^co|2\. trainer/i.test(f) ? 'Co' : f;
+}
+
+/** 0.9.18: Trainer:innen im Termin als runde Köpfe mit Spitzname/Vorname und kurzer Funktion, antippbar ins Profil. */
+function trainerKoepfeZeile(t) {
+  const kp = t.trainerKoepfe || {};
+  const kopf = (name, funktion, extra) => {
+    const p = kp[name] || { n: (String(name).trim().split(/\s+/).pop() || '?') };
+    const init = esc((p.n || '?').charAt(0).toUpperCase());
+    const fig = `<figure class="pkopf tkopf${extra ? ' ' + extra : ''}"><span class="ava"${p.k ? ` data-pk="${esc(p.k)}"` : ''}>${p.k && bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span>
+      <figcaption>${esc(p.n)}${funktion ? `<small class="tk-funktion">${esc(funktion)}</small>` : ''}</figcaption></figure>`;
+    return p.k ? `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}">${fig}</a>` : fig;
+  };
+  const liste = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name);
+  const teile = [];
+  if (t.gefuehrtVon) teile.push(kopf(t.gefuehrtVon, 'Vertretung', 'tkopf-ist'));
+  liste.forEach((x) => {
+    const vertreten = t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in';
+    teile.push(kopf(x.name, funktionKurz(x.funktion), vertreten ? 'tkopf-vertreten' : ''));
+  });
+  (t.assistenz || []).forEach((n) => teile.push(kopf(n, 'Assistenz', 'tkopf-ist')));
+  return `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">🏐</span><div><strong>Trainer:innen</strong><div class="koepfe">${teile.join('')}</div></div></div>`;
 }
 
 function zusagenZeile(t) {
@@ -1318,7 +1345,7 @@ function terminDetail(t, mitAktionen) {
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
-      ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
+      ${t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}

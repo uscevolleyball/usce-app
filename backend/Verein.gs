@@ -2941,6 +2941,21 @@ function appPersonKopf_(email, name, antwort) {
   return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
 }
 
+/** 0.9.18: Kopf einer Trainerin / eines Trainers (Name wie im Tab Trainer) – E-Mail aus App-Benutzer, gemerkt je Aufruf. */
+var APP_TRAINER_KOEPFE = null;
+function appTrainerKopf_(name) {
+  if (!APP_TRAINER_KOEPFE) {
+    APP_TRAINER_KOEPFE = { mail: {}, kopf: {} };
+    appAlleBenutzer_().forEach(function (u) { if (u.aktiv && u.email && u.name) APP_TRAINER_KOEPFE.mail[appNorm_(u.name)] = { email: u.email, name: u.name }; });
+  }
+  var nn = appNorm_(name);
+  if (nn in APP_TRAINER_KOEPFE.kopf) return APP_TRAINER_KOEPFE.kopf[nn];
+  var u = APP_TRAINER_KOEPFE.mail[nn], kp = null;
+  if (u) { var h = appKeyHash_(appPersonKey_(u.email, u.name)); kp = { k: h, n: appSpitznamenAlle_()[h] || appVorname_(u.name) }; }
+  APP_TRAINER_KOEPFE.kopf[nn] = kp;
+  return kp;
+}
+
 /**
  * 0.9.18: Profil einer Person aus den Zu-/Absage-Köpfen (a.k = Schlüssel-Hash).
  * Sichtbarkeit: Obmann/Vorstand (Ansicht Obmann) alles; Trainer:in (Ansicht Trainer:in) bei eigenen Kadern

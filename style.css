@@ -1140,3 +1140,11 @@ body.mit-navi::before { height: calc(92px + env(safe-area-inset-bottom)); }
 /* Stapel: 4 Tasten passen auch aufs schmale Handy ohne Wischen */
 .navi a { flex-basis: max(80px, calc((100% - 8px * (var(--reiter, 4) - 1)) / var(--reiter, 4))); padding: 0 4px; }
 .navi a.stapel .st-titel { font-size: .78rem; }
+/* 0.9.18: Trainer:innen im Termin als Köpfe mit kurzer Funktion */
+.tkopf figcaption { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.tk-funktion { font-size: .64rem; color: var(--gold); font-weight: 600; line-height: 1.1; text-align: center; }
+.tkopf-vertreten { opacity: .5; }
+.tkopf-vertreten figcaption > :first-child, .tkopf-vertreten figcaption { text-decoration: line-through; }
+.tkopf-vertreten .tk-funktion { text-decoration: none; }
+.tkopf-ist .ava { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tkopf { width: 64px; }

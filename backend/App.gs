@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.18',
+  VERSION: '0.9.19',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -437,10 +437,16 @@ function appTermine_(b, a) {
     // Haupttrainer:in steht im Termin selbst (kann von Hand geändert sein) → immer daraus
     t.trainer = [{ funktion: 'Haupttrainer:in', name: t.haupt }].concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
       .filter(function (x) { return x.name; });
-    if (sp) t.trainer.forEach(function (x) { x.funktion = 'Verantwortlich (Schlüssel)'; });
+    if (sp) t.trainer.forEach(function (x) { x.funktion = 'Verantwortlich 🔑'; });   // 0.9.18: Schlüssel als Emoji (Basti)
     var e = einsaetze[t.id] || {};
     t.gefuehrtVon = e.gefuehrtVon || '';
     t.assistenz = e.assistenz || [];
+    // 0.9.18: runde Köpfe (Profilbild, Spitzname) auch für Trainer:innen – Name → { k, n }
+    if (typeof appTrainerKopf_ === 'function') {
+      t.trainerKoepfe = {};
+      t.trainer.map(function (x) { return x.name; }).concat([t.gefuehrtVon], t.assistenz).filter(String)
+        .forEach(function (n) { var kp = appTrainerKopf_(n); if (kp) t.trainerKoepfe[n] = kp; });
+    }
     t.leitung = t.gefuehrtVon || t.haupt;
     t.spielerTraining = sp;
     var ich = t.trainer.filter(function (x) { return appNorm_(x.name) === name; }).map(function (x) { return x.funktion; });

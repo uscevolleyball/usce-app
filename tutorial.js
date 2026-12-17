@@ -53,7 +53,7 @@ const THEMEN = [
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
   { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
-    text: ['Im Termin auf einen runden Kopf bei Zusagen/Absagen tippen → das Profil dieser Person öffnet sich.',
+    text: ['Im Termin auf einen runden Kopf bei Trainer:innen, Zusagen oder Absagen tippen → das Profil dieser Person öffnet sich. Unter den Trainer:innen steht kurz die Funktion (Haupt, Co, Vertretung, Assistenz; 🔑 = Verantwortliche bei Hobby Kraiwiesen).',
       'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
       '<strong>‹ Zurück</strong> oben links bringt dich immer genau dorthin, woher du gekommen bist.'],
     tour: [{ seite: 'termine', ziel: '.tk[data-termin]', text: 'Tipp auf ein Training.', klick: true },
@@ -404,6 +404,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.19', punkte: [
+    { kapitel: 'grund', text: 'Im Termin stehen die Trainer:innen jetzt als runde Köpfe mit Spitzname – antippen öffnet das Profil. 🔑 statt „Verantwortlich (Schlüssel)“.', thema: 'person' }] },
   { version: '0.9.18', punkte: [
     { kapitel: 'obmann', text: 'Termin bearbeiten: im Termin oben rechts ✏️ – Ort, Uhrzeit, Haupttrainer:in. Auf Wunsch für alle künftigen Termine; Trainerdateien und Tab Trainings ziehen mit.', thema: 'o-bearbeiten' },
     { kapitel: 'obmann', text: 'Mitgliederliste: eine Spalte je Semester bzw. Saisonkarte, Fälligkeit erst in der aufgeklappten Karte.', thema: 'o-mitglieder' },
@@ -433,8 +435,8 @@ function updateNewsZeigen(b) {
       <button type="button" class="knopf knopf-klein" id="knopfNeuZu">Verstanden</button></div></section>`;
   const fertig = () => { schreiben('usce.neu.gesehen', APP_VERSION); schreiben('usce.neu.zu', APP_VERSION); };
   ziel.querySelectorAll('[data-neu-tour]').forEach((k) => k.addEventListener('click', () => { tourStarten(k.dataset.neuTour); }));
-  $('knopfNeuAnleitung').addEventListener('click', () => { location.hash = '#hilfe'; });
-  $('knopfNeuZu').addEventListener('click', () => { fertig(); ziel.innerHTML = ''; });
+  ziel.querySelector('#knopfNeuAnleitung').addEventListener('click', () => { location.hash = '#hilfe'; });
+  ziel.querySelector('#knopfNeuZu').addEventListener('click', () => { fertig(); ziel.innerHTML = ''; });
 }
 
 /** true, wenn Version a neuer ist als b ('0.9.18' > '0.9.9'). */

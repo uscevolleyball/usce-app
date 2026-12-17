@@ -87,7 +87,7 @@ async function seite(browser, opt, b, init) {
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const txt = await o.page.textContent('#karteUpdate');
-    ok(/Neu in Version 0\.9\.18/.test(txt) && /Termin bearbeiten/.test(txt) && !/Eltern: eigener Zugang/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
+    ok(/Neu in Version 0\.9\.19/.test(txt) && /Termin bearbeiten/.test(txt) && !/Eltern: eigener Zugang/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
     ok(await o.page.$('#karteUpdate [data-neu-tour="o-bearbeiten"]') !== null, name + ': direkter Klick aufs neue Tutorial');
     const ueberlauf = await o.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     ok(!ueberlauf, name + ': Update-Karte ohne Überlauf');
@@ -120,7 +120,7 @@ async function seite(browser, opt, b, init) {
     const SP = { name: 'Huber Sepp', vorname: 'Sepp', email: 's@x.at', rollen: ['spieler'], kader: [], spielt: ['U13'], mitgliedsId: 'M0001', wer: 'kind' };
     const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     const tm = Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['U13'] }, termine: [{ id: 'a1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'U13 Training', kader: 'U13', ort: 'VS Eugendorf', halle: 'VSE',
-      haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [], kannZusagen: true, meineAntwort: 'zu',
+      haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich 🔑', name: 'Bammer Philipp' }, { funktion: 'Verantwortlich 🔑', name: 'Gast Gerda' }], trainerKoepfe: { 'Bammer Philipp': { k: 'c'.repeat(24), n: 'Phil' } }, kannZusagen: true, meineAntwort: 'zu',
       zusagen: { zu: ['Lang Lena'], ab: [], koepfe: [{ k: 'b'.repeat(24), n: 'Lena', a: 'zu' }] } }] });
     const ctx3 = await browser.newContext({ ...opt, serviceWorkers: 'block' });
     await ctx3.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'x'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.ansicht', 'spieler'); } catch (e) { /* leer */ } });
@@ -138,8 +138,12 @@ async function seite(browser, opt, b, init) {
     await p3.waitForSelector('.tk[data-termin]');
     await p3.click('.tk[data-termin]');
     await p3.waitForSelector('.pkopf-link');
+    const tk = await p3.$$eval('.tkopf', l => l.map(f => f.textContent.replace(/\s+/g, ' ').trim()));
+    ok(tk.join('|') === 'P Phil🔑|G Gerda🔑' && !/Verantwortlich|Schlüssel/.test(await p3.textContent('.td')), name + ': Trainer:innen als Köpfe mit 🔑, ohne „Verantwortlich (Schlüssel)“ ' + tk.join('|'));
+    ok(!!(await p3.$('a.pkopf-link[href="#person/' + 'c'.repeat(24) + '"] .tkopf')), name + ': Trainer-Kopf führt ins Profil');
+    await p3.locator('.td').screenshot({ path: `${OUT}/${name}-trainer-koepfe.png` });
     const vorher = await p3.evaluate(() => location.hash);
-    await p3.click('.pkopf-link');
+    await p3.click('a.pkopf-link[href="#person/' + 'b'.repeat(24) + '"]');
     await p3.waitForFunction(() => /Lang/.test(document.getElementById('personInhalt')?.textContent || ''));
     ok(a3.some(a => a.aktion === 'person' && a.k === 'b'.repeat(24) && a.ansicht === 'spieler'), name + ': Profil der Person geladen (mit Ansicht)');
     ok(/U13/.test(await p3.textContent('#personInhalt')) && !/Telefon/.test(await p3.textContent('#personInhalt')), name + ': Mitglied sieht Name + Kader, kein Telefon');
