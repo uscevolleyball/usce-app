@@ -69,13 +69,13 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.reload();
     await page.waitForSelector('#navi');
     // Kassier allein: nur Start + Kassa, keine Termine
-    const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
-    ok(navi.join('|') === 'Start|Events|Live|Kassa', name + ': Navigation Kassier ' + navi.join('|'));
+    const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter));
+    ok(navi.join('|') === 'start events live|kassa', name + ': Navigation Kassier ' + navi.join('|'));
     await page.waitForFunction(() => /3 PRAE zur Überweisung/.test((document.querySelector('#startKassa') || {}).textContent || ''));
     ok(/1\.017,50 €/.test(await page.$eval('#startKassa', e => e.textContent)), name + ': Startseite zeigt offene Überweisungen');
     ok(!aufrufe.some(a => a.aktion === 'termine'), name + ': keine Termine-Anfrage');
     // PRAE-Raster
-    await page.click('#navi a[data-seite="kassa"]');
+    await page.evaluate(() => { location.hash = '#kassa'; });
     await page.waitForSelector('.kassa-matrix .kassa-zelle');
     ok((await page.$$('.kassa-matrix .kassa-zelle')).length === 3, name + ': freigegebene Felder sind Knöpfe');
     ok(await page.$eval('.kassa-matrix tbody tr:nth-child(2) td:nth-child(3)', td => td.className === 'kz-ueberw' && /überwiesen/.test(td.textContent)), name + ': überwiesen dunkelgrün');
@@ -158,8 +158,8 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#ansichtLeiste button');
     const anP = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
     ok(anP.join('|') === 'Trainer:in|Obmann|Kassier', name + ': Obmann hat Ansicht Kassier ' + anP.join('|'));
-    ok(!!(await page.$('#navi a[data-seite="kassa"]')), name + ': Obmann in Ansicht Kassier sieht die Kassa');
-    await page.click('#navi a[data-seite="kassa"]');
+    ok(!!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Obmann in Ansicht Kassier sieht die Kassa');
+    await page.evaluate(() => { location.hash = '#kassa'; });
     await page.waitForSelector('.kassa-matrix');
     ok(/nur der Kassier/.test(await page.textContent('#seite')), name + ': Obmann kann nicht abhaken');
     await page.click('.kassa-tabs [data-tab="antraege"]');
@@ -177,7 +177,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#ansichtLeiste button');
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
     ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
-    ok(!(await page.$('#navi a[data-seite="kassa"]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
+    ok(!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
     // Antrag stellen (Obmann-Seite)
     await page.waitForSelector('#knopfAntragNeu');
     ok(!!(await page.$('.antrag-zurueck')), name + ': eigener offener Antrag kann zurückgezogen werden');

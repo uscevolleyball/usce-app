@@ -93,8 +93,8 @@ const termine = { ok: true, termine: [lk], rueckblick: [], sperren: [], ferien: 
     // Marianne: Orga
     await als(MARI, 'trainer', '#buffet');
     await page.waitForSelector('[data-bf-zufall]');
-    const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
-    ok(navi.includes('Buffet') && navi.includes('Anwesenheit'), name + ': Marianne hat Buffet + Anwesenheit ' + navi.join('|'));
+    const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter).join(' ').split(' '));
+    ok(navi.includes('buffet') && navi.includes('anwesenheit'), name + ': Marianne hat Buffet + Anwesenheit ' + navi.join('|'));
     await page.click('[data-bf-zufall]');
     await page.waitForTimeout(300);
     ok(aufrufe.filter(a => a.aktion === 'buffetSpeichern').pop().art === 'zufall', name + ': Zufalls-Knopf');

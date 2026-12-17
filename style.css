@@ -1112,3 +1112,31 @@ a.pkopf-link:active .ava, a.pkopf-link:focus-visible .ava { outline: 2px solid v
 .person-kader { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 /* 0.9.18: lange Reiternamen (Sondertrainings) zweizeilig mit Trennstrich statt „…“ */
 .navi a span { white-space: normal; hyphens: manual; -webkit-hyphens: manual; line-height: 1.15; overflow-wrap: normal; }
+/* 0.9.18: Reiter-Stapel – Übertitel + aktueller Reiter, zwei Kartenkanten oben als Stapel-Symbol, Auffächern nach oben */
+.navi { padding-top: 14px; -webkit-touch-callout: none; }
+.navi a { -webkit-touch-callout: none; }
+.navi a.stapel { position: relative; flex-direction: column; gap: 1px; line-height: 1.1; }
+.navi a.stapel .st-titel { font-size: .82rem; }
+.navi a.stapel .st-sub { font-size: .66rem; font-weight: 600; opacity: .8; }
+.navi a.stapel::before, .navi a.stapel::after { content: ''; position: absolute; left: 10px; right: 10px; top: -5px; height: 5px; border-radius: 6px 6px 0 0;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-bottom: 0; background: color-mix(in srgb, var(--text) 10%, var(--flaeche)); pointer-events: none; }
+.navi a.stapel::after { left: 18px; right: 18px; top: -9px; height: 4px; opacity: .7; }
+.stapel-hinter { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .45); }
+.stapel-fach { position: fixed; z-index: 31; display: flex; flex-direction: column; gap: 8px; }
+.stapel-fach .sf-titel { margin: 0 0 2px; text-align: center; color: var(--gold); font-weight: 800; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
+  opacity: 0; transition: opacity .2s ease; }
+.stapel-fach a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; border-radius: 10px; text-decoration: none; text-align: center;
+  font-weight: 700; font-size: .9rem; color: var(--text); hyphens: manual;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 14%, var(--flaeche)), color-mix(in srgb, var(--text) 5%, var(--flaeche)));
+  box-shadow: 0 4px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 6px 10px rgba(0, 0, 0, .4);
+  opacity: 0; transform: translateY(calc(30px + var(--i) * 18px)) scale(.92);
+  transition: transform .22s cubic-bezier(.2, .8, .3, 1.2), opacity .18s ease; transition-delay: calc(var(--i) * 30ms); }
+.stapel-fach a.aktiv { color: var(--auf-gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold)); }
+.stapel-fach.offen a, .stapel-fach.offen .sf-titel { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .stapel-fach a { transition: none; } }
+body.mit-navi { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+body.mit-navi::before { height: calc(92px + env(safe-area-inset-bottom)); }
+/* Stapel: 4 Tasten passen auch aufs schmale Handy ohne Wischen */
+.navi a { flex-basis: max(80px, calc((100% - 8px * (var(--reiter, 4) - 1)) / var(--reiter, 4))); padding: 0 4px; }
+.navi a.stapel .st-titel { font-size: .78rem; }

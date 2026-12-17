@@ -538,11 +538,12 @@ function appZeigen(b) {
     seiteZeichnen();
     return;
   }
-  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
-  navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings')}</span></a>`).join('');   // 0.9.18: langer Name trennt sauber
-  navi.style.setProperty('--reiter', reiter.length);
+  const eintraege = naviEintraege(b);
+  navi.innerHTML = eintraege.map(naviTasteHtml).join('');
+  navi.style.setProperty('--reiter', eintraege.length);
   navi.hidden = false;
   naviZiehbar(navi);
+  naviStapel(navi);
   menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
@@ -551,6 +552,94 @@ function appZeigen(b) {
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
   setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
+}
+
+// ── 0.9.18: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert den Stapel auf ──
+// Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
+const STAPEL = {
+  spieler: [['verein', 'Verein', ['start', 'events', 'live']]],
+  trainer: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
+    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet']]],
+  obmann: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
+    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
+  kassier: [['verein', 'Verein', ['start', 'events', 'live']]]
+};
+
+function reiterName(k) { return SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings'); }
+
+/** Tasten der unteren Leiste: zuerst die Stapel (in ihrer Reihenfolge), dann die übrigen Reiter. */
+function naviEintraege(b) {
+  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
+  const a = ansicht(b), genutzt = new Set(), liste = [];
+  (STAPEL[a] || []).forEach(([id, titel, seiten]) => {
+    const da = seiten.filter((k) => reiter.includes(k) && !genutzt.has(k));
+    if (da.length < 2) return;
+    da.forEach((k) => genutzt.add(k));
+    const zuletzt = lesen(`usce.stapel.${a}.${id}`);
+    liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
+  });
+  reiter.filter((k) => !genutzt.has(k)).forEach((k) => liste.push({ seite: k }));
+  return liste;
+}
+
+function naviTasteHtml(e) {
+  if (!e.stapel) return `<a href="#${e.seite}" data-seite="${e.seite}" data-reiter="${e.seite}"><span>${reiterName(e.seite)}</span></a>`;
+  return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel" aria-haspopup="true"
+      title="${esc(e.titel)} – lange drücken für alle Reiter"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span></a>`;
+}
+
+/** Aktive Taste markieren; bei Stapeln den gerade offenen Reiter merken und auf der Taste zeigen. */
+function naviAktiv(name) {
+  $('navi').querySelectorAll('a').forEach((a) => {
+    const im = a.dataset.mitglieder ? a.dataset.mitglieder.split(',').includes(name) : a.dataset.seite === name;
+    if (im && a.dataset.stapel && a.dataset.seite !== name) {
+      a.dataset.seite = name; a.setAttribute('href', '#' + name);
+      a.querySelector('.st-sub').textContent = reiterName(name);
+    }
+    if (im && a.dataset.stapel && benutzer) schreiben(`usce.stapel.${ansicht(benutzer)}.${a.dataset.stapel}`, name);
+    a.classList.toggle('aktiv', im);
+    if (im) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+function stapelZu() { ['stapelFach', 'stapelHinter'].forEach((x) => { const el = $(x); if (el) el.remove(); }); document.removeEventListener('keydown', stapelTaste); }
+function stapelTaste(e) { if (e.key === 'Escape') stapelZu(); }
+
+function stapelAuf(a) {
+  stapelZu();
+  const seiten = a.dataset.mitglieder.split(','), r = a.getBoundingClientRect(), aktiv = ($('seite').dataset.seite || '');
+  const hinter = document.createElement('div'); hinter.id = 'stapelHinter'; hinter.className = 'stapel-hinter';
+  const fach = document.createElement('div'); fach.id = 'stapelFach'; fach.className = 'stapel-fach'; fach.setAttribute('role', 'menu');
+  fach.innerHTML = `<p class="sf-titel">${esc(a.querySelector('.st-titel').textContent)}</p>` + seiten.map((k, i) =>
+    `<a href="#${k}" role="menuitem" data-fach="${k}" class="${k === aktiv ? 'aktiv' : ''}" style="--i:${seiten.length - 1 - i}">${reiterName(k)}</a>`).join('');
+  const breite = Math.max(r.width, 150);
+  fach.style.left = Math.max(8, Math.min(window.innerWidth - breite - 8, r.left + r.width / 2 - breite / 2)) + 'px';
+  fach.style.width = breite + 'px';
+  fach.style.bottom = (window.innerHeight - r.top + 10) + 'px';
+  document.body.append(hinter, fach);
+  hinter.addEventListener('click', stapelZu);
+  fach.querySelectorAll('a').forEach((x) => x.addEventListener('click', () => setTimeout(stapelZu, 0)));
+  document.addEventListener('keydown', stapelTaste);
+  requestAnimationFrame(() => fach.classList.add('offen'));
+  if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) { /* egal */ } }
+  const erste = fach.querySelector('a'); if (erste) erste.focus({ preventScroll: true });
+}
+
+function naviStapel(n) {
+  if (n.dataset.stapelBereit) return;
+  n.dataset.stapelBereit = '1';
+  let timer = null, lang = false, start = null;
+  const ab = () => { clearTimeout(timer); timer = null; };
+  n.addEventListener('pointerdown', (e) => {
+    const a = e.target.closest('a.stapel');
+    lang = false; if (!a) return;
+    start = { x: e.clientX, y: e.clientY };
+    ab(); timer = setTimeout(() => { lang = true; stapelAuf(a); }, 450);
+  });
+  n.addEventListener('pointermove', (e) => { if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) ab(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => n.addEventListener(t, ab));
+  n.addEventListener('click', (e) => { if (lang) { e.preventDefault(); e.stopPropagation(); lang = false; } }, true);
+  n.addEventListener('contextmenu', (e) => { const a = e.target.closest('a.stapel'); if (!a) return; e.preventDefault(); ab(); lang = true; if (!$('stapelFach')) stapelAuf(a); setTimeout(() => { lang = false; }, 600); });
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -625,10 +714,10 @@ function seiteZeichnen() {
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
   if (schraeg >= 0) name = name.slice(0, schraeg);
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
+  stapelZu();
+  naviAktiv(name);   // 0.9.18: Stapel
   $('navi').querySelectorAll('a').forEach((a) => {
-    const aktiv = a.dataset.seite === name;
-    a.classList.toggle('aktiv', aktiv);
-    if (aktiv) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    const aktiv = a.classList.contains('aktiv');
     // aktive Taste in den sichtbaren Bereich der Leiste holen
     if (aktiv && $('navi').scrollWidth > $('navi').clientWidth) {
       const n = $('navi'), ziel = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;

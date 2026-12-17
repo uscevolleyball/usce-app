@@ -18,13 +18,13 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.stapel.obmann.finanzen', 'gehalt'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.stack));
     await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData());
-      const antw = a.aktion === 'ich' ? { ok: true, benutzer: B } : { ok: true, termine: [], news: [], buffets: [], kaderListe: [], stand: new Date().toISOString() };
+      const antw = a.aktion === 'ich' ? { ok: true, benutzer: B } : { ok: true, termine: [], news: [], buffets: [], kaderListe: [], rollen: [], trainer: { kopf: [], zeilen: [] }, kader: [], stand: new Date().toISOString() };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8778/');
@@ -60,15 +60,15 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
     }
     if (name === 'pc' || m.sw > m.cw) {
       // Maus ziehen am PC (künstlich schmal, damit gescrollt werden muss)
-      await page.setViewportSize({ width: 420, height: 800 });
+      await page.setViewportSize({ width: 300, height: 800 });
       await page.waitForTimeout(300);
       const vorher = await page.evaluate(() => { const n = document.getElementById('navi'); n.scrollLeft = 0; return location.hash; });
       const box = await page.locator('#navi').boundingBox();
-      await page.mouse.move(box.x + 300, box.y + box.height / 2); await page.mouse.down();
+      await page.mouse.move(box.x + 260, box.y + box.height / 2); await page.mouse.down();
       await page.mouse.move(box.x + 150, box.y + box.height / 2, { steps: 8 }); await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 8 }); await page.mouse.up();
       await page.waitForTimeout(300);
       const nach = await page.evaluate(() => ({ l: document.getElementById('navi').scrollLeft, h: location.hash }));
-      if (name === 'pc') { ok(nach.l > 100, `${name}: Maus-Ziehen scrollt die Leiste (${Math.round(nach.l)} px)`); ok(nach.h === vorher, `${name}: Ziehen löst keinen Seitenwechsel aus`); }
+      if (name === 'pc') { ok(nach.l > 30, `${name}: Maus-Ziehen scrollt die Leiste (${Math.round(nach.l)} px)`); ok(nach.h === vorher, `${name}: Ziehen löst keinen Seitenwechsel aus`); }
       await page.screenshot({ path: `${OUT}/n-${name}-schmal.png` });
     }
     ok(!fehler.length, `${name}: keine JS-Fehler ${fehler.join(' | ')}`);

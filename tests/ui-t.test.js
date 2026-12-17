@@ -97,6 +97,23 @@ async function seite(browser, opt, b, init) {
     await o.page.reload(); await o.page.waitForSelector('#startNews'); await o.page.waitForTimeout(800);
     ok(await o.page.$('#karteUpdate') === null, name + ': bleibt nach Neustart weg');
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
+    // Reiter-Stapel (Obmann): 4 Tasten, lange drücken fächert auf, Auswahl wird gemerkt, kurz tippen öffnet den gemerkten Reiter
+    const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
+    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
+    const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
+    await o.page.mouse.move(kal.x + kal.width / 2, kal.y + kal.height / 2); await o.page.mouse.down(); await o.page.waitForTimeout(700); await o.page.mouse.up();
+    await o.page.waitForSelector('#stapelFach.offen');
+    await o.page.waitForTimeout(400);
+    ok((await o.page.$$eval('#stapelFach a', l => l.map(a => a.dataset.fach))).join() === 'termine,spieltage,hallen' && /start/.test(await o.page.evaluate(() => location.hash)), name + ': lange drücken fächert auf, ohne Seitenwechsel');
+    await o.page.screenshot({ path: `${OUT}/${name}-stapel-offen.png` });
+    await o.page.click('#stapelFach a[data-fach=spieltage]');
+    await o.page.waitForFunction(() => location.hash === '#spieltage' && !document.getElementById('stapelFach'));
+    ok(await o.page.$eval('#navi a[data-stapel=kalender]', a => a.classList.contains('aktiv') && /Spieltage/.test(a.textContent)), name + ': gewählter Reiter aktiv und auf der Taste');
+    await o.page.evaluate(() => { location.hash = '#start'; }); await o.page.reload(); await o.page.waitForSelector('#navi a[data-stapel=kalender]');
+    await o.page.click('#navi a[data-stapel=kalender]');
+    await o.page.waitForFunction(() => location.hash === '#spieltage');
+    ok(true, name + ': kurz tippen öffnet den zuletzt genutzten Reiter');
+    await o.page.locator('#navi').screenshot({ path: `${OUT}/${name}-stapel-leiste.png` });
     await o.ctx.close();
 
     // 3) Tipp auf einen Kopf im Termin → Profil der Person, „‹ Zurück“ führt in den Termin zurück

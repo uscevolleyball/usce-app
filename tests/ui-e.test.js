@@ -104,12 +104,12 @@ const MG = (a) => {
     await page.click('[data-sicht=liste]');
 
     // Eingaben ohne Turnier
-    await page.click('#navi a[data-seite=eingaben]'); await page.waitForSelector('#formSonder');
+    await page.evaluate(() => { location.hash = '#eingaben'; }); await page.waitForSelector('#formSonder');
     ok(!(await page.$('#formSonder option[value=turnier]')), name + ': Eingaben ohne Turnier-Option');
     ok(!(await page.$('form.entfernen[data-art=turnier]')), name + ': Turniertag nicht entfernbar');
 
     // Trainer: Kader
-    await page.click('#navi a[data-seite=kader]'); await page.waitForSelector('.kader-knopf');
+    await page.evaluate(() => { location.hash = '#kader'; }); await page.waitForSelector('.kader-knopf');
     await page.click('.kader-knopf');
     await page.waitForSelector('.mitglied'); await page.waitForTimeout(800);
     await page.$eval('.mitglied summary', s => s.click());
@@ -119,9 +119,10 @@ const MG = (a) => {
 
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
-    ok((await page.$$('#navi a')).length === 11, name + ': Obmann: 11 Reiter inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
+    const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
+    ok(reiterAlle.length === 11 && (await page.$$('#navi a')).length === 4, name + ': Obmann: 11 Reiter in 4 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
-    await page.click('#navi a[data-seite=hallen]'); await page.waitForSelector('#formSperre');
+    await page.evaluate(() => { location.hash = '#hallen'; }); await page.waitForSelector('#formSperre');
     // 0.9.10: Datum/Von/Bis bleiben in der Karte und überlappen nicht
     const fb = await page.evaluate(() => { const k = document.querySelector('#formSperre').getBoundingClientRect(), g = (n) => document.querySelector('#formSperre [name=' + n + ']').getBoundingClientRect();
       const d = g('datum'), v = g('von'), b = g('bis'); return { drin: [d, v, b].every(x => x.left >= k.left - 1 && x.right <= k.right + 1), frei: v.right <= b.left + 0.5 }; });
@@ -155,7 +156,7 @@ const MG = (a) => {
     ok(!aufrufe.some(a => a.aktion === 'sperreLoeschen'), name + ': erst beim zweiten Tippen');
 
     // Obmann: Mitglieder + Verteiler
-    await page.click('#navi a[data-seite=mitglieder]'); await page.waitForSelector('.kader-knopf');
+    await page.evaluate(() => { location.hash = '#mitglieder'; }); await page.waitForSelector('.kader-knopf');
     ok(await page.isVisible('text=ohne Kader'), name + ': Obmann sieht „ohne Kader“');
     await page.click('.kader-knopf[data-kader=Kleinfeld]');
     await page.waitForSelector('.mitglied'); await page.waitForTimeout(800);

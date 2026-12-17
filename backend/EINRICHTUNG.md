@@ -113,6 +113,11 @@ Außerdem in 0.9.18:
 - **„Neu in Version …“:** Karte oben im Newsfeed nach einem Update, je Rolle, mit „▶ Zeig's mir“ direkt ins passende Tutorial (Liste `NEU_IN` in tutorial.js – bei jeder Version ergänzen).
 - **Erstanmeldung „Elternteil oder Kind?“:** gespeichert je Zugang in der Skripteigenschaft `WER` (JSON). Elternteile bekommen den Hinweis auf den eigenen Kind-Zugang mit geführter Tour; sie dürfen den Kind-QR jetzt auch erstellen, wenn am Zugang nur die Karte des Kindes hängt. Erneut fragen: Menü → 📖 Anleitung → „Abfrage Elternteil/Kind erneut“.
 
+- **Profil einer Person:** Tipp auf einen Kopf in den Zu-/Absagen → neue Aktion `person`. Sichtbarkeit: Obmann/Vorstand (Ansicht Obmann) alle Stammdaten; Trainer:in (Ansicht Trainer:in, eigener Kader) Geburtsdatum + Telefon; Mitglieder Name + Kader nur bei „alle Mitglieder“, sonst nur Vor-/Spitzname. „‹ Zurück“ geht dorthin, woher man kam.
+- **Trainer:in:** Reiter „Eingaben“ heißt „Sondertrainings“, Belege haben den eigenen Reiter „Beleg“.
+- **Reiter-Stapel:** Trainer:in Verein/Kalender/Abrechnung/Team, Obmann Verein/Kalender/Mitglieder/Finanzen, Mitglied/Kassier Verein. Kurz tippen = zuletzt genutzter Reiter, lange drücken = auffächern (Liste `STAPEL` in app.js).
+- Version klein in der fixierten Fußzeile unter der Tab-Leiste.
+
 1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
 2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
 3. Prüfen: die exec-URL meldet `"version":"0.9.18"`.
