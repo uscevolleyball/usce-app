@@ -82,24 +82,36 @@ async function seite(browser, opt, b, init) {
     ok(fehler.length === 0, name + ': keine JS-Fehler (Eltern) ' + fehler.join(' | '));
     await ctx.close();
 
-    // 2) Bestehende Nutzer:in nach dem Update: Karte „Neu in Version …“ mit Tour-Knopf je Rolle
-    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann'); } catch (e) { /* leer */ } });
+    // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.18 gesehen): 2 Karten (0.9.20, 0.9.19) als Karussell-Stapel, bleiben 3 Tage
+    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
+      if (!localStorage.getItem('usce.neu.gesehen')) localStorage.setItem('usce.neu.gesehen', '0.9.18'); } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
+    const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
+    ok(vers.join() === '0.9.20,0.9.19', name + ': zwei Update-Karten im Stapel, neueste zuerst ' + vers.join());
     const txt = await o.page.textContent('#karteUpdate');
-    ok(/Neu in Version 0\.9\.19/.test(txt) && /Termin bearbeiten/.test(txt) && !/Eltern: eigener Zugang/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
-    ok(await o.page.$('#karteUpdate [data-neu-tour="o-bearbeiten"]') !== null, name + ': direkter Klick aufs neue Tutorial');
+    ok(/Neu in Version 0\.9\.20/.test(txt) && /Reiter Trikot/.test(txt) && !/Im Profil: Trikotnummer/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
+    ok(await o.page.$('#karteUpdate [data-neu-tour="o-trikot"]') !== null, name + ': direkter Klick aufs neue Tutorial');
     const ueberlauf = await o.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    ok(!ueberlauf, name + ': Update-Karte ohne Überlauf');
+    ok(!ueberlauf, name + ': Update-Karten ohne Überlauf');
     await o.page.screenshot({ path: `${OUT}/${name}-update-karte.png` });
+    await o.page.$eval('.neu-bahn', b => { b.scrollLeft = b.clientWidth; });
+    await o.page.waitForTimeout(400);
+    ok(await o.page.$eval('.neu-punkte', p => p.children[1].classList.contains('an')), name + ': blättern → Punkt 2 aktiv');
+    await o.page.screenshot({ path: `${OUT}/${name}-update-karte-2.png` });
+    await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
+    ok((await o.page.$$('.neu-bahn .karte-update')).length === 2, name + ': bleibt nach Neustart stehen');
+    await o.page.evaluate(() => { const e = JSON.parse(localStorage.getItem('usce.neu.erst')); e['0.9.19'] = new Date(Date.now() - 4 * 864e5).toISOString(); localStorage.setItem('usce.neu.erst', JSON.stringify(e)); });
+    await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
+    ok(!(await o.page.$('.neu-bahn')) && /0\.9\.20/.test(await o.page.textContent('#karteUpdate')), name + ': nach 3 Tagen fällt 0.9.19 weg, 0.9.20 bleibt');
     await o.page.click('#knopfNeuZu');
-    ok(await o.page.$('#karteUpdate') === null, name + ': „Verstanden“ blendet aus');
+    ok(await o.page.$('#karteUpdate') === null, name + ': „Ausblenden“ blendet aus');
     await o.page.reload(); await o.page.waitForSelector('#startNews'); await o.page.waitForTimeout(800);
     ok(await o.page.$('#karteUpdate') === null, name + ': bleibt nach Neustart weg');
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
     // Reiter-Stapel (Obmann, 0.9.19): 4 Tasten mit Punkten; nach links wischen dreht zum nächsten Reiter und öffnet ihn, rechts zurück; kurzer Wisch federt zurück
     const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
-    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet trikot|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
     ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 3, name + ': Kalender-Stapel zeigt 3 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
     const wisch = async (von, bis, halt) => {

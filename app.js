@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.19';
+const APP_VERSION = '0.9.20';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -473,7 +473,8 @@ const SEITEN = {
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -559,9 +560,9 @@ function appZeigen(b) {
 const STAPEL = {
   spieler: [['verein', 'Verein', ['start', 'events', 'live']]],
   trainer: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
-    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet']]],
+    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet', 'trikot']]],
   obmann: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
-    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
+    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet', 'trikot']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
   kassier: [['verein', 'Verein', ['start', 'events', 'live']]]
 };
 
@@ -2699,6 +2700,7 @@ async function profilLaden(b) {
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
+    ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
     <section class="karte"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
         <label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>
@@ -2717,6 +2719,7 @@ async function profilLaden(b) {
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
   profilBildBinden(r);
+  if ($('profilTrikot')) trikotProfilLaden();   // 0.9.20
   kindQrVerbinden(ziel);
   zahlungVerbinden(ziel);
   const ki = $('knopfInaktiv');
@@ -4735,4 +4738,235 @@ function terminBearbeitenDialog(t, alle, fertig) {
     fertig(r);
   });
   d.showModal();
+}
+
+// ── 0.9.20: Trikots (Basti 17.12.) – Gruppen, Varianten mit Bildern, Sponsoren, Design-Anträge, Nummern ──
+
+const trikotBildSpeicher = {};
+
+/** Bilder (Varianten, Sponsorenlogos) nachladen: <img data-tb="<Datei-ID>">. */
+async function trikotBilderLaden(ziel) {
+  const ids = [...new Set(Array.from(ziel.querySelectorAll('img[data-tb]')).map((i) => i.dataset.tb))];
+  await Promise.all(ids.map(async (id) => {
+    if (!(id in trikotBildSpeicher)) {
+      const r = await api('trikotBild', { token: lesen(SPEICHER.token), id });
+      trikotBildSpeicher[id] = r.ok ? r.bild : '';
+    }
+    ziel.querySelectorAll(`img[data-tb="${CSS.escape(id)}"]`).forEach((i) => {
+      if (trikotBildSpeicher[id]) i.src = trikotBildSpeicher[id]; else i.classList.add('tb-fehlt');
+    });
+  }));
+}
+
+/** Bild im Gerät verkleinern: Trikots max. 1200 px als JPEG, Logos max. 600 px als PNG (Transparenz bleibt). */
+function trikotBildVorbereiten(datei, logo) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let max = logo ? 600 : 1200, daten = '';
+      for (let versuch = 0; versuch < 4; versuch++) {
+        const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * f)); c.height = Math.max(1, Math.round(img.naturalHeight * f));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        daten = logo ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
+        if (daten.length < 900000) break;
+        max = Math.round(max * 0.7);
+      }
+      ok(daten);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+}
+
+function trikotBereich(g) {
+  if (g.ohneNummern) return 'Ohne Nummern' + (g.groessen && g.groessen.length ? ' · Größen ' + g.groessen.join(', ') : '');
+  return `Nummern ${g.von}–${g.bis}${g.ersatzVon ? ` · Ersatz ${g.ersatzVon}–${g.ersatzBis} (ohne Namen)` : ''}${g.groessen && g.groessen.length ? ' · Größen ' + g.groessen.join(', ') : ''}`;
+}
+
+function trikotSieger(g) {
+  const st = g.stimmen || {}, frei = (g.varianten || []).filter((v) => v.status === 'frei');
+  const max = Math.max(0, ...frei.map((v) => st[v.id] || 0));
+  const top = frei.filter((v) => max && (st[v.id] || 0) === max);
+  return top.length === 1 ? top[0].id : '';
+}
+
+function trikotVarianteHtml(v, g, extra) {
+  const st = (g.stimmen || {})[v.id] || 0, sieger = trikotSieger(g) === v.id;
+  const status = v.status === 'antrag' ? '<span class="tr-status tr-antrag">Antrag</span>' : v.status === 'abgelehnt' ? '<span class="tr-status tr-ab">Abgelehnt</span>' : '';
+  return `<figure class="tr-var${sieger ? ' tr-sieger' : ''}" data-var="${esc(v.id)}"><img data-tb="${esc(v.bild)}" alt="${esc(v.name)}">
+      <figcaption><strong>${esc(v.name)}</strong>${status}<span class="hinweis klein">${v.status === 'frei' ? `${st} Stimme${st === 1 ? '' : 'n'}${sieger ? ' · 👑 Mehrheit' : ''}` : ''}${v.vonName ? ` · von ${esc(v.vonName)}` : ''}</span>
+      ${v.status === 'abgelehnt' && v.grund ? `<span class="hinweis klein">Grund: ${esc(v.grund)}</span>` : ''}${extra || ''}</figcaption></figure>`;
+}
+
+function trikotSponsorenKarte(r) {
+  const darf = r.darfVerwalten;
+  if (!darf && !r.sponsoren.length) return '';
+  return `<section class="karte" id="trSponsoren"><h2>Sponsoren auf dem Trikot</h2>
+      <p class="hinweis klein">${darf ? 'Logos hochladen und festlegen, welche Sponsoren auf jedes Trikot müssen. Eigene Designs von Trainer:innen müssen alle Pflicht-Sponsoren enthalten.' : 'Diese Sponsoren müssen auf jedes Trikot-Design.'}</p>
+      <div class="tr-sponsoren">${r.sponsoren.filter((s) => darf || s.pflicht).map((s) => `<figure class="tr-sponsor"><img data-tb="${esc(s.bild)}" alt="${esc(s.name)}">
+        <figcaption><strong>${esc(s.name)}</strong>${darf ? `<label class="auswahl klein"><input type="checkbox" data-sp-pflicht="${esc(s.id)}"${s.pflicht ? ' checked' : ''}> Pflicht</label>
+        <button type="button" class="knopf-mini" data-sp-weg="${esc(s.id)}">Entfernen</button>` : ''}</figcaption></figure>`).join('') || '<p class="hinweis">Noch keine Sponsoren.</p>'}</div>
+      ${darf ? `<form id="formSponsor" class="formular tr-hoch"><label>Sponsor<input name="name" maxlength="40" required placeholder="z. B. Bäckerei Huber"></label>
+        <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Logo wählen<input type="file" name="datei" accept="image/*" hidden></label>
+        <label class="auswahl"><input type="checkbox" name="pflicht" checked> Muss aufs Trikot</label>
+        <button type="submit" class="knopf knopf-klein">Hochladen</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
+      <p class="meldung" id="trSpMeldung" role="status" aria-live="polite"></p></section>`;
+}
+
+function trikotGruppeFormular(r, g) {
+  g = g || { name: '', kader: [], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] };
+  const kader = [...new Set(r.kaderAlle.concat(g.kader))];
+  return `<form class="formular tr-gruppe-form" data-gruppe="${esc(g.id || '')}">
+      <label>Name der Trikot-Gruppe<input name="name" maxlength="40" required value="${esc(g.name)}" placeholder="z. B. Kleinfeld"></label>
+      <fieldset class="hallen-wahl"><legend>Kader mit diesem Trikot</legend>${kader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${g.kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</fieldset>
+      <label class="auswahl"><input type="checkbox" name="ohneNummern"${g.ohneNummern ? ' checked' : ''}> Ohne Nummern (z. B. Hobby, Trikot als Fanartikel)</label>
+      <div class="zeile-2"><label>Nummern von<input name="von" type="number" min="0" max="99" value="${g.von}"></label><label>bis<input name="bis" type="number" min="0" max="99" value="${g.bis}"></label></div>
+      <div class="zeile-2"><label>Ersatz von <span class="hinweis klein">(leer = keine)</span><input name="ersatzVon" type="number" min="0" max="99" value="${g.ersatzVon || ''}"></label><label>bis<input name="ersatzBis" type="number" min="0" max="99" value="${g.ersatzBis || ''}"></label></div>
+      <label>Größen zur Auswahl <span class="hinweis klein">(optional, mit Komma; dann Pflicht für Kinder/Eltern)</span><input name="groessen" maxlength="200" value="${esc((g.groessen || []).join(', '))}" placeholder="z. B. 128, 140, 152, S, M, L"></label>
+      ${r.trainer && r.trainer.length ? `<fieldset class="hallen-wahl"><legend>Trainer:innen dürfen eigene Designs einreichen</legend>${r.trainer.map((t) => `<label class="auswahl"><input type="checkbox" name="design" value="${esc(t.email)}"${(g.design || []).includes(t.email) ? ' checked' : ''}> ${esc(t.name)}</label>`).join('')}</fieldset>` : ''}
+      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-klein knopf-leise" data-tr-abbrechen>Abbrechen</button>
+        ${g.id ? '<button type="button" class="knopf knopf-klein knopf-leise" data-tr-loeschen>Gruppe löschen</button>' : ''}</div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+function trikotGruppeKarte(r, g) {
+  const frei = g.varianten.filter((v) => v.status === 'frei').length;
+  const obm = r.darfVerwalten;
+  const variantKnopf = (v) => {
+    if (obm && v.status === 'antrag') return `<div class="knopf-reihe"><button type="button" class="knopf-mini" data-tr-frei="${esc(v.id)}">Freigeben</button><button type="button" class="knopf-mini" data-tr-ab="${esc(v.id)}">Ablehnen</button></div>`;
+    if (obm || (v.status !== 'frei' && g.darfDesign)) return `<button type="button" class="knopf-mini" data-tr-weg="${esc(v.id)}">Entfernen</button>`;
+    return '';
+  };
+  const hochladen = obm ? (frei < 4) : g.darfDesign;
+  const pflicht = r.pflicht || [];
+  return `<section class="karte tr-gruppe" id="tr-${esc(g.id)}"><h2>👕 ${esc(g.name)}</h2>
+      <div class="person-kader">${g.kader.map((k) => `<span class="chip">${esc(k)}</span>`).join('')}</div>
+      <p class="hinweis klein">${esc(trikotBereich(g))}</p>
+      ${obm ? `<button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Gruppe bearbeiten</button><div class="tr-bearbeiten"></div>` : ''}
+      <h3 class="tag">Varianten (${frei} von höchstens 4) – die Mehrheit im Kader entscheidet</h3>
+      <div class="tr-varianten">${g.varianten.map((v) => trikotVarianteHtml(v, g, variantKnopf(v))).join('') || '<p class="hinweis">Noch keine Varianten.</p>'}</div>
+      ${hochladen ? `<form class="formular tr-hoch tr-var-form" data-gruppe="${esc(g.id)}"><label>${obm ? 'Neue Variante' : 'Eigenes Design einreichen'}<input name="name" maxlength="40" required placeholder="z. B. Heim schwarz-gold"></label>
+        <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Bild wählen<input type="file" name="datei" accept="image/*" hidden></label>
+        ${!obm && pflicht.length ? `<label class="auswahl"><input type="checkbox" name="sponsorenOk"> Alle Pflicht-Sponsoren sind drauf: ${esc(pflicht.join(', '))}</label>` : ''}
+        <button type="submit" class="knopf knopf-klein">${obm ? 'Hochladen' : 'Als Antrag an den Obmann'}</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
+      ${g.ohneNummern ? '' : `<h3 class="tag">Nummern (${g.mitglieder.filter((m) => m.nummer).length} von ${g.mitglieder.length} vergeben)</h3>
+      <ul class="tr-nummern">${g.mitglieder.map((m) => {
+        const v = g.varianten.find((x) => x.id === m.stimme);
+        return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${esc(m.kader.join(', '))}${m.groesse ? ' · Größe ' + esc(m.groesse) : ''}${v ? ' · 👍 ' + esc(v.name) : ''}</span></span>
+          ${r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
+            : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}</li>`;
+      }).join('') || '<li class="hinweis">Keine aktiven Mitglieder in diesen Kadern.</li>'}</ul>`}
+    </section>`;
+}
+
+async function trikotLaden() {
+  const ziel = $('trInhalt');
+  const r = await api('trikot', { token: lesen(SPEICHER.token) });
+  if (!$('trInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  const antraege = r.darfVerwalten ? r.gruppen.flatMap((g) => g.varianten.filter((v) => v.status === 'antrag').map((v) => ({ v, g }))) : [];
+  ziel.innerHTML = `<section class="karte"><h2>Trikots</h2>
+      <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'
+        : 'Nummern deiner Kader vergeben, auch Ersatz-Nummern (ohne Namen). ' + (r.gruppen.some((g) => g.darfDesign) ? 'Eigene Designs reichst du als Antrag beim Obmann ein.' : '')}</p>
+      ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#tr-${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
+      ${r.darfVerwalten ? '<button type="button" class="knopf knopf-klein" id="trNeueGruppe">+ Trikot-Gruppe anlegen</button><div id="trNeuFormular"></div>' : ''}
+      <p class="meldung" id="trMeldung" role="status" aria-live="polite"></p></section>
+    ${trikotSponsorenKarte(r)}
+    ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}`;
+  trikotBilderLaden(ziel);
+  const meld = (el, t, f) => { if (el) { el.textContent = t; el.classList.toggle('fehler', !!f); } };
+  const neu = () => setTimeout(trikotLaden, 700);
+  const aufruf = async (aktion, daten, el) => {
+    meld(el, 'Wird gespeichert …');
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return a; }
+    meld(el, a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'), !a.ok);
+    if (a.ok) neu();
+    return a;
+  };
+  const gruppeForm = (f) => {
+    f.querySelector('[data-tr-abbrechen]').addEventListener('click', () => { f.remove(); });
+    const weg = f.querySelector('[data-tr-loeschen]');
+    if (weg) { let sicher = false; weg.addEventListener('click', () => {
+      if (!sicher) { sicher = true; weg.textContent = 'Wirklich löschen? (Varianten weg, Nummern bleiben im Tab)'; weg.classList.add('knopf-warnung'); return; }
+      aufruf('trikotGruppe', { id: f.dataset.gruppe, loeschen: true }, f.querySelector('.meldung'));
+    }); }
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      schreibAnfrage(f, 'trikotGruppe', { id: f.dataset.gruppe, name: f.name.value.trim(), von: f.von.value, bis: f.bis.value, ersatzVon: f.ersatzVon.value, ersatzBis: f.ersatzBis.value,
+        groessen: f.groessen.value, ohneNummern: f.ohneNummern.checked, kader: Array.from(f.querySelectorAll('input[name=kader]:checked')).map((c) => c.value),
+        design: Array.from(f.querySelectorAll('input[name=design]:checked')).map((c) => c.value) }, neu);
+    });
+  };
+  if ($('trNeueGruppe')) $('trNeueGruppe').addEventListener('click', () => { $('trNeuFormular').innerHTML = trikotGruppeFormular(r, null); gruppeForm($('trNeuFormular').querySelector('form')); });
+  ziel.querySelectorAll('[data-tr-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
+    const box = k.nextElementSibling; box.innerHTML = trikotGruppeFormular(r, r.gruppen.find((g) => g.id === k.dataset.trBearbeiten)); gruppeForm(box.querySelector('form'));
+  }));
+  // Bild-Uploads (Varianten und Sponsorenlogos): Dateiname neben dem Knopf zeigen
+  ziel.querySelectorAll('form.tr-hoch input[type=file]').forEach((i) => i.addEventListener('change', () => {
+    const l = i.closest('label'); if (i.files[0]) l.firstChild.textContent = '✓ ' + i.files[0].name.slice(0, 24) + ' ';
+  }));
+  const hochladen = async (f, aktion, logo, daten) => {
+    const m = f.querySelector('.meldung'), d = f.datei.files && f.datei.files[0];
+    if (!d) { meld(m, 'Bitte ein Bild wählen.', true); return; }
+    meld(m, 'Wird verkleinert …');
+    let bild;
+    try { bild = await trikotBildVorbereiten(d, logo); } catch (x) { meld(m, 'Dieses Bild kann nicht gelesen werden.', true); return; }
+    schreibAnfrage(f, aktion, Object.assign({ name: f.name.value.trim(), bild }, daten), neu, 120000);
+  };
+  const fs = $('formSponsor');
+  if (fs) fs.addEventListener('submit', (e) => { e.preventDefault(); hochladen(fs, 'trikotSponsor', true, { pflicht: fs.pflicht.checked }); });
+  ziel.querySelectorAll('form.tr-var-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    hochladen(f, 'trikotVariante', false, { gruppe: f.dataset.gruppe, sponsorenOk: f.sponsorenOk ? f.sponsorenOk.checked : undefined });
+  }));
+  ziel.querySelectorAll('[data-sp-pflicht]').forEach((c) => c.addEventListener('change', () => aufruf('trikotSponsor', { id: c.dataset.spPflicht, pflicht: c.checked }, $('trSpMeldung'))));
+  ziel.querySelectorAll('[data-sp-weg]').forEach((k) => k.addEventListener('click', () => aufruf('trikotSponsor', { id: k.dataset.spWeg, loeschen: true }, $('trSpMeldung'))));
+  ziel.querySelectorAll('[data-tr-weg]').forEach((k) => k.addEventListener('click', () => aufruf('trikotVariante', { id: k.dataset.trWeg, loeschen: true }, $('trMeldung'))));
+  ziel.querySelectorAll('[data-tr-frei]').forEach((k) => k.addEventListener('click', () => aufruf('trikotEntscheiden', { id: k.dataset.trFrei, entscheidung: 'frei' }, k.closest('figcaption').querySelector('.hinweis'))));
+  ziel.querySelectorAll('[data-tr-ab]').forEach((k) => k.addEventListener('click', () => {
+    const fc = k.closest('figcaption');
+    if (fc.querySelector('form')) return;
+    fc.insertAdjacentHTML('beforeend', `<form class="tr-ab-form"><input name="grund" maxlength="300" required placeholder="Grund (z. B. Sponsor fehlt)"><button type="submit" class="knopf-mini">Ablehnen</button><p class="meldung" role="status"></p></form>`);
+    const f = fc.querySelector('form');
+    f.grund.focus();
+    f.addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(f, 'trikotEntscheiden', { id: k.dataset.trAb, entscheidung: 'ab', grund: f.grund.value.trim() }, neu); });
+  }));
+  ziel.querySelectorAll('form.tr-nr-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'trikotNummer', { gruppe: f.dataset.gruppe, id: f.dataset.id, nummer: f.nummer.value }, neu);
+  }));
+}
+
+/** Profil: je eigener Karte und Trikot-Gruppe Nummer, Größe und Stimme für eine Variante. */
+async function trikotProfilLaden() {
+  const ziel = $('profilTrikot');
+  const r = await api('trikot', { token: lesen(SPEICHER.token), ansicht: 'spieler' });
+  if (!$('profilTrikot') || !r.ok || !r.karten || !r.karten.length) return;
+  ziel.innerHTML = r.karten.map((k) => k.gruppen.map((g) => {
+    const belegt = new Set(g.belegt);
+    const nummern = [];
+    for (let n = g.von; n <= g.bis; n++) if (!belegt.has(n) || n === g.nummer) nummern.push(n);
+    const frei = g.varianten;
+    return `<section class="karte tr-profil" id="trp-${esc(k.id)}-${esc(g.id)}"><h2>👕 Trikot ${esc(g.name)}${r.karten.length > 1 ? ' · ' + esc(k.vorname) : ''}</h2>
+      <form class="formular tr-wahl" data-id="${esc(k.id)}" data-gruppe="${esc(g.id)}">
+        ${frei.length ? `<fieldset class="tr-varianten tr-wahl-var"><legend>Welche Variante gefällt dir? Die Mehrheit im Kader entscheidet.</legend>
+          ${frei.map((v) => `<label class="tr-var-wahl"><input type="radio" name="stimme" value="${esc(v.id)}"${g.stimme === v.id ? ' checked' : ''}>${trikotVarianteHtml(v, g, '')}</label>`).join('')}</fieldset>`
+          : '<p class="hinweis klein">Noch keine Varianten zur Wahl – der Obmann lädt sie hoch.</p>'}
+        ${g.ohneNummern ? '' : g.ersatz ? `<p><strong>Nummer ${g.nummer}</strong> <span class="tr-status">Ersatz</span><span class="hinweis klein"> – Ersatztrikot ohne Namen; ändern nur Obmann oder Trainer:in.</span></p><input type="hidden" name="nummer" value="${g.nummer}">`
+          : `<label>Trikotnummer <span class="hinweis klein">(je Trikot nur einmal; vergebene fehlen in der Liste)</span><select name="nummer"><option value="">– noch keine –</option>${nummern.map((n) => `<option value="${n}"${n === g.nummer ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
+        ${g.groessen.length ? `<label>Größe <span class="hinweis klein">(Pflicht)</span><select name="groesse" required><option value="">– bitte wählen –</option>${g.groessen.map((x) => `<option${x === g.groesse ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
+        <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status" aria-live="polite"></p>
+      </form></section>`;
+  }).join('')).join('');
+  trikotBilderLaden(ziel);
+  ziel.querySelectorAll('form.tr-wahl').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const st = f.querySelector('input[name=stimme]:checked');
+    schreibAnfrage(f, 'trikotWahl', { ansicht: 'spieler', id: f.dataset.id, gruppe: f.dataset.gruppe, nummer: f.nummer ? f.nummer.value : '', groesse: f.groesse ? f.groesse.value : '', stimme: st ? st.value : '' },
+      () => setTimeout(trikotProfilLaden, 700));
+  }));
 }

@@ -76,6 +76,11 @@ const THEMEN = [
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.'],
     tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
       { seite: 'profil', ansicht: 'spieler', ziel: '#formProfil', text: 'Hier änderst du Telefonnummer, Adresse und Co.' }] },
+  { id: 'trikot', kapitel: 'spieler', titel: 'Trikot: Nummer, Größe, Abstimmung', seiten: [],
+    text: ['Im <strong>Profil</strong> steht je Trikot deines Kaders eine Karte 👕: Variante antippen (die Mehrheit im Kader entscheidet), Trikotnummer wählen und – falls vorgegeben – die Größe. Speichern.',
+      'Jede Nummer gibt es je Trikot nur einmal; schon vergebene fehlen in der Liste. Hast du schon eine Nummer, trag sie gleich ein, damit sie dir bleibt.',
+      'Ersatznummern (z. B. 40–59, ohne Namen am Trikot) vergeben nur Obmann oder Trainer:in. Eltern mit mehreren Kindern sehen je Kind eine Karte.'],
+    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '.tr-profil', text: 'Variante wählen, Nummer und Größe eintragen – Speichern.' }] },
   { id: 'kindqr', kapitel: 'spieler', titel: 'Eltern: eigener Zugang fürs Kind (QR-Code)', seiten: [],
     text: ['Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Bei der Erstanmeldung fragt die App deshalb: <strong>Elternteil oder Kind?</strong>',
       'Als Elternteil: Reiter <strong>Profil</strong> → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
@@ -111,6 +116,10 @@ const THEMEN = [
     text: ['Reiter <strong>Beleg</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF), dann Datum, Betrag, Beschreibung – hochladen.',
       'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).'],
     tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
+  { id: 't-trikot', kapitel: 'trainer', titel: 'Trikotnummern und eigene Designs', seiten: ['trikot'],
+    text: ['Reiter <strong>Trikot</strong> (Stapel Team): Nummern deiner Kader sehen und vergeben – auch Ersatznummern (z. B. 40–59, Trikot ohne Namen). Jede Nummer gibt es je Trikot-Gruppe nur einmal.',
+      'Hat dich der Obmann freigeschaltet, kannst du ein <strong>eigenes Design</strong> hochladen. Es muss alle Pflicht-Sponsoren enthalten (Häkchen bestätigen) und geht als Antrag an den Obmann. Nach seiner Freigabe steht es zur Wahl.'],
+    tour: [{ seite: 'trikot', ansicht: 'trainer', ziel: '#trInhalt', text: 'Nummern vergeben und – wenn freigeschaltet – eigenes Design einreichen.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
     text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal im Reiter PRAE anlegen).',
       'Der Obmann gibt frei, danach überweist der Kassier.'],
@@ -141,6 +150,13 @@ const THEMEN = [
       'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail), Reaktivierte einem Kader zuweisen.',
       'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader.' }] },
+  { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
+    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, z. B. Kleinfeld = U13, U14, U16 T2; Minivolleys eigenes. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
+      'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
+      '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
+      'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
+      '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.'],
+    tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
       'Offene Beiträge: Erinnerung als Vorschau, Versand erst nach „Wirklich senden?“.'] },
@@ -217,7 +233,11 @@ function hilfeBinden() {
   }));
   const w = $('tutWillkommen'); if (w) w.addEventListener('click', () => willkommenZeigen(benutzer, true));
   const wer = $('tutWer'); if (wer) wer.addEventListener('click', () => elternFrageZeigen(benutzer, true));
-  const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => { localStorage.removeItem('usce.neu.zu'); location.hash = '#start'; });
+  const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => {
+    localStorage.removeItem('usce.neu.weg');
+    const e = neuJson('usce.neu.erst', {}); e[APP_VERSION] = new Date().toISOString(); schreiben('usce.neu.erst', JSON.stringify(e));
+    location.hash = '#start';
+  });
 }
 
 SEITEN.hilfe = { titel: 'Anleitung', versteckt: true, sichtbar: (b) => !!b, zeichnen: seiteHilfe, laden: hilfeBinden };
@@ -404,6 +424,11 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.20', punkte: [
+    { kapitel: 'obmann', text: 'Neuer Reiter Trikot: Trikot-Gruppen mit 2–4 Varianten, Sponsorenlogos (Pflicht-Sponsoren), Design-Anträge von Trainer:innen freigeben, Nummern vergeben.', thema: 'o-trikot' },
+    { kapitel: 'trainer', text: 'Reiter Trikot: Nummern deiner Kader vergeben (auch Ersatz), nach Freischaltung eigenes Design einreichen.', thema: 't-trikot' },
+    { kapitel: 'spieler', text: 'Im Profil: Trikotnummer und Größe wählen, für die Trikot-Variante abstimmen.', thema: 'trikot' },
+    { kapitel: 'grund', text: 'Update-Karten wie diese bleiben jetzt 3 Tage auf der Startseite. Mehrere liegen als Stapel übereinander – seitlich wischen zum Blättern.' }] },
   { version: '0.9.19', punkte: [
     { kapitel: 'grund', text: 'Im Termin stehen die Trainer:innen jetzt als runde Köpfe mit Spitzname – antippen öffnet das Profil. 🔑 statt „Verantwortlich (Schlüssel)“.', thema: 'person' },
     { kapitel: 'grund', text: 'Reiter-Stapel unten: nach links/rechts wischen dreht den Stapel wie einen Würfel zum nächsten Reiter. Langes Drücken markiert nicht mehr die Seite.', thema: 'stapel' }] },
@@ -417,27 +442,70 @@ const NEU_IN = [
     { kapitel: 'grund', text: 'Neu: diese Karte – nach jedem Update siehst du hier, was sich geändert hat.' }] }
 ];
 
+// 0.9.20 (Basti 17.12.): jede Update-Karte bleibt 3 Tage ab dem ersten Anzeigen auf der Startseite. Mehrere Updates in
+// dieser Zeit liegen als Stapel übereinander und lassen sich wie ein Karussell seitlich durchblättern (neueste zuerst).
+// Am Gerät gemerkt: usce.neu.erst = { Version: ISO-Zeit des ersten Anzeigens }, usce.neu.weg = [ausgeblendete Versionen].
+const NEU_TAGE = 3;
+
+function neuJson(k, leer) { try { const v = JSON.parse(lesen(k) || ''); return v && typeof v === 'object' ? v : leer; } catch (e) { return leer; } }
+
 function updateNewsZeigen(b) {
   const ziel = $('startUpdate');
   if (!ziel || !b || istGast(b) || b.gesperrt) return;
   const gesehen = lesen('usce.neu.gesehen');
-  if (!gesehen) {
-    // Neu installiert (noch nie begrüßt): nichts zeigen, nur merken. Wer die App schon kennt, sieht die Neuigkeiten.
-    if (!lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return; }
-  }
-  if (lesen('usce.neu.zu') === APP_VERSION) return;
+  if (!gesehen && !lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return; }   // neu installiert: nichts zeigen
   const kap = TUT_KAPITEL.filter((k) => k.fuer(b)).map((k) => k.id);
-  const neu = NEU_IN.filter((v) => !gesehen || versionNeuer(v.version, gesehen));
-  const punkte = neu.flatMap((v) => v.punkte.filter((p) => kap.includes(p.kapitel)));
-  if (!punkte.length) { schreiben('usce.neu.gesehen', APP_VERSION); return; }
-  ziel.innerHTML = `<section class="karte karte-news karte-update" id="karteUpdate"><h2>✨ Neu in Version ${esc(APP_VERSION)}</h2>
-      <ul class="news-liste neu-liste">${punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
-      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="knopfNeuAnleitung">📖 Anleitung</button>
-      <button type="button" class="knopf knopf-klein" id="knopfNeuZu">Verstanden</button></div></section>`;
-  const fertig = () => { schreiben('usce.neu.gesehen', APP_VERSION); schreiben('usce.neu.zu', APP_VERSION); };
+  const erst = neuJson('usce.neu.erst', {}), weg = neuJson('usce.neu.weg', []), jetzt = Date.now();
+  const karten = [];
+  NEU_IN.forEach((v) => {
+    if (versionNeuer(v.version, APP_VERSION)) return;
+    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel));
+    if (!punkte.length) return;
+    if (!erst[v.version]) {
+      if (gesehen && !versionNeuer(v.version, gesehen)) return;   // schon vor dieser Regel gesehen
+      erst[v.version] = new Date(jetzt).toISOString();
+    }
+    if (jetzt - Date.parse(erst[v.version]) > NEU_TAGE * 864e5 || weg.includes(v.version)) return;
+    karten.push({ version: v.version, punkte, seit: erst[v.version] });
+  });
+  schreiben('usce.neu.erst', JSON.stringify(erst));
+  schreiben('usce.neu.gesehen', APP_VERSION);
+  if (!karten.length) { ziel.innerHTML = ''; return; }
+  const karte = (k, i) => `<section class="karte karte-news karte-update" data-neu-version="${esc(k.version)}"${i === 0 ? ' id="karteUpdate"' : ''} aria-roledescription="Karte" aria-label="Neu in Version ${esc(k.version)}">
+      <h2>✨ Neu in Version ${esc(k.version)}</h2>
+      <p class="hinweis klein">seit ${new Date(k.seit).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' })} · bleibt ${NEU_TAGE} Tage hier${karten.length > 1 ? ` · ${i + 1} von ${karten.length}` : ''}</p>
+      <ul class="news-liste neu-liste">${k.punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
+      <button type="button" class="knopf knopf-klein" data-neu-zu="${esc(k.version)}"${i === 0 ? ' id="knopfNeuZu"' : ''}>Ausblenden</button></div></section>`;
+  ziel.innerHTML = karten.length === 1 ? karte(karten[0], 0)
+    : `<div class="neu-stapel" style="--n:${karten.length}"><div class="neu-bahn" tabindex="0" aria-label="Neuigkeiten – seitlich wischen">${karten.map(karte).join('')}</div>
+      <div class="neu-punkte" aria-hidden="true">${karten.map((k, i) => `<i class="${i ? '' : 'an'}"></i>`).join('')}</div></div>`;
   ziel.querySelectorAll('[data-neu-tour]').forEach((k) => k.addEventListener('click', () => { tourStarten(k.dataset.neuTour); }));
-  ziel.querySelector('#knopfNeuAnleitung').addEventListener('click', () => { location.hash = '#hilfe'; });
-  ziel.querySelector('#knopfNeuZu').addEventListener('click', () => { fertig(); ziel.innerHTML = ''; });
+  ziel.querySelectorAll('[data-neu-anleitung]').forEach((k) => k.addEventListener('click', () => { location.hash = '#hilfe'; }));
+  ziel.querySelectorAll('[data-neu-zu]').forEach((k) => k.addEventListener('click', () => {
+    const w = neuJson('usce.neu.weg', []); w.push(k.dataset.neuZu); schreiben('usce.neu.weg', JSON.stringify(w.slice(-20)));
+    updateNewsZeigen(b);
+  }));
+  const bahn = ziel.querySelector('.neu-bahn');
+  if (bahn) {
+    const punkte = ziel.querySelectorAll('.neu-punkte i');
+    const drehen = () => {
+      const w = bahn.clientWidth || 1, pos = bahn.scrollLeft / w;
+      bahn.querySelectorAll('.karte-update').forEach((c, i) => {
+        const d = Math.max(-1, Math.min(1, i - pos));
+        c.style.transform = `perspective(900px) rotateY(${d * -35}deg) scale(${1 - Math.abs(d) * 0.08})`;
+        c.style.opacity = String(1 - Math.abs(d) * 0.35);
+      });
+      const akt = Math.round(pos);
+      punkte.forEach((p, i) => p.classList.toggle('an', i === akt));
+    };
+    bahn.addEventListener('scroll', () => requestAnimationFrame(drehen), { passive: true });
+    bahn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); bahn.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * bahn.clientWidth, behavior: 'smooth' });
+    });
+    drehen();
+  }
 }
 
 /** true, wenn Version a neuer ist als b ('0.9.18' > '0.9.9'). */
@@ -510,4 +578,9 @@ if (typeof benutzer !== 'undefined' && benutzer && /^#hilfe/.test(location.hash)
 (function tutMenue() {
   const k = $('knopfAnleitung');
   if (k) k.addEventListener('click', () => { if (typeof menueOeffnen === 'function') menueOeffnen(false); location.hash = '#hilfe'; });
+})();
+
+// 0.9.20: app.js zeichnet die Startseite beim Kaltstart, bevor diese Datei geladen ist – Update-Karten dann hier nachholen.
+(function updateNachholen() {
+  try { if (typeof benutzer !== 'undefined' && benutzer && $('startUpdate') && !$('startUpdate').innerHTML.trim()) updateNewsZeigen(benutzer); } catch (e) { /* egal */ }
 })();

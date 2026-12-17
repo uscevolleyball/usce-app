@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.19',
+  VERSION: '0.9.20',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -80,7 +80,7 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
@@ -207,6 +207,14 @@ function appVerarbeiten_(a) {
     case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
     case 'werSetzen':     return appMitSitzung_(a.token, function (b) { return appWerSetzen_(b, a); });
+    case 'trikot':        return appMitSitzung_(a.token, function (b) { return appTrikot2_(b, a); });
+    case 'trikotBild':    return appMitSitzung_(a.token, function (b) { return appTrikotBild_(b, a); });
+    case 'trikotGruppe':  return appMitSitzung_(a.token, function (b) { return appTrikotGruppe_(b, a); });
+    case 'trikotVariante': return appMitSitzung_(a.token, function (b) { return appTrikotVariante_(b, a); });
+    case 'trikotEntscheiden': return appMitSitzung_(a.token, function (b) { return appTrikotEntscheiden_(b, a); });
+    case 'trikotSponsor': return appMitSitzung_(a.token, function (b) { return appTrikotSponsor_(b, a); });
+    case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
+    case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');

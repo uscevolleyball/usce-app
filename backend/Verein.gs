@@ -3621,3 +3621,318 @@ function appTerminIdsUmstellen_(o, neu) {
     if (n) r.setValues(v);
   });
 }
+
+
+// ───────────── 0.9.20: Trikots (Basti 17.12.) ─────────────
+// Obmann legt Trikot-Gruppen an (ein Trikot für mehrere Kader, z. B. Kleinfeld = U13, U14, U16 T2; Minivolleys eigenes),
+// mit Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namensaufdruck; 2LLD/3LLD z. B. 1–99 ohne Ersatz) und optionalen Größen.
+// Je Gruppe 2–4 freigegebene Varianten (Bilder). Mitglieder wählen im Profil Nummer (je Gruppe nur einmal), Größe (wenn
+// vorgegeben) und stimmen für eine Variante; die Mehrheit entscheidet. Ersatznummern vergeben nur Obmann/Trainer:in.
+// Sponsorenlogos lädt der Obmann hoch und markiert Pflicht-Sponsoren. Freigeschaltete Trainer:innen laden eigene Designs
+// für ihre Gruppe hoch (Antrag, muss alle Pflicht-Sponsoren enthalten), der Obmann gibt frei oder lehnt mit Grund ab.
+// Einstellungen: Skripteigenschaft TRIKOT (JSON). Bilder: Vereins-Drive „App Trikots“ (privat, nur über die API).
+// Wahl je Mitglied und Gruppe: Tab „App-Trikots“ der Obmann-Datei.
+
+var APP_TAB_TRIKOT = 'App-Trikots';
+var APP_KOPF_TRIKOT = ['Mitglieds-ID', 'Name', 'Gruppe', 'Nummer', 'Ersatz', 'Stimme (Variante)', 'Größe', 'Geändert am', 'Geändert von'];
+var APP_TRIKOT_ORDNER = 'App Trikots', APP_TRIKOT_BILD_MAX = 700000, APP_TRIKOT_MAX_VAR = 4;
+var APP_TRIKOT_START = { gruppen: [
+  { id: 'G1', name: 'Minivolleys', kader: ['Minivolleys'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] },
+  { id: 'G2', name: 'Kleinfeld', kader: ['U13', 'U14', 'U16 T2'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] }],
+  varianten: [], sponsoren: [], nr: 2 };
+
+function appTrikotEinst_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('TRIKOT'), e = null;
+  try { e = raw ? JSON.parse(raw) : null; } catch (x) { e = null; }
+  e = e || JSON.parse(JSON.stringify(APP_TRIKOT_START));
+  ['gruppen', 'varianten', 'sponsoren'].forEach(function (k) { if (!Array.isArray(e[k])) e[k] = []; });
+  e.nr = Number(e.nr) || 0;
+  return e;
+}
+function appTrikotSpeichernEinst_(e) { PropertiesService.getScriptProperties().setProperty('TRIKOT', JSON.stringify(e)); }
+function appTrikotNeueId_(e, p) { e.nr += 1; return p + e.nr; }
+
+function appTrikotTab_(o) {
+  return o.getSheetByName(APP_TAB_TRIKOT) || appBlatt_(o, APP_TAB_TRIKOT, 'Trikotnummer, Größe und Stimme für die Trikot-Variante je Mitglied und Trikot-Gruppe (aus der App)',
+    APP_KOPF_TRIKOT, [95, 200, 130, 70, 70, 160, 80, 130, 160]);
+}
+
+function appTrikotWahlen_(o) {
+  var s = o.getSheetByName(APP_TAB_TRIKOT), out = [];
+  if (!s || s.getLastRow() < APP.R0) return out;
+  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_TRIKOT.length).getValues().forEach(function (z, i) {
+    var id = String(z[0] || '').trim(), g = String(z[2] || '').trim();
+    if (!id || !g) return;
+    out.push({ id: id, name: String(z[1] || ''), gruppe: g, nummer: Number(z[3]) || 0, ersatz: z[4] === true || /^ja$/i.test(String(z[4])),
+      stimme: String(z[5] || '').trim(), groesse: String(z[6] || '').trim(), zeile: APP.R0 + i });
+  });
+  return out;
+}
+
+/** Zeile für Mitglied+Gruppe schreiben (felder: nummer, ersatz, stimme, groesse – nur gesetzte werden geändert). */
+function appTrikotZeileSetzen_(o, m, gruppe, felder, von) {
+  var s = appTrikotTab_(o), alt = appTrikotWahlen_(o).filter(function (w) { return w.id === m.id && w.gruppe === gruppe.id; })[0];
+  var w = alt || { nummer: 0, ersatz: false, stimme: '', groesse: '' };
+  Object.keys(felder).forEach(function (k) { w[k] = felder[k]; });
+  var zeile = [m.id, m.nachname + ' ' + m.vorname, gruppe.id, w.nummer || '', !!w.ersatz, w.stimme || '', w.groesse || '', new Date(), von];
+  if (alt) s.getRange(alt.zeile, 1, 1, zeile.length).setValues([zeile]);
+  else s.appendRow(zeile);
+}
+
+function appTrikotGruppenVon_(e, kader) {
+  return e.gruppen.filter(function (g) { return g.kader.some(function (k) { return kader.some(function (x) { return appNorm_(x) === appNorm_(k); }); }); });
+}
+
+/** Belegte Nummern einer Gruppe (ohne die eigene Karte). */
+function appTrikotBelegt_(wahlen, gid, ohneId) {
+  var b = {};
+  wahlen.forEach(function (w) { if (w.gruppe === gid && w.nummer && w.id !== ohneId) b[w.nummer] = w.id; });
+  return b;
+}
+
+function appTrikotStimmen_(wahlen, gid) {
+  var st = {};
+  wahlen.forEach(function (w) { if (w.gruppe === gid && w.stimme) st[w.stimme] = (st[w.stimme] || 0) + 1; });
+  return st;
+}
+
+function appTrikotVarianteOut_(v, mitAntrag) {
+  var x = { id: v.id, gruppe: v.gruppe, name: v.name, bild: v.bild, status: v.status, vonName: v.vonName || '', am: v.am || '' };
+  if (mitAntrag) { x.grund = v.grund || ''; x.sponsorenOk = !!v.sponsorenOk; }
+  return x;
+}
+
+/** Ansicht Obmann/Trainer:in: Gruppen, Varianten, Sponsoren, Mitglieder je Gruppe; Ansicht Mitglied: eigene Karten. */
+function appTrikot2_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), e = appTrikotEinst_(), wahlen = appTrikotWahlen_(o);
+  var sicht = String(a.ansicht || ''), obmann = sicht === 'obmann' && appHatRolle_(b, 'obmann'), trainer = sicht === 'trainer' && appHatRolle_(b, 'trainer');
+  var pflicht = e.sponsoren.filter(function (s) { return s.pflicht; });
+  var r = { ok: true, sponsoren: e.sponsoren, preis: appTrikot_(o).betrag };
+  if (obmann || trainer) {
+    var meine = trainer ? appMeineKader_(o, b) : null;
+    var gruppen = obmann ? e.gruppen : e.gruppen.filter(function (g) { return g.kader.some(function (k) { return meine[k]; }); });
+    var alle = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv'; });
+    r.darfVerwalten = obmann && !b.nurLesen;
+    r.darfNummern = (obmann && !b.nurLesen) || trainer;
+    r.kaderAlle = Object.keys(appBekannteKader_(o)).sort();
+    r.gruppen = gruppen.map(function (g) {
+      var ids = {}, st = appTrikotStimmen_(wahlen, g.id);
+      var mitglieder = alle.filter(function (m) { return appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length; }).map(function (m) {
+        ids[m.id] = true;
+        var w = wahlen.filter(function (x) { return x.id === m.id && x.gruppe === g.id; })[0] || {};
+        return { id: m.id, name: m.nachname + ' ' + m.vorname, kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '' };
+      }).sort(function (x, y) { return (x.nummer || 999) - (y.nummer || 999) || x.name.localeCompare(y.name); });
+      var darfDesign = obmann ? false : (g.design || []).indexOf(b.email) >= 0;
+      return { id: g.id, name: g.name, kader: g.kader, von: g.von, bis: g.bis, ersatzVon: g.ersatzVon, ersatzBis: g.ersatzBis, groessen: g.groessen || [], ohneNummern: !!g.ohneNummern,
+        design: obmann ? (g.design || []) : [], darfDesign: darfDesign, mitglieder: mitglieder, stimmen: st,
+        varianten: e.varianten.filter(function (v) { return v.gruppe === g.id && (v.status === 'frei' || obmann || v.von === b.email); })
+          .map(function (v) { return appTrikotVarianteOut_(v, true); }) };
+    });
+    if (obmann) r.trainer = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.rollen.indexOf('trainer') >= 0; })
+      .map(function (u) { return { email: u.email, name: u.name }; }).sort(function (x, y) { return x.name.localeCompare(y.name); });
+    r.antraege = e.varianten.filter(function (v) { return v.status === 'antrag' && (obmann || v.von === b.email); }).length;
+    r.pflicht = pflicht.map(function (s) { return s.name; });
+    return r;
+  }
+  // Mitglied: je eigener Karte (auch Geschwister) die passenden Gruppen
+  var mm = appMeinMitglied_(o, b), karten = [mm.m].concat(mm.weitere || []).filter(function (x) { return x && x.id; });
+  r.karten = karten.map(function (m) {
+    return { id: m.id, vorname: m.vorname, gruppen: appTrikotGruppenVon_(e, m.kader).map(function (g) {
+      var w = wahlen.filter(function (x) { return x.id === m.id && x.gruppe === g.id; })[0] || {};
+      var belegt = appTrikotBelegt_(wahlen, g.id, m.id);
+      return { id: g.id, name: g.name, von: g.von, bis: g.bis, groessen: g.groessen || [], ohneNummern: !!g.ohneNummern, belegt: Object.keys(belegt).map(Number),
+        nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '', stimmen: appTrikotStimmen_(wahlen, g.id),
+        varianten: e.varianten.filter(function (v) { return v.gruppe === g.id && v.status === 'frei'; }).map(function (v) { return appTrikotVarianteOut_(v, false); }) };
+    }) };
+  }).filter(function (k) { return k.gruppen.length; });
+  return r;
+}
+
+/** Bild einer Variante oder eines Sponsors (nur IDs aus den Trikot-Einstellungen). */
+function appTrikotBild_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var e = appTrikotEinst_(), id = String(a.id || '');
+  var bekannt = e.varianten.some(function (v) { return v.bild === id; }) || e.sponsoren.some(function (s) { return s.bild === id; });
+  if (!id || !bekannt) return appFehler_('EINGABE', 'Unbekanntes Bild.');
+  var c = CacheService.getScriptCache(), hit = c.get('tb:' + id);
+  if (hit) return { ok: true, id: id, bild: hit };
+  try {
+    var bl = DriveApp.getFileById(id).getBlob(), url = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes());
+    try { c.put('tb:' + id, url, 21600); } catch (x) { }
+    return { ok: true, id: id, bild: url };
+  } catch (x) { return appFehler_('DATEI', 'Bild nicht gefunden.'); }
+}
+
+function appTrikotBildAblegen_(bild, name) {
+  var m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(bild || ''));
+  if (!m) return null;
+  if (m[2].length > APP_TRIKOT_BILD_MAX * 4 / 3) return 'gross';
+  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], name + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]));
+  var f = appOrdner_(null, APP_TRIKOT_ORDNER).createFile(blob);
+  try { CacheService.getScriptCache().put('tb:' + f.getId(), 'data:image/' + m[1] + ';base64,' + m[2], 21600); } catch (x) { }
+  return f.getId();
+}
+function appTrikotBildWeg_(id) { if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (x) { } } }
+
+function appTrikotObmann_(b, a) { return appHatRolle_(b, 'obmann') && !b.nurLesen && String(a.ansicht || 'obmann') === 'obmann'; }
+
+/** Obmann: Gruppe anlegen/ändern/löschen. */
+function appTrikotGruppe_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Nur der Obmann verwaltet Trikot-Gruppen.');
+  var e = appTrikotEinst_(), g = e.gruppen.filter(function (x) { return x.id === a.id; })[0];
+  if (a.loeschen) {
+    if (!g) return appFehler_('EINGABE', 'Gruppe nicht gefunden.');
+    e.gruppen = e.gruppen.filter(function (x) { return x.id !== g.id; });
+    e.varianten.filter(function (v) { return v.gruppe === g.id; }).forEach(function (v) { appTrikotBildWeg_(v.bild); });
+    e.varianten = e.varianten.filter(function (v) { return v.gruppe !== g.id; });
+    appTrikotSpeichernEinst_(e);
+    return { ok: true, text: 'Trikot-Gruppe „' + g.name + '“ entfernt (eingetragene Nummern bleiben im Tab ' + APP_TAB_TRIKOT + ').' };
+  }
+  var name = String(a.name || '').replace(/[<>]/g, '').trim().slice(0, 40);
+  var kader = (Array.isArray(a.kader) ? a.kader : []).map(function (k) { return String(k).trim().slice(0, 40); }).filter(String);
+  var zahl = function (x, d) { var n = Math.floor(Number(x)); return isNaN(n) || x === '' || x === null || x === undefined ? d : n; };
+  var ohne = a.ohneNummern === true;   // z. B. Hobby (Basti 17.12.): Trikot als Fanartikel, keine Nummern
+  var von = ohne ? 0 : zahl(a.von, 1), bis = ohne ? 0 : zahl(a.bis, 39), ev = ohne ? 0 : zahl(a.ersatzVon, 0), eb = ohne ? 0 : zahl(a.ersatzBis, 0);
+  if (!name || !kader.length) return appFehler_('EINGABE', 'Bitte Namen und mindestens einen Kader angeben.');
+  if (!ohne && bis < 1) return appFehler_('EINGABE', 'Nummernbereich ungültig – oder „ohne Nummern“ wählen.');
+  if (von < 0 || bis > 99 || von > bis) return appFehler_('EINGABE', 'Nummernbereich ungültig (0–99).');
+  if ((ev || eb) && (ev > eb || ev < 0 || eb > 99 || !(eb < von || ev > bis))) return appFehler_('EINGABE', 'Ersatz-Nummern müssen außerhalb des normalen Bereichs liegen (0–99).');
+  var andere = e.gruppen.filter(function (x) { return !g || x.id !== g.id; });
+  var doppelt = kader.filter(function (k) { return andere.some(function (x) { return x.kader.some(function (y) { return appNorm_(y) === appNorm_(k); }); }); });
+  if (doppelt.length) return appFehler_('EINGABE', 'Schon in einer anderen Trikot-Gruppe: ' + doppelt.join(', '));
+  var groessen = (Array.isArray(a.groessen) ? a.groessen : String(a.groessen || '').split(/[,;]/)).map(function (x) { return String(x).replace(/[<>]/g, '').trim().slice(0, 10); }).filter(String).slice(0, 20);
+  var trainerMails = appAlleBenutzer_().map(function (u) { return u.email; });
+  var design = (Array.isArray(a.design) ? a.design : []).map(appEmail_).filter(function (x) { return trainerMails.indexOf(x) >= 0; });
+  if (!g) { g = { id: appTrikotNeueId_(e, 'G') }; e.gruppen.push(g); }
+  g.name = name; g.kader = kader; g.von = von; g.bis = bis; g.ersatzVon = ev || 0; g.ersatzBis = eb || 0; g.groessen = groessen; g.design = design; g.ohneNummern = ohne;
+  appTrikotSpeichernEinst_(e);
+  return { ok: true, id: g.id, text: 'Trikot-Gruppe „' + name + '“ gespeichert.' };
+}
+
+/** Variante hochladen: Obmann direkt frei; freigeschaltete Trainer:in als Antrag (Pflicht-Sponsoren bestätigen). Löschen: Obmann oder eigener Antrag. */
+function appTrikotVariante_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var e = appTrikotEinst_(), obmann = appTrikotObmann_(b, a);
+  if (a.loeschen) {
+    var v = e.varianten.filter(function (x) { return x.id === a.id; })[0];
+    if (!v) return appFehler_('EINGABE', 'Variante nicht gefunden.');
+    if (!obmann && !(v.von === b.email && v.status !== 'frei')) return appFehler_('ROLLE', 'Nur der Obmann entfernt freigegebene Varianten.');
+    e.varianten = e.varianten.filter(function (x) { return x.id !== v.id; });
+    appTrikotBildWeg_(v.bild);
+    appTrikotSpeichernEinst_(e);
+    return { ok: true, text: 'Variante „' + v.name + '“ entfernt.' };
+  }
+  var g = e.gruppen.filter(function (x) { return x.id === a.gruppe; })[0];
+  if (!g) return appFehler_('EINGABE', 'Trikot-Gruppe nicht gefunden.');
+  if (!obmann) {
+    if (!appHatRolle_(b, 'trainer') || (g.design || []).indexOf(b.email) < 0) return appFehler_('ROLLE', 'Eigene Designs nur nach Freischaltung durch den Obmann.');
+    var pflicht = e.sponsoren.filter(function (s) { return s.pflicht; });
+    if (pflicht.length && a.sponsorenOk !== true) return appFehler_('EINGABE', 'Bitte bestätigen, dass alle Pflicht-Sponsoren auf dem Design sind: ' + pflicht.map(function (s) { return s.name; }).join(', '));
+  }
+  var frei = e.varianten.filter(function (x) { return x.gruppe === g.id && x.status === 'frei'; }).length;
+  if (obmann && frei >= APP_TRIKOT_MAX_VAR) return appFehler_('EINGABE', 'Höchstens ' + APP_TRIKOT_MAX_VAR + ' Varianten je Gruppe – bitte zuerst eine entfernen.');
+  var name = String(a.name || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'Variante';
+  var bild = appTrikotBildAblegen_(a.bild, 'Trikot ' + g.name + ' ' + name);
+  if (bild === 'gross') return appFehler_('EINGABE', 'Bild zu groß. Bitte ein kleineres wählen.');
+  if (!bild) return appFehler_('EINGABE', 'Bild nicht lesbar. Bitte JPG oder PNG wählen.');
+  var v2 = { id: appTrikotNeueId_(e, 'V'), gruppe: g.id, name: name, bild: bild, status: obmann ? 'frei' : 'antrag', von: b.email, vonName: b.name,
+    am: appIso_(appHeute_()), sponsorenOk: obmann ? true : a.sponsorenOk === true, grund: '' };
+  e.varianten.push(v2);
+  appTrikotSpeichernEinst_(e);
+  if (!obmann) appPushAn_(appObmannMails_(), { titel: 'Trikot-Antrag: ' + g.name, text: b.name + ' hat das Design „' + name + '“ zur Freigabe eingereicht.', link: '#trikot' });
+  return { ok: true, id: v2.id, text: obmann ? 'Variante „' + name + '“ freigegeben.' : 'Design „' + name + '“ als Antrag an den Obmann geschickt.' };
+}
+
+/** Obmann: Antrag freigeben oder ablehnen (Grund Pflicht). */
+function appTrikotEntscheiden_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Nur der Obmann gibt Trikot-Designs frei.');
+  var e = appTrikotEinst_(), v = e.varianten.filter(function (x) { return x.id === a.id; })[0];
+  if (!v || v.status !== 'antrag') return appFehler_('EINGABE', 'Kein offener Antrag.');
+  var ja = a.entscheidung === 'frei', grund = String(a.grund || '').replace(/[<>]/g, '').trim().slice(0, 300);
+  if (!ja && !grund) return appFehler_('EINGABE', 'Bitte einen Grund für die Ablehnung angeben.');
+  if (ja && e.varianten.filter(function (x) { return x.gruppe === v.gruppe && x.status === 'frei'; }).length >= APP_TRIKOT_MAX_VAR)
+    return appFehler_('EINGABE', 'Diese Gruppe hat schon ' + APP_TRIKOT_MAX_VAR + ' Varianten – bitte zuerst eine entfernen.');
+  v.status = ja ? 'frei' : 'abgelehnt'; v.grund = grund;
+  appTrikotSpeichernEinst_(e);
+  appPushAn_([v.von], { titel: ja ? 'Trikot-Design freigegeben' : 'Trikot-Design abgelehnt', text: '„' + v.name + '“' + (ja ? ' steht jetzt zur Wahl.' : ': ' + grund), link: '#trikot' });
+  return { ok: true, text: ja ? 'Design „' + v.name + '“ freigegeben.' : 'Design „' + v.name + '“ abgelehnt.' };
+}
+
+/** Obmann: Sponsorenlogo hochladen, Pflicht umschalten, entfernen. */
+function appTrikotSponsor_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Nur der Obmann verwaltet Sponsoren.');
+  var e = appTrikotEinst_(), s = e.sponsoren.filter(function (x) { return x.id === a.id; })[0];
+  if (a.loeschen || a.pflicht !== undefined && s) {
+    if (!s) return appFehler_('EINGABE', 'Sponsor nicht gefunden.');
+    if (a.loeschen) { e.sponsoren = e.sponsoren.filter(function (x) { return x.id !== s.id; }); appTrikotBildWeg_(s.bild); }
+    else s.pflicht = a.pflicht === true;
+    appTrikotSpeichernEinst_(e);
+    return { ok: true, text: a.loeschen ? 'Sponsor „' + s.name + '“ entfernt.' : (s.pflicht ? '„' + s.name + '“ muss aufs Trikot.' : '„' + s.name + '“ ist kein Pflicht-Sponsor mehr.') };
+  }
+  var name = String(a.name || '').replace(/[<>]/g, '').trim().slice(0, 40);
+  if (!name) return appFehler_('EINGABE', 'Bitte den Namen des Sponsors angeben.');
+  var bild = appTrikotBildAblegen_(a.bild, 'Sponsor ' + name);
+  if (bild === 'gross') return appFehler_('EINGABE', 'Logo zu groß. Bitte ein kleineres wählen.');
+  if (!bild) return appFehler_('EINGABE', 'Logo nicht lesbar. Bitte PNG oder JPG wählen.');
+  e.sponsoren.push({ id: appTrikotNeueId_(e, 'S'), name: name, bild: bild, pflicht: a.pflicht !== false });
+  appTrikotSpeichernEinst_(e);
+  return { ok: true, text: 'Sponsor „' + name + '“ gespeichert.' };
+}
+
+function appTrikotNummerPruefen_(wahlen, g, id, nr, ersatzErlaubt) {
+  if (!nr) return '';
+  if (g.ohneNummern) return 'Für „' + g.name + '“ gibt es keine Trikotnummern.';
+  var normal = nr >= g.von && nr <= g.bis, ersatz = g.ersatzVon && nr >= g.ersatzVon && nr <= g.ersatzBis;
+  if (!normal && !ersatz) return 'Nummer ' + nr + ' liegt nicht im Bereich ' + g.von + '–' + g.bis + (g.ersatzVon ? ' (Ersatz ' + g.ersatzVon + '–' + g.ersatzBis + ')' : '') + '.';
+  if (ersatz && !ersatzErlaubt) return 'Ersatz-Nummern (' + g.ersatzVon + '–' + g.ersatzBis + ') vergeben nur Obmann oder Trainer:in.';
+  if (appTrikotBelegt_(wahlen, g.id, id)[nr]) return 'Nummer ' + nr + ' ist in „' + g.name + '“ schon vergeben.';
+  return '';
+}
+
+/** Mitglied: Nummer, Größe, Stimme für eigene Karte (auch Geschwister). */
+function appTrikotWahl_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), e = appTrikotEinst_(), mm = appMeinMitglied_(o, b);
+  var m = [mm.m].concat(mm.weitere || []).filter(function (x) { return x && x.id === a.id; })[0];
+  if (!m) return appFehler_('EINGABE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  var g = appTrikotGruppenVon_(e, m.kader).filter(function (x) { return x.id === a.gruppe; })[0];
+  if (!g) return appFehler_('EINGABE', 'Für diesen Kader gibt es (noch) kein Trikot.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var wahlen = appTrikotWahlen_(o), alt = wahlen.filter(function (w) { return w.id === m.id && w.gruppe === g.id; })[0] || {};
+    var nr = Math.floor(Number(a.nummer)) || 0;
+    if (alt.ersatz && nr !== alt.nummer) return appFehler_('EINGABE', 'Deine Ersatz-Nummer ändert nur Obmann oder Trainer:in.');
+    var f = alt.ersatz && nr === alt.nummer ? '' : appTrikotNummerPruefen_(wahlen, g, m.id, nr, false);
+    if (f) return appFehler_('EINGABE', f);
+    var gr = String(a.groesse || '').trim();
+    if (g.groessen && g.groessen.length && gr && g.groessen.indexOf(gr) < 0) return appFehler_('EINGABE', 'Bitte eine Größe aus der Liste wählen.');
+    if (g.groessen && g.groessen.length && !gr) return appFehler_('EINGABE', 'Bitte eine Größe wählen.');
+    var st = String(a.stimme || '').trim();
+    if (st && !e.varianten.some(function (v) { return v.id === st && v.gruppe === g.id && v.status === 'frei'; })) return appFehler_('EINGABE', 'Diese Variante steht nicht zur Wahl.');
+    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: !!alt.ersatz && nr === alt.nummer, groesse: gr, stimme: st }, b.name);
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Trikot für ' + m.vorname + ' gespeichert' + (nr ? ' – Nummer ' + nr : '') + '.' };
+}
+
+/** Obmann/Trainer:in: Nummer (auch Ersatz) für ein Mitglied setzen oder freigeben. */
+function appTrikotNummer_(b, a) {
+  var obmann = appTrikotObmann_(b, a), trainer = String(a.ansicht || '') === 'trainer' && appHatRolle_(b, 'trainer');
+  if (!obmann && !trainer) return appFehler_('ROLLE', 'Nur Obmann und Trainer:innen vergeben Nummern.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), e = appTrikotEinst_(), g = e.gruppen.filter(function (x) { return x.id === a.gruppe; })[0];
+  if (!g) return appFehler_('EINGABE', 'Trikot-Gruppe nicht gefunden.');
+  if (trainer && !obmann) {
+    var meine = appMeineKader_(o, b);
+    if (!g.kader.some(function (k) { return meine[k]; })) return appFehler_('ROLLE', 'Nur für deine Kader.');
+  }
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === a.id; })[0];
+  if (!m || !appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length) return appFehler_('EINGABE', 'Mitglied gehört nicht zu dieser Trikot-Gruppe.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var nr = Math.floor(Number(a.nummer)) || 0, f = appTrikotNummerPruefen_(appTrikotWahlen_(o), g, m.id, nr, true);
+    if (f) return appFehler_('EINGABE', f);
+    var ersatz = !!(nr && g.ersatzVon && nr >= g.ersatzVon && nr <= g.ersatzBis);
+    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: ersatz }, b.name);
+    return { ok: true, text: nr ? m.vorname + ' ' + m.nachname + ': Nummer ' + nr + (ersatz ? ' (Ersatz, ohne Namen)' : '') : 'Nummer von ' + m.vorname + ' ' + m.nachname + ' freigegeben.' };
+  } finally { lock.releaseLock(); }
+}
