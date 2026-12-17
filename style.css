@@ -882,7 +882,7 @@ summary .bz-faellig { margin-left: 4px; }
 .zahl-dialog { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
 
 /* 0.9.13 Layout-Kontrolle (Basti 15.12.): Karten innerhalb der Seiten-Container (z. B. #eingabenInhalt) hatten keinen Abstand */
-#seite > div { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+#seite > div:not(.umschalter) { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 #seite > div:empty { display: none; }
 .karte { min-width: 0; }
 .karte input, .karte select, .karte textarea { max-width: 100%; box-sizing: border-box; }
@@ -1029,3 +1029,33 @@ details.extras > summary { font-weight: 700; cursor: pointer; }
 .st-eintrag .st-live:empty { display: none; }
 .st-live .live-form { flex: 1 1 100%; }
 .st-eintrag > .knopf-klein { margin: 0; }
+
+/* 0.9.17: Anleitung & Tutorial */
+.tut-inhalt { margin: 8px 0 12px; padding-left: 22px; display: grid; gap: 4px; }
+.tut-inhalt a { color: var(--gold); font-weight: 600; }
+.tut-kapitel { scroll-margin-top: 120px; }
+.tut-thema { border-top: 1px solid var(--rand); padding: 10px 0; }
+.tut-thema summary { cursor: pointer; font-weight: 600; display: flex; gap: 10px; align-items: center; list-style: none; }
+.tut-thema summary::-webkit-details-marker { display: none; }
+.tut-thema summary::after { content: '›'; margin-left: auto; color: var(--gold); transition: transform .2s; }
+.tut-thema[open] summary::after { transform: rotate(90deg); }
+.tut-nr { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--gold-flaeche-2); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.tut-text { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
+.tour-ring { position: fixed; z-index: 90; border: 2px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 18px var(--gold); pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; animation: tour-puls 1.6s ease-in-out infinite; }
+@keyframes tour-puls { 50% { box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 4px var(--gold); } }
+@media (prefers-reduced-motion: reduce) { .tour-ring { animation: none; transition: none; } }
+.tour-blase { position: fixed; z-index: 91; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(92vw, 420px); box-sizing: border-box; background: var(--flaeche); color: var(--text); border: 1px solid var(--gold); border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.tour-blase p { margin: 0 0 8px; line-height: 1.4; }
+.tour-kopf { display: flex; justify-content: space-between; gap: 10px; color: var(--gold); font-size: .9rem; }
+.tour-tipp { color: var(--gold-hell); font-weight: 600; }
+.tour-knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.tour-knoepfe .knopf-klein { margin: 0; width: auto; }
+.tut-willkommen { width: min(92vw, 440px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 18px; }
+.tut-willkommen::backdrop { background: rgba(0,0,0,.6); }
+.tut-willkommen h2 { margin-top: 0; }
+.tut-install { border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.tut-install h3 { margin: 0 0 6px; font-size: 1rem; }
+.tut-install ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.tour-kopf span { white-space: nowrap; }
+.kassa-tabs { display: flex; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+.kassa-tabs button { flex: 0 0 auto; width: auto; padding: 0 14px; }

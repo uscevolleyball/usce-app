@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.16';
+const APP_VERSION = '0.9.17';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -537,7 +537,7 @@ function appZeigen(b) {
     seiteZeichnen();
     return;
   }
-  const reiter = Object.keys(SEITEN).filter((k) => SEITEN[k].sichtbar(b));
+  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
   navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel}</span></a>`).join('');
   navi.style.setProperty('--reiter', reiter.length);
   navi.hidden = false;
@@ -548,6 +548,7 @@ function appZeigen(b) {
   kindLeiste(b);
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
+  setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -4268,7 +4269,7 @@ async function eventsLaden(art) {
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
   if (art === 'live') {
-    const kommend = r.live.filter((x) => x.datum >= r.heute).reverse(), vorbei = r.live.filter((x) => x.datum < r.heute);
+    const lv = r.live || []; const kommend = lv.filter((x) => x.datum >= r.heute).reverse(), vorbei = lv.filter((x) => x.datum < r.heute);
     const z = (x) => `<li><div><strong>${esc(x.kader)}</strong>${x.bezeichnung ? ' · ' + esc(x.bezeichnung) : ''}<span class="hinweis klein">${esc(datumText(x.datum))}${x.ort ? ' · ' + esc(x.ort) : ''}</span></div>
       <a class="knopf knopf-klein live-knopf" href="${esc(x.url)}" target="_blank" rel="noopener">${x.datum < r.heute ? '▶ Ansehen' : '🔴 Live'}</a></li>`;
     ziel.innerHTML = `<section class="karte"><h2>🔴 Live</h2><p class="hinweis klein">Livestreams unserer Spiele auf YouTube. Den Link tragen Obmann oder Haupttrainer:in beim Spieltag ein.</p>
@@ -4282,7 +4283,7 @@ async function eventsLaden(art) {
         ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
         ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}</div></li>`;
   ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">Heimspiele und Vereinsfeste der nächsten Monate.</p>
-      ${r.events.length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
+      ${(r.events || []).length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
 }
 
 // Fahrgemeinschaft + Chat im Termin

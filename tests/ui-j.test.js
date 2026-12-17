@@ -30,6 +30,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block', acceptDownloads: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     page.on('dialog', d => d.accept());
@@ -69,7 +70,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#navi');
     // Kassier allein: nur Start + Kassa, keine Termine
     const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
-    ok(navi.join('|') === 'Start|Kassa', name + ': Navigation Kassier ' + navi.join('|'));
+    ok(navi.join('|') === 'Start|Events|Live|Kassa', name + ': Navigation Kassier ' + navi.join('|'));
     await page.waitForFunction(() => /3 PRAE zur Überweisung/.test((document.querySelector('#startKassa') || {}).textContent || ''));
     ok(/1\.017,50 €/.test(await page.$eval('#startKassa', e => e.textContent)), name + ': Startseite zeigt offene Überweisungen');
     ok(!aufrufe.some(a => a.aktion === 'termine'), name + ': keine Termine-Anfrage');

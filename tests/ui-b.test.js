@@ -34,6 +34,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     let offline = false; const aufrufe = [];
@@ -79,7 +80,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok(e && e.coTrainings === true && e.kader.join() === 'Kleinfeld,U18', name + ': Auswahl gespeichert (Kader + Co-Trainings)');
     await page.screenshot({ path: `${OUT}/${name}-b1b-auswahl.png`, fullPage: true });
     // Ansicht wechseln
-    ok((await page.$$('#navi a')).length === 6 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Eingaben, Kader, Anwesenheit');
+    ok((await page.$$('#navi a')).length === 9 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Eingaben, Kader, Anwesenheit, Spieltage, Events, Live');
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     await page.waitForSelector('#navi a[data-seite=obmann]');
     ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
