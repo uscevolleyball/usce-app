@@ -1110,3 +1110,5 @@ a.pkopf-link:active .ava, a.pkopf-link:focus-visible .ava { outline: 2px solid v
 .person-kopf h2 { margin: 0; }
 .person-kopf p { margin: 2px 0 4px; }
 .person-kader { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+/* 0.9.18: lange Reiternamen (Sondertrainings) zweizeilig mit Trennstrich statt „…“ */
+.navi a span { white-space: normal; hyphens: manual; -webkit-hyphens: manual; line-height: 1.15; overflow-wrap: normal; }

@@ -80,7 +80,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok(e && e.coTrainings === true && e.kader.join() === 'Kleinfeld,U18', name + ': Auswahl gespeichert (Kader + Co-Trainings)');
     await page.screenshot({ path: `${OUT}/${name}-b1b-auswahl.png`, fullPage: true });
     // Ansicht wechseln
-    ok((await page.$$('#navi a')).length === 9 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Eingaben, Kader, Anwesenheit, Spieltage, Events, Live');
+    ok((await page.$$('#navi a')).length === 10 && !!(await page.$('#navi a[data-seite=prae]')) && !!(await page.$('#navi a[data-seite=eingaben]')) && !!(await page.$('#navi a[data-seite=beleg]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Sondertrainings, Beleg, Kader, Anwesenheit, Spieltage, Events, Live');
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     await page.waitForSelector('#navi a[data-seite=obmann]');
     ok(!(await page.$('#navi a[data-seite=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');

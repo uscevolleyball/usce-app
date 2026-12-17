@@ -107,7 +107,10 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     await page.click('form.entfernen button');
     await page.waitForTimeout(300);
     ok(aufrufe.some(a => a.aktion === 'sondertagEntfernen'), name + ': Eintrag entfernen');
-    // Beleg
+    // Beleg (0.9.18: eigener Reiter „Beleg“, „Eingaben“ heißt jetzt „Sondertrainings“)
+    ok((await page.textContent('#navi a[data-seite=eingaben]')).replace(/\u00ad/g, '').trim() === 'Sondertrainings' && !(await page.$('#eingabenInhalt #formBeleg')), name + ': Reiter Sondertrainings ohne Beleg');
+    await page.click('#navi a[data-seite=beleg]'); await page.waitForSelector('#formBeleg');
+    ok(!(await page.$('#formSonder')), name + ': Reiter Beleg nur mit Beleg-Formular');
     await page.setInputFiles('#formBeleg input[type=file]', { name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
     await page.fill('#formBeleg input[name=betrag]', '12,30');
     await page.fill('#formBeleg input[name=text]', 'Tape');

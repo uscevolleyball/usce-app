@@ -460,7 +460,8 @@ const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
   termine: { titel: 'Termine', sichtbar: (b) => TERMIN_ROLLEN.some((r) => hatRolle(b, r)) && ansicht(b) !== 'kassier', zeichnen: seiteTermine },
   prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
-  eingaben: { titel: 'Eingaben', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
+  eingaben: { titel: 'Sondertrainings', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
+  beleg: { titel: 'Beleg', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },   // 0.9.18: eigener Reiter
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
   obmann: { titel: 'Obmann', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
@@ -538,7 +539,7 @@ function appZeigen(b) {
     return;
   }
   const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
-  navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel}</span></a>`).join('');
+  navi.innerHTML = reiter.map((k) => `<a href="#${k}" data-seite="${k}"><span>${SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings')}</span></a>`).join('');   // 0.9.18: langer Name trennt sauber
   navi.style.setProperty('--reiter', reiter.length);
   navi.hidden = false;
   naviZiehbar(navi);
@@ -1521,6 +1522,7 @@ function eingabenLaden() {
     const ziel = $('eingabenInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const nurBeleg = $('seite').dataset.seite === 'beleg';   // 0.9.18: Reiter „Beleg“ = nur Beleg hochladen, „Sondertrainings“ = der Rest
     const gruppen = (r.gruppen || []).map((g) => `<option>${esc(g)}</option>`).join('');
     const heute = heuteIso();
     const kommend = (r.sondertage || []).filter((s) => s.datum >= heute);
@@ -1528,8 +1530,8 @@ function eingabenLaden() {
     const sonderZeile = (s) => `<li><span class="eintrag-datum">${esc(datumText(s.datum))}</span>
         <span class="eintrag-text"><em>${esc(SONDER_NAME[s.art])}</em> ${esc(s.text)}</span>
         ${!ausGeraet && s.art !== 'turnier' && !monatGesperrt(r, s.datum) ? `<form class="entfernen" data-datum="${esc(s.datum)}" data-art="${esc(s.art)}"><button type="submit" class="knopf-mini" aria-label="Eintrag entfernen">Entfernen</button><p class="meldung" role="status"></p></form>` : ''}</li>`;
-    ziel.innerHTML = `<section class="karte">
-        <h2>Sondertag eintragen</h2>
+    ziel.innerHTML = nurBeleg ? belegKarte(r, ausGeraet, heute) : `<section class="karte">
+        <h2>Sondertraining eintragen</h2>
         <form id="formSonder" class="formular">
           <label>Art<select name="art">
             <option value="zusatz">Zusatztraining</option><option value="ausfall">Urlaub / Ausfall</option>
@@ -1552,7 +1554,18 @@ function eingabenLaden() {
         ${kommend.length ? `<ul class="eintraege">${kommend.map(sonderZeile).join('')}</ul>` : '<p class="hinweis">Keine kommenden Einträge.</p>'}
         ${vergangen.length ? `<details><summary>Letzte 4 Wochen (${vergangen.length})</summary><ul class="eintraege">${vergangen.reverse().map(sonderZeile).join('')}</ul></details>` : ''}
       </section>
-      <section class="karte">
+      <section class="karte">${standZeile(r, ausGeraet)}</section>`;
+    if (ausGeraet) {
+      ziel.querySelectorAll('form button').forEach((k) => { k.disabled = true; });
+      return;
+    }
+    eingabenFormulare(ziel, r);
+  });
+}
+
+/** 0.9.18: Reiter „Beleg“ – Rechnung hochladen (eigene Seite, gleiche Daten wie Sondertrainings). */
+function belegKarte(r, ausGeraet, heute) {
+  return `<section class="karte">
         <h2>Beleg hochladen</h2>
         <form id="formBeleg" class="formular">
           <div><span class="label-text">Rechnung (PDF oder Foto)</span>${einfuegenHtml()}</div>
@@ -1568,12 +1581,6 @@ function eingabenLaden() {
         ${(r.belege || []).length ? `<details><summary>Meine Belege (${r.belege.length})</summary><ul class="eintraege">${r.belege.map((b) => `<li><span class="eintrag-datum">${esc(kurzDatum(b.datum))}</span><span class="eintrag-text">${esc(b.text || 'Beleg')}</span><strong>${euro(b.betrag)}</strong></li>`).join('')}</ul></details>` : ''}
         ${standZeile(r, ausGeraet)}
       </section>`;
-    if (ausGeraet) {
-      ziel.querySelectorAll('form button').forEach((k) => { k.disabled = true; });
-      return;
-    }
-    eingabenFormulare(ziel, r);
-  });
 }
 
 /** Trainings an Urlaubs- und Feiertagen: Haken "findet trotzdem statt" = Spalte J im Gruppenblatt. */
@@ -1603,7 +1610,14 @@ function eingabenFormulare(ziel, r) {
     m.classList.toggle('fehler', !a.ok);
     if (a.ok) cacheVerwerfen('eingaben', 'prae', 'termine', 'termine-alle');
   }));
+  const neu = () => { cacheVerwerfen('eingaben', 'prae'); setTimeout(() => { if (['eingaben', 'beleg'].includes($('seite').dataset.seite)) seiteZeichnen(); }, 1500); };
   const fs = $('formSonder');
+  if (fs) sonderFormular(ziel, r, fs, neu);
+  const fb = $('formBeleg');
+  if (fb) belegFormular(r, fb, neu);
+}
+
+function sonderFormular(ziel, r, fs, neu) {
   const artWechsel = () => {
     const art = fs.art.value;
     $('sonderZusatz').hidden = art !== 'zusatz';
@@ -1614,7 +1628,6 @@ function eingabenFormulare(ziel, r) {
   };
   fs.art.addEventListener('change', artWechsel);
   artWechsel();
-  const neu = () => { cacheVerwerfen('eingaben', 'prae'); setTimeout(() => { if ($('seite').dataset.seite === 'eingaben') seiteZeichnen(); }, 1500); };
   fs.addEventListener('submit', (e) => {
     e.preventDefault();
     if (monatGesperrt(r, fs.datum.value)) { fs.querySelector('.meldung').textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
@@ -1625,7 +1638,9 @@ function eingabenFormulare(ziel, r) {
     e.preventDefault();
     schreibAnfrage(f, 'sondertagEntfernen', { datum: f.dataset.datum, art: f.dataset.art }, neu);
   }));
-  const fb = $('formBeleg');
+}
+
+function belegFormular(r, fb, neu) {
   fb.addEventListener('submit', async (e) => {
     e.preventDefault();
     const datei = einfuegenDatei(fb);
@@ -3670,6 +3685,7 @@ SEITEN.person = { titel: 'Person', versteckt: true, sichtbar: (b) => !!b && !ist
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
+SEITEN.beleg.laden = eingabenLaden;
 SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); antraegeLaden($('antraegeObmann'), 'obmann'); beitraegeOffenLaden(); unterschriftLaden(); };
 SEITEN.kassa.laden = kassaLaden;
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };

@@ -97,13 +97,16 @@ const THEMEN = [
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, „automatisch absagen“.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
-  { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertage und Belege', seiten: ['eingaben'],
-    text: ['Reiter <strong>Eingaben</strong>: Sondertage (Zusatztraining, Turnier, Urlaub) eintragen.',
-      '<strong>Beleg hochladen</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF).'],
-    tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertag eintragen – landet direkt in deinem Trainerkalender.' },
-      { seite: 'eingaben', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen – fertig.' }] },
+  { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertrainings (Zusatztraining, Urlaub)', seiten: ['eingaben'],
+    text: ['Reiter <strong>Sondertrainings</strong>: Zusatztraining oder Urlaub/Ausfall eintragen – landet direkt in deiner Trainerdatei.',
+      'Darunter: Trainings an Urlaubs- und Feiertagen („findet trotzdem statt“) und deine Sondertage der nächsten Wochen.'],
+    tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
+  { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
+    text: ['Reiter <strong>Beleg</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF), dann Datum, Betrag, Beschreibung – hochladen.',
+      'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).'],
+    tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
-    text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal unter Eingaben anlegen).',
+    text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal im Reiter PRAE anlegen).',
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
@@ -356,7 +359,7 @@ function tutGeraet() {
 
 function tutUmfang(b) {
   if (ansichtMoeglich(b, 'obmann')) return 'Als Obmann/Vorstand hast du die meisten Funktionen – die Anleitung hat ein eigenes, großes Kapitel für dich.';
-  if (ansichtMoeglich(b, 'trainer')) return 'Als Trainer:in verwaltest du hier Trainings, Absagen, Eingaben und PRAE.';
+  if (ansichtMoeglich(b, 'trainer')) return 'Als Trainer:in verwaltest du hier Trainings, Absagen, Sondertrainings, Belege und PRAE.';
   if (ansichtMoeglich(b, 'kassier')) return 'Als Kassier findest du alles im Reiter Kassa.';
   return 'Hier sagst du zu Trainings zu oder ab, siehst News, Events und dein Profil.';
 }
@@ -399,6 +402,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Termin bearbeiten: im Termin oben rechts ✏️ – Ort, Uhrzeit, Haupttrainer:in. Auf Wunsch für alle künftigen Termine; Trainerdateien und Tab Trainings ziehen mit.', thema: 'o-bearbeiten' },
     { kapitel: 'obmann', text: 'Mitgliederliste: eine Spalte je Semester bzw. Saisonkarte, Fälligkeit erst in der aufgeklappten Karte.', thema: 'o-mitglieder' },
     { kapitel: 'spieler', text: 'Eltern: eigener Zugang fürs Kind per QR-Code im Profil.', thema: 'kindqr' },
+    { kapitel: 'trainer', text: 'Reiter „Eingaben“ heißt jetzt „Sondertrainings“; Belege haben den eigenen Reiter „Beleg“.', thema: 't-beleg' },
     { kapitel: 'grund', text: 'Im Termin auf eine Person tippen öffnet ihr Profil; ‹ Zurück führt dorthin, woher du kamst.', thema: 'person' },
     { kapitel: 'grund', text: 'Neu: diese Karte – nach jedem Update siehst du hier, was sich geändert hat.' }] }
 ];
