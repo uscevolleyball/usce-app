@@ -886,3 +886,57 @@ summary .bz-faellig { margin-left: 4px; }
 #seite > div:empty { display: none; }
 .karte { min-width: 0; }
 .karte input, .karte select, .karte textarea { max-width: 100%; box-sizing: border-box; }
+
+/* ── 0.9.13 Facelift 2 (Basti 15.12.) ── */
+/* A) Knöpfe als 3D-Tasten wie die Reiter unten: Hauptknopf gold, leise Knöpfe dunkel; gedrückt = hineingedrückt */
+.knopf {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 88%, #fff), var(--gold));
+  border: 1px solid color-mix(in srgb, var(--gold) 70%, #000);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--gold) 45%, #000), 0 5px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: translateY(0); transition: transform .08s ease, box-shadow .08s ease, background .15s ease;
+  margin-bottom: 14px;
+}
+.knopf:hover, .knopf:focus-visible { background: linear-gradient(180deg, color-mix(in srgb, var(--gold-hell) 90%, #fff), var(--gold-hell)); }
+.knopf:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 45%, #000), inset 0 3px 5px rgba(0, 0, 0, 0.35); }
+.knopf-leise, .kader-knopf, .chip, .umschalter button {
+  color: var(--gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 12%, var(--flaeche)), color-mix(in srgb, var(--text) 4%, var(--flaeche)));
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow: 0 3px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 4px 5px rgba(0, 0, 0, 0.3), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.knopf-leise:hover, .knopf-leise:focus-visible { background: linear-gradient(180deg, color-mix(in srgb, var(--text) 18%, var(--flaeche)), color-mix(in srgb, var(--text) 8%, var(--flaeche))); }
+.knopf-leise:active:not(:disabled), .kader-knopf:active, .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, #000 55%, var(--flaeche)), inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+.kader-knopf.aktiv, .chip.aktiv, .umschalter button.aktiv {
+  color: var(--auf-gold); border-color: color-mix(in srgb, var(--gold) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold));
+  transform: translateY(3px); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+.knopf:disabled, .knopf-leise:disabled { box-shadow: none; transform: none; }
+.umschalter { border: 0; gap: 6px; overflow: visible; }
+.umschalter button { border-radius: 9px; }
+/* B) Startseite: nur „Hallo …“ */
+.hallo { margin: 0; }
+/* C) Termine als Tasten in Kaderfarbe */
+.tk {
+  border: 1px solid color-mix(in srgb, var(--farbe) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--farbe) 85%, #fff), var(--farbe));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--farbe) 50%, #000), 0 5px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border-radius: 10px; margin-bottom: 4px; transition: transform .08s ease, box-shadow .08s ease;
+}
+.tk:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--farbe) 50%, #000), inset 0 2px 4px rgba(0, 0, 0, 0.3); }
+/* D) Zurück-Knopf oben links im Termin-Detail */
+.td-zurueck { display: inline-flex; width: auto; padding: 0 16px; margin: 0 0 12px; align-items: center; }
+/* Ansichts-Leiste: fest mittig auf dem Goldstrich der Kopfzeile, gleichmäßig verteilt, nicht wischbar */
+.kopf { position: sticky; }
+.kopf > .ansicht-leiste {
+  position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(50%); z-index: 2;
+  display: flex; justify-content: center; padding: 0 10px; pointer-events: none;
+}
+.kopf > .ansicht-leiste[hidden] { display: none; }
+.kopf > .ansicht-leiste .umschalter { flex: 0 1 560px; display: flex; justify-content: space-evenly; gap: 8px; pointer-events: auto; }
+.kopf > .ansicht-leiste .umschalter button { flex: 1 1 0; max-width: 150px; min-width: 0; min-height: 34px; padding: 0 6px; font-size: 0.84rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #2a2a2a, #161616); color: #d5ae49; border-color: rgba(213,174,73,.55); }
+.kopf > .ansicht-leiste .umschalter button.aktiv { background: linear-gradient(180deg, #b8923a, #d5ae49); color: #1a1a1a; transform: none; box-shadow: inset 0 3px 5px rgba(0,0,0,.45), 0 0 0 2px #000; }
+body.mit-ansicht #ansichtApp { padding-top: 22px; }
+@media (max-width: 380px) { .kopf > .ansicht-leiste .umschalter button { font-size: 0.76rem; padding: 0 3px; } }

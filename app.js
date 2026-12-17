@@ -334,6 +334,14 @@ document.getElementById('knopfUpdate').addEventListener('click', async () => {
 const API_URL = ((window.USCE_CONFIG || {}).apiUrl || '').trim();
 const SPEICHER = { token: 'usce.token', benutzer: 'usce.benutzer', email: 'usce.email' };
 const $ = (id) => document.getElementById(id);
+// 0.9.13: „‹ Zurück“ im Termin-Detail – zurück zur vorherigen Seite (Liste), sonst zu den Terminen
+document.addEventListener('click', (e) => {
+  const k = e.target.closest && e.target.closest('[data-zurueck]');
+  if (!k) return;
+  e.preventDefault();
+  if (history.length > 1 && document.referrer !== 'about:blank' && sessionStorage.getItem('usce.innen')) history.back(); else location.hash = '#termine';
+});
+window.addEventListener('hashchange', () => { try { sessionStorage.setItem('usce.innen', '1'); } catch (x) { /* privat */ } });
 
 function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lesenJson(k) { try { return JSON.parse(lesen(k) || 'null'); } catch (e) { return null; } }
@@ -371,7 +379,7 @@ function benutzerAusSpeicher() {
 // ── Login-Ansicht ──
 
 function loginZeigen() {
-  $('ansichtApp').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
   $('navi').hidden = true;
   menueBenutzer(null);
   $('ansichtLogin').hidden = false;
@@ -478,9 +486,12 @@ function ansicht(b) {
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
-  if (moeglich.length < 2) { bar.hidden = true; return; }
+  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht'); return; }
   const a = ansicht(b);
-  bar.innerHTML = `<span>Ansicht</span><div class="umschalter" role="group" aria-label="Ansicht wählen">
+  const kopf = document.querySelector('.kopf');
+  if (kopf && bar.parentElement !== kopf) kopf.appendChild(bar);   // 0.9.13: fest auf dem Goldstrich der Kopfzeile
+  document.body.classList.add('mit-ansicht');
+  bar.innerHTML = `<div class="umschalter" role="group" aria-label="Ansicht wählen">
       ${moeglich.map((r) => `<button type="button" data-ansicht="${r}" class="${a === r ? 'aktiv' : ''}" aria-pressed="${a === r}">${ANSICHT_NAME[r]}</button>`).join('')}
     </div>`;
   bar.hidden = false;
@@ -510,7 +521,7 @@ function appZeigen(b) {
   if (istGast(b)) {
     navi.innerHTML = ''; navi.hidden = true;
     document.body.classList.remove('mit-navi');
-    $('ansichtLeiste').hidden = true;
+    $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
     menueBenutzer(b);
     seiteZeichnen();
     return;
@@ -567,7 +578,7 @@ function kindAktiv(b) {
 
 function kindLeiste(b) {
   let bar = $('kindLeiste');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('ansichtLeiste').after(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('seite').before(bar); }
   const aktiv = kindAktiv(b);
   if (!aktiv) { bar.hidden = true; return; }
   bar.innerHTML = `<span>Für</span><div class="umschalter" role="group" aria-label="Für welches Kind">
@@ -627,8 +638,8 @@ function seiteStart(b) {
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
   return `<section class="karte">
-      <h2>Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
-      <p>${rollen || '<span class="hinweis">Keine Rolle hinterlegt</span>'}</p>
+      <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
+      ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
     </section>
     <div id="startNews"></div>
     <div id="startCamp"></div>
@@ -1174,7 +1185,7 @@ function terminDetail(t, mitAktionen) {
   const z = t.zusagen || { zu: [], ab: [] };
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
-      <a class="td-zurueck" href="#termine">‹ Termine</a>
+      <button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -1209,7 +1220,7 @@ function termineLaden(b) {
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
-      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><a class="td-zurueck" href="#termine">‹ Termine</a><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
+      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
     } else {
       const auswahl = a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r);
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
@@ -2201,7 +2212,7 @@ function schnupperCode() {
 
 /** Schnupper-QR einlösen: nur Vor- und Nachname, keine E-Mail, kein Konto. */
 async function schnupperZeigen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">QR-Code wird geprüft …</p>';
@@ -2279,7 +2290,7 @@ function einladungsCode() {
 }
 
 async function einladungZeigen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">Einladung wird geprüft …</p>';
@@ -3862,7 +3873,7 @@ function buffetLaden() {
 // ── 0.9.8: eigener QR-Zugang je Kind einlösen ──
 
 async function kindQrEinloesen(code) {
-  $('ansichtApp').hidden = true; $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
   const v = $('ansichtEinladung');
   v.hidden = false;
   if (lesen(SPEICHER.token)) {
