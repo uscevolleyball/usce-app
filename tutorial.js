@@ -181,7 +181,7 @@ const THEMEN = [
       'Meldet sich jemand nach einer Pause zurück („Reaktivieren“), bekommst du eine News mit Link – Kader zuweisen (alter Kader ist vorgeschlagen) oder erst einmal ohne lassen.'] },
   { id: 'o-bearbeiten', kapitel: 'obmann', titel: 'Termin bearbeiten: Ort, Uhrzeit, Haupttrainer:in', seiten: [],
     text: ['In der Obmann-Ansicht einen Termin öffnen → oben rechts <strong>✏️</strong>.',
-      'Ort, Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
+      'Ort (Auswahl: VS Eugendorf, MS Eugendorf, VS Kraiwiesen), Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
       'Alles zieht mit: Beginn/Ende in den Trainerdateien aller Trainer:innen des Termins (bei neuer Haupttrainer:in wandern die Stunden in deren Datei), bei „künftige“ auch der Tab Trainings. Schon übermittelte PRAE-Monate bleiben unangetastet – die Vorschau sagt dir vorher, was betroffen ist.'],
     tour: [{ seite: 'termine', ansicht: 'obmann', ziel: 'a[data-termin], .termin, #termineInhalt', text: 'Öffne einen Termin – tipp drauf!', klick: true },
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
@@ -427,6 +427,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.23', punkte: [
+    { kapitel: 'obmann', text: 'Termin bearbeiten: Ort jetzt als Auswahl (VS Eugendorf, MS Eugendorf, VS Kraiwiesen). Die Prüfung wartet länger auf den Server, statt „Keine Verbindung“ zu melden.', thema: 'o-bearbeiten' }] },
   { version: '0.9.22', punkte: [
     { kapitel: 'grund', text: 'Update-Karten drehen beim Wischen wieder als 3D-Würfel – wie die Reiter-Stapel unten.', thema: 'stapel' }] },
   { version: '0.9.21', punkte: [
