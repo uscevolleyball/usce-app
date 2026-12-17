@@ -99,10 +99,11 @@ const obmann = {
   'Listen': blatt([['Kader'], ['Kleinfeld'], ['U18'], ['Hobby Kraiwiesn'], ['1LL Mixed']]),
   'Finanzen': blatt([['USC'], [], [], [], [], ['Trainer:in', '', '', '', 'Beitrag', '', 'Art', '', '', '', '', 'Kader'],
     ['', '', '', '', 'Semester Kleinfeld', 140, 'Semester', '', '', '', '', 'Kleinfeld, U12'],
-    ['', '', '', '', 'Semesterbeitrag Großfeld', 160, 'Semester', '', '', '', '', 'U18'],
+    ['', '', '', '', 'Semesterbeitrag Großfeld', 160, 'Semester', '', '', '', '', 'U18, U14 LK'],
     ['', '', '', '', 'Saisonkarte Mixed', 180, 'Saison', '', '', '', '', '1LL Mixed, Hobby Mixed'],
     ['', '', '', '', 'Saisonkarte Senior Hobby', 120, 'Saison', '', '', '', '', 'Hobby Kraiwiesn'],
-    ['', '', '', '', 'Ligagebühr Mixed (LL)', 20, 'Zusatz', '', '', '', '', '1LL Mixed']]),
+    ['', '', '', '', 'Ligagebühr Mixed (LL)', 20, 'Zusatz', '', '', '', '', '1LL Mixed'],
+    ['', '', '', '', 'Trikot', 35, 'Einmalig', '', '', '', '', '']]),
   'Eingang': blatt([['Trainer:in', 'Jahr', 'Monat', 'Status', 'Datum', 'Summe', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Datei-ID'],
     ['Ibertsberger Sebastian', 2026, 11, 'übermittelt', '', 92.5, '', '', '', 'DATEI-S']]),
   'Memberlist Saison 26/27': blatt([['USC EUGENDORF'], [''], [''],
@@ -363,4 +364,74 @@ pruef(r.fehler === 'EINLADUNG', 'Kind-QR nur einmal');
 const vorher = mails.length;
 call({ aktion: 'codeAnfordern', email: 'm0012@kind.usce.invalid' });
 pruef(mails.length === vorher, 'keine Mail an Kind-Adressen');
+// 0.9.12: Zahlung melden (Mitglied) + bestätigen (Obmann), Fälligkeit, News, Abgleich-Daten
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
+const miaZ = (r.weitere[0].karte.zeilen || []).filter(z => z.feld && z.bezahlt === false);
+pruef(miaZ.length && miaZ.every(z => /^\d{4}-\d{2}-(15|14)$/.test(z.faellig)) && miaZ.every(z => !z.gemeldet), 'Fälligkeit je Zeile: ' + JSON.stringify(miaZ.map(z => [z.feld, z.faellig])));
+pruef(r.trikot && r.trikot.text, 'Trikot-Angabe im Profil');
+const feldMia = miaZ[miaZ.length - 1].feld;
+const pushVor = pushes.length;
+r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0012', feld: feldMia, wert: true });
+pruef(r.ok && r.gemeldet, 'Max meldet Zahlung für Mia: ' + JSON.stringify(r));
+const ZT = obmann['App-Zahlungen'] || null;
+pruef(pushes.length === pushVor + 1 && /Zahlung gemeldet: Mia Moser/.test(pushes[pushes.length - 1].titel), 'Push an Obmann');
+r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0001', feld: 'sem1', wert: true });
+pruef(r.fehler === 'ROLLE', 'fremde Karte kann nicht gemeldet werden');
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
+pruef(r.weitere[0].karte.zeilen.find(z => z.feld === feldMia).gemeldet, 'Profil zeigt Meldung');
+r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
+pruef(r.news[0] && r.news[0].art === 'zahlung' && /Mia Moser/.test(r.news[0].titel) && r.news[0].link === '#mitglieder', 'News oben für Obmann: ' + JSON.stringify(r.news[0]));
+r = call({ aktion: 'news', token: max, ansicht: 'spieler' });
+pruef(!r.news.some(n => n.art === 'zahlung'), 'Mitglied sieht keine Zahlungs-News');
+r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', kader: 'U14 LK' });
+pruef(r.zahlungenOffen.length === 1 && r.zahlungenOffen[0].id === 'M0012' && r.zahlungenOffen[0].feld === feldMia, 'Mitglieder: gemeldete Zahlung offen');
+pruef(r.mitglieder.find(m => m.id === 'M0012').karte.zeilen.find(z => z.feld === feldMia).gemeldet, 'Mitgliedskarte (Obmann) zeigt Meldung');
+const zMia = r.zahlungenOffen[0];
+r = call({ aktion: 'mitgliedBezahlt', token: basti, ansicht: 'obmann', zeile: zMia.zeile, id: 'M0012', feld: feldMia, wert: true });
+pruef(r.ok, 'Obmann bestätigt');
+r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
+pruef(r.zahlungenOffen.length === 0, 'nach Bestätigung nichts mehr offen');
+r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
+pruef(!r.news.some(n => n.art === 'zahlung'), 'News verschwindet nach Bestätigung');
+r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0012', feld: feldMia, wert: false });
+pruef(r.fehler === 'EINGABE', 'bestätigte Zahlung kann das Mitglied nicht zurücknehmen');
+r = call({ aktion: 'zahlungAbgleich', token: basti, ansicht: 'obmann' });
+pruef(r.ok && r.mitglieder.some(m => m.id === 'M0012' && m.zeilen.find(z => z.feld === feldMia).bezahlt === true), 'Abgleich-Daten für Obmann');
+r = call({ aktion: 'zahlungAbgleich', token: max, ansicht: 'spieler' });
+pruef(r.fehler === 'ROLLE', 'Abgleich nur Obmann');
+r = call({ aktion: 'news', token: max, ansicht: 'spieler' });
+const be = r.news.filter(n => n.art === 'beitrag');
+pruef(be.length >= 1 && be.every(n => n.link === '#profil' && /Mitgliedsbeitrag (fällig|überfällig)/.test(n.titel)) && !be.some(n => n.id === 'BE|M0012|' + feldMia), 'Beitrags-Erinnerung im Newsfeed (ohne bestätigte Zeile): ' + JSON.stringify(be.map(n => n.id)));
+r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
+pruef(!r.news.some(n => n.art === 'beitrag'), 'keine Beitrags-Erinnerung in der Obmann-Ansicht');
+// 0.9.13: Inaktiv setzen / Reaktivieren
+r = call({ aktion: 'inaktivSetzen', token: max, ansicht: 'spieler' });
+pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[0] === 'Inaktiv', 'Max inaktiv gesetzt');
+r = call({ aktion: 'ich', token: max });
+pruef(r.benutzer.inaktiv && !r.benutzer.gesperrt, 'Familie mit aktiver Mia: Zugang nicht gesperrt: ' + JSON.stringify([r.benutzer.inaktiv, r.benutzer.gesperrt]));
+ML.z.find(z => z[18] === 'M0012')[0] = 'Inaktiv'; ctx.CacheService.getScriptCache().put('gen', 'x' + Date.now(), 1);
+r = call({ aktion: 'ich', token: max });
+pruef(r.benutzer.gesperrt, 'alle Karten inaktiv → gesperrt');
+ML.z.find(z => z[18] === 'M0012')[0] = 'Aktiv'; ctx.CacheService.getScriptCache().put('gen', 'y' + Date.now(), 1);
+r = call({ aktion: 'reaktivieren', token: max, ansicht: 'spieler' });
+pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[0] === 'Aktiv', 'reaktiviert');
+pruef(/Reaktiviert: Max Moser/.test(pushes[pushes.length - 1].titel), 'Push an Obmann');
+r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
+pruef(r.news.some(n => n.art === 'reaktiv' && /Max Moser/.test(n.titel) && /U14 LK/.test(n.text)), 'News Reaktivierung mit altem Kader');
+r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
+pruef(r.reaktiviert.length === 1 && r.reaktiviert[0].kaderAlt.join() === 'U14 LK', 'Mitglieder-Seite: Reaktivierte');
+r = call({ aktion: 'reaktivZuweisen', token: max, ansicht: 'spieler', id: 'M0011', kader: ['U16 LK'] });
+pruef(r.fehler === 'ROLLE', 'Kader zuweisen nur Obmann');
+r = call({ aktion: 'reaktivZuweisen', token: basti, ansicht: 'obmann', id: 'M0011', kader: ['U16 LK'] });
+pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[6] === 'U16 LK', 'Kader zugewiesen');
+r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
+pruef(r.reaktiviert.length === 0, 'Eintrag erledigt');
+ML.z.find(z => z[18] === 'M0011')[6] = 'U14 LK';
+r = call({ aktion: 'zugaengePruefen', token: basti, ansicht: 'obmann' });
+pruef(r.ok && Array.isArray(r.ohneZugang) && Array.isArray(r.mehrfach) && typeof r.summe === 'number', 'Zugänge prüfen: ' + JSON.stringify(r).slice(0, 200));
+pruef(call({ aktion: 'zugaengePruefen', token: max, ansicht: 'spieler' }).fehler === 'ROLLE', 'Zugänge prüfen nur Obmann');
+ctx.appEintrittMerken_('M0012', iso(plus(40)));
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
+pruef(r.weitere[0].karte.zeilen.filter(z => z.feld).every(z => z.faellig >= iso(plus(54))), 'Eintrittsregel: 2 Wochen ab Anmeldung, wenn später: ' + JSON.stringify(r.weitere[0].karte.zeilen.map(z => z.faellig)));
+pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
 console.log('backend-i: ' + ok + ' Prüfungen ok');

@@ -38,6 +38,7 @@ const MG = (a) => {
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
@@ -118,7 +119,7 @@ const MG = (a) => {
 
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
-    ok((await page.$$('#navi a')).length === 8, name + ': Obmann: 8 Reiter inkl. Gehalt, Anwesenheit, Buffet (Kassa liegt in der Ansicht Kassier)');
+    ok((await page.$$('#navi a')).length === 11, name + ': Obmann: 11 Reiter inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
     await page.click('#navi a[data-seite=hallen]'); await page.waitForSelector('#formSperre');
     // 0.9.10: Datum/Von/Bis bleiben in der Karte und überlappen nicht

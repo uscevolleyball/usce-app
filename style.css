@@ -236,7 +236,7 @@ li { margin-bottom: 4px; }
 /* ── Anmeldung und Navigation (Phase A) ── */
 label { display: block; font-weight: 600; margin: 4px 0 6px; }
 
-input[type="email"], input[type="text"], input[type="tel"], input:not([type]) {
+input[type="email"], input[type="text"], input[type="tel"], input:not([type]), input[type="url"], input[type="number"] {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -847,3 +847,215 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .mitglied-bearbeiten .kader-wahl legend { color: var(--gold); font-weight: 700; margin-bottom: 6px; }
 .mitglied-bearbeiten .auswahl-gitter { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .plz-ort { grid-template-columns: 7em 1fr; }
+
+/* 0.9.12 Zahlungen: grüner Haken / rotes X mit Fälligkeit, zwei Haken, Zahlen mit QR, Kontoauszug-Abgleich */
+.bz-zust { white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; justify-self: end; }
+.bz-status { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 50%; font-weight: 800; font-size: .85rem; line-height: 1; }
+.bz-status.bz-ok { background: #2e7d32; color: #fff; }
+.bz-status.bz-x { background: #c62828; color: #fff; }
+.bz-faellig { color: var(--rot); font-size: .78rem; white-space: nowrap; }
+summary .bz-status { margin-left: 4px; vertical-align: middle; }
+summary .bz-faellig { margin-left: 4px; }
+.zahl-haken { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 10px; border-bottom: 1px solid var(--rand); min-width: 0; }
+.zahl-haken .auswahl { margin: 0; font-size: .85rem; min-height: 32px; }
+.zahl-haken .obmann-haken { opacity: .75; }
+.zahl-haken .zahl-knopf { margin-left: auto; }
+.zahl-haken .meldung { flex-basis: 100%; margin: 0; }
+.zahl-haken .meldung:empty { display: none; }
+.marke-gemeldet { background: #8a5a00; color: #fff; border-color: #c88a00; }
+.zahl-dialog .zahl-qr { background: #fff; border-radius: 10px; padding: 8px; max-width: 240px; margin: 0 auto 8px; }
+.zahl-dialog .zahl-qr svg { display: block; width: 100%; height: auto; }
+.zahl-dialog .karte-zeile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.zahl-dialog .karte-zeile > span:nth-child(2) { overflow-wrap: anywhere; text-align: right; }
+.beitrag.trikot .zahl-knopf { margin-top: 6px; }
+.zahlungen-offen, .abgleich-liste { list-style: none; margin: 0; padding: 0; }
+.zahlungen-offen li, .abgleich-liste li { padding: 8px 0; border-bottom: 1px solid var(--rand); }
+.zahlungen-offen .auswahl, .abgleich-liste .auswahl { align-items: flex-start; }
+.zahlungen-offen .auswahl > span, .abgleich-liste .auswahl > span { min-width: 0; overflow-wrap: anywhere; }
+.abgleich-liste li.unsicher { border-left: 3px solid #c88a00; padding-left: 8px; }
+.abgleich-liste li.schon { opacity: .6; }
+.datei-knopf { display: inline-flex; cursor: pointer; }
+.abgleich-rest { margin-top: 8px; }
+.zahl-haken .bz-faellig { flex-basis: 100%; font-size: .82rem; }
+.zahl-haken .auswahl { width: auto; flex: 0 1 auto; }
+.zahl-haken .zahl-knopf { width: auto; flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+.zahl-dialog { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+
+/* 0.9.13 Layout-Kontrolle (Basti 15.12.): Karten innerhalb der Seiten-Container (z. B. #eingabenInhalt) hatten keinen Abstand */
+#seite > div:not(.umschalter) { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+#seite > div:empty { display: none; }
+.karte { min-width: 0; }
+.karte input, .karte select, .karte textarea { max-width: 100%; box-sizing: border-box; }
+
+/* ── 0.9.13 Facelift 2 (Basti 15.12.) ── */
+/* A) Knöpfe als 3D-Tasten wie die Reiter unten: Hauptknopf gold, leise Knöpfe dunkel; gedrückt = hineingedrückt */
+.knopf {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 88%, #fff), var(--gold));
+  border: 1px solid color-mix(in srgb, var(--gold) 70%, #000);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--gold) 45%, #000), 0 5px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: translateY(0); transition: transform .08s ease, box-shadow .08s ease, background .15s ease;
+  margin-bottom: 14px;
+}
+.knopf:hover, .knopf:focus-visible { background: linear-gradient(180deg, color-mix(in srgb, var(--gold-hell) 90%, #fff), var(--gold-hell)); }
+.knopf:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 45%, #000), inset 0 3px 5px rgba(0, 0, 0, 0.35); }
+.knopf-leise, .kader-knopf, .chip, .umschalter button {
+  color: var(--gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 12%, var(--flaeche)), color-mix(in srgb, var(--text) 4%, var(--flaeche)));
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow: 0 3px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 4px 5px rgba(0, 0, 0, 0.3), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.knopf-leise:hover, .knopf-leise:focus-visible { background: linear-gradient(180deg, color-mix(in srgb, var(--text) 18%, var(--flaeche)), color-mix(in srgb, var(--text) 8%, var(--flaeche))); }
+.knopf-leise:active:not(:disabled), .kader-knopf:active, .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, #000 55%, var(--flaeche)), inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+.kader-knopf.aktiv, .chip.aktiv, .umschalter button.aktiv {
+  color: var(--auf-gold); border-color: color-mix(in srgb, var(--gold) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold));
+  transform: translateY(3px); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+.knopf:disabled, .knopf-leise:disabled { box-shadow: none; transform: none; }
+.umschalter { border: 0; gap: 6px; overflow: visible; }
+.umschalter button { border-radius: 9px; }
+/* B) Startseite: nur „Hallo …“ */
+.hallo { margin: 0; }
+/* C) Termine als Tasten in Kaderfarbe */
+.tk {
+  border: 1px solid color-mix(in srgb, var(--farbe) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--farbe) 85%, #fff), var(--farbe));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--farbe) 50%, #000), 0 5px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border-radius: 10px; margin-bottom: 4px; transition: transform .08s ease, box-shadow .08s ease;
+}
+.tk:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--farbe) 50%, #000), inset 0 2px 4px rgba(0, 0, 0, 0.3); }
+/* D) Zurück-Knopf oben links im Termin-Detail */
+.td-zurueck { display: inline-flex; width: auto; padding: 0 16px; margin: 0 0 12px; align-items: center; }
+/* Ansichts-Leiste: fest mittig auf dem Goldstrich der Kopfzeile, gleichmäßig verteilt, nicht wischbar */
+.kopf { position: sticky; }
+.kopf > .ansicht-leiste {
+  position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(50%); z-index: 2;
+  display: flex; justify-content: center; padding: 0 10px; pointer-events: none;
+}
+.kopf > .ansicht-leiste[hidden] { display: none; }
+.kopf > .ansicht-leiste .umschalter { flex: 0 1 560px; display: flex; justify-content: space-evenly; gap: 8px; pointer-events: auto; }
+.kopf > .ansicht-leiste .umschalter button { flex: 1 1 0; max-width: 150px; min-width: 0; min-height: 34px; padding: 0 6px; font-size: 0.84rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #2a2a2a, #161616); color: #d5ae49; border-color: rgba(213,174,73,.55); }
+.kopf > .ansicht-leiste .umschalter button.aktiv { background: linear-gradient(180deg, #b8923a, #d5ae49); color: #1a1a1a; transform: none; box-shadow: inset 0 3px 5px rgba(0,0,0,.45), 0 0 0 2px #000; }
+body.mit-ansicht #ansichtApp { padding-top: 22px; }
+@media (max-width: 380px) { .kopf > .ansicht-leiste .umschalter button { font-size: 0.76rem; padding: 0 3px; } }
+/* 0.9.13 Inaktiv / Reaktivieren */
+.knopf-warnung { color: var(--rot) !important; border-color: var(--rot) !important; }
+.reaktiv-form { border-bottom: 1px solid var(--rand); padding-bottom: 10px; margin-bottom: 10px; }
+.reaktiv-form .kader-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 10px; margin-bottom: 8px; }
+#inaktivKarte p { margin: 8px 0; }
+
+/* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */
+.zusage-knoepfe .knopf[value="krank"] { flex: 0.9 1 0; }
+.knopf:disabled { opacity: .45; cursor: not-allowed; }
+.regel-zeile { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.warn-text { color: var(--gold-hell); }
+.ampel { display: inline-flex; gap: 4px; vertical-align: middle; }
+.ampel i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-block; box-sizing: border-box; }
+.ampel i.voll { background: currentColor; }
+.ampel-gruen { color: var(--gruen); } .ampel-gelb { color: var(--gold-hell); } .ampel-rot { color: var(--rot); }
+.regel-dialog { width: min(92vw, 440px); max-width: min(92vw, 440px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; }
+.regel-form { border-top: 1px solid var(--rand); padding-top: 10px; margin-top: 10px; display: grid; gap: 8px; }
+.regel-form h3 { margin: 0; }
+.regel-form > .hinweis { margin: 0; }
+.regel-form.erledigt h3::after { content: ' ✓'; color: var(--gruen); }
+.regel-gitter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.regel-gitter label { display: grid; gap: 4px; min-width: 0; font-size: .9em; }
+.regel-gitter input { width: 100%; min-width: 0; box-sizing: border-box; }
+.regel-form .pflicht { color: var(--rot); }
+.regel-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.regel-liste li > div { min-width: 0; }
+
+/* 0.9.15: Profilbild, Köpfe */
+.ava { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--gold-flaeche-2); color: var(--gold-hell); font-weight: 700; border: 1.5px solid var(--gold); flex: none; }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ava-gross { width: 84px; height: 84px; font-size: 2rem; }
+.koepfe { display: flex; flex-wrap: wrap; gap: 10px 8px; margin-top: 6px; }
+.pkopf { margin: 0; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pkopf figcaption { font-size: .75rem; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.pkopf-ab .ava { filter: grayscale(1); opacity: .55; border-color: var(--rand); }
+.td-koepfe > div { min-width: 0; }
+.pb-reihe { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.pb-knoepfe { display: flex; flex-direction: column; gap: 8px; }
+.pb-wahl { cursor: pointer; }
+.pb-spitz { display: grid; gap: 8px; margin-top: 10px; }
+.pb-spitz input { width: 100%; box-sizing: border-box; }
+.mk-kopf img.mk-bild { border-radius: 50%; object-fit: cover; }
+
+/* 0.9.16: Spieltage, Events, Live, Fahrgemeinschaft, Chat */
+.st-liste, .chat-liste, .fahrt-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.st-eintrag { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--rand); }
+.st-eintrag.st-vorbei { opacity: .6; }
+.st-heim .st-datum { background: var(--gold); color: var(--auf-gold); }
+.st-datum { display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--gold-flaeche-2); padding: 4px 0; font-size: .85rem; }
+.st-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-live { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.live-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; width: 100%; }
+.live-form label { min-width: 0; display: grid; gap: 2px; font-size: .85rem; }
+.live-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+.live-form .meldung { grid-column: 1 / -1; margin: 0; }
+.live-knopf { text-decoration: none; }
+.live-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.live-liste li > div { min-width: 0; display: flex; flex-direction: column; }
+.ev-liste .live-knopf { margin-top: 6px; margin-right: 6px; }
+details.extras { border-top: 1px solid var(--rand); padding: 8px 0; }
+details.extras:first-child { border-top: 0; }
+details.extras > summary { font-weight: 700; cursor: pointer; }
+.fahrt { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.fahrt > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-liste { margin: 8px 0; max-height: 50vh; overflow-y: auto; }
+.chat-zeile { display: flex; gap: 8px; align-items: flex-start; }
+.chat-meins { flex-direction: row-reverse; }
+.chat-blase { position: relative; background: var(--gold-flaeche); border-radius: 12px; padding: 6px 10px; min-width: 0; max-width: 80%; overflow-wrap: anywhere; }
+.chat-meins .chat-blase { background: var(--gold-flaeche-2); }
+.chat-blase p { margin: 2px 0 0; }
+.chat-weg { position: absolute; top: 2px; right: 4px; background: none; border: 0; color: var(--text-leise); cursor: pointer; }
+.ava-klein { width: 30px; height: 30px; font-size: .85rem; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.chat-form input { min-width: 0; width: 100%; box-sizing: border-box; }
+.chat-form .meldung { grid-column: 1 / -1; margin: 0; }
+.einfuegen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.einfuegen .einf-name { flex-basis: 100%; overflow-wrap: anywhere; }
+.label-text { display: block; margin-bottom: 4px; }
+/* 0.9.16: Live-Link-Formular kompakt */
+.st-live .live-knopf { width: auto; flex: 0 0 auto; min-height: 36px; margin: 0; padding: 6px 14px; }
+.live-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.live-form label { font-weight: 600; }
+.live-form input { margin-bottom: 0; min-height: 40px; font-size: 1rem; }
+.live-form .knopf-klein { margin: 0; }
+.st-eintrag .st-live { grid-column: 2 / -1; margin-top: 0; }
+.st-eintrag .st-live:empty { display: none; }
+.st-live .live-form { flex: 1 1 100%; }
+.st-eintrag > .knopf-klein { margin: 0; }
+
+/* 0.9.17: Anleitung & Tutorial */
+.tut-inhalt { margin: 8px 0 12px; padding-left: 22px; display: grid; gap: 4px; }
+.tut-inhalt a { color: var(--gold); font-weight: 600; }
+.tut-kapitel { scroll-margin-top: 120px; }
+.tut-thema { border-top: 1px solid var(--rand); padding: 10px 0; }
+.tut-thema summary { cursor: pointer; font-weight: 600; display: flex; gap: 10px; align-items: center; list-style: none; }
+.tut-thema summary::-webkit-details-marker { display: none; }
+.tut-thema summary::after { content: '›'; margin-left: auto; color: var(--gold); transition: transform .2s; }
+.tut-thema[open] summary::after { transform: rotate(90deg); }
+.tut-nr { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--gold-flaeche-2); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.tut-text { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
+.tour-ring { position: fixed; z-index: 90; border: 2px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 18px var(--gold); pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; animation: tour-puls 1.6s ease-in-out infinite; }
+@keyframes tour-puls { 50% { box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 4px var(--gold); } }
+@media (prefers-reduced-motion: reduce) { .tour-ring { animation: none; transition: none; } }
+.tour-blase { position: fixed; z-index: 91; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(92vw, 420px); box-sizing: border-box; background: var(--flaeche); color: var(--text); border: 1px solid var(--gold); border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.tour-blase p { margin: 0 0 8px; line-height: 1.4; }
+.tour-kopf { display: flex; justify-content: space-between; gap: 10px; color: var(--gold); font-size: .9rem; }
+.tour-tipp { color: var(--gold-hell); font-weight: 600; }
+.tour-knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.tour-knoepfe .knopf-klein { margin: 0; width: auto; }
+.tut-willkommen { width: min(92vw, 440px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 18px; }
+.tut-willkommen::backdrop { background: rgba(0,0,0,.6); }
+.tut-willkommen h2 { margin-top: 0; }
+.tut-install { border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.tut-install h3 { margin: 0 0 6px; font-size: 1rem; }
+.tut-install ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.tour-kopf span { white-space: nowrap; }
+.kassa-tabs { display: flex; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+.kassa-tabs button { flex: 0 0 auto; width: auto; padding: 0 14px; }
