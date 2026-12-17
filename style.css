@@ -1091,3 +1091,15 @@ summary .bz-spalte .bz-status { margin-left: 0; }
 .neu-liste .knopf { width: auto; flex: 0 0 auto; margin-left: auto; padding: 6px 12px; }
 .neu-liste li + li { border-top: 1px dashed rgba(213, 174, 73, .25); padding-top: 8px; }
 .karte-update .knopf-reihe .knopf { width: auto; }
+/* 0.9.18: Version klein in der fixierten Fußzeile unter der Tab-Leiste (Basti) – Vereinszeile am Seitenende entfällt */
+body.mit-navi { padding-bottom: calc(102px + env(safe-area-inset-bottom)); }
+body.mit-navi .navi { bottom: calc(16px + env(safe-area-inset-bottom)); padding-bottom: 6px; }
+body.mit-navi .fuss {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+  padding: 0 0 env(safe-area-inset-bottom); border: 0;
+  background: color-mix(in srgb, var(--flaeche) 80%, #000);
+  font-size: .62rem; line-height: 16px; letter-spacing: .02em;
+}
+body.mit-navi .fuss p:not(.version) { display: none; }
+/* Hintergrund hinter der (rechts ausgeblendeten) Tab-Leiste, damit kein Seiteninhalt durchscheint */
+body.mit-navi::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(86px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--flaeche) 80%, #000); z-index: 19; pointer-events: none; }
