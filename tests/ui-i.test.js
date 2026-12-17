@@ -27,7 +27,7 @@ const news = [
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
@@ -55,7 +55,7 @@ const news = [
     ok(!(await page.$('#mitgliedFrage')) && !(await page.$('#formSpielerRolle')), name + ': keine Hinzufügen-Karte, wenn schon Mitglied');
     // News zwischen Begrüßung und Nächste Termine
     await page.waitForSelector('.karte-news .news-eintrag');
-    const reihenfolge = await page.$$eval('#seite > section, #seite > div', els => els.map(e => e.id || e.className));
+    const reihenfolge = await page.$$eval('#seite > section, #seite > div', els => els.filter(e => e.id !== 'startUpdate').map(e => e.id || e.className));   // 0.9.18: Update-Karte (leer) steht davor
     ok(reihenfolge.indexOf('startNews') === 1 && reihenfolge.indexOf('startNaechste') > 1, name + ': News direkt unter der Begrüßung ' + reihenfolge.join(','));
     const text = await page.$eval('.karte-news', e => e.textContent);
     ok(/Weihnachtsfeier Verein/.test(text) && /17:00 – 20:00/.test(text) && /Dorf 5, 5301 Eugendorf/.test(text), name + ': Weihnachtsfeier mit Zeit und Adresse');

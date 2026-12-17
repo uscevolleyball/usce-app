@@ -39,7 +39,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
   const termineAntw = { ok: true, alle: true, termine: [lauf], rueckblick: [], sperren: [], ferien: [], kaderListe: [], trainerListe: ['Ibertsberger Sebastian', 'Scherholz Leni'], von: heute, bis: heute, auswahl: { kader: [], spielt: [] }, stand: new Date().toISOString() };
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = []; let ich = BASTI;
@@ -55,8 +55,8 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.reload();
     await page.waitForSelector('.gehalt-feld');
     ok((await page.$$eval('.gehalt-tabelle tbody th', th => th.map(x => x.textContent)))[0] === 'Urgestein', name + ': Urgestein ganz oben');
-    const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
-    ok(navi.includes('Gehalt'), name + ': Reiter Gehalt in der Obmann-Ansicht ' + navi.join('|'));
+    const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter).join(' ').split(' '));
+    ok(navi.includes('gehalt'), name + ': Reiter Gehalt in der Obmann-Ansicht ' + navi.join('|'));
     await page.fill('input[data-feld="stundensatz"][data-zeile="4"]', '17,50');
     await page.press('input[data-feld="stundensatz"][data-zeile="4"]', 'Tab');
     await page.waitForFunction(() => /gespeichert/.test(document.querySelector('#gehaltMeldung').textContent));

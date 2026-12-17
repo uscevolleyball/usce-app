@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.16',
+  VERSION: '0.9.18',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,6 +106,7 @@ function appVerarbeiten_(a) {
     case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'terminErsatz':  return appMitSitzung_(a.token, function (b) { return appTerminErsatz_(b, a); });
+    case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appTerminBearbeiten_(b, a); });
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
     case 'zusage':        return appMitSitzung_(a.token, function (b) { return appZusage_(b, a); });
@@ -187,6 +188,7 @@ function appVerarbeiten_(a) {
     case 'profilBild':    return appMitSitzung_(a.token, function (b) { return appProfilBild_(b, a); });
     case 'spitzname':     return appMitSitzung_(a.token, function (b) { return appSpitznameSetzen_(b, a); });
     case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
+    case 'person':        return appMitSitzung_(a.token, function (b) { return appPerson_(b, a); });
     case 'spieltage':     return appMitSitzung_(a.token, function (b) { return appSpieltage_(b, a); });
     case 'spieltagSpeichern': return appMitSitzung_(a.token, function (b) { return appSpieltagSpeichern_(b, a); });
     case 'spieltagLoeschen': return appMitSitzung_(a.token, function (b) { return appSpieltagLoeschen_(b, a); });
@@ -204,6 +206,7 @@ function appVerarbeiten_(a) {
     case 'reaktivieren':  return appMitSitzung_(a.token, function (b) { return appReaktivieren_(b, a); });
     case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
+    case 'werSetzen':     return appMitSitzung_(a.token, function (b) { return appWerSetzen_(b, a); });
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -379,6 +382,7 @@ function appProfil_(b) {
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
     hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
+    wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
     gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false };
 }

@@ -38,7 +38,7 @@ const termine = { ok: true, termine: [lk], rueckblick: [], sperren: [], ferien: 
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = []; let ich = LENA;
@@ -93,8 +93,8 @@ const termine = { ok: true, termine: [lk], rueckblick: [], sperren: [], ferien: 
     // Marianne: Orga
     await als(MARI, 'trainer', '#buffet');
     await page.waitForSelector('[data-bf-zufall]');
-    const navi = await page.$$eval('#navi a', as => as.map(a => a.textContent.trim()));
-    ok(navi.includes('Buffet') && navi.includes('Anwesenheit'), name + ': Marianne hat Buffet + Anwesenheit ' + navi.join('|'));
+    const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter).join(' ').split(' '));
+    ok(navi.includes('buffet') && navi.includes('anwesenheit'), name + ': Marianne hat Buffet + Anwesenheit ' + navi.join('|'));
     await page.click('[data-bf-zufall]');
     await page.waitForTimeout(300);
     ok(aufrufe.filter(a => a.aktion === 'buffetSpeichern').pop().art === 'zufall', name + ': Zufalls-Knopf');

@@ -47,7 +47,8 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       await page.waitForSelector('.tut-kapitel');
       const kap = await page.$$eval('.tut-kapitel h2', l => l.map(x => x.textContent));
       if (wer === B) ok(kap.length === 5 && kap.includes('Als Obmann / Vorstand') && kap.includes('Als Kassier'), tag + ': Kapitel nach Rollen ' + kap.join(', '));
-      else ok(kap.length === 2 && !kap.join().includes('Obmann'), tag + ': Mitglied sieht nur Grundlagen + Mitglied');
+      else ok(kap.length === 2 && !kap.join().includes('Obmann') && !(await page.textContent('#seite')).includes('Ansicht wechseln'), tag + ': Mitglied sieht nur Grundlagen + Mitglied, ohne Ansicht wechseln');
+      if (wer === B) ok((await page.textContent('#seite')).includes('Ansicht wechseln'), tag + ': mehrere Ansichten → Thema Ansicht wechseln');
       ok(!(await page.$$eval('#navi a', l => l.map(a => a.dataset.seite))).includes('hilfe'), tag + ': Anleitung ist kein eigener Reiter');
       await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-anleitung.png`, fullPage: true });
       // Regel: jeder Reiter ist in einem Thema erklärt
