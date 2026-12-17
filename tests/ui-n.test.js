@@ -64,8 +64,10 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
       await page.waitForTimeout(300);
       const vorher = await page.evaluate(() => { const n = document.getElementById('navi'); n.scrollLeft = 0; return location.hash; });
       const box = await page.locator('#navi').boundingBox();
-      await page.mouse.move(box.x + 260, box.y + box.height / 2); await page.mouse.down();
-      await page.mouse.move(box.x + 150, box.y + box.height / 2, { steps: 8 }); await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 8 }); await page.mouse.up();
+      // 0.9.19: auf einer Stapel-Taste dreht Wischen den Stapel – die Leiste selbst wird am Rand oberhalb der Tasten gezogen
+      const yRand = box.y + 5;
+      await page.mouse.move(box.x + 260, yRand); await page.mouse.down();
+      await page.mouse.move(box.x + 150, yRand, { steps: 8 }); await page.mouse.move(box.x + 60, yRand, { steps: 8 }); await page.mouse.up();
       await page.waitForTimeout(300);
       const nach = await page.evaluate(() => ({ l: document.getElementById('navi').scrollLeft, h: location.hash }));
       if (name === 'pc') { ok(nach.l > 30, `${name}: Maus-Ziehen scrollt die Leiste (${Math.round(nach.l)} px)`); ok(nach.h === vorher, `${name}: Ziehen löst keinen Seitenwechsel aus`); }

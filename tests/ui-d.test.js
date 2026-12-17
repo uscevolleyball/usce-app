@@ -25,7 +25,7 @@ const e2 = (obm) => ({ id: 'e2', datum: iso(-1), beginn: '18:00', ende: '20:00',
 const termine = (a) => {
   if (a.spieler) return Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['Hobby Kraiwiesn'] }, rueckblick: [], termine: [
     { id: 'k1', datum: iso(2), beginn: '19:00', ende: '21:00', training: 'Hobby Kraiwiesn', kader: 'Hobby Kraiwiesn', ort: 'VS Kraiwiesen', halle: 'VSK', haupt: 'Huber Sepp',
-      status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich (Schlüssel)', name: 'Huber Sepp' }], spielerTraining: true,
+      status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich 🔑', name: 'Huber Sepp' }], spielerTraining: true,
       meineAntwort: antwort, kannZusagen: true, zusagen: { zu: antwort === 'zu' ? ['Ibertsberger Sebastian', 'Huber Sepp'] : ['Huber Sepp'], ab: antwort === 'ab' ? ['Ibertsberger Sebastian'] : [] } }] });
   if (a.alle) return Object.assign({}, basis, { alle: true, rueckblick: [e2(true)], termine: [e1()] });
   return Object.assign({}, basis, { auswahl: { kader: [], coTrainings: false }, trainerListe: LISTE, rueckblick: [e2(false)], termine: [e1()] });
@@ -62,7 +62,7 @@ const termine = (a) => {
     await page.waitForSelector('form.ersatz', { state: 'attached' });
 
     // Umschalter mit drei Ansichten
-    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
+    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
 
     // Vertretung
     const opts = await page.$$eval('form.ersatz option', os => os.map(o => o.textContent));
@@ -111,7 +111,7 @@ const termine = (a) => {
     ok(await page.isVisible('text=Wo ich spiele'), name + ': Auswahl „Wo ich spiele“');
     await page.click('.tk[data-termin=k1]');
     await page.waitForSelector('form.zusage');
-    ok(await page.isVisible('text=Verantwortlich (Schlüssel)'), name + ': Kraiwiesen mit Verantwortlichen');
+    ok(/🔑\s*Huber Sepp/.test(await page.textContent('.td')), name + ': Kraiwiesen mit Verantwortlichen (🔑)');
     const kn = await page.$$eval('form.zusage .zusage-knoepfe button', bs => bs.map(x => { const r = x.getBoundingClientRect(); return { y: Math.round(r.top), w: Math.round(r.width), sichtbar: getComputedStyle(x).visibility !== 'hidden' && r.width > 0 }; }));
     console.log(name + ' Zusage-Knöpfe ' + JSON.stringify(kn));
     ok(kn.length === 3 && kn.every(k => k.sichtbar && k.w >= 80) && kn.every(k => k.y === kn[0].y), name + ': Zusagen/Absagen/Krank nebeneinander');

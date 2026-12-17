@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.18';
+const APP_VERSION = '0.9.20';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -473,7 +473,8 @@ const SEITEN = {
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa }
+  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -490,8 +491,13 @@ function ansicht(b) {
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
-  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht'); return; }
+  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht', 'ansicht-zwei'); return; }
   const a = ansicht(b);
+  // 0.9.20 (Basti 17.12.): höchstens 3 nebeneinander; bei 4 zwei Reihen – Obmann + Kassier oben, Mitglied + Trainer:in darunter
+  const zwei = moeglich.length > 3;
+  if (zwei) moeglich.sort((x, y) => ['obmann', 'kassier', 'spieler', 'trainer'].indexOf(x) - ['obmann', 'kassier', 'spieler', 'trainer'].indexOf(y));
+  bar.classList.toggle('zwei-reihen', zwei);
+  document.body.classList.toggle('ansicht-zwei', zwei);
   const kopf = document.querySelector('.kopf');
   if (kopf && bar.parentElement !== kopf) kopf.appendChild(bar);   // 0.9.13: fest auf dem Goldstrich der Kopfzeile
   document.body.classList.add('mit-ansicht');
@@ -554,14 +560,14 @@ function appZeigen(b) {
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
 
-// ── 0.9.18: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert den Stapel auf ──
+// ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht den Stapel wie einen Würfel weiter (Basti 17.12.) ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
 const STAPEL = {
   spieler: [['verein', 'Verein', ['start', 'events', 'live']]],
   trainer: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
-    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet']]],
+    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet', 'trikot']]],
   obmann: [['verein', 'Verein', ['start', 'events', 'live']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
-    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
+    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet', 'trikot']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
   kassier: [['verein', 'Verein', ['start', 'events', 'live']]]
 };
 
@@ -582,64 +588,121 @@ function naviEintraege(b) {
   return liste;
 }
 
+function stapelPunkte(seiten, seite) {
+  return `<span class="st-punkte" aria-hidden="true">${seiten.map((k) => `<i class="${k === seite ? 'an' : ''}"></i>`).join('')}</span>`;
+}
+
 function naviTasteHtml(e) {
   if (!e.stapel) return `<a href="#${e.seite}" data-seite="${e.seite}" data-reiter="${e.seite}"><span>${reiterName(e.seite)}</span></a>`;
-  return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel" aria-haspopup="true"
-      title="${esc(e.titel)} – lange drücken für alle Reiter"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span></a>`;
+  return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel"
+      title="${esc(e.titel)} – nach links/rechts wischen für ${e.seiten.map(reiterName).join(', ').replace(/\u00ad/g, '')}"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span>${stapelPunkte(e.seiten, e.seite)}</a>`;
+}
+
+/** Stapel-Taste auf einen Reiter stellen (Beschriftung, Ziel, Punkte). */
+function stapelSetzen(a, name) {
+  a.dataset.seite = name; a.setAttribute('href', '#' + name);
+  a.querySelector('.st-sub').textContent = reiterName(name);
+  const seiten = a.dataset.mitglieder.split(',');
+  a.querySelectorAll('.st-punkte i').forEach((i, n) => i.classList.toggle('an', seiten[n] === name));
 }
 
 /** Aktive Taste markieren; bei Stapeln den gerade offenen Reiter merken und auf der Taste zeigen. */
 function naviAktiv(name) {
   $('navi').querySelectorAll('a').forEach((a) => {
     const im = a.dataset.mitglieder ? a.dataset.mitglieder.split(',').includes(name) : a.dataset.seite === name;
-    if (im && a.dataset.stapel && a.dataset.seite !== name) {
-      a.dataset.seite = name; a.setAttribute('href', '#' + name);
-      a.querySelector('.st-sub').textContent = reiterName(name);
-    }
+    if (im && a.dataset.stapel && a.dataset.seite !== name) stapelSetzen(a, name);
     if (im && a.dataset.stapel && benutzer) schreiben(`usce.stapel.${ansicht(benutzer)}.${a.dataset.stapel}`, name);
     a.classList.toggle('aktiv', im);
     if (im) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 
-function stapelZu() { ['stapelFach', 'stapelHinter'].forEach((x) => { const el = $(x); if (el) el.remove(); }); document.removeEventListener('keydown', stapelTaste); }
-function stapelTaste(e) { if (e.key === 'Escape') stapelZu(); }
+/** Nachbar im Stapel (rundherum): richtung +1 = nächster (nach links wischen), -1 = voriger. */
+function stapelNachbar(a, richtung) {
+  const seiten = a.dataset.mitglieder.split(','), i = Math.max(0, seiten.indexOf(a.dataset.seite));
+  return seiten[(i + richtung + seiten.length) % seiten.length];
+}
 
-function stapelAuf(a) {
-  stapelZu();
-  const seiten = a.dataset.mitglieder.split(','), r = a.getBoundingClientRect(), aktiv = ($('seite').dataset.seite || '');
-  const hinter = document.createElement('div'); hinter.id = 'stapelHinter'; hinter.className = 'stapel-hinter';
-  const fach = document.createElement('div'); fach.id = 'stapelFach'; fach.className = 'stapel-fach'; fach.setAttribute('role', 'menu');
-  fach.innerHTML = `<p class="sf-titel">${esc(a.querySelector('.st-titel').textContent)}</p>` + seiten.map((k, i) =>
-    `<a href="#${k}" role="menuitem" data-fach="${k}" class="${k === aktiv ? 'aktiv' : ''}" style="--i:${seiten.length - 1 - i}">${reiterName(k)}</a>`).join('');
-  const breite = Math.max(r.width, 150);
-  fach.style.left = Math.max(8, Math.min(window.innerWidth - breite - 8, r.left + r.width / 2 - breite / 2)) + 'px';
-  fach.style.width = breite + 'px';
-  fach.style.bottom = (window.innerHeight - r.top + 10) + 'px';
-  document.body.append(hinter, fach);
-  hinter.addEventListener('click', stapelZu);
-  fach.querySelectorAll('a').forEach((x) => x.addEventListener('click', () => setTimeout(stapelZu, 0)));
-  document.addEventListener('keydown', stapelTaste);
-  requestAnimationFrame(() => fach.classList.add('offen'));
-  if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) { /* egal */ } }
-  const erste = fach.querySelector('a'); if (erste) erste.focus({ preventScroll: true });
+function stapelWuerfelFlaeche(a, seite, extra) {
+  return `<span class="st-flaeche${a.classList.contains('aktiv') ? ' aktiv' : ''}" style="${extra}"><span class="st-titel">${esc(a.querySelector('.st-titel').textContent)}</span>`
+    + `<span class="st-sub">${reiterName(seite)}</span>${stapelPunkte(a.dataset.mitglieder.split(','), seite)}</span>`;
+}
+
+/** Würfel in die Taste legen: Vorderseite = jetzt, links/rechts = voriger/nächster Reiter. */
+function stapelWuerfel(a) {
+  const r = a.offsetWidth / 2;
+  const w = document.createElement('span');
+  w.className = 'st-wuerfel'; w.style.setProperty('--r', r + 'px');
+  w.innerHTML = stapelWuerfelFlaeche(a, a.dataset.seite, `transform: translateZ(${r}px)`)
+    + stapelWuerfelFlaeche(a, stapelNachbar(a, 1), `transform: rotateY(90deg) translateZ(${r}px)`)
+    + stapelWuerfelFlaeche(a, stapelNachbar(a, -1), `transform: rotateY(-90deg) translateZ(${r}px)`);
+  a.append(w); a.classList.add('dreht');
+  return w;
+}
+
+function stapelDrehen(w, grad, weich) {
+  w.style.transition = weich ? 'transform .24s cubic-bezier(.3, .7, .3, 1)' : 'none';
+  w.style.transform = `translateZ(calc(-1 * var(--r))) rotateY(${grad}deg)`;
+}
+
+/** Zum Nachbarn weiterdrehen und den Reiter öffnen. */
+function stapelWeiter(a, richtung, w) {
+  const ziel = stapelNachbar(a, richtung);
+  const fertig = () => {
+    if (w) w.remove();
+    a.classList.remove('dreht');
+    stapelSetzen(a, ziel);
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (x) { /* egal */ } }
+    if (location.hash !== '#' + ziel) location.hash = '#' + ziel;
+  };
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (ruhig) { fertig(); return; }
+  if (!w) { w = stapelWuerfel(a); stapelDrehen(w, 0, false); w.getBoundingClientRect(); }
+  stapelDrehen(w, richtung > 0 ? -90 : 90, true);
+  setTimeout(fertig, 250);
 }
 
 function naviStapel(n) {
   if (n.dataset.stapelBereit) return;
   n.dataset.stapelBereit = '1';
-  let timer = null, lang = false, start = null;
-  const ab = () => { clearTimeout(timer); timer = null; };
+  let zug = null, gewischt = false;
+  const druckAus = () => document.body.classList.remove('navi-druck');
   n.addEventListener('pointerdown', (e) => {
+    document.body.classList.add('navi-druck');   // iOS: langes Drücken soll nicht die ganze Seite markieren
     const a = e.target.closest('a.stapel');
-    lang = false; if (!a) return;
-    start = { x: e.clientX, y: e.clientY };
-    ab(); timer = setTimeout(() => { lang = true; stapelAuf(a); }, 450);
+    gewischt = false;
+    if (!a || a.classList.contains('dreht') || (e.pointerType === 'mouse' && e.button !== 0)) { zug = null; return; }
+    zug = { a, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, w: null, dx: 0 };
   });
-  n.addEventListener('pointermove', (e) => { if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) ab(); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => n.addEventListener(t, ab));
-  n.addEventListener('click', (e) => { if (lang) { e.preventDefault(); e.stopPropagation(); lang = false; } }, true);
-  n.addEventListener('contextmenu', (e) => { const a = e.target.closest('a.stapel'); if (!a) return; e.preventDefault(); ab(); lang = true; if (!$('stapelFach')) stapelAuf(a); setTimeout(() => { lang = false; }, 600); });
+  n.addEventListener('pointermove', (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+    if (!zug.w) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 12) zug = null; return; }
+      try { zug.a.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+      zug.w = stapelWuerfel(zug.a); gewischt = true;
+    }
+    zug.dx = dx;
+    stapelDrehen(zug.w, Math.max(-90, Math.min(90, dx / zug.a.offsetWidth * 120)), false);
+  });
+  const los = (e) => {
+    druckAus();
+    if (!zug || e.pointerId !== zug.id) return;
+    const { a, w, dx, t } = zug; zug = null;
+    if (!w) return;
+    const tempo = Math.abs(dx) / Math.max(1, e.timeStamp - t);
+    if (e.type !== 'pointercancel' && (Math.abs(dx) > a.offsetWidth * 0.28 || (tempo > 0.35 && Math.abs(dx) > 20))) stapelWeiter(a, dx < 0 ? 1 : -1, w);
+    else { stapelDrehen(w, 0, true); setTimeout(() => { w.remove(); a.classList.remove('dreht'); }, 250); }
+  };
+  ['pointerup', 'pointercancel'].forEach((t) => n.addEventListener(t, los));
+  n.addEventListener('click', (e) => { if (gewischt) { e.preventDefault(); e.stopPropagation(); gewischt = false; } }, true);
+  n.addEventListener('contextmenu', (e) => e.preventDefault());
+  n.addEventListener('selectstart', (e) => e.preventDefault());
+  n.addEventListener('keydown', (e) => {
+    const a = e.target.closest && e.target.closest('a.stapel');
+    if (!a || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault(); stapelWeiter(a, e.key === 'ArrowRight' ? 1 : -1);
+  });
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -659,7 +722,7 @@ function naviZiehbar(n) {
   window.addEventListener('resize', naviRaender);
   // Touch scrollt nativ; Maus: gedrückt halten und ziehen
   let start = null, gezogen = false;
-  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
+  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.target.closest('a.stapel')) return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
   window.addEventListener('pointermove', (e) => {
     if (!start) return;
     const dx = e.clientX - start.x;
@@ -714,7 +777,6 @@ function seiteZeichnen() {
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
   if (schraeg >= 0) name = name.slice(0, schraeg);
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
-  stapelZu();
   naviAktiv(name);   // 0.9.18: Stapel
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.classList.contains('aktiv');
@@ -927,11 +989,38 @@ function trainerZeilen(t) {
     const leitet = !t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in' && ist;
     const klasse = vertreten ? 'trainer-vertreten' : leitet ? 'trainer-ist' : ist ? 'trainer-plan' : '';
     const name = vertreten ? `<s>${esc(x.name)}</s>` : esc(x.name);
-    return `<span class="leise trainer-zeile ${klasse}"><em>${esc(x.funktion)}</em> ${name}</span>`;
+    return `<span class="leise trainer-zeile ${klasse}"><em>${esc(/verantwortlich/i.test(x.funktion) ? '🔑' : x.funktion)}</em> ${name}</span>`;
   });
   if (t.gefuehrtVon) teile.unshift(`<span class="trainer-zeile trainer-ist"><em>Vertretung</em> ${esc(t.gefuehrtVon)}</span>`);
   if ((t.assistenz || []).length) teile.push(`<span class="trainer-zeile trainer-ist"><em>Assistenz</em> ${t.assistenz.map(esc).join(', ')}</span>`);
   return teile.join('');
+}
+
+/** Kurze Funktionsbezeichnung unter dem Kopf (alle Trainer:innen haben einen Schlüssel – nur bei Kraiwiesen-Verantwortlichen 🔑). */
+function funktionKurz(f) {
+  f = String(f || '');
+  return /verantwortlich/i.test(f) ? '🔑' : /^haupt/i.test(f) ? 'Haupt' : /ersatz/i.test(f) ? 'Ersatz' : /^co|2\. trainer/i.test(f) ? 'Co' : f;
+}
+
+/** 0.9.18: Trainer:innen im Termin als runde Köpfe mit Spitzname/Vorname und kurzer Funktion, antippbar ins Profil. */
+function trainerKoepfeZeile(t) {
+  const kp = t.trainerKoepfe || {};
+  const kopf = (name, funktion, extra) => {
+    const p = kp[name] || { n: (String(name).trim().split(/\s+/).pop() || '?') };
+    const init = esc((p.n || '?').charAt(0).toUpperCase());
+    const fig = `<figure class="pkopf tkopf${extra ? ' ' + extra : ''}"><span class="ava"${p.k ? ` data-pk="${esc(p.k)}"` : ''}>${p.k && bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span>
+      <figcaption>${esc(p.n)}${funktion ? `<small class="tk-funktion">${esc(funktion)}</small>` : ''}</figcaption></figure>`;
+    return p.k ? `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}">${fig}</a>` : fig;
+  };
+  const liste = (t.trainer || [{ funktion: 'Haupttrainer:in', name: t.haupt }]).filter((x) => x.name);
+  const teile = [];
+  if (t.gefuehrtVon) teile.push(kopf(t.gefuehrtVon, 'Vertretung', 'tkopf-ist'));
+  liste.forEach((x) => {
+    const vertreten = t.gefuehrtVon && x.name === t.haupt && x.funktion === 'Haupttrainer:in';
+    teile.push(kopf(x.name, funktionKurz(x.funktion), vertreten ? 'tkopf-vertreten' : ''));
+  });
+  (t.assistenz || []).forEach((n) => teile.push(kopf(n, 'Assistenz', 'tkopf-ist')));
+  return `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">🏐</span><div><strong>Trainer:innen</strong><div class="koepfe">${teile.join('')}</div></div></div>`;
 }
 
 function zusagenZeile(t) {
@@ -1318,7 +1407,7 @@ function terminDetail(t, mitAktionen) {
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
-      ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
+      ${t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
@@ -2616,6 +2705,7 @@ async function profilLaden(b) {
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
+    ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
     <section class="karte"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
         <label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>
@@ -2634,6 +2724,7 @@ async function profilLaden(b) {
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
   profilBildBinden(r);
+  if ($('profilTrikot')) trikotProfilLaden();   // 0.9.20
   kindQrVerbinden(ziel);
   zahlungVerbinden(ziel);
   const ki = $('knopfInaktiv');
@@ -4652,4 +4743,235 @@ function terminBearbeitenDialog(t, alle, fertig) {
     fertig(r);
   });
   d.showModal();
+}
+
+// ── 0.9.20: Trikots (Basti 17.12.) – Gruppen, Varianten mit Bildern, Sponsoren, Design-Anträge, Nummern ──
+
+const trikotBildSpeicher = {};
+
+/** Bilder (Varianten, Sponsorenlogos) nachladen: <img data-tb="<Datei-ID>">. */
+async function trikotBilderLaden(ziel) {
+  const ids = [...new Set(Array.from(ziel.querySelectorAll('img[data-tb]')).map((i) => i.dataset.tb))];
+  await Promise.all(ids.map(async (id) => {
+    if (!(id in trikotBildSpeicher)) {
+      const r = await api('trikotBild', { token: lesen(SPEICHER.token), id });
+      trikotBildSpeicher[id] = r.ok ? r.bild : '';
+    }
+    ziel.querySelectorAll(`img[data-tb="${CSS.escape(id)}"]`).forEach((i) => {
+      if (trikotBildSpeicher[id]) i.src = trikotBildSpeicher[id]; else i.classList.add('tb-fehlt');
+    });
+  }));
+}
+
+/** Bild im Gerät verkleinern: Trikots max. 1200 px als JPEG, Logos max. 600 px als PNG (Transparenz bleibt). */
+function trikotBildVorbereiten(datei, logo) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let max = logo ? 600 : 1200, daten = '';
+      for (let versuch = 0; versuch < 4; versuch++) {
+        const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * f)); c.height = Math.max(1, Math.round(img.naturalHeight * f));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        daten = logo ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
+        if (daten.length < 900000) break;
+        max = Math.round(max * 0.7);
+      }
+      ok(daten);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+}
+
+function trikotBereich(g) {
+  if (g.ohneNummern) return 'Ohne Nummern' + (g.groessen && g.groessen.length ? ' · Größen ' + g.groessen.join(', ') : '');
+  return `Nummern ${g.von}–${g.bis}${g.ersatzVon ? ` · Ersatz ${g.ersatzVon}–${g.ersatzBis} (ohne Namen)` : ''}${g.groessen && g.groessen.length ? ' · Größen ' + g.groessen.join(', ') : ''}`;
+}
+
+function trikotSieger(g) {
+  const st = g.stimmen || {}, frei = (g.varianten || []).filter((v) => v.status === 'frei');
+  const max = Math.max(0, ...frei.map((v) => st[v.id] || 0));
+  const top = frei.filter((v) => max && (st[v.id] || 0) === max);
+  return top.length === 1 ? top[0].id : '';
+}
+
+function trikotVarianteHtml(v, g, extra) {
+  const st = (g.stimmen || {})[v.id] || 0, sieger = trikotSieger(g) === v.id;
+  const status = v.status === 'antrag' ? '<span class="tr-status tr-antrag">Antrag</span>' : v.status === 'abgelehnt' ? '<span class="tr-status tr-ab">Abgelehnt</span>' : '';
+  return `<figure class="tr-var${sieger ? ' tr-sieger' : ''}" data-var="${esc(v.id)}"><img data-tb="${esc(v.bild)}" alt="${esc(v.name)}">
+      <figcaption><strong>${esc(v.name)}</strong>${status}<span class="hinweis klein">${v.status === 'frei' ? `${st} Stimme${st === 1 ? '' : 'n'}${sieger ? ' · 👑 Mehrheit' : ''}` : ''}${v.vonName ? ` · von ${esc(v.vonName)}` : ''}</span>
+      ${v.status === 'abgelehnt' && v.grund ? `<span class="hinweis klein">Grund: ${esc(v.grund)}</span>` : ''}${extra || ''}</figcaption></figure>`;
+}
+
+function trikotSponsorenKarte(r) {
+  const darf = r.darfVerwalten;
+  if (!darf && !r.sponsoren.length) return '';
+  return `<section class="karte" id="trSponsoren"><h2>Sponsoren auf dem Trikot</h2>
+      <p class="hinweis klein">${darf ? 'Logos hochladen und festlegen, welche Sponsoren auf jedes Trikot müssen. Eigene Designs von Trainer:innen müssen alle Pflicht-Sponsoren enthalten.' : 'Diese Sponsoren müssen auf jedes Trikot-Design.'}</p>
+      <div class="tr-sponsoren">${r.sponsoren.filter((s) => darf || s.pflicht).map((s) => `<figure class="tr-sponsor"><img data-tb="${esc(s.bild)}" alt="${esc(s.name)}">
+        <figcaption><strong>${esc(s.name)}</strong>${darf ? `<label class="auswahl klein"><input type="checkbox" data-sp-pflicht="${esc(s.id)}"${s.pflicht ? ' checked' : ''}> Pflicht</label>
+        <button type="button" class="knopf-mini" data-sp-weg="${esc(s.id)}">Entfernen</button>` : ''}</figcaption></figure>`).join('') || '<p class="hinweis">Noch keine Sponsoren.</p>'}</div>
+      ${darf ? `<form id="formSponsor" class="formular tr-hoch"><label>Sponsor<input name="name" maxlength="40" required placeholder="z. B. Bäckerei Huber"></label>
+        <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Logo wählen<input type="file" name="datei" accept="image/*" hidden></label>
+        <label class="auswahl"><input type="checkbox" name="pflicht" checked> Muss aufs Trikot</label>
+        <button type="submit" class="knopf knopf-klein">Hochladen</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
+      <p class="meldung" id="trSpMeldung" role="status" aria-live="polite"></p></section>`;
+}
+
+function trikotGruppeFormular(r, g) {
+  g = g || { name: '', kader: [], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] };
+  const kader = [...new Set(r.kaderAlle.concat(g.kader))];
+  return `<form class="formular tr-gruppe-form" data-gruppe="${esc(g.id || '')}">
+      <label>Name der Trikot-Gruppe<input name="name" maxlength="40" required value="${esc(g.name)}" placeholder="z. B. Kleinfeld"></label>
+      <fieldset class="hallen-wahl"><legend>Kader mit diesem Trikot</legend>${kader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${g.kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</fieldset>
+      <label class="auswahl"><input type="checkbox" name="ohneNummern"${g.ohneNummern ? ' checked' : ''}> Ohne Nummern (z. B. Hobby, Trikot als Fanartikel)</label>
+      <div class="zeile-2"><label>Nummern von<input name="von" type="number" min="0" max="99" value="${g.von}"></label><label>bis<input name="bis" type="number" min="0" max="99" value="${g.bis}"></label></div>
+      <div class="zeile-2"><label>Ersatz von <span class="hinweis klein">(leer = keine)</span><input name="ersatzVon" type="number" min="0" max="99" value="${g.ersatzVon || ''}"></label><label>bis<input name="ersatzBis" type="number" min="0" max="99" value="${g.ersatzBis || ''}"></label></div>
+      <label>Größen zur Auswahl <span class="hinweis klein">(optional, mit Komma; dann Pflicht für Kinder/Eltern)</span><input name="groessen" maxlength="200" value="${esc((g.groessen || []).join(', '))}" placeholder="z. B. 128, 140, 152, S, M, L"></label>
+      ${r.trainer && r.trainer.length ? `<fieldset class="hallen-wahl"><legend>Trainer:innen dürfen eigene Designs einreichen</legend>${r.trainer.map((t) => `<label class="auswahl"><input type="checkbox" name="design" value="${esc(t.email)}"${(g.design || []).includes(t.email) ? ' checked' : ''}> ${esc(t.name)}</label>`).join('')}</fieldset>` : ''}
+      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-klein knopf-leise" data-tr-abbrechen>Abbrechen</button>
+        ${g.id ? '<button type="button" class="knopf knopf-klein knopf-leise" data-tr-loeschen>Gruppe löschen</button>' : ''}</div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+function trikotGruppeKarte(r, g) {
+  const frei = g.varianten.filter((v) => v.status === 'frei').length;
+  const obm = r.darfVerwalten;
+  const variantKnopf = (v) => {
+    if (obm && v.status === 'antrag') return `<div class="knopf-reihe"><button type="button" class="knopf-mini" data-tr-frei="${esc(v.id)}">Freigeben</button><button type="button" class="knopf-mini" data-tr-ab="${esc(v.id)}">Ablehnen</button></div>`;
+    if (obm || (v.status !== 'frei' && g.darfDesign)) return `<button type="button" class="knopf-mini" data-tr-weg="${esc(v.id)}">Entfernen</button>`;
+    return '';
+  };
+  const hochladen = obm ? (frei < 4) : g.darfDesign;
+  const pflicht = r.pflicht || [];
+  return `<section class="karte tr-gruppe" id="tr-${esc(g.id)}"><h2>👕 ${esc(g.name)}</h2>
+      <div class="person-kader">${g.kader.map((k) => `<span class="chip">${esc(k)}</span>`).join('')}</div>
+      <p class="hinweis klein">${esc(trikotBereich(g))}</p>
+      ${obm ? `<button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Gruppe bearbeiten</button><div class="tr-bearbeiten"></div>` : ''}
+      <h3 class="tag">Varianten (${frei} von höchstens 4) – die Mehrheit im Kader entscheidet</h3>
+      <div class="tr-varianten">${g.varianten.map((v) => trikotVarianteHtml(v, g, variantKnopf(v))).join('') || '<p class="hinweis">Noch keine Varianten.</p>'}</div>
+      ${hochladen ? `<form class="formular tr-hoch tr-var-form" data-gruppe="${esc(g.id)}"><label>${obm ? 'Neue Variante' : 'Eigenes Design einreichen'}<input name="name" maxlength="40" required placeholder="z. B. Heim schwarz-gold"></label>
+        <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Bild wählen<input type="file" name="datei" accept="image/*" hidden></label>
+        ${!obm && pflicht.length ? `<label class="auswahl"><input type="checkbox" name="sponsorenOk"> Alle Pflicht-Sponsoren sind drauf: ${esc(pflicht.join(', '))}</label>` : ''}
+        <button type="submit" class="knopf knopf-klein">${obm ? 'Hochladen' : 'Als Antrag an den Obmann'}</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
+      ${g.ohneNummern ? '' : `<h3 class="tag">Nummern (${g.mitglieder.filter((m) => m.nummer).length} von ${g.mitglieder.length} vergeben)</h3>
+      <ul class="tr-nummern">${g.mitglieder.map((m) => {
+        const v = g.varianten.find((x) => x.id === m.stimme);
+        return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${esc(m.kader.join(', '))}${m.groesse ? ' · Größe ' + esc(m.groesse) : ''}${v ? ' · 👍 ' + esc(v.name) : ''}</span></span>
+          ${r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
+            : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}</li>`;
+      }).join('') || '<li class="hinweis">Keine aktiven Mitglieder in diesen Kadern.</li>'}</ul>`}
+    </section>`;
+}
+
+async function trikotLaden() {
+  const ziel = $('trInhalt');
+  const r = await api('trikot', { token: lesen(SPEICHER.token) });
+  if (!$('trInhalt')) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  const antraege = r.darfVerwalten ? r.gruppen.flatMap((g) => g.varianten.filter((v) => v.status === 'antrag').map((v) => ({ v, g }))) : [];
+  ziel.innerHTML = `<section class="karte"><h2>Trikots</h2>
+      <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'
+        : 'Nummern deiner Kader vergeben, auch Ersatz-Nummern (ohne Namen). ' + (r.gruppen.some((g) => g.darfDesign) ? 'Eigene Designs reichst du als Antrag beim Obmann ein.' : '')}</p>
+      ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#tr-${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
+      ${r.darfVerwalten ? '<button type="button" class="knopf knopf-klein" id="trNeueGruppe">+ Trikot-Gruppe anlegen</button><div id="trNeuFormular"></div>' : ''}
+      <p class="meldung" id="trMeldung" role="status" aria-live="polite"></p></section>
+    ${trikotSponsorenKarte(r)}
+    ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}`;
+  trikotBilderLaden(ziel);
+  const meld = (el, t, f) => { if (el) { el.textContent = t; el.classList.toggle('fehler', !!f); } };
+  const neu = () => setTimeout(trikotLaden, 700);
+  const aufruf = async (aktion, daten, el) => {
+    meld(el, 'Wird gespeichert …');
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return a; }
+    meld(el, a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'), !a.ok);
+    if (a.ok) neu();
+    return a;
+  };
+  const gruppeForm = (f) => {
+    f.querySelector('[data-tr-abbrechen]').addEventListener('click', () => { f.remove(); });
+    const weg = f.querySelector('[data-tr-loeschen]');
+    if (weg) { let sicher = false; weg.addEventListener('click', () => {
+      if (!sicher) { sicher = true; weg.textContent = 'Wirklich löschen? (Varianten weg, Nummern bleiben im Tab)'; weg.classList.add('knopf-warnung'); return; }
+      aufruf('trikotGruppe', { id: f.dataset.gruppe, loeschen: true }, f.querySelector('.meldung'));
+    }); }
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      schreibAnfrage(f, 'trikotGruppe', { id: f.dataset.gruppe, name: f.name.value.trim(), von: f.von.value, bis: f.bis.value, ersatzVon: f.ersatzVon.value, ersatzBis: f.ersatzBis.value,
+        groessen: f.groessen.value, ohneNummern: f.ohneNummern.checked, kader: Array.from(f.querySelectorAll('input[name=kader]:checked')).map((c) => c.value),
+        design: Array.from(f.querySelectorAll('input[name=design]:checked')).map((c) => c.value) }, neu);
+    });
+  };
+  if ($('trNeueGruppe')) $('trNeueGruppe').addEventListener('click', () => { $('trNeuFormular').innerHTML = trikotGruppeFormular(r, null); gruppeForm($('trNeuFormular').querySelector('form')); });
+  ziel.querySelectorAll('[data-tr-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
+    const box = k.nextElementSibling; box.innerHTML = trikotGruppeFormular(r, r.gruppen.find((g) => g.id === k.dataset.trBearbeiten)); gruppeForm(box.querySelector('form'));
+  }));
+  // Bild-Uploads (Varianten und Sponsorenlogos): Dateiname neben dem Knopf zeigen
+  ziel.querySelectorAll('form.tr-hoch input[type=file]').forEach((i) => i.addEventListener('change', () => {
+    const l = i.closest('label'); if (i.files[0]) l.firstChild.textContent = '✓ ' + i.files[0].name.slice(0, 24) + ' ';
+  }));
+  const hochladen = async (f, aktion, logo, daten) => {
+    const m = f.querySelector('.meldung'), d = f.datei.files && f.datei.files[0];
+    if (!d) { meld(m, 'Bitte ein Bild wählen.', true); return; }
+    meld(m, 'Wird verkleinert …');
+    let bild;
+    try { bild = await trikotBildVorbereiten(d, logo); } catch (x) { meld(m, 'Dieses Bild kann nicht gelesen werden.', true); return; }
+    schreibAnfrage(f, aktion, Object.assign({ name: f.name.value.trim(), bild }, daten), neu, 120000);
+  };
+  const fs = $('formSponsor');
+  if (fs) fs.addEventListener('submit', (e) => { e.preventDefault(); hochladen(fs, 'trikotSponsor', true, { pflicht: fs.pflicht.checked }); });
+  ziel.querySelectorAll('form.tr-var-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    hochladen(f, 'trikotVariante', false, { gruppe: f.dataset.gruppe, sponsorenOk: f.sponsorenOk ? f.sponsorenOk.checked : undefined });
+  }));
+  ziel.querySelectorAll('[data-sp-pflicht]').forEach((c) => c.addEventListener('change', () => aufruf('trikotSponsor', { id: c.dataset.spPflicht, pflicht: c.checked }, $('trSpMeldung'))));
+  ziel.querySelectorAll('[data-sp-weg]').forEach((k) => k.addEventListener('click', () => aufruf('trikotSponsor', { id: k.dataset.spWeg, loeschen: true }, $('trSpMeldung'))));
+  ziel.querySelectorAll('[data-tr-weg]').forEach((k) => k.addEventListener('click', () => aufruf('trikotVariante', { id: k.dataset.trWeg, loeschen: true }, $('trMeldung'))));
+  ziel.querySelectorAll('[data-tr-frei]').forEach((k) => k.addEventListener('click', () => aufruf('trikotEntscheiden', { id: k.dataset.trFrei, entscheidung: 'frei' }, k.closest('figcaption').querySelector('.hinweis'))));
+  ziel.querySelectorAll('[data-tr-ab]').forEach((k) => k.addEventListener('click', () => {
+    const fc = k.closest('figcaption');
+    if (fc.querySelector('form')) return;
+    fc.insertAdjacentHTML('beforeend', `<form class="tr-ab-form"><input name="grund" maxlength="300" required placeholder="Grund (z. B. Sponsor fehlt)"><button type="submit" class="knopf-mini">Ablehnen</button><p class="meldung" role="status"></p></form>`);
+    const f = fc.querySelector('form');
+    f.grund.focus();
+    f.addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(f, 'trikotEntscheiden', { id: k.dataset.trAb, entscheidung: 'ab', grund: f.grund.value.trim() }, neu); });
+  }));
+  ziel.querySelectorAll('form.tr-nr-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(f, 'trikotNummer', { gruppe: f.dataset.gruppe, id: f.dataset.id, nummer: f.nummer.value }, neu);
+  }));
+}
+
+/** Profil: je eigener Karte und Trikot-Gruppe Nummer, Größe und Stimme für eine Variante. */
+async function trikotProfilLaden() {
+  const ziel = $('profilTrikot');
+  const r = await api('trikot', { token: lesen(SPEICHER.token), ansicht: 'spieler' });
+  if (!$('profilTrikot') || !r.ok || !r.karten || !r.karten.length) return;
+  ziel.innerHTML = r.karten.map((k) => k.gruppen.map((g) => {
+    const belegt = new Set(g.belegt);
+    const nummern = [];
+    for (let n = g.von; n <= g.bis; n++) if (!belegt.has(n) || n === g.nummer) nummern.push(n);
+    const frei = g.varianten;
+    return `<section class="karte tr-profil" id="trp-${esc(k.id)}-${esc(g.id)}"><h2>👕 Trikot ${esc(g.name)}${r.karten.length > 1 ? ' · ' + esc(k.vorname) : ''}</h2>
+      <form class="formular tr-wahl" data-id="${esc(k.id)}" data-gruppe="${esc(g.id)}">
+        ${frei.length ? `<fieldset class="tr-varianten tr-wahl-var"><legend>Welche Variante gefällt dir? Die Mehrheit im Kader entscheidet.</legend>
+          ${frei.map((v) => `<label class="tr-var-wahl"><input type="radio" name="stimme" value="${esc(v.id)}"${g.stimme === v.id ? ' checked' : ''}>${trikotVarianteHtml(v, g, '')}</label>`).join('')}</fieldset>`
+          : '<p class="hinweis klein">Noch keine Varianten zur Wahl – der Obmann lädt sie hoch.</p>'}
+        ${g.ohneNummern ? '' : g.ersatz ? `<p><strong>Nummer ${g.nummer}</strong> <span class="tr-status">Ersatz</span><span class="hinweis klein"> – Ersatztrikot ohne Namen; ändern nur Obmann oder Trainer:in.</span></p><input type="hidden" name="nummer" value="${g.nummer}">`
+          : `<label>Trikotnummer <span class="hinweis klein">(je Trikot nur einmal; vergebene fehlen in der Liste)</span><select name="nummer"><option value="">– noch keine –</option>${nummern.map((n) => `<option value="${n}"${n === g.nummer ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
+        ${g.groessen.length ? `<label>Größe <span class="hinweis klein">(Pflicht)</span><select name="groesse" required><option value="">– bitte wählen –</option>${g.groessen.map((x) => `<option${x === g.groesse ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
+        <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status" aria-live="polite"></p>
+      </form></section>`;
+  }).join('')).join('');
+  trikotBilderLaden(ziel);
+  ziel.querySelectorAll('form.tr-wahl').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const st = f.querySelector('input[name=stimme]:checked');
+    schreibAnfrage(f, 'trikotWahl', { ansicht: 'spieler', id: f.dataset.id, gruppe: f.dataset.gruppe, nummer: f.nummer ? f.nummer.value : '', groesse: f.groesse ? f.groesse.value : '', stimme: st ? st.value : '' },
+      () => setTimeout(trikotProfilLaden, 700));
+  }));
 }
