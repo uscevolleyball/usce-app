@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.17';
+const APP_VERSION = '0.9.18';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1219,7 +1219,8 @@ function terminDetail(t, mitAktionen) {
   const z = t.zusagen || { zu: [], ab: [] };
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
-      <button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
+      <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
+        ${darfTerminBearbeiten(t) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -1287,6 +1288,10 @@ function termineLaden(b) {
       return antwort;
     };
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
+    ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
+      const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
+      if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
+    }));
     binden('absage', (f) => {
       const grund = f.grund.value.trim();
       if (!grund) return;
@@ -4424,4 +4429,76 @@ function scanPdf(seiten) {
   const out = new Uint8Array(laenge); let p = 0;
   teile.forEach((b) => { out.set(b, p); p += b.length; });
   return out;
+}
+
+
+// ── 0.9.18: Obmann bearbeitet einen Termin (Stift oben rechts im Termin) ──
+
+function darfTerminBearbeiten(t) {
+  return !!benutzer && ansicht(benutzer) === 'obmann' && hatRolle(benutzer, 'obmann') && !nurLesendObmann(benutzer)
+    && t && t.id && !/^V\|/.test(t.id) && !t.typ && t.datum >= heuteIso();
+}
+
+function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+function terminBearbeitenDialog(t, alle, fertig) {
+  const orte = [...new Set(['VS Eugendorf', 'MS Eugendorf', 'VS Kraiwiesen'].concat(alle.map((x) => x.ort).filter(Boolean)))].sort();
+  const trainer = [...new Set((trainerListe || []).concat(t.haupt ? [t.haupt] : []))].sort((x, y) => x.localeCompare(y, 'de'));
+  const tag = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(t.datum + 'T12:00').getDay()];
+  const d = document.createElement('dialog');
+  d.className = 'tb-dialog';
+  d.innerHTML = `<form method="dialog" class="formular" id="formTerminBearbeiten">
+      <h2>✏️ Termin bearbeiten</h2>
+      <p class="hinweis klein">${esc(t.training)} · ${esc(datumText(t.datum))}</p>
+      <label>Ort <input name="ort" list="tbOrte" maxlength="60" required value="${esc(t.ort || '')}"></label>
+      <datalist id="tbOrte">${orte.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" required value="${esc(t.beginn || '')}"></label>
+        <label>Ende <input type="time" name="ende" required value="${esc(t.ende || '')}"></label></div>
+      <label>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <fieldset class="tb-umfang"><legend>Gilt für</legend>
+        <label class="auswahl"><input type="radio" name="umfang" value="einzeln" checked> Nur diesen Termin</label>
+        <label class="auswahl"><input type="radio" name="umfang" value="zukunft"> Diesen und alle künftigen „${esc(t.training)}“ am ${esc(tag)} um ${esc(t.beginn || '')}</label></fieldset>
+      <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="abbrechen">Abbrechen</button>
+        <button type="submit" class="knopf knopf-klein">Weiter</button></div>
+      <p class="meldung" role="status"></p></form>
+    <div class="tb-frage" hidden></div>`;
+  document.body.appendChild(d);
+  const f = d.querySelector('form'), frage = d.querySelector('.tb-frage'), m = f.querySelector('.meldung');
+  const zu = () => { d.close(); d.remove(); };
+  f.querySelector('[value=abbrechen]').addEventListener('click', zu);
+  d.addEventListener('cancel', () => d.remove());
+  const daten = () => ({ token: lesen(SPEICHER.token), id: t.id, ort: f.ort.value.trim(), beginn: f.beginn.value, ende: f.ende.value, haupt: f.haupt.value, zukunft: f.umfang.value === 'zukunft' });
+  const fragen = (html, jaText, warn) => new Promise((ok) => {
+    f.hidden = true; frage.hidden = false;
+    frage.innerHTML = `${html}<div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" data-nein>Abbrechen</button>
+      <button type="button" class="knopf knopf-klein${warn ? ' knopf-warn' : ''}" data-ja>${jaText}</button></div>`;
+    frage.querySelector('[data-nein]').addEventListener('click', () => ok(false));
+    frage.querySelector('[data-ja]').addEventListener('click', () => ok(true));
+  });
+  const zurueck = () => { frage.hidden = true; frage.innerHTML = ''; f.hidden = false; };
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    m.textContent = 'Wird geprüft …'; m.classList.remove('fehler');
+    const v = await api('terminBearbeiten', Object.assign(daten(), { vorschau: true }));
+    if (v.fehler === 'SITZUNG') { zu(); sitzungBeenden(v.text); return; }
+    if (!v.ok) { m.textContent = v.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    m.textContent = '';
+    const zukunft = f.umfang.value === 'zukunft';
+    const ja1 = await fragen(zukunft
+      ? `<h2>Auch künftige Termine ändern?</h2><p><strong>${esc(v.was)}</strong></p><p>Das betrifft diesen und <strong>${v.anzahl - 1} künftige</strong> Termine von „${esc(t.training)}“.</p>`
+      : `<h2>Änderung speichern?</h2><p><strong>${esc(v.was)}</strong></p><p>Nur für diesen Termin am ${esc(datumText(t.datum))}.</p>`, zukunft ? 'Ja, weiter' : 'Ja, speichern');
+    if (!ja1) { zurueck(); return; }
+    if (zukunft) {
+      const ja2 = await fragen(`<h2>⚠️ Bist du dir 100 % sicher?</h2><p>Du änderst <strong>${v.anzahl} Termine</strong> auf einmal. Das lässt sich nicht mit einem Knopf rückgängig machen – nur, indem du sie wieder einzeln oder gesammelt zurückänderst.</p>`, 'Ja, alle ändern', true);
+      if (!ja2) { zurueck(); return; }
+    }
+    frage.innerHTML = '<p class="hinweis">Wird gespeichert …</p>';
+    const r = await api('terminBearbeiten', Object.assign(daten(), { sicher: zukunft }), 60000);
+    if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
+    if (!r.ok) { zurueck(); m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    frage.innerHTML = `<h2>✓ Gespeichert</h2><p>${esc(r.text)}</p><div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" data-ok>OK</button></div>`;
+    frage.querySelector('[data-ok]').addEventListener('click', zu);
+    fertig(r);
+  });
+  d.showModal();
 }

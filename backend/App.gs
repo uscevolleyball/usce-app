@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.16',
+  VERSION: '0.9.18',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,6 +106,7 @@ function appVerarbeiten_(a) {
     case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'terminErsatz':  return appMitSitzung_(a.token, function (b) { return appTerminErsatz_(b, a); });
+    case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appTerminBearbeiten_(b, a); });
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
     case 'zusage':        return appMitSitzung_(a.token, function (b) { return appZusage_(b, a); });

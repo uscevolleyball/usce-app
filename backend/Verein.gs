@@ -3294,3 +3294,82 @@ function appFahrtLoeschen_(b, a) {
     url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
   return { ok: true, text: 'Fahrgemeinschaft gelöscht.' };
 }
+
+// ── 0.9.18: Obmann bearbeitet einen Termin (Ort, Uhrzeit, Haupttrainer:in) – einzeln oder auch alle künftigen ──
+
+var APP_HALLE_AUS_ORT = { 'VS Eugendorf': 'VSE', 'MS Eugendorf': 'MSE', 'VS Kraiwiesen': 'VSK' };
+
+function appHalleAusOrt_(ort) {
+  ort = String(ort || '').trim();
+  if (/^(VSE|MSE|VSK)$/.test(ort)) return ort;
+  for (var k in APP_HALLEN_LABEL) if (APP_HALLEN_LABEL[k].test(ort)) return k;
+  return '';
+}
+
+/**
+ * a: id, ort, beginn, ende, haupt, zukunft (true = auch alle künftigen Termine desselben Trainings am selben Wochentag
+ * mit derselben Beginnzeit), vorschau (nur zählen), sicher (Pflicht bei zukunft).
+ * Geänderte Zeilen bekommen „geändert von/am“ – TermineErzeugen überschreibt sie dann nicht mehr.
+ */
+function appTerminBearbeiten_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Termine bearbeitet nur der Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  if (!tm) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
+  var ort = String(a.ort || '').trim().slice(0, 60), beginn = appZeitText_(a.beginn), ende = appZeitText_(a.ende);
+  if (!ort) return appFehler_('EINGABE', 'Bitte einen Ort angeben.');
+  if (!beginn || !ende) return appFehler_('EINGABE', 'Bitte Beginn und Ende angeben (z. B. 18:00).');
+  if (ende <= beginn) return appFehler_('EINGABE', 'Das Ende muss nach dem Beginn liegen.');
+  var haupt = '';
+  if (String(a.haupt || '').trim()) {
+    haupt = appTrainerDateien_(o).namen[appNorm_(a.haupt)];
+    if (!haupt) return appFehler_('EINGABE', 'Bitte eine Trainerin oder einen Trainer aus der Liste wählen.');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (tm.getLastRow() < APP.R0) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    var alle = tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues();
+    var idx = -1;
+    for (var i = 0; i < alle.length; i++) if (String(alle[i][0]).trim() === String(a.id || '').trim()) { idx = i; break; }
+    if (idx < 0) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    var w = alle[idx], d0 = w[1] instanceof Date ? w[1] : null;
+    if (!d0) return appFehler_('STATUS', 'Termin ohne Datum.');
+    var aend = {};
+    if (ort !== String(w[7] || '').trim()) aend.ort = ort;
+    if (beginn !== appZeitText_(w[3])) aend.beginn = beginn;
+    if (ende !== appZeitText_(w[4])) aend.ende = ende;
+    if (haupt && appNorm_(haupt) !== appNorm_(w[9])) aend.haupt = haupt;
+    var felder = Object.keys(aend);
+    if (!felder.length) return appFehler_('EINGABE', 'Es wurde nichts geändert.');
+    var ziel = [idx];
+    if (a.zukunft) {
+      var b0 = appZeitText_(w[3]);
+      alle.forEach(function (z, j) {
+        if (j === idx || !(z[1] instanceof Date) || z[1] <= d0) return;
+        if (String(z[5]) === String(w[5]) && String(z[2]) === String(w[2]) && appZeitText_(z[3]) === b0) ziel.push(j);
+      });
+    }
+    var name = { ort: 'Ort', beginn: 'Beginn', ende: 'Ende', haupt: 'Haupttrainer:in' };
+    var was = felder.map(function (f) { return name[f] + ' → ' + aend[f]; }).join(', ');
+    if (a.vorschau) return { ok: true, vorschau: true, anzahl: ziel.length, was: was };
+    if (a.zukunft && a.sicher !== true) return appFehler_('EINGABE', 'Bitte die Änderung künftiger Termine ausdrücklich bestätigen.');
+    var jetzt = new Date();
+    ziel.forEach(function (j) {
+      var z = alle[j].slice();
+      if (aend.beginn) z[3] = aend.beginn;
+      if (aend.ende) z[4] = aend.ende;
+      if (aend.ort) { z[7] = aend.ort; z[8] = appHalleAusOrt_(aend.ort); }
+      if (aend.haupt) z[9] = aend.haupt;
+      z[15] = b.name; z[16] = jetzt;
+      var r = tm.getRange(APP.R0 + j, 4, 1, 14);
+      tm.getRange(APP.R0 + j, 4, 1, 2).setNumberFormat('@');
+      r.setValues([z.slice(3, 17)]);
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  var text = ziel.length === 1 ? 'Termin geändert: ' + was + '.' : ziel.length + ' Termine geändert (dieser und ' + (ziel.length - 1) + ' künftige): ' + was + '.';
+  if (aend.beginn || aend.ende) text += ' Die Stunden in den Trainerdateien ändern sich dadurch nicht.';
+  return { ok: true, text: text, anzahl: ziel.length };
+}

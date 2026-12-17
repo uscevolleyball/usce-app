@@ -100,6 +100,14 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.18 (Termin bearbeiten als Obmann)
+
+Obmann-Ansicht → Termin öffnen → ✏️ oben rechts: Ort, Beginn, Ende, Haupttrainer:in ändern, für diesen Termin oder auch für alle künftigen Termine desselben Trainings (gleicher Wochentag, gleiche Beginnzeit). Geänderte Zeilen bekommen „geändert von/am“ im Tab Termine, `TermineErzeugen` überschreibt sie dann nicht. Der Tab „Trainings“ (Grundlage) bleibt unverändert, ebenso die Stunden in den Trainerdateien.
+
+1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
+3. Prüfen: die exec-URL meldet `"version":"0.9.18"`.
+
 ## Update auf 0.9.16 (enthält 0.9.12 bis 0.9.15) – ein Schritt
 
 0.9.13: PRAE ohne alte Unterschrift, Kalender-Abo mit Auswahl (meine / Kader / Spieltage / Heimspiele), Link in den Termin, Zu-/Absagen-Zahl, stündlich, Erinnerung 2 Tage vorher; Facelift 2; Inaktiv setzen / Reaktivieren, Mitgliederkarten auch für Inaktive, „Zugänge prüfen“.
