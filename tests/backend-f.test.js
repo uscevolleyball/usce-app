@@ -400,6 +400,7 @@ assert.strictEqual(ctx.appKassier_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK
 ML.appendRow(['Aktiv', true, 'Lisa', 'Sommer', 2015, '05.05.2015', 'Kleinfeld', '0660 7', 'sommer@example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Aktiv', true, 'Tom', 'Sommer', 2012, '06.06.2012', 'U18', '0660 7', 'Sommer@Example.org', 'Eugendorf', '5301', 'Gasse 2', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Aktiv', true, 'Otto', 'Ohne', 2011, '', 'U18', '', '', '', '', '', '', false, false, false, false, false, '', '']);
+ML.appendRow(['Inaktiv', true, 'Ina', 'Pause', 2010, '', 'U18', '', 'pause@example.org', '', '', '', '', false, false, false, false, false, '', '']);
 ML.appendRow(['Ausgetreten', true, 'Alt', 'Weg', 2000, '', 'U18', '', 'weg@example.org', '', '', '', '', false, false, false, false, false, '', '']);
 const vorher = B.getLastRow();
 assert.strictEqual(call({ aktion: 'kartenAnlegen', token: toni }).fehler, 'ROLLE');
@@ -416,6 +417,8 @@ assert.strictEqual(ML.zelle(zeileVon(ML, z => z[2] === 'Alt'), 19), '', 'Ausgetr
 const sz = zeileVon(B, z => z[2] === 'sommer@example.org');
 assert.ok(sz > 0 && B.zelle(sz, 4) === 'Spieler' && B.zelle(sz, 9) === 'Kleinfeld, U18' && B.zelle(sz, 10) === lisaId + ', ' + tomId, JSON.stringify(B.z[sz - 1]));
 assert.ok(!zeileVon(B, z => z[2] === 'weg@example.org'));
+const pz = zeileVon(B, z => z[2] === 'pause@example.org');
+assert.ok(pz > 0 && B.zelle(pz, 1) === true && /inaktiv/.test(B.zelle(pz, 7)) && /^M\d{4}$/.test(B.zelle(pz, 10)), 'Inaktive bekommen ID + Zugang: ' + JSON.stringify(B.z[pz - 1]));
 const anzahl = B.getLastRow();
 r = call({ aktion: 'kartenAnlegen', token: basti, ausfuehren: true });
 assert.ok(r.ok && r.neu === 0 && r.idsNeu === 0 && B.getLastRow() === anzahl, 'zweiter Lauf legt nichts doppelt an');

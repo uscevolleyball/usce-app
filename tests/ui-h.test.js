@@ -37,10 +37,16 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
+      if (a.aktion === 'inaktivSetzen') B.gesperrt = true;
+      if (a.aktion === 'reaktivieren') B.gesperrt = false;
       const antw = { ich: { ok: true, benutzer: B }, profil, team: { ok: true, gruppen: [] },
         profilSpeichern: { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: PLZ. Bitte dem Obmann melden.' },
         mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false,
+          reaktiviert: [{ id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kader: [], kaderAlt: ['Kleinfeld'], am: '2026-12-17' }], kaderAlle: ['Kleinfeld', 'U18'],
           zahlungenOffen: [{ zeile: 10, id: 'M0002', vorname: 'Lisa', nachname: 'Rainer', kader: ['Kleinfeld'], feld: 'liga', text: 'Ligagebühr Mixed (LL)', betrag: 20, am: '2026-12-10' }] },
+        reaktivZuweisen: { ok: true, text: 'Rita Rück ist jetzt in Kleinfeld.' },
+        inaktivSetzen: { ok: true, text: 'Du bist jetzt inaktiv.' },
+        reaktivieren: { ok: true, text: 'Willkommen zurück!' },
         zahlungMelden: { ok: true, gemeldet: a.wert, text: 'Danke! Der Obmann prüft die Zahlung und bestätigt sie.' },
         mitgliedBezahlt: { ok: true, text: 'gespeichert' },
         zahlungAbgleich: { ok: true, mitglieder: [{ zeile: 9, id: 'M0070', vorname: 'Hannah', nachname: 'Kelnreiter', kader: ['Kleinfeld'], zeilen: [{ feld: 'sem1', text: '1. Semester', betrag: 140, bezahlt: true }, { feld: 'sem2', text: '2. Semester (Mär–Aug)', betrag: 140, bezahlt: false }] },
@@ -105,6 +111,11 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
     ok(/✗/.test(karten[1]) && /fällig 15\.09\.2026/.test(karten[1]) && /gemeldet/.test(karten[1]), name + ': Marke X mit Fälligkeit + gemeldet');
     ok(/Mitglied meldet bezahlt · 10\.12\.2026/.test(karten[1]), name + ': Meldung beim Obmann-Haken');
+    ok(await page.$eval('#reaktiviert', e => /Rück Rita/.test(e.textContent) && /vorher: Kleinfeld/.test(e.textContent)) && await page.$eval('#reaktiviert input[value=Kleinfeld]', e => e.checked), name + ': Reaktiviert-Karte mit altem Kader vorgeschlagen');
+    await page.check('#reaktiviert input[value=U18]');
+    await page.click('#reaktiviert button[type=submit]');
+    await page.waitForFunction(() => /ist jetzt in/.test(document.querySelector('#reaktiviert .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'reaktivZuweisen' && a.id === 'M0080' && a.kader.join() === 'Kleinfeld,U18'), name + ': Kader nach Reaktivierung zugewiesen');
     ok(await page.$eval('#zahlungenOffen', e => /Gemeldete Zahlungen · 1/.test(e.textContent) && /Rainer Lisa/.test(e.textContent)), name + ': Karte gemeldete Zahlungen');
     await page.check('#zahlungenOffen .bezahlt-haken');
     await page.waitForFunction(() => /gespeichert/.test(document.querySelector('#zahlungenOffen .meldung').textContent));
@@ -154,6 +165,21 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.screenshot({ path: `${OUT}/h-${name}-camp.png` });
     await page.click('dialog.qr-dialog button');
     profil.campFreigegeben = false; delete profil.campDaten;
+    // 0.9.13: Inaktiv setzen → nur Startseite mit Reaktivieren
+    await page.evaluate(() => { location.hash = '#profil'; });
+    await page.waitForSelector('#knopfInaktiv');
+    await page.click('#knopfInaktiv');
+    ok(/Wirklich/.test(await page.textContent('#knopfInaktiv')), name + ': Inaktiv setzen fragt nach');
+    await page.click('#knopfInaktiv');
+    await page.waitForSelector('#inaktivKarte', { timeout: 8000 });
+    ok(aufrufe.some(a => a.aktion === 'inaktivSetzen') && await page.isHidden('#navi'), name + ': inaktiv → nur Startseite, keine Reiter');
+    await page.screenshot({ path: `${OUT}/h-${name}-inaktiv.png` });
+    await page.evaluate(() => { location.hash = '#termine'; });
+    await page.waitForTimeout(300);
+    ok(await page.isVisible('#inaktivKarte'), name + ': andere Seiten gesperrt');
+    await page.click('#knopfReaktivieren');
+    await page.waitForSelector('#navi:not([hidden])', { timeout: 8000 });
+    ok(aufrufe.some(a => a.aktion === 'reaktivieren'), name + ': Reaktivieren gesendet, App wieder offen');
     ok(!fehler.length, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
   }

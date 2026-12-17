@@ -518,6 +518,14 @@ function appZeigen(b) {
   $('ansichtLogin').hidden = true;
   $('ansichtApp').hidden = false;
   const navi = $('navi');
+  if (b.gesperrt) {   // 0.9.13: inaktiv – nur Startseite mit „Reaktivieren“
+    navi.innerHTML = ''; navi.hidden = true;
+    document.body.classList.remove('mit-navi');
+    $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
+    menueBenutzer(b);
+    inaktivZeigen(b);
+    return;
+  }
   if (istGast(b)) {
     navi.innerHTML = ''; navi.hidden = true;
     document.body.classList.remove('mit-navi');
@@ -603,6 +611,7 @@ let seitenZusatz = '';   // z. B. Termin-ID bei #termine/<id>
 
 function seiteZeichnen() {
   if (!benutzer) return;
+  if (benutzer.gesperrt) { inaktivZeigen(benutzer); return; }
   if (istGast(benutzer)) { gastSeite(); return; }
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
   const schraeg = name.indexOf('/');
@@ -658,7 +667,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -1845,7 +1854,12 @@ async function mitgliederLaden(b) {
       <ul class="zahlungen-offen">${r.zahlungenOffen.map((x) => `<li><label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${esc(x.feld)}" data-zeile="${x.zeile}" data-id="${esc(x.id)}" data-vorname="${esc(x.vorname)}" data-nachname="${esc(x.nachname)}">
         <span><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> · ${esc(x.text)} · ${euro(x.betrag)}<br><span class="hinweis klein">${esc((x.kader || []).join(', '))}${x.am ? ' · gemeldet am ' + esc(deDatum(x.am)) : ''}</span></span></label></li>`).join('')}</ul>
       <div class="bezahlt"><p class="meldung" role="status"></p></div></section>` : '';
-  ziel.innerHTML = `${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  const reakt = r.obmann && (r.reaktiviert || []).length ? `<section class="karte karte-hinweis" id="reaktiviert"><h2>Reaktiviert · Kader zuweisen</h2>
+      ${r.reaktiviert.map((x) => `<form class="reaktiv-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> <span class="hinweis klein">${esc(x.id)}${x.am ? ' · reaktiviert am ' + esc(deDatum(x.am)) : ''}${x.kaderAlt.length ? ' · vorher: ' + esc(x.kaderAlt.join(', ')) : ''}</span></p>
+        <div class="kader-wahl">${(r.kaderAlle || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kaderAlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+        <button type="submit" class="knopf knopf-klein">Kader speichern</button><p class="meldung" role="status"></p></form>`).join('')}
+      <p class="hinweis klein">Der frühere Kader ist vorgeschlagen. Weißt du noch nicht, wohin? Einfach später erledigen – der Eintrag bleibt hier stehen.</p></section>` : '';
+  ziel.innerHTML = `${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2>
         <form id="formCamp" class="formular">
@@ -1856,11 +1870,39 @@ async function mitgliederLaden(b) {
           <button type="submit" class="knopf knopf-klein">Speichern</button>
           <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
           <p class="meldung" role="status"></p></form></section>` : ''}
+      ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
+        <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
+        <button type="button" class="knopf knopf-leise knopf-klein" id="knopfZugaenge">Jetzt prüfen</button><div id="zugaengeErgebnis"></div></section>` : ''}
       ${r.obmann && !nurLesendObmann(benutzer) ? abgleichKarteHtml() : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
+  const kz = $('knopfZugaenge');
+  if (kz) kz.addEventListener('click', async () => {
+    const z = $('zugaengeErgebnis');
+    z.innerHTML = '<p class="hinweis">Wird geprüft …</p>';
+    const a = await api('zugaengePruefen', { token: lesen(SPEICHER.token), ansicht: 'obmann' }, 60000);
+    if (!a.ok) { z.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Prüfung fehlgeschlagen.')}</p>`; return; }
+    const teile = [['ohneZugang', 'Mitglieder mit E-Mail, aber ohne App-Zugang', '„Mitgliederkarten anlegen“ legt sie an.'],
+      ['ohneId', 'Mitglieder ohne Mitglieds-ID', '„Mitgliederkarten anlegen“ vergibt IDs.'],
+      ['hakenAus', 'Zugänge mit ausgeschaltetem Aktiv-Haken', 'Können sich nicht anmelden – auch nicht zum Reaktivieren.'],
+      ['mehrfach', 'Mitglieds-ID in mehreren Zugängen', 'Gewollt bei Eltern + eigenem Kind-Zugang, sonst zusammenführen.'],
+      ['gleicheMail', 'Gleiche E-Mail in mehreren Zugängen', ''],
+      ['unbekannteId', 'Zugänge mit ID, die es in der Mitgliederliste nicht gibt', ''],
+      ['kindZugang', 'Eigene Kind-QR-Zugänge', 'Zur Info.']];
+    z.innerHTML = a.summe ? teile.filter(([k]) => a[k].length).map(([k, t, h]) => `<details class="pruef-gruppe"><summary>${esc(t)} <span class="marke marke-klein">${a[k].length}</span></summary>
+        ${h ? `<p class="hinweis klein">${esc(h)}</p>` : ''}<ul class="liste">${a[k].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')
+      : '<p class="bz-ok">✓ Alles stimmig.</p>';
+  });
   const ad = $('abgleichDatei');
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
+  ziel.querySelectorAll('.reaktiv-form').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = f.querySelector('.meldung'), kader = [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value);
+    m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('reaktivZuweisen', { token: lesen(SPEICHER.token), id: f.dataset.id, kader });
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (a.ok) f.querySelector('button').disabled = true;
+  }));
   kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
@@ -2428,10 +2470,26 @@ async function profilLaden(b) {
         </fieldset>
         <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p>
       </form></section>
+    ${r.mitglied ? `<section class="karte" id="inaktivSetzenKarte"><h2>Pause vom Verein?</h2>
+      <p class="hinweis klein">„Inaktiv setzen“ meldet ${esc(r.vorname)} in der Mitgliederliste als inaktiv. Danach zeigt die App nur noch die Startseite mit „Reaktivieren“ – zurückkommen geht jederzeit mit einem Tipp.</p>
+      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button><p class="meldung" role="status"></p></section>` : ''}
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
   kindQrVerbinden(ziel);
   zahlungVerbinden(ziel);
+  const ki = $('knopfInaktiv');
+  if (ki) {
+    let sicher = false;
+    ki.addEventListener('click', async () => {
+      const m = ki.nextElementSibling;
+      if (!sicher) { sicher = true; ki.textContent = `Wirklich? ${r.vorname} inaktiv setzen`; ki.classList.add('knopf-warnung'); return; }
+      ki.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('inaktivSetzen', { token: lesen(SPEICHER.token) });
+      if (!a.ok) { ki.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+      m.textContent = a.text;
+      benutzerNeuLaden();
+    });
+  }
   ziel.querySelectorAll('.camp').forEach((c) => {
     const m = c.querySelector('.meldung'), h = c.querySelector('.camp-haken');
     h.addEventListener('change', async () => {
@@ -3593,6 +3651,33 @@ async function abmelden() {
 }
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */
+/** 0.9.13: Inaktive Mitglieder sehen nur diese Karte. */
+function inaktivZeigen(b) {
+  const s = $('seite');
+  s.dataset.seite = 'inaktiv';
+  s.innerHTML = `<section class="karte karte-hinweis" id="inaktivKarte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2>
+      <p>Du bist derzeit <strong>inaktiv</strong> gemeldet. Trainings, Termine und Zu-/Absagen sind deshalb ausgeblendet.</p>
+      <p>Du möchtest wieder mitmachen? Tippe auf <strong>Reaktivieren</strong>. Der Obmann bekommt eine Nachricht und teilt dich wieder einer Trainingsgruppe zu – bis dahin siehst du vielleicht noch keine Trainings. Der Mitgliedsbeitrag ist ab der Reaktivierung wieder fällig (2 Wochen Frist).</p>
+      <p class="hinweis klein">Fragen? Schreib deiner Trainerin / deinem Trainer oder dem Obmann.</p>
+      <button type="button" class="knopf" id="knopfReaktivieren">Reaktivieren</button>
+      <p class="meldung" role="status" aria-live="polite"></p></section>`;
+  $('knopfReaktivieren').addEventListener('click', async () => {
+    const k = $('knopfReaktivieren'), m = s.querySelector('.meldung');
+    k.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('reaktivieren', { token: lesen(SPEICHER.token) });
+    if (!a.ok) { k.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    m.textContent = a.text;
+    benutzerNeuLaden();
+  });
+}
+
+async function benutzerNeuLaden() {
+  const r = await api('ich', { token: lesen(SPEICHER.token) });
+  if (!r.ok) return;
+  schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+  setTimeout(() => { location.hash = '#start'; appZeigen(r.benutzer); }, 1200);
+}
+
 async function starten() {
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }

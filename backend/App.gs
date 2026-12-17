@@ -80,7 +80,7 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich'];
+var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
@@ -183,6 +183,10 @@ function appVerarbeiten_(a) {
     case 'buffetLoeschen': return appMitSitzung_(a.token, function (b) { return appBuffetLoeschen_(b, a); });
     case 'zahlungMelden': return appMitSitzung_(a.token, function (b) { return appZahlungMelden_(b, a); });
     case 'zahlungAbgleich': return appMitSitzung_(a.token, function (b) { return appZahlungAbgleich_(b, a); });
+    case 'zugaengePruefen': return appMitSitzung_(a.token, function (b) { return appZugaengePruefen_(b); });
+    case 'inaktivSetzen': return appMitSitzung_(a.token, function (b) { return appInaktivSetzen_(b, a); });
+    case 'reaktivieren':  return appMitSitzung_(a.token, function (b) { return appReaktivieren_(b, a); });
+    case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
@@ -358,7 +362,9 @@ function appBenutzer_(email) {
 function appProfil_(b) {
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
     hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
-    kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [] };
+    kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
+    inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
+    gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false };
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */
@@ -2173,6 +2179,7 @@ function appMitglieder_(b, a) {
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
   if (obmann) r.kaderAlle = appKaderNamen_(o, alle);
+  if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');

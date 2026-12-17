@@ -1416,7 +1416,8 @@ function appKartenAnlegen_(b, a) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var aktiv = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv'; });
+    // 0.9.13 (Basti 16.12.): auch Inaktive bekommen ID und Zugang – sie sehen in der App nur „Reaktivieren“
+    var aktiv = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' || x.status === 'Inaktiv'; });
     // 1) Mitglieds-IDs
     var ohneId = aktiv.filter(function (x) { return !x.id; });
     if (los && ohneId.length && bl.sp.id >= 0) {
@@ -1453,7 +1454,7 @@ function appKartenAnlegen_(b, a) {
         return;
       }
       neu.push([true, g[0].nachname + ' ' + g[0].vorname, email, 'Spieler', '', '',
-        'Mitgliedskarte aus Mitgliederliste ' + heute + (g.length > 1 ? ' · gleiche E-Mail: ' + g.map(function (x) { return x.vorname; }).join(', ') : ''),
+        'Mitgliedskarte aus Mitgliederliste ' + heute + (g.every(function (x) { return x.status === 'Inaktiv'; }) ? ' · inaktiv' : '') + (g.length > 1 ? ' · gleiche E-Mail: ' + g.map(function (x) { return x.vorname; }).join(', ') : ''),
         false, kader.join(', '), ids, APP_SICHTBAR_VORSTAND, '']);
     });
     if (los && neu.length) {
@@ -1466,9 +1467,10 @@ function appKartenAnlegen_(b, a) {
       s.getRange(z, 8, neu.length, 1).insertCheckboxes();
     }
     if (los) CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
-    var r = { ok: true, vorschau: !los, aktiv: aktiv.length, idsNeu: ohneId.length, neu: neu.length, verknuepft: verknuepft, familien: familien,
+    var inaktivN = aktiv.filter(function (x) { return x.status === 'Inaktiv'; }).length;
+    var r = { ok: true, vorschau: !los, aktiv: aktiv.length, inaktiv: inaktivN, idsNeu: ohneId.length, neu: neu.length, verknuepft: verknuepft, familien: familien,
       ohneMail: ohneMail.length, ohneMailNamen: ohneMail.slice(0, 30) };
-    r.text = (los ? 'Erledigt: ' : 'Vorschau: ') + aktiv.length + ' aktive Mitglieder · ' + ohneId.length + ' neue Mitglieds-IDs · ' + neu.length + ' neue App-Zugänge'
+    r.text = (los ? 'Erledigt: ' : 'Vorschau: ') + (aktiv.length - inaktivN) + ' aktive + ' + inaktivN + ' inaktive Mitglieder · ' + ohneId.length + ' neue Mitglieds-IDs · ' + neu.length + ' neue App-Zugänge'
       + (verknuepft ? ' · ' + verknuepft + ' bestehende Zugänge verknüpft' : '') + (familien ? ' · ' + familien + '× gleiche E-Mail (ein Eltern-Zugang, jedes Kind sagt über den Umschalter selbst zu/ab)' : '')
       + (ohneMail.length ? ' · ' + ohneMail.length + ' ohne E-Mail (nur ID, kein Zugang)' : '') + '.' + (los ? ' Es wurde nichts gesendet.' : '');
     return r;
@@ -1732,6 +1734,7 @@ function appNews_(b, a) {
   if (modus === 'trainer' && appHatRolle_(b, 'trainer')) liste = appPraeNews_(o, b).concat(liste);
   // 0.9.12: gemeldete Zahlungen ganz oben für den Obmann (bis er sie bestätigt)
   if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann') { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
@@ -2275,7 +2278,7 @@ function appKinderVon_(b) {
   var liste = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste;
   var r = ids.map(function (id) {
     var m = liste.filter(function (x) { return x.id === id; })[0];
-    return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader } : null;
+    return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader, status: m.status } : null;
   }).filter(Boolean);
   CacheService.getScriptCache().put(key, JSON.stringify(r), 600);
   return r;
@@ -2527,4 +2530,153 @@ function appBeitragErinnerung_(o, b) {
     });
   });
   return out;
+}
+
+
+// ───────────── 0.9.13: Inaktiv setzen / Reaktivieren (Basti 16.12.) ─────────────
+// Profil → „Inaktiv setzen“: Mitgliederliste Status = Inaktiv. Wer nur Mitglied ist (keine Trainer-/Obmann-Rolle), sieht dann nur
+// die Startseite mit „Reaktivieren“. Reaktivieren → Status Aktiv, News + Push an den Obmann; er weist den Kader zu (alter Kader
+// vorgeschlagen) oder lässt den Eintrag offen. Merkliste in den Skripteigenschaften INAKTIV / REAKTIV (JSON je Mitglieds-ID).
+
+function appJsonProp_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k) || '{}') || {}; } catch (x) { return {}; } }
+function appJsonPropSetzen_(k, v) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(v)); }
+
+/** Status der Karte, für die der Zugang gerade handelt (erste ID in Spalte J). */
+function appKontoStatus_(b) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return '';
+  var key = 'kst:' + appHash_(id + '|' + appGen_()), c = CacheService.getScriptCache().get(key);
+  if (c) return c === '-' ? '' : c;
+  var m = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste.filter(function (x) { return x.id === id; })[0];
+  var st = m ? m.status : '';
+  CacheService.getScriptCache().put(key, st || '-', 600);
+  return st;
+}
+
+/** Nur-Mitglied (keine weitere Rolle) mit inaktiver Karte → App gesperrt bis auf „Reaktivieren“. */
+function appGesperrtInaktiv_(b) {
+  var andere = b.rollen.some(function (r) { return r !== 'spieler'; });
+  if (andere) return false;
+  var ids = appListe_(b.mitgliedsId);
+  if (ids.length > 1) {   // Familie: gesperrt erst, wenn alle Karten inaktiv sind
+    var k = appKinderVon_(b);
+    return k.length > 0 && k.every(function (x) { return x.status === 'Inaktiv'; });
+  }
+  return appKontoStatus_(b) === 'Inaktiv';
+}
+
+function appStatusSchreiben_(o, id, status) {
+  var bl = appMemberBlatt_(o);
+  if (!bl || bl.sp.status < 0 || bl.sp.id < 0) throw new Error('Mitgliederliste nicht gefunden.');
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === id; })[0];
+  if (!m) return null;
+  bl.s.getRange(m.zeile, bl.sp.status + 1).setValue(status);
+  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  return m;
+}
+
+function appInaktivSetzen_(b, a) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return appFehler_('EINGABE', 'Für diesen Zugang gibt es keine Mitgliedskarte.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var m = appStatusSchreiben_(o, id, 'Inaktiv');
+    if (!m) return appFehler_('EINGABE', 'Mitgliedskarte ' + id + ' nicht gefunden.');
+    var ina = appJsonProp_('INAKTIV'); ina[id] = { am: appIso_(appHeute_()), kader: m.kader };
+    appJsonPropSetzen_('INAKTIV', ina);
+    var re = appJsonProp_('REAKTIV'); delete re[id]; appJsonPropSetzen_('REAKTIV', re);
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Du bist jetzt inaktiv. Zum Wiederkommen auf der Startseite „Reaktivieren“ tippen.', gesperrt: appGesperrtInaktiv_(b) || b.rollen.length === 1 };
+}
+
+function appReaktivieren_(b, a) {
+  var id = appListe_(b.mitgliedsId)[0];
+  if (!id) return appFehler_('EINGABE', 'Für diesen Zugang gibt es keine Mitgliedskarte.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), m;
+  lock.waitLock(20000);
+  try {
+    m = appStatusSchreiben_(o, id, 'Aktiv');
+    if (!m) return appFehler_('EINGABE', 'Mitgliedskarte ' + id + ' nicht gefunden.');
+    var ina = appJsonProp_('INAKTIV'), re = appJsonProp_('REAKTIV');
+    re[id] = { am: appIso_(appHeute_()), name: m.vorname + ' ' + m.nachname, kaderAlt: (ina[id] && ina[id].kader && ina[id].kader.length) ? ina[id].kader : m.kader };
+    delete ina[id];
+    appJsonPropSetzen_('INAKTIV', ina); appJsonPropSetzen_('REAKTIV', re);
+  } finally { lock.releaseLock(); }
+  appPushAn_(appObmannMails_(), { titel: 'Reaktiviert: ' + m.vorname + ' ' + m.nachname, text: 'Bitte Kader zuweisen.', url: './#mitglieder', tag: 'reaktiv-' + id });
+  return { ok: true, text: 'Willkommen zurück! Der Obmann teilt dich wieder einem Kader zu.' };
+}
+
+/** Offene Reaktivierungen für den Obmann (News + Mitglieder-Seite). */
+function appReaktiviert_(o) {
+  var re = appJsonProp_('REAKTIV'), ids = Object.keys(re);
+  if (!ids.length) return [];
+  var liste = appMitgliederAlle_(o).liste;
+  return ids.map(function (id) {
+    var m = liste.filter(function (x) { return x.id === id; })[0];
+    return m ? { id: id, zeile: m.zeile, vorname: m.vorname, nachname: m.nachname, kader: m.kader, kaderAlt: re[id].kaderAlt || [], am: re[id].am } : null;
+  }).filter(Boolean);
+}
+
+function appReaktivNews_(o) {
+  return appReaktiviert_(o).map(function (x) {
+    return { id: 'RA|' + x.id, art: 'reaktiv', titel: 'Reaktiviert: ' + x.vorname + ' ' + x.nachname, datum: x.am,
+      text: 'Kader zuweisen' + (x.kaderAlt.length ? ' (vorher: ' + x.kaderAlt.join(', ') + ')' : ''), link: '#mitglieder', sortierung: '' };
+  });
+}
+
+/** Obmann weist nach der Reaktivierung den Kader zu (Mitgliederliste + „Spielt in“ der Zugänge). */
+function appReaktivZuweisen_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var id = String(a.id || '').trim().toUpperCase();
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(function (x) { return appText_(x, 40); }).filter(String);
+  if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), bl = appMemberBlatt_(o);
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === id; })[0];
+  if (!bl || !m) return appFehler_('EINGABE', 'Mitglied ' + id + ' nicht gefunden.');
+  bl.s.getRange(m.zeile, bl.sp.kader + 1).setValue(kader.join(', '));
+  try {
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId);
+      if (ids.indexOf(id) < 0) return;
+      var neu = u.spielt.slice();
+      kader.forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); });
+      if (ids[0] === id && ids.length === 1) neu = kader.slice();
+      appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(neu.join(', '));
+    });
+  } catch (x) { console.error('reaktivZuweisen spielt: ' + (x && x.message || x)); }
+  var re = appJsonProp_('REAKTIV'); delete re[id]; appJsonPropSetzen_('REAKTIV', re);
+  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  return { ok: true, text: m.vorname + ' ' + m.nachname + ' ist jetzt in ' + kader.join(', ') + '.' };
+}
+
+/**
+ * 0.9.13: Obmann – Zugänge prüfen (nur lesen): passt App-Benutzer zur Mitgliederliste?
+ * Meldet IDs ohne Zugang, Zugänge mit unbekannten IDs, IDs in mehreren Zugängen, Kind-QR-Zugänge, doppelte E-Mails,
+ * Mitglieder ohne ID und Zugänge mit ausgeschaltetem Aktiv-Haken (die sich nicht anmelden und daher nicht reaktivieren können).
+ */
+function appZugaengePruefen_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ml = appMitgliederAlle_(o).liste, nutzer = appAlleBenutzer_();
+  var proId = {}, mlId = {};
+  ml.forEach(function (x) { if (x.id) mlId[x.id] = x; });
+  nutzer.forEach(function (u) { appListe_(u.mitgliedsId).forEach(function (id) { (proId[id] = proId[id] || []).push(u); }); });
+  var name = function (x) { return x.nachname + ' ' + x.vorname + ' (' + x.id + ')'; };
+  var mails = {};
+  nutzer.forEach(function (u) { if (u.email) (mails[u.email] = mails[u.email] || []).push(u.name); });
+  var r = {
+    ohneZugang: ml.filter(function (x) { return x.id && (x.status === 'Aktiv' || x.status === 'Inaktiv') && !proId[x.id] && appEmail_(x.email); }).map(name),
+    ohneId: ml.filter(function (x) { return !x.id && (x.status === 'Aktiv' || x.status === 'Inaktiv'); }).map(function (x) { return x.nachname + ' ' + x.vorname; }),
+    unbekannteId: nutzer.filter(function (u) { return appListe_(u.mitgliedsId).some(function (id) { return !mlId[id]; }); })
+      .map(function (u) { return u.name + ': ' + appListe_(u.mitgliedsId).filter(function (id) { return !mlId[id]; }).join(', '); }),
+    mehrfach: Object.keys(proId).filter(function (id) { return proId[id].length > 1; })
+      .map(function (id) { return id + (mlId[id] ? ' ' + mlId[id].vorname + ' ' + mlId[id].nachname : '') + ': ' + proId[id].map(function (u) { return u.name; }).join(' · '); }),
+    kindZugang: nutzer.filter(function (u) { return /@kind\.usce\.invalid$/.test(u.email); }).map(function (u) { return u.name + ' (' + u.email.split('@')[0].toUpperCase() + ')'; }),
+    gleicheMail: Object.keys(mails).filter(function (e) { return mails[e].length > 1; }).map(function (e) { return e + ': ' + mails[e].join(' · '); }),
+    hakenAus: nutzer.filter(function (u) { return !u.aktiv && u.email && appListe_(u.mitgliedsId).some(function (id) { return mlId[id]; }); })
+      .map(function (u) { var m = mlId[appListe_(u.mitgliedsId)[0]]; return u.name + (m ? ' · ' + m.status : ''); })
+  };
+  r.ok = true;
+  r.summe = Object.keys(r).filter(function (k) { return Array.isArray(r[k]); }).reduce(function (s, k) { return s + r[k].length; }, 0);
+  return r;
 }
