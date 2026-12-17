@@ -1719,6 +1719,7 @@ function appNews_(b, a) {
   // 0.9.7: eigene PRAE-Stände (übermittelt, freigegeben/zurückgewiesen, überwiesen) je 7 Tage, ganz oben – nur Ansicht Trainer:in
   if (modus === 'trainer' && appHatRolle_(b, 'trainer')) liste = appPraeNews_(o, b).concat(liste);
   // 0.9.12: gemeldete Zahlungen ganz oben für den Obmann (bis er sie bestätigt)
+  if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
@@ -2490,4 +2491,28 @@ function appZahlungAbgleich_(b, a) {
 function appTrikot_(o, tarife) {
   var t = (tarife || appBeitraege_(o)).filter(function (x) { return /trikot/i.test(x.text); })[0];
   return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: APP_TRIKOT_PREIS };
+}
+
+/**
+ * Erinnerung (Basti 17.12.): offene Beiträge der eigenen Karte(n) ab 7 Tage vor Fälligkeit oben im Newsfeed der Startseite,
+ * bis das Mitglied „Ich habe bezahlt“ meldet oder der Obmann abhakt. Kein Mail-/Push-Versand.
+ */
+var APP_BEITRAG_VORLAUF = 7;
+function appBeitragErinnerung_(o, b) {
+  var r = appMeinMitglied_(o, b), karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && x.id; });
+  if (!karten.length) return [];
+  var meld = appZahlungMeldungen_(o), tarife = appBeitraege_(o), hIso = appIso_(appHeute_());
+  var grenze = appIso_(new Date(appHeute_().getTime() + APP_BEITRAG_VORLAUF * 864e5)), out = [];
+  karten.forEach(function (m) {
+    var k = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld);
+    if (k.sonder) return;
+    k.zeilen.forEach(function (z) {
+      if (!z.feld || z.bezahlt !== false || z.gemeldet || !z.faellig || z.faellig > grenze) return;
+      var vorbei = z.faellig < hIso;
+      out.push({ id: 'BE|' + m.id + '|' + z.feld, art: 'beitrag', titel: (vorbei ? 'Mitgliedsbeitrag überfällig: ' : 'Mitgliedsbeitrag fällig: ') + m.vorname,
+        datum: z.faellig, text: z.text + ' · ' + appEuro_(z.betrag) + (vorbei ? ' – fällig seit ' : ' – fällig am ') + appDeText_(appDatum_(z.faellig)) + '. Zahlen und „Ich habe bezahlt“ im Profil.',
+        link: '#profil', sortierung: '' });
+    });
+  });
+  return out;
 }
