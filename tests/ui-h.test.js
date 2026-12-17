@@ -125,6 +125,8 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.click('#formCamp button[type=submit]');
     await page.waitForFunction(() => /freigegeben/.test(document.querySelector('#formCamp .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'campFreigabe' && a.wert === true && a.plaetze === 40 && a.bis === '2027-03-31' && a.info === '6.–10.7.2027'), name + ': Camp freigeben mit Plätzen und Anmeldeschluss');
+    const ueber = await page.evaluate(() => [...document.querySelectorAll('#seite *')].filter(e => e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.tagName + '.' + e.className).slice(0, 5));
+    ok(!ueber.length && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': Mitglieder-Seite ohne Überlauf ' + ueber.join(' '));
     await page.screenshot({ path: `${OUT}/h-${name}-familie.png`, fullPage: true });
     // Camp freigegeben: Hinweis auf der Startseite, anmelden, Anzahlung-QR (noch nicht hinterlegt)
     profil.campFreigegeben = true; profil.campDaten = { plaetze: 40, bis: '2027-03-31', info: '6.–10.7.2027' };

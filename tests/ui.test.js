@@ -31,7 +31,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
       const antw = { codeAnfordern: { ok: true, minuten: 10 },
         codePruefen: a.code === '123456' ? { ok: true, token: TOK, benutzer: b } : { ok: false, fehler: 'CODE', text: 'Code falsch. Noch 4 Versuche.' },
         ich: sitzungGueltig ? { ok: true, benutzer: b } : { ok: false, fehler: 'SITZUNG', text: 'Bitte neu anmelden.' },
-        abmelden: { ok: true }, kalenderAbo: { ok: true, abo: (a.neu ? 'B' : 'A').repeat(64), neu: !!a.neu } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
+        abmelden: { ok: true }, kalenderAbo: { ok: true, abo: (a.neu ? 'B' : 'A').repeat(64), neu: !!a.neu, kaderListe: ['Kleinfeld', 'U18'], spielt: ['U18'], trainer: true } }[a.aktion] || { ok: false, fehler: 'TEST', text: 'nicht nachgebaut' };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8765/');
@@ -78,6 +78,10 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.waitForSelector('#kalenderKopieren');
     const webcal = await page.getAttribute('#kalenderInhalt a.knopf', 'href');
     ok(webcal.startsWith('webcal://script.google.com/') && webcal.endsWith('?ics=' + 'A'.repeat(64)), name + ': Abo-Link webcal');
+    ok(/free/.test(await page.textContent('#menueKalender summary')), name + ': Kalender-Abo (free) im Menü');
+    await page.check('#kalenderInhalt input[value=heimspiele]');
+    ok((await page.getAttribute('#kalenderInhalt a.knopf', 'href')).endsWith('&art=heimspiele&k=U18'), name + ': Heimspiele U18 abonnierbar');
+    await page.check('#kalenderInhalt input[value=meine]');
     await page.click('#kalenderNeu'); ok((await page.textContent('#kalenderNeu')).includes('Wirklich'), name + ': Neuer Link fragt nach');
     await page.click('#kalenderNeu'); await page.waitForSelector('#kalenderMeldung:has-text("Neuer Link")');
     ok((await page.getAttribute('#kalenderInhalt a.knopf', 'href')).endsWith('B'.repeat(64)), name + ': neuer Link erzeugt');

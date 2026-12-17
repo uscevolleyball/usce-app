@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.12';
+const APP_VERSION = '0.9.13';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -155,21 +155,40 @@ async function kalenderLaden(neu) {
     ziel.innerHTML = `<p class="meldung fehler">${esc(r.fehler === 'NETZ' ? r.text : 'Das Kalender-Abo ist noch nicht freigeschaltet.')}</p>`;
     return;
   }
-  const https = API_URL + '?ics=' + encodeURIComponent(r.abo);
-  const webcal = https.replace(/^https:/, 'webcal:');
-  const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
-  ziel.innerHTML = `<p class="hinweis">Deine Trainings der nächsten 4 Monate im Handykalender. Der Kalender aktualisiert sich von selbst (meist alle paar Stunden).</p>
-    <a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
-    <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
-    <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>
+  // 0.9.13: Auswahl – meine Termine, alle Trainings eines Kaders (Trainer:innen), Spieltage oder Heimspiele eines Kaders
+  const kl = (r.kaderListe || []).length ? r.kaderListe : (r.spielt || []);
+  ziel.innerHTML = `<p class="hinweis"><strong>Kostenlos (free)</strong> – kein Bezahl-Abo. Termine kommen in deinen Handykalender und aktualisieren sich etwa stündlich. Jeder Eintrag zeigt die Zahl der Zu- und Absagen und hat einen Link direkt in den Termin der App; 2 Tage vorher erinnert dich der Kalender ans Zu- oder Absagen.</p>
+    <fieldset class="hallen-wahl kal-wahl"><legend>Was abonnieren?</legend>
+      <label class="auswahl"><input type="radio" name="kalArt" value="meine" checked> Meine Termine</label>
+      ${r.trainer ? '<label class="auswahl"><input type="radio" name="kalArt" value="kader"> Alle Trainings eines Kaders</label>' : ''}
+      <label class="auswahl"><input type="radio" name="kalArt" value="spieltage"> Alle Spieltage eines Kaders (Zuschauen)</label>
+      <label class="auswahl"><input type="radio" name="kalArt" value="heimspiele"> Nur Heimspiele eines Kaders</label>
+    </fieldset>
+    <label class="kal-kader" hidden>Kader<select id="kalKader">${kl.map((k) => `<option${(r.spielt || []).includes(k) ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <div id="kalLinks"></div>
     <p class="hinweis">Der Link ist persönlich, bitte nicht weitergeben.</p>
     <button type="button" class="knopf knopf-leise knopf-klein" id="kalenderNeu">Neuen Link erzeugen</button>
     <p id="kalenderMeldung" class="hinweis" role="status" aria-live="polite">${r.neu && neu ? 'Neuer Link erstellt. Der alte zeigt ab jetzt keine Termine mehr.' : ''}</p>`;
-  document.getElementById('kalenderKopieren').addEventListener('click', async () => {
-    let ok = false;
-    try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
-    document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
-  });
+  let https = '';
+  const links = () => {
+    const art = ziel.querySelector('input[name=kalArt]:checked').value;
+    ziel.querySelector('.kal-kader').hidden = art === 'meine';
+    const k = $('kalKader').value;
+    https = API_URL + '?ics=' + encodeURIComponent(r.abo) + (art !== 'meine' && k ? '&art=' + art + '&k=' + encodeURIComponent(k) : '');
+    const webcal = https.replace(/^https:/, 'webcal:');
+    const google = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal);
+    $('kalLinks').innerHTML = `<a class="knopf" href="${esc(webcal)}">iPhone / Mac: abonnieren</a>
+      <a class="knopf knopf-leise" href="${esc(google)}" target="_blank" rel="noopener">Google Kalender / Android</a>
+      <button type="button" class="knopf knopf-leise" id="kalenderKopieren">Link kopieren</button>`;
+    document.getElementById('kalenderKopieren').addEventListener('click', async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(https); ok = true; } catch (e) { /* alter Browser */ }
+      document.getElementById('kalenderMeldung').textContent = ok ? 'Link kopiert.' : https;
+    });
+  };
+  ziel.querySelectorAll('input[name=kalArt]').forEach((x) => x.addEventListener('change', links));
+  $('kalKader').addEventListener('change', links);
+  links();
   kalenderErneuern = false;
   document.getElementById('kalenderNeu').addEventListener('click', (e) => {
     if (!kalenderErneuern) {

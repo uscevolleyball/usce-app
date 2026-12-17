@@ -38,7 +38,7 @@ function blatt(zeilen, extra = {}) {
     insertColumnsAfter() {}, getName() { return this.name; }, getSheetId() { return 77; }, getRowHeight() { return 20; },
     appendRow(row) { this.z.length = this.getLastRow(); this.z.push(row.slice()); },
     getImages() { return this.bilder; },
-    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', setWidth() { return bi; }, setHeight(h) { bi.h = h; return bi; },
+    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', w: 100, h: 40, setWidth(w) { bi.w = w; return bi; }, setHeight(h) { bi.h = h; return bi; }, getWidth() { return bi.w; }, getHeight() { return bi.h; }, getAnchorCell() { return { getRow: () => bi.r }; },
       setAltTextTitle(t) { bi.titel = t; return bi; }, getAltTextTitle() { return bi.titel; }, remove() { self.bilder.splice(self.bilder.indexOf(bi), 1); } };
       this.bilder.push(bi); bilderAlle.push(bi); return bi; },
   };
@@ -339,8 +339,16 @@ assert.ok(r.ok && r.kassier, JSON.stringify(r));
 assert.deepStrictEqual(r.liste.filter(x => x.status === 'übermittelt').map(x => x.name), ['Bammer Philipp', 'Ibertsberger Sebastian']);
 assert.strictEqual(r.liste.find(x => x.monat === 10).status, 'überwiesen');
 // PDF ansehen (noch keins gespeichert → aus Snapshot mit Unterschrift)
+// 17.12.: alte, von Hand eingefügte Unterschrift (Zeile 36) wird für den Export ausgeblendet und danach wiederhergestellt
+const alteSig = S['PRAE'].insertImage({}, 16, 36, 0, 0); alteSig.w = 150; alteSig.h = 50; alteSig.titel = 'Bild';
+const wahrend = [];
+const fetchAlt = ctx.UrlFetchApp.fetch; ctx.UrlFetchApp.fetch = (u, o) => { wahrend.push([alteSig.w, alteSig.h]); return fetchAlt(u, o); };
 bilderAlle.length = 0;
 r = call({ aktion: 'praePdf', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11 });
+ctx.UrlFetchApp.fetch = fetchAlt;
+assert.deepStrictEqual(wahrend[0], [1, 1], 'alte Unterschrift beim Export 1×1 px');
+assert.ok(alteSig.w === 150 && alteSig.h === 50, 'alte Unterschrift danach wiederhergestellt');
+alteSig.remove();
 assert.ok(r.ok && r.pdf === Buffer.from([37, 80, 68, 70]).toString('base64') && r.name === '11.2026_PRAE_Ibertsberger_Sebastian.pdf', JSON.stringify(r).slice(0, 200));
 assert.strictEqual(bilderAlle.length, 1); assert.strictEqual(bilderAlle[0].c, 16);
 assert.strictEqual(S['PRAE'].getImages().length, 0, 'Unterschrift nach dem Export wieder entfernt');

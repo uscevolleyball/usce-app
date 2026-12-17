@@ -880,3 +880,9 @@ summary .bz-faellig { margin-left: 4px; }
 .zahl-haken .auswahl { width: auto; flex: 0 1 auto; }
 .zahl-haken .zahl-knopf { width: auto; flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
 .zahl-dialog { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+
+/* 0.9.13 Layout-Kontrolle (Basti 15.12.): Karten innerhalb der Seiten-Container (z. B. #eingabenInhalt) hatten keinen Abstand */
+#seite > div { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+#seite > div:empty { display: none; }
+.karte { min-width: 0; }
+.karte input, .karte select, .karte textarea { max-width: 100%; box-sizing: border-box; }

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.12',
+  VERSION: '0.9.13',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -54,7 +54,7 @@ var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zule
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  if (p.ics) return appIcsAntwort_(String(p.ics));
+  if (p.ics) return appIcsAntwort_(String(p.ics), p);
   if (p.kassier) return appKassierSeite_(String(p.kassier));   // Verein.gs
   return appJson_({ ok: true, dienst: 'USCE App API', version: APP.VERSION });
 }
@@ -2524,40 +2524,102 @@ var APP_ICS_TAGE = 120;
 function appKalenderAbo_(b, neu) {
   var props = PropertiesService.getScriptProperties();
   var alt = props.getProperty('icsTok:' + b.email);
-  if (alt && !neu) return { ok: true, abo: alt };
+  var kaderListe = [];
+  try { kaderListe = Object.keys(appBekannteKader_(SpreadsheetApp.openById(APP.OBMANN_ID))).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }); } catch (x) {}
+  if (alt && !neu) return { ok: true, abo: alt, kaderListe: kaderListe, spielt: b.spielt, trainer: appHatRolle_(b, 'trainer') };
   if (alt) props.deleteProperty('ics:' + appHash_(alt));
   var tok = appZufallsToken_();
   props.setProperty('icsTok:' + b.email, tok);
   props.setProperty('ics:' + appHash_(tok), b.email);
-  return { ok: true, abo: tok, neu: true };
+  return { ok: true, abo: tok, neu: true, kaderListe: kaderListe, spielt: b.spielt, trainer: appHatRolle_(b, 'trainer') };
 }
 
-function appIcsAntwort_(tok) {
-  return ContentService.createTextOutput(appIcsText_(tok)).setMimeType(ContentService.MimeType.ICAL);
+function appIcsAntwort_(tok, p) {
+  return ContentService.createTextOutput(appIcsText_(tok, p || {})).setMimeType(ContentService.MimeType.ICAL);
 }
 
-/** Kalendertext zum Abo-Token; unbekannter/gesperrter Token → leerer Kalender (verrät nichts). */
-function appIcsText_(tok) {
+/** Hallenkürzel weg (Basti 15.12.): „VS Eugendorf (VSE)“ / „VS Kraiwiesen · VSK“ → nur der Name. */
+function appIcsOrt_(ort, adresse) {
+  var o = String(ort || '').replace(/\s*\((VSE|MSE|VSK)\)\s*/g, ' ').replace(/\s*[·,-]\s*(VSE|MSE|VSK)\b/g, '').trim();
+  if (!o && /^(VSE|MSE|VSK)$/.test(String(adresse || ''))) return APP_HALLEN_NAME_ICS[adresse] || '';
+  return [o, adresse && !/^(VSE|MSE|VSK)$/.test(adresse) ? adresse : ''].filter(String).join(', ');
+}
+var APP_HALLEN_NAME_ICS = { VSE: 'VS Eugendorf', MSE: 'MS Eugendorf', VSK: 'VS Kraiwiesen' };
+
+/**
+ * Kalendertext zum Abo-Token; unbekannter/gesperrter Token → leerer Kalender (verrät nichts).
+ * 0.9.13 (Basti 15./16.12.): stündlich aktualisieren, Anzahl Zu-/Absagen (ohne Namen), Link direkt in den Termin der App,
+ * Erinnerung 2 Tage vorher. Auswahl per Parameter art: meine (Standard) | kader (alle Trainings der Kader k) |
+ * spieltage (alle Spieltage der Kader k) | heimspiele (nur Spieltage, an denen eine eigene Halle gesperrt ist).
+ */
+function appIcsText_(tok, p) {
+  p = p || {};
   var email = tok.length >= 32 ? PropertiesService.getScriptProperties().getProperty('ics:' + appHash_(tok)) : null;
   var b = email ? appBenutzer_(email) : null;
-  var termine = b ? appTermine_(b, { tage: APP_ICS_TAGE }).termine : [];
+  var art = /^(kader|spieltage|heimspiele)$/.test(String(p.art || '')) ? String(p.art) : 'meine';
+  var kader = appListe_(p.k).slice(0, 12);
+  var termine = [], spieltage = [], zusagen = {};
+  if (b) {
+    var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+    try { zusagen = appZusagenLesen_(o); } catch (x) { zusagen = {}; }
+    var heute = appHeute_(), ab = new Date(heute.getTime() - 14 * 864e5), bis = new Date(heute.getTime() + APP_ICS_TAGE * 864e5);
+    if (art === 'meine') {
+      termine = appTermine_(b, { tage: APP_ICS_TAGE, spieler: !appHatRolle_(b, 'trainer') && appHatRolle_(b, 'spieler') }).termine;
+    } else if (art === 'kader') {
+      appZeilen_(o, 'Termine', 14).forEach(function (z) {
+        var iso = appIsoAusDe_(z[1]);
+        if (!iso || appDatum_(iso) < ab || appDatum_(iso) > bis) return;
+        if (!appListe_(z[6]).concat([z[5]]).some(function (k) { return kader.indexOf(k) >= 0; })) return;
+        termine.push({ id: z[0], datum: iso, beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], ort: z[7], halle: z[8],
+          status: z[11] || 'geplant', grund: z[12], hinweis: z[13], trainer: z[9] ? [{ funktion: 'Haupttrainer:in', name: z[9] }] : [] });
+      });
+    } else {
+      appJkDaten_(o).forEach(function (j) {
+        if (!j.kader || j.d < ab || j.d > bis) return;
+        if (art === 'heimspiele' && !j.hallen.length) return;
+        appListe_(j.kader).forEach(function (k) {
+          if (kader.length && kader.indexOf(k) < 0) return;
+          spieltage.push({ id: appTurnierId_(appIso_(j.d), k), datum: appIso_(j.d), kader: k, bezeichnung: j.bezeichnung,
+            heim: j.hallen.length > 0, hallen: j.hallen });
+        });
+      });
+    }
+  }
   var stempel = appIcsZeitUtc_(new Date());
+  var name = art === 'meine' ? 'USCE Trainings' : art === 'kader' ? 'USCE ' + kader.join(', ') : (art === 'heimspiele' ? 'USCE Heimspiele ' : 'USCE Spieltage ') + kader.join(', ');
   var z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//USC Eugendorf Volleyball//Vereinsapp//DE', 'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH', 'X-WR-CALNAME:USCE Trainings', 'X-WR-TIMEZONE:Europe/Vienna',
-    'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'].concat(APP_ICS_VTIMEZONE);
+    'METHOD:PUBLISH', 'X-WR-CALNAME:' + appIcsText_esc_(name), 'X-WR-TIMEZONE:Europe/Vienna',
+    'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'].concat(APP_ICS_VTIMEZONE);
+  var link = function (id) { return APP.APP_URL + '#termine/' + encodeURIComponent(id); };
+  var anzahl = function (id) {
+    var zs = zusagen[id] || [], zu = zs.filter(function (x) { return x.antwort === 'zu'; }).length, abs = zs.filter(function (x) { return x.antwort === 'ab'; }).length;
+    return zu + (zu === 1 ? ' Zusage' : ' Zusagen') + ', ' + abs + (abs === 1 ? ' Absage' : ' Absagen');
+  };
   termine.forEach(function (t) {
     var von = appIcsLokal_(t.datum, t.beginn), bis = appIcsLokal_(t.datum, t.ende || t.beginn);
     if (!von) return;
     var aus = t.status !== 'geplant';
-    var beschr = (t.trainer || []).map(function (x) { return x.funktion + ': ' + x.name; });
+    var beschr = [anzahl(t.id)].concat((t.trainer || []).map(function (x) { return x.funktion + ': ' + x.name; }));
     if (t.grund) beschr.unshift((aus ? 'Status: ' + t.status + ' – ' : '') + t.grund);
     if (t.hinweis) beschr.push('Hinweis: ' + t.hinweis);
+    if (t.id) beschr.push('Zu-/Absagen in der App: ' + link(t.id));
     z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id || (t.datum + t.beginn + t.training)) + '@usce-app', 'DTSTAMP:' + stempel,
       'DTSTART;TZID=Europe/Vienna:' + von, 'DTEND;TZID=Europe/Vienna:' + (bis && bis > von ? bis : von),
       'SUMMARY:' + appIcsText_esc_((aus ? 'ENTFÄLLT: ' : '') + (t.training || 'Training')),
-      'LOCATION:' + appIcsText_esc_([t.ort, t.adresse || t.halle].filter(String).join(' · ')),
+      'LOCATION:' + appIcsText_esc_(appIcsOrt_(t.ort, t.adresse || t.halle)),
       'DESCRIPTION:' + appIcsText_esc_(beschr.join('\n')),
-      'STATUS:' + (aus ? 'CANCELLED' : 'CONFIRMED'), 'END:VEVENT');
+      'STATUS:' + (aus ? 'CANCELLED' : 'CONFIRMED'));
+    if (t.id) z.push('URL:' + link(t.id));
+    if (!aus) z.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P2D', 'DESCRIPTION:' + appIcsText_esc_('Zu- oder absagen: ' + (t.training || 'Training')), 'END:VALARM');
+    z.push('END:VEVENT');
+  });
+  spieltage.forEach(function (t) {
+    var d = t.datum.replace(/-/g, ''), n = new Date(appDatum_(t.datum).getTime() + 864e5);
+    z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id) + '@usce-app', 'DTSTAMP:' + stempel,
+      'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + appIso_(n).replace(/-/g, ''),
+      'SUMMARY:' + appIcsText_esc_((t.heim ? 'Heimspiel ' : 'Spieltag ') + t.kader + (t.bezeichnung && !/^turnier$/i.test(t.bezeichnung) ? ': ' + t.bezeichnung : '')),
+      'LOCATION:' + appIcsText_esc_(t.heim ? t.hallen.map(function (h) { return APP_HALLEN_NAME_ICS[h] || h; }).join(', ') : ''),
+      'DESCRIPTION:' + appIcsText_esc_('In der App: ' + link(t.id)), 'URL:' + link(t.id), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
   z.push('END:VCALENDAR');
   return z.map(appIcsFalten_).join('\r\n') + '\r\n';

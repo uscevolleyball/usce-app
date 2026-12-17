@@ -1064,6 +1064,17 @@ function appPraeFormularPdf_(ss, snap, monat, jahr, sigTrainer, sigVerein, name)
   blatt.getRange('A38').setValue(letzter).setNumberFormat('dd.MM.yyyy');
   blatt.getRange('A45').setValue(letzter).setNumberFormat('dd.MM.yyyy');
   blatt.getImages().forEach(function (b) { if (b.getAltTextTitle() === 'App-Unterschrift') b.remove(); });
+  // 17.12. (Basti): alte, von Hand eingefügte Unterschrift-Bilder im Unterschriftsbereich (Zeilen 30–47) lagen im PDF unter
+  // der neuen. Für den Export auf 1×1 px verkleinern und danach wiederherstellen – die Trainerdatei bleibt unverändert.
+  var versteckt = [];
+  blatt.getImages().forEach(function (b) {
+    try {
+      var z = b.getAnchorCell().getRow();
+      if (z < 30 || z > 47) return;
+      versteckt.push({ b: b, w: b.getWidth(), h: b.getHeight() });
+      b.setWidth(1).setHeight(1);
+    } catch (x) { console.error('PRAE altes Bild: ' + (x && x.message || x)); }
+  });
   var bilder = [];
   try {
     if (sigTrainer) bilder.push(appBildUeberZeile_(blatt, sigTrainer, 16, 38, 170, 44));
@@ -1077,6 +1088,7 @@ function appPraeFormularPdf_(ss, snap, monat, jahr, sigTrainer, sigVerein, name)
     return antwort.getBlob().setName(('0' + monat).slice(-2) + '.' + jahr + '_PRAE_' + String(name).replace(/[^\wäöüÄÖÜß -]/g, '').replace(/\s+/g, '_') + '.pdf');
   } finally {
     bilder.forEach(function (b) { try { b.remove(); } catch (x) { } });
+    versteckt.forEach(function (v) { try { v.b.setWidth(v.w).setHeight(v.h); } catch (x) { } });
   }
 }
 
