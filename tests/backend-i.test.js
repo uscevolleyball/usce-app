@@ -399,4 +399,8 @@ r = call({ aktion: 'zahlungAbgleich', token: basti, ansicht: 'obmann' });
 pruef(r.ok && r.mitglieder.some(m => m.id === 'M0012' && m.zeilen.find(z => z.feld === feldMia).bezahlt === true), 'Abgleich-Daten für Obmann');
 r = call({ aktion: 'zahlungAbgleich', token: max, ansicht: 'spieler' });
 pruef(r.fehler === 'ROLLE', 'Abgleich nur Obmann');
+ctx.appEintrittMerken_('M0012', iso(plus(40)));
+r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
+pruef(r.weitere[0].karte.zeilen.filter(z => z.feld).every(z => z.faellig >= iso(plus(54))), 'Eintrittsregel: 2 Wochen ab Anmeldung, wenn später: ' + JSON.stringify(r.weitere[0].karte.zeilen.map(z => z.faellig)));
+pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
 console.log('backend-i: ' + ok + ' Prüfungen ok');

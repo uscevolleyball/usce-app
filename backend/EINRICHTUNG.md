@@ -108,7 +108,7 @@ Zahlungsstatus je Karte (grüner Haken / rotes X mit Fälligkeit), „Ich habe b
 2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
 3. Prüfen: die exec-URL meldet `"version":"0.9.12"`.
 4. Der Tab **App-Zahlungen** entsteht automatisch bei der ersten Meldung eines Mitglieds.
-5. Optional: Trikot-Preis als Zeile „Trikot“ in der Tariftabelle im Tab Finanzen eintragen (sonst ohne Betrag), BIC als Schlüssel „BIC“ im Bereich MB_Einst.
+5. Trikot: 40 € (fest im Code; eine Zeile „Trikot“ in der Tariftabelle im Tab Finanzen hat Vorrang), BIC als Schlüssel „BIC“ im Bereich MB_Einst.
 
 ## Update auf 0.9.11
 

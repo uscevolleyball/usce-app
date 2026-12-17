@@ -746,6 +746,7 @@ function appAnmeldungAnlegen_(b, a) {
     if (doppelt) return appFehler_('VORHANDEN', d.vor + ' ' + d.nach + ' steht schon in der Mitgliederliste' + (doppelt.id ? ' (' + doppelt.id + ')' : '') + '.');
     zeile = appMemberZeileEinfuegen_(bl, alle.liste, { vor: d.vor, nach: d.nach, geb: geb, kader: kader.join(', '), tel: tel, mail: d.mail, ort: d.ort, str: d.str, plz: d.plz });
     id = appMitgliedsIdVergeben_(bl, zeile);
+    appEintrittMerken_(id);
     if (pdf) {
       var f = appOrdner_(DriveApp.getRootFolder(), APP_ANMELDE_ORDNER)
         .createFile(Utilities.newBlob(Utilities.base64Decode(pdf), 'application/pdf', 'Anmeldung ' + id + ' ' + (d.vor + ' ' + d.nach).replace(/[\\/:*?"<>|]/g, '') + '.pdf'));
@@ -2358,7 +2359,8 @@ function appKindEinloesen_(a) {
 
 var APP_TAB_ZAHLUNG = 'App-Zahlungen';
 var APP_KOPF_ZAHLUNG = ['Gemeldet am', 'Mitglieds-ID', 'Name', 'Feld', 'Bezeichnung', 'Betrag €', 'Gemeldet von', 'Status'];
-var APP_ZAHLUNG_FAELLIG_TAGE = 14;   // 2 Wochen nach Semesterbeginn (1.9. bzw. 1.3.)
+var APP_ZAHLUNG_FAELLIG_TAGE = 14;
+var APP_TRIKOT_PREIS = 40;            // Basti 17.12.: 40 € je Trikot (gilt, solange in Finanzen keine Zeile „Trikot“ steht)   // 2 Wochen nach Semesterbeginn (1.9. bzw. 1.3.)
 
 function appZahlungTab_(o) {
   return o.getSheetByName(APP_TAB_ZAHLUNG) || appBlatt_(o, APP_TAB_ZAHLUNG, 'Zahlungen, die Mitglieder in der App als bezahlt gemeldet haben (Obmann bestätigt per Haken in der Mitgliederliste)',
@@ -2389,12 +2391,33 @@ function appZahlungFaellig_(feld) {
   return appIso_(new Date(start.getTime() + APP_ZAHLUNG_FAELLIG_TAGE * 864e5));
 }
 
+// Eintrittsregel (Basti 17.12.): sobald das Anmeldeformular eingeht, ist die Zahlungsfrist 2 Wochen.
+// Eingangsdatum je Mitglieds-ID in der Skripteigenschaft EINTRITT (JSON {"M0201":"2026-12-17"}), gesetzt beim Anlegen über die App.
+var appEintrittCache_ = null;
+function appEintritte_() {
+  if (appEintrittCache_) return appEintrittCache_;
+  try { appEintrittCache_ = JSON.parse(PropertiesService.getScriptProperties().getProperty('EINTRITT') || '{}') || {}; } catch (x) { appEintrittCache_ = {}; }
+  return appEintrittCache_;
+}
+function appEintrittMerken_(id, iso) {
+  if (!id) return;
+  try {
+    var p = PropertiesService.getScriptProperties(), e = JSON.parse(p.getProperty('EINTRITT') || '{}') || {};
+    e[id] = iso || appIso_(appHeute_());
+    p.setProperty('EINTRITT', JSON.stringify(e));
+    appEintrittCache_ = e;
+  } catch (x) { console.error('Eintritt merken: ' + (x && x.message || x)); }
+}
+
 /** Ergänzt die Zeilen einer Beitragskarte um Fälligkeit und Meldung des Mitglieds. */
 function appKarteZahlung_(karte, id, meld) {
   if (!karte) return karte;
+  var ein = id ? appEintritte_()[id] : '';
+  var einFrist = ein ? appIso_(new Date(appDatum_(ein).getTime() + APP_ZAHLUNG_FAELLIG_TAGE * 864e5)) : '';
   karte.zeilen.forEach(function (z) {
     if (!z.feld) return;
     z.faellig = appZahlungFaellig_(z.feld);
+    if (einFrist && einFrist > z.faellig) z.faellig = einFrist;   // später eingetreten: 2 Wochen ab Anmeldung
     var x = id && meld[id + '|' + z.feld];
     z.gemeldet = x && x.aktiv ? (x.am || true) : '';
   });
@@ -2466,5 +2489,5 @@ function appZahlungAbgleich_(b, a) {
 /** Trikot-Preis aus der Tariftabelle in Finanzen (Zeile, deren Text „Trikot“ enthält), sonst ohne Betrag. */
 function appTrikot_(o, tarife) {
   var t = (tarife || appBeitraege_(o)).filter(function (x) { return /trikot/i.test(x.text); })[0];
-  return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: 0 };
+  return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: APP_TRIKOT_PREIS };
 }
