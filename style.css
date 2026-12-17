@@ -1263,3 +1263,5 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 /* 0.9.22: Update-Karten drehen wieder als 3D-Würfel */
 .neu-bahn { perspective: 1100px; perspective-origin: 50% 50%; }
 .neu-bahn > .karte-update { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* 0.9.24: Update-Stapel – mehr Abstand zur nächsten Karte (3D-Drehung steht sonst über) */
+.neu-stapel { margin-bottom: 2.4rem; }

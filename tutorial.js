@@ -427,6 +427,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.24', punkte: [
+    { kapitel: 'grund', text: 'Update-Karten sind jetzt alle gleich hoch wie die längste – beim Drehen springt nichts mehr, mit mehr Abstand zur Karte darunter.', thema: 'stapel' }] },
   { version: '0.9.23', punkte: [
     { kapitel: 'obmann', text: 'Termin bearbeiten: Ort jetzt als Auswahl (VS Eugendorf, MS Eugendorf, VS Kraiwiesen). Die Prüfung wartet länger auf den Server, statt „Keine Verbindung“ zu melden.', thema: 'o-bearbeiten' }] },
   { version: '0.9.22', punkte: [
@@ -582,6 +584,17 @@ function neuKarussell(bahn, punkte) {
   });
   punkte.forEach((p, i) => p.addEventListener('click', () => { if (i !== akt) weiter(i > akt ? i - akt : i - akt); }));
   bahn.neuWeiter = weiter;   // für Tests
+  // 0.9.24 (Basti 18.12.): alle Karten so hoch wie die höchste – kein Versatz beim Drehen
+  const angleichen = () => {
+    if (!bahn.isConnected) { window.removeEventListener('resize', angleichen); return; }
+    karten.forEach((k) => { k.style.minHeight = ''; });
+    const versteckt = karten.filter((k) => k.hidden);
+    versteckt.forEach((k) => { k.hidden = false; k.classList.add('neu-nachbar'); k.style.visibility = 'hidden'; });
+    const h = Math.max(...karten.map((k) => k.getBoundingClientRect().height));
+    versteckt.forEach((k) => { k.hidden = true; k.classList.remove('neu-nachbar'); k.style.visibility = ''; });
+    karten.forEach((k) => { k.style.minHeight = Math.ceil(h) + 'px'; });
+  };
+  if (n > 1) { angleichen(); window.addEventListener('resize', angleichen); }
   zeigen();
 }
 
