@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.22';
+const APP_VERSION = '0.9.23';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -381,6 +381,7 @@ async function api(aktion, daten = {}, wartezeit = 25000) {
     });
     return await antwort.json();
   } catch (e) {
+    if (abbruch.signal.aborted) return { ok: false, fehler: 'NETZ', zeit: true, text: 'Der Server hat zu lange gebraucht (über ' + Math.round(wartezeit / 1000) + ' s). Bitte kurz warten und nochmals versuchen.' };
     return { ok: false, fehler: 'NETZ', text: 'Keine Verbindung. Bitte Internet prüfen und nochmals versuchen.' };
   } finally {
     clearTimeout(timer);
@@ -4701,8 +4702,10 @@ function darfTerminBearbeiten(t) {
 
 function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
+const TB_HALLEN = ['VS Eugendorf', 'MS Eugendorf', 'VS Kraiwiesen'];
 function terminBearbeitenDialog(t, alle, fertig) {
-  const orte = [...new Set(['VS Eugendorf', 'MS Eugendorf', 'VS Kraiwiesen'].concat(alle.map((x) => x.ort).filter(Boolean)))].sort();
+  // 0.9.23 (Basti 18.12.): Ort als Auswahl wie Haupttrainer:in – die drei Trainingshallen; ein abweichender bisheriger Ort bleibt wählbar.
+  const orte = [...new Set(TB_HALLEN.concat(t.ort ? [t.ort] : []))];
   const trainer = [...new Set((trainerListe || []).concat(t.haupt ? [t.haupt] : []))].sort((x, y) => x.localeCompare(y, 'de'));
   const tag = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(t.datum + 'T12:00').getDay()];
   const d = document.createElement('dialog');
@@ -4710,8 +4713,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
   d.innerHTML = `<form method="dialog" class="formular" id="formTerminBearbeiten">
       <h2>✏️ Termin bearbeiten</h2>
       <p class="hinweis klein">${esc(t.training)} · ${esc(datumText(t.datum))}</p>
-      <label>Ort <input name="ort" list="tbOrte" maxlength="60" required value="${esc(t.ort || '')}"></label>
-      <datalist id="tbOrte">${orte.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <label>Ort <select name="ort" required>${orte.map((o) => `<option value="${esc(o)}"${o === t.ort ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" required value="${esc(t.beginn || '')}"></label>
         <label>Ende <input type="time" name="ende" required value="${esc(t.ende || '')}"></label></div>
       <label>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
@@ -4739,7 +4741,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     m.textContent = 'Wird geprüft …'; m.classList.remove('fehler');
-    const v = await api('terminBearbeiten', Object.assign(daten(), { vorschau: true }));
+    const v = await api('terminBearbeiten', Object.assign(daten(), { vorschau: true }), 90000);
     if (v.fehler === 'SITZUNG') { zu(); sitzungBeenden(v.text); return; }
     if (!v.ok) { m.textContent = v.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
     m.textContent = '';
@@ -4754,7 +4756,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
       if (!ja2) { zurueck(); return; }
     }
     frage.innerHTML = '<p class="hinweis">Wird gespeichert …</p>';
-    const r = await api('terminBearbeiten', Object.assign(daten(), { sicher: zukunft }), 60000);
+    const r = await api('terminBearbeiten', Object.assign(daten(), { sicher: zukunft }), 180000);
     if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
     if (!r.ok) { zurueck(); m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
     frage.innerHTML = `<h2>✓ Gespeichert</h2><p>${esc(r.text)}</p><div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" data-ok>OK</button></div>`;

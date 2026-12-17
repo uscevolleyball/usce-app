@@ -47,7 +47,8 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     await page.click('.td-stift');
     await page.waitForSelector('dialog.tb-dialog[open]');
     ok(await page.inputValue('#formTerminBearbeiten [name=ort]') === 'MS Eugendorf' && await page.inputValue('#formTerminBearbeiten [name=haupt]') === 'Bammer Philipp', name + ': Formular vorausgefüllt');
-    await page.fill('#formTerminBearbeiten [name=ort]', 'VS Eugendorf');
+    ok(await page.$$eval('#formTerminBearbeiten select[name=ort] option', l => l.map(o => o.value).join() === 'VS Eugendorf,MS Eugendorf,VS Kraiwiesen'), name + ': Ort als Auswahl mit den drei Hallen');
+    await page.selectOption('#formTerminBearbeiten [name=ort]', 'VS Eugendorf');
     await page.fill('#formTerminBearbeiten [name=beginn]', '18:30');
     await page.screenshot({ path: `${OUT}/${name}-tb-form.png` });
     await page.click('#formTerminBearbeiten button[type=submit]');
@@ -62,7 +63,7 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     // zukünftige: 2 Bestätigungen, Abbrechen in Stufe 2 speichert nichts
     await page.waitForSelector('.td-stift'); await page.click('.td-stift');
     await page.waitForSelector('dialog.tb-dialog[open]');
-    await page.fill('#formTerminBearbeiten [name=ort]', 'VS Eugendorf');
+    await page.selectOption('#formTerminBearbeiten [name=ort]', 'VS Eugendorf');
     await page.check('#formTerminBearbeiten [name=umfang][value=zukunft]');
     await page.click('#formTerminBearbeiten button[type=submit]');
     await page.waitForSelector('.tb-frage:not([hidden]) [data-ja]');
