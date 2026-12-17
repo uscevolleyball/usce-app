@@ -176,7 +176,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.reload();
     await page.waitForSelector('#ansichtLeiste button');
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
-    ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
+    ok(an.join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Ansichten ' + an.join('|'));
     ok(!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
     // Antrag stellen (Obmann-Seite)
     await page.waitForSelector('#knopfAntragNeu');

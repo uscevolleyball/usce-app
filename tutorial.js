@@ -428,6 +428,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Neuer Reiter Trikot: Trikot-Gruppen mit 2–4 Varianten, Sponsorenlogos (Pflicht-Sponsoren), Design-Anträge von Trainer:innen freigeben, Nummern vergeben.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Reiter Trikot: Nummern deiner Kader vergeben (auch Ersatz), nach Freischaltung eigenes Design einreichen.', thema: 't-trikot' },
     { kapitel: 'spieler', text: 'Im Profil: Trikotnummer und Größe wählen, für die Trikot-Variante abstimmen.', thema: 'trikot' },
+    { kapitel: 'grund', text: 'Kopfzeile: Saison-Emblem größer; wer 4 Ansichten hat, sieht sie in zwei Reihen (Obmann/Kassier oben, Mitglied/Trainer:in unten).' },
     { kapitel: 'grund', text: 'Update-Karten wie diese bleiben jetzt 3 Tage auf der Startseite. Mehrere liegen als Stapel übereinander – seitlich wischen zum Blättern.' }] },
   { version: '0.9.19', punkte: [
     { kapitel: 'grund', text: 'Im Termin stehen die Trainer:innen jetzt als runde Köpfe mit Spitzname – antippen öffnet das Profil. 🔑 statt „Verantwortlich (Schlüssel)“.', thema: 'person' },

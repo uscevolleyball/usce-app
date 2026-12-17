@@ -491,8 +491,13 @@ function ansicht(b) {
 function ansichtLeiste(b) {
   const bar = $('ansichtLeiste');
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
-  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht'); return; }
+  if (moeglich.length < 2) { bar.hidden = true; document.body.classList.remove('mit-ansicht', 'ansicht-zwei'); return; }
   const a = ansicht(b);
+  // 0.9.20 (Basti 17.12.): höchstens 3 nebeneinander; bei 4 zwei Reihen – Obmann + Kassier oben, Mitglied + Trainer:in darunter
+  const zwei = moeglich.length > 3;
+  if (zwei) moeglich.sort((x, y) => ['obmann', 'kassier', 'spieler', 'trainer'].indexOf(x) - ['obmann', 'kassier', 'spieler', 'trainer'].indexOf(y));
+  bar.classList.toggle('zwei-reihen', zwei);
+  document.body.classList.toggle('ansicht-zwei', zwei);
   const kopf = document.querySelector('.kopf');
   if (kopf && bar.parentElement !== kopf) kopf.appendChild(bar);   // 0.9.13: fest auf dem Goldstrich der Kopfzeile
   document.body.classList.add('mit-ansicht');

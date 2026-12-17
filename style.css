@@ -1193,3 +1193,23 @@ body.navi-druck, body.navi-druck * { -webkit-user-select: none !important; user-
 .neu-punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); opacity: .3; }
 .neu-punkte i.an { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .neu-bahn > .karte-update { transform: none !important; opacity: 1 !important; } }
+/* 0.9.20 (Basti 17.12.): Saison-Emblem größer und über den Goldstrich hängend; Ansichten höchstens 3 nebeneinander,
+   bei 4 zwei Reihen (Obmann + Kassier oben, Mitglied + Trainer:in unten) mit zweitem durchgehenden Goldstrich */
+.kopf .emblem { width: 84px; height: 84px; position: relative; z-index: 3; }
+body.mit-ansicht .kopf .emblem { align-self: flex-end; margin-bottom: -30px; }
+body.ansicht-zwei .kopf .emblem { width: 100px; height: 100px; margin-bottom: -64px; }
+body.mit-ansicht .kopf > .ansicht-leiste { padding-left: 112px; padding-right: 12px; }
+body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 124px; }
+.kopf > .ansicht-leiste.zwei-reihen { transform: translateY(59px); }
+.kopf > .ansicht-leiste.zwei-reihen .umschalter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; column-gap: 10px; flex: 0 1 380px; }
+.kopf > .ansicht-leiste.zwei-reihen .umschalter button { max-width: none; height: 34px; }
+.kopf > .ansicht-leiste.zwei-reihen::before { content: ''; position: absolute; left: 0; right: 0; top: 58px; height: 2px; background: var(--gold); z-index: -1; }
+body.ansicht-zwei #ansichtApp { padding-top: 66px; }
+@media (min-width: 700px) {
+  .kopf .emblem { width: 104px; height: 104px; }
+  body.mit-ansicht .kopf .emblem { margin-bottom: -36px; }
+  body.ansicht-zwei .kopf .emblem { width: 116px; height: 116px; margin-bottom: -64px; }
+  body.mit-ansicht .kopf > .ansicht-leiste, body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 150px; }
+}
+.kopf h1 { white-space: nowrap; font-size: clamp(1.25rem, 6.2vw, 2rem); }
+body.ansicht-zwei .kopf { padding-bottom: 22px; }

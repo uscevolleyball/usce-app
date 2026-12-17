@@ -100,6 +100,15 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.20 (Trikots) – enthält 0.9.19
+
+Neu: Reiter „Trikot“ (Obmann: Trikot-Gruppen, 2–4 Varianten mit Bild, Sponsorenlogos/Pflicht-Sponsoren, Design-Anträge freigeben, Nummern; Trainer:in: Nummern der eigenen Kader, eigenes Design nach Freischaltung), Trikot-Karte im Profil (Nummer, Größe, Abstimmung).
+Speicher: Skripteigenschaft `TRIKOT` (wird beim ersten Speichern angelegt; Start: Minivolleys, Kleinfeld = U13/U14/U16 T2), Tab `App-Trikots` (entsteht automatisch), Drive-Ordner „App Trikots“ (privat).
+
+1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
+3. Prüfen: die exec-URL meldet `"version":"0.9.20"`.
+
 ## Update auf 0.9.19 (Trainer:innen als Köpfe im Termin)
 
 Im Termin stehen die Trainer:innen als runde Köpfe (Profilbild, Spitzname/Vorname, antippbar ins Profil) mit kurzer Funktion darunter. „Verantwortlich (Schlüssel)“ heißt jetzt kurz 🔑.

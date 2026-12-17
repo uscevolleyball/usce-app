@@ -62,7 +62,7 @@ const termine = (a) => {
     await page.waitForSelector('form.ersatz', { state: 'attached' });
 
     // Umschalter mit drei Ansichten
-    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
+    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
 
     // Vertretung
     const opts = await page.$$eval('form.ersatz option', os => os.map(o => o.textContent));
