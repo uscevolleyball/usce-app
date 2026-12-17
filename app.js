@@ -554,7 +554,7 @@ function appZeigen(b) {
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
 
-// ── 0.9.18: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert den Stapel auf ──
+// ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht den Stapel wie einen Würfel weiter (Basti 17.12.) ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
 const STAPEL = {
   spieler: [['verein', 'Verein', ['start', 'events', 'live']]],
@@ -582,64 +582,121 @@ function naviEintraege(b) {
   return liste;
 }
 
+function stapelPunkte(seiten, seite) {
+  return `<span class="st-punkte" aria-hidden="true">${seiten.map((k) => `<i class="${k === seite ? 'an' : ''}"></i>`).join('')}</span>`;
+}
+
 function naviTasteHtml(e) {
   if (!e.stapel) return `<a href="#${e.seite}" data-seite="${e.seite}" data-reiter="${e.seite}"><span>${reiterName(e.seite)}</span></a>`;
-  return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel" aria-haspopup="true"
-      title="${esc(e.titel)} – lange drücken für alle Reiter"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span></a>`;
+  return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel"
+      title="${esc(e.titel)} – nach links/rechts wischen für ${e.seiten.map(reiterName).join(', ').replace(/\u00ad/g, '')}"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span>${stapelPunkte(e.seiten, e.seite)}</a>`;
+}
+
+/** Stapel-Taste auf einen Reiter stellen (Beschriftung, Ziel, Punkte). */
+function stapelSetzen(a, name) {
+  a.dataset.seite = name; a.setAttribute('href', '#' + name);
+  a.querySelector('.st-sub').textContent = reiterName(name);
+  const seiten = a.dataset.mitglieder.split(',');
+  a.querySelectorAll('.st-punkte i').forEach((i, n) => i.classList.toggle('an', seiten[n] === name));
 }
 
 /** Aktive Taste markieren; bei Stapeln den gerade offenen Reiter merken und auf der Taste zeigen. */
 function naviAktiv(name) {
   $('navi').querySelectorAll('a').forEach((a) => {
     const im = a.dataset.mitglieder ? a.dataset.mitglieder.split(',').includes(name) : a.dataset.seite === name;
-    if (im && a.dataset.stapel && a.dataset.seite !== name) {
-      a.dataset.seite = name; a.setAttribute('href', '#' + name);
-      a.querySelector('.st-sub').textContent = reiterName(name);
-    }
+    if (im && a.dataset.stapel && a.dataset.seite !== name) stapelSetzen(a, name);
     if (im && a.dataset.stapel && benutzer) schreiben(`usce.stapel.${ansicht(benutzer)}.${a.dataset.stapel}`, name);
     a.classList.toggle('aktiv', im);
     if (im) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 
-function stapelZu() { ['stapelFach', 'stapelHinter'].forEach((x) => { const el = $(x); if (el) el.remove(); }); document.removeEventListener('keydown', stapelTaste); }
-function stapelTaste(e) { if (e.key === 'Escape') stapelZu(); }
+/** Nachbar im Stapel (rundherum): richtung +1 = nächster (nach links wischen), -1 = voriger. */
+function stapelNachbar(a, richtung) {
+  const seiten = a.dataset.mitglieder.split(','), i = Math.max(0, seiten.indexOf(a.dataset.seite));
+  return seiten[(i + richtung + seiten.length) % seiten.length];
+}
 
-function stapelAuf(a) {
-  stapelZu();
-  const seiten = a.dataset.mitglieder.split(','), r = a.getBoundingClientRect(), aktiv = ($('seite').dataset.seite || '');
-  const hinter = document.createElement('div'); hinter.id = 'stapelHinter'; hinter.className = 'stapel-hinter';
-  const fach = document.createElement('div'); fach.id = 'stapelFach'; fach.className = 'stapel-fach'; fach.setAttribute('role', 'menu');
-  fach.innerHTML = `<p class="sf-titel">${esc(a.querySelector('.st-titel').textContent)}</p>` + seiten.map((k, i) =>
-    `<a href="#${k}" role="menuitem" data-fach="${k}" class="${k === aktiv ? 'aktiv' : ''}" style="--i:${seiten.length - 1 - i}">${reiterName(k)}</a>`).join('');
-  const breite = Math.max(r.width, 150);
-  fach.style.left = Math.max(8, Math.min(window.innerWidth - breite - 8, r.left + r.width / 2 - breite / 2)) + 'px';
-  fach.style.width = breite + 'px';
-  fach.style.bottom = (window.innerHeight - r.top + 10) + 'px';
-  document.body.append(hinter, fach);
-  hinter.addEventListener('click', stapelZu);
-  fach.querySelectorAll('a').forEach((x) => x.addEventListener('click', () => setTimeout(stapelZu, 0)));
-  document.addEventListener('keydown', stapelTaste);
-  requestAnimationFrame(() => fach.classList.add('offen'));
-  if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) { /* egal */ } }
-  const erste = fach.querySelector('a'); if (erste) erste.focus({ preventScroll: true });
+function stapelWuerfelFlaeche(a, seite, extra) {
+  return `<span class="st-flaeche${a.classList.contains('aktiv') ? ' aktiv' : ''}" style="${extra}"><span class="st-titel">${esc(a.querySelector('.st-titel').textContent)}</span>`
+    + `<span class="st-sub">${reiterName(seite)}</span>${stapelPunkte(a.dataset.mitglieder.split(','), seite)}</span>`;
+}
+
+/** Würfel in die Taste legen: Vorderseite = jetzt, links/rechts = voriger/nächster Reiter. */
+function stapelWuerfel(a) {
+  const r = a.offsetWidth / 2;
+  const w = document.createElement('span');
+  w.className = 'st-wuerfel'; w.style.setProperty('--r', r + 'px');
+  w.innerHTML = stapelWuerfelFlaeche(a, a.dataset.seite, `transform: translateZ(${r}px)`)
+    + stapelWuerfelFlaeche(a, stapelNachbar(a, 1), `transform: rotateY(90deg) translateZ(${r}px)`)
+    + stapelWuerfelFlaeche(a, stapelNachbar(a, -1), `transform: rotateY(-90deg) translateZ(${r}px)`);
+  a.append(w); a.classList.add('dreht');
+  return w;
+}
+
+function stapelDrehen(w, grad, weich) {
+  w.style.transition = weich ? 'transform .24s cubic-bezier(.3, .7, .3, 1)' : 'none';
+  w.style.transform = `translateZ(calc(-1 * var(--r))) rotateY(${grad}deg)`;
+}
+
+/** Zum Nachbarn weiterdrehen und den Reiter öffnen. */
+function stapelWeiter(a, richtung, w) {
+  const ziel = stapelNachbar(a, richtung);
+  const fertig = () => {
+    if (w) w.remove();
+    a.classList.remove('dreht');
+    stapelSetzen(a, ziel);
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (x) { /* egal */ } }
+    if (location.hash !== '#' + ziel) location.hash = '#' + ziel;
+  };
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (ruhig) { fertig(); return; }
+  if (!w) { w = stapelWuerfel(a); stapelDrehen(w, 0, false); w.getBoundingClientRect(); }
+  stapelDrehen(w, richtung > 0 ? -90 : 90, true);
+  setTimeout(fertig, 250);
 }
 
 function naviStapel(n) {
   if (n.dataset.stapelBereit) return;
   n.dataset.stapelBereit = '1';
-  let timer = null, lang = false, start = null;
-  const ab = () => { clearTimeout(timer); timer = null; };
+  let zug = null, gewischt = false;
+  const druckAus = () => document.body.classList.remove('navi-druck');
   n.addEventListener('pointerdown', (e) => {
+    document.body.classList.add('navi-druck');   // iOS: langes Drücken soll nicht die ganze Seite markieren
     const a = e.target.closest('a.stapel');
-    lang = false; if (!a) return;
-    start = { x: e.clientX, y: e.clientY };
-    ab(); timer = setTimeout(() => { lang = true; stapelAuf(a); }, 450);
+    gewischt = false;
+    if (!a || a.classList.contains('dreht') || (e.pointerType === 'mouse' && e.button !== 0)) { zug = null; return; }
+    zug = { a, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, w: null, dx: 0 };
   });
-  n.addEventListener('pointermove', (e) => { if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) ab(); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => n.addEventListener(t, ab));
-  n.addEventListener('click', (e) => { if (lang) { e.preventDefault(); e.stopPropagation(); lang = false; } }, true);
-  n.addEventListener('contextmenu', (e) => { const a = e.target.closest('a.stapel'); if (!a) return; e.preventDefault(); ab(); lang = true; if (!$('stapelFach')) stapelAuf(a); setTimeout(() => { lang = false; }, 600); });
+  n.addEventListener('pointermove', (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+    if (!zug.w) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 12) zug = null; return; }
+      try { zug.a.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+      zug.w = stapelWuerfel(zug.a); gewischt = true;
+    }
+    zug.dx = dx;
+    stapelDrehen(zug.w, Math.max(-90, Math.min(90, dx / zug.a.offsetWidth * 120)), false);
+  });
+  const los = (e) => {
+    druckAus();
+    if (!zug || e.pointerId !== zug.id) return;
+    const { a, w, dx, t } = zug; zug = null;
+    if (!w) return;
+    const tempo = Math.abs(dx) / Math.max(1, e.timeStamp - t);
+    if (e.type !== 'pointercancel' && (Math.abs(dx) > a.offsetWidth * 0.28 || (tempo > 0.35 && Math.abs(dx) > 20))) stapelWeiter(a, dx < 0 ? 1 : -1, w);
+    else { stapelDrehen(w, 0, true); setTimeout(() => { w.remove(); a.classList.remove('dreht'); }, 250); }
+  };
+  ['pointerup', 'pointercancel'].forEach((t) => n.addEventListener(t, los));
+  n.addEventListener('click', (e) => { if (gewischt) { e.preventDefault(); e.stopPropagation(); gewischt = false; } }, true);
+  n.addEventListener('contextmenu', (e) => e.preventDefault());
+  n.addEventListener('selectstart', (e) => e.preventDefault());
+  n.addEventListener('keydown', (e) => {
+    const a = e.target.closest && e.target.closest('a.stapel');
+    if (!a || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault(); stapelWeiter(a, e.key === 'ArrowRight' ? 1 : -1);
+  });
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -659,7 +716,7 @@ function naviZiehbar(n) {
   window.addEventListener('resize', naviRaender);
   // Touch scrollt nativ; Maus: gedrückt halten und ziehen
   let start = null, gezogen = false;
-  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
+  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.target.closest('a.stapel')) return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
   window.addEventListener('pointermove', (e) => {
     if (!start) return;
     const dx = e.clientX - start.x;
@@ -714,7 +771,6 @@ function seiteZeichnen() {
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
   if (schraeg >= 0) name = name.slice(0, schraeg);
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
-  stapelZu();
   naviAktiv(name);   // 0.9.18: Stapel
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.classList.contains('aktiv');

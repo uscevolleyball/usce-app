@@ -37,11 +37,11 @@ const THEMEN = [
     text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
     tour: [{ ziel: '#ansichtLeiste', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: [],
-    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den Kartenkanten oben), z. B. <strong>Verein</strong>: Start, Events, Live.',
+    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
-      '<strong>Lange drücken</strong> fächert den Stapel auf; dann den gewünschten Reiter antippen. Am PC geht auch Rechtsklick.',
+      '<strong>Nach links oder rechts wischen</strong> dreht den Stapel wie einen Würfel zum nächsten bzw. vorigen Reiter und öffnet ihn. Die Punkte zeigen, wo du im Stapel bist. Am PC: mit der Maus ziehen oder Pfeiltasten.',
       'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).'],
-    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert alle auf.' }] },
+    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht zum nächsten.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
     text: ['☰ oben rechts: hell/dunkel, Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
     tour: [{ ziel: '#menueKnopf', text: 'Menü öffnen – tipp drauf!', klick: true },
@@ -405,7 +405,8 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   { version: '0.9.19', punkte: [
-    { kapitel: 'grund', text: 'Im Termin stehen die Trainer:innen jetzt als runde Köpfe mit Spitzname – antippen öffnet das Profil. 🔑 statt „Verantwortlich (Schlüssel)“.', thema: 'person' }] },
+    { kapitel: 'grund', text: 'Im Termin stehen die Trainer:innen jetzt als runde Köpfe mit Spitzname – antippen öffnet das Profil. 🔑 statt „Verantwortlich (Schlüssel)“.', thema: 'person' },
+    { kapitel: 'grund', text: 'Reiter-Stapel unten: nach links/rechts wischen dreht den Stapel wie einen Würfel zum nächsten Reiter. Langes Drücken markiert nicht mehr die Seite.', thema: 'stapel' }] },
   { version: '0.9.18', punkte: [
     { kapitel: 'obmann', text: 'Termin bearbeiten: im Termin oben rechts ✏️ – Ort, Uhrzeit, Haupttrainer:in. Auf Wunsch für alle künftigen Termine; Trainerdateien und Tab Trainings ziehen mit.', thema: 'o-bearbeiten' },
     { kapitel: 'obmann', text: 'Mitgliederliste: eine Spalte je Semester bzw. Saisonkarte, Fälligkeit erst in der aufgeklappten Karte.', thema: 'o-mitglieder' },
