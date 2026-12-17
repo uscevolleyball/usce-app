@@ -132,13 +132,13 @@ assert.ok(!ctx.appIcsText_(r.abo).includes('BEGIN:VEVENT'), 'deaktivierte Person
 obmann['App-Benutzer'].z[2][0] = true;
 
 // 0.9.13: Auswahl – alle Trainings eines Kaders, Spieltage, Heimspiele
-obmann['JK-Daten'] = blatt([['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt'], [de(plus(3)), 'Kleinfeld', 'Heimturnier', 'VSE'], [de(plus(9)), 'Kleinfeld, U18', 'Auswärts', '']]);
+obmann['JK-Daten'] = blatt([['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt'], [de(plus(3)), 'Kleinfeld', 'Heimturnier MS Eugendorf', ''], [de(plus(9)), 'Kleinfeld, U18', 'Oberndorf Stadthalle', 'VSE']]);
 const abo2 = call({ aktion: 'kalenderAbo', token: basti }).abo;
 let k = ctx.doGet({ parameter: { ics: abo2, art: 'kader', k: 'U18' } }).t;
 assert.ok(k.includes('X-WR-CALNAME:USCE U18') && /SUMMARY:(ENTFÄLLT: )?U18/.test(k) && !k.includes('SUMMARY:Kleinfeld'), 'Kader-Abo U18');
 k = ctx.doGet({ parameter: { ics: abo2, art: 'spieltage', k: 'Kleinfeld' } }).t;
 assert.strictEqual(k.split('BEGIN:VEVENT').length - 1, 2, 'Spieltage Kleinfeld');
-assert.ok(k.includes('SUMMARY:Heimspiel Kleinfeld: Heimturnier') && k.includes('DTSTART;VALUE=DATE:'), 'Heimspiel ganztägig');
+assert.ok(k.includes('SUMMARY:Heimspiel Kleinfeld: Heimturnier MS Eugendorf') && k.includes('LOCATION:MS Eugendorf') && k.includes('SUMMARY:Spieltag Kleinfeld: Oberndorf Stadthalle') && k.includes('LOCATION:Oberndorf Stadthalle') && k.includes('DTSTART;VALUE=DATE:'), 'Heimspiel ganztägig');
 k = ctx.doGet({ parameter: { ics: abo2, art: 'heimspiele', k: 'Kleinfeld' } }).t;
 assert.strictEqual(k.split('BEGIN:VEVENT').length - 1, 1, 'nur Heimspiele');
 r = call({ aktion: 'kalenderAbo', token: basti });

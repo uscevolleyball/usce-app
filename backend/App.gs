@@ -2593,11 +2593,13 @@ function appIcsText_(tok, p) {
     } else {
       appJkDaten_(o).forEach(function (j) {
         if (!j.kader || j.d < ab || j.d > bis) return;
-        if (art === 'heimspiele' && !j.hallen.length) return;
+        // Basti 17.12.: Heimspiel nur, wenn als Ort VS oder MS Eugendorf angegeben ist (nicht, weil eine Halle gesperrt ist)
+        var ort = appSpieltagOrt_(j.bezeichnung), heim = appIstHeimOrt_(ort);
+        if (art === 'heimspiele' && !heim) return;
         appListe_(j.kader).forEach(function (k) {
           if (kader.length && kader.indexOf(k) < 0) return;
           spieltage.push({ id: appTurnierId_(appIso_(j.d), k), datum: appIso_(j.d), kader: k, bezeichnung: j.bezeichnung,
-            heim: j.hallen.length > 0, hallen: j.hallen });
+            heim: heim, ort: ort, hallen: j.hallen });
         });
       });
     }
@@ -2635,7 +2637,7 @@ function appIcsText_(tok, p) {
     z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id) + '@usce-app', 'DTSTAMP:' + stempel,
       'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + appIso_(n).replace(/-/g, ''),
       'SUMMARY:' + appIcsText_esc_((t.heim ? 'Heimspiel ' : 'Spieltag ') + t.kader + (t.bezeichnung && !/^turnier$/i.test(t.bezeichnung) ? ': ' + t.bezeichnung : '')),
-      'LOCATION:' + appIcsText_esc_(t.heim ? t.hallen.map(function (h) { return APP_HALLEN_NAME_ICS[h] || h; }).join(', ') : ''),
+      'LOCATION:' + appIcsText_esc_(t.ort || ''),
       'DESCRIPTION:' + appIcsText_esc_('In der App: ' + link(t.id)), 'URL:' + link(t.id), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
   z.push('END:VCALENDAR');
@@ -2669,3 +2671,21 @@ function appIcsFalten_(zeile) {
   for (var i = 74; i < zeile.length; i += 73) teile.push(' ' + zeile.slice(i, i + 73));
   return teile.join('\r\n');
 }
+
+
+// ───────────── 0.9.14: Ort eines Spieltags (Basti 17.12.) ─────────────
+// Heimspiel = Ort VS Eugendorf oder MS Eugendorf. Der Ort steht (bis zur Turnierplanung) in der Bezeichnung im Jahreskalender,
+// z. B. „Turnier MS Eugendorf“ oder „Oberndorf Stadthalle“.
+var APP_SPIELORTE = ['VS Eugendorf', 'MS Eugendorf', 'Oberndorf Stadthalle', 'BG Seekirchen', 'MS Henndorf', 'MS Mondsee', 'PSV Sportzentrum Rif',
+  'Zell am See', 'Schwarzach', 'Adnet', 'Tamsweg', 'Bischofshofen', 'Braunau'];
+var APP_HEIM_RE = /\b(VS|MS|Volksschule|Mittelschule)\s*Eugendorf\b|\b(VSE|MSE)\b/i;
+
+function appSpieltagOrt_(text) {
+  text = String(text || '');
+  var m = /(?:^|\s)(?:@|in|Ort:)\s*(.+)$/i.exec(text);
+  for (var i = 0; i < APP_SPIELORTE.length; i++) if (appNorm_(text).indexOf(appNorm_(APP_SPIELORTE[i])) >= 0) return APP_SPIELORTE[i];
+  if (/\bVSE\b/.test(text)) return 'VS Eugendorf';
+  if (/\bMSE\b/.test(text)) return 'MS Eugendorf';
+  return m ? m[1].trim() : '';
+}
+function appIstHeimOrt_(ort) { return APP_HEIM_RE.test(String(ort || '')); }
