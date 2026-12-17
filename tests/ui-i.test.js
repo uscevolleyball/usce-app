@@ -50,7 +50,7 @@ const news = [
     await page.waitForSelector('#navi');
     // Ansichten: Mitglied zuerst und Standard
     const knoepfe = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
-    ok(knoepfe.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Reihenfolge ' + knoepfe.join('|'));
+    ok(knoepfe.join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Reihenfolge ' + knoepfe.join('|'));
     ok(await page.$eval('#ansichtLeiste button.aktiv', b => b.textContent.trim()) === 'Mitglied', name + ': Mitgliederansicht ist Standard');
     ok(!(await page.$('#mitgliedFrage')) && !(await page.$('#formSpielerRolle')), name + ': keine Hinzufügen-Karte, wenn schon Mitglied');
     // News zwischen Begrüßung und Nächste Termine

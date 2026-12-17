@@ -82,36 +82,59 @@ async function seite(browser, opt, b, init) {
     ok(fehler.length === 0, name + ': keine JS-Fehler (Eltern) ' + fehler.join(' | '));
     await ctx.close();
 
-    // 2) Bestehende Nutzer:in nach dem Update: Karte „Neu in Version …“ mit Tour-Knopf je Rolle
-    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann'); } catch (e) { /* leer */ } });
+    // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.18 gesehen): 2 Karten (0.9.20, 0.9.19) als Karussell-Stapel, bleiben 3 Tage
+    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
+      if (!localStorage.getItem('usce.neu.gesehen')) localStorage.setItem('usce.neu.gesehen', '0.9.18'); } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
+    const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
+    ok(vers.join() === '0.9.20,0.9.19', name + ': zwei Update-Karten im Stapel, neueste zuerst ' + vers.join());
     const txt = await o.page.textContent('#karteUpdate');
-    ok(/Neu in Version 0\.9\.18/.test(txt) && /Termin bearbeiten/.test(txt) && !/Eltern: eigener Zugang/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
-    ok(await o.page.$('#karteUpdate [data-neu-tour="o-bearbeiten"]') !== null, name + ': direkter Klick aufs neue Tutorial');
+    ok(/Neu in Version 0\.9\.20/.test(txt) && /Reiter Trikot/.test(txt) && !/Im Profil: Trikotnummer/.test(txt), name + ': Update-Karte zeigt Obmann-Neuigkeiten');
+    ok(await o.page.$('#karteUpdate [data-neu-tour="o-trikot"]') !== null, name + ': direkter Klick aufs neue Tutorial');
     const ueberlauf = await o.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    ok(!ueberlauf, name + ': Update-Karte ohne Überlauf');
+    ok(!ueberlauf, name + ': Update-Karten ohne Überlauf');
     await o.page.screenshot({ path: `${OUT}/${name}-update-karte.png` });
+    await o.page.$eval('.neu-bahn', b => { b.scrollLeft = b.clientWidth; });
+    await o.page.waitForTimeout(400);
+    ok(await o.page.$eval('.neu-punkte', p => p.children[1].classList.contains('an')), name + ': blättern → Punkt 2 aktiv');
+    await o.page.screenshot({ path: `${OUT}/${name}-update-karte-2.png` });
+    await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
+    ok((await o.page.$$('.neu-bahn .karte-update')).length === 2, name + ': bleibt nach Neustart stehen');
+    await o.page.evaluate(() => { const e = JSON.parse(localStorage.getItem('usce.neu.erst')); e['0.9.19'] = new Date(Date.now() - 4 * 864e5).toISOString(); localStorage.setItem('usce.neu.erst', JSON.stringify(e)); });
+    await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
+    ok(!(await o.page.$('.neu-bahn')) && /0\.9\.20/.test(await o.page.textContent('#karteUpdate')), name + ': nach 3 Tagen fällt 0.9.19 weg, 0.9.20 bleibt');
     await o.page.click('#knopfNeuZu');
-    ok(await o.page.$('#karteUpdate') === null, name + ': „Verstanden“ blendet aus');
+    ok(await o.page.$('#karteUpdate') === null, name + ': „Ausblenden“ blendet aus');
     await o.page.reload(); await o.page.waitForSelector('#startNews'); await o.page.waitForTimeout(800);
     ok(await o.page.$('#karteUpdate') === null, name + ': bleibt nach Neustart weg');
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
-    // Reiter-Stapel (Obmann): 4 Tasten, lange drücken fächert auf, Auswahl wird gemerkt, kurz tippen öffnet den gemerkten Reiter
+    // Reiter-Stapel (Obmann, 0.9.19): 4 Tasten mit Punkten; nach links wischen dreht zum nächsten Reiter und öffnet ihn, rechts zurück; kurzer Wisch federt zurück
     const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
-    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet trikot|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 3, name + ': Kalender-Stapel zeigt 3 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
-    await o.page.mouse.move(kal.x + kal.width / 2, kal.y + kal.height / 2); await o.page.mouse.down(); await o.page.waitForTimeout(700); await o.page.mouse.up();
-    await o.page.waitForSelector('#stapelFach.offen');
-    await o.page.waitForTimeout(400);
-    ok((await o.page.$$eval('#stapelFach a', l => l.map(a => a.dataset.fach))).join() === 'termine,spieltage,hallen' && /start/.test(await o.page.evaluate(() => location.hash)), name + ': lange drücken fächert auf, ohne Seitenwechsel');
-    await o.page.screenshot({ path: `${OUT}/${name}-stapel-offen.png` });
-    await o.page.click('#stapelFach a[data-fach=spieltage]');
-    await o.page.waitForFunction(() => location.hash === '#spieltage' && !document.getElementById('stapelFach'));
-    ok(await o.page.$eval('#navi a[data-stapel=kalender]', a => a.classList.contains('aktiv') && /Spieltage/.test(a.textContent)), name + ': gewählter Reiter aktiv und auf der Taste');
+    const wisch = async (von, bis, halt) => {
+      const y = kal.y + kal.height / 2;
+      await o.page.mouse.move(kal.x + von, y); await o.page.mouse.down();
+      for (let i = 1; i <= 8; i++) { await o.page.mouse.move(kal.x + von + (bis - von) * i / 8, y); await o.page.waitForTimeout(30); }
+      if (halt) { await o.page.waitForTimeout(80); await o.page.locator('#navi a[data-stapel=kalender]').screenshot({ path: `${OUT}/${name}-stapel-wuerfel.png` }); }
+      await o.page.mouse.up(); await o.page.waitForTimeout(400);
+    };
+    await wisch(kal.width * 0.5, kal.width * 0.5 - 14, false);
+    ok(/start/.test(await o.page.evaluate(() => location.hash)) && !(await o.page.$('.st-wuerfel')), name + ': kurzer Wisch federt zurück, kein Seitenwechsel');
+    await wisch(kal.width * 0.9, kal.width * 0.1, true);
+    await o.page.waitForFunction(() => location.hash === '#spieltage');
+    ok(await o.page.$eval('#navi a[data-stapel=kalender]', a => a.classList.contains('aktiv') && /Spieltage/.test(a.textContent) && a.querySelectorAll('.st-punkte i.an').length === 1 && a.querySelectorAll('.st-punkte i')[1].classList.contains('an')) && !(await o.page.$('.st-wuerfel')), name + ': nach links wischen → Spieltage offen, Taste + Punkt nachgezogen');
+    await wisch(kal.width * 0.1, kal.width * 0.9, false);
+    await o.page.waitForFunction(() => location.hash === '#termine');
+    await wisch(kal.width * 0.1, kal.width * 0.9, false);
+    await o.page.waitForFunction(() => location.hash === '#hallen');
+    ok(true, name + ': nach rechts wischen → voriger Reiter, rundherum (Termine → Hallen)');
+    ok(await o.page.evaluate(() => (getSelection().toString() || '').length === 0), name + ': keine Textauswahl nach dem Wischen');
     await o.page.evaluate(() => { location.hash = '#start'; }); await o.page.reload(); await o.page.waitForSelector('#navi a[data-stapel=kalender]');
     await o.page.click('#navi a[data-stapel=kalender]');
-    await o.page.waitForFunction(() => location.hash === '#spieltage');
+    await o.page.waitForFunction(() => location.hash === '#hallen');
     ok(true, name + ': kurz tippen öffnet den zuletzt genutzten Reiter');
     await o.page.locator('#navi').screenshot({ path: `${OUT}/${name}-stapel-leiste.png` });
     await o.ctx.close();
@@ -120,7 +143,7 @@ async function seite(browser, opt, b, init) {
     const SP = { name: 'Huber Sepp', vorname: 'Sepp', email: 's@x.at', rollen: ['spieler'], kader: [], spielt: ['U13'], mitgliedsId: 'M0001', wer: 'kind' };
     const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     const tm = Object.assign({}, basis, { spieler: true, auswahl: { spielt: ['U13'] }, termine: [{ id: 'a1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'U13 Training', kader: 'U13', ort: 'VS Eugendorf', halle: 'VSE',
-      haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [], kannZusagen: true, meineAntwort: 'zu',
+      haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich 🔑', name: 'Bammer Philipp' }, { funktion: 'Verantwortlich 🔑', name: 'Gast Gerda' }], trainerKoepfe: { 'Bammer Philipp': { k: 'c'.repeat(24), n: 'Phil' } }, kannZusagen: true, meineAntwort: 'zu',
       zusagen: { zu: ['Lang Lena'], ab: [], koepfe: [{ k: 'b'.repeat(24), n: 'Lena', a: 'zu' }] } }] });
     const ctx3 = await browser.newContext({ ...opt, serviceWorkers: 'block' });
     await ctx3.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'x'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.ansicht', 'spieler'); } catch (e) { /* leer */ } });
@@ -138,8 +161,12 @@ async function seite(browser, opt, b, init) {
     await p3.waitForSelector('.tk[data-termin]');
     await p3.click('.tk[data-termin]');
     await p3.waitForSelector('.pkopf-link');
+    const tk = await p3.$$eval('.tkopf', l => l.map(f => f.textContent.replace(/\s+/g, ' ').trim()));
+    ok(tk.join('|') === 'P Phil🔑|G Gerda🔑' && !/Verantwortlich|Schlüssel/.test(await p3.textContent('.td')), name + ': Trainer:innen als Köpfe mit 🔑, ohne „Verantwortlich (Schlüssel)“ ' + tk.join('|'));
+    ok(!!(await p3.$('a.pkopf-link[href="#person/' + 'c'.repeat(24) + '"] .tkopf')), name + ': Trainer-Kopf führt ins Profil');
+    await p3.locator('.td').screenshot({ path: `${OUT}/${name}-trainer-koepfe.png` });
     const vorher = await p3.evaluate(() => location.hash);
-    await p3.click('.pkopf-link');
+    await p3.click('a.pkopf-link[href="#person/' + 'b'.repeat(24) + '"]');
     await p3.waitForFunction(() => /Lang/.test(document.getElementById('personInhalt')?.textContent || ''));
     ok(a3.some(a => a.aktion === 'person' && a.k === 'b'.repeat(24) && a.ansicht === 'spieler'), name + ': Profil der Person geladen (mit Ansicht)');
     ok(/U13/.test(await p3.textContent('#personInhalt')) && !/Telefon/.test(await p3.textContent('#personInhalt')), name + ': Mitglied sieht Name + Kader, kein Telefon');

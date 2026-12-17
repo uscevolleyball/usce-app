@@ -1112,31 +1112,104 @@ a.pkopf-link:active .ava, a.pkopf-link:focus-visible .ava { outline: 2px solid v
 .person-kader { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 /* 0.9.18: lange Reiternamen (Sondertrainings) zweizeilig mit Trennstrich statt „…“ */
 .navi a span { white-space: normal; hyphens: manual; -webkit-hyphens: manual; line-height: 1.15; overflow-wrap: normal; }
-/* 0.9.18: Reiter-Stapel – Übertitel + aktueller Reiter, zwei Kartenkanten oben als Stapel-Symbol, Auffächern nach oben */
+/* 0.9.18/0.9.19: Reiter-Stapel – Übertitel + aktueller Reiter + Punkte; seitlich wischen dreht wie ein Würfel */
 .navi { padding-top: 14px; -webkit-touch-callout: none; }
 .navi a { -webkit-touch-callout: none; }
 .navi a.stapel { position: relative; flex-direction: column; gap: 1px; line-height: 1.1; }
 .navi a.stapel .st-titel { font-size: .82rem; }
 .navi a.stapel .st-sub { font-size: .66rem; font-weight: 600; opacity: .8; }
-.navi a.stapel::before, .navi a.stapel::after { content: ''; position: absolute; left: 10px; right: 10px; top: -5px; height: 5px; border-radius: 6px 6px 0 0;
-  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-bottom: 0; background: color-mix(in srgb, var(--text) 10%, var(--flaeche)); pointer-events: none; }
-.navi a.stapel::after { left: 18px; right: 18px; top: -9px; height: 4px; opacity: .7; }
-.stapel-hinter { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .45); }
-.stapel-fach { position: fixed; z-index: 31; display: flex; flex-direction: column; gap: 8px; }
-.stapel-fach .sf-titel { margin: 0 0 2px; text-align: center; color: var(--gold); font-weight: 800; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
-  opacity: 0; transition: opacity .2s ease; }
-.stapel-fach a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; border-radius: 10px; text-decoration: none; text-align: center;
-  font-weight: 700; font-size: .9rem; color: var(--text); hyphens: manual;
-  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 14%, var(--flaeche)), color-mix(in srgb, var(--text) 5%, var(--flaeche)));
-  box-shadow: 0 4px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 6px 10px rgba(0, 0, 0, .4);
-  opacity: 0; transform: translateY(calc(30px + var(--i) * 18px)) scale(.92);
-  transition: transform .22s cubic-bezier(.2, .8, .3, 1.2), opacity .18s ease; transition-delay: calc(var(--i) * 30ms); }
-.stapel-fach a.aktiv { color: var(--auf-gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold)); }
-.stapel-fach.offen a, .stapel-fach.offen .sf-titel { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .stapel-fach a { transition: none; } }
+
 body.mit-navi { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 body.mit-navi::before { height: calc(92px + env(safe-area-inset-bottom)); }
 /* Stapel: 4 Tasten passen auch aufs schmale Handy ohne Wischen */
 .navi a { flex-basis: max(80px, calc((100% - 8px * (var(--reiter, 4) - 1)) / var(--reiter, 4))); padding: 0 4px; }
 .navi a.stapel .st-titel { font-size: .78rem; }
+/* 0.9.18: Trainer:innen im Termin als Köpfe mit kurzer Funktion */
+.tkopf figcaption { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.tk-funktion { font-size: .64rem; color: var(--gold); font-weight: 600; line-height: 1.1; text-align: center; }
+.tkopf-vertreten { opacity: .5; }
+.tkopf-vertreten figcaption > :first-child, .tkopf-vertreten figcaption { text-decoration: line-through; }
+.tkopf-vertreten .tk-funktion { text-decoration: none; }
+.tkopf-ist .ava { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tkopf { width: 64px; }
+/* 0.9.19: Stapel-Karussell (Basti 17.12., Vorbild Würfel-Übergang) – keine Textauswahl beim langen Drücken */
+.navi, .navi * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.navi-druck, body.navi-druck * { -webkit-user-select: none !important; user-select: none !important; }
+.navi a.stapel { touch-action: pan-y; perspective: 420px; }
+.st-punkte { display: flex; gap: 3px; margin-top: 2px; }
+.st-punkte i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .3; }
+.st-punkte i.an { opacity: .9; }
+.navi a.stapel.dreht, .navi a.stapel.dreht:active { background: transparent; border-color: transparent; box-shadow: none; }
+.navi a.stapel.dreht > .st-titel, .navi a.stapel.dreht > .st-sub, .navi a.stapel.dreht > .st-punkte { visibility: hidden; }
+.st-wuerfel { position: absolute; inset: -1px; transform-style: preserve-3d; pointer-events: none; transform: translateZ(calc(-1 * var(--r))); }
+.st-flaeche { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 10px; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 12%, var(--flaeche)), color-mix(in srgb, var(--text) 4%, var(--flaeche))); }
+.st-flaeche.aktiv { color: var(--auf-gold); border-color: color-mix(in srgb, var(--gold) 70%, #000); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold)); }
+.st-flaeche .st-titel { font-size: .78rem; }
+.st-flaeche .st-sub { font-size: .66rem; font-weight: 600; opacity: .8; }
+.navi a .st-wuerfel, .navi a .st-flaeche { overflow: visible; max-width: none; white-space: normal; }
+/* 0.9.20: Trikots – Varianten als Bildkarten, Sponsorenlogos, Nummernliste */
+.tr-varianten { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 6px 0 10px; border: 0; padding: 0; min-width: 0; }
+.tr-varianten legend { padding: 0 0 6px; font-weight: 600; }
+.tr-var { margin: 0; border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, var(--flaeche)); display: flex; flex-direction: column; min-width: 0; }
+.tr-var img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #fff1; display: block; }
+.tr-var img:not([src]) { background: linear-gradient(90deg, #fff1, #fff2, #fff1); }
+.tr-var figcaption { padding: 6px 8px 8px; display: grid; gap: 3px; font-size: .85rem; min-width: 0; overflow-wrap: anywhere; }
+.tr-sieger { border: 2px dashed var(--gold); }
+.tr-status { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: .7rem; font-weight: 700; background: var(--gold-flaeche); color: var(--gold); vertical-align: middle; }
+.tr-status.tr-ab { background: #b0303033; color: #ff8a80; }
+.tr-var-wahl { display: block; position: relative; cursor: pointer; min-width: 0; }
+.tr-var-wahl input { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; z-index: 1; accent-color: var(--gold); }
+.tr-var-wahl input:checked + .tr-var { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.tr-sponsoren { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.tr-sponsor { margin: 0; border: 1px solid var(--rand); border-radius: 10px; padding: 8px; display: grid; gap: 4px; text-align: center; min-width: 0; }
+.tr-sponsor img { width: 100%; height: 60px; object-fit: contain; }
+.tr-sponsor figcaption { display: grid; gap: 4px; font-size: .85rem; overflow-wrap: anywhere; }
+.tr-hoch { display: grid; gap: 8px; margin-top: 6px; }
+.tr-hoch .pb-wahl { justify-self: start; }
+.tr-nummern { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.tr-nummern li { display: flex; align-items: center; gap: 8px; border-bottom: 1px dashed var(--rand); padding-bottom: 6px; min-width: 0; }
+.tr-name { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.tr-nr-form { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tr-nr-form input { width: 64px; min-width: 0; box-sizing: border-box; text-align: center; }
+.tr-nr-form .meldung { flex-basis: 100%; text-align: right; margin: 0; font-size: .75rem; }
+.tr-nr { min-width: 32px; text-align: center; color: var(--gold); }
+.tr-ab-form { display: flex; gap: 4px; flex-wrap: wrap; }
+.tr-ab-form input { flex: 1; min-width: 0; }
+.tr-hinweis { background: var(--gold-flaeche); border-radius: 8px; padding: 8px 10px; }
+.tb-fehlt { opacity: .3; }
+.tr-profil select { width: 100%; box-sizing: border-box; }
+/* 0.9.20: Update-Karten als Stapel/Karussell (Basti 17.12.) – seitlich wischen, Kanten zeigen weitere Karten */
+.neu-stapel { position: relative; padding-top: 10px; }
+.neu-stapel::before, .neu-stapel::after { content: ''; position: absolute; top: 4px; left: 14px; right: 14px; height: 12px; border-radius: 14px 14px 0 0;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-bottom: 0; background: color-mix(in srgb, var(--text) 6%, var(--flaeche)); }
+.neu-stapel::after { top: 0; left: 28px; right: 28px; opacity: .6; }
+.neu-bahn { position: relative; z-index: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.neu-bahn::-webkit-scrollbar { display: none; }
+.neu-bahn > .karte-update { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: center; scroll-snap-stop: always; margin: 0; transform-origin: center; will-change: transform; }
+.neu-punkte { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.neu-punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); opacity: .3; }
+.neu-punkte i.an { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .neu-bahn > .karte-update { transform: none !important; opacity: 1 !important; } }
+/* 0.9.20 (Basti 17.12.): Saison-Emblem größer und über den Goldstrich hängend; Ansichten höchstens 3 nebeneinander,
+   bei 4 zwei Reihen (Obmann + Kassier oben, Mitglied + Trainer:in unten) mit zweitem durchgehenden Goldstrich */
+.kopf .emblem { width: 84px; height: 84px; position: relative; z-index: 3; }
+body.mit-ansicht .kopf .emblem { align-self: flex-end; margin-bottom: -30px; }
+body.ansicht-zwei .kopf .emblem { width: 100px; height: 100px; margin-bottom: -64px; }
+body.mit-ansicht .kopf > .ansicht-leiste { padding-left: 112px; padding-right: 12px; }
+body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 124px; }
+.kopf > .ansicht-leiste.zwei-reihen { transform: translateY(59px); }
+.kopf > .ansicht-leiste.zwei-reihen .umschalter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; column-gap: 10px; flex: 0 1 380px; }
+.kopf > .ansicht-leiste.zwei-reihen .umschalter button { max-width: none; height: 34px; }
+.kopf > .ansicht-leiste.zwei-reihen::before { content: ''; position: absolute; left: 0; right: 0; top: 58px; height: 2px; background: var(--gold); z-index: -1; }
+body.ansicht-zwei #ansichtApp { padding-top: 66px; }
+@media (min-width: 700px) {
+  .kopf .emblem { width: 104px; height: 104px; }
+  body.mit-ansicht .kopf .emblem { margin-bottom: -36px; }
+  body.ansicht-zwei .kopf .emblem { width: 116px; height: 116px; margin-bottom: -64px; }
+  body.mit-ansicht .kopf > .ansicht-leiste, body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 150px; }
+}
+.kopf h1 { white-space: nowrap; font-size: clamp(1.25rem, 6.2vw, 2rem); }
+body.ansicht-zwei .kopf { padding-bottom: 22px; }
