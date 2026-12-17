@@ -40,7 +40,8 @@ const THEMEN = [
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
       '<strong>Nach links oder rechts wischen</strong> dreht den Stapel wie einen Würfel zum nächsten bzw. vorigen Reiter und öffnet ihn. Die Punkte zeigen, wo du im Stapel bist. Am PC: mit der Maus ziehen oder Pfeiltasten.',
-      'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).'],
+      'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
+      'Genauso die <strong>Update-Karten</strong> auf der Startseite: seitlich wischen blättert endlos weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht zum nächsten.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
     text: ['☰ oben rechts: hell/dunkel, Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
@@ -118,6 +119,7 @@ const THEMEN = [
     tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
   { id: 't-trikot', kapitel: 'trainer', titel: 'Trikotnummern und eigene Designs', seiten: ['trikot'],
     text: ['Reiter <strong>Trikot</strong> (Stapel Team): Nummern deiner Kader sehen und vergeben – auch Ersatznummern (z. B. 40–59, Trikot ohne Namen). Jede Nummer gibt es je Trikot-Gruppe nur einmal.',
+      'Gruppen und Kader sind aufklappbar (Baum) – antippen öffnet den Kader mit seinen Mitgliedern und Nummern.',
       'Hat dich der Obmann freigeschaltet, kannst du ein <strong>eigenes Design</strong> hochladen. Es muss alle Pflicht-Sponsoren enthalten (Häkchen bestätigen) und geht als Antrag an den Obmann. Nach seiner Freigabe steht es zur Wahl.'],
     tour: [{ seite: 'trikot', ansicht: 'trainer', ziel: '#trInhalt', text: 'Nummern vergeben und – wenn freigeschaltet – eigenes Design einreichen.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
@@ -155,7 +157,8 @@ const THEMEN = [
       'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
       '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
       'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
-      '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.'],
+      '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
+      'Alles steht als <strong>Baum</strong> untereinander: Trikot-Gruppe antippen klappt sie auf, darin „Varianten“ und jeder Kader einzeln. „Alle auf/zu“ oben, die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
@@ -424,6 +427,11 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.21', punkte: [
+    { kapitel: 'obmann', text: 'Trikot-Reiter als Baum: alle Trikot-Gruppen und darunter jeder Kader zum Auf- und Zuklappen („Alle auf/zu“). Kader ohne Trikot-Gruppe stehen unten mit „+ Gruppe“.', thema: 'o-trikot' },
+    { kapitel: 'trainer', text: 'Trikot-Reiter: deine Kader einzeln aufklappen, Nummern direkt im Kader vergeben.', thema: 't-trikot' },
+    { kapitel: 'grund', text: 'Update-Karten: endlos seitlich wischen, ohne Rand oben; wer nach unten wischt, scrollt die Seite statt die Karte zu verschieben.' },
+    { kapitel: 'grund', text: 'Weihnachts-Emblem deutlich größer, im hellen Modus ohne schwarzen Kasten.' }] },
   { version: '0.9.20', punkte: [
     { kapitel: 'obmann', text: 'Neuer Reiter Trikot: Trikot-Gruppen mit 2–4 Varianten, Sponsorenlogos (Pflicht-Sponsoren), Design-Anträge von Trainer:innen freigeben, Nummern vergeben.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Reiter Trikot: Nummern deiner Kader vergeben (auch Ersatz), nach Freischaltung eigenes Design einreichen.', thema: 't-trikot' },
@@ -479,7 +487,7 @@ function updateNewsZeigen(b) {
       <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
       <button type="button" class="knopf knopf-klein" data-neu-zu="${esc(k.version)}"${i === 0 ? ' id="knopfNeuZu"' : ''}>Ausblenden</button></div></section>`;
   ziel.innerHTML = karten.length === 1 ? karte(karten[0], 0)
-    : `<div class="neu-stapel" style="--n:${karten.length}"><div class="neu-bahn" tabindex="0" aria-label="Neuigkeiten – seitlich wischen">${karten.map(karte).join('')}</div>
+    : `<div class="neu-stapel" style="--n:${karten.length}"><div class="neu-bahn" tabindex="0" aria-label="Neuigkeiten – seitlich wischen, endlos">${karten.map(karte).join('')}</div>
       <div class="neu-punkte" aria-hidden="true">${karten.map((k, i) => `<i class="${i ? '' : 'an'}"></i>`).join('')}</div></div>`;
   ziel.querySelectorAll('[data-neu-tour]').forEach((k) => k.addEventListener('click', () => { tourStarten(k.dataset.neuTour); }));
   ziel.querySelectorAll('[data-neu-anleitung]').forEach((k) => k.addEventListener('click', () => { location.hash = '#hilfe'; }));
@@ -488,25 +496,82 @@ function updateNewsZeigen(b) {
     updateNewsZeigen(b);
   }));
   const bahn = ziel.querySelector('.neu-bahn');
-  if (bahn) {
-    const punkte = ziel.querySelectorAll('.neu-punkte i');
-    const drehen = () => {
-      const w = bahn.clientWidth || 1, pos = bahn.scrollLeft / w;
-      bahn.querySelectorAll('.karte-update').forEach((c, i) => {
-        const d = Math.max(-1, Math.min(1, i - pos));
-        c.style.transform = `perspective(900px) rotateY(${d * -35}deg) scale(${1 - Math.abs(d) * 0.08})`;
-        c.style.opacity = String(1 - Math.abs(d) * 0.35);
-      });
-      const akt = Math.round(pos);
-      punkte.forEach((p, i) => p.classList.toggle('an', i === akt));
-    };
-    bahn.addEventListener('scroll', () => requestAnimationFrame(drehen), { passive: true });
-    bahn.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      e.preventDefault(); bahn.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * bahn.clientWidth, behavior: 'smooth' });
-    });
-    drehen();
-  }
+  if (bahn) neuKarussell(bahn, ziel.querySelectorAll('.neu-punkte i'));
+}
+
+/**
+ * 0.9.21 (Basti 17.12.): Update-Karten endlos seitlich wischen (wie die Reiter-Stapel). Nur waagrechte Gesten bewegen die
+ * Karte – senkrecht scrollt die Seite ganz normal (Richtung wird nach den ersten Pixeln festgelegt). Es ist immer nur
+ * eine Karte sichtbar, die Höhe passt sich ihr an (keine leeren Flächen).
+ */
+function neuKarussell(bahn, punkte) {
+  const karten = Array.from(bahn.querySelectorAll('.karte-update'));
+  const n = karten.length;
+  let akt = 0, zug = null, laeuft = false;
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const zeigen = () => {
+    karten.forEach((k, i) => { k.hidden = i !== akt; k.classList.remove('neu-nachbar'); k.style.transform = ''; k.style.transition = ''; });
+    punkte.forEach((p, i) => p.classList.toggle('an', i === akt));
+  };
+  const nachbar = (r) => karten[(akt + r + n) % n];
+  const setze = (dx) => {
+    const w = bahn.clientWidth || 1, r = dx < 0 ? 1 : -1, nb = nachbar(r);
+    karten.forEach((k) => { if (k !== karten[akt] && k !== nb) { k.hidden = true; k.classList.remove('neu-nachbar'); } });
+    nb.hidden = false; nb.classList.add('neu-nachbar');
+    karten[akt].style.transform = `translateX(${dx}px)`;
+    nb.style.transform = `translateX(${dx + (r > 0 ? w : -w)}px)`;
+  };
+  const weiter = (r, dx) => {
+    if (laeuft || n < 2) return;
+    laeuft = true;
+    const w = bahn.clientWidth || 1, nb = nachbar(r);
+    if (ruhig) { akt = (akt + r + n) % n; zeigen(); laeuft = false; return; }
+    setze(dx === undefined ? (r > 0 ? -1 : 1) : dx);
+    bahn.getBoundingClientRect();
+    [karten[akt], nb].forEach((k) => { k.style.transition = 'transform .28s cubic-bezier(.3, .7, .3, 1)'; });
+    karten[akt].style.transform = `translateX(${r > 0 ? -w : w}px)`;
+    nb.style.transform = 'translateX(0)';
+    setTimeout(() => { akt = (akt + r + n) % n; zeigen(); laeuft = false; }, 290);
+  };
+  bahn.addEventListener('pointerdown', (e) => {
+    if (laeuft || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button, a, input')) { zug = null; return; }
+    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, waag: null, dx: 0 };
+  });
+  bahn.addEventListener('pointermove', (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+    if (zug.waag === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      zug.waag = Math.abs(dx) > Math.abs(dy) * 1.2;
+      if (!zug.waag) { zug = null; return; }   // senkrecht: Seite scrollt, Karte bleibt
+      try { bahn.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+    }
+    zug.dx = dx; setze(dx);
+  });
+  const los = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const { dx, t, waag } = zug; zug = null;
+    if (!waag) return;
+    const tempo = Math.abs(dx) / Math.max(1, e.timeStamp - t);
+    if (e.type !== 'pointercancel' && (Math.abs(dx) > bahn.clientWidth * 0.25 || (tempo > 0.35 && Math.abs(dx) > 24))) weiter(dx < 0 ? 1 : -1, dx);
+    else {
+      const nb = bahn.querySelector('.neu-nachbar');
+      [karten[akt], nb].filter(Boolean).forEach((k) => { k.style.transition = 'transform .22s ease'; });
+      karten[akt].style.transform = 'translateX(0)';
+      if (nb) nb.style.transform = `translateX(${dx < 0 ? bahn.clientWidth : -bahn.clientWidth}px)`;
+      setTimeout(zeigen, 230);
+    }
+  };
+  bahn.addEventListener('pointerup', los);
+  bahn.addEventListener('dragstart', (e) => e.preventDefault());
+  bahn.addEventListener('pointercancel', los);
+  bahn.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); weiter(e.key === 'ArrowRight' ? 1 : -1);
+  });
+  punkte.forEach((p, i) => p.addEventListener('click', () => { if (i !== akt) weiter(i > akt ? i - akt : i - akt); }));
+  bahn.neuWeiter = weiter;   // für Tests
+  zeigen();
 }
 
 /** true, wenn Version a neuer ist als b ('0.9.18' > '0.9.9'). */
