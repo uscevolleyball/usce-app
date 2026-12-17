@@ -549,6 +549,7 @@ function appZeigen(b) {
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
   setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
+  setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -655,6 +656,7 @@ function seiteStart(b) {
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
     </section>
+    <div id="startUpdate"></div>
     <div id="startNews"></div>
     <div id="startCamp"></div>
     <div id="startLaeuft"></div>
@@ -1397,6 +1399,7 @@ function startLaden(b) {
     schreiben('usce.mitgliedFrage', 'nein');
     if ($('mitgliedFrage')) $('mitgliedFrage').remove();
   });
+  if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b);   // 0.9.18: „Neu in Version …“
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
@@ -1768,15 +1771,26 @@ function bezahltFelder(m) {
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
 }
 
-/** Obmann-Liste: grüner Haken, oder rotes X mit der nächsten Fälligkeit; „gemeldet“, wenn das Mitglied bezahlt gemeldet hat. */
+/** Obmann-Liste (0.9.18): eine Spalte je Zahlung – Semesterkarte 2 Spalten (1. S · 15.9. / 2. S · 15.3.), Saisonkarte 1 Spalte.
+ *  Nur ✓ oder ✗, keine Fälligkeit (die steht erst in der aufgeklappten Karte). */
 function mitgliedZahlMarke(m) {
   const k = m.karte;
   if (!k || k.sonder || !k.zeilen.length) return '';
-  const offen = k.zeilen.filter((z) => z.bezahlt === false);
-  if (!offen.length) return '<span class="bz-status bz-ok" title="bezahlt">✓</span>';
-  const gem = offen.some((z) => z.gemeldet);
-  const f = offen.map((z) => z.faellig).filter(Boolean).sort()[0];
-  return `<span class="bz-status bz-x" title="offen">✗</span>${f ? `<span class="bz-faellig klein">fällig ${esc(deDatum(f))}</span>` : ''}${gem ? ' <span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}`;
+  const kopf = (z) => k.art === 'saison' && z === k.zeilen[0] ? ['Saison', '15.9.'] : z.feld === 'sem1' ? ['1. S', '15.9.'] : z.feld === 'sem2' ? ['2. S', '15.3.'] : z.feld === 'liga' ? ['Liga', ''] : ['Beitrag', ''];
+  const zellen = k.zeilen.filter((z) => z.bezahlt === true || z.bezahlt === false).map((z) => {
+    const [t, d] = kopf(z);
+    return `<span class="bz-spalte"><span class="bz-kopf">${t}${d ? `<br>${d}` : ''}</span><span class="bz-status ${z.bezahlt ? 'bz-ok' : 'bz-x'}" title="${esc(z.text || t)}: ${z.bezahlt ? 'bezahlt' : 'offen'}">${z.bezahlt ? '✓' : '✗'}</span></span>`;
+  }).join('');
+  const gem = k.zeilen.some((z) => z.bezahlt === false && z.gemeldet);
+  return zellen ? `<span class="bz-spalten">${zellen}${gem ? '<span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}</span>` : '';
+}
+
+/** Aufgeklappte Obmann-Karte: Fälligkeit der offenen Zahlungen. */
+function mitgliedFaelligHtml(m) {
+  const k = m.karte;
+  if (!k || k.sonder) return '';
+  const offen = k.zeilen.filter((z) => z.bezahlt === false && z.faellig);
+  return offen.length ? `<p class="hinweis klein bz-faellig-info">${offen.map((z) => `${esc(z.text || '')}: fällig ${esc(deDatum(z.faellig))}`).join(' · ')}</p>` : '';
 }
 
 // 0.9.10: Obmann bearbeitet ein Mitglied (Stammdaten, Kader, Status) – schreibt direkt in die Mitgliederliste
@@ -1873,7 +1887,7 @@ async function mitgliederLaden(b) {
       ['Adresse', [m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
       ['Sonderregelung', m.sonder === true ? 'ja · kein Beitrag' : ''], ['Tarif', m.karte && m.karte.tarif], ['Mitglieds-ID', m.id]
     ].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${z[2] ? z[1] : esc(z[1])}</span></div>`).join('');
-    const bezahlt = r.obmann ? `<div class="bezahlt">
+    const bezahlt = r.obmann ? `<div class="bezahlt">${mitgliedFaelligHtml(m)}
         ${bezahltFelder(m).map(([f, t, wert, gem]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt${gem ? ` <span class="marke marke-klein marke-gemeldet">Mitglied meldet bezahlt${typeof gem === 'string' ? ' · ' + esc(deDatum(gem)) : ''}</span>` : ''}</label>`).join('')}
         ${m.camp ? `<p class="hinweis klein">Camp angemeldet</p>${[['campAnz', 'Camp-Anzahlung'], ['campRest', 'Camp-Restbetrag']].map(([f, t]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${m[f] ? ' checked' : ''}> ${t} bezahlt</label>`).join('')}` : ''}
         <p class="meldung" role="status"></p></div>
@@ -1882,7 +1896,7 @@ async function mitgliederLaden(b) {
           <p class="meldung" role="status"></p></form>` : ''}` : '';
     const marken = r.obmann ? mitgliedZahlMarke(m) : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
-    return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
+    return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
@@ -4484,9 +4498,10 @@ function terminBearbeitenDialog(t, alle, fertig) {
     if (!v.ok) { m.textContent = v.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
     m.textContent = '';
     const zukunft = f.umfang.value === 'zukunft';
+    const folgen = `${(v.dateien || []).length ? `<p class="hinweis klein">Trainerdateien, die mitgeändert werden: ${v.dateien.map(esc).join(', ')}</p>` : ''}${zukunft ? `<p class="hinweis klein">${v.trainings ? 'Der Tab Trainings wird ebenfalls angepasst.' : 'Der Tab Trainings bleibt unverändert.'}</p>` : ''}${(v.hinweise || []).length ? `<ul class="hinweis klein warn-text tb-hinweise">${v.hinweise.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}`;
     const ja1 = await fragen(zukunft
-      ? `<h2>Auch künftige Termine ändern?</h2><p><strong>${esc(v.was)}</strong></p><p>Das betrifft diesen und <strong>${v.anzahl - 1} künftige</strong> Termine von „${esc(t.training)}“.</p>`
-      : `<h2>Änderung speichern?</h2><p><strong>${esc(v.was)}</strong></p><p>Nur für diesen Termin am ${esc(datumText(t.datum))}.</p>`, zukunft ? 'Ja, weiter' : 'Ja, speichern');
+      ? `<h2>Auch künftige Termine ändern?</h2><p><strong>${esc(v.was)}</strong></p><p>Das betrifft diesen und <strong>${v.anzahl - 1} künftige</strong> Termine von „${esc(t.training)}“.</p>${folgen}`
+      : `<h2>Änderung speichern?</h2><p><strong>${esc(v.was)}</strong></p><p>Nur für diesen Termin am ${esc(datumText(t.datum))}.</p>${folgen}`, zukunft ? 'Ja, weiter' : 'Ja, speichern');
     if (!ja1) { zurueck(); return; }
     if (zukunft) {
       const ja2 = await fragen(`<h2>⚠️ Bist du dir 100 % sicher?</h2><p>Du änderst <strong>${v.anzahl} Termine</strong> auf einmal. Das lässt sich nicht mit einem Knopf rückgängig machen – nur, indem du sie wieder einzeln oder gesammelt zurückänderst.</p>`, 'Ja, alle ändern', true);

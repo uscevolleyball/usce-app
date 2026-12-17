@@ -222,9 +222,56 @@ r = call(Object.assign({}, ob, { token: basti, id: 'k6', ort: 'VS Eugendorf', be
 ok(r.ok && r.anzahl === 3, 'künftige geändert: ' + r.text);
 ok(['k6', 'k7', 'k8'].every(id => zeile(id)[7] === 'VS Eugendorf' && zeile(id)[8] === 'VSE' && zeile(id)[3] === '19:30' && zeile(id)[4] === '21:30' && zeile(id)[15] === 'Ibertsberger Sebastian'), 'Ort, Halle, Zeit + „geändert von“ in allen 3');
 ok(zeile('k5')[7] === 'VS Kraiwiesen' && zeile('k9')[7] === 'VS Kraiwiesen', 'vergangene und anderer Wochentag unverändert');
-ok(/Stunden in den Trainerdateien/.test(r.text), 'Hinweis Trainerstunden bei Zeitänderung');
 r = call(Object.assign({}, ob, { token: basti, id: 'v1', ort: 'VS Eugendorf', beginn: '18:00', ende: '20:00', haupt: 'Bammer Philipp' }));
 ok(r.ok && r.anzahl === 1 && zeile('v1')[9] === 'Bammer Philipp' && zeile('v2')[9] === 'Ibertsberger Sebastian', 'Einzeln: nur Haupttrainer:in dieses Termins');
-ok(!/Stunden/.test(r.text), 'kein Stunden-Hinweis ohne Zeitänderung');
 r = call(Object.assign({}, ob, { token: basti, id: 'v2', ort: 'Turnhalle Seekirchen', beginn: '18:00', ende: '20:00' }));
 ok(r.ok && zeile('v2')[8] === '', 'fremder Ort → Halle leer');
+
+// ── Trainerdateien, Tab Trainings, neue IDs ──
+const sj = heute.getMonth() >= 8 ? heute.getFullYear() : heute.getFullYear() - 1, start = new Date(sj, 8, 1);
+const kal = () => { const z = []; for (let i = 0; i < 366; i++) z[14 + i] = [new Date(start.getTime() + i * 86400000)]; return z; };
+const grZ = d => 15 + Math.round((d - start) / 86400000);
+const GU = () => blatt([['2026/27', '', 'USC', 'Kleinfeld', ''], ['', 'Monat', 'Gesamtstunden', 'Trainings', 'Stunden']]);
+S['Gesamtübersicht'] = GU(); S['Kleinfeld'] = blatt(kal());
+P['Gesamtübersicht'] = GU(); P['Kleinfeld'] = blatt(kal());
+S['Übermittlungen'].z = S['Übermittlungen'].z.filter(z => z[1] !== 10); P['Übermittlungen'].z = P['Übermittlungen'].z.filter(z => z[1] !== 10);   // Oktober offen, November übermittelt
+const fT = [3, 10, 17, 45];
+fT.forEach(n => { S['Kleinfeld'].setze(grZ(plus(n)), 2, '17:00'); S['Kleinfeld'].setze(grZ(plus(n)), 3, '19:00'); });
+fT.forEach((n, i) => TM.z.push(['2026-x' + i + '_Kleinfeld_1700', plus(n), 'Do', '17:00', '19:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', '']));
+obmann['Trainings'] = blatt([[], [], ['Tag', 'Training', 'Kader', 'Beginn', 'Ende', 'Ort', 'Haupttrainer:in'], ['Donnerstag', 'Kleinfeld', 'Kleinfeld', '17:00', '19:00', 'VS Eugendorf', 'Ibertsberger Sebastian']]);
+obmann['App-Zusagen'].z.push(['2026-x1_Kleinfeld_1700', plus(10), 'Kleinfeld', 'Huber Sepp', 'sepp@example.org', 'zu', '', new Date(), '', false]);
+const f = i => zeile('2026-x' + i + '_Kleinfeld_1700');
+const nah = (v, h) => Math.abs(Number(v) - h / 24) < 1e-9;
+
+r = call(Object.assign({}, ob, { token: basti, id: '2026-x0_Kleinfeld_1700', ort: 'VS Eugendorf', beginn: '17:30', ende: '19:00' }));
+ok(r.ok && nah(S['Kleinfeld'].zelle(grZ(plus(3)), 2), 17.5), 'einzeln: Beginn auch im Gruppenblatt der Haupttrainer:in ' + r.text);
+ok(S['Kleinfeld'].zelle(grZ(plus(10)), 2) === '17:00', 'einzeln: andere Tage im Gruppenblatt unverändert');
+ok(f(0)[15] === 'Ibertsberger Sebastian' && obmann['Trainings'].zelle(4, 4) === '17:00', 'einzeln: Termin markiert, Tab Trainings unverändert');
+
+r = call(Object.assign({}, ob, { token: basti, id: '2026-x1_Kleinfeld_1700', ort: 'VS Eugendorf', beginn: '17:15', ende: '19:00', haupt: 'Bammer Philipp', zukunft: true, vorschau: true }));
+ok(r.ok && r.anzahl === 3 && r.trainings === true && r.dateien.includes('Ibertsberger Sebastian') && r.dateien.includes('Bammer Philipp'), 'Vorschau nennt Trainerdateien + Tab Trainings ' + JSON.stringify(r));
+ok(r.hinweise.some(h => /11\.2026 von Ibertsberger Sebastian/.test(h)) && r.hinweise.some(h => /11\.2026 von Bammer Philipp/.test(h)), 'Vorschau warnt vor übermittelten PRAE-Monaten');
+r = call(Object.assign({}, ob, { token: basti, id: '2026-x1_Kleinfeld_1700', ort: 'VS Eugendorf', beginn: '17:15', ende: '19:00', haupt: 'Bammer Philipp', zukunft: true, sicher: true }));
+ok(r.ok && r.anzahl === 3, 'künftige mit neuer Haupttrainer:in: ' + r.text);
+ok([10, 17].every(n => S['Kleinfeld'].zelle(grZ(plus(n)), 2) === '' && nah(P['Kleinfeld'].zelle(grZ(plus(n)), 2), 17.25) && nah(P['Kleinfeld'].zelle(grZ(plus(n)), 3), 19)), 'Stunden von Sebastian zu Philipp verschoben');
+ok(S['Kleinfeld'].zelle(grZ(plus(45)), 2) === '17:00' && P['Kleinfeld'].zelle(grZ(plus(45)), 2) === '', 'übermittelter Monat bleibt unangetastet');
+ok(obmann['Trainings'].zelle(4, 4) === '17:15' && obmann['Trainings'].zelle(4, 7) === 'Bammer Philipp', 'Tab Trainings angepasst');
+const neu1 = zeile('2026-x1_Kleinfeld_1715');
+ok(neu1 && neu1[9] === 'Bammer Philipp' && neu1[15] === '' && !zeile('2026-x1_Kleinfeld_1700'), 'Termin-ID auf neue Beginnzeit, nicht als „geändert“ markiert (Sperren wirken weiter)');
+ok(obmann['App-Zusagen'].z.some(z => z[0] === '2026-x1_Kleinfeld_1715'), 'Zusage hängt an der neuen ID');
+
+// Vertretung eingetragen → Haupttrainer:in-Wechsel abgelehnt
+obmann['App-Einsätze'] = obmann['App-Einsätze'] || blatt([T, K]);
+obmann['App-Einsätze'].z.push(['v3', plus(12), 'Kleinfeld', 'Ibertsberger Sebastian', 'Bammer Philipp', '', '', 'x', new Date(), '']);
+r = call(Object.assign({}, ob, { token: basti, id: 'v3', ort: 'VS Eugendorf', beginn: '18:00', ende: '20:00', haupt: 'Bammer Philipp' }));
+ok(!r.ok && /Vertretung/.test(r.text), 'mit Vertretung kein Wechsel der Haupttrainer:in');
+r = call(Object.assign({}, ob, { token: basti, id: 'k1', ort: 'VS Eugendorf', beginn: '19:00', ende: '21:00' }));
+ok(!r.ok && /Vergangene/.test(r.text), 'vergangener Termin abgelehnt');
+
+// 0.9.18: Erstanmeldung „Elternteil oder Kind?“
+r = call({ aktion: 'werSetzen', token: basti, wer: 'chef' });
+ok(!r.ok, 'werSetzen: ungültige Wahl abgelehnt');
+r = call({ aktion: 'werSetzen', token: basti, wer: 'eltern' });
+ok(r.ok && r.wer === 'eltern' && r.benutzer.wer === 'eltern' && /eltern/.test(props.WER), 'werSetzen: Elternteil gespeichert (ScriptProperty WER)');
+r = call({ aktion: 'ich', token: basti });
+ok(r.ok && r.benutzer.wer === 'eltern', 'ich liefert die Wahl mit');

@@ -23,7 +23,7 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];

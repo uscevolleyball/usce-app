@@ -102,7 +102,16 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
 ## Update auf 0.9.18 (Termin bearbeiten als Obmann)
 
-Obmann-Ansicht → Termin öffnen → ✏️ oben rechts: Ort, Beginn, Ende, Haupttrainer:in ändern, für diesen Termin oder auch für alle künftigen Termine desselben Trainings (gleicher Wochentag, gleiche Beginnzeit). Geänderte Zeilen bekommen „geändert von/am“ im Tab Termine, `TermineErzeugen` überschreibt sie dann nicht. Der Tab „Trainings“ (Grundlage) bleibt unverändert, ebenso die Stunden in den Trainerdateien.
+Obmann-Ansicht → Termin öffnen → ✏️ oben rechts: Ort, Beginn, Ende, Haupttrainer:in ändern, für diesen Termin oder auch für alle künftigen Termine desselben Trainings (gleicher Wochentag, gleiche Beginnzeit). Es zieht überall mit:
+- **Trainerdateien:** Beginn/Ende im Gruppenblatt bei allen Trainer:innen des Termins (Haupt, Weitere, Assistenz), die dort dieselbe Zeit haben. Neue Haupttrainer:in: Stunden bei der bisherigen entfernt, bei der neuen eingetragen (nur in ein leeres Feld). Übermittelte/freigegebene PRAE-Monate werden nicht angefasst (Hinweis in der Vorschau).
+- **Nur dieser Termin:** Zeile bekommt „geändert von/am“, `TermineErzeugen` behält sie.
+- **Auch künftige:** Zeile im Tab Trainings wird angepasst und die Termin-IDs auf die neue Beginnzeit umgestellt (samt App-Zusagen, App-Einsätzen, Chat, Fahrgemeinschaften) – so erzeugt `TermineErzeugen` dieselben Zeilen und Hallensperren wirken weiter. Wird die Zeile im Tab Trainings nicht gefunden, bleiben die Termine als „geändert“ markiert.
+- Bei eingetragener Vertretung muss diese zuerst entfernt werden, bevor die Haupttrainer:in gewechselt wird.
+
+Außerdem in 0.9.18:
+- **Mitgliederliste (Obmann):** eine Spalte je Zahlung (Semesterkarte: „1. S · 15.9.“ und „2. S · 15.3.“, Saisonkarte: eine Spalte, Liga eigene Spalte), nur ✓/✗. Das Fälligkeitsdatum steht erst in der aufgeklappten Karte.
+- **„Neu in Version …“:** Karte oben im Newsfeed nach einem Update, je Rolle, mit „▶ Zeig's mir“ direkt ins passende Tutorial (Liste `NEU_IN` in tutorial.js – bei jeder Version ergänzen).
+- **Erstanmeldung „Elternteil oder Kind?“:** gespeichert je Zugang in der Skripteigenschaft `WER` (JSON). Elternteile bekommen den Hinweis auf den eigenen Kind-Zugang mit geführter Tour; sie dürfen den Kind-QR jetzt auch erstellen, wenn am Zugang nur die Karte des Kindes hängt. Erneut fragen: Menü → 📖 Anleitung → „Abfrage Elternteil/Kind erneut“.
 
 1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
 2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.

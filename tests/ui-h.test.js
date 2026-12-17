@@ -31,7 +31,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
@@ -110,7 +110,11 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     ok(aufrufe.some(a => a.aktion === 'familieVerknuepfen' && a.id1 === 'M0070' && a.id2 === 'M0063' && a.trennen === false), name + ': Verknüpfen gesendet');
     const karten = await page.$$eval('details.mitglied', l => l.map(e => e.textContent));
     ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
-    ok(/✗/.test(karten[1]) && /fällig 15\.09\.2026/.test(karten[1]) && /gemeldet/.test(karten[1]), name + ': Marke X mit Fälligkeit + gemeldet');
+    await page.$eval('ul.mitglieder', e => e.scrollIntoView()); await page.locator('ul.mitglieder').screenshot({ path: OUT + '/' + name + '-zahlspalten.png' });
+    const sums = await page.$$eval('details.mitglied summary', l => l.map(e => ({ t: e.textContent, sp: e.querySelectorAll('.bz-spalte').length })));
+    ok(/✗/.test(sums[1].t) && /Saison/.test(sums[1].t) && !/fällig/.test(sums[1].t) && /gemeldet/.test(sums[1].t), name + ': Liste ohne Fälligkeit, Spalte Saison + gemeldet');
+    ok(sums.some(x => x.sp === 2 && /1\. S/.test(x.t) && /15\.9\./.test(x.t) && /2\. S/.test(x.t) && /15\.3\./.test(x.t)), name + ': Semesterkarte = 2 Spalten');
+    ok(/fällig 15\.09\.2026/.test(karten[1]), name + ': Fälligkeit in der aufgeklappten Karte');
     ok(/Mitglied meldet bezahlt · 10\.12\.2026/.test(karten[1]), name + ': Meldung beim Obmann-Haken');
     ok(await page.$eval('#reaktiviert', e => /Rück Rita/.test(e.textContent) && /vorher: Kleinfeld/.test(e.textContent)) && await page.$eval('#reaktiviert input[value=Kleinfeld]', e => e.checked), name + ': Reaktiviert-Karte mit altem Kader vorgeschlagen');
     await page.check('#reaktiviert input[value=U18]');

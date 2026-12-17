@@ -1075,3 +1075,19 @@ details.extras > summary { font-weight: 700; cursor: pointer; }
 .tb-umfang .auswahl { align-items: flex-start; }
 .tb-frage p { line-height: 1.45; }
 .tb-frage .knopf-warn { background: linear-gradient(180deg, #e53935, #c62828); color: #fff; border-color: #8e1c1c; box-shadow: 0 4px 0 #7a1616, 0 5px 6px rgba(0,0,0,.3); }
+.tb-hinweise { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+/* 0.9.18: Obmann-Mitgliederliste – eine Spalte je Zahlung, Fälligkeit nur aufgeklappt */
+summary .bz-spalten { display: inline-flex; gap: 6px; align-items: flex-end; margin-left: auto; vertical-align: middle; }
+.bz-spalte { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 2.6em; }
+.bz-kopf { font-size: .62rem; line-height: 1.1; color: var(--leise, #9aa0a6); text-align: center; white-space: nowrap; }
+summary .bz-spalte .bz-status { margin-left: 0; }
+.bz-faellig-info { color: var(--rot); margin: 0 0 6px; }
+/* 0.9.18: Update-Karte „Neu in Version …“ + Eltern/Kind-Abfrage */
+.karte-update { border-color: var(--gold, #d5ae49); }
+.neu-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; justify-content: space-between; }
+.neu-liste li > span { flex: 1 1 220px; min-width: 0; }
+.tut-wer { display: grid; gap: 10px; margin: 12px 0; }
+.tut-eltern ol { padding-left: 20px; display: grid; gap: 4px; }
+.neu-liste .knopf { width: auto; flex: 0 0 auto; margin-left: auto; padding: 6px 12px; }
+.neu-liste li + li { border-top: 1px dashed rgba(213, 174, 73, .25); padding-top: 8px; }
+.karte-update .knopf-reihe .knopf { width: auto; }
