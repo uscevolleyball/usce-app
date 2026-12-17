@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.11',
+  VERSION: '0.9.12',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -80,7 +80,7 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit'];
+var APP_VORSTAND_LESEN = ['obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
@@ -181,6 +181,8 @@ function appVerarbeiten_(a) {
     case 'buffet':        return appMitSitzung_(a.token, function (b) { return appBuffet_(b, a); });
     case 'buffetSpeichern': return appMitSitzung_(a.token, function (b) { return appBuffetSpeichern_(b, a); });
     case 'buffetLoeschen': return appMitSitzung_(a.token, function (b) { return appBuffetLoeschen_(b, a); });
+    case 'zahlungMelden': return appMitSitzung_(a.token, function (b) { return appZahlungMelden_(b, a); });
+    case 'zahlungAbgleich': return appMitSitzung_(a.token, function (b) { return appZahlungAbgleich_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
@@ -2171,16 +2173,17 @@ function appMitglieder_(b, a) {
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
   if (obmann) r.kaderAlle = appKaderNamen_(o, alle);
+  if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');
   if (kader) {
     if (!zaehler[kader] && !(obmann && kader === '–')) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
     r.kader = kader;
-    var tarife = obmann ? appBeitraege_(o) : null;
+    var tarife = obmann ? appBeitraege_(o) : null, meld = obmann ? appZahlungMeldungen_(o) : {};
     r.mitglieder = aktiv.filter(function (x) { return kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
-        if (obmann) { x.karte = appBeitragKarte_(o, x, tarife); return x; }
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); return x; }
         var t = {};
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
         return t;

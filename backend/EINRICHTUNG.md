@@ -100,6 +100,16 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.12 (Zahlungen)
+
+Zahlungsstatus je Karte (grüner Haken / rotes X mit Fälligkeit), „Ich habe bezahlt“ (Mitglied) + Bestätigung durch den Obmann, Zahlen-Dialog mit EPC-QR, Kontoauszug-Abgleich (CSV bleibt am Gerät).
+
+1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen.
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
+3. Prüfen: die exec-URL meldet `"version":"0.9.12"`.
+4. Der Tab **App-Zahlungen** entsteht automatisch bei der ersten Meldung eines Mitglieds.
+5. Optional: Trikot-Preis als Zeile „Trikot“ in der Tariftabelle im Tab Finanzen eintragen (sonst ohne Betrag), BIC als Schlüssel „BIC“ im Bereich MB_Einst.
+
 ## Update auf 0.9.11
 
 Eltern-Zugang (mehrere Mitglieds-IDs in App-Benutzer Spalte J) kann im Profil unter Familie den „Eigenen QR-Zugang“ für jedes Kind erstellen.

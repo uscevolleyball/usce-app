@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.11';
+const APP_VERSION = '0.9.12';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -628,7 +628,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -641,7 +641,7 @@ function newsZeit(n) {
 function newsEintrag(n, darf) {
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
-    : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : esc(n.titel);
+    : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
   return `<li class="news-eintrag news-${esc(n.art)}">
       <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
       <div><strong>${titel}</strong>
@@ -1685,9 +1685,20 @@ function seiteMitglieder() {
 function bezahltFelder(m) {
   if (m.karte && m.karte.sonder) return [];
   if (m.karte && m.karte.zeilen.length) {
-    return m.karte.zeilen.filter((z) => z.feld).map((z) => [z.feld, z.feld === 'sem1' && m.karte.art === 'saison' ? m.karte.tarif + ' (1. Semester-Spalte)' : z.feld.startsWith('sem') ? z.text : z.feld === 'liga' ? z.text : m.karte.tarif, z.bezahlt]);
+    return m.karte.zeilen.filter((z) => z.feld).map((z) => [z.feld, z.feld === 'sem1' && m.karte.art === 'saison' ? m.karte.tarif + ' (1. Semester-Spalte)' : z.feld.startsWith('sem') ? z.text : z.feld === 'liga' ? z.text : m.karte.tarif, z.bezahlt, z.gemeldet]);
   }
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
+}
+
+/** Obmann-Liste: grüner Haken, oder rotes X mit der nächsten Fälligkeit; „gemeldet“, wenn das Mitglied bezahlt gemeldet hat. */
+function mitgliedZahlMarke(m) {
+  const k = m.karte;
+  if (!k || k.sonder || !k.zeilen.length) return '';
+  const offen = k.zeilen.filter((z) => z.bezahlt === false);
+  if (!offen.length) return '<span class="bz-status bz-ok" title="bezahlt">✓</span>';
+  const gem = offen.some((z) => z.gemeldet);
+  const f = offen.map((z) => z.faellig).filter(Boolean).sort()[0];
+  return `<span class="bz-status bz-x" title="offen">✗</span>${f ? `<span class="bz-faellig klein">fällig ${esc(deDatum(f))}</span>` : ''}${gem ? ' <span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}`;
 }
 
 // 0.9.10: Obmann bearbeitet ein Mitglied (Stammdaten, Kader, Status) – schreibt direkt in die Mitgliederliste
@@ -1785,13 +1796,13 @@ async function mitgliederLaden(b) {
       ['Sonderregelung', m.sonder === true ? 'ja · kein Beitrag' : ''], ['Tarif', m.karte && m.karte.tarif], ['Mitglieds-ID', m.id]
     ].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${z[2] ? z[1] : esc(z[1])}</span></div>`).join('');
     const bezahlt = r.obmann ? `<div class="bezahlt">
-        ${bezahltFelder(m).map(([f, t, wert]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt</label>`).join('')}
+        ${bezahltFelder(m).map(([f, t, wert, gem]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${wert ? ' checked' : ''}> ${esc(t)} bezahlt${gem ? ` <span class="marke marke-klein marke-gemeldet">Mitglied meldet bezahlt${typeof gem === 'string' ? ' · ' + esc(deDatum(gem)) : ''}</span>` : ''}</label>`).join('')}
         ${m.camp ? `<p class="hinweis klein">Camp angemeldet</p>${[['campAnz', 'Camp-Anzahlung'], ['campRest', 'Camp-Restbetrag']].map(([f, t]) => `<label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${f}" data-zeile="${m.zeile}" data-id="${esc(m.id)}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}"${m[f] ? ' checked' : ''}> ${t} bezahlt</label>`).join('')}` : ''}
         <p class="meldung" role="status"></p></div>
         ${m.id ? `<form class="familie-form formular" data-id="${esc(m.id)}"><label>Familie verknüpfen mit Mitglieds-ID<input name="id2" placeholder="z. B. M0012" maxlength="8" autocapitalize="characters"></label>
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
-    const marken = r.obmann && m.karte && m.karte.offen > 0 ? `<span class="marke marke-klein">${euro(m.karte.offen)} offen</span>` : '';
+    const marken = r.obmann ? mitgliedZahlMarke(m) : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
     return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span> ${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
@@ -1799,7 +1810,12 @@ async function mitgliederLaden(b) {
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
       ${trainer ? '<p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p>' : ''}</section>` : '';
-  ziel.innerHTML = `<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  const gemeldet = r.obmann && (r.zahlungenOffen || []).length ? `<section class="karte karte-hinweis" id="zahlungenOffen"><h2>Gemeldete Zahlungen · ${r.zahlungenOffen.length}</h2>
+      <p class="hinweis klein">Diese Mitglieder haben „Ich habe bezahlt“ angehakt. Erst mit deinem Haken ist die Zahlung bestätigt.</p>
+      <ul class="zahlungen-offen">${r.zahlungenOffen.map((x) => `<li><label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${esc(x.feld)}" data-zeile="${x.zeile}" data-id="${esc(x.id)}" data-vorname="${esc(x.vorname)}" data-nachname="${esc(x.nachname)}">
+        <span><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> · ${esc(x.text)} · ${euro(x.betrag)}<br><span class="hinweis klein">${esc((x.kader || []).join(', '))}${x.am ? ' · gemeldet am ' + esc(deDatum(x.am)) : ''}</span></span></label></li>`).join('')}</ul>
+      <div class="bezahlt"><p class="meldung" role="status"></p></div></section>` : '';
+  ziel.innerHTML = `${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2>
         <form id="formCamp" class="formular">
@@ -1810,7 +1826,10 @@ async function mitgliederLaden(b) {
           <button type="submit" class="knopf knopf-klein">Speichern</button>
           <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
           <p class="meldung" role="status"></p></form></section>` : ''}
+      ${r.obmann && !nurLesendObmann(benutzer) ? abgleichKarteHtml() : ''}
       ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
+  const ad = $('abgleichDatei');
+  if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
   kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
@@ -1818,7 +1837,7 @@ async function mitgliederLaden(b) {
     mitgliederLaden(b);
   }));
   ziel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
-    const m = h.closest('.bezahlt').querySelector('.meldung');
+    const m = (h.closest('.bezahlt') || h.closest('section').querySelector('.bezahlt')).querySelector('.meldung');
     h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
     const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: Number(h.dataset.zeile), id: h.dataset.id,
       vorname: h.dataset.vorname, nachname: h.dataset.nachname, feld: h.dataset.feld, wert: h.checked });
@@ -2319,15 +2338,14 @@ async function profilLaden(b) {
   const zeile = (k, v) => (v ? `<div class="karte-zeile"><span>${k}</span><span>${esc(v)}</span></div>` : '');
   const ueberweisung = (vor, nach) => (r.konto && r.konto.iban ? `<p class="hinweis klein">Überweisung an ${esc(r.konto.inhaber)} · ${esc(r.konto.iban)} · Verwendungszweck: Mitgliedsbeitrag ${esc(vor)} ${esc(nach)}</p>` : '');
   // 0.9.2: nur der Beitrag, der diese Person betrifft (Semester- oder Saisontarif); Sonderregelung = beitragsfrei
-  const beitragKarte = (k, vor, nach) => {
+  const beitragKarte = (k, vor, nach, id) => {
     if (!k) return '';
     if (k.sonder) return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
       <p class="sonderregelung"><strong>Sonderregelung:</strong> kein Mitgliedsbeitrag.</p></div>`;
     if (!k.zeilen.length) return '';
-    const status = (z) => (z.bezahlt === true ? '<span class="bz-ok">✓ bezahlt</span>' : z.bezahlt === false ? '<span class="bz-offen">offen</span>' : '');
     return `<div class="beitrag"><h3 class="beitrag-titel">Mitgliedsbeitrag${k.tarif ? ` · <span class="bz-tarif">${esc(k.tarif)}</span>` : ''}</h3>
-      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${euro(z.betrag)}</span>${status(z)}</div>`).join('')}
-      ${k.offen > 0 ? `<div class="karte-zeile summe"><span>Noch offen</span><span>${euro(k.offen)}</span></div>${ueberweisung(vor, nach)}` : '<p class="hinweis klein">Alles bezahlt – danke!</p>'}</div>`;
+      ${k.zeilen.map((z) => `<div class="beitrag-zeile"><span class="bz-text">${esc(z.text)}</span><span class="bz-betrag">${euro(z.betrag)}</span>${zahlStatus(z)}</div>${zahlHaken(z, id, k, vor, nach)}`).join('')}
+      ${k.offen > 0 ? '' : '<p class="hinweis klein">Alles bezahlt – danke!</p>'}</div>`;
   };
   // Camp 2027: nur Turnierkader; gesperrt bis der Obmann freigibt
   const campBlock = (c, id, vor) => {
@@ -2340,7 +2358,10 @@ async function profilLaden(b) {
       <div class="knopf-reihe">${zahl('anzahlung', 'Anzahlung', c.anzahlung)}${zahl('restbetrag', 'Restbetrag', c.rest)}</div>
       <p class="meldung" role="status"></p></div>`;
   };
-  const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname)
+  zahlKonto = r.konto;
+  const trikot = (id, vor, nach) => (id && r.trikot ? `<div class="beitrag trikot"><h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>
+      <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot)}" data-titel="Trikot ${esc(vor)}">Trikot zahlen</button></div>` : '');
+  const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname, r.id)
     : r.beitrag && r.beitrag.posten.length ? `<div class="beitrag">${r.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('')}
       ${r.beitrag.posten.length > 1 ? `<div class="karte-zeile summe"><span>Summe</span><span>${euro(r.beitrag.summe)}</span></div>` : ''}
       ${ueberweisung(r.vorname, r.nachname)}</div>` : '';
@@ -2353,7 +2374,7 @@ async function profilLaden(b) {
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
-      ${beitrag}
+      ${beitrag}${trikot(r.id, r.vorname, r.nachname)}
       ${campBlock(r.camp, r.id, r.vorname)}
       ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
     </section>
@@ -2361,7 +2382,7 @@ async function profilLaden(b) {
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
-      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname) : ''}
+      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname, w.id) : ''}${trikot(w.id, w.vorname, w.nachname)}
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
@@ -2380,6 +2401,7 @@ async function profilLaden(b) {
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
   kindQrVerbinden(ziel);
+  zahlungVerbinden(ziel);
   ziel.querySelectorAll('.camp').forEach((c) => {
     const m = c.querySelector('.meldung'), h = c.querySelector('.camp-haken');
     h.addEventListener('change', async () => {
@@ -2968,6 +2990,204 @@ async function kassaQr(k) {
   try { svg = await qrSvg(epcText(p.kontoinhaber || p.name, p.iban, p.bic, k.dataset.summe, zweck)); } catch (e) { svg = '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'; }
   ziel.innerHTML = `<div class="kassa-qr-box">${svg}<p class="klein">${esc(p.kontoinhaber || p.name)}<br>${esc(ibanText(p.iban))}${p.bic ? ' · ' + esc(p.bic) : ''}<br>${esc(euro(k.dataset.summe))} · ${esc(zweck)}</p>
     <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen.</p></div>`;
+}
+
+// ── 0.9.12: Zahlungen – Status je Kartenzeile, „habe bezahlt“ melden, Zahlen mit QR, Kontoauszug-Abgleich ──
+
+/** Verwendungszweck nach Bastis Vorgabe (16.12.): vollständiger Name + Zweck. */
+const ZAHL_ZWECK = { sem1: 'Mitgliedsbeitrag 1.Semester', sem2: 'Mitgliedsbeitrag 2.Semester', saisonSenior: 'Mitgliedsbeitrag Saison Hobby',
+  saisonJunior: 'Mitgliedsbeitrag Saison Anfänger', saisonMixed: 'Mitgliedsbeitrag Mixed', liga: 'Mixedligazusatz', trikot: 'Trikot', camp: 'Camp2027' };
+function zahlZweck(feld, karte) {
+  if (feld === 'sem1' && karte && karte.art === 'saison') {
+    const t = karte.tarif || '';
+    return /mixed/i.test(t) ? ZAHL_ZWECK.saisonMixed : /junior|anf/i.test(t) ? ZAHL_ZWECK.saisonJunior : ZAHL_ZWECK.saisonSenior;
+  }
+  return ZAHL_ZWECK[feld] || 'Mitgliedsbeitrag';
+}
+function deDatum(iso) { const [j, m, t] = String(iso || '').split('-'); return t ? `${t}.${m}.${j}` : ''; }
+
+/** Status einer Kartenzeile: grüner Haken oder rotes X mit Fälligkeit. */
+function zahlStatus(z) {
+  if (z.bezahlt === true) return '<span class="bz-zust"><span class="bz-status bz-ok" title="bezahlt">✓</span></span>';
+  if (z.bezahlt === null || z.bezahlt === undefined) return '';
+  const heute = new Date().toISOString().slice(0, 10);
+  return '<span class="bz-zust"><span class="bz-status bz-x" title="offen">✗</span></span>';
+}
+function faelligText(z) {
+  if (z.bezahlt !== false) return '';
+  const heute = new Date().toISOString().slice(0, 10);
+  return `<span class="bz-faellig">${z.faellig ? (z.faellig < heute ? 'fällig seit ' : 'fällig am ') + deDatum(z.faellig) : 'offen'}</span>`;
+}
+
+/** Zwei Haken je Zeile: Mitglied meldet, Obmann bestätigt (nur anzeigen). */
+function zahlHaken(z, id, karte, vor, nach) {
+  if (!z.feld || z.bezahlt === null || z.bezahlt === undefined) return '';
+  const ich = z.bezahlt === true || !!z.gemeldet;
+  const zweck = `${vor} ${nach} ${zahlZweck(z.feld, karte)}`;
+  return `<div class="zahl-haken" data-id="${esc(id)}" data-feld="${esc(z.feld)}">${faelligText(z)}
+      <label class="auswahl klein"><input type="checkbox" class="zahl-melden"${ich ? ' checked' : ''}${z.bezahlt === true ? ' disabled' : ''}> Ich habe bezahlt</label>
+      <label class="auswahl klein obmann-haken"><input type="checkbox" disabled${z.bezahlt === true ? ' checked' : ''}> Obmann bestätigt</label>
+      ${z.bezahlt !== true && z.betrag > 0 ? `<button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${z.betrag}" data-zweck="${esc(zweck)}" data-titel="${esc(z.text + " · " + vor)}">Zahlen</button>` : ''}
+      <p class="meldung klein" role="status"></p></div>`;
+}
+
+let zahlKonto = null;
+async function zahlDialog(titel, betrag, zweck) {
+  const k = zahlKonto || {};
+  const d = document.createElement('dialog');
+  d.className = 'qr-dialog zahl-dialog';
+  let svg = '';
+  if (k.iban) {
+    let epc = epcText(k.inhaber, String(k.iban).replace(/\s/g, ''), k.bic, betrag || 0, zweck);
+    if (!betrag) epc = epc.replace('\nEUR0.00\n', '\n\n');   // ohne Betrag: Betrag in der Banking-App eingeben
+    try { svg = await qrSvg(epc); } catch (e) { svg = ''; }
+  }
+  const zeile = (n, w, kopie) => `<div class="karte-zeile"><span>${n}</span><span>${esc(w)}</span>${kopie ? `<button type="button" class="knopf knopf-klein knopf-leise" data-kopie="${esc(kopie)}">Kopieren</button>` : ''}</div>`;
+  d.innerHTML = `<h2>${esc(titel)}</h2>
+    ${k.iban ? `<div class="zahl-qr">${svg || '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'}</div>
+      <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen – Empfänger, IBAN, Betrag und Verwendungszweck sind dann schon ausgefüllt.</p>
+      ${zeile('Empfänger', k.inhaber)}${zeile('IBAN', ibanText(k.iban), String(k.iban).replace(/\s/g, ''))}
+      ${betrag ? zeile('Betrag', euro(betrag), Number(betrag).toFixed(2).replace('.', ',')) : ''}${zeile('Zweck', zweck, zweck)}`
+    : '<p class="meldung fehler">Die Bankverbindung des Vereins ist noch nicht hinterlegt. Bitte beim Obmann melden.</p>'}
+    <p class="hinweis klein">Danach unten „Ich habe bezahlt“ anhaken – der Obmann bestätigt die Zahlung.</p>
+    <button type="button" class="knopf knopf-klein zu">Schließen</button>`;
+  d.querySelectorAll('[data-kopie]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.kopie); b.textContent = 'Kopiert ✓'; } catch (e) { b.textContent = 'Nicht möglich'; }
+  }));
+  d.querySelector('.zu').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d);
+  d.showModal();
+}
+
+function zahlungVerbinden(ziel) {
+  ziel.querySelectorAll('.zahl-knopf').forEach((k) => k.addEventListener('click', () => zahlDialog(k.dataset.titel, Number(k.dataset.betrag), k.dataset.zweck)));
+  ziel.querySelectorAll('.zahl-melden').forEach((h) => h.addEventListener('change', async () => {
+    const box = h.closest('.zahl-haken'), m = box.querySelector('.meldung');
+    h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('zahlungMelden', { token: lesen(SPEICHER.token), id: box.dataset.id, feld: box.dataset.feld, wert: h.checked });
+    h.disabled = false;
+    if (!a.ok) h.checked = !h.checked;
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+  }));
+}
+
+// Kontoauszug-Abgleich (Obmann): CSV wird nur am Gerät gelesen, nichts davon wird gespeichert oder hochgeladen.
+function csvZerlegen(text) {
+  const zeile1 = text.split(/\r?\n/).find((z) => z.trim()) || '';
+  const trenn = [';', '\t', ','].map((t) => [t, zeile1.split(t).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const out = []; let feld = '', reihe = [], q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { feld += '"'; i++; } else if (c === '"') q = false; else feld += c; }
+    else if (c === '"') q = true;
+    else if (c === trenn) { reihe.push(feld); feld = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; reihe.push(feld); if (reihe.some((x) => x.trim())) out.push(reihe); reihe = []; feld = ''; }
+    else feld += c;
+  }
+  reihe.push(feld); if (reihe.some((x) => x.trim())) out.push(reihe);
+  return out;
+}
+function csvBetrag(t) {
+  let s = String(t || '').replace(/[^\d,.\-+]/g, '');
+  if (!/\d/.test(s)) return NaN;
+  if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
+  return Number(s);
+}
+function normName(t) {
+  return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/** Zweck-Stichwort → Feld der Mitgliederliste. */
+function zweckFeld(t) {
+  const n = normName(t);
+  if (/mixed ?liga|liga ?zusatz|ligazusatz|ligabeitrag|ligagebuehr/.test(n)) return 'liga';
+  if (/1 ?\.? ?sem|erste[sn]? sem/.test(n)) return 'sem1';
+  if (/2 ?\.? ?sem|zweite[sn]? sem/.test(n)) return 'sem2';
+  if (/mixed/.test(n)) return 'saisonMixed';
+  if (/saison|anfaenger|hobby/.test(n)) return 'saison';
+  if (/trikot/.test(n)) return 'trikot';
+  if (/camp/.test(n)) return 'camp';
+  return '';
+}
+function csvBuchungen(zeilen) {
+  const kopfI = zeilen.findIndex((z) => z.some((x) => /betrag|amount/i.test(x)));
+  const kopf = kopfI >= 0 ? zeilen[kopfI] : [];
+  let bI = kopf.findIndex((x) => /^\s*betrag|amount/i.test(x));
+  const dI = kopf.findIndex((x) => /datum|date/i.test(x));
+  const daten = zeilen.slice(kopfI + 1);
+  if (bI < 0) {   // ohne Kopf: Spalte mit den meisten Zahlen mit Komma
+    const n = (daten[0] || []).length;
+    let best = -1, bestZ = 0;
+    for (let i = 0; i < n; i++) { const c = daten.filter((z) => /^-?[\d.]+,\d{2}$/.test(String(z[i] || '').trim())).length; if (c > bestZ) { best = i; bestZ = c; } }
+    bI = best;
+  }
+  return daten.map((z) => ({ datum: dI >= 0 ? z[dI] : '', betrag: csvBetrag(z[bI]), text: z.filter((_, i) => i !== bI && i !== dI).join(' ') }))
+    .filter((x) => x.betrag > 0);
+}
+function abgleichVorschlaege(buchungen, mitglieder) {
+  const namen = mitglieder.map((m) => ({ m, teile: normName(m.vorname).split(' ').concat(normName(m.nachname).split(' ')).filter((t) => t.length > 1) }));
+  return buchungen.map((b) => {
+    const wort = ' ' + normName(b.text) + ' ';
+    const treffer = namen.filter((x) => x.teile.length >= 2 && x.teile.every((t) => wort.includes(' ' + t + ' '))).map((x) => x.m);
+    const v = { buchung: b, treffer, feld: zweckFeld(b.text) };
+    if (treffer.length === 1) {
+      const m = treffer[0], offen = m.zeilen.filter((z) => z.bezahlt === false);
+      let z = null;
+      if (v.feld === 'saison') z = m.zeilen.find((y) => y.feld !== 'sem2' && y.feld !== 'liga');
+      else if (v.feld) z = m.zeilen.find((y) => y.feld === v.feld);
+      if (!z && !v.feld) z = offen.find((y) => Math.abs(y.betrag - b.betrag) < 0.01);
+      v.zeile = z || null;
+      v.sicher = !!z && z.bezahlt === false && (Math.abs(z.betrag - b.betrag) < 0.01 || !!v.feld);
+    }
+    return v;
+  });
+}
+
+function abgleichKarteHtml() {
+  return `<section class="karte" id="abgleichKarte"><h2>Kontoauszug abgleichen</h2>
+    <p class="hinweis klein">CSV-Export vom Bankkonto wählen. Die Datei wird nur auf diesem Gerät gelesen und nirgends gespeichert. Treffer = vollständiger Name im Buchungstext; der Zweck (z. B. „Mitgliedsbeitrag 2.Semester“) bestimmt die Zeile, sonst der passende Betrag.</p>
+    <label class="knopf knopf-klein knopf-leise datei-knopf">CSV wählen<input type="file" id="abgleichDatei" accept=".csv,text/csv,text/plain" hidden></label>
+    <div id="abgleichErgebnis"></div></section>`;
+}
+
+async function abgleichStarten(datei, b) {
+  const ziel = $('abgleichErgebnis');
+  ziel.innerHTML = '<p class="hinweis">Wird gelesen …</p>';
+  let text = await datei.text();
+  if (text.includes('\uFFFD')) { const buf = await datei.arrayBuffer(); text = new TextDecoder('windows-1252').decode(buf); }
+  const buchungen = csvBuchungen(csvZerlegen(text));
+  if (!buchungen.length) { ziel.innerHTML = '<p class="meldung fehler">Keine Eingänge (positive Beträge) in der Datei gefunden.</p>'; return; }
+  const r = await api('zahlungAbgleich', { token: lesen(SPEICHER.token), ansicht: 'obmann' }, 60000);
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Mitglieder konnten nicht geladen werden.')}</p>`; return; }
+  const v = abgleichVorschlaege(buchungen, r.mitglieder);
+  const zuordnung = v.filter((x) => x.treffer.length === 1 && x.zeile);
+  const rest = v.length - zuordnung.length;
+  ziel.innerHTML = `<p class="hinweis klein">${buchungen.length} Eingänge gelesen · ${zuordnung.length} zugeordnet · ${rest} ohne eindeutigen Treffer</p>
+    <ul class="abgleich-liste">${zuordnung.map((x, i) => {
+      const m = x.treffer[0], z = x.zeile, schon = z.bezahlt === true;
+      return `<li class="${schon ? 'schon' : x.sicher ? '' : 'unsicher'}"><label class="auswahl"><input type="checkbox" class="abgleich-haken" data-i="${i}"${schon ? ' disabled checked' : x.sicher ? ' checked' : ''}>
+        <span><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong> · ${esc(z.text)} (${euro(z.betrag)})<br>
+        <span class="hinweis klein">${esc(x.buchung.datum)} · ${euro(x.buchung.betrag)} · ${esc(x.buchung.text.slice(0, 90))}</span>
+        ${schon ? '<span class="hinweis klein">schon bestätigt</span>' : x.sicher ? '' : '<span class="hinweis klein">Betrag passt nicht genau – bitte prüfen</span>'}</span></label></li>`;
+    }).join('')}</ul>
+    ${zuordnung.some((x) => x.zeile.bezahlt !== true) ? '<button type="button" class="knopf knopf-klein" id="abgleichBestaetigen">Ausgewählte als bezahlt bestätigen</button>' : ''}
+    ${rest ? `<details class="abgleich-rest"><summary>${rest} ohne Zuordnung</summary><ul class="liste">${v.filter((x) => !(x.treffer.length === 1 && x.zeile)).map((x) => `<li>${esc(x.buchung.datum)} · ${euro(x.buchung.betrag)} · ${esc(x.buchung.text.slice(0, 90))}${x.treffer.length > 1 ? ' <span class="hinweis klein">(mehrere Namen passen)</span>' : ''}</li>`).join('')}</ul></details>` : ''}
+    <p class="meldung" role="status"></p>`;
+  const k = $('abgleichBestaetigen');
+  if (k) k.addEventListener('click', async () => {
+    const m = ziel.querySelector('.meldung'), haken = [...ziel.querySelectorAll('.abgleich-haken:checked:not([disabled])')];
+    if (!haken.length) { m.textContent = 'Nichts ausgewählt.'; return; }
+    k.disabled = true; let ok = 0, fehler = 0;
+    for (const h of haken) {
+      const x = zuordnung[Number(h.dataset.i)], mi = x.treffer[0];
+      m.textContent = `Wird gespeichert … ${ok + fehler + 1}/${haken.length}`;
+      const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: mi.zeile, id: mi.id, vorname: mi.vorname, nachname: mi.nachname, feld: x.zeile.feld, wert: true });
+      if (a.ok) { ok++; h.disabled = true; h.closest('li').classList.add('schon'); } else fehler++;
+    }
+    m.textContent = `${ok} bestätigt${fehler ? `, ${fehler} fehlgeschlagen` : ''}.`; m.classList.toggle('fehler', !!fehler);
+    k.disabled = false;
+  });
 }
 
 function ibanText(iban) { return String(iban || '').replace(/(.{4})/g, '$1 ').trim(); }

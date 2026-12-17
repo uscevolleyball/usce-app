@@ -12,10 +12,10 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesn'], hatTrainerdatei: true };
-const sem = (n, bez) => ({ feld: 'sem' + n, text: n + '. Semester (' + (n === 1 ? 'Sep–Feb' : 'Mär–Aug') + ')', betrag: 140, standard: 140, bezahlt: bez });
+const sem = (n, bez) => ({ feld: 'sem' + n, text: n + '. Semester (' + (n === 1 ? 'Sep–Feb' : 'Mär–Aug') + ')', betrag: 140, standard: 140, bezahlt: bez, faellig: n === 1 ? '2026-09-15' : '2027-03-15', gemeldet: '' });
 const profil = { ok: true, name: B.name, email: B.email, sichtbar: 'vorstand', mitglied: true, id: 'M0063', vorname: 'Sebastian', nachname: 'Ibertsberger',
   geburtsdatum: '01.01.1989', mobil: '+4366488878763', strasse: 'Martin Helmingerstraße 3', plz: '5201', ort: 'Seekirchen', kader: ['Hobby Kraiwiesn'], rollen: B.rollen, spielt: B.spielt,
-  beitrag: { posten: [{ text: 'Saisonkarte Senior Hobby', betrag: 120 }], summe: 120 }, konto: { inhaber: 'USC Eugendorf', iban: 'AT00 1111' },
+  beitrag: { posten: [{ text: 'Saisonkarte Senior Hobby', betrag: 120 }], summe: 120 }, konto: { inhaber: 'USC Eugendorf', iban: 'AT611904300234573201', bic: '' }, trikot: { text: 'Trikot', betrag: 35 },
   karte: { art: 'saison', tarif: 'Saisonkarte Senior Hobby', zeilen: [{ text: 'Ganze Saison', betrag: 0, standard: 120, feld: 'saisonSenior', bezahlt: null }], sonder: true, offen: 0 },
   camp: { berechtigt: false }, campFreigegeben: false, kindQrIds: ['M0070'],
   weitere: [{ id: 'M0070', vorname: 'Hannah', nachname: 'Kelnreiter', geburtsdatum: '02.02.2014', kader: ['Kleinfeld'],
@@ -24,7 +24,7 @@ const profil = { ok: true, name: B.name, email: B.email, sichtbar: 'vorstand', m
 const mitglied = { zeile: 9, id: 'M0070', status: 'Aktiv', vorname: 'Hannah', nachname: 'Kelnreiter', jahrgang: 2014, geburtsdatum: '02.02.2014', kader: ['Kleinfeld'], sem1: true, sem2: false, sonder: false,
   karte: { art: 'semester', tarif: 'Semester Kleinfeld', zeilen: [sem(1, true), sem(2, false)], sonder: false, offen: 140 } };
 const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachname: 'Rainer', jahrgang: 2007, kader: ['Kleinfeld'], sem1: true, sem2: false, sonder: false,
-  karte: { art: 'saison', tarif: 'Saisonkarte Mixed', zeilen: [{ text: 'Ganze Saison', betrag: 180, standard: 180, feld: 'saisonMixed', bezahlt: true }, { text: 'Ligagebühr Mixed (LL)', betrag: 20, standard: 20, feld: 'liga', bezahlt: false }], sonder: false, offen: 20 } };
+  karte: { art: 'saison', tarif: 'Saisonkarte Mixed', zeilen: [{ text: 'Ganze Saison', betrag: 180, standard: 180, feld: 'saisonMixed', bezahlt: true }, { text: 'Ligagebühr Mixed (LL)', betrag: 20, standard: 20, feld: 'liga', bezahlt: false, faellig: '2026-09-15', gemeldet: '2026-12-10' }], sonder: false, offen: 20 } };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -39,7 +39,12 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
       const antw = { ich: { ok: true, benutzer: B }, profil, team: { ok: true, gruppen: [] },
         profilSpeichern: { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: PLZ. Bitte dem Obmann melden.' },
-        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false },
+        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false,
+          zahlungenOffen: [{ zeile: 10, id: 'M0002', vorname: 'Lisa', nachname: 'Rainer', kader: ['Kleinfeld'], feld: 'liga', text: 'Ligagebühr Mixed (LL)', betrag: 20, am: '2026-12-10' }] },
+        zahlungMelden: { ok: true, gemeldet: a.wert, text: 'Danke! Der Obmann prüft die Zahlung und bestätigt sie.' },
+        mitgliedBezahlt: { ok: true, text: 'gespeichert' },
+        zahlungAbgleich: { ok: true, mitglieder: [{ zeile: 9, id: 'M0070', vorname: 'Hannah', nachname: 'Kelnreiter', kader: ['Kleinfeld'], zeilen: [{ feld: 'sem1', text: '1. Semester', betrag: 140, bezahlt: true }, { feld: 'sem2', text: '2. Semester (Mär–Aug)', betrag: 140, bezahlt: false }] },
+          { zeile: 10, id: 'M0002', vorname: 'Lisa', nachname: 'Rainer', kader: ['Kleinfeld'], zeilen: [{ feld: 'liga', text: 'Ligagebühr', betrag: 20, bezahlt: false }] }] },
         campHinweis: { ok: true, camp: profil.campFreigegeben ? { plaetze: 40, frei: 37, bis: '2027-03-31', info: '6.–10.7.2027', vorbei: false, karten: [{ id: 'M0070', vorname: 'Hannah', angemeldet: false }] } : null },
         campAnmelden: { ok: true, text: 'Hannah ist fürs Camp angemeldet.' },
         campFreigabe: { ok: true, freigegeben: a.wert, text: 'Camp-Anmeldung ist für Mitglieder freigegeben.' },
@@ -63,7 +68,18 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     ok(await page.isVisible('.familie-titel'), name + ': Überschrift Familie');
     const fam = await page.$eval('.mk-familie', e => e.textContent);
     ok(/Hannah Kelnreiter/.test(fam) && /1\. Semester/.test(fam) && /2\. Semester/.test(fam) && /Semester Kleinfeld/.test(fam) && !/Saisonkarte/.test(fam), name + ': Hannah mit Semester Kleinfeld');
-    ok(/✓ bezahlt/.test(fam) && /offen/.test(fam) && /140,00/.test(fam), name + ': Status je Semester');
+    ok(/✓/.test(fam) && /✗/.test(fam) && /fällig am 15\.03\.2027/.test(fam) && /140,00/.test(fam), name + ': Status je Semester (Haken / X mit Fälligkeit)');
+    ok(await page.$$eval('.mk-familie .zahl-haken', l => l.length === 2) && await page.$eval('.mk-familie .zahl-haken .zahl-melden', e => e.checked && e.disabled), name + ': bezahltes Semester: beide Haken, gesperrt');
+    await page.click('.mk-familie .zahl-haken:nth-of-type(2) .zahl-melden, .mk-familie .zahl-haken >> nth=1 >> .zahl-melden').catch(async () => { await page.locator('.mk-familie .zahl-haken').nth(1).locator('.zahl-melden').check(); });
+    await page.waitForFunction(() => /Obmann prüft/.test(document.querySelectorAll('.mk-familie .zahl-haken')[1].textContent));
+    ok(aufrufe.some(a => a.aktion === 'zahlungMelden' && a.id === 'M0070' && a.feld === 'sem2' && a.wert === true), name + ': „Ich habe bezahlt“ gesendet');
+    await page.locator('.mk-familie .zahl-knopf').first().click();
+    await page.waitForSelector('dialog.zahl-dialog .zahl-qr svg');
+    const dlg = await page.$eval('dialog.zahl-dialog', e => e.textContent);
+    ok(/AT61 1904/.test(dlg) && /140,00/.test(dlg) && /Hannah Kelnreiter Mitgliedsbeitrag 2\.Semester/.test(dlg), name + ': Zahlen-Dialog mit QR, IBAN, Betrag, Zweck');
+    await page.screenshot({ path: `${OUT}/h-${name}-zahlen.png` });
+    await page.click('dialog.zahl-dialog .zu');
+    ok(await page.$$eval('.trikot .zahl-knopf', l => l.length === 2), name + ': Trikot-Knopf je Karte');
     const breit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     ok(breit, name + ': kein waagrechtes Scrollen');
     await page.screenshot({ path: `${OUT}/h-${name}-profil.png`, fullPage: true });
@@ -87,7 +103,21 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     ok(aufrufe.some(a => a.aktion === 'familieVerknuepfen' && a.id1 === 'M0070' && a.id2 === 'M0063' && a.trennen === false), name + ': Verknüpfen gesendet');
     const karten = await page.$$eval('details.mitglied', l => l.map(e => e.textContent));
     ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
-    ok(/20,00 € offen/.test(karten[1]), name + ': Marke offener Betrag');
+    ok(/✗/.test(karten[1]) && /fällig 15\.09\.2026/.test(karten[1]) && /gemeldet/.test(karten[1]), name + ': Marke X mit Fälligkeit + gemeldet');
+    ok(/Mitglied meldet bezahlt · 10\.12\.2026/.test(karten[1]), name + ': Meldung beim Obmann-Haken');
+    ok(await page.$eval('#zahlungenOffen', e => /Gemeldete Zahlungen · 1/.test(e.textContent) && /Rainer Lisa/.test(e.textContent)), name + ': Karte gemeldete Zahlungen');
+    await page.check('#zahlungenOffen .bezahlt-haken');
+    await page.waitForFunction(() => /gespeichert/.test(document.querySelector('#zahlungenOffen .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'mitgliedBezahlt' && a.id === 'M0002' && a.feld === 'liga' && a.wert === true), name + ': Obmann bestätigt gemeldete Zahlung');
+    const csv = 'Buchungsdatum;Partnername;Verwendungszweck;Betrag\n10.12.2026;Kelnreiter Sebastian;Hannah Kelnreiter Mitgliedsbeitrag 2.Semester;140,00\n11.12.2026;Rainer;Lisa Rainer Mixedligazusatz;20,00\n12.12.2026;Strom AG;Rechnung;-55,00\n13.12.2026;Unbekannt;Spende;50,00\n';
+    await page.setInputFiles('#abgleichDatei', { name: 'auszug.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.waitForSelector('.abgleich-liste li');
+    const abg = await page.$eval('#abgleichErgebnis', e => e.textContent);
+    ok(/3 Eingänge gelesen · 2 zugeordnet · 1 ohne/.test(abg) && /Kelnreiter Hannah/.test(abg) && /Rainer Lisa/.test(abg), name + ': Abgleich findet Treffer: ' + abg.slice(0, 80));
+    await page.click('#abgleichBestaetigen');
+    await page.waitForFunction(() => /2 bestätigt/.test(document.querySelector('#abgleichErgebnis .meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'mitgliedBezahlt' && a.id === 'M0070' && a.feld === 'sem2' && a.zeile === 9), name + ': Abgleich bestätigt Hannah 2. Semester');
+    await page.screenshot({ path: `${OUT}/h-${name}-abgleich.png`, fullPage: true });
     await page.fill('#formCamp [name=plaetze]', '40');
     await page.fill('#formCamp [name=bis]', '2027-03-31');
     await page.fill('#formCamp [name=info]', '6.–10.7.2027');

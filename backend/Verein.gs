@@ -499,6 +499,7 @@ function appBeitraege_(o) {
 function appTarifWahl_(alle, kader) {
   var sem = null, saison = null, zusatz = [];
   alle.forEach(function (x) {
+    if (/trikot|camp/i.test(x.text)) return;   // 0.9.12: Trikot/Camp sind keine Mitgliedsbeiträge
     if (!x.kader.some(function (k) { return kader.indexOf(k) >= 0; })) return;
     if (/zusatz/i.test(x.art)) zusatz.push(x);
     else if (/saison/i.test(x.art)) { if (!saison || x.betrag > saison.betrag) saison = x; }
@@ -556,7 +557,7 @@ function appBeitragKarte_(o, m, tarife) {
 function appKonto_(o) {
   var r = o.getRangeByName('MB_Einst'), k = {};
   if (r) r.getDisplayValues().forEach(function (z) { if (String(z[0]).trim()) k[String(z[0]).trim()] = String(z[1] || '').trim(); });
-  return { inhaber: k['Kontoinhaber'] || 'USC Eugendorf, Sektion Volleyball', iban: k['IBAN'] || '' };
+  return { inhaber: k['Kontoinhaber'] || 'USC Eugendorf, Sektion Volleyball', iban: k['IBAN'] || '', bic: k['BIC'] || '' };
 }
 
 /** Gmail-Entwurf im Vereinskonto (nichts wird gesendet). */
@@ -602,7 +603,8 @@ function appMeinProfil_(b) {
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
     beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
-  if (m) { p.karte = appBeitragKarte_(o, m, tarife); p.camp = appCampInfo_(m); }
+  var meld = m ? appZahlungMeldungen_(o) : {};
+  if (m) { p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
   var ce = appCampEinstellungen_();
   p.campFreigegeben = ce.freigegeben;
   if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
@@ -617,7 +619,7 @@ function appMeinProfil_(b) {
   }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader), karte: appBeitragKarte_(o, x, tarife), camp: appCampInfo_(x) };
+      beitrag: appBeitragFuer_(o, x.kader), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x) };
   });
   // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
   var famIds = appListe_(b.mitgliedsId);
@@ -1715,6 +1717,8 @@ function appNews_(b, a) {
   liste = oben.concat(liste);
   // 0.9.7: eigene PRAE-Stände (übermittelt, freigegeben/zurückgewiesen, überwiesen) je 7 Tage, ganz oben – nur Ansicht Trainer:in
   if (modus === 'trainer' && appHatRolle_(b, 'trainer')) liste = appPraeNews_(o, b).concat(liste);
+  // 0.9.12: gemeldete Zahlungen ganz oben für den Obmann (bis er sie bestätigt)
+  if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
@@ -2343,4 +2347,124 @@ function appKindEinloesen_(a) {
   }
   var sz = appSitzungAnlegen_(email, a.geraet);
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(appBenutzer_(email)), text: 'Hallo ' + vor + '! Du bist angemeldet.' };
+}
+
+
+// ───────────── 0.9.12: Zahlungen – Fälligkeit, Meldung durch Mitglied, Bestätigung durch Obmann ─────────────
+//
+// Basti 16.12.: Mitglied hakt „habe bezahlt“ je Kartenzeile an → Obmann bekommt eine News (+ Push) und bestätigt mit
+// seinem eigenen Haken (= Haken in der Mitgliederliste). Bestätigt ist eine Zahlung erst, wenn beide Haken gesetzt sind.
+// Bestand: Haken, die der Obmann schon vor 0.9.12 gesetzt hat (ohne Meldung), gelten weiter als bezahlt.
+
+var APP_TAB_ZAHLUNG = 'App-Zahlungen';
+var APP_KOPF_ZAHLUNG = ['Gemeldet am', 'Mitglieds-ID', 'Name', 'Feld', 'Bezeichnung', 'Betrag €', 'Gemeldet von', 'Status'];
+var APP_ZAHLUNG_FAELLIG_TAGE = 14;   // 2 Wochen nach Semesterbeginn (1.9. bzw. 1.3.)
+
+function appZahlungTab_(o) {
+  return o.getSheetByName(APP_TAB_ZAHLUNG) || appBlatt_(o, APP_TAB_ZAHLUNG, 'Zahlungen, die Mitglieder in der App als bezahlt gemeldet haben (Obmann bestätigt per Haken in der Mitgliederliste)',
+    APP_KOPF_ZAHLUNG, [130, 95, 200, 110, 220, 80, 220, 110]);
+}
+
+/** Aktuelle Meldungen je „ID|Feld“ (letzte Zeile zählt; Status Gemeldet oder Zurückgezogen). */
+function appZahlungMeldungen_(o) {
+  var s = o.getSheetByName(APP_TAB_ZAHLUNG), out = {};
+  if (!s || s.getLastRow() < APP.R0) return out;
+  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_ZAHLUNG.length).getValues().forEach(function (z, i) {
+    var id = String(z[1] || '').trim(), feld = String(z[3] || '').trim();
+    if (!id || !feld) return;
+    var am = z[0] instanceof Date ? z[0] : (z[0] ? new Date(z[0]) : null);
+    out[id + '|' + feld] = { id: id, name: String(z[2] || ''), feld: feld, text: String(z[4] || ''), betrag: Number(z[5]) || 0, von: String(z[6] || ''),
+      am: am && !isNaN(am.getTime()) ? appIso_(am) : '', aktiv: !/zur(ü|ue)ck/i.test(String(z[7] || '')), zeile: APP.R0 + i };
+  });
+  return out;
+}
+
+/** Saisonbeginn (Jahr des 1.9.) für ein Datum. */
+function appSaisonJahr_(d) { d = d || appHeute_(); return d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; }
+
+/** Fälligkeit einer Kartenzeile: 2. Semester → 1.3. + 14 Tage, alles andere → 1.9. + 14 Tage der laufenden Saison. */
+function appZahlungFaellig_(feld) {
+  var j = appSaisonJahr_();
+  var start = feld === 'sem2' ? new Date(j + 1, 2, 1, 12) : new Date(j, 8, 1, 12);
+  return appIso_(new Date(start.getTime() + APP_ZAHLUNG_FAELLIG_TAGE * 864e5));
+}
+
+/** Ergänzt die Zeilen einer Beitragskarte um Fälligkeit und Meldung des Mitglieds. */
+function appKarteZahlung_(karte, id, meld) {
+  if (!karte) return karte;
+  karte.zeilen.forEach(function (z) {
+    if (!z.feld) return;
+    z.faellig = appZahlungFaellig_(z.feld);
+    var x = id && meld[id + '|' + z.feld];
+    z.gemeldet = x && x.aktiv ? (x.am || true) : '';
+  });
+  return karte;
+}
+
+/** Mitglied (oder Elternteil für ein Familienmitglied): „habe bezahlt“ melden bzw. zurücknehmen. */
+function appZahlungMelden_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var r = appMeinMitglied_(o, b), meine = [r.m].concat(r.weitere || []).filter(Boolean);
+  var m = meine.filter(function (x) { return x.id && x.id === String(a.id || ''); })[0];
+  if (!m) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  var karte = appBeitragKarte_(o, m), z = karte.zeilen.filter(function (x) { return x.feld && x.feld === String(a.feld || ''); })[0];
+  if (!z || karte.sonder) return appFehler_('EINGABE', 'Für diese Karte ist keine Zahlung vorgesehen.');
+  var name = m.vorname + ' ' + m.nachname, s = appZahlungTab_(o), meld = appZahlungMeldungen_(o)[m.id + '|' + z.feld];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (a.wert) {
+      if (z.bezahlt === true) return { ok: true, text: 'Schon vom Obmann bestätigt – danke!' };
+      if (meld && meld.aktiv) return { ok: true, text: 'Schon gemeldet.' };
+      s.appendRow([new Date(), m.id, name, z.feld, (karte.tarif && z.feld !== 'liga' ? karte.tarif + ' · ' : '') + z.text, z.betrag, b.email, 'Gemeldet']);
+    } else {
+      if (z.bezahlt === true) return appFehler_('EINGABE', 'Der Obmann hat die Zahlung schon bestätigt.');
+      if (meld && meld.aktiv) s.getRange(meld.zeile, 8).setValue('Zurückgezogen');
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  if (a.wert) appPushAn_(appObmannMails_(), { titel: 'Zahlung gemeldet: ' + name, text: z.text + ' · ' + appEuro_(z.betrag) + ' – bitte prüfen', url: './#mitglieder', tag: 'zahlung-' + m.id + '-' + z.feld });
+  return { ok: true, gemeldet: !!a.wert, text: a.wert ? 'Danke! Der Obmann prüft die Zahlung und bestätigt sie.' : 'Meldung zurückgenommen.' };
+}
+
+/** Offene Meldungen (Mitglied hat gemeldet, Obmann-Haken fehlt) – für News und Mitglieder-Seite des Obmanns. */
+function appZahlungenOffen_(o, alle) {
+  var meld = appZahlungMeldungen_(o), keys = Object.keys(meld).filter(function (k) { return meld[k].aktiv; });
+  if (!keys.length) return [];
+  alle = alle || appMitgliederAlle_(o);
+  var proId = {}, tarife = appBeitraege_(o), out = [];
+  alle.liste.forEach(function (x) { if (x.id) proId[x.id] = x; });
+  keys.forEach(function (k) {
+    var x = meld[k], m = proId[x.id];
+    if (!m) return;
+    var z = appBeitragKarte_(o, m, tarife).zeilen.filter(function (y) { return y.feld === x.feld; })[0];
+    if (!z || z.bezahlt === true) return;
+    out.push({ zeile: m.zeile, id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader, feld: x.feld, text: x.text || z.text, betrag: z.betrag, am: x.am });
+  });
+  return out.sort(function (p, q) { return String(p.am).localeCompare(String(q.am)); });
+}
+
+function appZahlungNews_(o) {
+  return appZahlungenOffen_(o).map(function (x) {
+    return { id: 'ZM|' + x.id + '|' + x.feld, art: 'zahlung', titel: 'Zahlung gemeldet: ' + x.vorname + ' ' + x.nachname, datum: x.am,
+      text: x.text + ' · ' + appEuro_(x.betrag) + ' – bitte prüfen und bestätigen', link: '#mitglieder', sortierung: '' };
+  });
+}
+
+/** Obmann: alle aktiven Mitglieder mit Beitragszeilen für den Kontoauszug-Abgleich (CSV bleibt am Gerät). */
+function appZahlungAbgleich_(b, a) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appMitgliederAlle_(o), tarife = appBeitraege_(o);
+  return { ok: true, mitglieder: alle.liste.filter(function (x) { return x.status === 'Aktiv' && x.zeile; }).map(function (x) {
+    var k = appBeitragKarte_(o, x, tarife);
+    return { zeile: x.zeile, id: x.id, vorname: x.vorname, nachname: x.nachname, kader: x.kader, tarif: k.tarif, sonder: k.sonder,
+      zeilen: k.zeilen.filter(function (z) { return z.feld; }).map(function (z) { return { feld: z.feld, text: z.text, betrag: z.betrag, bezahlt: z.bezahlt }; }) };
+  }) };
+}
+
+/** Trikot-Preis aus der Tariftabelle in Finanzen (Zeile, deren Text „Trikot“ enthält), sonst ohne Betrag. */
+function appTrikot_(o, tarife) {
+  var t = (tarife || appBeitraege_(o)).filter(function (x) { return /trikot/i.test(x.text); })[0];
+  return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: 0 };
 }
