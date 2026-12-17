@@ -1,4 +1,4 @@
-/* USCE Vereinsapp – Anleitung & Tutorial (0.9.17)
+/* USCE Vereinsapp – Anleitung & Tutorial (0.9.17, ergänzt 0.9.18: Update-News, Eltern/Kind-Abfrage)
  *
  * FESTE REGEL: Jede neue Funktion bekommt hier ein neues Thema, jede Verfeinerung ergänzt das bestehende.
  * tests/ui-r.test.js prüft, dass jeder Reiter (SEITEN) in mindestens einem Thema vorkommt.
@@ -36,6 +36,12 @@ const THEMEN = [
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
     text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
     tour: [{ ziel: '#ansichtLeiste', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
+  { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: [],
+    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den Kartenkanten oben), z. B. <strong>Verein</strong>: Start, Events, Live.',
+      '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
+      '<strong>Lange drücken</strong> fächert den Stapel auf; dann den gewünschten Reiter antippen. Am PC geht auch Rechtsklick.',
+      'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).'],
+    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert alle auf.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
     text: ['☰ oben rechts: hell/dunkel, Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
     tour: [{ ziel: '#menueKnopf', text: 'Menü öffnen – tipp drauf!', klick: true },
@@ -46,12 +52,20 @@ const THEMEN = [
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
+  { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
+    text: ['Im Termin auf einen runden Kopf bei Zusagen/Absagen tippen → das Profil dieser Person öffnet sich.',
+      'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
+      '<strong>‹ Zurück</strong> oben links bringt dich immer genau dorthin, woher du gekommen bist.'],
+    tour: [{ seite: 'termine', ziel: '.tk[data-termin]', text: 'Tipp auf ein Training.', klick: true },
+      { ziel: '.pkopf-link', text: 'Tipp auf eine Person – ihr Profil öffnet sich.', klick: true },
+      { ziel: '.person-karte [data-zurueck]', text: '‹ Zurück bringt dich wieder in den Termin.' }] },
+
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
-    tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.termin, #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+    tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.tk[data-termin], #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' },
       { ziel: '#terminExtras', text: 'Darunter: Fahrgemeinschaft und Chat für diesen Termin.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
@@ -62,6 +76,13 @@ const THEMEN = [
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.'],
     tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
       { seite: 'profil', ansicht: 'spieler', ziel: '#formProfil', text: 'Hier änderst du Telefonnummer, Adresse und Co.' }] },
+  { id: 'kindqr', kapitel: 'spieler', titel: 'Eltern: eigener Zugang fürs Kind (QR-Code)', seiten: [],
+    text: ['Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Bei der Erstanmeldung fragt die App deshalb: <strong>Elternteil oder Kind?</strong>',
+      'Als Elternteil: Reiter <strong>Profil</strong> → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
+      'Der Code gilt einmal und 30 Tage. Danach ist dein Kind auf seinem Handy angemeldet und sagt selbst zu oder ab – du bleibst auf deinem angemeldet.',
+      'Siehst du den Knopf nicht? Dann bist du noch nicht als Elternteil eingetragen (unten „Abfrage Elternteil/Kind erneut“) oder dein Kind ist noch nicht mit deinem Zugang verknüpft – bitte beim Obmann melden.'],
+    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
+      { seite: 'profil', ansicht: 'spieler', ziel: '.kind-qr-ziel .qr-box', text: 'Diesen QR-Code scannt dein Kind mit der Kamera seines Handys. Einmal gültig, 30 Tage lang.' }] },
   { id: 'zahlen', kapitel: 'spieler', titel: 'Mitgliedsbeitrag zahlen', seiten: [],
     text: ['Im Profil zeigt jede Karte ✓ (bezahlt) oder ✗ mit Fälligkeit.', '„Zahlen“ öffnet einen QR-Code für deine Banking-App (IBAN, Betrag, Verwendungszweck schon drin).',
       'Danach „Ich habe bezahlt“ anhaken – der Obmann bestätigt nach dem Kontoauszug.'] },
@@ -82,13 +103,16 @@ const THEMEN = [
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, „automatisch absagen“.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
-  { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertage und Belege', seiten: ['eingaben'],
-    text: ['Reiter <strong>Eingaben</strong>: Sondertage (Zusatztraining, Turnier, Urlaub) eintragen.',
-      '<strong>Beleg hochladen</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF).'],
-    tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertag eintragen – landet direkt in deinem Trainerkalender.' },
-      { seite: 'eingaben', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen – fertig.' }] },
+  { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertrainings (Zusatztraining, Urlaub)', seiten: ['eingaben'],
+    text: ['Reiter <strong>Sondertrainings</strong>: Zusatztraining oder Urlaub/Ausfall eintragen – landet direkt in deiner Trainerdatei.',
+      'Darunter: Trainings an Urlaubs- und Feiertagen („findet trotzdem statt“) und deine Sondertage der nächsten Wochen.'],
+    tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
+  { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
+    text: ['Reiter <strong>Beleg</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF), dann Datum, Betrag, Beschreibung – hochladen.',
+      'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).'],
+    tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
-    text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal unter Eingaben anlegen).',
+    text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal im Reiter PRAE anlegen).',
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
@@ -114,7 +138,8 @@ const THEMEN = [
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
     text: ['Reiter <strong>Mitglieder</strong>: Kader wählen, Person antippen → Kader-Häkchen, Stammdaten, Status ändern (landet in der Memberlist).',
-      'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail), Reaktivierte einem Kader zuweisen.'],
+      'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail), Reaktivierte einem Kader zuweisen.',
+      'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
@@ -135,6 +160,12 @@ const THEMEN = [
     text: ['Mitglieder → <strong>Mitgliederkarten anlegen</strong>: Vorschau, dann für jedes Mitglied (auch Inaktive) eine Karte und einen App-Zugang – es geht keine Mail raus.',
       '<strong>Zugänge prüfen</strong> zeigt Doppelte, fehlende E-Mails und Geschwister mit gemeinsamer Adresse.',
       'Meldet sich jemand nach einer Pause zurück („Reaktivieren“), bekommst du eine News mit Link – Kader zuweisen (alter Kader ist vorgeschlagen) oder erst einmal ohne lassen.'] },
+  { id: 'o-bearbeiten', kapitel: 'obmann', titel: 'Termin bearbeiten: Ort, Uhrzeit, Haupttrainer:in', seiten: [],
+    text: ['In der Obmann-Ansicht einen Termin öffnen → oben rechts <strong>✏️</strong>.',
+      'Ort, Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
+      'Alles zieht mit: Beginn/Ende in den Trainerdateien aller Trainer:innen des Termins (bei neuer Haupttrainer:in wandern die Stunden in deren Datei), bei „künftige“ auch der Tab Trainings. Schon übermittelte PRAE-Monate bleiben unangetastet – die Vorschau sagt dir vorher, was betroffen ist.'],
+    tour: [{ seite: 'termine', ansicht: 'obmann', ziel: 'a[data-termin], .termin, #termineInhalt', text: 'Öffne einen Termin – tipp drauf!', klick: true },
+      { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
   { id: 'o-trainings', kapitel: 'obmann', titel: 'Trainings aller Kader: absagen, Vertretung, Regeln', seiten: [],
     text: ['In der Obmann-Ansicht darfst du bei jedem Training die Haupttrainer:in ändern, absagen oder zurücknehmen.',
       'Trainingsregeln (Mindestteilnehmer, Frist, Ampel) siehst du für alle Trainings; eingestellt werden sie von den Haupttrainer:innen.'] },
@@ -169,7 +200,9 @@ function seiteHilfe(b) {
   return `<section class="karte"><h2>📖 Anleitung</h2>
       <p class="hinweis klein">Kurze Themen zum Durchklicken. Mit <strong>▶ Zeig's mir</strong> führt dich die App direkt hin und hebt hervor, was du tippen musst.</p>
       <ol class="tut-inhalt">${kap.map((k) => `<li><a href="#hilfe" data-tut-sprung="${k.id}">${esc(k.titel)}</a> <span class="leise klein">(${themen(k).length})</span></li>`).join('')}</ol>
-      <button type="button" class="knopf knopf-klein knopf-leise" id="tutWillkommen">Begrüßung nochmal zeigen</button></section>
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="tutWillkommen">Begrüßung nochmal zeigen</button>
+      ${elternFrageMoeglich(b) ? '<button type="button" class="knopf knopf-klein knopf-leise" id="tutWer">Abfrage Elternteil/Kind erneut</button>' : ''}
+      <button type="button" class="knopf knopf-klein knopf-leise" id="tutNeu">Was ist neu?</button></div></section>
     ${kap.map((k) => `<section class="karte tut-kapitel" id="tut-${k.id}"><h2>${esc(k.titel)}</h2>
       ${themen(k).map((t, i) => `<details class="tut-thema"${i === 0 && k.id === 'grund' ? ' open' : ''}><summary><span class="tut-nr">${i + 1}</span>${esc(t.titel)}</summary>
         <ul class="tut-text">${t.text.map((x) => `<li>${x}</li>`).join('')}</ul>
@@ -183,6 +216,8 @@ function hilfeBinden() {
     e.preventDefault(); const z = $('tut-' + a.dataset.tutSprung); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   const w = $('tutWillkommen'); if (w) w.addEventListener('click', () => willkommenZeigen(benutzer, true));
+  const wer = $('tutWer'); if (wer) wer.addEventListener('click', () => elternFrageZeigen(benutzer, true));
+  const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => { localStorage.removeItem('usce.neu.zu'); location.hash = '#start'; });
 }
 
 SEITEN.hilfe = { titel: 'Anleitung', versteckt: true, sichtbar: (b) => !!b, zeichnen: seiteHilfe, laden: hilfeBinden };
@@ -330,7 +365,7 @@ function tutGeraet() {
 
 function tutUmfang(b) {
   if (ansichtMoeglich(b, 'obmann')) return 'Als Obmann/Vorstand hast du die meisten Funktionen – die Anleitung hat ein eigenes, großes Kapitel für dich.';
-  if (ansichtMoeglich(b, 'trainer')) return 'Als Trainer:in verwaltest du hier Trainings, Absagen, Eingaben und PRAE.';
+  if (ansichtMoeglich(b, 'trainer')) return 'Als Trainer:in verwaltest du hier Trainings, Absagen, Sondertrainings, Belege und PRAE.';
   if (ansichtMoeglich(b, 'kassier')) return 'Als Kassier findest du alles im Reiter Kassa.';
   return 'Hier sagst du zu Trainings zu oder ab, siehst News, Events und dein Profil.';
 }
@@ -361,6 +396,107 @@ function willkommenZeigen(b, erneut) {
   d.querySelector('[value="los"]').addEventListener('click', () => { zu(); location.hash = '#hilfe'; });
   const ik = d.querySelector('#tutInstall');
   if (ik) ik.addEventListener('click', async () => { try { installAngebot.prompt(); await installAngebot.userChoice; } catch (x) { /* abgebrochen */ } zu(); });
+  d.addEventListener('cancel', () => d.remove());
+  d.showModal();
+}
+
+// ── 0.9.18: „Neu in Version …“ als Karte oben im Newsfeed der Startseite ──
+// Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
+// FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
+const NEU_IN = [
+  { version: '0.9.18', punkte: [
+    { kapitel: 'obmann', text: 'Termin bearbeiten: im Termin oben rechts ✏️ – Ort, Uhrzeit, Haupttrainer:in. Auf Wunsch für alle künftigen Termine; Trainerdateien und Tab Trainings ziehen mit.', thema: 'o-bearbeiten' },
+    { kapitel: 'obmann', text: 'Mitgliederliste: eine Spalte je Semester bzw. Saisonkarte, Fälligkeit erst in der aufgeklappten Karte.', thema: 'o-mitglieder' },
+    { kapitel: 'spieler', text: 'Eltern: eigener Zugang fürs Kind per QR-Code im Profil.', thema: 'kindqr' },
+    { kapitel: 'grund', text: 'Reiter-Stapel unten: kurz tippen öffnet den zuletzt genutzten Reiter, lange drücken fächert den Stapel auf.', thema: 'stapel' },
+    { kapitel: 'trainer', text: 'Reiter „Eingaben“ heißt jetzt „Sondertrainings“; Belege haben den eigenen Reiter „Beleg“.', thema: 't-beleg' },
+    { kapitel: 'grund', text: 'Im Termin auf eine Person tippen öffnet ihr Profil; ‹ Zurück führt dorthin, woher du kamst.', thema: 'person' },
+    { kapitel: 'grund', text: 'Neu: diese Karte – nach jedem Update siehst du hier, was sich geändert hat.' }] }
+];
+
+function updateNewsZeigen(b) {
+  const ziel = $('startUpdate');
+  if (!ziel || !b || istGast(b) || b.gesperrt) return;
+  const gesehen = lesen('usce.neu.gesehen');
+  if (!gesehen) {
+    // Neu installiert (noch nie begrüßt): nichts zeigen, nur merken. Wer die App schon kennt, sieht die Neuigkeiten.
+    if (!lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return; }
+  }
+  if (lesen('usce.neu.zu') === APP_VERSION) return;
+  const kap = TUT_KAPITEL.filter((k) => k.fuer(b)).map((k) => k.id);
+  const neu = NEU_IN.filter((v) => !gesehen || versionNeuer(v.version, gesehen));
+  const punkte = neu.flatMap((v) => v.punkte.filter((p) => kap.includes(p.kapitel)));
+  if (!punkte.length) { schreiben('usce.neu.gesehen', APP_VERSION); return; }
+  ziel.innerHTML = `<section class="karte karte-news karte-update" id="karteUpdate"><h2>✨ Neu in Version ${esc(APP_VERSION)}</h2>
+      <ul class="news-liste neu-liste">${punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="knopfNeuAnleitung">📖 Anleitung</button>
+      <button type="button" class="knopf knopf-klein" id="knopfNeuZu">Verstanden</button></div></section>`;
+  const fertig = () => { schreiben('usce.neu.gesehen', APP_VERSION); schreiben('usce.neu.zu', APP_VERSION); };
+  ziel.querySelectorAll('[data-neu-tour]').forEach((k) => k.addEventListener('click', () => { tourStarten(k.dataset.neuTour); }));
+  $('knopfNeuAnleitung').addEventListener('click', () => { location.hash = '#hilfe'; });
+  $('knopfNeuZu').addEventListener('click', () => { fertig(); ziel.innerHTML = ''; });
+}
+
+/** true, wenn Version a neuer ist als b ('0.9.18' > '0.9.9'). */
+function versionNeuer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
+// ── 0.9.18: Erstanmeldung „Elternteil oder Kind?“ ──
+// Viele Kids nutzen die E-Mail eines Elternteils. Eltern bekommen danach den Hinweis auf den eigenen Kind-Zugang (QR) mit geführter Tour.
+
+function elternFrageMoeglich(b) {
+  return !!b && !istGast(b) && !b.gesperrt && ansichtMoeglich(b, 'spieler') && !!b.mitgliedsId && !/@kind\.usce\.invalid$/i.test(b.email || '');
+}
+
+function elternFrageZeigen(b, erneut) {
+  if (!elternFrageMoeglich(b)) return;
+  if (!erneut && (b.wer || lesen('usce.wer'))) return;
+  if (document.querySelector('dialog[open]') || (typeof tour !== 'undefined' && tour)) { setTimeout(() => elternFrageZeigen(b, erneut), 2500); return; }
+  const d = document.createElement('dialog');
+  d.className = 'tut-willkommen tut-eltern';
+  const zu = () => { d.close(); d.remove(); };
+  const frage = () => {
+    d.innerHTML = `<h2>Wer nutzt diesen Zugang?</h2>
+      <p>Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Damit die App dir das Richtige zeigt:</p>
+      <div class="tut-wer"><button type="button" class="knopf" value="eltern">👪 Ich bin Elternteil</button>
+        <button type="button" class="knopf" value="kind">🏐 Ich bin selbst Mitglied</button></div>
+      <p class="meldung" role="status"></p>
+      <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button></div>`;
+    d.querySelector('[value="spaeter"]').addEventListener('click', zu);
+    d.querySelectorAll('.tut-wer button').forEach((k) => k.addEventListener('click', () => waehlen(k.value)));
+  };
+  const waehlen = async (wer) => {
+    d.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    const r = await api('werSetzen', { token: lesen(SPEICHER.token), wer });
+    if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
+    if (!r.ok) {
+      d.querySelector('.meldung').textContent = r.text || 'Das hat nicht geklappt. Bitte später nochmal.';
+      d.querySelector('.meldung').classList.add('fehler');
+      d.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+      return;
+    }
+    schreiben('usce.wer', r.wer);
+    if (r.benutzer) { benutzer = Object.assign({}, benutzer, r.benutzer); schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); }
+    cacheVerwerfen('profil');
+    if (r.wer !== 'eltern') {
+      d.innerHTML = `<h2>Alles klar!</h2><p>Du sagst selbst zu oder ab. Viel Spaß im Training! 🏐</p>
+        <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" value="ok">Los geht's</button></div>`;
+      d.querySelector('[value="ok"]').addEventListener('click', zu);
+      return;
+    }
+    d.innerHTML = `<h2>👪 Eigener Zugang fürs Kind</h2>
+      <p>Dein Kind kann einen <strong>eigenen Zugang</strong> auf seinem Handy bekommen und selbst zu- oder absagen. Du bleibst auf deinem Handy angemeldet.</p>
+      <ol><li>Reiter <strong>Profil</strong> öffnen.</li><li><strong>„Eigener QR-Zugang für …“</strong> tippen.</li><li>Dein Kind scannt den QR-Code mit der Handy-Kamera (gilt einmal, 30 Tage).</li></ol>
+      <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button>
+        <button type="button" class="knopf knopf-klein" value="tour">▶ Zeig's mir</button></div>`;
+    d.querySelector('[value="spaeter"]').addEventListener('click', zu);
+    d.querySelector('[value="tour"]').addEventListener('click', () => { zu(); tourStarten('kindqr'); });
+  };
+  frage();
+  document.body.appendChild(d);
   d.addEventListener('cancel', () => d.remove());
   d.showModal();
 }

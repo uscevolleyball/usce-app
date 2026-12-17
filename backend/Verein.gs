@@ -627,12 +627,14 @@ function appMeinProfil_(b) {
       beitrag: appBeitragFuer_(o, x.kader), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x) };
   });
   // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
-  var famIds = appListe_(b.mitgliedsId);
+  var famIds = appListe_(b.mitgliedsId), eltern = appWer_(b.email) === 'eltern';
   if (famIds.length > 1) {
     var konto = appNorm_(b.kontoName || b.name), alleM = [m].concat(r.weitere || []).filter(Boolean);
     p.kindQrIds = alleM.filter(function (x) { return x.id && appNorm_(x.nachname + ' ' + x.vorname) !== konto && appNorm_(x.vorname + ' ' + x.nachname) !== konto; })
       .map(function (x) { return x.id; });
   }
+  // 0.9.18: Wer sich als Elternteil gemeldet hat, darf auch für ein einzelnes Kind (Zugang = Karte des Kindes) einen QR-Zugang erstellen
+  if (eltern && m && m.id && !(p.kindQrIds || []).length) p.kindQrIds = [m].concat(r.weitere || []).filter(function (x) { return x && x.id; }).map(function (x) { return x.id; });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler');
   return p;
@@ -2315,12 +2317,35 @@ function appKindWechseln_(b, id) {
   b.kindAktiv = id;
 }
 
+/** 0.9.18: Erstanmeldung „Elternteil oder Kind?“ – je Zugang (E-Mail) gespeichert in ScriptProperty WER (JSON). */
+function appWer_(email) {
+  try { return (JSON.parse(PropertiesService.getScriptProperties().getProperty('WER') || '{}')[appEmail_(email)] || {}).wer || ''; }
+  catch (x) { return ''; }
+}
+
+function appWerSetzen_(b, a) {
+  var wer = String(a.wer || '');
+  if (['eltern', 'kind'].indexOf(wer) < 0) return appFehler_('EINGABE', 'Bitte Elternteil oder Kind wählen.');
+  if (String(b.email).indexOf('@' + APP_KIND_DOMAIN) > 0) wer = 'kind';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var pr = PropertiesService.getScriptProperties(), alle = {};
+    try { alle = JSON.parse(pr.getProperty('WER') || '{}'); } catch (x) { alle = {}; }
+    alle[appEmail_(b.email)] = { wer: wer, am: Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd') };
+    pr.setProperty('WER', JSON.stringify(alle));
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, wer: wer, benutzer: appProfil_(b) };
+}
+
 /** Obmann / Trainer:in: einmaliger QR-Zugang für ein Kind (Mitglieds-ID). */
 function appKindQr_(b, a) {
   var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen;
   var id = String(a.id || '').trim().toUpperCase();
   // 0.9.11: Eltern-Zugang mit mehreren Mitglieds-IDs darf für die eigenen Kinder einen QR-Zugang erstellen
-  var familie = appListe_(b.mitgliedsId), eigenesKind = familie.length > 1 && familie.indexOf(id) >= 0;
+  var familie = appListe_(b.mitgliedsId), eigenesKind = (familie.length > 1 || appWer_(b.email) === 'eltern') && familie.indexOf(id) >= 0;
   if (!obmann && !eigenesKind && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur Trainer:innen, Obmann oder Eltern der Familie.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && x.id === id; })[0];
@@ -2916,6 +2941,59 @@ function appPersonKopf_(email, name, antwort) {
   return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
 }
 
+/**
+ * 0.9.18: Profil einer Person aus den Zu-/Absage-Köpfen (a.k = Schlüssel-Hash).
+ * Sichtbarkeit: Obmann/Vorstand (Ansicht Obmann) alles; Trainer:in (Ansicht Trainer:in) bei eigenen Kadern
+ * Geburtsdatum + Telefon; Mitglieder Name + Kader nur, wenn die Person „alle Mitglieder“ gewählt hat, sonst nur Vor-/Spitzname.
+ */
+function appPerson_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var h = String(a.k || '');
+  if (!/^[0-9a-f]{24}$/.test(h)) return appFehler_('EINGABE', 'Unbekannte Person.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = appAlleBenutzer_(), treffer = null, mliste = null;
+  alle.some(function (u) { if (u.email && appKeyHash_(appPersonKey_(u.email, u.name)) === h) { treffer = { u: u, name: u.name }; return true; } return false; });
+  if (!treffer) {
+    mliste = appMitgliederAlle_(o).liste;
+    alle.some(function (u) {
+      return appListe_(u.mitgliedsId).some(function (id) {
+        var m = mliste.filter(function (x) { return x.id === id; })[0];
+        if (!m) return false;
+        var n1 = m.nachname + ' ' + m.vorname;
+        if (appKeyHash_(appPersonKey_(u.email, n1)) === h) { treffer = { u: u, name: n1, m: m }; return true; }
+        return false;
+      });
+    });
+  }
+  if (!treffer) return appFehler_('EINGABE', 'Diese Person ist nicht (mehr) in der App.');
+  var u = treffer.u, name = treffer.name;
+  if (!treffer.m) {
+    mliste = mliste || appMitgliederAlle_(o).liste;
+    var ids = appListe_(u.mitgliedsId), nn = appNorm_(name);
+    treffer.m = mliste.filter(function (x) { return ids.indexOf(x.id) >= 0 && (appNorm_(x.nachname + ' ' + x.vorname) === nn || appNorm_(x.vorname + ' ' + x.nachname) === nn); })[0]
+      || (ids.length === 1 ? mliste.filter(function (x) { return x.id === ids[0]; })[0] : null);
+  }
+  var m = treffer.m, kader = m ? m.kader : u.spielt;
+  var ansicht = String(a.ansicht || ''), stufe = 'mitglied';
+  if (ansicht === 'obmann' && (appHatRolle_(b, 'obmann') || appHatRolle_(b, 'vorstand'))) stufe = 'obmann';
+  else if (ansicht === 'trainer' && appHatRolle_(b, 'trainer')) {
+    var meine = appMeineKader_(o, b);
+    if (kader.some(function (k) { return meine[k]; })) stufe = 'trainer';
+  }
+  var teile = name.split(/\s+/), vor = m ? m.vorname : appVorname_(name), nach = m ? m.nachname : teile.slice(0, -1).join(' ');
+  var p = { ok: true, k: h, anzeige: appSpitznamenAlle_()[h] || vor, stufe: stufe, ich: u.email === b.email && appNorm_(name) === appNorm_(b.name),
+    trainer: u.rollen.indexOf('trainer') >= 0 };
+  var offen = stufe !== 'mitglied' || u.sichtbar === APP_SICHTBAR_ALLE || p.ich;
+  if (offen) { p.vorname = vor; p.nachname = nach; p.kader = kader; }
+  else p.hinweis = 'Mehr sehen nur Trainer:innen und der Obmann (Einstellung im Profil dieser Person).';
+  if (stufe === 'trainer' || stufe === 'obmann') { p.geburtsdatum = m ? (m.geburtsdatum || m.jahrgang) : ''; p.mobil = m ? m.mobil : ''; }
+  if (stufe === 'obmann') {
+    p.email = (m && m.email) || (u.email.indexOf('.invalid') > 0 ? '' : u.email);
+    p.adresse = m ? [m.strasse, [m.plz, m.ort].filter(String).join(' ')].filter(String).join(', ') : '';
+    p.id = m ? m.id : ''; p.status = m ? m.status : '';
+  }
+  return p;
+}
+
 function appSpitznameSetzen_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
   var t = String(a.spitzname || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, APP_SPITZNAME_MAX);
@@ -3293,4 +3371,238 @@ function appFahrtLoeschen_(b, a) {
   appPushAn_(f.mit.map(function (m) { return m.email; }), { titel: 'Fahrgemeinschaft abgesagt', text: f.fahrer + ': ' + f.abfahrt.replace('T', ' ') + ' ab ' + f.treffpunkt,
     url: './#termine/' + encodeURIComponent(f.termin), tag: 'fahrt-' + f.id });
   return { ok: true, text: 'Fahrgemeinschaft gelöscht.' };
+}
+
+// ── 0.9.18: Obmann bearbeitet einen Termin (Ort, Uhrzeit, Haupttrainer:in) – einzeln oder auch alle künftigen ──
+
+var APP_HALLE_AUS_ORT = { 'VS Eugendorf': 'VSE', 'MS Eugendorf': 'MSE', 'VS Kraiwiesen': 'VSK' };
+
+function appHalleAusOrt_(ort) {
+  ort = String(ort || '').trim();
+  if (/^(VSE|MSE|VSK)$/.test(ort)) return ort;
+  for (var k in APP_HALLEN_LABEL) if (APP_HALLEN_LABEL[k].test(ort)) return k;
+  return '';
+}
+
+/**
+ * a: id, ort, beginn, ende, haupt, zukunft (true = auch alle künftigen Termine desselben Trainings am selben Wochentag
+ * mit derselben Beginnzeit), vorschau (nur prüfen und Folgen auflisten), sicher (Pflicht bei zukunft).
+ *
+ * Es ändert sich überall mit:
+ *  - Tab Termine (einzeln: Zeile bekommt „geändert von/am“, damit TermineErzeugen sie behält;
+ *    künftige: auch die Zeile im Tab Trainings, die Termin-IDs werden auf die neue Beginnzeit umgestellt – samt Zusagen,
+ *    Einsätzen, Chat und Fahrgemeinschaften –, damit TermineErzeugen dieselben Zeilen erzeugt und Sperren weiter wirken)
+ *  - Trainerdateien: Beginn/Ende im Gruppenblatt bei allen Trainer:innen des Termins, die dort dieselben Zeiten haben;
+ *    bei neuer Haupttrainer:in Stunden bei der bisherigen entfernen und bei der neuen eintragen.
+ * Grenze: übermittelte oder freigegebene PRAE-Monate werden in den Trainerdateien nicht angefasst (Hinweis).
+ */
+function appTerminBearbeiten_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Termine bearbeitet nur der Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  if (!tm) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
+  var ort = String(a.ort || '').trim().slice(0, 60), beginn = appZeitText_(a.beginn), ende = appZeitText_(a.ende);
+  if (!ort) return appFehler_('EINGABE', 'Bitte einen Ort angeben.');
+  if (!beginn || !ende) return appFehler_('EINGABE', 'Bitte Beginn und Ende angeben (z. B. 18:00).');
+  if (ende <= beginn) return appFehler_('EINGABE', 'Das Ende muss nach dem Beginn liegen.');
+  var td = appTrainerDateien_(o), haupt = '';
+  if (String(a.haupt || '').trim()) {
+    haupt = td.namen[appNorm_(a.haupt)];
+    if (!haupt) return appFehler_('EINGABE', 'Bitte eine Trainerin oder einen Trainer aus der Liste wählen.');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var hinweise = [], ziel = [], was = '', trainingsOk = false, neueIds = {};
+  try {
+    if (tm.getLastRow() < APP.R0) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    var alle = tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues();
+    var idx = -1;
+    for (var i = 0; i < alle.length; i++) if (String(alle[i][0]).trim() === String(a.id || '').trim()) { idx = i; break; }
+    if (idx < 0) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    var w = alle[idx], d0 = w[1] instanceof Date ? w[1] : null;
+    if (!d0) return appFehler_('STATUS', 'Termin ohne Datum.');
+    if (d0 < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine bitte direkt im Tab Termine bzw. in der Trainerdatei ändern.');
+    var aend = {};
+    if (ort !== String(w[7] || '').trim()) aend.ort = ort;
+    if (beginn !== appZeitText_(w[3])) aend.beginn = beginn;
+    if (ende !== appZeitText_(w[4])) aend.ende = ende;
+    if (haupt && appNorm_(haupt) !== appNorm_(w[9])) aend.haupt = haupt;
+    var felder = Object.keys(aend);
+    if (!felder.length) return appFehler_('EINGABE', 'Es wurde nichts geändert.');
+    ziel = [idx];
+    var b0 = appZeitText_(w[3]);
+    if (a.zukunft) alle.forEach(function (z, j) {
+      if (j === idx || !(z[1] instanceof Date) || z[1] <= d0) return;
+      if (String(z[5]) === String(w[5]) && String(z[2]) === String(w[2]) && appZeitText_(z[3]) === b0) ziel.push(j);
+    });
+    var name = { ort: 'Ort', beginn: 'Beginn', ende: 'Ende', haupt: 'Haupttrainer:in' };
+    was = felder.map(function (f) { return name[f] + ' → ' + aend[f]; }).join(', ');
+
+    // Vertretung eingetragen? Dann zuerst dort entfernen (sonst passen Stunden und Ausfallvermerk nicht mehr)
+    var einsaetze = appEinsaetze_(o);
+    if (aend.haupt) {
+      var mitV = ziel.filter(function (j) { var e = einsaetze[String(alle[j][0])]; return e && e.gefuehrtVon; });
+      if (mitV.length) return appFehler_('EINGABE', 'Am ' + appTagText_(alle[mitV[0]][1]) + ' ist eine Vertretung eingetragen. Bitte die Vertretung dort zuerst entfernen.');
+    }
+
+    // Tab Trainings (nur bei „künftige“)
+    var tr = a.zukunft ? appTrainingsZeile_(o, w) : null;
+    trainingsOk = !!tr;
+    if (a.zukunft && !tr) hinweise.push('Im Tab Trainings wurde „' + w[5] + '“ am ' + w[2] + ' um ' + b0 + ' nicht gefunden – dort bitte selbst ändern; die Termine bleiben als „geändert“ markiert.');
+
+    // Trainerdateien planen
+    var plan = (aend.beginn || aend.ende || aend.haupt) ? appStundenPlan_(td, ziel.map(function (j) { return alle[j]; }), aend, einsaetze) : { schritte: [], hinweise: [] };
+    hinweise = hinweise.concat(plan.hinweise);
+    if (a.vorschau) {
+      var dateien = {}; plan.schritte.forEach(function (x) { dateien[x.person] = true; });
+      return { ok: true, vorschau: true, anzahl: ziel.length, was: was, dateien: Object.keys(dateien), trainings: trainingsOk, hinweise: hinweise };
+    }
+    if (a.zukunft && a.sicher !== true) return appFehler_('EINGABE', 'Bitte die Änderung künftiger Termine ausdrücklich bestätigen.');
+
+    // 1) Trainerdateien
+    plan.schritte.forEach(function (x) {
+      try {
+        var r = x.blatt.getRange(x.zeile, 2, 1, 2);
+        if (x.art === 'weg') r.clearContent();
+        else r.setValues([[appZeitAnteil_(x.beginn), appZeitAnteil_(x.ende)]]);
+      } catch (e) { hinweise.push('Trainerdatei von ' + x.person + ' (' + x.gruppe + ', ' + x.datum + '): nicht geändert – bitte dort prüfen.'); }
+    });
+    // 2) Tab Trainings
+    if (tr) {
+      try {
+        if (aend.beginn && tr.c.beginn >= 0) tr.blatt.getRange(tr.zeile, tr.c.beginn + 1).setValue(aend.beginn);
+        if (aend.ende && tr.c.ende >= 0) tr.blatt.getRange(tr.zeile, tr.c.ende + 1).setValue(aend.ende);
+        if (aend.ort && tr.c.ort >= 0) tr.blatt.getRange(tr.zeile, tr.c.ort + 1).setValue(aend.ort);
+        if (aend.haupt && tr.c.haupt >= 0) tr.blatt.getRange(tr.zeile, tr.c.haupt + 1).setValue(aend.haupt);
+      } catch (e) { trainingsOk = false; hinweise.push('Tab Trainings konnte nicht geändert werden (' + e.message + ') – bitte dort selbst ändern.'); }
+    }
+    // 3) Tab Termine (+ neue IDs, wenn sich die Beginnzeit über den Tab Trainings ändert)
+    var jetzt = new Date();
+    ziel.forEach(function (j) {
+      var z = alle[j].slice(), altId = String(z[0]);
+      if (aend.beginn) z[3] = aend.beginn;
+      if (aend.ende) z[4] = aend.ende;
+      if (aend.ort) { z[7] = aend.ort; z[8] = appHalleAusOrt_(aend.ort); }
+      if (aend.haupt) z[9] = aend.haupt;
+      if (trainingsOk) {
+        var suffix = '_' + appZeitText_(alle[j][3]).replace(':', '');
+        if (aend.beginn && altId.slice(-suffix.length) === suffix) { z[0] = altId.slice(0, -suffix.length) + '_' + aend.beginn.replace(':', ''); neueIds[altId] = z[0]; }
+      } else { z[15] = b.name; z[16] = jetzt; }
+      tm.getRange(APP.R0 + j, 4, 1, 2).setNumberFormat('@');
+      tm.getRange(APP.R0 + j, 1, 1, 17).setValues([z]);
+    });
+    if (Object.keys(neueIds).length) appTerminIdsUmstellen_(o, neueIds);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  var text = ziel.length === 1 ? 'Termin geändert: ' + was + '.' : ziel.length + ' Termine geändert (dieser und ' + (ziel.length - 1) + ' künftige): ' + was + '.';
+  if (trainingsOk) text += ' Tab Trainings ist angepasst.';
+  if (hinweise.length) text += ' ' + hinweise.join(' ');
+  return { ok: true, text: text, anzahl: ziel.length };
+}
+
+function appTagText_(d) { return d instanceof Date ? ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() : String(d || ''); }
+
+/** Zeile im Tab Trainings: gleiches Training, gleicher Wochentag, gleiche Beginnzeit. */
+function appTrainingsZeile_(o, w) {
+  var s = o.getSheetByName('Trainings');
+  if (!s) return null;
+  var v = s.getDataRange().getDisplayValues(), kz = -1;
+  for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
+  if (kz < 0) return null;
+  var h = v[kz].map(function (x) { return String(x).trim(); });
+  var c = { tag: h.indexOf('Tag'), training: h.indexOf('Training'), beginn: h.indexOf('Beginn'), ende: h.indexOf('Ende'), ort: h.indexOf('Ort'), haupt: h.indexOf('Haupttrainer:in') };
+  if (c.training < 0 || c.tag < 0 || c.beginn < 0) return null;
+  var tag = String(w[2] || '').trim().slice(0, 2).toLowerCase(), b0 = appZeitText_(w[3]);
+  for (var r = kz + 1; r < v.length; r++) {
+    if (appNorm_(v[r][c.training]) === appNorm_(w[5]) && String(v[r][c.tag]).trim().slice(0, 2).toLowerCase() === tag && appZeitText_(v[r][c.beginn]) === b0)
+      return { blatt: s, zeile: r + 1, c: c };
+  }
+  return null;
+}
+
+/**
+ * Was sich in den Trainerdateien ändern muss. Je Termin:
+ *  - neue Zeit: bei allen Personen des Termins (Haupt, Weitere, Assistenz), deren Gruppenblatt am Tag die alte Zeit hat
+ *  - neue Haupttrainer:in: bei der bisherigen die Zeit entfernen, bei der neuen eintragen (leeres Feld) – sonst Hinweis
+ * Übermittelte/freigegebene Monate werden übersprungen (Hinweis).
+ */
+function appStundenPlan_(td, zeilen, aend, einsaetze) {
+  var dateien = {}, schritte = [], hinweise = [], gesperrtGemeldet = {};
+  var datei = function (person) {
+    var k = appNorm_(person);
+    if (dateien.hasOwnProperty(k)) return dateien[k];
+    dateien[k] = null;
+    var id = td.dateien[k];
+    if (!id) return null;
+    try {
+      var ss = SpreadsheetApp.openById(id), gruppen = {};
+      appGruppen_(ss).forEach(function (g) {
+        var gb = ss.getSheetByName(g), werte = gb.getRange(APP_GR_R0, 1, 366, 1).getValues(), anz = gb.getRange(APP_GR_R0, 2, 366, 2).getDisplayValues(), tage = {};
+        werte.forEach(function (x, i) { if (x[0] instanceof Date) tage[appIso_(x[0])] = i; });
+        gruppen[g] = { blatt: gb, tage: tage, anz: anz };
+      });
+      dateien[k] = { ss: ss, person: td.namen[k] || person, gruppen: gruppen, gesperrt: {} };
+    } catch (x) { hinweise.push('Trainerdatei von ' + person + ' nicht erreichbar – Stunden dort bitte selbst ändern.'); }
+    return dateien[k];
+  };
+  var gesperrt = function (f, datum) {
+    var m = datum.getFullYear() + '-' + (datum.getMonth() + 1);
+    if (!f.gesperrt.hasOwnProperty(m)) f.gesperrt[m] = appMonatGesperrt_(f.ss, datum);
+    if (f.gesperrt[m] && !gesperrtGemeldet[f.person + m]) {
+      gesperrtGemeldet[f.person + m] = true;
+      hinweise.push('PRAE ' + ('0' + (datum.getMonth() + 1)).slice(-2) + '.' + datum.getFullYear() + ' von ' + f.person + ' ist schon übermittelt – dort nichts geändert.');
+    }
+    return f.gesperrt[m];
+  };
+  var finden = function (f, iso, beginn, ende) {
+    for (var g in f.gruppen) {
+      var G = f.gruppen[g], i = G.tage[iso];
+      if (i == null) continue;
+      if (appZeitText_(G.anz[i][0]) === beginn && appZeitText_(G.anz[i][1]) === ende) return { gruppe: g, zeile: APP_GR_R0 + i, blatt: G.blatt };
+    }
+    return null;
+  };
+  zeilen.forEach(function (z) {
+    var datum = z[1], iso = appIso_(datum), ob = appZeitText_(z[3]), oe = appZeitText_(z[4]);
+    var nb = aend.beginn || ob, ne = aend.ende || oe;
+    var e = einsaetze[String(z[0])] || {};
+    var personen = [z[9]].concat(appListe_(z[10]), e.gefuehrtVon ? [e.gefuehrtVon] : [], e.assistenz || []).filter(String);
+    var gesehen = {}, gruppeHaupt = '';
+    personen.forEach(function (p) {
+      if (gesehen[appNorm_(p)]) return; gesehen[appNorm_(p)] = true;
+      var f = datei(p); if (!f) return;
+      var g = finden(f, iso, ob, oe);
+      if (!g) return;
+      if (appNorm_(p) === appNorm_(z[9])) gruppeHaupt = g.gruppe;
+      var weg = aend.haupt && appNorm_(p) === appNorm_(z[9]) && appNorm_(aend.haupt) !== appNorm_(p);
+      if (!weg && nb === ob && ne === oe) return;
+      if (gesperrt(f, datum)) return;
+      schritte.push({ person: f.person, gruppe: g.gruppe, blatt: g.blatt, zeile: g.zeile, datum: appTagText_(datum), art: weg ? 'weg' : 'zeit', beginn: nb, ende: ne });
+    });
+    if (aend.haupt && !gesehen[appNorm_(aend.haupt)] && appNorm_(aend.haupt) !== appNorm_(z[9])) {
+      var f = datei(aend.haupt);
+      if (!f) { if (!td.dateien[appNorm_(aend.haupt)]) hinweise.push(aend.haupt + ' hat keine Trainerdatei – Stunden nicht eingetragen.'); return; }
+      var namen = [gruppeHaupt, String(z[5] || '').trim()].concat(appListe_(z[6])).filter(String), ng = '';
+      for (var i = 0; i < namen.length; i++) if (f.gruppen[namen[i]]) { ng = namen[i]; break; }
+      if (!ng) { hinweise.push('In der Trainerdatei von ' + f.person + ' gibt es kein Gruppenblatt für „' + z[5] + '“ – Stunden dort bitte selbst eintragen.'); return; }
+      var G = f.gruppen[ng], ix = G.tage[iso];
+      if (ix == null || gesperrt(f, datum)) return;
+      var ab = appZeitText_(G.anz[ix][0]), ae = appZeitText_(G.anz[ix][1]);
+      if (ab || ae) { if (ab !== nb || ae !== ne) hinweise.push(f.person + ' hat am ' + appTagText_(datum) + ' in „' + ng + '“ schon ' + ab + '–' + ae + ' – nicht überschrieben.'); return; }
+      schritte.push({ person: f.person, gruppe: ng, blatt: G.blatt, zeile: APP_GR_R0 + ix, datum: appTagText_(datum), art: 'neu', beginn: nb, ende: ne });
+    }
+  });
+  return { schritte: schritte, hinweise: hinweise };
+}
+
+/** Termin-IDs in den App-Tabs umstellen (Zusagen, Einsätze, Chat, Fahrgemeinschaften). */
+function appTerminIdsUmstellen_(o, neu) {
+  [[APP_TAB_ZUSAGEN, 1], [APP_TAB_EINSATZ, 1], [APP_TAB_CHAT, 1], [APP_TAB_FAHRT, 2]].forEach(function (t) {
+    var s = o.getSheetByName(t[0]);
+    if (!s || s.getLastRow() < APP.R0) return;
+    var r = s.getRange(APP.R0, t[1], s.getLastRow() - APP.R0 + 1, 1), v = r.getValues(), n = 0;
+    v.forEach(function (x) { var k = String(x[0]).trim(); if (neu[k]) { x[0] = neu[k]; n++; } });
+    if (n) r.setValues(v);
+  });
 }

@@ -20,7 +20,7 @@ const FCM = 'fcm-TEST-' + 'x'.repeat(30);
 async function seite(browser, opt, konfig, mitStub = true) {
   const ctx = await browser.newContext(opt);
   await ctx.grantPermissions(['notifications'], { origin: URL0.slice(0, -1) });
-  await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
+  await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); } catch (e) { /* leer */ } });   // Begrüßung (0.9.17) aus
     const page = await ctx.newPage();
   const fehler = []; page.on('pageerror', e => fehler.push(e.message));
   const anfragen = [];
