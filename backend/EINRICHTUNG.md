@@ -100,6 +100,18 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.14 (enthält 0.9.12 und 0.9.13) – ein Schritt
+
+0.9.13: PRAE ohne alte Unterschrift, Kalender-Abo mit Auswahl (meine / Kader / Spieltage / Heimspiele), Link in den Termin, Zu-/Absagen-Zahl, stündlich, Erinnerung 2 Tage vorher; Facelift 2; Inaktiv setzen / Reaktivieren, Mitgliederkarten auch für Inaktive, „Zugänge prüfen“.
+0.9.14: Krank-Knopf je Termin, Trainingsregeln je Training (Mindestteilnehmer Pflicht, Maximum optional, Anmeldefrist, Spätmeldungen je Semester = Ampel), Pflichtabfrage für Haupttrainer:innen beim nächsten Öffnen, automatische Absage 1 h vorher bei zu wenigen Zusagen, Anmelde-Erinnerung im Newsfeed; Heimspiel nur bei Ort VS/MS Eugendorf.
+
+1. `Verein.gs` und `App.gs` im Skript „USCE App API“ ersetzen (Kassa.gs, Push.gs bleiben).
+2. Bereitstellen → Bereitstellungen verwalten → bestehende Bereitstellung bearbeiten → **Neue Version**.
+3. Prüfen: die exec-URL meldet `"version":"0.9.14"`.
+4. Einmal **`AppTriggerEinrichten`** ausführen (legt zusätzlich `AppViertelstunde` alle 15 Minuten an – prüft die Mindestteilnehmer). Ohne diesen Schritt fällt nie ein Training automatisch aus.
+5. Tab **App-Zusagen** bekommt beim ersten Zusagen automatisch die Spalte „Spätmeldung“.
+6. Regeln stehen in der Skripteigenschaft `TRAININGSREGELN` (JSON je Trainingsname). Eine Regel ohne Haken „automatisch absagen“ prüft nur, sagt aber nichts ab.
+
 ## Update auf 0.9.12 (Zahlungen)
 
 Zahlungsstatus je Karte (grüner Haken / rotes X mit Fälligkeit), „Ich habe bezahlt“ (Mitglied) + Bestätigung durch den Obmann, Zahlen-Dialog mit EPC-QR, Kontoauszug-Abgleich (CSV bleibt am Gerät).
