@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.14';
+const APP_VERSION = '0.9.15';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1224,8 +1224,8 @@ function terminDetail(t, mitAktionen) {
       ${zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
-      ${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
-      ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}
+      ${z.koepfe ? koepfeZeilen(z) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
+      ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
       ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
     </section>`;
@@ -1250,6 +1250,7 @@ function termineLaden(b) {
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
+      setTimeout(() => bilderLaden(ziel), 0);
       ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
     } else {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
@@ -2471,7 +2472,7 @@ async function profilLaden(b) {
       ${r.probe.eingeladenVon ? `<p class="hinweis klein">Eingeladen von ${esc(r.probe.eingeladenVon)}</p>` : ''}</section>` : '';
   ziel.innerHTML = `${probe}
     <section class="karte mitgliedskarte">
-      <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
+      <div class="mk-kopf"><img src="${r.bild ? esc(r.bild) : 'icons/icon-192.png'}" alt=""${r.bild ? ' class="mk-bild"' : ''}><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
       ${beitrag}${trikot(r.id, r.vorname, r.nachname)}
@@ -2503,6 +2504,8 @@ async function profilLaden(b) {
       <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button><p class="meldung" role="status"></p></section>` : ''}
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+  ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
+  profilBildBinden(r);
   kindQrVerbinden(ziel);
   zahlungVerbinden(ziel);
   const ki = $('knopfInaktiv');
@@ -4080,4 +4083,94 @@ function regelDialog(liste, standard, pflicht, fertig) {
   d.addEventListener('close', () => { d.remove(); if (fertig) fertig(); });
   document.body.appendChild(d);
   d.showModal();
+}
+
+
+// ── 0.9.15: Profilbild + Spitzname; runde Köpfe in der Zu-/Absage-Liste ──
+
+const bildSpeicher = {};   // Schlüssel → data-URL ('' = kein Bild), nur im Speicher dieser Sitzung
+
+function kopfHtml(p) {
+  const init = esc((p.n || '?').trim().charAt(0).toUpperCase());
+  return `<figure class="pkopf${p.a === 'ab' ? ' pkopf-ab' : ''}"><span class="ava" data-pk="${esc(p.k)}">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span><figcaption>${esc(p.n)}</figcaption></figure>`;
+}
+
+function koepfeZeilen(z) {
+  const zu = z.koepfe.filter((p) => p.a === 'zu'), ab = z.koepfe.filter((p) => p.a === 'ab');
+  return `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">👥</span><div><strong>${zu.length} Zusagen</strong>
+      ${zu.length ? `<div class="koepfe">${zu.map(kopfHtml).join('')}</div>` : '<span>–</span>'}</div></div>
+    ${ab.length ? `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">🚫</span><div><strong>${ab.length} Absagen</strong>
+      <div class="koepfe">${ab.map(kopfHtml).join('')}</div>${z.abText ? `<span class="hinweis klein">${z.abText.map(esc).join(', ')}</span>` : ''}</div></div>` : ''}`;
+}
+
+async function bilderLaden(ziel) {
+  const offen = Array.from(new Set(Array.from(ziel.querySelectorAll('.ava[data-pk]')).map((x) => x.dataset.pk))).filter((k) => !(k in bildSpeicher));
+  if (offen.length) {
+    const r = await api('bilder', { token: lesen(SPEICHER.token), keys: offen.slice(0, 40) });
+    if (!r.ok) return;
+    offen.slice(0, 40).forEach((k) => { bildSpeicher[k] = (r.bilder || {})[k] || ''; });
+  }
+  ziel.querySelectorAll('.ava[data-pk]').forEach((x) => {
+    const u = bildSpeicher[x.dataset.pk];
+    if (u && !x.querySelector('img')) x.innerHTML = `<img src="${esc(u)}" alt="">`;
+  });
+}
+
+function profilBildKarte(r) {
+  if (!r.personKey && r.personKey !== '') return '';
+  return `<section class="karte" id="profilBildKarte"><h2>Profilbild &amp; Spitzname</h2>
+      <div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Profilbild">` : esc((r.spitzname || r.vorname || '?').charAt(0).toUpperCase())}</span>
+        <div class="pb-knoepfe">
+          <label class="knopf knopf-klein knopf-leise pb-wahl">📷 Foto wählen<input type="file" accept="image/*" id="pbDatei" hidden></label>
+          ${r.bild ? '<button type="button" class="knopf knopf-klein knopf-leise" id="pbEntfernen">Bild entfernen</button>' : ''}
+        </div></div>
+      <label class="auswahl"><input type="checkbox" id="pbZustimmung"> Das Bild darf in der App für angemeldete Vereinsmitglieder sichtbar sein (bei Kindern: Zustimmung eines Elternteils).</label>
+      <p class="hinweis klein">Das Bild wird verkleinert im Vereins-Drive gespeichert, nicht öffentlich. Es erscheint rund in den Zu- und Absagen.</p>
+      <form id="pbSpitzForm" class="pb-spitz"><label>Spitzname <span class="hinweis klein">(statt Vorname in den Listen)</span><input name="spitzname" maxlength="20" value="${esc(r.spitzname || '')}" placeholder="${esc(r.vorname || '')}"></label>
+        <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>
+      <p class="meldung" id="pbMeldung" role="status" aria-live="polite"></p></section>`;
+}
+
+/** Foto im Gerät quadratisch zuschneiden und auf 256 px verkleinern (JPEG). */
+function bildVerkleinern(datei) {
+  return new Promise((ok, fehler) => {
+    const img = new Image(), url = URL.createObjectURL(datei);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+}
+
+function profilBildBinden(r) {
+  const m = $('pbMeldung');
+  if (!m) return;
+  const zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
+  $('pbDatei').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!$('pbZustimmung').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
+    zeig('Wird verkleinert und gespeichert …');
+    let bild;
+    try { bild = await bildVerkleinern(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    const a = await api('profilBild', { token: lesen(SPEICHER.token), bild, zustimmung: true }, 60000);
+    if (!a.ok) { zeig(a.text || 'Nicht gespeichert.', true); return; }
+    Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]);
+    zeig(a.text);
+    setTimeout(seiteZeichnen, 800);
+  });
+  if ($('pbEntfernen')) $('pbEntfernen').addEventListener('click', async () => {
+    const a = await api('profilBild', { token: lesen(SPEICHER.token), entfernen: true });
+    zeig(a.text || '', !a.ok);
+    if (a.ok) { Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]); setTimeout(seiteZeichnen, 800); }
+  });
+  $('pbSpitzForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(e.target, 'spitzname', { spitzname: e.target.spitzname.value.trim() }, () => cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'));
+  });
 }

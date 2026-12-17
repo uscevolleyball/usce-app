@@ -966,3 +966,20 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 .regel-form .pflicht { color: var(--rot); }
 .regel-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .regel-liste li > div { min-width: 0; }
+
+/* 0.9.15: Profilbild, Köpfe */
+.ava { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--gold-flaeche-2); color: var(--gold-hell); font-weight: 700; border: 1.5px solid var(--gold); flex: none; }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ava-gross { width: 84px; height: 84px; font-size: 2rem; }
+.koepfe { display: flex; flex-wrap: wrap; gap: 10px 8px; margin-top: 6px; }
+.pkopf { margin: 0; width: 56px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pkopf figcaption { font-size: .75rem; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.pkopf-ab .ava { filter: grayscale(1); opacity: .55; border-color: var(--rand); }
+.td-koepfe > div { min-width: 0; }
+.pb-reihe { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.pb-knoepfe { display: flex; flex-direction: column; gap: 8px; }
+.pb-wahl { cursor: pointer; }
+.pb-spitz { display: grid; gap: 8px; margin-top: 10px; }
+.pb-spitz input { width: 100%; box-sizing: border-box; }
+.mk-kopf img.mk-bild { border-radius: 50%; object-fit: cover; }

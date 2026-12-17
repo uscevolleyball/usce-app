@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.14',
+  VERSION: '0.9.15',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -184,6 +184,9 @@ function appVerarbeiten_(a) {
     case 'zahlungMelden': return appMitSitzung_(a.token, function (b) { return appZahlungMelden_(b, a); });
     case 'zahlungAbgleich': return appMitSitzung_(a.token, function (b) { return appZahlungAbgleich_(b, a); });
     case 'zugaengePruefen': return appMitSitzung_(a.token, function (b) { return appZugaengePruefen_(b); });
+    case 'profilBild':    return appMitSitzung_(a.token, function (b) { return appProfilBild_(b, a); });
+    case 'spitzname':     return appMitSitzung_(a.token, function (b) { return appSpitznameSetzen_(b, a); });
+    case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
     case 'trainingsRegeln': return appMitSitzung_(a.token, function (b) { return appTrainingsRegeln_(b, a); });
     case 'trainingsRegelSpeichern': return appMitSitzung_(a.token, function (b) { return appTrainingsRegelSpeichern_(b, a); });
     case 'inaktivSetzen': return appMitSitzung_(a.token, function (b) { return appInaktivSetzen_(b, a); });
@@ -1806,6 +1809,8 @@ function appZusagenListe_(zs, mitGrund) {
     var g = [APP_ABSAGE_GRUENDE[x.grund] || '', x.kommentar].filter(String).join(': ');
     return x.name + (g ? ' (' + g + ')' : '');
   });
+  // 0.9.15: Köpfe (Profilbild-Schlüssel, Spitzname oder Vorname) für die runde Bilderliste
+  if (typeof appPersonKopf_ === 'function') r.koepfe = zs.map(function (x) { return appPersonKopf_(x.email, x.name, x.antwort); });
   return r;
 }
 

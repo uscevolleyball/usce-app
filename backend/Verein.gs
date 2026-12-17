@@ -620,6 +620,8 @@ function appMeinProfil_(b) {
     p.mobil = e ? e.mobil.replace(/^'/, '') : ''; p.geburtsdatum = e && e.geb instanceof Date ? Utilities.formatDate(e.geb, 'Europe/Vienna', 'dd.MM.yyyy') : '';
     p.kader = b.spielt;
   }
+  // 0.9.15: Profilbild + Spitzname der Person, für die der Zugang gerade handelt (bei Eltern: das gewählte Kind)
+  try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); } catch (x) { console.error('Profilbild: ' + x); }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
       beitrag: appBeitragFuer_(o, x.kader), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x) };
@@ -2876,4 +2878,98 @@ function appMindestPruefen_() {
   appJsonPropSetzen_('MINDEST_GEPRUEFT', neuErledigt);
   if (out.abgesagt.length) CacheService.getScriptCache().put('gen', Date.now() + '-m', 21600);
   return out;
+}
+
+
+
+// ───────────── 0.9.15: Profilbild, Spitzname, Köpfe in der Zu-/Absage-Liste (Basti 15.12.) ─────────────
+// Bild: im Gerät auf 256×256 JPEG verkleinert, im Vereins-Drive „App Profilbilder“ (privat, nie freigegeben) abgelegt
+// und nur über die API an angemeldete Mitglieder ausgeliefert. Upload nur mit Zustimmung (bei Kindern: Elternteil).
+// Schlüssel je Person = E-Mail|Name (Geschwister teilen sich die Eltern-Adresse). Skripteigenschaften PB_<hash> (Datei-ID)
+// und SN_<hash> (Spitzname). Gäste sehen keine Bilder.
+
+var APP_BILD_ORDNER = 'App Profilbilder', APP_BILD_MAX = 90000, APP_SPITZNAME_MAX = 20;
+var APP_SN_ALLE = null;
+
+function appPersonKey_(email, name) { return appEmail_(email) + '|' + appNorm_(name); }
+function appKeyHash_(k) { return appHash_(k).slice(0, 24); }
+
+function appSpitznamenAlle_() {
+  if (APP_SN_ALLE) return APP_SN_ALLE;
+  var alle = {}, props = {};
+  try { var pr = PropertiesService.getScriptProperties(); props = typeof pr.getProperties === 'function' ? pr.getProperties() : {}; } catch (x) { props = {}; }
+  Object.keys(props).forEach(function (k) { if (k.indexOf('SN_') === 0) alle[k.slice(3)] = props[k]; });
+  return (APP_SN_ALLE = alle);
+}
+function appSpitzname_(key) { return appSpitznamenAlle_()[appKeyHash_(key)] || ''; }
+
+/** { k: Schlüssel-Hash, n: Spitzname oder Vorname, a: zu|ab } */
+function appPersonKopf_(email, name, antwort) {
+  var k = appPersonKey_(email, name), h = appKeyHash_(k);
+  return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
+}
+
+function appSpitznameSetzen_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var t = String(a.spitzname || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, APP_SPITZNAME_MAX);
+  var h = appKeyHash_(appPersonKey_(b.email, b.name)), pr = PropertiesService.getScriptProperties();
+  if (t) pr.setProperty('SN_' + h, t); else if (typeof pr.deleteProperty === 'function') pr.deleteProperty('SN_' + h); else pr.setProperty('SN_' + h, '');
+  APP_SN_ALLE = null;
+  appCacheNachSchreiben_(b);
+  return { ok: true, spitzname: t, text: t ? 'Spitzname gespeichert: ' + t : 'Spitzname entfernt – angezeigt wird dein Vorname.' };
+}
+
+function appBildLesen_(key) {
+  var h = appKeyHash_(key), c = CacheService.getScriptCache(), hit = c.get('pb:' + h);
+  if (hit !== null && hit !== undefined) return hit || '';
+  var id = PropertiesService.getScriptProperties().getProperty('PB_' + h), url = '';
+  if (id) {
+    try { var bl = DriveApp.getFileById(id).getBlob(); url = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); }
+    catch (x) { url = ''; }
+  }
+  try { c.put('pb:' + h, url, 21600); } catch (x) { }
+  return url;
+}
+
+function appProfilBild_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var key = appPersonKey_(b.email, b.name), h = appKeyHash_(key), pr = PropertiesService.getScriptProperties();
+  var altId = pr.getProperty('PB_' + h);
+  if (a.entfernen) {
+    if (altId) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
+    if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
+    CacheService.getScriptCache().put('pb:' + h, '', 21600);
+    appCacheNachSchreiben_(b);
+    return { ok: true, bild: '', text: 'Profilbild entfernt.' };
+  }
+  if (a.zustimmung !== true) return appFehler_('EINGABE', 'Bitte bestätige, dass das Bild in der App für Vereinsmitglieder sichtbar sein darf.');
+  var m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(a.bild || ''));
+  if (!m) return appFehler_('EINGABE', 'Bild nicht lesbar. Bitte ein Foto (JPG/PNG) wählen.');
+  if (m[2].length > APP_BILD_MAX * 4 / 3) return appFehler_('EINGABE', 'Bild zu groß. Bitte ein anderes Foto wählen.');
+  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], h + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]));
+  var f = appOrdner_(null, APP_BILD_ORDNER).createFile(blob);
+  pr.setProperty('PB_' + h, f.getId());
+  if (altId && altId !== f.getId()) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
+  var url = 'data:image/' + m[1] + ';base64,' + m[2];
+  try { CacheService.getScriptCache().put('pb:' + h, url, 21600); } catch (x) { }
+  appCacheNachSchreiben_(b);
+  return { ok: true, bild: url, text: 'Profilbild gespeichert.' };
+}
+
+/** Bilder zu Schlüsseln (aus der Zu-/Absage-Liste), höchstens 40 je Aufruf; nur angemeldete Mitglieder. */
+function appBilder_(b, a) {
+  if (appIstNurGast_(b)) return { ok: true, bilder: {} };
+  var keys = (Array.isArray(a.keys) ? a.keys : []).map(String).filter(function (k) { return /^[0-9a-f]{24}$/.test(k); }).slice(0, 40);
+  var pr = PropertiesService.getScriptProperties(), c = CacheService.getScriptCache(), out = {};
+  keys.forEach(function (h) {
+    var hit = c.get('pb:' + h);
+    if (hit === null || hit === undefined) {
+      var id = pr.getProperty('PB_' + h);
+      hit = '';
+      if (id) { try { var bl = DriveApp.getFileById(id).getBlob(); hit = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (x) { } }
+      try { c.put('pb:' + h, hit, 21600); } catch (x) { }
+    }
+    if (hit) out[h] = hit;
+  });
+  return { ok: true, bilder: out };
 }
