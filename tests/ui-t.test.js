@@ -82,16 +82,16 @@ async function seite(browser, opt, b, init) {
     ok(fehler.length === 0, name + ': keine JS-Fehler (Eltern) ' + fehler.join(' | '));
     await ctx.close();
 
-    // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.20 gesehen): 2 Karten (0.9.22, 0.9.21) als Karussell-Stapel, bleiben 3 Tage
+    // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.21 gesehen): 2 Karten (0.9.23, 0.9.22) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) localStorage.setItem('usce.neu.gesehen', '0.9.20'); } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) localStorage.setItem('usce.neu.gesehen', '0.9.21'); } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
-    ok(vers.join() === '0.9.22,0.9.21', name + ': zwei Update-Karten im Stapel, neueste zuerst ' + vers.join());
+    ok(vers.join() === '0.9.23,0.9.22', name + ': zwei Update-Karten im Stapel, neueste zuerst ' + vers.join());
     const txt = await o.page.textContent('#karteUpdate');
-    ok(/Neu in Version 0\.9\.22/.test(txt) && /3D-Würfel/.test(txt) && !/eigenes Design einreichen/.test(txt), name + ': Update-Karte zeigt Neuigkeiten');
-    ok(await o.page.$('#karteUpdate [data-neu-tour="stapel"]') !== null, name + ': direkter Klick aufs neue Tutorial');
+    ok(/Neu in Version 0\.9\.23/.test(txt) && /Ort jetzt als Auswahl/.test(txt) && !/eigenes Design einreichen/.test(txt), name + ': Update-Karte zeigt Neuigkeiten');
+    ok(await o.page.$('#karteUpdate [data-neu-tour="o-bearbeiten"]') !== null, name + ': direkter Klick aufs neue Tutorial');
     const ueberlauf = await o.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     ok(!ueberlauf, name + ': Update-Karten ohne Überlauf');
     await o.page.screenshot({ path: `${OUT}/${name}-update-karte.png` });
@@ -103,7 +103,7 @@ async function seite(browser, opt, b, init) {
     };
     const sichtbar = () => o.page.$$eval('.neu-bahn .karte-update', l => l.filter(k => !k.hidden).map(k => k.dataset.neuVersion).join());
     await wischK(nb.width * 0.5, nb.width * 0.45, 120);
-    ok(await sichtbar() === '0.9.22', name + ': senkrechte Geste blättert nicht um');
+    ok(await sichtbar() === '0.9.23', name + ': senkrechte Geste blättert nicht um');
     // mitten im Wischen: Würfel-Drehung sichtbar
     await o.page.mouse.move(nb.x + nb.width * 0.8, nb.y + 60); await o.page.mouse.down();
     for (let i = 1; i <= 4; i++) { await o.page.mouse.move(nb.x + nb.width * (0.8 - 0.1 * i), nb.y + 60); await o.page.waitForTimeout(25); }
@@ -111,22 +111,22 @@ async function seite(browser, opt, b, init) {
     ok(dreh.length === 2 && dreh.every(t => /rotateY\(-?[1-9]/.test(t)), name + ': Würfel-Drehung beim Wischen ' + dreh.join(' | '));
     await o.page.screenshot({ path: `${OUT}/${name}-update-wuerfel.png` });
     await o.page.mouse.move(nb.x + nb.width * 0.1, nb.y + 60); await o.page.mouse.up(); await o.page.waitForTimeout(600);
-    ok(await sichtbar() === '0.9.21', name + ': Würfel-Wisch blättert weiter');
+    ok(await sichtbar() === '0.9.22', name + ': Würfel-Wisch blättert weiter');
     await wischK(nb.width * 0.1, nb.width * 0.8);
     await wischK(nb.width * 0.8, nb.width * 0.1);
-    ok(await sichtbar() === '0.9.21' && await o.page.$eval('.neu-punkte', p => p.children[1].classList.contains('an')), name + ': nach links wischen → Karte 2, Punkt 2 aktiv');
+    ok(await sichtbar() === '0.9.22' && await o.page.$eval('.neu-punkte', p => p.children[1].classList.contains('an')), name + ': nach links wischen → Karte 2, Punkt 2 aktiv');
     await wischK(nb.width * 0.8, nb.width * 0.1);
-    ok(await sichtbar() === '0.9.22', name + ': endlos – nach der letzten wieder die erste');
+    ok(await sichtbar() === '0.9.23', name + ': endlos – nach der letzten wieder die erste');
     await wischK(nb.width * 0.1, nb.width * 0.8);
-    ok(await sichtbar() === '0.9.21', name + ': nach rechts wischen von der ersten → letzte Karte');
+    ok(await sichtbar() === '0.9.22', name + ': nach rechts wischen von der ersten → letzte Karte');
     const lh = await o.page.$eval('.neu-bahn', b => b.getBoundingClientRect().height - b.querySelector('.karte-update:not([hidden])').getBoundingClientRect().height);
     ok(Math.abs(lh) < 2, name + ': Höhe passt zur sichtbaren Karte (' + lh + ')');
     await o.page.screenshot({ path: `${OUT}/${name}-update-karte-2.png` });
     await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
     ok((await o.page.$$('.neu-bahn .karte-update')).length === 2, name + ': bleibt nach Neustart stehen');
-    await o.page.evaluate(() => { const e = JSON.parse(localStorage.getItem('usce.neu.erst')); e['0.9.21'] = new Date(Date.now() - 4 * 864e5).toISOString(); localStorage.setItem('usce.neu.erst', JSON.stringify(e)); });
+    await o.page.evaluate(() => { const e = JSON.parse(localStorage.getItem('usce.neu.erst')); e['0.9.22'] = new Date(Date.now() - 4 * 864e5).toISOString(); localStorage.setItem('usce.neu.erst', JSON.stringify(e)); });
     await o.page.reload(); await o.page.waitForSelector('#karteUpdate'); await o.page.waitForTimeout(500);
-    ok(!(await o.page.$('.neu-bahn')) && /0\.9\.22/.test(await o.page.textContent('#karteUpdate')), name + ': nach 3 Tagen fällt 0.9.21 weg, 0.9.22 bleibt');
+    ok(!(await o.page.$('.neu-bahn')) && /0\.9\.23/.test(await o.page.textContent('#karteUpdate')), name + ': nach 3 Tagen fällt 0.9.22 weg, 0.9.23 bleibt');
     await o.page.click('#knopfNeuZu');
     ok(await o.page.$('#karteUpdate') === null, name + ': „Ausblenden“ blendet aus');
     await o.page.reload(); await o.page.waitForSelector('#startNews'); await o.page.waitForTimeout(800);
