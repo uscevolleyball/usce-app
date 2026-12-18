@@ -120,7 +120,7 @@ const MG = (a) => {
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
-    ok(reiterAlle.length === 12 && (await page.$$('#navi a')).length === 4, name + ': Obmann: 12 Reiter (inkl. Trikot) in 4 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
+    ok(reiterAlle.length === 13 && (await page.$$('#navi a')).length === 4, name + ': Obmann: 13 Reiter (inkl. Trikot, Fanshop) in 4 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
     await page.evaluate(() => { location.hash = '#hallen'; }); await page.waitForSelector('#formSperre');
     // 0.9.10: Datum/Von/Bis bleiben in der Karte und überlappen nicht
