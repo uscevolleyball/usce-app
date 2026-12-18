@@ -3655,6 +3655,10 @@ function appTrikotEinst_() {
   e = e || JSON.parse(JSON.stringify(APP_TRIKOT_START));
   ['gruppen', 'varianten', 'sponsoren'].forEach(function (k) { if (!Array.isArray(e[k])) e[k] = []; });
   e.nr = Number(e.nr) || 0;
+  if (!Array.isArray(e.ausblenden)) {
+    e.ausblenden = APP_TRIKOT_AUSBLENDEN.slice();
+    try { appTrikotSpeichernEinst_(e); } catch (x) { /* beim nächsten Speichern */ }
+  }
   if (e.ergaenzt !== APP_TRIKOT_ERGAENZT) {
     var drin = {};
     e.gruppen.forEach(function (g) { drin[appNorm_(g.name)] = true; (g.kader || []).forEach(function (k) { drin['k|' + appNorm_(k)] = true; }); });
@@ -3667,6 +3671,32 @@ function appTrikotEinst_() {
   }
   return e;
 }
+// 0.9.28 (Basti 18.12.): „Ohne Trikot-Gruppe“ zeigt nur echte Kader (Spalte Kader der Termine, keine Trainingsnamen).
+// Kader ohne eigenes Trikot blendet der Obmann aus (e.ausblenden); einmalig vorbelegt mit Bastis Streichungen.
+var APP_TRIKOT_AUSBLENDEN = ['1LL Mixed', '2LL Mixed', 'U12'];
+function appTrikotKaderAlle_(o, e) {
+  var k = {}, weg = {};
+  (e.ausblenden || []).forEach(function (x) { weg[appNorm_(x)] = true; });
+  appZeilen_(o, 'Termine', 7).forEach(function (z) {
+    var liste = appListe_(z[6]);
+    if (!liste.length && z[5]) liste = [String(z[5])];   // nur wenn kein Kader eingetragen ist
+    liste.forEach(function (x) { x = String(x).trim(); if (x && !weg[appNorm_(x)]) k[x] = true; });
+  });
+  return Object.keys(k).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); });
+}
+
+/** Obmann: Kader in „Ohne Trikot-Gruppe“ aus- oder wieder einblenden. */
+function appTrikotAusblenden_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Nur der Obmann verwaltet Trikot-Gruppen.');
+  var kader = String(a.kader || '').trim();
+  if (!kader) return appFehler_('EINGABE', 'Kein Kader angegeben.');
+  var e = appTrikotEinst_(), n = appNorm_(kader);
+  e.ausblenden = e.ausblenden.filter(function (x) { return appNorm_(x) !== n; });
+  if (a.aus !== false) e.ausblenden.push(kader);
+  appTrikotSpeichernEinst_(e);
+  return { ok: true, text: a.aus !== false ? '„' + kader + '“ ausgeblendet.' : '„' + kader + '“ wieder eingeblendet.' };
+}
+
 function appTrikotSpeichernEinst_(e) { PropertiesService.getScriptProperties().setProperty('TRIKOT', JSON.stringify(e)); }
 function appTrikotNeueId_(e, p) { e.nr += 1; return p + e.nr; }
 
@@ -3733,7 +3763,8 @@ function appTrikot2_(b, a) {
     var alle = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv'; });
     r.darfVerwalten = obmann && !b.nurLesen;
     r.darfNummern = (obmann && !b.nurLesen) || trainer;
-    r.kaderAlle = Object.keys(appBekannteKader_(o)).sort();
+    r.kaderAlle = appTrikotKaderAlle_(o, e);
+    if (obmann) r.kaderAusgeblendet = e.ausblenden.slice().sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); });
     r.gruppen = gruppen.map(function (g) {
       var ids = {}, st = appTrikotStimmen_(wahlen, g.id);
       var mitglieder = alle.filter(function (m) { return appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length; }).map(function (m) {

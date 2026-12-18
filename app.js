@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.26';
+const APP_VERSION = '0.9.28';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -4906,9 +4906,11 @@ function trikotOhneGruppe(r) {
   if (!r.darfVerwalten) return '';
   const drin = new Set(r.gruppen.flatMap((g) => g.kader));
   const rest = (r.kaderAlle || []).filter((k) => !drin.has(k));
-  if (!rest.length) return '';
+  const weg = r.kaderAusgeblendet || [];
+  if (!rest.length && !weg.length) return '';
   return trikotKnoten('ohne', `<span class="tr-k-titel">Ohne Trikot-Gruppe</span><span class="tr-k-info">${rest.length} Kader</span>`,
-    `<ul class="tr-nummern">${rest.map((k) => `<li><span class="tr-name">${esc(k)}</span><button type="button" class="knopf-mini" data-tr-neu-kader="${esc(k)}">+ Gruppe</button></li>`).join('')}</ul>`, 'tr-gruppe');
+    `<ul class="tr-nummern">${rest.map((k) => `<li><span class="tr-name">${esc(k)}</span><span class="tr-knoepfe"><button type="button" class="knopf-mini" data-tr-neu-kader="${esc(k)}">+ Gruppe</button><button type="button" class="knopf-mini knopf-leise" data-tr-aus="${esc(k)}" title="Kader ohne eigenes Trikot ausblenden">ausblenden</button></span></li>`).join('')}</ul>
+    ${weg.length ? `<p class="hinweis klein tr-ausgeblendet">Ausgeblendet (kein eigenes Trikot): ${weg.map((k) => `<button type="button" class="knopf-mini knopf-leise" data-tr-ein="${esc(k)}" title="wieder einblenden">${esc(k)} ↺</button>`).join(' ')}</p>` : ''}`, 'tr-gruppe');
 }
 
 async function trikotLaden() {
@@ -4975,6 +4977,10 @@ async function trikotLaden() {
   };
   if ($('trNeueGruppe')) $('trNeueGruppe').addEventListener('click', () => neueGruppe(null));
   ziel.querySelectorAll('[data-tr-neu-kader]').forEach((k) => k.addEventListener('click', () => neueGruppe(k.dataset.trNeuKader)));
+  ziel.querySelectorAll('[data-tr-aus], [data-tr-ein]').forEach((k) => k.addEventListener('click', () => {
+    k.disabled = true;
+    aufruf('trikotAusblenden', { kader: k.dataset.trAus || k.dataset.trEin, aus: !!k.dataset.trAus }, null);
+  }));
   ziel.querySelectorAll('[data-tr-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
     const box = k.nextElementSibling; box.innerHTML = trikotGruppeFormular(r, r.gruppen.find((g) => g.id === k.dataset.trBearbeiten)); gruppeForm(box.querySelector('form'));
   }));
