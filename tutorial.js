@@ -37,7 +37,7 @@ const THEMEN = [
     text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
     tour: [{ ziel: '#ansichtLeiste', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: [],
-    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live.',
+    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live, Fanshop.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
       '<strong>Nach links oder rechts wischen</strong> dreht den Stapel wie einen Würfel zum nächsten bzw. vorigen Reiter und öffnet ihn. Die Punkte zeigen, wo du im Stapel bist. Am PC: mit der Maus ziehen oder Pfeiltasten.',
       'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
@@ -53,6 +53,13 @@ const THEMEN = [
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
+  { id: 'fanshop', kapitel: 'grund', titel: 'Fanshop (Entwurf)', seiten: ['fanshop'],
+    text: ['Reiter <strong>Fanshop</strong> im Stapel <strong>Verein</strong>: alle geplanten Fanartikel mit unverbindlichem Richtpreis, oben nach Kategorie filtern.',
+      'Tipp auf ein Bild öffnet den Artikel mit Beschreibung.',
+      'Der Shop ist <strong>nur eine Idee</strong>: „In den Warenkorb“ ist grau und ohne Funktion, bestellen geht noch nicht.'],
+    tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: der Fanshop ist noch nicht gültig, nur ein Entwurf.' },
+      { seite: 'fanshop', ziel: '#fsFilter', text: 'Hier filterst du nach Kategorie, z. B. Bekleidung oder Alltag.' },
+      { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' }] },
   { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
     text: ['Im Termin auf einen runden Kopf bei Trainer:innen, Zusagen oder Absagen tippen → das Profil dieser Person öffnet sich. Unter den Trainer:innen steht kurz die Funktion (Haupt, Co, Vertretung, Assistenz; 🔑 = Verantwortliche bei Hobby Kraiwiesen).',
       'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
@@ -427,6 +434,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.29', punkte: [
+    { kapitel: 'grund', text: 'Neuer Reiter Fanshop im Stapel Verein: alle geplanten Fanartikel mit Richtpreisen, nach Kategorie filterbar. Nur ein Entwurf – bestellen geht noch nicht.', thema: 'fanshop' }] },
   { version: '0.9.26', punkte: [
     { kapitel: 'obmann', text: 'Trikots: neue Trikot-Gruppen nach den Trainings – Leistungskader (U14/U16/U18 LK), U18 (U16 T1, U18 T2), 2LLD (U18 T1, U20, 2LLD) und 3LLD, beide 2LLD/3LLD mit Nummern 1–99.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Trikots: dein Team hat jetzt eine eigene Trikot-Gruppe – Nummern vergeben im Reiter Trikot.', thema: 't-trikot' }] },
