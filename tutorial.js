@@ -153,7 +153,7 @@ const THEMEN = [
       'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
-    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, z. B. Kleinfeld = U13, U14, U16 T2; Minivolleys eigenes. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
+    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14/U16/U18 LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
       'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
       '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
       'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
@@ -427,6 +427,9 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.26', punkte: [
+    { kapitel: 'obmann', text: 'Trikots: neue Trikot-Gruppen nach den Trainings – Leistungskader (U14/U16/U18 LK), U18 (U16 T1, U18 T2), 2LLD (U18 T1, U20, 2LLD) und 3LLD, beide 2LLD/3LLD mit Nummern 1–99.', thema: 'o-trikot' },
+    { kapitel: 'trainer', text: 'Trikots: dein Team hat jetzt eine eigene Trikot-Gruppe – Nummern vergeben im Reiter Trikot.', thema: 't-trikot' }] },
   { version: '0.9.24', punkte: [
     { kapitel: 'grund', text: 'Update-Karten sind jetzt alle gleich hoch wie die längste – beim Drehen springt nichts mehr, mit mehr Abstand zur Karte darunter.', thema: 'stapel' }] },
   { version: '0.9.23', punkte: [
