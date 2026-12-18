@@ -70,7 +70,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#navi');
     // Kassier allein: nur Start + Kassa, keine Termine
     const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter));
-    ok(navi.join('|') === 'start events live fanshop|kassa', name + ': Navigation Kassier ' + navi.join('|'));
+    ok(navi.join('|') === 'start events live fanshop kollektionen|kassa', name + ': Navigation Kassier ' + navi.join('|'));
     await page.waitForFunction(() => /3 PRAE zur Überweisung/.test((document.querySelector('#startKassa') || {}).textContent || ''));
     ok(/1\.017,50 €/.test(await page.$eval('#startKassa', e => e.textContent)), name + ': Startseite zeigt offene Überweisungen');
     ok(!aufrufe.some(a => a.aktion === 'termine'), name + ': keine Termine-Anfrage');
