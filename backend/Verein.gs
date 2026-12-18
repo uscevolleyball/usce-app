@@ -3640,6 +3640,14 @@ var APP_TRIKOT_START = { gruppen: [
   { id: 'G1', name: 'Minivolleys', kader: ['Minivolleys'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] },
   { id: 'G2', name: 'Kleinfeld', kader: ['U13', 'U14', 'U16 T2'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] }],
   varianten: [], sponsoren: [], nr: 2 };
+// 0.9.26 (Basti 18.12.): weitere Trikot-Gruppen nach den Trainings im Obmann-Tab „Trainings“ – werden einmalig ergänzt,
+// sofern es noch keine Gruppe mit diesem Namen gibt und keiner der Kader schon in einer Gruppe steckt.
+var APP_TRIKOT_ERGAENZT = 'erg-0.9.26';
+var APP_TRIKOT_NEU = [
+  { name: 'Leistungskader', kader: ['U14 LK', 'U16 LK', 'U18 LK'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59 },
+  { name: 'U18', kader: ['U16 T1', 'U18 T2'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59 },
+  { name: '2LLD', kader: ['U18 T1', 'U20', '2LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 },
+  { name: '3LLD', kader: ['3DLL', '3LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 }];   // Kader heißt im Sheet „3DLL“
 
 function appTrikotEinst_() {
   var raw = PropertiesService.getScriptProperties().getProperty('TRIKOT'), e = null;
@@ -3647,6 +3655,16 @@ function appTrikotEinst_() {
   e = e || JSON.parse(JSON.stringify(APP_TRIKOT_START));
   ['gruppen', 'varianten', 'sponsoren'].forEach(function (k) { if (!Array.isArray(e[k])) e[k] = []; });
   e.nr = Number(e.nr) || 0;
+  if (e.ergaenzt !== APP_TRIKOT_ERGAENZT) {
+    var drin = {};
+    e.gruppen.forEach(function (g) { drin[appNorm_(g.name)] = true; (g.kader || []).forEach(function (k) { drin['k|' + appNorm_(k)] = true; }); });
+    APP_TRIKOT_NEU.forEach(function (n) {
+      if (drin[appNorm_(n.name)] || n.kader.some(function (k) { return drin['k|' + appNorm_(k)]; })) return;
+      e.gruppen.push({ id: appTrikotNeueId_(e, 'G'), name: n.name, kader: n.kader.slice(), von: n.von, bis: n.bis, ersatzVon: n.ersatzVon, ersatzBis: n.ersatzBis, groessen: [], design: [] });
+    });
+    e.ergaenzt = APP_TRIKOT_ERGAENZT;
+    try { appTrikotSpeichernEinst_(e); } catch (x) { /* beim nächsten Speichern */ }
+  }
   return e;
 }
 function appTrikotSpeichernEinst_(e) { PropertiesService.getScriptProperties().setProperty('TRIKOT', JSON.stringify(e)); }

@@ -1265,3 +1265,18 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .neu-bahn > .karte-update { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 /* 0.9.24: Update-Stapel – mehr Abstand zur nächsten Karte (3D-Drehung steht sonst über) */
 .neu-stapel { margin-bottom: 2.4rem; }
+
+/* 0.9.25 Glow-up (Basti 18.12.): mehr Vereinsgrün – Variante C hell/dunkel */
+/* Hell C: Grund leicht grün, grüne Überschriften, Kartenkopf abwechselnd Grün/Gold, Fußleiste dunkelgrün mit weißen Tasten */
+:root[data-thema="hell"] { --grund: #eef4ea; --grund-2: #f3f8f0; --rand: #c9dcc0; }
+:root[data-thema="hell"] h2 { color: #2f6e2b; }
+:root[data-thema="hell"] .karte { border-color: #c9dcc0; border-top: 5px solid #2e7d32; }
+:root[data-thema="hell"] .karte:nth-of-type(even), :root[data-thema="hell"] .karte-update { border-top-color: var(--gold); }
+:root[data-thema="hell"] .navi { background: linear-gradient(#25632a, #174a1b); border-top: 3px solid var(--gold); }
+:root[data-thema="hell"] .fuss { color: #2f6e2b; }
+/* Dunkel C: Karten dunkelgrün, linke Kante abwechselnd Grün/Gold, Fußleiste schwarz mit dunkelgrünen Tasten */
+:root:not([data-thema="hell"]) { --flaeche: #0f1a10; --rand: #22422a; }
+:root:not([data-thema="hell"]) .karte { border-color: #22422a; border-left: 4px solid #2e8b3a; }
+:root:not([data-thema="hell"]) .karte:nth-of-type(even), :root:not([data-thema="hell"]) .karte-update { border-left-color: var(--gold); }
+:root:not([data-thema="hell"]) .navi { background: #000; }
+:root:not([data-thema="hell"]) .navi a:not(.aktiv) { border-color: #2a4f30; background: linear-gradient(180deg, #17301a, #0f1f11); box-shadow: 0 4px 0 #050c06, 0 5px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
