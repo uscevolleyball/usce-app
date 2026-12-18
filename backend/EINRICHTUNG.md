@@ -253,6 +253,22 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.34 (Wunschliste 18.12. Teil 2) – enthält 0.9.33
+
+1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+3. Prüfen: die exec-URL meldet `"version":"0.9.34"`. Erst dann den Pull Request mergen.
+
+Neu: Die Vereinsregel „Leistungskader/Walter = Absage nur mit Begründung“ entfällt. Ob eine Absage begründet werden muss,
+legt die Haupttrainer:in je Training in den Trainingsregeln fest (`grund` true/false, Pflichtfrage in der Ersteinrichtung).
+Bis die Frage beantwortet ist, gilt für das Training keine Begründungspflicht. Mitglieder-, Trikot- und Anwesenheitslisten
+liefern zusätzlich `kopf` (Profilbild-Schlüssel + Anzeigename).
+
+## Update auf 0.9.33 (Ladezeit Ansicht Mitglied)
+
+Nur `Verein.gs` und `App.gs` ersetzen, Neue Version bereitstellen, exec meldet 0.9.33. Trainingsregeln werden je Anfrage
+nur noch einmal gelesen statt für jede Zeile im Tab Termine (News/Termine in der Ansicht Mitglied brauchten 12–44 s).
+
 ## Update auf 0.9.32 (Wunschliste 18.12., Ladezeiten) – enthält 0.9.31
 
 1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).

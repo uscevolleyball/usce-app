@@ -60,6 +60,9 @@ const termine = (a) => a.spieler
     await page.fill('dialog.regel-dialog input[name=min]', '6');
     await page.fill('dialog.regel-dialog input[name=max]', '12');
     await page.click('dialog.regel-dialog form button[type=submit]');
+    ok(await page.isVisible('dialog.regel-dialog'), name + ': ohne Begründungs-Wahl bleibt der Dialog offen');
+    await page.check('dialog.regel-dialog input[name=grund][value=nein]');
+    await page.click('dialog.regel-dialog form button[type=submit]');
     await page.waitForSelector('dialog.regel-dialog', { state: 'detached', timeout: 5000 });
     const s = aufrufe.find(a => a.aktion === 'trainingsRegelSpeichern');
     ok(s && s.min === '6' && s.max === '12' && s.frist === '24' && s.spaet === '3' && s.auto === true, name + ': Regel gespeichert ' + JSON.stringify(s));
