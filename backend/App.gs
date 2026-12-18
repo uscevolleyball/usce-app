@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.27',
+  VERSION: '0.9.28',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -220,6 +220,7 @@ function appVerarbeiten_(a) {
     case 'trikotGruppe':  return appMitSitzung_(a.token, function (b) { return appTrikotGruppe_(b, a); });
     case 'trikotVariante': return appMitSitzung_(a.token, function (b) { return appTrikotVariante_(b, a); });
     case 'trikotEntscheiden': return appMitSitzung_(a.token, function (b) { return appTrikotEntscheiden_(b, a); });
+    case 'trikotAusblenden': return appMitSitzung_(a.token, function (b) { return appTrikotAusblenden_(b, a); });
     case 'trikotSponsor': return appMitSitzung_(a.token, function (b) { return appTrikotSponsor_(b, a); });
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });

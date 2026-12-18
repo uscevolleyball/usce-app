@@ -18,7 +18,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
 const VAR = [{ id: 'V1', gruppe: 'G2', name: 'Heim schwarz-gold', bild: 'B1', status: 'frei', vonName: 'Bammer Philipp', grund: '' },
   { id: 'V2', gruppe: 'G2', name: 'Auswärts weiß', bild: 'B2', status: 'frei', vonName: 'Bammer Philipp', grund: '' },
   { id: 'V3', gruppe: 'G2', name: 'Tonis Gold-Edition mit sehr langem Namen', bild: 'B3', status: 'antrag', vonName: 'Trainer Toni', grund: '', sponsorenOk: true }];
-const TRIKOT_O = { ok: true, darfVerwalten: true, darfNummern: true, preis: 40, kaderAlle: ['Minivolleys', 'U13', 'U14', 'U16 T2', '2LLD', 'Hobby Kraiwiesn'], pflicht: ['Bäckerei Huber'],
+const TRIKOT_O = { ok: true, darfVerwalten: true, darfNummern: true, preis: 40, kaderAlle: ['Minivolleys', 'U13', 'U14', 'U16 T2', '2LLD', 'Hobby Kraiwiesn'], kaderAusgeblendet: ['1LL Mixed', 'U12'], pflicht: ['Bäckerei Huber'],
   trainer: [{ email: 't@x.at', name: 'Trainer Toni' }], antraege: 1,
   sponsoren: [{ id: 'S1', name: 'Bäckerei Huber', bild: 'B9', pflicht: true }, { id: 'S2', name: 'Autohaus', bild: 'B8', pflicht: false }],
   gruppen: [{ id: 'G2', name: 'Kleinfeld', kader: ['U13', 'U14', 'U16 T2'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: ['128', '140'], design: ['t@x.at'], darfDesign: false,
@@ -61,7 +61,12 @@ const TRIKOT_P = { ok: true, sponsoren: [], preis: 40, karten: [{ id: 'M0001', v
     ok(await page.$eval('#tr-G2 details[data-knoten="G2|U14"]', d => /Nora/.test(d.textContent) || d.querySelectorAll('li').length >= 1), name + ': Kader-Knoten zeigt Mitglieder');
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem('usce.trikot.offen')).includes('G2|U14')), name + ': offene Knoten gemerkt');
     ok(await page.$$eval('details[data-knoten=ohne] [data-tr-neu-kader]', l => l.map(k => k.dataset.trNeuKader).join() === 'Minivolleys,2LLD'), name + ': Kader ohne Trikot-Gruppe gelistet');
-    await page.waitForSelector('#tr-G2 .tr-var img[src^="data:image"]');
+    ok(await page.$$eval('details[data-knoten=ohne] [data-tr-ein]', l => l.map(k => k.dataset.trEin).join() === '1LL Mixed,U12'), name + ': ausgeblendete Kader mit Einblenden-Knopf');
+    await page.click('details[data-knoten=ohne] [data-tr-aus="2LLD"]');
+    await page.waitForTimeout(300);
+    ok(aufrufe.some(a => a.aktion === 'trikotAusblenden' && a.kader === '2LLD' && a.aus === true && a.ansicht === 'obmann'), name + ': Ausblenden schickt Aufruf');
+    await page.waitForTimeout(900);
+        await page.waitForSelector('#tr-G2 .tr-var img[src^="data:image"]');
     const txt = await page.textContent('#trInhalt');
     ok(/1 Design-Antrag wartet/.test(txt) && /Mehrheit/.test(txt) && /Ersatz 40–59/.test(txt) && /Ohne Nummern/.test(txt), name + ': Antrag-Hinweis, Mehrheit, Bereiche, Hobby ohne Nummern');
     ok(await page.$$eval('#tr-G2 .tr-sieger', l => l.length === 1 && /Heim/.test(l[0].textContent)), name + ': Mehrheits-Variante gold umrandet');
