@@ -45,6 +45,11 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       const n = await page.$$eval('#fsRaster .fs-artikel', l => l.length);
       ok(n === 40, tag + ': alle 40 Artikel aus der Preisliste ' + n);
       ok(await page.$$eval('#fsRaster .fs-korb', l => l.length === 40 && l.every(b => b.disabled)), tag + ': „In den Warenkorb“ überall grau/ohne Funktion');
+      const bilder = await page.$$eval('#fsRaster .fs-oeffnen > img', l => l.map(i => i.getAttribute('src')));
+      ok(bilder.length === 40 && await page.$$eval('#fsRaster .fs-platz', l => l.length === 0), tag + ': alle 40 Artikel mit Bild ' + bilder.length);
+      ok(await page.$$eval('#fsKollektionen .fs-gal', l => l.length === 15), tag + ': Galerie mit 15 Kollektionen');
+      const kaputteBilder = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fsRaster .fs-oeffnen > img, #fsKollektionen img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
+      ok(kaputteBilder.length === 0, tag + ': alle Bilder laden ' + kaputteBilder.join(','));
       const breite = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(breite <= 0, tag + ': kein seitliches Überlaufen ' + breite);
       if (wer === MITGLIED) { await page.screenshot({ path: `${OUT}/${name}-fanshop.png` }); await page.evaluate(() => window.scrollTo(0, 520)); await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/${name}-fanshop-raster.png` }); }
@@ -60,7 +65,23 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       ok(/Kugelschreiber/.test(dt) && /€ 6,90/.test(dt) && await page.$eval('dialog.fs-dialog .fs-korb', b => b.disabled), tag + ': Detail mit Preis und grauem Warenkorb');
       ok(/Herstellung grob/.test(dt) === (ans !== 'spieler'), tag + ': Herstellkosten nur für Obmann/Kassier');
       if (wer === MITGLIED || ans === 'obmann') await page.screenshot({ path: `${OUT}/${name}-fanshop-detail-${ans}.png` });
+      ok(await page.$$eval('dialog.fs-dialog .fs-koll img', l => l.length === 1), tag + ': Detail zeigt Kugelschreiber in der Kollektion');
       await page.click('dialog.fs-dialog [data-zu]');
+      if (ans === 'spieler') {
+        await page.click('#fsFilter button[data-kat="Bekleidung"]');
+        await page.waitForSelector('#fsRaster .fs-oeffnen[data-artikel=fan-trikot-hell]');
+        await page.click('#fsRaster .fs-oeffnen[data-artikel=fan-trikot-hell]');
+        await page.waitForSelector('dialog.fs-dialog[open] .fs-mini');
+        await page.click('dialog.fs-dialog .fs-mini button:nth-child(2)');
+        ok(/fan-trikot-hell-ruecken/.test(await page.$eval('#fsHaupt img', i => i.src)), tag + ': Rückseite per Vorschau-Knopf');
+        await page.screenshot({ path: `${OUT}/${name}-fanshop-trikot.png` });
+        await page.click('dialog.fs-dialog [data-zu]');
+        await page.click('#fsKollektionen .fs-gal');
+        await page.waitForSelector('dialog.fs-gross[open] img');
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${OUT}/${name}-fanshop-kollektion.png` });
+        await page.click('dialog.fs-gross [data-zu]');
+      }
       ok(!(await page.$('dialog.fs-dialog')), tag + ': Detail schließt');
       await page.click('#fsFilter button[data-kat="Alle"]');
       await page.waitForFunction(() => document.querySelectorAll('#fsRaster .fs-artikel').length === 40);
