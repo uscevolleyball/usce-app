@@ -84,7 +84,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
@@ -139,24 +139,42 @@ async function seite(browser, opt, b, init) {
     ok(tasten.join('|') === 'verein:start events live fanshop kollektionen|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit buffet trikot|finanzen:obmann gehalt', name + ': Obmann-Stapel ' + tasten.join('|'));
     ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 3, name + ': Kalender-Stapel zeigt 3 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
-    const wisch = async (von, bis, halt) => {
+    // 0.9.32: Taste unten wischt nicht mehr – gewischt wird in der Bildschirmmitte
+    const wischTaste = async (von, bis) => {
       const y = kal.y + kal.height / 2;
       await o.page.mouse.move(kal.x + von, y); await o.page.mouse.down();
       for (let i = 1; i <= 8; i++) { await o.page.mouse.move(kal.x + von + (bis - von) * i / 8, y); await o.page.waitForTimeout(30); }
-      if (halt) { await o.page.waitForTimeout(80); await o.page.locator('#navi a[data-stapel=kalender]').screenshot({ path: `${OUT}/${name}-stapel-wuerfel.png` }); }
       await o.page.mouse.up(); await o.page.waitForTimeout(400);
     };
-    await wisch(kal.width * 0.5, kal.width * 0.5 - 14, false);
-    ok(/start/.test(await o.page.evaluate(() => location.hash)) && !(await o.page.$('.st-wuerfel')), name + ': kurzer Wisch federt zurück, kein Seitenwechsel');
-    await wisch(kal.width * 0.9, kal.width * 0.1, true);
-    await o.page.waitForFunction(() => location.hash === '#spieltage');
-    ok(await o.page.$eval('#navi a[data-stapel=kalender]', a => a.classList.contains('aktiv') && /Spieltage/.test(a.textContent) && a.querySelectorAll('.st-punkte i.an').length === 1 && a.querySelectorAll('.st-punkte i')[1].classList.contains('an')) && !(await o.page.$('.st-wuerfel')), name + ': nach links wischen → Spieltage offen, Taste + Punkt nachgezogen');
-    await wisch(kal.width * 0.1, kal.width * 0.9, false);
+    await wischTaste(kal.width * 0.9, kal.width * 0.1);
+    ok(/start/.test(await o.page.evaluate(() => location.hash)) && !(await o.page.$('.st-wuerfel')), name + ': Wischen auf der Taste unten wechselt keinen Reiter mehr');
+    await o.page.click('#navi a[data-stapel=kalender]');
     await o.page.waitForFunction(() => location.hash === '#termine');
-    await wisch(kal.width * 0.1, kal.width * 0.9, false);
+    await o.page.waitForFunction(() => /Spieltage/.test((document.querySelector('#reiterLeiste') || {}).textContent || '') && document.querySelector('#reiterLeiste a.aktiv'), null, { timeout: 8000 }).catch(() => {});
+    ok((await o.page.$$eval('#reiterLeiste a', l => l.map(a => a.textContent.replace(/\u00ad/g, '')).join('|'))) === 'Termine|Spieltage|Hallen' && /Termine/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': Reiterleiste oben zeigt den Stapel');
+    const wisch = async (von, bis, dy = 0) => {
+      const vp = o.page.viewportSize(), y = Math.min(vp.height - 160, 420);
+      await o.page.mouse.move(vp.width * von, y); await o.page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await o.page.mouse.move(vp.width * (von + (bis - von) * i / 10), y + dy * i / 10); await o.page.waitForTimeout(25); }
+      await o.page.mouse.up(); await o.page.waitForTimeout(650);
+    };
+    await wisch(0.5, 0.45);
+    ok(await o.page.evaluate(() => location.hash) === '#termine', name + ': kurzer Wisch in der Mitte federt zurück');
+    await wisch(0.5, 0.48, 200);
+    ok(await o.page.evaluate(() => location.hash) === '#termine', name + ': senkrecht = scrollen, kein Reiterwechsel');
+    await wisch(0.85, 0.15);
+    await o.page.waitForFunction(() => location.hash === '#spieltage');
+    ok(await o.page.$eval('#navi a[data-stapel=kalender]', a => a.classList.contains('aktiv') && /Spieltage/.test(a.textContent) && a.querySelectorAll('.st-punkte i')[1].classList.contains('an')) && /Spieltage/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': in der Mitte nach links wischen → Spieltage, Taste + Leiste nachgezogen');
+    await wisch(0.15, 0.85);
+    await o.page.waitForFunction(() => location.hash === '#termine');
+    await wisch(0.15, 0.85);
     await o.page.waitForFunction(() => location.hash === '#hallen');
     ok(true, name + ': nach rechts wischen → voriger Reiter, rundherum (Termine → Hallen)');
     ok(await o.page.evaluate(() => (getSelection().toString() || '').length === 0), name + ': keine Textauswahl nach dem Wischen');
+    await o.page.click('#reiterLeiste a[data-reiter-sprung=spieltage]');
+    await o.page.waitForFunction(() => location.hash === '#spieltage');
+    ok(true, name + ': Reiterleiste antippen springt direkt');
+    await o.page.evaluate(() => { location.hash = '#hallen'; }); await o.page.waitForTimeout(300);
     await o.page.evaluate(() => { location.hash = '#start'; }); await o.page.reload(); await o.page.waitForSelector('#navi a[data-stapel=kalender]');
     await o.page.click('#navi a[data-stapel=kalender]');
     await o.page.waitForFunction(() => location.hash === '#hallen');

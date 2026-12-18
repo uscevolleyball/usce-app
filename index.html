@@ -48,6 +48,17 @@
         <button type="button" data-thema="system">Wie Gerät</button>
       </div>
     </div>
+    <div class="menue-gruppe" id="menueSprache">
+      <span class="menue-label">🌐 Sprache / Language</span>
+      <div class="umschalter menue-thema" role="group" aria-label="Sprache / Language">
+        <button type="button" data-sprache="de">Deutsch (DE)</button>
+        <button type="button" data-sprache="en">English (EN)</button>
+      </div>
+    </div>
+    <details class="menue-eintrag" id="menueLayout">
+      <summary>🎨 Layout</summary>
+      <div id="layoutInhalt"></div>
+    </details>
     <div class="menue-gruppe" id="menueStart" hidden>
       <label class="menue-label" for="wahlStartseite">Startseite</label>
       <select id="wahlStartseite"></select>
@@ -147,5 +158,7 @@
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script src="tutorial.js"></script>
+  <script src="layout.js"></script>
+  <script src="sprache.js"></script>
 </body>
 </html>

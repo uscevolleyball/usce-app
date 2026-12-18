@@ -174,8 +174,11 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.evaluate(() => { location.hash = '#profil'; });
     await page.waitForSelector('#knopfInaktiv');
     await page.click('#knopfInaktiv');
-    ok(/Wirklich/.test(await page.textContent('#knopfInaktiv')), name + ': Inaktiv setzen fragt nach');
+    ok(/Wirklich/.test(await page.textContent('#inaktivFrage')) && await page.isVisible('#inaktivAbbrechen'), name + ': Inaktiv setzen fragt nach, mit Abbrechen');
+    await page.click('#inaktivAbbrechen');
+    ok(await page.isVisible('#knopfInaktiv') && await page.isHidden('#inaktivFrage') && !aufrufe.some(a => a.aktion === 'inaktivSetzen'), name + ': Abbrechen schließt die Frage, nichts gesendet');
     await page.click('#knopfInaktiv');
+    await page.click('#inaktivJa');
     await page.waitForSelector('#inaktivKarte', { timeout: 8000 });
     ok(aufrufe.some(a => a.aktion === 'inaktivSetzen') && await page.isHidden('#navi'), name + ': inaktiv → nur Startseite, keine Reiter');
     await page.screenshot({ path: `${OUT}/h-${name}-inaktiv.png` });

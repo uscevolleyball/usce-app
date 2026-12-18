@@ -237,7 +237,7 @@ assert.deepStrictEqual(pushes[0].an, ['basti@example.org', 'philipp@example.org'
 assert.strictEqual(EIN().zelle(zeileVon(EIN(), z => z[6] === 'nina@example.org'), 12), 'Zahlungsmail');
 assert.strictEqual(ctx.AppTaeglich().entwuerfe, 0, 'nur einmal');
 // Beitrag: teuerster Semester-Tarif vor Saisonkarte + Zusatz
-let bt = JSON.parse(JSON.stringify(ctx.appBeitragFuer_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), ['Kleinfeld', 'U18', '1LL Mixed'])));
+let bt = JSON.parse(JSON.stringify(ctx.appBeitragFuer_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), ['Kleinfeld', 'U18', '1LL Mixed'], 'm')));   // 0.9.32: männlich → Mixedliga-Zusatz bleibt
 assert.deepStrictEqual(bt.posten.map(p => p.text), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)'], 'Semester vor Saisonkarte (0.9.2)'); assert.strictEqual(bt.summe, 180);
 
 // ── 3. Profil / Sichtbarkeit / Team ──
@@ -489,12 +489,17 @@ const tw = kader => JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader, 
 let k = tw(['Hobby Mixed', '1LL Mixed']);
 assert.deepStrictEqual(k.zeilen.map(z => [z.text, z.betrag, z.feld, z.bezahlt]), [['Ganze Saison', 180, 'saisonMixed', false], ['Ligagebühr Mixed (LL)', 20, '', null]], 'nur Mixed → Saisonkarte Mixed, Spalte zählt (nicht 1. Semester)');
 k = tw(['U18', '1LL Mixed']);
-assert.ok(k.art === 'semester' && k.tarif === 'Semesterbeitrag Großfeld' && k.zeilen.length === 3, 'Großfeld + Mixed → Großfeld-Semester (nicht die teurere Saisonkarte): ' + JSON.stringify(k));
+assert.ok(k.art === 'semester' && k.tarif === 'Semesterbeitrag Großfeld' && k.zeilen.length === 2, 'Großfeld + Mixed → Großfeld-Semester, 0.9.32: U18 + Mixed ohne Mixedliga-Zusatz: ' + JSON.stringify(k));
+// 0.9.32: Mixedliga-Zusatz nur für reine Mixed-Spieler:innen und männliche Spieler
+const tg = (kader, geschlecht) => JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader, geschlecht, sem1: false, sem2: false, sonder: false, saisonMixed: false, liga: null }))).zeilen.some(z => /Liga/.test(z.text));
+assert.ok(!tg(['2LLD', '1LL Mixed'], '') && !tg(['3DLL', '1LL Mixed'], 'w') && !tg(['U20', '2LL Mixed'], 'weiblich'), '2LLD/3DLL/U20 + Mixed: kein Zusatz');
+assert.ok(tg(['U18', '1LL Mixed'], 'm') && tg(['Hobby Mixed', '1LL Mixed'], 'w') && tg(['Kleinfeld', '1LL Mixed'], ''), 'männlich bzw. reine Mixed / andere Kader: Zusatz bleibt');
 k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Hobby Kraiwiesn'], sem1: true, sem2: false, sonder: false })));
 assert.ok(k.zeilen[0].feld === 'sem1' && k.zeilen[0].bezahlt === true, 'ohne Saisonkarten-Spalte: Rückfall auf 1. Semester');
 k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Kleinfeld'], sem1: false, sem2: false, sonder: true })));
 assert.ok(k.sonder && k.offen === 0 && k.zeilen.every(z => z.betrag === 0 && z.bezahlt === null));
-assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.appBeitragFuer_(o1, ['U18', '1LL Mixed']).posten.map(p => p.text))), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.appBeitragFuer_(o1, ['U18', '1LL Mixed']).posten.map(p => p.text))), ['Semesterbeitrag Großfeld']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.appBeitragFuer_(o1, ['U18', '1LL Mixed'], 'männlich').posten.map(p => p.text))), ['Semesterbeitrag Großfeld', 'Ligagebühr Mixed (LL)']);
 // Spalten werden über den Kopf-Anfang gefunden; Abhaken über mitgliedBezahlt
 const mlKopf = ML.z.findIndex(z => z && z.indexOf('Vorname') >= 0);
 ML.z[mlKopf].push('Saisonkarte Senior Hobby – 120 €', 'Saisonkarte Mixed – 180 €', 'Ligagebühr Mixed (LL) – 20 €');

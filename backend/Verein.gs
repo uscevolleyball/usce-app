@@ -499,20 +499,38 @@ function appBeitraege_(o) {
  * Semester-Tarif (Großfeld); nur sonst gilt eine Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby).
  * Zusatz (Ligabeitrag) kommt für die genannten Kader dazu.
  */
-function appTarifWahl_(alle, kader) {
+function appTarifWahl_(alle, kader, geschlecht) {
   var sem = null, saison = null, zusatz = [];
+  var befreit = appMixedZusatzBefreit_(kader, geschlecht);
   alle.forEach(function (x) {
     if (/trikot|camp/i.test(x.text)) return;   // 0.9.12: Trikot/Camp sind keine Mitgliedsbeiträge
-    if (!x.kader.some(function (k) { return kader.indexOf(k) >= 0; })) return;
-    if (/zusatz/i.test(x.art)) zusatz.push(x);
+    var treffer = x.kader.filter(function (k) { return kader.indexOf(k) >= 0; });
+    if (!treffer.length) return;
+    if (/zusatz/i.test(x.art)) {
+      // 0.9.32: Mixedliga-Zusatz entfällt für Mädels, die schon in 2LLD/3LLD/U20/U18 spielen (Basti 18.12.)
+      if (befreit && treffer.every(function (k) { return /mixed/i.test(k); })) return;
+      zusatz.push(x);
+    }
     else if (/saison/i.test(x.art)) { if (!saison || x.betrag > saison.betrag) saison = x; }
     else if (!sem || x.betrag > sem.betrag) sem = x;
   });
   return { haupt: sem || saison, zusatz: zusatz };
 }
 
-function appBeitragFuer_(o, kader) {
-  var w = appTarifWahl_(appBeitraege_(o), kader);
+/**
+ * 0.9.32 (Basti 18.12.): Wer in 2LLD, 3LLD (im Sheet „3DLL“), U20 oder U18 spielt und zusätzlich Mixed, zahlt den
+ * Mixedliga-Zusatz (+20 €) nicht – gilt für Mädels. Reine Mixed-Spieler:innen und männliche Spieler zahlen ihn weiter.
+ * Geschlecht kommt aus einer Spalte „Geschlecht“ der Mitgliederliste, falls vorhanden (m/männlich → zahlt);
+ * ohne diese Spalte zählt allein der Damen-/Nachwuchskader (Annahme: diese Kader sind Mädchen-/Damenteams).
+ */
+var APP_MIXED_BEFREIT_RE = /^(2\s*ll\s*d|3\s*(ll\s*d|d\s*ll)|u\s*20|u\s*18)/i;
+function appMixedZusatzBefreit_(kader, geschlecht) {
+  if (/^(m|männlich|maennlich|male|herr|bub|junge)\b/i.test(String(geschlecht || '').trim())) return false;
+  return (kader || []).some(function (k) { return APP_MIXED_BEFREIT_RE.test(String(k).trim()); });
+}
+
+function appBeitragFuer_(o, kader, geschlecht) {
+  var w = appTarifWahl_(appBeitraege_(o), kader, geschlecht);
   var posten = (w.haupt ? [w.haupt] : []).concat(w.zusatz);
   return { posten: posten, summe: Math.round(posten.reduce(function (s, x) { return s + x.betrag; }, 0) * 100) / 100 };
 }
@@ -533,7 +551,7 @@ function appTarifFeld_(text) {
  * Sonderregelung (Checkbox, Trainer:innen laut Finanzen) = beitragsfrei.
  */
 function appBeitragKarte_(o, m, tarife) {
-  var w = appTarifWahl_(tarife || appBeitraege_(o), m.kader), haupt = w.haupt;
+  var w = appTarifWahl_(tarife || appBeitraege_(o), m.kader, m.geschlecht), haupt = w.haupt;
   var sonder = m.sonder === true || m.sonder === 'TRUE';
   var zeilen = [], art = '';
   var z = function (text, betrag, feld, bezahlt) { return { text: text, betrag: sonder ? 0 : betrag, standard: betrag, feld: feld, bezahlt: sonder ? null : bezahlt }; };
@@ -604,10 +622,12 @@ function appMeinProfil_(b) {
   var e = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0] || null;
   var kader = m ? m.kader : b.spielt;
   var p = { ok: true, name: b.name, email: b.email, sichtbar: b.sichtbar, mitglied: !!m, rollen: b.rollen, spielt: b.spielt,
-    beitrag: appBeitragFuer_(o, kader), konto: m || e ? appKonto_(o) : null };
+    beitrag: appBeitragFuer_(o, kader, m ? m.geschlecht : ""), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
   var meld = m ? appZahlungMeldungen_(o) : {};
   if (m) { p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
+  var trWahlen = m ? appTrikotWahlen_(o) : [];
+  if (m) p.trikotInfo = appTrikotInfo_(m.id, trWahlen);   // 0.9.32
   var ce = appCampEinstellungen_();
   p.campFreigegeben = ce.freigegeben;
   if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
@@ -624,7 +644,8 @@ function appMeinProfil_(b) {
   try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); } catch (x) { console.error('Profilbild: ' + x); }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
-      beitrag: appBeitragFuer_(o, x.kader), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x) };
+      beitrag: appBeitragFuer_(o, x.kader, x.geschlecht), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x),
+      trikotInfo: appTrikotInfo_(x.id, trWahlen) };
   });
   // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
   var famIds = appListe_(b.mitgliedsId), eltern = appWer_(b.email) === 'eltern';
@@ -2545,6 +2566,14 @@ function appZahlungAbgleich_(b, a) {
 }
 
 /** Trikot-Preis aus der Tariftabelle in Finanzen (Zeile, deren Text „Trikot“ enthält), sonst ohne Betrag. */
+/** 0.9.32: Trikotstatus einer Karte fürs Profil: neu (ab Stichtag eingetreten), Nummer, bezahlt (Bestand/Ja). */
+function appTrikotInfo_(id, wahlen) {
+  var eigene = (wahlen || []).filter(function (w) { return w.id === id; });
+  var mitNr = eigene.filter(function (w) { return w.nummer; })[0] || eigene[0] || null;
+  var bez = eigene.map(function (w) { return appTrikotBezahlt_(id, w); }).filter(String)[0] || '';
+  return { neu: appTrikotNeuesMitglied_(id), nummer: mitNr ? mitNr.nummer : 0, bezahlt: bez, stichtag: APP_TRIKOT_STICHTAG };
+}
+
 function appTrikot_(o, tarife) {
   var t = (tarife || appBeitraege_(o)).filter(function (x) { return /trikot/i.test(x.text); })[0];
   return t ? { text: t.text, betrag: t.betrag } : { text: 'Trikot', betrag: APP_TRIKOT_PREIS };
@@ -2866,8 +2895,15 @@ function AppViertelstunde() {
   return r;
 }
 
+// 0.9.30 (Basti 18.12.): automatische Absage AUS, solange nicht alle Kader in der App sind (nur Hobby Kraiwiesen live,
+// Rest läuft über Klubraum). Wieder einschalten nur auf Bastis Wunsch: Skripteigenschaft MINDEST_AUTO = an.
+function appMindestAutoAn_() {
+  try { return String(PropertiesService.getScriptProperties().getProperty('MINDEST_AUTO') || '').toLowerCase() === 'an'; } catch (x) { return false; }
+}
+
 function appMindestPruefen_() {
-  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [] };
+  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [], aus: !appMindestAutoAn_() };
+  if (out.aus) return out;
   if (!Object.keys(regeln).length) return out;
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), hIso = appIso_(appHeute_()), jetzt = appJetztMin_();
   var erledigt = appJsonProp_('MINDEST_GEPRUEFT'), neuErledigt = {};
@@ -3132,7 +3168,8 @@ function appMeineHauptKader_(o, b) {
 function appSpieltage_(b, a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
   var ab = appSaisonBeginn_(appHeute_()), bis = new Date(ab.getFullYear() + 1, 7, 31), live = appLiveLinks_();
-  var hauptK = appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen;
+  // 0.9.32: Ansicht Mitglied sieht alle Spieltage nur lesend (Basti 18.12.)
+  var hauptK = a.ansicht === 'spieler' ? [] : appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen;
   var liste = appJkDaten_(o).filter(function (j) { return j.kader && j.d >= ab && j.d <= bis; }).map(function (j) {
     var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), kader = appListe_(j.kader);
     var links = {};
@@ -3140,7 +3177,7 @@ function appSpieltage_(b, a) {
     var meins = kader.some(function (k) { return hauptK.indexOf(k) >= 0; });
     return { id: j.sid || ('JK|' + iso), quelle: j.quelle, datum: iso, kader: kader, bezeichnung: j.bezeichnung, ort: ort, beginn: j.beginn || '',
       heim: appIstHeimOrt_(ort), live: links, von: j.von || '',
-      darfAendern: j.quelle === 'app' && (obmannDarf || appDarfSpieltag_(o, b, kader, false)), darfLive: obmannDarf || meins };
+      darfAendern: j.quelle === 'app' && a.ansicht !== 'spieler' && (obmannDarf || appDarfSpieltag_(o, b, kader, false)), darfLive: obmannDarf || meins };
   }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
   return { ok: true, spieltage: liste, darfEintragen: obmannDarf || hauptK.length > 0, kaderWahl: obmannDarf ? Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }) : hauptK.sort(),
     orte: APP_SPIELORTE, stand: new Date().toISOString() };
@@ -3435,7 +3472,8 @@ function appTerminBearbeiten_(b, a) {
     if (idx < 0) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     var w = alle[idx], d0 = w[1] instanceof Date ? w[1] : null;
     if (!d0) return appFehler_('STATUS', 'Termin ohne Datum.');
-    if (d0 < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine bitte direkt im Tab Termine bzw. in der Trainerdatei ändern.');
+    // 0.9.32: vergangene Termine einzeln bearbeitbar (Basti 18.12.); übermittelte PRAE-Monate bleiben unangetastet (appStundenPlan_)
+    if (d0 < appHeute_() && a.zukunft) return appFehler_('STATUS', 'Vergangene Termine nur einzeln ändern („Nur diesen Termin“).');
     var aend = {};
     if (ort !== String(w[7] || '').trim()) aend.ort = ort;
     if (beginn !== appZeitText_(w[3])) aend.beginn = beginn;
@@ -3514,6 +3552,38 @@ function appTerminBearbeiten_(b, a) {
   if (trainingsOk) text += ' Tab Trainings ist angepasst.';
   if (hinweise.length) text += ' ' + hinweise.join(' ');
   return { ok: true, text: text, anzahl: ziel.length };
+}
+
+/**
+ * 0.9.32: Abgesagten/entfallenen Termin rückwirkend als durchgeführt markieren (Basti 18.12.: Training fand statt,
+ * obwohl sich niemand anmelden konnte). Status → „geplant“ (= hat stattgefunden), Grund „Durchgeführt (nachgetragen)“,
+ * „geändert von“ gesetzt, damit TermineErzeugen die Zeile behält. Ausfall-Vermerk der Haupttrainer:in wird entfernt
+ * (nicht in übermittelten Monaten). Erlaubt: Obmann (Ansicht Obmann) oder Haupttrainer:in bzw. Verantwortliche.
+ */
+function appTerminDurchgefuehrt_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Termine');
+  if (!s) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
+  var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen && String(a.ansicht || '') === 'obmann';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var t;
+  try {
+    var r = appTerminZeile_(s, a.id);
+    if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    t = r.werte;
+    if (!obmann && !appDarfAbsagen_(o, t, b)) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Trainings.');
+    var st = String(t[11] || 'geplant');
+    if (st !== 'abgesagt' && st !== 'entfällt') return appFehler_('STATUS', 'Dieser Termin ist nicht abgesagt.');
+    if (!(t[1] instanceof Date) || t[1] > appHeute_()) return appFehler_('STATUS', 'Nur für heutige oder vergangene Termine – künftige Absagen bitte zurücknehmen.');
+    s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', 'Durchgeführt (nachgetragen von ' + b.name + ')']]);
+    s.getRange(r.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+  } finally {
+    lock.releaseLock();
+  }
+  var td = appTrainerDateien_(o), id = td.dateien[appNorm_(t[9])];
+  if (id && !appSpielerTraining_({ training: t[5], kader: t[6] })) appAusfallEntfernen_({ trainerDatei: id }, t[1], 'Abgesagt: ' + t[5]);
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Als durchgeführt eingetragen.' };
 }
 
 function appTagText_(d) { return d instanceof Date ? ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() : String(d || ''); }
@@ -3634,7 +3704,19 @@ function appTerminIdsUmstellen_(o, neu) {
 // Wahl je Mitglied und Gruppe: Tab „App-Trikots“ der Obmann-Datei.
 
 var APP_TAB_TRIKOT = 'App-Trikots';
-var APP_KOPF_TRIKOT = ['Mitglieds-ID', 'Name', 'Gruppe', 'Nummer', 'Ersatz', 'Stimme (Variante)', 'Größe', 'Geändert am', 'Geändert von'];
+var APP_KOPF_TRIKOT = ['Mitglieds-ID', 'Name', 'Gruppe', 'Nummer', 'Ersatz', 'Stimme (Variante)', 'Größe', 'Geändert am', 'Geändert von', 'Trikot bezahlt'];
+// 0.9.32 (Basti 18.12.): Nummern bisheriger Mitglieder = vorhandenes Trikot, gilt als bezahlt („Bestand“).
+// Wer ab dem Stichtag eintritt (Skripteigenschaft EINTRITT, gesetzt beim Anlegen über die App), braucht ein neues Trikot.
+var APP_TRIKOT_STICHTAG = '2027-01-01';
+function appTrikotNeuesMitglied_(id) { var e = appEintritte_()[String(id || '')]; return !!e && String(e) >= APP_TRIKOT_STICHTAG; }
+/** Bezahlt-Status einer Trikot-Zeile: 'bestand' | 'ja' | '' (offen). */
+function appTrikotBezahlt_(id, w) {
+  var v = String((w && w.bezahlt) || '').trim();
+  if (/^ja$/i.test(v)) return 'ja';
+  if (/^bestand$/i.test(v)) return 'bestand';
+  if (/^offen$/i.test(v)) return '';   // vom Obmann ausdrücklich auf offen gestellt
+  return appTrikotNeuesMitglied_(id) ? '' : (w && w.nummer ? 'bestand' : '');
+}
 var APP_TRIKOT_ORDNER = 'App Trikots', APP_TRIKOT_BILD_MAX = 700000, APP_TRIKOT_MAX_VAR = 4;
 var APP_TRIKOT_START = { gruppen: [
   { id: 'G1', name: 'Minivolleys', kader: ['Minivolleys'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] },
@@ -3701,18 +3783,27 @@ function appTrikotSpeichernEinst_(e) { PropertiesService.getScriptProperties().s
 function appTrikotNeueId_(e, p) { e.nr += 1; return p + e.nr; }
 
 function appTrikotTab_(o) {
-  return o.getSheetByName(APP_TAB_TRIKOT) || appBlatt_(o, APP_TAB_TRIKOT, 'Trikotnummer, Größe und Stimme für die Trikot-Variante je Mitglied und Trikot-Gruppe (aus der App)',
-    APP_KOPF_TRIKOT, [95, 200, 130, 70, 70, 160, 80, 130, 160]);
+  var s = o.getSheetByName(APP_TAB_TRIKOT);
+  if (!s) return appBlatt_(o, APP_TAB_TRIKOT, 'Trikotnummer, Größe und Stimme für die Trikot-Variante je Mitglied und Trikot-Gruppe (aus der App)',
+    APP_KOPF_TRIKOT, [95, 200, 130, 70, 70, 160, 80, 130, 160, 110]);
+  // 0.9.32: Spalte „Trikot bezahlt“ an bestehende Tabs anhängen (Layout der Spalte davor)
+  var n = APP_KOPF_TRIKOT.length;
+  if (s.getMaxColumns() < n) {
+    s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+    try { s.getRange(1, n - 1, Math.max(s.getMaxRows(), 2), 1).copyTo(s.getRange(1, n, Math.max(s.getMaxRows(), 2), 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); s.setColumnWidth(n, 110); } catch (x) { console.error('Trikot-Layout: ' + x); }
+  }
+  if (String(s.getRange(2, n).getValue()) !== APP_KOPF_TRIKOT[n - 1]) s.getRange(2, n).setValue(APP_KOPF_TRIKOT[n - 1]);
+  return s;
 }
 
 function appTrikotWahlen_(o) {
   var s = o.getSheetByName(APP_TAB_TRIKOT), out = [];
   if (!s || s.getLastRow() < APP.R0) return out;
-  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_TRIKOT.length).getValues().forEach(function (z, i) {
+  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, Math.min(APP_KOPF_TRIKOT.length, s.getMaxColumns())).getValues().forEach(function (z, i) {
     var id = String(z[0] || '').trim(), g = String(z[2] || '').trim();
     if (!id || !g) return;
     out.push({ id: id, name: String(z[1] || ''), gruppe: g, nummer: Number(z[3]) || 0, ersatz: z[4] === true || /^ja$/i.test(String(z[4])),
-      stimme: String(z[5] || '').trim(), groesse: String(z[6] || '').trim(), zeile: APP.R0 + i });
+      stimme: String(z[5] || '').trim(), groesse: String(z[6] || '').trim(), bezahlt: String(z[9] || '').trim(), zeile: APP.R0 + i });
   });
   return out;
 }
@@ -3720,9 +3811,11 @@ function appTrikotWahlen_(o) {
 /** Zeile für Mitglied+Gruppe schreiben (felder: nummer, ersatz, stimme, groesse – nur gesetzte werden geändert). */
 function appTrikotZeileSetzen_(o, m, gruppe, felder, von) {
   var s = appTrikotTab_(o), alt = appTrikotWahlen_(o).filter(function (w) { return w.id === m.id && w.gruppe === gruppe.id; })[0];
-  var w = alt || { nummer: 0, ersatz: false, stimme: '', groesse: '' };
+  var w = alt || { nummer: 0, ersatz: false, stimme: '', groesse: '', bezahlt: '' };
   Object.keys(felder).forEach(function (k) { w[k] = felder[k]; });
-  var zeile = [m.id, m.nachname + ' ' + m.vorname, gruppe.id, w.nummer || '', !!w.ersatz, w.stimme || '', w.groesse || '', new Date(), von];
+  // 0.9.32: Nummer eines bisherigen Mitglieds → vorhandenes Trikot, als bezahlt markieren
+  if (w.nummer && !w.bezahlt && !appTrikotNeuesMitglied_(m.id)) w.bezahlt = 'Bestand';
+  var zeile = [m.id, m.nachname + ' ' + m.vorname, gruppe.id, w.nummer || '', !!w.ersatz, w.stimme || '', w.groesse || '', new Date(), von, w.bezahlt || ''];
   if (alt) s.getRange(alt.zeile, 1, 1, zeile.length).setValues([zeile]);
   else s.appendRow(zeile);
 }
@@ -3770,7 +3863,8 @@ function appTrikot2_(b, a) {
       var mitglieder = alle.filter(function (m) { return appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length; }).map(function (m) {
         ids[m.id] = true;
         var w = wahlen.filter(function (x) { return x.id === m.id && x.gruppe === g.id; })[0] || {};
-        return { id: m.id, name: m.nachname + ' ' + m.vorname, kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '' };
+        return { id: m.id, name: m.nachname + ' ' + m.vorname, kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '',
+          neu: appTrikotNeuesMitglied_(m.id), bezahlt: appTrikotBezahlt_(m.id, w) };
       }).sort(function (x, y) { return (x.nummer || 999) - (y.nummer || 999) || x.name.localeCompare(y.name); });
       var darfDesign = obmann ? false : (g.design || []).indexOf(b.email) >= 0;
       return { id: g.id, name: g.name, kader: g.kader, von: g.von, bis: g.bis, ersatzVon: g.ersatzVon, ersatzBis: g.ersatzBis, groessen: g.groessen || [], ohneNummern: !!g.ohneNummern,
@@ -3792,6 +3886,7 @@ function appTrikot2_(b, a) {
       var belegt = appTrikotBelegt_(wahlen, g.id, m.id);
       return { id: g.id, name: g.name, von: g.von, bis: g.bis, groessen: g.groessen || [], ohneNummern: !!g.ohneNummern, belegt: Object.keys(belegt).map(Number),
         nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '', stimmen: appTrikotStimmen_(wahlen, g.id),
+        neu: appTrikotNeuesMitglied_(m.id), bezahlt: appTrikotBezahlt_(m.id, w),
         varianten: e.varianten.filter(function (v) { return v.gruppe === g.id && v.status === 'frei'; }).map(function (v) { return appTrikotVarianteOut_(v, false); }) };
     }) };
   }).filter(function (k) { return k.gruppen.length; });
@@ -3962,6 +4057,18 @@ function appTrikotWahl_(b, a) {
     appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: !!alt.ersatz && nr === alt.nummer, groesse: gr, stimme: st }, b.name);
   } finally { lock.releaseLock(); }
   return { ok: true, text: 'Trikot für ' + m.vorname + ' gespeichert' + (nr ? ' – Nummer ' + nr : '') + '.' };
+}
+
+/** 0.9.32: Obmann hakt das Trikot eines neuen Mitglieds als bezahlt ab (oder nimmt es zurück). */
+function appTrikotBezahltSetzen_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Trikotzahlungen hakt der Obmann ab.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), e = appTrikotEinst_(), g = e.gruppen.filter(function (x) { return x.id === a.gruppe; })[0];
+  if (!g) return appFehler_('EINGABE', 'Trikot-Gruppe nicht gefunden.');
+  var m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === a.id; })[0];
+  if (!m) return appFehler_('EINGABE', 'Mitglied nicht gefunden.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { appTrikotZeileSetzen_(o, m, g, { bezahlt: a.wert ? 'Ja' : 'Offen' }, b.name); } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Trikot ' + m.vorname + ' ' + m.nachname + (a.wert ? ': bezahlt.' : ': wieder offen.') };
 }
 
 /** Obmann/Trainer:in: Nummer (auch Ersatz) für ein Mitglied setzen oder freigeben. */

@@ -39,15 +39,18 @@ const THEMEN = [
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: [],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live, Fanshop, Kollektionen.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
-      '<strong>Nach links oder rechts wischen</strong> dreht den Stapel wie einen Würfel zum nächsten bzw. vorigen Reiter und öffnet ihn. Die Punkte zeigen, wo du im Stapel bist. Am PC: mit der Maus ziehen oder Pfeiltasten.',
+      '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Die untere Leiste wird nur noch angetippt (am PC: Pfeiltasten).',
+      'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
       'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
-      'Genauso die <strong>Update-Karten</strong> auf der Startseite: seitlich wischen dreht sie wie einen Würfel endlos weiter, nach unten wischen scrollt ganz normal die Seite.'],
-    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht zum nächsten.' }] },
+      'Die <strong>Update-Karten</strong> auf der Startseite: auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
+    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Zum nächsten Reiter wischst du in der Mitte des Bildschirms.' },
+      { ziel: '#reiterLeiste', text: 'Die Reiter des aktiven Stapels – antippen springt direkt hin.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
-    text: ['☰ oben rechts: hell/dunkel, Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
+    text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten und Hintergrund – die Schrift passt sich automatisch an), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
     tour: [{ ziel: '#menueKnopf', text: 'Menü öffnen – tipp drauf!', klick: true },
       { ziel: '#menueKalender summary', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
-      { ziel: '#menuePush summary', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' }] },
+      { ziel: '#menuePush summary', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
+      { ziel: '#menueLayout summary', text: 'Layout: Farben nach deinem Geschmack, mit Vorlagen und „Zurücksetzen“.' }] },
   { id: 'events', kapitel: 'grund', titel: 'Events und Livestreams', seiten: ['events', 'live'],
     text: ['Reiter <strong>Events</strong>: Heimspiele, Weihnachtsfeier, Grillfest.', 'Reiter <strong>Live</strong>: YouTube-Livestreams unserer Heimspiele und die Bibliothek vergangener Übertragungen.'],
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
@@ -73,7 +76,7 @@ const THEMEN = [
 
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
-    text: ['Reiter <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>.',
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.tk[data-termin], #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
@@ -109,12 +112,14 @@ const THEMEN = [
     text: ['Profil → <strong>„Inaktiv setzen“</strong>: die App ruht bis auf die Startseite.', 'Zurück mit <strong>„Reaktivieren“</strong> – der Obmann teilt dich wieder einem Kader zu.'] },
 
   // ── Trainer:in ──
-  { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Woche, Monat', seiten: ['termine'],
-    text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Woche und Monat wechseln.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
+  { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
+    text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
+      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '[data-sicht]', text: 'Liste, Woche oder Monat – wie du magst.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht.',
-      'Haupttrainer:in kann eine <strong>Vertretung</strong> wählen; bis zu 2 <strong>Assistenzen</strong> eintragen (Stunden landen in deren Datei).'] },
+      'Haupttrainer:in kann eine <strong>Vertretung</strong> wählen; bis zu 2 <strong>Assistenzen</strong> eintragen (Stunden landen in deren Datei).',
+      'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, „automatisch absagen“.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
@@ -192,6 +197,7 @@ const THEMEN = [
   { id: 'o-bearbeiten', kapitel: 'obmann', titel: 'Termin bearbeiten: Ort, Uhrzeit, Haupttrainer:in', seiten: [],
     text: ['In der Obmann-Ansicht einen Termin öffnen → oben rechts <strong>✏️</strong>.',
       'Ort (Auswahl: VS Eugendorf, MS Eugendorf, VS Kraiwiesen), Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
+      'Auch <strong>vergangene</strong> Termine lassen sich bearbeiten (nur dieser Termin).',
       'Alles zieht mit: Beginn/Ende in den Trainerdateien aller Trainer:innen des Termins (bei neuer Haupttrainer:in wandern die Stunden in deren Datei), bei „künftige“ auch der Tab Trainings. Schon übermittelte PRAE-Monate bleiben unangetastet – die Vorschau sagt dir vorher, was betroffen ist.'],
     tour: [{ seite: 'termine', ansicht: 'obmann', ziel: 'a[data-termin], .termin, #termineInhalt', text: 'Öffne einen Termin – tipp drauf!', klick: true },
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
@@ -437,6 +443,15 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.32', punkte: [
+    { kapitel: 'grund', text: 'Reiter wechseln: jetzt in der Mitte des Bildschirms seitlich wischen – oben zeigt eine kleine Leiste die Reiter des Stapels. Die untere Leiste wird nur noch angetippt.', thema: 'stapel' },
+    { kapitel: 'grund', text: 'Im Menü ☰: Sprache (Deutsch/English) und Layout – eigene Farben für Linien, Tasten, Karten und Hintergrund, Schrift passt sich automatisch an.', thema: 'menue' },
+    { kapitel: 'grund', text: 'Am iPhone: einmal im Browser angemeldet, dann auf den Startbildschirm gelegt – die App übernimmt die Anmeldung, kein neuer Code nötig.', thema: 'startbildschirm' },
+    { kapitel: 'grund', text: 'Profilbild: neuer Hochladen-Knopf mit Fortschrittsring. Termine laden schneller (Vorladen im Hintergrund, schnellerer Server-Zwischenspeicher).', thema: 'profil' },
+    { kapitel: 'spieler', text: 'Kalender: neben Termine jetzt auch Spieltage. Woche zeigt 3 Tage, wischen für mehr; Tipp auf einen Tag öffnet die Tagesansicht.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Trikot: bisherige Nummern gelten als bezahlt, neue Mitglieder ab 1.1.2027 brauchen ein neues Trikot.', thema: 'trikot' },
+    { kapitel: 'trainer', text: 'Termine: Tagesansicht, Woche mit 3 Tagen zum Wischen. Abgesagte Trainings rückwirkend „✓ Hat doch stattgefunden“ setzen.', thema: 't-absagen' },
+    { kapitel: 'obmann', text: 'Vergangene Termine bearbeiten und auf durchgeführt setzen. Trikotnummern: Bezahlt-Marke je Nummer antippen. Mixed-Zusatz entfällt für Mädels aus 2LLD, 3LLD, U20, U18.', thema: 'o-bearbeiten' }] },
   { version: '0.9.30', punkte: [
     { kapitel: 'grund', text: 'Neuer Reiter Kollektionen neben dem Fanshop: Unterreiter je Saison (Frühling bis Japan) mit allen Einzelteilen als eigene Karten. Weiterhin nur ein Entwurf.', thema: 'fanshop' }] },
   { version: '0.9.29', punkte: [
