@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.33',
+  VERSION: '0.9.34',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -552,7 +552,7 @@ function appTermine_(b, a) {
       t.kannZusagen = !vergangen && t.status === 'geplant' && !appTerminBegonnen_(t);
       if (typeof appRegelInfo_ === 'function') appRegelInfo_(t, b, zs, zusagen);   // 0.9.14: Frist, Ampel, Min/Max
     }
-    t.pflicht = appPflichtKader_(t.kader);
+    t.pflicht = appPflichtTraining_(t.training);   // 0.9.34
     if (zs.length && (alle || spieler || t.grundAnzeige)) t.zusagen = appZusagenListe_(zs, !spieler);
     t.vergangen = vergangen;
     delete t.weitere;
@@ -570,7 +570,7 @@ function appTermine_(b, a) {
   appTurniere_(o, b, ab, bis, einsaetze, modus).forEach(function (t) {
     // 0.9.8: Zu-/Absage auch für Turniere
     var zs = zusagen[t.id] || [];
-    t.pflicht = appPflichtKader_(t.kader);
+    t.pflicht = appPflichtKader_(t.kader, o);   // 0.9.34: Turnier gilt als Pflicht, wenn ein Training dieses Kaders Begründung verlangt
     if (modus === 'spieler') {
       var meine = zs.filter(function (x) { return appMeineZeile_(x.email, x.name, b); })[0];
       t.meineAntwort = meine ? meine.antwort : '';
@@ -1892,8 +1892,8 @@ function appZusage_(b, a) {
       id = t.id; datumText = w[1]; titel = w[5]; kader = t.kader;
       termin = t;
     }
-    // Abmeldepflicht (Leistungskader, Walters Gruppe): Absage nur mit Grund, „Sonstiges“ mit Text
-    if (antwort === 'ab' && appPflichtKader_(kader) && !appIstNurGast_(b)) {
+    // Absage nur mit Grund, „Sonstiges“ mit Text – 0.9.34: entscheidet die Haupttrainer:in je Training (Trainingsregel „grund“)
+    if (antwort === 'ab' && (termin ? appPflichtTraining_(termin.training) : appPflichtKader_(kader, o)) && !appIstNurGast_(b)) {
       if (!grund) return appFehler_('EINGABE', 'Bitte einen Grund für die Absage wählen.');
       if (grund === 'sonstiges' && !kommentar) return appFehler_('EINGABE', 'Bitte kurz schreiben, warum du nicht kommen kannst.');
     }
@@ -1960,20 +1960,28 @@ function appZusagenListe_(zs, mitGrund) {
 }
 
 /**
- * Abmeldepflicht mit Begründung (Basti 15.12.): Leistungskader (U14 LK, U16 LK, U18 LK) und Walters Gruppe (U18 T1, U20, 2LLD).
- * Anpassbar ohne Code über die Skripteigenschaft PFLICHT_KADER (Kader mit Komma getrennt).
+ * 0.9.34 (Basti 18.12.): Die Vereinsregel „Abmeldepflicht mit Begründung“ (Leistungskader + Walters Gruppe) ist weg.
+ * Ob eine Absage begründet werden muss, legt die Haupttrainer:in je Training fest (Trainingsregel grund: true/false,
+ * abgefragt bei der Ersteinrichtung). Die alte Liste dient nur noch als Vorschlag im Dialog.
  */
-var APP_PFLICHT_STANDARD = ['U14 LK', 'U16 LK', 'U18 LK', 'U18 T1', 'U20', '2LLD'];
-var APP_PFLICHT_LISTE = null;
-function appPflichtKader_(kader) {
-  var norm = function (k) { return String(k).replace(/\s+/g, '').toLowerCase(); };
-  if (!APP_PFLICHT_LISTE) {
-    var liste = APP_PFLICHT_STANDARD;
-    try { var p = PropertiesService.getScriptProperties().getProperty('PFLICHT_KADER'); if (p) liste = appListe_(p); } catch (x) { }
-    APP_PFLICHT_LISTE = liste.map(norm);
-  }
-  var l = APP_PFLICHT_LISTE;
+var APP_PFLICHT_VORSCHLAG = ['U14 LK', 'U16 LK', 'U18 LK', 'U18 T1', 'U20', '2LLD'];
+function appPflichtVorschlag_(kader) {
+  var norm = function (k) { return String(k).replace(/\s+/g, '').toLowerCase(); }, l = APP_PFLICHT_VORSCHLAG.map(norm);
   return appListe_(kader).some(function (k) { return l.indexOf(norm(k)) >= 0; });
+}
+/** Absage nur mit Begründung (und An-/Abmeldepflicht) für dieses Training? */
+function appPflichtTraining_(training) {
+  var r = typeof appRegeln_ === 'function' ? appRegeln_()[String(training || '').trim()] : null;
+  return !!(r && r.grund === true);
+}
+/** Kader-Anzeige (Anwesenheit): mindestens ein Training dieses Kaders verlangt eine Begründung. */
+function appPflichtKader_(kader, o) {
+  var regeln = typeof appRegeln_ === 'function' ? appRegeln_() : {}, mit = Object.keys(regeln).filter(function (k) { return regeln[k] && regeln[k].grund === true; });
+  if (!mit.length) return false;
+  var ks = appListe_(kader);
+  return appTermineRoh_(o || SpreadsheetApp.openById(APP.OBMANN_ID)).some(function (t) {
+    return mit.indexOf(String(t.training).trim()) >= 0 && appListe_(t.kader).some(function (k) { return ks.indexOf(k) >= 0; });
+  });
 }
 
 /** Darf absagen: Haupttrainer:in; bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
@@ -2355,8 +2363,9 @@ function appMitglieder_(b, a) {
     r.mitglieder = aktiv.filter(function (x) { return kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
-        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); return x; }
-        var t = {};
+        var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; return x; }
+        var t = { kopf: kopf };
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
         return t;
       });

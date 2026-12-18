@@ -76,7 +76,7 @@ const THEMEN = [
 
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
-    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>.',
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.tk[data-termin], #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
@@ -121,7 +121,8 @@ const THEMEN = [
       'Haupttrainer:in kann eine <strong>Vertretung</strong> wählen; bis zu 2 <strong>Assistenzen</strong> eintragen (Stunden landen in deren Datei).',
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
-    text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, „automatisch absagen“.',
+    text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
+      'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertrainings (Zusatztraining, Urlaub)', seiten: ['eingaben'],
@@ -142,7 +143,7 @@ const THEMEN = [
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
-    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
+    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
     text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend.'],
@@ -443,6 +444,13 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.34', punkte: [
+    { kapitel: 'grund', text: '„Heute“-Knopf in Termine und Spieltage: springt zum heutigen Tag bzw. zur Heute-Linie zwischen den Spieltagen.', thema: 'zusagen' },
+    { kapitel: 'grund', text: 'Layout: fünf fertige Vorlagen (Schwarz-Rot, Blau-Weiß, Orange-Schwarz, Lila-Gold, Petrol-Anthrazit), Name für eigene Layouts jetzt groß über „Speichern“.', thema: 'menue' },
+    { kapitel: 'grund', text: 'Update-Karten sind schmäler und zeigen oben die Punkte – so ist klar, dass du hier die Karten wischst, nicht den Reiter.', thema: 'stapel' },
+    { kapitel: 'trainer', text: 'Mitglieder, Anwesenheit und Trikot zeigen Profilbilder – antippen öffnet das Profil, „‹ Zurück“ führt zurück.', thema: 't-kader' },
+    { kapitel: 'trainer', text: 'Einrichtung: je Training legst du selbst fest, ob eine Absage begründet werden muss (die bisherige Vereinsregel entfällt), dazu Erinnerung an die Mitglieder.', thema: 't-regeln' },
+    { kapitel: 'obmann', text: 'Mitgliederliste mit Profilbildern. Begründungspflicht bei Absagen entscheidet jetzt die Haupttrainer:in je Training.', thema: 'o-trainings' }] },
   { version: '0.9.32', punkte: [
     { kapitel: 'grund', text: 'Reiter wechseln: jetzt in der Mitte des Bildschirms seitlich wischen – oben zeigt eine kleine Leiste die Reiter des Stapels. Die untere Leiste wird nur noch angetippt.', thema: 'stapel' },
     { kapitel: 'grund', text: 'Im Menü ☰: Sprache (Deutsch/English) und Layout – eigene Farben für Linien, Tasten, Karten und Hintergrund, Schrift passt sich automatisch an.', thema: 'menue' },
@@ -524,9 +532,12 @@ function updateNewsZeigen(b) {
       <ul class="news-liste neu-liste">${k.punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
       <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
       <button type="button" class="knopf knopf-klein" data-neu-zu="${esc(k.version)}"${i === 0 ? ' id="knopfNeuZu"' : ''}>Ausblenden</button></div></section>`;
-  ziel.innerHTML = karten.length === 1 ? karte(karten[0], 0)
-    : `<div class="neu-stapel" style="--n:${karten.length}"><div class="neu-bahn" tabindex="0" aria-label="Neuigkeiten – seitlich wischen, endlos">${karten.map(karte).join('')}</div>
-      <div class="neu-punkte" aria-hidden="true">${karten.map((k, i) => `<i class="${i ? '' : 'an'}"></i>`).join('')}</div></div>`;
+  // 0.9.34 (Basti 18.12.): Update-Karten schmäler als die übrigen Karten, Punkte OBEN – damit klar ist, dass hier
+  // die Karten selbst gewischt werden und nicht der Reiter
+  ziel.innerHTML = karten.length === 1 ? `<div class="neu-stapel neu-einzeln">${karte(karten[0], 0)}</div>`
+    : `<div class="neu-stapel" style="--n:${karten.length}">
+      <div class="neu-punkte neu-punkte-oben" aria-hidden="true"><span class="neu-zaehler">Updates</span>${karten.map((k, i) => `<i class="${i ? '' : 'an'}"></i>`).join('')}</div>
+      <div class="neu-bahn" tabindex="0" aria-label="Neuigkeiten – seitlich wischen, endlos">${karten.map(karte).join('')}</div></div>`;
   ziel.querySelectorAll('[data-neu-tour]').forEach((k) => k.addEventListener('click', () => { tourStarten(k.dataset.neuTour); }));
   ziel.querySelectorAll('[data-neu-anleitung]').forEach((k) => k.addEventListener('click', () => { location.hash = '#hilfe'; }));
   ziel.querySelectorAll('[data-neu-zu]').forEach((k) => k.addEventListener('click', () => {

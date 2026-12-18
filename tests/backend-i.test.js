@@ -222,6 +222,8 @@ const lena = sitzung('lena@example.org'), max = sitzung('max@example.org'), mari
 let r, ok = 0;
 const pruef = (bed, text) => { assert.ok(bed, text); ok++; };
 
+// 1) Abmeldepflicht – 0.9.34: nicht mehr per Vereinsregel, sondern Trainingsregel „grund: true“ der Haupttrainer:in
+props.TRAININGSREGELN = JSON.stringify({ 'Leistungskader': { min: 2, frist: 0, spaet: 3, grund: true } });
 // 1) Abmeldepflicht
 r = call({ aktion: 'zusage', token: lena, id: 'lk2', antwort: 'ab' });
 pruef(r.fehler === 'EINGABE' && /Grund/.test(r.text), 'Pflicht: Absage ohne Grund abgelehnt');

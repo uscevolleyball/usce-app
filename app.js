@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.32';
+const APP_VERSION = '0.9.34';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1430,9 +1430,9 @@ let listenScroll = null;   // Scrollposition der Liste, wenn man in einen Termin
 function terminSicht() { const s = lesen('usce.terminsicht'); return SICHTEN[s] ? s : 'liste'; }
 
 function sichtUmschalter(sicht) {
-  return `<div class="umschalter umschalter-klein sicht-umschalter" role="group" aria-label="Terminansicht">
+  return `<div class="sicht-zeile"><div class="umschalter umschalter-klein sicht-umschalter" role="group" aria-label="Terminansicht">
       ${Object.keys(SICHTEN).map((k) => `<button type="button" data-sicht="${k}" class="${k === sicht ? 'aktiv' : ''}" aria-pressed="${k === sicht}">${SICHTEN[k]}</button>`).join('')}
-    </div>`;
+    </div><button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button></div>`;
 }
 
 /** Neu zeichnen aus den zuletzt geladenen Daten (Blättern, Ansicht wechseln) – ohne Server. */
@@ -1665,6 +1665,14 @@ function termineLaden(b) {
       else if (sicht === 'liste' && saison && $('heuteAnker') && !ausGeraet) requestAnimationFrame(() => $('heuteAnker').scrollIntoView({ block: 'start' }));
     }
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
+    // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
+    ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => {
+      kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; kalenderTag = sicht === 'tag' ? isoVon(new Date()) : '';
+      if (sicht !== 'liste') { termineNeuZeichnen(); return; }
+      const z = $('heuteAnker');
+      if (z) z.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      else if (!termineSaison()) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
     if ($('knopfSaison')) $('knopfSaison').addEventListener('click', () => { schreiben('usce.termineSaison', saison ? null : '1'); kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); });
     ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
       if (sicht === 'tag') {   // 0.9.32: Tagesansicht blättert tageweise
@@ -2331,7 +2339,7 @@ async function mitgliederLaden(b) {
           <p class="meldung" role="status"></p></form>` : ''}` : '';
     const marken = r.obmann ? mitgliedZahlMarke(m) : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
-    return `<li><details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
+    return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
         <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
@@ -2382,6 +2390,7 @@ async function mitgliederLaden(b) {
   });
   const ad = $('abgleichDatei');
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
+  bilderLaden(ziel);   // 0.9.34
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
   ziel.querySelectorAll('.reaktiv-form').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -4313,7 +4322,7 @@ function anwKarte(titel, r, feld, gesamt, zuletzt, leer) {
   return `<section class="karte"><h2>${titel}</h2>
       <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · Teilnahme gesamt ${quote} %</p>
       <ul class="anw-legende">${ANW_FARBEN.map((f, i) => `<li><span class="${f[1]}"></span>${f[0]} (${summe[i]})</li>`).join('')}</ul>
-      <ul class="anw-liste">${liste.map((p) => `<li><span class="anw-name">${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
+      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name">${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
         ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span></li>`).join('')}</ul></section>`;
 }
 
@@ -4332,6 +4341,7 @@ function anwesenheitLaden(kader) {
     ziel.innerHTML = auswahl + (r.kader ? anwKarte('Trainings', r, 'tr', r.trainings, r.letztesTraining, 'Seit Saisonbeginn noch kein Training vorbei.')
       + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
       + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
+    bilderLaden(ziel);   // 0.9.34
     ziel.querySelectorAll('[data-anw-kader]').forEach((k) => k.addEventListener('click', () => {
       schreiben('usce.anwKader', k.dataset.anwKader);
       anwesenheitLaden(k.dataset.anwKader);
@@ -4529,6 +4539,24 @@ async function regelPflichtPruefen() {
   regelDialog(r.trainings.filter((x) => r.offen.indexOf(x.training) >= 0), r.standard, true, () => { if ($('regelnInhalt')) regelnLaden(); });
 }
 
+/**
+ * 0.9.34 (Basti 18.12.): Ersteinrichtung für Trainer:innen – oben die freiwilligen Punkte (Sprache, Profilbild/Spitzname,
+ * Benachrichtigungen, Kalender-Abo der eigenen Trainings), darunter je Training die Pflichtangaben.
+ */
+function trainerEinrichtungHtml() {
+  const sprache = lesen('usce.sprache') === 'en' ? 'English' : 'Deutsch';
+  const push = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  const punkt = (ok, titel, text, knopf) => `<li class="te-punkt${ok ? ' te-ok' : ''}"><span class="te-haken" aria-hidden="true">${ok ? '✓' : '○'}</span>
+      <div><strong>${titel}</strong><span class="hinweis klein">${text}</span></div>${knopf || ''}</li>`;
+  return `<ul class="te-liste">
+      ${punkt(true, 'Sprache', 'Eingestellt: ' + sprache + '. Ändern im Menü ☰ → Sprache.')}
+      ${punkt(false, 'Profilbild &amp; Spitzname', 'Damit dich deine Spieler:innen in Terminen erkennen.', '<a class="knopf knopf-klein knopf-leise" href="#profil" data-te-zu>Zum Profil</a>')}
+      ${punkt(push, 'Benachrichtigungen', push ? 'Eingeschaltet.' : 'Damit du Absagen sofort erfährst.', push ? '' : '<button type="button" class="knopf knopf-klein knopf-leise" data-te-menue="menuePush">Einschalten</button>')}
+      ${punkt(false, 'Kalender-Abo', 'Deine Trainings automatisch im Handy-Kalender (kostenlos).', '<button type="button" class="knopf knopf-klein knopf-leise" data-te-menue="menueKalender">Abo einrichten</button>')}
+    </ul>
+    <p class="hinweis klein">Diese vier Punkte sind freiwillig – du kannst sie jederzeit später erledigen.</p>`;
+}
+
 /** Dialog: Regeln für ein oder mehrere Trainings. pflicht = beim ersten Öffnen nach dem Update, nicht wegklickbar. */
 function regelDialog(liste, standard, pflicht, fertig) {
   const d = document.createElement('dialog');
@@ -4543,18 +4571,28 @@ function regelDialog(liste, standard, pflicht, fertig) {
         <label>Anmeldefrist (Stunden vorher)<input type="number" name="frist" min="0" max="168" inputmode="numeric" value="${g.frist != null ? g.frist : standard.frist}"></label>
         <label>Spätmeldungen je Semester<input type="number" name="spaet" min="0" max="20" inputmode="numeric" value="${g.spaet != null ? g.spaet : standard.spaet}"></label>
       </div>
+      <fieldset class="regel-grund"><legend>Absage nur mit Begründung? <span class="pflicht">*</span></legend>
+        <label class="auswahl"><input type="radio" name="grund" value="ja"${g.grund === true ? ' checked' : ''} required> Ja – wer absagt, muss einen Grund angeben</label>
+        <label class="auswahl"><input type="radio" name="grund" value="nein"${g.grund === false ? ' checked' : ''}> Nein – Absage ohne Begründung ist ok</label>
+        ${typeof g.grund !== 'boolean' && x.vorschlagGrund ? '<p class="hinweis klein">Bisher galt hier die Vereinsregel „Absage mit Begründung“ – du entscheidest jetzt selbst.</p>' : ''}</fieldset>
+      <label class="auswahl"><input type="checkbox" name="erinnerung"${g.erinnerung === false ? '' : ' checked'}> Mitglieder 2 Tage vorher an Zu-/Absage erinnern (Startseite)</label>
       <label class="auswahl"><input type="checkbox" name="auto"${g.auto === false ? '' : ' checked'}> Training automatisch absagen, wenn 1 h vorher das Minimum fehlt</label>
       <button type="submit" class="knopf knopf-klein">Speichern</button>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
   };
-  d.innerHTML = `<h2>${pflicht ? 'Bitte kurz einstellen' : 'Trainingsregeln'}</h2>
-    ${pflicht ? '<p class="hinweis">Neu in der App: Für jedes Training, das du als Haupttrainer:in leitest, brauchen wir die <strong>Mindestteilnehmerzahl</strong>. Maximum, Anmeldefrist und Spätmeldungen kannst du anpassen (Standard 24 h und 3 je Semester). Später änderbar unter Termine → Trainingsregeln.</p>' : ''}
+  d.innerHTML = `<h2>${pflicht ? 'Einrichtung für Trainer:innen' : 'Trainingsregeln'}</h2>
+    ${pflicht ? `${trainerEinrichtungHtml()}
+      <h3 class="tag">Deine Trainings</h3>
+      <p class="hinweis">Für jedes Training, das du als Haupttrainer:in leitest: <strong>Mindestteilnehmerzahl</strong> und ob eine <strong>Absage begründet</strong> werden muss. Maximum, Anmeldefrist und Spätmeldungen kannst du anpassen (Standard 24 h und 3 je Semester). Später änderbar unter Termine → Trainingsregeln.</p>` : ''}
     ${liste.map(feld).join('')}
     ${pflicht ? '' : '<button type="button" class="knopf knopf-klein knopf-leise zu">Schließen</button>'}`;
   let offen = liste.length;
   d.querySelectorAll('form.regel-form').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
-    schreibAnfrage(f, 'trainingsRegelSpeichern', { training: f.dataset.training, min: f.min.value, max: f.max.value, frist: f.frist.value, spaet: f.spaet.value, auto: f.auto.checked }, () => {
+    const gr = f.querySelector('input[name=grund]:checked');
+    if (!gr) { const m = f.querySelector('.meldung'); m.textContent = 'Bitte wählen, ob eine Absage begründet werden muss.'; m.classList.add('fehler'); return; }
+    schreibAnfrage(f, 'trainingsRegelSpeichern', { training: f.dataset.training, min: f.min.value, max: f.max.value, frist: f.frist.value, spaet: f.spaet.value, auto: f.auto.checked,
+      grund: gr.value === 'ja', erinnerung: f.erinnerung.checked }, () => {
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
       if (!f.dataset.fertig) { f.dataset.fertig = '1'; offen--; }
       f.classList.add('erledigt');
@@ -4564,6 +4602,13 @@ function regelDialog(liste, standard, pflicht, fertig) {
   if (pflicht) d.addEventListener('cancel', (e) => e.preventDefault());
   const zu = d.querySelector('.zu');
   if (zu) zu.addEventListener('click', () => d.close());
+  // Freiwillige Punkte: Menü an der richtigen Stelle öffnen; der Dialog kommt beim nächsten Öffnen der App wieder, solange Pflichtangaben fehlen
+  d.querySelectorAll('[data-te-menue]').forEach((k) => k.addEventListener('click', () => {
+    regelGeprueft = false; d.close();
+    if ($('menueKnopf') && $('menue') && $('menue').hidden) $('menueKnopf').click();
+    const det = $(k.dataset.teMenue); if (det) { det.open = true; det.scrollIntoView({ block: 'center' }); }
+  }));
+  d.querySelectorAll('[data-te-zu]').forEach((k) => k.addEventListener('click', () => { regelGeprueft = false; d.close(); }));
   d.addEventListener('close', () => { d.remove(); if (fertig) fertig(); });
   document.body.appendChild(d);
   d.showModal();
@@ -4573,6 +4618,13 @@ function regelDialog(liste, standard, pflicht, fertig) {
 // ── 0.9.15: Profilbild + Spitzname; runde Köpfe in der Zu-/Absage-Liste ──
 
 const bildSpeicher = {};   // Schlüssel → data-URL ('' = kein Bild), nur im Speicher dieser Sitzung
+
+/** 0.9.34: Mitglied als Kopf (Profilbild, darunter Spitz-/Vorname) – mit App-Zugang antippbar (→ Profil, „‹ Zurück“ kommt hierher zurück). */
+function mitgliedKopf(kopf, vorname) {
+  if (kopf && kopf.k) return kopfHtml({ k: kopf.k, n: kopf.n || vorname });
+  const n = String(vorname || '?').trim();
+  return `<figure class="pkopf pkopf-ohne" title="Noch ohne App-Zugang"><span class="ava">${esc(n.charAt(0).toUpperCase())}</span><figcaption>${esc(n.split(' ')[0])}</figcaption></figure>`;
+}
 
 function kopfHtml(p) {
   const init = esc((p.n || '?').trim().charAt(0).toUpperCase());
@@ -4619,10 +4671,11 @@ function koepfeZeilen(z) {
 
 async function bilderLaden(ziel) {
   const offen = Array.from(new Set(Array.from(ziel.querySelectorAll('.ava[data-pk]')).map((x) => x.dataset.pk))).filter((k) => !(k in bildSpeicher));
-  if (offen.length) {
-    const r = await api('bilder', { token: lesen(SPEICHER.token), keys: offen.slice(0, 40) });
+  for (let i = 0; i < offen.length; i += 40) {   // 0.9.34: lange Listen (Trikot, Mitglieder) in Paketen zu 40
+    const teil = offen.slice(i, i + 40);
+    const r = await api('bilder', { token: lesen(SPEICHER.token), keys: teil });
     if (!r.ok) return;
-    offen.slice(0, 40).forEach((k) => { bildSpeicher[k] = (r.bilder || {})[k] || ''; });
+    teil.forEach((k) => { bildSpeicher[k] = (r.bilder || {})[k] || ''; });
   }
   ziel.querySelectorAll('.ava[data-pk]').forEach((x) => {
     const u = bildSpeicher[x.dataset.pk];
@@ -4774,20 +4827,26 @@ async function spieltageLaden() {
   if (!$('stInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
-  const heute = new Date().toISOString().slice(0, 10), monate = {};
+  const heute = isoVon(new Date()), monate = {};
   r.spieltage.forEach((st) => { const m = st.datum.slice(0, 7); (monate[m] = monate[m] || []).push(st); });
-  const eintrag = (st) => `<li class="st-eintrag${st.heim ? ' st-heim' : ''}${st.datum < heute ? ' st-vorbei' : ''}">
+  // 0.9.34: Heute-Linie zwischen dem letzten vergangenen und dem nächsten Spieltag
+  const naechster = r.spieltage.find((st) => st.datum >= heute);
+  const heuteLinie = `<li class="st-heute-linie" id="stHeute"><span>${esc(/^heute/i.test(datumText(heute)) ? datumText(heute) : 'Heute · ' + datumText(heute))}</span></li>`;
+  const eintrag = (st) => `${naechster === st ? heuteLinie : ''}<li class="st-eintrag${st.heim ? ' st-heim' : ''}${st.datum < heute ? ' st-vorbei' : ''}">
       <div class="st-datum"><strong>${esc(st.datum.slice(8, 10))}.</strong><span>${esc(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(st.datum + 'T12:00').getDay()])}</span></div>
       <div class="st-text"><span><strong>${st.heim ? '🏠 ' : ''}${esc(st.kader.join(', '))}</strong>${st.bezeichnung ? ` · ${esc(st.bezeichnung)}` : ''}</span>
         <span class="hinweis klein">${st.ort ? '📍 ' + esc(st.ort) : 'Ort fehlt'}${st.beginn ? ' · ' + esc(st.beginn) : ''}${st.quelle === 'jk' ? ' · Jahreskalender' : st.von ? ' · ' + esc(st.von) : ''}</span>
       </div>
       ${st.darfAendern ? `<button type="button" class="knopf knopf-klein knopf-leise" data-st="${esc(st.id)}">Ändern</button>` : '<span></span>'}
       <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}</div></li>`;
-  ziel.innerHTML = `<section class="karte"><h2>Spieltage ${esc(r.spieltage.length ? '' : '')}</h2>
+  const ohneNaechsten = r.spieltage.length && !naechster;
+  ziel.innerHTML = `<section class="karte"><div class="st-kopf"><h2>Spieltage</h2>${r.spieltage.length ? '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>' : ''}</div>
       <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
       ${r.darfEintragen ? '<div id="stFormular"><button type="button" class="knopf knopf-klein" id="stNeu">+ Spieltag eintragen</button></div>' : ''}
       ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
+      ${ohneNaechsten ? `<ul class="st-liste">${heuteLinie}</ul>` : ''}
     </section>`;
+  ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => { if ($('stHeute')) $('stHeute').scrollIntoView({ block: 'center', behavior: 'smooth' }); }));
   const formular = (x) => {
     $('stFormular').innerHTML = spieltagFormular(r, x);
     $('stAbbrechen').addEventListener('click', spieltageLaden);
@@ -4803,8 +4862,7 @@ async function spieltageLaden() {
   if ($('stNeu')) $('stNeu').addEventListener('click', () => formular(null));
   ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => { if ($('stFormular')) formular(r.spieltage.find((x) => x.id === k.dataset.st)); }));
   liveFormenBinden(ziel, spieltageLaden);
-  const akt = $('st-' + heute.slice(0, 7));
-  if (akt) requestAnimationFrame(() => akt.scrollIntoView({ block: 'start' }));
+  if ($('stHeute')) requestAnimationFrame(() => $('stHeute').scrollIntoView({ block: 'center' }));
 }
 
 function liveFormenBinden(ziel, danach) {
@@ -5163,7 +5221,7 @@ function trikotBezahltMarke(r, g, m) {
 function trikotNummernListe(r, g, mitglieder) {
   return `<ul class="tr-nummern">${mitglieder.map((m) => {
     const v = g.varianten.find((x) => x.id === m.stimme);
-    return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${m.kader.length > 1 ? esc(m.kader.join(', ')) + ' · ' : ''}${m.groesse ? 'Größe ' + esc(m.groesse) : ''}${v ? (m.groesse ? ' · ' : '') + '👍 ' + esc(v.name) : ''}</span></span>
+    return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname || m.name)}<span class="tr-name">${esc(m.name)}<span class="hinweis klein">${m.kader.length > 1 ? esc(m.kader.join(', ')) + ' · ' : ''}${m.groesse ? 'Größe ' + esc(m.groesse) : ''}${v ? (m.groesse ? ' · ' : '') + '👍 ' + esc(v.name) : ''}</span></span>
       ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
         : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`;
   }).join('') || '<li class="hinweis">Keine aktiven Mitglieder.</li>'}</ul>`;
@@ -5228,6 +5286,7 @@ async function trikotLaden() {
       ${trikotOhneGruppe(r)}</section>`;
   trikotBilderLaden(ziel);
   const merken = () => { try { localStorage.setItem('usce.trikot.offen', JSON.stringify(Array.from(ziel.querySelectorAll('details.tr-knoten[open]')).map((d) => d.dataset.knoten))); } catch (x) { /* privat */ } };
+  bilderLaden(ziel);   // 0.9.34: Profilbilder in den Trikot-Listen
   ziel.querySelectorAll('details.tr-knoten').forEach((d) => d.addEventListener('toggle', merken));
   ziel.querySelectorAll('[data-tr-alle]').forEach((k) => k.addEventListener('click', () => {
     const auf = k.dataset.trAlle === 'auf';
@@ -5474,7 +5533,7 @@ function fanshopKarteHtml(a) {
           <h3>${esc(a.name)}</h3>
           <p class="fs-preis">${esc(fanshopPreis(a))}</p>
           <p class="fs-kat">${esc(a.kat)}</p>
-          <button type="button" class="knopf knopf-klein fs-korb" disabled aria-disabled="true" title="Noch ohne Funktion">In den Warenkorb</button>
+          <button type="button" class="pb-knopf fs-korb" disabled aria-disabled="true" title="Noch ohne Funktion">In den Warenkorb</button>
         </div>
       </article>`;
 }
@@ -5506,14 +5565,14 @@ function seiteFanshop(b) {
     <section class="karte" id="fsZuKoll">
       <h2>Saison- und Sondereditionen</h2>
       <p class="hinweis klein">Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten und Japan – jede Kollektion mit allen Einzelteilen.</p>
-      <a class="knopf knopf-klein" href="#kollektionen" data-reiter="kollektionen">Zu den Kollektionen</a>
+      <a class="pb-knopf fs-weiter" href="#kollektionen" data-reiter="kollektionen">Zu den Kollektionen</a>
     </section>`;
 }
 
 function fanshopGross(src, titel) {
   const d = document.createElement('dialog');
   d.className = 'fs-dialog fs-gross';
-  d.innerHTML = `<h2>${esc(titel)}</h2>${src.split('|').map((u) => `<img src="${esc(u)}" alt="${esc(titel)}">`).join('')}<button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
+  d.innerHTML = `<h2>${esc(titel)}</h2>${src.split('|').map((u) => `<img src="${esc(u)}" alt="${esc(titel)}">`).join('')}<button type="button" class="pb-knopf pb-knopf-leise fs-zu" data-zu>Schließen</button>`;
   document.body.appendChild(d);
   const zu = () => { d.close(); d.remove(); };
   d.querySelector('[data-zu]').addEventListener('click', zu);
@@ -5536,10 +5595,10 @@ function fanshopDetail(id) {
     ${a.aufbau ? `<p class="hinweis klein">${esc(a.aufbau)}</p>` : ''}
     <p>${esc(a.notiz)}</p>
     ${fanshopIntern(benutzer) ? `<p class="hinweis klein">Nur Obmann/Kassier: Herstellung grob ${esc(a.herst)}${/\d/.test(a.herst) ? ' € je Stück' : ''}</p>` : ''}
-    <button type="button" class="knopf fs-korb" disabled aria-disabled="true">In den Warenkorb</button>
+    <button type="button" class="pb-knopf fs-korb fs-korb-gross" disabled aria-disabled="true">In den Warenkorb</button>
     <p class="hinweis klein">Bestellen ist noch nicht möglich – der Fanshop ist aktuell nur eine Idee.</p>
     ${(a.kollektionen || []).length ? `<h3 class="fs-koll-titel">In der Kollektion</h3>${a.kollektionen.map((u) => `<div class="fs-koll"><img src="${esc(u)}" alt="${esc(a.name)} in der Kollektion" loading="lazy"></div>`).join('')}` : ''}
-    <button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
+    <button type="button" class="pb-knopf pb-knopf-leise fs-zu" data-zu>Schließen</button>`;
   document.body.appendChild(d);
   d.querySelectorAll('.fs-mini button').forEach((k) => k.addEventListener('click', () => {
     d.querySelector('#fsHaupt img').src = k.dataset.bild;
