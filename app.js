@@ -5053,8 +5053,8 @@ async function trikotProfilLaden() {
 
 
 // ── 0.9.29: Fanshop (Basti 18.12.) – Katalog als Entwurf, noch ohne Bestellung ──
-// Artikel und Richtpreise aus Bastis Preisliste (Preisliste_Richtpreise.csv, 18.12.2026). Bilder folgen:
-// bild = Einzelbild, kollektion = Bild in der Kollektion (beide Pfade relativ, z. B. 'bilder/fanshop/fan-trikot-dunkel.jpg').
+// Artikel und Richtpreise aus Bastis Preisliste (Preisliste_Richtpreise.csv, 18.12.2026). Bilder: FANSHOP_BILDER
+// (bilder/fanshop/<id>.jpg); Artikel ohne Eintrag zeigen den Platzhalter „Bild folgt“.
 // „In den Warenkorb“ ist bewusst grau und ohne Funktion (Basti 18.12.).
 const FANSHOP_KATEGORIEN = ['Bekleidung', 'Fan-Zubehör', 'Taschen', 'Alltag', 'Kleine Fanartikel', 'Spiel & Flaggen', 'Nachwuchs', 'Maskottchen', 'Saisoneditionen'];
 const FANSHOP = [
@@ -5100,6 +5100,67 @@ const FANSHOP = [
   { id: 'japan-edition', name: 'Japan Edition', kat: 'Saisoneditionen', preis: '6,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Sakura-Blüten.' },
 ];
 
+// 0.9.29: Bilder (Basti 18.12., Einzelbilder + Kollektionen) in bilder/fanshop/<name>.jpg.
+// Je Artikel: [Einzelbilder (erstes = Hauptbild, weitere = Varianten/Rückseite/Detail), Kollektionsbilder].
+const FS_STD_D = ['k-std-dunkel', 'k-raster-dunkel'], FS_STD_HD = ['k-std-hell-dunkel', 'k-vergleich'], FS_SAISON = ['k-saison-uebersicht', 'k-saison-sondereditionen'];
+const FS_JAPAN = ['k-japan-kleidung', 'k-japan-fanartikel', 'k-japan-fahne-tasche'];
+const FANSHOP_BILDER = {
+  'fan-trikot-dunkel': [['fan-trikot-dunkel'], FS_STD_D.concat(FS_STD_HD)],
+  'fan-trikot-hell': [['fan-trikot-hell', 'fan-trikot-hell-ruecken', 'fan-trikot-hell-detail'], FS_STD_HD],
+  'trainingsjacke': [['trainingsjacke'], FS_STD_HD],
+  'hoodie-dunkel': [['hoodie-dunkel'], FS_STD_D.concat(FS_STD_HD)],
+  'hoodie-hell': [['hoodie-hell', 'hoodie-hell-detail'], FS_STD_HD],
+  'fan-t-shirt': [['fan-t-shirt'], ['k-vergleich']],
+  'polo-shirt': [['polo-shirt'], []],
+  'shorts': [['shorts'], ['k-vergleich']],
+  'cap-dunkel': [['cap-dunkel'], FS_STD_D.concat(FS_STD_HD)],
+  'cap-hell': [['cap-hell'], FS_STD_HD],
+  'winterhaube': [['winterhaube', 'winterhaube-hell'], ['k-raster-dunkel', 'k-vergleich', 'k-winter-weihnachten']],
+  'fanschal': [['fanschal'], FS_STD_D.concat(['k-std-hell-dunkel'])],
+  'socken': [['socken'], ['k-raster-dunkel']],
+  'handtuch-quer': [['handtuch-quer', 'handtuch-quer-hell'], FS_STD_D.concat(FS_STD_HD)],
+  'handtuch-hochkant': [['handtuch-hochkant', 'handtuch-hochkant-hell'], ['k-raster-dunkel', 'k-vergleich']],
+  'sporttasche': [['sporttasche'], FS_STD_D.concat(['k-std-hell-dunkel'])],
+  'turnbeutel': [['turnbeutel-dunkel', 'turnbeutel-hell'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-vergleich']],
+  'taschenschirm': [['taschenschirm'], ['k-std-dunkel', 'k-std-hell-dunkel']],
+  'trinkflasche': [['trinkflasche', 'trinkflasche-hell'], FS_STD_D.concat(FS_STD_HD)],
+  'kaffeetasse': [['kaffeetasse', 'kaffeetasse-hell'], FS_STD_D.concat(FS_STD_HD)],
+  'kugelschreiber': [['kugelschreiber'], ['k-raster-dunkel']],
+  'untersetzer-set': [['untersetzer-set'], ['k-raster-dunkel']],
+  'schluesselanhaenger': [['schluesselanhaenger'], ['k-std-dunkel', 'k-raster-dunkel']],
+  'aufnaeher': [['aufnaeher'], ['k-std-dunkel']],
+  'stickerbogen': [['stickerbogen'], ['k-std-dunkel', 'k-std-hell-dunkel']],
+  'klatschpappen': [['klatschpappen'], ['k-std-dunkel', 'k-std-hell-dunkel']],
+  'fan-ratsche': [['fan-ratsche'], ['k-std-dunkel', 'k-std-hell-dunkel']],
+  'kleine-plueschhoerner-haarreif': [['haarreif-flauschig', 'kleine-plueschhoerner-haarreif'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-raster-dunkel']],
+  'mini-volleyball': [['mini-volleyball'], ['k-std-dunkel', 'k-std-hell-dunkel']],
+  'vereinsfahne': [['vereinsfahne'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-japan-fahne-tasche']],
+  'nachwuchs-widder-shirt': [['nachwuchs-widder-shirt'], []],
+  'widder-plueschtier-maennlich': [['widder-maennchen'], ['k-maskottchen-paar', 'k-maskottchen-konzept']],
+  'widder-plueschtier-weiblich': [['widder-weibchen'], ['k-maskottchen-paar', 'k-maskottchen-konzept']],
+  'fruehlings-edition': [['emblem-fruehling'], ['k-fruehling-ostern'].concat(FS_SAISON)],
+  'sommerferien-edition': [['emblem-sommerferien'], ['k-sommerferien'].concat(FS_SAISON)],
+  'herbst-edition': [['emblem-herbst'], ['k-herbst'].concat(FS_SAISON)],
+  'winter-edition': [['emblem-winter'], ['k-winter-weihnachten'].concat(FS_SAISON)],
+  'weihnachts-edition': [['emblem-weihnachten'], ['k-winter-weihnachten'].concat(FS_SAISON)],
+  'oster-edition': [['emblem-ostern'], ['k-fruehling-ostern'].concat(FS_SAISON)],
+  'japan-edition': [['emblem-japan'], FS_JAPAN]
+};
+// Kollektionen als eigene Galerie unten im Reiter (Titel je Bild)
+const FANSHOP_KOLLEKTIONEN = [['k-std-dunkel', 'Standardkollektion dunkel'], ['k-std-hell-dunkel', 'Standardkollektion hell & dunkel'], ['k-raster-dunkel', 'Alle Artikel dunkel'],
+  ['k-vergleich', 'Dunkel- und Hellmodus'], ['k-saison-uebersicht', 'Saisonkollektionen'], ['k-saison-sondereditionen', 'Saison-Sondereditionen'], ['k-fruehling-ostern', 'Frühling & Ostern'],
+  ['k-sommerferien', 'Sommerferien'], ['k-herbst', 'Herbst'], ['k-winter-weihnachten', 'Winter & Weihnachten'], ['k-japan-kleidung', 'Japan Edition · Kleidung'],
+  ['k-japan-fanartikel', 'Japan Edition · Fanartikel'], ['k-japan-fahne-tasche', 'Japan Edition · Fahne & Tasche'], ['k-maskottchen-paar', 'Maskottchen · Widder & Widderin'],
+  ['k-maskottchen-konzept', 'Maskottchen · Charakter']];
+const fsPfad = (n) => 'bilder/fanshop/' + n + '.jpg';
+FANSHOP.forEach((a) => {
+  const b = FANSHOP_BILDER[a.id];
+  if (!b) return;
+  a.bilder = b[0].map(fsPfad);
+  a.bild = a.bilder[0];
+  a.kollektionen = b[1].map(fsPfad);
+});
+
 function fanshopPreis(a) { return a.kat === 'Saisoneditionen' ? 'Aufpreis + € ' + a.preis : '€ ' + a.preis; }
 function fanshopIntern(b) { const a = ansicht(b); return a === 'obmann' || a === 'kassier'; }
 
@@ -5133,7 +5194,24 @@ function seiteFanshop(b) {
           <button type="button" class="knopf knopf-klein fs-korb" disabled aria-disabled="true" title="Noch ohne Funktion">In den Warenkorb</button>
         </div>
       </article>`).join('')}
-    </div>`;
+    </div>
+    <section class="karte" id="fsKollektionen">
+      <h2>Kollektionen</h2>
+      <p class="hinweis klein">Alle Artikel zusammen – zum Vergrößern antippen.</p>
+      <div class="fs-galerie">${FANSHOP_KOLLEKTIONEN.map(([n, t]) => `<button type="button" class="fs-gal" data-gross="${esc(fsPfad(n))}" data-titel="${esc(t)}"><img src="${esc(fsPfad(n))}" alt="${esc(t)}" loading="lazy"><span>${esc(t)}</span></button>`).join('')}</div>
+    </section>`;
+}
+
+function fanshopGross(src, titel) {
+  const d = document.createElement('dialog');
+  d.className = 'fs-dialog fs-gross';
+  d.innerHTML = `<h2>${esc(titel)}</h2><img src="${esc(src)}" alt="${esc(titel)}"><button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
+  document.body.appendChild(d);
+  const zu = () => { d.close(); d.remove(); };
+  d.querySelector('[data-zu]').addEventListener('click', zu);
+  d.addEventListener('click', (e) => { if (e.target === d) zu(); });
+  d.addEventListener('cancel', () => d.remove());
+  d.showModal();
 }
 
 function fanshopDetail(id) {
@@ -5141,8 +5219,9 @@ function fanshopDetail(id) {
   if (!a) return;
   const d = document.createElement('dialog');
   d.className = 'fs-dialog';
-  d.innerHTML = `<div class="fs-dialog-bild">${fanshopBildHtml(a, true)}</div>
-    ${a.kollektion ? `<p class="hinweis klein">In der Kollektion</p><div class="fs-dialog-bild">${`<img src="${esc(a.kollektion)}" alt="${esc(a.name)} in der Kollektion" loading="lazy">`}</div>` : ''}
+  const viele = (a.bilder || []).length > 1;
+  d.innerHTML = `<div class="fs-dialog-bild" id="fsHaupt">${fanshopBildHtml(a, true)}</div>
+    ${viele ? `<div class="fs-mini" role="group" aria-label="Weitere Ansichten">${a.bilder.map((u, i) => `<button type="button" data-bild="${esc(u)}" class="${i ? '' : 'aktiv'}" aria-label="Ansicht ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
     <h2>${esc(a.name)}</h2>
     <p class="fs-preis">${esc(fanshopPreis(a))} <span class="hinweis klein">unverbindlich, inkl. USt</span></p>
     <p class="fs-kat">${esc(a.kat)}</p>
@@ -5150,8 +5229,13 @@ function fanshopDetail(id) {
     ${fanshopIntern(benutzer) ? `<p class="hinweis klein">Nur Obmann/Kassier: Herstellung grob ${esc(a.herst)}${/\d/.test(a.herst) ? ' € je Stück' : ''}</p>` : ''}
     <button type="button" class="knopf fs-korb" disabled aria-disabled="true">In den Warenkorb</button>
     <p class="hinweis klein">Bestellen ist noch nicht möglich – der Fanshop ist aktuell nur eine Idee.</p>
+    ${(a.kollektionen || []).length ? `<h3 class="fs-koll-titel">In der Kollektion</h3>${a.kollektionen.map((u) => `<div class="fs-koll"><img src="${esc(u)}" alt="${esc(a.name)} in der Kollektion" loading="lazy"></div>`).join('')}` : ''}
     <button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
   document.body.appendChild(d);
+  d.querySelectorAll('.fs-mini button').forEach((k) => k.addEventListener('click', () => {
+    d.querySelector('#fsHaupt img').src = k.dataset.bild;
+    d.querySelectorAll('.fs-mini button').forEach((x) => x.classList.toggle('aktiv', x === k));
+  }));
   const zu = () => { d.close(); d.remove(); };
   d.querySelector('[data-zu]').addEventListener('click', zu);
   d.addEventListener('click', (e) => { if (e.target === d) zu(); });
@@ -5166,4 +5250,5 @@ function fanshopLaden() {
     seiteZeichnen();
   }));
   document.querySelectorAll('#fsRaster .fs-oeffnen').forEach((k) => k.addEventListener('click', () => fanshopDetail(k.dataset.artikel)));
+  document.querySelectorAll('#fsKollektionen .fs-gal').forEach((k) => k.addEventListener('click', () => fanshopGross(k.dataset.gross, k.dataset.titel)));
 }
