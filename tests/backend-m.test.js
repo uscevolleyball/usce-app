@@ -266,7 +266,17 @@ obmann['App-Einsätze'].z.push(['v3', plus(12), 'Kleinfeld', 'Ibertsberger Sebas
 r = call(Object.assign({}, ob, { token: basti, id: 'v3', ort: 'VS Eugendorf', beginn: '18:00', ende: '20:00', haupt: 'Bammer Philipp' }));
 ok(!r.ok && /Vertretung/.test(r.text), 'mit Vertretung kein Wechsel der Haupttrainer:in');
 r = call(Object.assign({}, ob, { token: basti, id: 'k1', ort: 'VS Eugendorf', beginn: '19:00', ende: '21:00' }));
-ok(!r.ok && /Vergangene/.test(r.text), 'vergangener Termin abgelehnt');
+ok(r.ok, '0.9.32: vergangener Termin einzeln bearbeitbar ' + (r.text || ''));
+r = call(Object.assign({}, ob, { token: basti, id: 'k1', ort: 'VS Eugendorf', beginn: '19:00', ende: '21:00', zukunft: true, sicher: true }));
+ok(!r.ok && /einzeln/.test(r.text), '0.9.32: vergangener Termin nicht für alle künftigen');
+// 0.9.32: abgesagter Termin → „Hat doch stattgefunden“
+{ const k = TM.z.find(z => /^k1|Hobby Kraiwiesn/.test(z[0]) && z[1] instanceof Date && z[1] < new Date()) || zeile('k1');
+  if (k) { k[11] = 'entfällt'; k[12] = 'App (Mindestteilnehmer)'; }
+  const id = k ? k[0] : 'k1';
+  r = call({ aktion: 'terminDurchgefuehrt', ansicht: 'obmann', token: basti, id });
+  ok(r.ok && zeile(id)[11] === 'geplant' && /Durchgeführt/.test(zeile(id)[12]), '0.9.32: abgesagter Termin als durchgeführt ' + (r.text || ''));
+  r = call({ aktion: 'terminDurchgefuehrt', ansicht: 'obmann', token: basti, id });
+  ok(!r.ok && /nicht abgesagt/.test(r.text), '0.9.32: nicht abgesagter Termin abgelehnt'); }
 
 // 0.9.18: Erstanmeldung „Elternteil oder Kind?“
 r = call({ aktion: 'werSetzen', token: basti, wer: 'chef' });

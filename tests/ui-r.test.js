@@ -63,11 +63,13 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       ok((await page.textContent('#tourBlase')).includes('Tipp selbst') && !(await page.$('#tourBlase [data-tour=weiter]')), tag + ': Tour wartet auf eigenen Klick');
       await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour1.png` });
       await page.click('#menueKnopf');
-      await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
+      await page.waitForFunction(() => /2 \/ 4/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
       ok(await page.isVisible('#menue'), tag + ': Klick wirkt (Menü offen) und Tour geht weiter');
       await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour2.png` });
       await page.click('#tourBlase [data-tour=weiter]');
-      await page.waitForFunction(() => /3 \/ 3/.test(document.querySelector('#tourBlase').textContent));
+      await page.waitForFunction(() => /3 \/ 4/.test(document.querySelector('#tourBlase').textContent));
+      await page.click('#tourBlase [data-tour=weiter]');
+      await page.waitForFunction(() => /4 \/ 4/.test(document.querySelector('#tourBlase').textContent));
       await page.click('#tourBlase [data-tour=weiter]');
       await page.waitForTimeout(300);
       ok(!(await page.$('#tourBlase')) && page.url().endsWith('#hilfe'), tag + ': Tour fertig, zurück zur Anleitung');
