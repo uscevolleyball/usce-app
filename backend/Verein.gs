@@ -1877,10 +1877,12 @@ function appNews098_(o, b, modus) {
 
 /** Trainingszeilen aus „Termine“ als Objekte (Spalten wie appTermine_). */
 function appTermineRoh_(o) {
-  return appZeilen_(o, 'Termine', 12).map(function (z) {
+  // 0.9.33: je Anfrage nur einmal lesen (die News riefen das bis zu 3× auf); nach dem Schreiben leert appCacheNachSchreiben_ APP_MEMO
+  if (APP_MEMO.hasOwnProperty('_roh')) return APP_MEMO._roh;
+  return (APP_MEMO._roh = appZeilen_(o, 'Termine', 12).map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6],
       haupt: z[9], status: z[11] || 'geplant' };
-  }).filter(function (t) { return t.id && t.datum; });
+  }).filter(function (t) { return t.id && t.datum; }));
 }
 
 /** Ist das Training schon vorbei (Ende erreicht)? */
@@ -1913,6 +1915,7 @@ function appPflichtOffenNews_(o, b) {
   var zusagen = appZusagenLesen_(o), out = [];
   appTermineRoh_(o).forEach(function (t) {
     // 0.9.14: auch Trainings mit Anmeldefrist (Trainingsregel), dort ab 2 Tage vorher
+    if (t.datum < hIso || t.datum > grenze) return;   // 0.9.33: erst billig filtern
     var pflicht = appPflichtKader_(t.kader), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
     if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || (!pflicht && !regel) || appTerminBegonnen_(t)) return;
     if (!pflicht && t.datum > grenze2) return;
@@ -2610,7 +2613,7 @@ function appBeitragErinnerung_(o, b) {
 // vorgeschlagen) oder lässt den Eintrag offen. Merkliste in den Skripteigenschaften INAKTIV / REAKTIV (JSON je Mitglieds-ID).
 
 function appJsonProp_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k) || '{}') || {}; } catch (x) { return {}; } }
-function appJsonPropSetzen_(k, v) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(v)); }
+function appJsonPropSetzen_(k, v) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(v)); if (k === 'TRAININGSREGELN') delete APP_MEMO._regeln; }
 
 /** Status der Karte, für die der Zugang gerade handelt (erste ID in Spalte J). */
 function appKontoStatus_(b) {
@@ -2763,7 +2766,12 @@ function appZugaengePruefen_(b) {
 
 var APP_REGEL_FRIST = 24, APP_REGEL_SPAET = 3, APP_MINDEST_VORLAUF = 60;
 
-function appRegeln_() { return appJsonProp_('TRAININGSREGELN'); }
+// 0.9.33: je Anfrage nur EINMAL aus den Skripteigenschaften lesen. Vorher las jede Zeile im Tab Termine die Regeln neu
+// (Ansicht Mitglied: News 17–44 s, Termine 12–18 s laut exec?langsam=1 vom 18.12.).
+function appRegeln_() {
+  if (!APP_MEMO.hasOwnProperty('_regeln')) APP_MEMO._regeln = appJsonProp_('TRAININGSREGELN');
+  return APP_MEMO._regeln;
+}
 function appRegelFuer_(training) { var r = appRegeln_()[String(training || '').trim()]; return r && r.min ? r : null; }
 
 /** Minuten seit 1970 für ein Wiener Datum + Uhrzeit (beide Seiten gleich gerechnet, Zeitzone kürzt sich heraus). */

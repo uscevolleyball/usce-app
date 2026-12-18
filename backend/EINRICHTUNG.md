@@ -253,6 +253,11 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.33 (Ladezeit Ansicht Mitglied)
+
+Nur `Verein.gs` und `App.gs` ersetzen, Neue Version bereitstellen, exec meldet 0.9.33. Trainingsregeln werden je Anfrage
+nur noch einmal gelesen statt für jede Zeile im Tab Termine (News/Termine in der Ansicht Mitglied brauchten 12–44 s).
+
 ## Update auf 0.9.32 (Wunschliste 18.12., Ladezeiten) – enthält 0.9.31
 
 1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).
