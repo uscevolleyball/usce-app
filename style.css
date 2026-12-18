@@ -1326,3 +1326,4 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .fs-gal:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .fs-gross { width: min(96vw, 1100px); }
 .fs-gross img { width: 100%; height: auto; display: block; border-radius: 8px; margin-bottom: 10px; }
+.fs-gal-mehr img { object-fit: contain; background: #0b0b0b; }
