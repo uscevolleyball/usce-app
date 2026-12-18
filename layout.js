@@ -14,6 +14,15 @@
     ['grund', 'Hintergrund', 'ganze Seite hinter den Karten']
   ];
   const VEREIN = 'Vereinslayout', LISTE = 'usce.layout.liste', NAME = 'usce.layout.name';
+  // 0.9.34: fertige Farbkombinationen (Basti 18.12.: Schwarz-Rot, Blau-Weiß mit Goldstrich, Orange-Schwarz + Lila-Gold, Petrol-Anthrazit)
+  const VORLAGEN = [
+    ['Schwarz-Rot', { linie: '#d32f2f', aktiv: '#d32f2f', inaktiv: '#232323', karte: '#151515', grund: '#000000' }],
+    ['Blau-Weiß', { linie: '#d5ae49', aktiv: '#1f5fbf', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e6edf8' }],
+    ['Orange-Schwarz', { linie: '#f57c00', aktiv: '#f57c00', inaktiv: '#202020', karte: '#161616', grund: '#050505' }],
+    ['Lila-Gold', { linie: '#d5ae49', aktiv: '#d5ae49', inaktiv: '#3d2260', karte: '#24123a', grund: '#130822' }],
+    ['Petrol-Anthrazit', { linie: '#4fd1c5', aktiv: '#0f8a8f', inaktiv: '#2c3337', karte: '#262c30', grund: '#15191b' }]
+  ];
+  const istVorlage = (n) => VORLAGEN.some(([v]) => v === n);
 
   const lesen = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (e) { return {}; } };
   const speichern = (w) => { try { Object.keys(w).length ? localStorage.setItem(SPEICHER, JSON.stringify(w)) : localStorage.removeItem(SPEICHER); } catch (e) { /* privat */ } };
@@ -106,21 +115,23 @@
     const ziel = document.getElementById('layoutInhalt');
     if (!ziel) return;
     const w = lesen(), l = liste(), n = name(), verein = !Object.keys(w).length;
-    const ungespeichert = !verein && !l.some((x) => x.name === n);
+    const ungespeichert = !verein && !l.some((x) => x.name === n) && !istVorlage(n);
     const chip = (titel, an, extra) => `<span class="lo-chip${an ? ' aktiv' : ''}">${extra}</span>`;
     ziel.innerHTML = `<p class="hinweis klein">Die Kopfzeile bleibt gleich. Die Schrift passt sich automatisch an, damit sie gut lesbar bleibt.</p>
       <div class="lo-vorlagen" role="group" aria-label="Layouts">
         ${chip(VEREIN, verein, `<button type="button" class="lo-vorlage${verein ? ' aktiv' : ''}" data-layout-verein aria-pressed="${verein}">${VEREIN}</button>`)}
+        ${VORLAGEN.map(([v, f], i) => chip(v, !verein && n === v, `<button type="button" class="lo-vorlage${!verein && n === v ? ' aktiv' : ''}" data-vorlage="${i}" aria-pressed="${!verein && n === v}"><i class="lo-muster" style="background:linear-gradient(135deg, ${f.aktiv} 50%, ${f.karte} 50%);border-color:${f.linie}"></i>${v}</button>`)).join('')}
         ${l.map((x, i) => chip(x.name, !verein && x.name === n, `<button type="button" class="lo-vorlage${!verein && x.name === n ? ' aktiv' : ''}" data-layout-wahl="${i}" aria-pressed="${!verein && x.name === n}">${escH(x.name)}</button><button type="button" class="lo-loeschen" data-layout-loeschen="${i}" aria-label="${escH(x.name)} löschen">×</button>`)).join('')}
         ${ungespeichert ? '<span class="lo-chip aktiv"><span class="lo-vorlage aktiv lo-entwurf">Eigenes (nicht gespeichert)</span></span>' : ''}
       </div>
-      <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Farbe unten ändern = eigenes Layout.' : 'Farben ändern und unter einem Namen speichern.'}</p>
+      <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Vorlage wählen oder Farbe unten ändern = eigenes Layout.' : istVorlage(n) ? 'Vorlage „' + escH(n) + '“. Farbe ändern = eigenes Layout, das du unter einem Namen speichern kannst.' : 'Farben ändern und unter einem Namen speichern.'}</p>
       ${FELDER.map(([k, titel, info]) => `<div class="lo-zeile"><label for="lo-${k}"><strong>${titel}</strong><span>${info}</span></label>
         <span class="lo-wahl"><input type="color" id="lo-${k}" data-feld="${k}" value="${aktuelleFarbe(k)}">
         <button type="button" class="lo-zurueck" data-zurueck-feld="${k}" aria-label="${titel} zurücksetzen"${w[k] ? '' : ' hidden'}>↺</button></span></div>`).join('')}
       <form class="lo-speichern" id="layoutSpeichern"${verein ? ' hidden' : ''}>
-        <input type="text" id="layoutName" maxlength="30" placeholder="Name für dein Layout" value="${escH(n)}" aria-label="Name für dein Layout" required>
-        <button type="submit" class="knopf knopf-klein">Speichern</button></form>
+        <label for="layoutName">Name für dein Layout</label>
+        <input type="text" id="layoutName" maxlength="30" placeholder="z. B. Mein Grün" value="${istVorlage(n) ? '' : escH(n)}" required>
+        <button type="submit" class="pb-knopf lo-speichern-knopf">Speichern</button></form>
       <p class="lo-meldung hinweis klein" role="status" aria-live="polite"></p>
       <button type="button" class="knopf knopf-leise knopf-klein" id="layoutReset"${verein ? ' hidden' : ''}>Zurück zum Vereinslayout</button>`;
     const meldung = (t) => { const m = ziel.querySelector('.lo-meldung'); if (m) m.textContent = t; };
@@ -128,11 +139,14 @@
       const neu = lesen(), warVerein = !Object.keys(neu).length;
       neu[i.dataset.feld] = i.value; speichern(neu); anwenden();
       // Ein gespeichertes Layout bleibt gewählt (Name steht im Feld) – erst „Speichern“ überschreibt es.
-      if (warVerein) { nameSetzen(''); menueZeichnen(); const f = document.getElementById('lo-' + i.dataset.feld); if (f) f.focus(); return; }
+      if (warVerein || istVorlage(name())) { nameSetzen(''); menueZeichnen(); const f = document.getElementById('lo-' + i.dataset.feld); if (f) f.focus(); return; }
       const z = ziel.querySelector(`[data-zurueck-feld="${i.dataset.feld}"]`); if (z) z.hidden = false;
     }));
     ziel.querySelectorAll('[data-zurueck-feld]').forEach((b) => b.addEventListener('click', () => { const neu = lesen(); delete neu[b.dataset.zurueckFeld]; speichern(neu); if (!Object.keys(neu).length) nameSetzen(''); anwenden(); menueZeichnen(); }));
     ziel.querySelector('[data-layout-verein]').addEventListener('click', () => { speichern({}); nameSetzen(''); anwenden(); menueZeichnen(); });
+    ziel.querySelectorAll('[data-vorlage]').forEach((b) => b.addEventListener('click', () => {
+      const [v, f] = VORLAGEN[Number(b.dataset.vorlage)]; speichern(Object.assign({}, f)); nameSetzen(v); anwenden(); menueZeichnen();
+    }));
     ziel.querySelectorAll('[data-layout-wahl]').forEach((b) => b.addEventListener('click', () => {
       const x = liste()[Number(b.dataset.layoutWahl)]; if (!x) return;
       speichern(Object.assign({}, x.werte)); nameSetzen(x.name); anwenden(); menueZeichnen();
@@ -148,7 +162,7 @@
       e.preventDefault();
       const nm = document.getElementById('layoutName').value.trim().slice(0, 30);
       if (!nm) return;
-      if (nm.toLowerCase() === VEREIN.toLowerCase()) { meldung('Diesen Namen hat schon das Vereinslayout – bitte einen anderen wählen.'); return; }
+      if (nm.toLowerCase() === VEREIN.toLowerCase() || VORLAGEN.some(([v]) => v.toLowerCase() === nm.toLowerCase())) { meldung('Diesen Namen hat schon das Vereinslayout – bitte einen anderen wählen.'); return; }
       const ll = liste(), i = ll.findIndex((x) => x.name.toLowerCase() === nm.toLowerCase()), werte = lesen();
       if (i >= 0) ll[i] = { name: ll[i].name, werte }; else ll.push({ name: nm, werte });
       listeSpeichern(ll); nameSetzen(i >= 0 ? ll[i].name : nm); menueZeichnen();

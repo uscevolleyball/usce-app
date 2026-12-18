@@ -1896,7 +1896,7 @@ function appAbsageNews_(o, b) {
   var hIso = appIso_(appHeute_()), grenze = appIso_(new Date(appHeute_().getTime() + APP_NEWS_ABSAGE_TAGE * 864e5));
   var name = appNorm_(b.name), einsaetze = appEinsaetze_(o), zusagen = appZusagenLesen_(o), out = [];
   appTermineRoh_(o).forEach(function (t) {
-    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || !appPflichtKader_(t.kader) || appTerminVorbei_(t)) return;
+    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || !appPflichtTraining_(t.training) || appTerminVorbei_(t)) return;
     var e = einsaetze[t.id] || {}, leitung = e.gefuehrtVon || t.haupt;
     if (appNorm_(leitung) !== name && appNorm_(t.haupt) !== name) return;
     (zusagen[t.id] || []).filter(function (x) { return x.antwort === 'ab'; }).forEach(function (x) {
@@ -1916,7 +1916,8 @@ function appPflichtOffenNews_(o, b) {
   appTermineRoh_(o).forEach(function (t) {
     // 0.9.14: auch Trainings mit Anmeldefrist (Trainingsregel), dort ab 2 Tage vorher
     if (t.datum < hIso || t.datum > grenze) return;   // 0.9.33: erst billig filtern
-    var pflicht = appPflichtKader_(t.kader), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
+    var pflicht = appPflichtTraining_(t.training), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
+    if (regel && regel.erinnerung === false && !pflicht) return;   // 0.9.34: Haupttrainer:in will keine Erinnerung
     if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || (!pflicht && !regel) || appTerminBegonnen_(t)) return;
     if (!pflicht && t.datum > grenze2) return;
     if (!appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
@@ -1947,13 +1948,13 @@ function appAnwesenheit_(b, a) {
   var zaehler = {};
   aktiv.forEach(function (x) { x.kader.forEach(function (k) { if (!erlaubt || erlaubt[k]) zaehler[k] = (zaehler[k] || 0) + 1; }); });
   var kaderListe = Object.keys(zaehler).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); })
-    .map(function (k) { return { name: k, anzahl: zaehler[k], pflicht: appPflichtKader_(k) }; });
+    .map(function (k) { return { name: k, anzahl: zaehler[k], pflicht: appPflichtKader_(k, o) }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   var kader = String(a.kader || '');
   if (!kader) return r;
   if (!zaehler[kader]) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
   r.kader = kader;
-  r.pflicht = appPflichtKader_(kader);
+  r.pflicht = appPflichtKader_(kader, o);
   var heute = appHeute_(), ab = appIso_(appSaisonBeginn_(heute));
   var trainings = appTermineRoh_(o).filter(function (t) {
     return t.datum >= ab && t.status === 'geplant' && !/^ferientraining/i.test(t.training) && appListe_(t.kader).indexOf(kader) >= 0 && appTerminVorbei_(t);
@@ -1965,7 +1966,7 @@ function appAnwesenheit_(b, a) {
   // Personen: aktive Mitglieder des Kaders; Antworten über Namen, sonst über die E-Mail (Eltern-Zugang)
   var personen = aktiv.filter(function (x) { return x.kader.indexOf(kader) >= 0; }).map(function (x) {
     return { name: x.vorname + ' ' + x.nachname, schluessel: appNamensSchluessel_(x.vorname + ' ' + x.nachname), email: appEmail_(x.email),
-      tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [] };
+      tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], kopf: appKopfNachId_(x.id, aktiv) };
   });
   var finden = function (z) {
     var s = appNamensSchluessel_(z.name), e = appEmail_(z.email);
@@ -1995,7 +1996,7 @@ function appAnwesenheit_(b, a) {
   zaehlen(turniere, 'tu');
   // Personen ohne Memberlist-Eintrag nur zeigen, wenn sie überhaupt geantwortet haben
   r.personen = personen.filter(function (p) { return !p.ohneListe || p.tr[3] < trainings.length || p.tu[3] < turniere.length; }).map(function (p) {
-    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe };
+    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe, kopf: p.kopf || null };
   }).sort(function (x, y) { return (y.tr[0] - x.tr[0]) || (y.tu[0] - x.tu[0]) || x.name.localeCompare(y.name, 'de'); });
   r.trainings = trainings.length;
   r.turniere = turniere.length;
@@ -2863,9 +2864,14 @@ function appTrainingsRegeln_(b, a) {
   var alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
   if (!alle && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), regeln = appRegeln_();
-  var liste = appRegelTrainings_(o, b, alle).map(function (x) { x.regel = regeln[x.training] && regeln[x.training].min ? regeln[x.training] : null; return x; });
+  var liste = appRegelTrainings_(o, b, alle).map(function (x) {
+    x.regel = regeln[x.training] && regeln[x.training].min ? regeln[x.training] : null;
+    x.vorschlagGrund = appPflichtVorschlag_(x.kader);   // 0.9.34: früher Vereinsregel, jetzt nur Vorschlag
+    return x;
+  });
   var eigene = alle ? appRegelTrainings_(o, b, false).map(function (x) { return x.training; }) : liste.map(function (x) { return x.training; });
-  return { ok: true, trainings: liste, offen: liste.filter(function (x) { return !x.regel && eigene.indexOf(x.training) >= 0; }).map(function (x) { return x.training; }),
+  // 0.9.34: offen, solange Minimum ODER die Frage „Absage nur mit Begründung?“ fehlt → Ersteinrichtung fragt nach
+  return { ok: true, trainings: liste, offen: liste.filter(function (x) { return (!x.regel || typeof x.regel.grund !== 'boolean') && eigene.indexOf(x.training) >= 0; }).map(function (x) { return x.training; }),
     darfAlle: alle && !b.nurLesen, standard: { frist: APP_REGEL_FRIST, spaet: APP_REGEL_SPAET } };
 }
 
@@ -2883,17 +2889,20 @@ function appTrainingsRegelSpeichern_(b, a) {
   if (isNaN(frist) || frist < 0 || frist > 168) return appFehler_('EINGABE', 'Anmeldefrist: 0 bis 168 Stunden.');
   if (spaet === null) spaet = APP_REGEL_SPAET;
   if (isNaN(spaet) || spaet < 0 || spaet > 20) return appFehler_('EINGABE', 'Spätmeldungen: 0 bis 20 je Semester.');
+  var ja = function (x) { return x === true || x === 'true' || x === 'ja'; }, nein = function (x) { return x === false || x === 'false' || x === 'nein'; };
+  if (!ja(a.grund) && !nein(a.grund)) return appFehler_('EINGABE', 'Bitte wählen, ob eine Absage begründet werden muss.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     var regeln = appRegeln_();
-    regeln[training] = { min: min, max: max || 0, frist: frist, spaet: spaet, auto: a.auto !== false && a.auto !== 'false', von: b.name, am: appIso_(appHeute_()) };
+    regeln[training] = { min: min, max: max || 0, frist: frist, spaet: spaet, auto: a.auto !== false && a.auto !== 'false',
+      grund: ja(a.grund), erinnerung: !nein(a.erinnerung), von: b.name, am: appIso_(appHeute_()) };
     appJsonPropSetzen_('TRAININGSREGELN', regeln);
   } finally {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
-  return { ok: true, text: 'Gespeichert: ' + training + ' · mind. ' + min + (max ? ', höchstens ' + max : '') + ' · Frist ' + frist + ' h · ' + spaet + ' Spätmeldungen je Semester.' };
+  return { ok: true, text: 'Gespeichert: ' + training + ' · mind. ' + min + (max ? ', höchstens ' + max : '') + ' · Frist ' + frist + ' h · ' + spaet + ' Spätmeldungen je Semester · Absage ' + (ja(a.grund) ? 'nur mit Begründung' : 'ohne Begründung') + '.' };
 }
 
 /** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
@@ -2983,6 +2992,30 @@ function appSpitzname_(key) { return appSpitznamenAlle_()[appKeyHash_(key)] || '
 function appPersonKopf_(email, name, antwort) {
   var k = appPersonKey_(email, name), h = appKeyHash_(k);
   return { k: h, n: appSpitznamenAlle_()[h] || appVorname_(String(name || '').trim()), a: antwort || '' };
+}
+
+/**
+ * 0.9.34 (Basti 18.12.): Kopf (Profilbild + Spitz-/Vorname, Tipp → Profil) für ein Mitglied per Mitglieds-ID.
+ * Gleicher Schlüssel wie appPerson_: eigener Zugang (Name des Zugangs) oder Eltern-Zugang mit „Nachname Vorname“.
+ * Mitglieder ohne App-Zugang bekommen null (nur Anfangsbuchstabe, kein Link). Je Anfrage einmal aufgebaut.
+ */
+function appKopfNachId_(id, liste) {
+  if (!APP_MEMO._koepfeId) {
+    var karte = {}, mm = {};
+    (liste || appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste).forEach(function (m) { if (m.id) mm[m.id] = m; });
+    appAlleBenutzer_().forEach(function (u) {
+      if (!u.aktiv || !u.email) return;
+      appListe_(u.mitgliedsId).forEach(function (mid) {
+        var m = mm[mid];
+        if (!m || karte[mid]) return;
+        var nn = appNorm_(u.name), eigen = nn === appNorm_(m.nachname + ' ' + m.vorname) || nn === appNorm_(m.vorname + ' ' + m.nachname);
+        var h = appKeyHash_(appPersonKey_(u.email, eigen ? u.name : m.nachname + ' ' + m.vorname));
+        karte[mid] = { k: h, n: appSpitznamenAlle_()[h] || m.vorname };
+      });
+    });
+    APP_MEMO._koepfeId = karte;
+  }
+  return APP_MEMO._koepfeId[id] || null;
 }
 
 /** 0.9.18: Kopf einer Trainerin / eines Trainers (Name wie im Tab Trainer) – E-Mail aus App-Benutzer, gemerkt je Aufruf. */
@@ -3871,7 +3904,7 @@ function appTrikot2_(b, a) {
       var mitglieder = alle.filter(function (m) { return appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length; }).map(function (m) {
         ids[m.id] = true;
         var w = wahlen.filter(function (x) { return x.id === m.id && x.gruppe === g.id; })[0] || {};
-        return { id: m.id, name: m.nachname + ' ' + m.vorname, kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '',
+        return { id: m.id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kopf: appKopfNachId_(m.id, alle), kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '',
           neu: appTrikotNeuesMitglied_(m.id), bezahlt: appTrikotBezahlt_(m.id, w) };
       }).sort(function (x, y) { return (x.nummer || 999) - (y.nummer || 999) || x.name.localeCompare(y.name); });
       var darfDesign = obmann ? false : (g.design || []).indexOf(b.email) >= 0;

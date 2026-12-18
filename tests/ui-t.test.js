@@ -84,7 +84,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
@@ -114,7 +114,7 @@ async function seite(browser, opt, b, init) {
     ok(await sichtbar() === '0.9.24', name + ': Würfel-Wisch blättert weiter');
     await wischK(nb.width * 0.1, nb.width * 0.8);
     await wischK(nb.width * 0.8, nb.width * 0.1);
-    ok(await sichtbar() === '0.9.24' && await o.page.$eval('.neu-punkte', p => p.children[1].classList.contains('an')), name + ': nach links wischen → Karte 2, Punkt 2 aktiv');
+    ok(await sichtbar() === '0.9.24' && await o.page.$eval('.neu-punkte', p => p.querySelectorAll('i')[1].classList.contains('an')), name + ': nach links wischen → Karte 2, Punkt 2 aktiv');
     await wischK(nb.width * 0.8, nb.width * 0.1);
     ok(await sichtbar() === '0.9.26', name + ': endlos – nach der letzten wieder die erste');
     await wischK(nb.width * 0.1, nb.width * 0.8);

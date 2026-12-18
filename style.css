@@ -1441,3 +1441,59 @@ button.tr-bez { cursor: pointer; }
 .lo-speichern input { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rand); background: var(--grund-2); color: var(--text); font: inherit; }
 /* 0.9.32: beim Wischen darf die verschobene Seite die Breite nicht vergrößern (iPhone: kein seitliches Verrutschen) */
 main { overflow-x: clip; }
+
+/* ── 0.9.34 ── */
+/* „Heute“-Knopf in Termine und Spieltage */
+.sicht-zeile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sicht-zeile .sicht-umschalter { flex: 1 1 auto; min-width: 0; }
+.heute-knopf { flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent);
+  color: var(--text); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.heute-knopf:active { transform: scale(.97); }
+.st-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.st-kopf h2 { margin: 0; }
+.st-heute-linie { list-style: none; display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--gold); font-size: .8rem; font-weight: 700; scroll-margin: 40vh; }
+.st-heute-linie::before, .st-heute-linie::after { content: ''; flex: 1; height: 2px; background: var(--gold); border-radius: 2px; }
+/* Layout: Name über dem Speichern-Knopf, Vorlagen mit Farbmuster */
+.lo-speichern { flex-direction: column; align-items: stretch; gap: 8px; }
+.lo-speichern label { font-weight: 700; font-size: .9rem; }
+.lo-speichern input { font-size: 1rem; padding: 12px 14px; min-height: 46px; }
+.lo-speichern-knopf { justify-content: center; width: 100%; }
+.lo-muster { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 50%; border: 2px solid; }
+/* Shop-Knöpfe wie „Foto hochladen“: Text mittig, gut lesbar */
+.pb-knopf { justify-content: center; text-align: center; line-height: 1.2; }
+.fs-text .pb-knopf.fs-korb { margin-top: auto; width: 100%; min-height: 42px; padding: 0 10px; font-size: .9rem; }
+.pb-knopf.fs-korb:disabled { background: color-mix(in srgb, var(--text-leise) 35%, transparent); color: var(--text); box-shadow: none; opacity: .7; cursor: not-allowed; }
+.fs-korb-gross { width: 100%; min-height: 48px; margin: 6px 0; }
+.fs-weiter { margin-top: 6px; }
+.fs-zu { width: 100%; margin-top: 8px; }
+.fs-filter button { display: inline-flex; align-items: center; justify-content: center; }
+/* Update-Karten schmäler, Punkte oben */
+.neu-stapel { width: 88%; margin: 0 auto; }
+@media (min-width: 700px) { .neu-stapel { width: 82%; } }
+.neu-punkte-oben { margin: 0 0 6px; align-items: center; }
+.neu-zaehler { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gold); margin-right: 4px; }
+.neu-punkte-oben i { width: 8px; height: 8px; }
+/* Köpfe (Profilbild + Name darunter) in Mitglieder-, Anwesenheits- und Trikot-Listen */
+li.mit-kopf { display: flex; align-items: center; gap: 10px; }
+li.mit-kopf > .pkopf-link, li.mit-kopf > .pkopf { flex: none; width: 54px; }
+li.mit-kopf .pkopf { margin: 0; }
+li.mit-kopf .pkopf figcaption { font-size: .68rem; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li.mit-kopf > details, li.mit-kopf > .tr-name, li.mit-kopf > .anw-name { flex: 1; min-width: 0; }
+.pkopf-ohne .ava { opacity: .55; }
+/* Trainer-Ersteinrichtung */
+.te-liste { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 8px; }
+.te-punkt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--grund-2); }
+.te-punkt > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.te-haken { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--rand); color: var(--text-leise); font-weight: 700; }
+.te-ok .te-haken { border-color: var(--gold); background: var(--gold); color: var(--auf-gold); }
+.regel-grund { border: 1px solid var(--rand); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.regel-grund legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
+.te-punkt { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; column-gap: 10px; row-gap: 6px; }
+.te-punkt > div { grid-column: 2; }
+.te-punkt > .knopf { grid-column: 2; justify-self: start; width: auto; margin: 0; }
+.te-punkt strong { display: block; }
+.fs-text .pb-knopf.fs-korb { white-space: nowrap; font-size: .84rem; padding: 0 8px; }
+.pb-knopf.fs-korb:disabled { background: linear-gradient(135deg, var(--gold-hell), var(--gold)); color: var(--auf-gold); opacity: .5; box-shadow: none; }
+/* 0.9.34: Anwesenheit mit Kopf – Raster statt Flex, damit der Balken Breite behält */
+.anw-liste li.mit-kopf { display: grid; grid-template-columns: 54px minmax(6em, 30%) 1fr auto; }
+@media (max-width: 420px) { .anw-liste li.mit-kopf { grid-template-columns: 54px 1fr auto; } .anw-liste li.mit-kopf .anw-balken { grid-column: 2 / -1; grid-row: 2; } .anw-liste li.mit-kopf > .pkopf, .anw-liste li.mit-kopf > .pkopf-link { grid-row: 1 / span 2; } }
