@@ -2866,8 +2866,15 @@ function AppViertelstunde() {
   return r;
 }
 
+// 0.9.30 (Basti 18.12.): automatische Absage AUS, solange nicht alle Kader in der App sind (nur Hobby Kraiwiesen live,
+// Rest läuft über Klubraum). Wieder einschalten nur auf Bastis Wunsch: Skripteigenschaft MINDEST_AUTO = an.
+function appMindestAutoAn_() {
+  try { return String(PropertiesService.getScriptProperties().getProperty('MINDEST_AUTO') || '').toLowerCase() === 'an'; } catch (x) { return false; }
+}
+
 function appMindestPruefen_() {
-  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [] };
+  var regeln = appRegeln_(), out = { geprueft: 0, abgesagt: [], aus: !appMindestAutoAn_() };
+  if (out.aus) return out;
   if (!Object.keys(regeln).length) return out;
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), hIso = appIso_(appHeute_()), jetzt = appJetztMin_();
   var erledigt = appJsonProp_('MINDEST_GEPRUEFT'), neuErledigt = {};
