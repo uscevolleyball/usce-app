@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-v.test.js . /tmp/shots  (0.9.29: Fanshop-Reiter als Entwurf)
+// Aufruf: node tests/ui-v.test.js . /tmp/shots  (0.9.29: Fanshop-Reiter als Entwurf, 0.9.30: Reiter Kollektionen)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
@@ -43,12 +43,12 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       ok(erste === 'fsHinweis', tag + ': angepinnter Hinweis steht ganz oben');
       ok(/Nur eine Idee/.test(await page.textContent('#fsHinweis')) && /nicht möglich/.test(await page.textContent('#fsHinweis')), tag + ': Hinweis „nur eine Idee“');
       const n = await page.$$eval('#fsRaster .fs-artikel', l => l.length);
-      ok(n === 40, tag + ': alle 40 Artikel aus der Preisliste ' + n);
-      ok(await page.$$eval('#fsRaster .fs-korb', l => l.length === 40 && l.every(b => b.disabled)), tag + ': „In den Warenkorb“ überall grau/ohne Funktion');
+      ok(n === 33, tag + ': 33 Standardartikel (Saisoneditionen im Reiter Kollektionen) ' + n);
+      ok(await page.$$eval('#fsRaster .fs-korb', l => l.length === 33 && l.every(b => b.disabled)), tag + ': „In den Warenkorb“ überall grau/ohne Funktion');
       const bilder = await page.$$eval('#fsRaster .fs-oeffnen > img', l => l.map(i => i.getAttribute('src')));
-      ok(bilder.length === 40 && await page.$$eval('#fsRaster .fs-platz', l => l.length === 0), tag + ': alle 40 Artikel mit Bild ' + bilder.length);
-      ok(await page.$$eval('#fsKollektionen .fs-gal', l => l.length === 17), tag + ': Galerie mit 17 Kollektionen');
-      const kaputteBilder = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fsRaster .fs-oeffnen > img, #fsKollektionen img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
+      ok(bilder.length === 33 && await page.$$eval('#fsRaster .fs-platz', l => l.length === 0), tag + ': alle 33 Artikel mit Bild ' + bilder.length);
+      ok(await page.$('#fsZuKoll a[href="#kollektionen"]') && !(await page.$('#fsFilter button[data-kat="Saisoneditionen"]')), tag + ': Verweis auf Kollektionen statt Saison-Filter');
+      const kaputteBilder = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fsRaster .fs-oeffnen > img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
       ok(kaputteBilder.length === 0, tag + ': alle Bilder laden ' + kaputteBilder.join(','));
       const breite = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(breite <= 0, tag + ': kein seitliches Überlaufen ' + breite);
@@ -76,15 +76,53 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
         ok(/fan-trikot-hell-ruecken/.test(await page.$eval('#fsHaupt img', i => i.src)), tag + ': Rückseite per Vorschau-Knopf');
         await page.screenshot({ path: `${OUT}/${name}-fanshop-trikot.png` });
         await page.click('dialog.fs-dialog [data-zu]');
-        await page.click('#fsKollektionen .fs-gal');
-        await page.waitForSelector('dialog.fs-gross[open] img');
-        await page.waitForTimeout(400);
-        await page.screenshot({ path: `${OUT}/${name}-fanshop-kollektion.png` });
-        await page.click('dialog.fs-gross [data-zu]');
       }
       ok(!(await page.$('dialog.fs-dialog')), tag + ': Detail schließt');
       await page.click('#fsFilter button[data-kat="Alle"]');
-      await page.waitForFunction(() => document.querySelectorAll('#fsRaster .fs-artikel').length === 40);
+      await page.waitForFunction(() => document.querySelectorAll('#fsRaster .fs-artikel').length === 33);
+      // 0.9.30: Reiter Kollektionen mit Saison-Unterreitern
+      ok(await page.$('#navi a[data-stapel=verein][data-reiter~=kollektionen]'), tag + ': Stapel Verein enthält Kollektionen');
+      await page.evaluate(() => { location.hash = '#kollektionen'; });
+      await page.waitForSelector('#fkReiter');
+      ok(await page.$eval('#seite', s => s.firstElementChild && s.firstElementChild.id) === 'fkHinweis', tag + ': Hinweis auch in Kollektionen ganz oben');
+      ok(await page.$$eval('#fkReiter button', l => l.map(b => b.textContent).join(',')) === 'Standard,Frühling,Ostern,Sommer,Herbst,Winter,Weihnachten,Japan,Maskottchen,Embleme', tag + ': 10 Unterreiter');
+      const soll = { standard: 31, fruehling: 9, ostern: 11, sommer: 11, herbst: 9, winter: 6, weihnachten: 4, japan: 10, maskottchen: 2, embleme: 0 };
+      let teile = 0;
+      for (const [k, z] of Object.entries(soll)) {
+        await page.click(`#fkReiter button[data-koll=${k}]`);
+        await page.waitForSelector(`#fkReiter button[data-koll=${k}].aktiv`);
+        const anz = await page.$$eval('#fkRaster .fs-artikel', l => l.length);
+        const kaputt = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fkRaster img, #fkBilder img, #fkEdition img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
+        ok(anz === z && kaputt.length === 0 && await page.$$eval('#fkRaster .fs-korb', l => l.every(b => b.disabled)), `${tag}: ${k} ${anz} Teile, Bilder ok ${kaputt.join(',')}`);
+        if (k !== 'standard' && k !== 'maskottchen') teile += anz;
+        const ueber = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        ok(ueber <= 0, `${tag}: ${k} ohne seitliches Überlaufen ${ueber}`);
+      }
+      ok(teile === 60, tag + ': 60 Saison-Einzelteile ' + teile);
+      await page.click('#fkReiter button[data-koll=herbst]');
+      await page.waitForSelector('#fkEdition');
+      ok(/Aufpreis € 4,90/.test(await page.textContent('#fkEdition')), tag + ': Herbst zeigt Aufpreis');
+      if (wer === MITGLIED) await page.screenshot({ path: `${OUT}/${name}-kollektionen-herbst.png`, fullPage: name === 'iphone' ? false : true });
+      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-herbst-hoodie]');
+      await page.waitForSelector('dialog.fs-dialog[open]');
+      const hd = await page.textContent('dialog.fs-dialog');
+      ok(/Herbst-Hoodie/.test(hd) && /€ 59,80/.test(hd) && /Hoodie dunkel € 54,90 \+ Herbst-Edition € 4,90/.test(hd), tag + ': Herbst-Hoodie € 59,80 = Basis + Aufpreis');
+      ok(/Herstellung grob/.test(hd) === (ans !== 'spieler') && await page.$eval('dialog.fs-dialog .fs-korb', b => b.disabled), tag + ': Herbst-Hoodie Warenkorb grau, Herstellung nur intern');
+      if (wer === MITGLIED) await page.screenshot({ path: `${OUT}/${name}-kollektionen-detail.png` });
+      await page.click('dialog.fs-dialog [data-zu]');
+      ok((await page.evaluate(() => localStorage.getItem('usce.fanshop.koll'))) === 'herbst', tag + ': Unterreiter gemerkt');
+      await page.click('#fkReiter button[data-koll=japan]');
+      await page.waitForSelector('#fkRaster .fs-oeffnen[data-artikel=s-japan-hoodie]');
+      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-japan-hoodie]');
+      ok(/€ 61,80/.test(await page.textContent('dialog.fs-dialog')), tag + ': Japan-Hoodie € 61,80');
+      await page.click('dialog.fs-dialog [data-zu]');
+      await page.click('#fkReiter button[data-koll=sommer]');
+      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-sommer-flip-flops]');
+      ok(/geschätzt/.test(await page.textContent('dialog.fs-dialog')), tag + ': Flip-Flops als Schätzpreis markiert');
+      await page.click('dialog.fs-dialog [data-zu]');
+      await page.click('#fkBilder .fs-gal');
+      await page.waitForSelector('dialog.fs-gross[open] img');
+      await page.click('dialog.fs-gross [data-zu]');
       ok(!aufrufe.some(a => /fanshop/i.test(a)), tag + ': kein Serveraufruf für den Fanshop');
       ok(fehler.length === 0, tag + ': keine JS-Fehler ' + fehler.join(' | '));
       await ctx.close();
