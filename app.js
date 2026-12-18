@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.29';
+const APP_VERSION = '0.9.30';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -495,6 +495,7 @@ const SEITEN = {
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
   kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   fanshop: { titel: 'Fanshop', sichtbar: () => true, zeichnen: seiteFanshop, laden: fanshopLaden },   // 0.9.29: nur Entwurf
+  kollektionen: { titel: 'Kollektionen', sichtbar: () => true, zeichnen: seiteKollektionen, laden: kollektionenLaden },   // 0.9.30: Saison-Unterreiter, nur Entwurf
   trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
 
@@ -584,12 +585,12 @@ function appZeigen(b) {
 // ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht den Stapel wie einen Würfel weiter (Basti 17.12.) ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
 const STAPEL = {
-  spieler: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop']]],
-  trainer: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
+  spieler: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']]],
+  trainer: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
     ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet', 'trikot']]],
-  obmann: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
+  obmann: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet', 'trikot']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
-  kassier: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop']]]
+  kassier: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']]]
 };
 
 function reiterName(k) { return SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings'); }
@@ -5146,15 +5147,6 @@ const FANSHOP_BILDER = {
   'oster-edition': [['emblem-ostern'], ['k-fruehling-ostern'].concat(FS_SAISON)],
   'japan-edition': [['emblem-japan'], FS_JAPAN]
 };
-// Kollektionen als eigene Galerie unten im Reiter (Titel je Bild)
-const FANSHOP_KOLLEKTIONEN = [['k-std-dunkel', 'Standardkollektion dunkel'], ['k-std-hell-dunkel', 'Standardkollektion hell & dunkel'], ['k-raster-dunkel', 'Alle Artikel dunkel'],
-  ['k-vergleich', 'Dunkel- und Hellmodus'], ['k-saison-uebersicht', 'Saisonkollektionen'], ['k-saison-sondereditionen', 'Saison-Sondereditionen'], ['k-fruehling-ostern', 'Frühling & Ostern'],
-  ['k-sommerferien', 'Sommerferien'], ['k-herbst', 'Herbst'], ['k-winter-weihnachten', 'Winter & Weihnachten'], ['k-japan-kleidung', 'Japan Edition · Kleidung'],
-  ['k-japan-fanartikel', 'Japan Edition · Fanartikel'], ['k-japan-fahne-tasche', 'Japan Edition · Fahne & Tasche'], ['k-maskottchen-paar', 'Maskottchen · Widder & Widderin'],
-  ['k-maskottchen-konzept', 'Maskottchen · Charakter'],
-  // 0.9.29 (Basti 18.12.): Sprungschlag- und Original-Embleme als eigene Kollektionen (mehrere Bilder je Eintrag)
-  [['sprung-dame-gross', 'sprung-dame-hell', 'sprung-dame', 'sprung-emblem', 'sprung-hell'], 'Sprungschlag'],
-  [['emblem-original-dunkel', 'emblem-original-hell'], 'Original-Emblem dunkel & hell']];
 const fsPfad = (n) => 'bilder/fanshop/' + n + '.jpg';
 FANSHOP.forEach((a) => {
   const b = FANSHOP_BILDER[a.id];
@@ -5164,7 +5156,9 @@ FANSHOP.forEach((a) => {
   a.kollektionen = b[1].map(fsPfad);
 });
 
-function fanshopPreis(a) { return a.kat === 'Saisoneditionen' ? 'Aufpreis + € ' + a.preis : '€ ' + a.preis; }
+function fanshopPreis(a) { return a.kat === 'Saisoneditionen' ? 'Aufpreis + € ' + a.preis : '€ ' + a.preis; }   // Saison-Einzelteile: preis = Gesamtpreis
+const fsZahl = (t) => Number(String(t).replace(',', '.')) || 0;
+const fsBetrag = (n) => n.toFixed(2).replace('.', ',');
 function fanshopIntern(b) { const a = ansicht(b); return a === 'obmann' || a === 'kassier'; }
 
 function fanshopBildHtml(a, gross) {
@@ -5173,22 +5167,8 @@ function fanshopBildHtml(a, gross) {
     : `<span class="fs-platz${gross ? ' gross' : ''}"><img src="icons/icon-192.png" alt="" aria-hidden="true"><span>Bild folgt</span></span>`;
 }
 
-function seiteFanshop(b) {
-  const kat = lesen('usce.fanshop.kat') || 'Alle';
-  const liste = FANSHOP.filter((a) => kat === 'Alle' || a.kat === kat);
-  return `<section class="karte fs-pin" id="fsHinweis" role="note">
-      <p class="fs-pin-kopf"><span aria-hidden="true">📌</span> <strong>Nur eine Idee – kein gültiger Shop</strong></p>
-      <p>Der Fanshop ist ein Entwurf. Bestellen ist nicht möglich, alle Preise sind unverbindliche Richtpreise und die Bilder sind Konzeptbilder.</p>
-    </section>
-    <section class="karte">
-      <h2>Fanshop</h2>
-      <div class="fs-filter" id="fsFilter" role="group" aria-label="Kategorie wählen">
-        ${['Alle'].concat(FANSHOP_KATEGORIEN).map((k) => `<button type="button" data-kat="${esc(k)}" class="${k === kat ? 'aktiv' : ''}" aria-pressed="${k === kat}">${esc(k)}</button>`).join('')}
-      </div>
-      <p class="hinweis klein">${liste.length} ${liste.length === 1 ? 'Artikel' : 'Artikel'}${kat === 'Alle' ? '' : ' in ' + esc(kat)}</p>
-    </section>
-    <div class="fs-raster" id="fsRaster">
-      ${liste.map((a) => `<article class="fs-artikel" data-artikel="${esc(a.id)}">
+function fanshopKarteHtml(a) {
+  return `<article class="fs-artikel" data-artikel="${esc(a.id)}">
         <button type="button" class="fs-oeffnen" data-artikel="${esc(a.id)}" aria-label="${esc(a.name)} ansehen">${fanshopBildHtml(a)}</button>
         <div class="fs-text">
           <h3>${esc(a.name)}</h3>
@@ -5196,12 +5176,37 @@ function seiteFanshop(b) {
           <p class="fs-kat">${esc(a.kat)}</p>
           <button type="button" class="knopf knopf-klein fs-korb" disabled aria-disabled="true" title="Noch ohne Funktion">In den Warenkorb</button>
         </div>
-      </article>`).join('')}
+      </article>`;
+}
+
+function fanshopHinweis(id) {
+  return `<section class="karte fs-pin" id="${id}" role="note">
+      <p class="fs-pin-kopf"><span aria-hidden="true">📌</span> <strong>Nur eine Idee – kein gültiger Shop</strong></p>
+      <p>Der Fanshop ist ein Entwurf. Bestellen ist nicht möglich, alle Preise sind unverbindliche Richtpreise und die Bilder sind Konzeptbilder.</p>
+    </section>`;
+}
+
+// 0.9.30: Saisoneditionen stehen im Reiter Kollektionen (Basti 18.12.), der Fanshop zeigt nur die Standardartikel.
+const FANSHOP_SHOP_KAT = FANSHOP_KATEGORIEN.filter((k) => k !== 'Saisoneditionen');
+function seiteFanshop(b) {
+  let kat = lesen('usce.fanshop.kat') || 'Alle';
+  if (kat !== 'Alle' && !FANSHOP_SHOP_KAT.includes(kat)) kat = 'Alle';
+  const liste = FANSHOP.filter((a) => a.kat !== 'Saisoneditionen' && (kat === 'Alle' || a.kat === kat));
+  return `${fanshopHinweis('fsHinweis')}
+    <section class="karte">
+      <h2>Fanshop</h2>
+      <div class="fs-filter" id="fsFilter" role="group" aria-label="Kategorie wählen">
+        ${['Alle'].concat(FANSHOP_SHOP_KAT).map((k) => `<button type="button" data-kat="${esc(k)}" class="${k === kat ? 'aktiv' : ''}" aria-pressed="${k === kat}">${esc(k)}</button>`).join('')}
+      </div>
+      <p class="hinweis klein">${liste.length} ${liste.length === 1 ? 'Artikel' : 'Artikel'}${kat === 'Alle' ? '' : ' in ' + esc(kat)}</p>
+    </section>
+    <div class="fs-raster" id="fsRaster">
+      ${liste.map(fanshopKarteHtml).join('')}
     </div>
-    <section class="karte" id="fsKollektionen">
-      <h2>Kollektionen</h2>
-      <p class="hinweis klein">Alle Artikel zusammen – zum Vergrößern antippen.</p>
-      <div class="fs-galerie">${FANSHOP_KOLLEKTIONEN.map(([n, t]) => { const l = [].concat(n).map(fsPfad); return `<button type="button" class="fs-gal${l.length > 1 ? ' fs-gal-mehr' : ''}" data-gross="${esc(l.join('|'))}" data-titel="${esc(t)}"><img src="${esc(l[0])}" alt="${esc(t)}" loading="lazy"><span>${esc(t)}${l.length > 1 ? ' · ' + l.length + ' Bilder' : ''}</span></button>`; }).join('')}</div>
+    <section class="karte" id="fsZuKoll">
+      <h2>Saison- und Sondereditionen</h2>
+      <p class="hinweis klein">Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten und Japan – jede Kollektion mit allen Einzelteilen.</p>
+      <a class="knopf knopf-klein" href="#kollektionen" data-reiter="kollektionen">Zu den Kollektionen</a>
     </section>`;
 }
 
@@ -5218,7 +5223,7 @@ function fanshopGross(src, titel) {
 }
 
 function fanshopDetail(id) {
-  const a = FANSHOP.find((x) => x.id === id);
+  const a = FANSHOP.find((x) => x.id === id) || FANSHOP_TEILE_LISTE.find((x) => x.id === id);
   if (!a) return;
   const d = document.createElement('dialog');
   d.className = 'fs-dialog';
@@ -5227,7 +5232,8 @@ function fanshopDetail(id) {
     ${viele ? `<div class="fs-mini" role="group" aria-label="Weitere Ansichten">${a.bilder.map((u, i) => `<button type="button" data-bild="${esc(u)}" class="${i ? '' : 'aktiv'}" aria-label="Ansicht ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
     <h2>${esc(a.name)}</h2>
     <p class="fs-preis">${esc(fanshopPreis(a))} <span class="hinweis klein">unverbindlich, inkl. USt</span></p>
-    <p class="fs-kat">${esc(a.kat)}</p>
+    <p class="fs-kat">${esc(a.kat)}${a.koll ? ' · ' + esc(a.koll) : ''}</p>
+    ${a.aufbau ? `<p class="hinweis klein">${esc(a.aufbau)}</p>` : ''}
     <p>${esc(a.notiz)}</p>
     ${fanshopIntern(benutzer) ? `<p class="hinweis klein">Nur Obmann/Kassier: Herstellung grob ${esc(a.herst)}${/\d/.test(a.herst) ? ' € je Stück' : ''}</p>` : ''}
     <button type="button" class="knopf fs-korb" disabled aria-disabled="true">In den Warenkorb</button>
@@ -5253,5 +5259,125 @@ function fanshopLaden() {
     seiteZeichnen();
   }));
   document.querySelectorAll('#fsRaster .fs-oeffnen').forEach((k) => k.addEventListener('click', () => fanshopDetail(k.dataset.artikel)));
-  document.querySelectorAll('#fsKollektionen .fs-gal').forEach((k) => k.addEventListener('click', () => fanshopGross(k.dataset.gross, k.dataset.titel)));
+}
+
+// 0.9.30 (Basti 18.12.): Einzelteile der Saison- und Japan-Kollektionen, je Teil eine Karte im Reiter Kollektionen.
+// [Kollektion, id, Name, Kategorie, Basisartikel-id ODER [Richtpreis, Herstellung] (geschätzt), Quellbild]
+const FANSHOP_TEILE = [
+  ['fruehling', 's-fruehling-trikot-hell', 'Frühlings-Trikot hell', 'Bekleidung', 'fan-trikot-hell', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-t-shirt', 'Frühlings-T-Shirt dunkel', 'Bekleidung', 'fan-t-shirt', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-zip-hoodie', 'Frühlings-Zip-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-cap', 'Frühlings-Cap', 'Bekleidung', 'cap-dunkel', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-fanschal', 'Frühlings-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-trinkflasche', 'Frühlings-Trinkflasche', 'Alltag', 'trinkflasche', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-kaffeetasse', 'Frühlings-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-mini-volleyball', 'Frühlings-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-saison-uebersicht'],
+  ['fruehling', 's-fruehling-stickerbogen', 'Frühlings-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-saison-uebersicht'],
+  ['ostern', 's-ostern-hoodie-dunkel', 'Oster-Hoodie dunkel', 'Bekleidung', 'hoodie-dunkel', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-t-shirt-hell', 'Oster-T-Shirt hell', 'Bekleidung', 'fan-t-shirt', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-hoodie-hell', 'Oster-Hoodie hell', 'Bekleidung', 'hoodie-hell', 'k-saison-sondereditionen'],
+  ['ostern', 's-ostern-cap', 'Oster-Cap', 'Bekleidung', 'cap-dunkel', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-fanschal', 'Oster-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-handtuch', 'Oster-Handtuch', 'Fan-Zubehör', 'handtuch-quer', 'k-saison-sondereditionen'],
+  ['ostern', 's-ostern-turnbeutel', 'Oster-Turnbeutel', 'Taschen', 'turnbeutel', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-trinkflasche', 'Oster-Trinkflasche', 'Alltag', 'trinkflasche', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-kaffeetasse', 'Oster-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-mini-volleyball', 'Oster-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-fruehling-ostern'],
+  ['ostern', 's-ostern-widder', 'Oster-Widder mit Halstuch', 'Maskottchen', 'widder-plueschtier-maennlich', 'k-fruehling-ostern'],
+  ['sommer', 's-sommer-tank-top', 'Sommer-Tank-Top', 'Bekleidung', ['24,90', '11–17'], 'k-saison-uebersicht'],
+  ['sommer', 's-sommer-t-shirt', 'Sommer-T-Shirt dunkel', 'Bekleidung', 'fan-t-shirt', 'k-saison-uebersicht'],
+  ['sommer', 's-sommer-fischerhut', 'Sommer-Fischerhut', 'Bekleidung', ['22,90', '10–16'], 'k-saison-uebersicht'],
+  ['sommer', 's-sommer-strohhut', 'Sommer-Strohhut', 'Bekleidung', ['24,90', '11–17'], 'k-sommerferien'],
+  ['sommer', 's-sommer-flip-flops', 'Sommer-Flip-Flops', 'Bekleidung', ['19,90', '8–13'], 'k-sommerferien'],
+  ['sommer', 's-sommer-strandtuch', 'Sommer-Strandtuch', 'Fan-Zubehör', 'handtuch-quer', 'k-sommerferien'],
+  ['sommer', 's-sommer-sonnenbrille', 'Sommer-Sonnenbrille', 'Fan-Zubehör', ['14,90', '5–9'], 'k-sommerferien'],
+  ['sommer', 's-sommer-turnbeutel', 'Sommer-Turnbeutel', 'Taschen', 'turnbeutel', 'k-sommerferien'],
+  ['sommer', 's-sommer-trinkflasche', 'Sommer-Trinkflasche', 'Alltag', 'trinkflasche', 'k-sommerferien'],
+  ['sommer', 's-sommer-kaffeetasse', 'Sommer-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-saison-uebersicht'],
+  ['sommer', 's-sommer-mini-volleyball', 'Sommer-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-sommerferien'],
+  ['herbst', 's-herbst-hoodie', 'Herbst-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-herbst'],
+  ['herbst', 's-herbst-softshelljacke', 'Herbst-Softshelljacke', 'Bekleidung', 'trainingsjacke', 'k-saison-sondereditionen'],
+  ['herbst', 's-herbst-sweatshirt', 'Herbst-Sweatshirt', 'Bekleidung', ['44,90', '24–33'], 'k-saison-sondereditionen'],
+  ['herbst', 's-herbst-haube', 'Herbst-Haube', 'Bekleidung', 'winterhaube', 'k-herbst'],
+  ['herbst', 's-herbst-cap', 'Herbst-Cap', 'Bekleidung', 'cap-dunkel', 'k-saison-uebersicht'],
+  ['herbst', 's-herbst-fanschal', 'Herbst-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-herbst'],
+  ['herbst', 's-herbst-kaffeetasse', 'Herbst-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-herbst'],
+  ['herbst', 's-herbst-fahne', 'Herbst-Fahne', 'Spiel & Flaggen', 'vereinsfahne', 'k-saison-uebersicht'],
+  ['herbst', 's-herbst-stickerbogen', 'Herbst-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-saison-uebersicht'],
+  ['winter', 's-winter-hoodie-hell', 'Winter-Hoodie hell', 'Bekleidung', 'hoodie-hell', 'k-winter-weihnachten'],
+  ['winter', 's-winter-strick-hoodie', 'Winter-Strick-Hoodie', 'Bekleidung', ['64,90', '36–50'], 'k-saison-uebersicht'],
+  ['winter', 's-winter-haube', 'Winter-Haube', 'Bekleidung', 'winterhaube', 'k-winter-weihnachten'],
+  ['winter', 's-winter-fanschal', 'Winter-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-winter-weihnachten'],
+  ['winter', 's-winter-trinkflasche', 'Winter-Trinkflasche', 'Alltag', 'trinkflasche', 'k-winter-weihnachten'],
+  ['winter', 's-winter-kaffeetasse', 'Winter-Kaffeetasse hell', 'Alltag', 'kaffeetasse', 'k-winter-weihnachten'],
+  ['weihnachten', 's-weihnachten-hoodie-dunkel', 'Weihnachts-Hoodie dunkel', 'Bekleidung', 'hoodie-dunkel', 'k-winter-weihnachten'],
+  ['weihnachten', 's-weihnachten-kaffeetasse', 'Weihnachts-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-winter-weihnachten'],
+  ['weihnachten', 's-weihnachten-mini-volleyball', 'Weihnachts-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-winter-weihnachten'],
+  ['weihnachten', 's-weihnachten-widder', 'Weihnachts-Widder mit Mütze', 'Maskottchen', 'widder-plueschtier-maennlich', 'k-winter-weihnachten'],
+  ['japan', 's-japan-trikot', 'Japan-Trikot', 'Bekleidung', 'fan-trikot-dunkel', 'k-japan-kleidung'],
+  ['japan', 's-japan-hoodie', 'Japan-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-japan-kleidung'],
+  ['japan', 's-japan-fanschal', 'Japan-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-japan-fanartikel'],
+  ['japan', 's-japan-turnbeutel', 'Japan-Turnbeutel', 'Taschen', 'turnbeutel', 'k-japan-fahne-tasche'],
+  ['japan', 's-japan-schirm', 'Japan-Taschenschirm', 'Taschen', 'taschenschirm', 'k-japan-fahne-tasche'],
+  ['japan', 's-japan-kaffeetasse', 'Japan-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-japan-fanartikel'],
+  ['japan', 's-japan-aufnaeher', 'Japan-Aufnäher', 'Kleine Fanartikel', 'aufnaeher', 'k-japan-kleidung'],
+  ['japan', 's-japan-stickerbogen', 'Japan-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-japan-kleidung'],
+  ['japan', 's-japan-mini-volleyball', 'Japan-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-japan-fanartikel'],
+  ['japan', 's-japan-fahne', 'Japan-Fahne', 'Spiel & Flaggen', 'vereinsfahne', 'k-japan-fanartikel'],
+];
+
+// Unterreiter des Reiters Kollektionen: [Schlüssel, Titel, Editions-Artikel (Aufpreis) oder null, Kollektionsbilder]
+const FANSHOP_KOLL_REITER = [
+  ['standard', 'Standard', null, ['k-std-dunkel', 'k-std-hell-dunkel', 'k-raster-dunkel', 'k-vergleich']],
+  ['fruehling', 'Frühling', 'fruehlings-edition', ['k-saison-uebersicht']],
+  ['ostern', 'Ostern', 'oster-edition', ['k-fruehling-ostern', 'k-saison-sondereditionen']],
+  ['sommer', 'Sommer', 'sommerferien-edition', ['k-sommerferien', 'k-saison-uebersicht', 'k-saison-sondereditionen']],
+  ['herbst', 'Herbst', 'herbst-edition', ['k-herbst', 'k-saison-uebersicht', 'k-saison-sondereditionen']],
+  ['winter', 'Winter', 'winter-edition', ['k-winter-weihnachten', 'k-saison-uebersicht']],
+  ['weihnachten', 'Weihnachten', 'weihnachts-edition', ['k-winter-weihnachten', 'k-saison-sondereditionen']],
+  ['japan', 'Japan', 'japan-edition', ['k-japan-kleidung', 'k-japan-fanartikel', 'k-japan-fahne-tasche']],
+  ['maskottchen', 'Maskottchen', null, ['k-maskottchen-paar', 'k-maskottchen-konzept']],
+  ['embleme', 'Embleme', null, ['sprung-dame-gross', 'sprung-dame-hell', 'sprung-dame', 'sprung-emblem', 'sprung-hell', 'emblem-original-dunkel', 'emblem-original-hell',
+    'emblem-fruehling', 'emblem-ostern', 'emblem-sommerferien', 'emblem-herbst', 'emblem-winter', 'emblem-weihnachten', 'emblem-japan']]
+];
+const FANSHOP_TEILE_LISTE = FANSHOP_TEILE.map(([k, id, name, kat, basis, quelle]) => {
+  const r = FANSHOP_KOLL_REITER.find((x) => x[0] === k), ed = FANSHOP.find((x) => x.id === r[2]);
+  const b = typeof basis === 'string' ? FANSHOP.find((x) => x.id === basis) : null;
+  const auf = fsZahl(ed.preis), grund = b ? fsZahl(b.preis) : fsZahl(basis[0]);
+  return { id, name, kat, koll: r[1], preis: fsBetrag(grund + auf), herst: b ? b.herst : basis[1],
+    aufbau: b ? `${b.name} € ${b.preis} + ${ed.name} € ${ed.preis}` : `Richtpreis geschätzt € ${basis[0]} + ${ed.name} € ${ed.preis}`,
+    notiz: b ? b.notiz + ' Mit Motiv der ' + ed.name + '.' : 'Gibt es nur in der ' + ed.name + '; Richtpreis geschätzt, noch ohne Preisliste.',
+    bilder: [fsPfad(id)], bild: fsPfad(id), kollektionen: [quelle].concat(r[3].filter((x) => x !== quelle)).map(fsPfad), schl: k };
+});
+function kollektionenArtikel(k) {
+  if (k === 'standard') return FANSHOP.filter((a) => a.kat !== 'Saisoneditionen' && a.kat !== 'Maskottchen');
+  if (k === 'maskottchen') return FANSHOP.filter((a) => a.kat === 'Maskottchen');
+  return FANSHOP_TEILE_LISTE.filter((a) => a.schl === k);
+}
+
+function seiteKollektionen(b) {
+  let k = lesen('usce.fanshop.koll') || 'standard';
+  if (!FANSHOP_KOLL_REITER.some((r) => r[0] === k)) k = 'standard';
+  const r = FANSHOP_KOLL_REITER.find((x) => x[0] === k), ed = r[2] ? FANSHOP.find((x) => x.id === r[2]) : null;
+  const liste = kollektionenArtikel(k);
+  return `${fanshopHinweis('fkHinweis')}
+    <section class="karte">
+      <h2>Kollektionen</h2>
+      <div class="fs-filter" id="fkReiter" role="tablist" aria-label="Kollektion wählen">
+        ${FANSHOP_KOLL_REITER.map(([s, t]) => `<button type="button" role="tab" data-koll="${s}" class="${s === k ? 'aktiv' : ''}" aria-selected="${s === k}">${esc(t)}</button>`).join('')}
+      </div>
+      ${ed ? `<div class="fk-edition" id="fkEdition"><img src="${esc(ed.bild || '')}" alt="Emblem ${esc(ed.name)}" loading="lazy"><p><strong>${esc(ed.name)}</strong><br>Saison-Aufpreis € ${esc(ed.preis)} je Artikel, im Preis unten schon enthalten.</p></div>` : ''}
+      <p class="hinweis klein">${liste.length ? liste.length + ' Einzelteile' : 'Nur Motive, keine eigenen Artikel'} · Bilder zum Vergrößern antippen</p>
+    </section>
+    <div class="fs-galerie" id="fkBilder">${r[3].map(fsPfad).map((u, i) => `<button type="button" class="fs-gal" data-gross="${esc(u)}" data-titel="${esc(r[1])}"><img src="${esc(u)}" alt="${esc(r[1])} Bild ${i + 1}" loading="lazy"><span>${esc(r[1])}${r[3].length > 1 ? ' · ' + (i + 1) + '/' + r[3].length : ''}</span></button>`).join('')}</div>
+    ${liste.length ? `<div class="fs-raster" id="fkRaster">${liste.map(fanshopKarteHtml).join('')}</div>` : ''}`;
+}
+
+function kollektionenLaden() {
+  document.querySelectorAll('#fkReiter button').forEach((k) => k.addEventListener('click', () => {
+    schreiben('usce.fanshop.koll', k.dataset.koll === 'standard' ? null : k.dataset.koll);
+    seiteZeichnen();
+  }));
+  document.querySelectorAll('#fkRaster .fs-oeffnen').forEach((k) => k.addEventListener('click', () => fanshopDetail(k.dataset.artikel)));
+  document.querySelectorAll('#fkBilder .fs-gal').forEach((k) => k.addEventListener('click', () => fanshopGross(k.dataset.gross, k.dataset.titel)));
 }

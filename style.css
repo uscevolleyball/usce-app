@@ -1318,8 +1318,8 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .fs-koll-titel { margin: 14px 0 8px; font-size: 1rem; color: var(--gold); }
 .fs-koll { border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
 .fs-koll img { width: 100%; height: auto; display: block; }
-.fs-galerie { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 70%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
-@media (min-width: 700px) { .fs-galerie { grid-auto-columns: minmax(260px, 32%); } }
+#seite > div.fs-galerie, .fs-galerie { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 70%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+@media (min-width: 700px) { #seite > div.fs-galerie, .fs-galerie { grid-auto-columns: minmax(260px, 32%); } }
 .fs-gal { scroll-snap-align: start; padding: 0; border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #111; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
 .fs-gal img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; }
 .fs-gal span { display: block; padding: 6px 10px 8px; font-size: .85rem; font-weight: 600; }
@@ -1327,3 +1327,9 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .fs-gross { width: min(96vw, 1100px); }
 .fs-gross img { width: 100%; height: auto; display: block; border-radius: 8px; margin-bottom: 10px; }
 .fs-gal-mehr img { object-fit: contain; background: #0b0b0b; }
+/* 0.9.30: Reiter Kollektionen */
+#fkReiter { flex-wrap: wrap; }
+.fk-edition { display: flex; gap: 12px; align-items: center; margin: 10px 0 4px; }
+.fk-edition img { width: 64px; height: 64px; object-fit: contain; border-radius: 10px; background: #0b0b0b; flex: none; }
+.fk-edition p { margin: 0; }
+#fkBilder .fs-gal img { object-fit: contain; background: #0b0b0b; }
