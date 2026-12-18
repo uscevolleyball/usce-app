@@ -1282,3 +1282,32 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 :root:not([data-thema="hell"]) .navi a:not(.aktiv) { border-color: #2a4f30; background: linear-gradient(180deg, #17301a, #0f1f11); box-shadow: 0 4px 0 #050c06, 0 5px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
 .tr-knoepfe { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .tr-ausgeblendet { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* ── 0.9.29: Fanshop (Entwurf) ── */
+.fs-pin { border: 2px solid var(--gold); background: var(--gold-flaeche); }
+.fs-pin-kopf { color: var(--gold); font-size: 1.02rem; }
+.fs-filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+.fs-filter::-webkit-scrollbar { display: none; }
+.fs-filter button { flex: none; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--rand); background: var(--flaeche); color: var(--text); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.fs-filter button.aktiv { background: var(--gold); border-color: var(--gold); color: var(--auf-gold); }
+.fs-filter button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#seite > div.fs-raster, .fs-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+@media (min-width: 700px) { #seite > div.fs-raster, .fs-raster { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+.fs-artikel { min-width: 0; display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; }
+.fs-oeffnen { display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; background: var(--grund-2, #111); cursor: pointer; }
+.fs-oeffnen > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fs-oeffnen:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.fs-platz { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; color: var(--text-leise); font-size: .85rem; }
+.fs-platz img { width: 42%; max-width: 90px; opacity: .35; }
+.fs-platz.gross img { max-width: 140px; }
+.fs-text { display: flex; flex-direction: column; flex: 1; padding: 10px 12px 4px; min-width: 0; }
+.fs-text h3 { margin: 0 0 2px; font-size: .98rem; line-height: 1.25; overflow-wrap: anywhere; }
+.fs-preis { color: var(--gold); font-weight: 700; margin: 0 0 2px; }
+.fs-kat { color: var(--text-leise); font-size: .8rem; margin: 0 0 6px; }
+.fs-text .fs-korb { margin-top: auto; }
+.knopf.fs-korb:disabled, .knopf.fs-korb[disabled] { background: #8a8a8a; color: #f2f2f2; opacity: .55; cursor: not-allowed; box-shadow: none; }
+.fs-dialog { width: min(92vw, 460px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 16px; }
+.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
+.fs-dialog-bild { aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: var(--grund-2, #111); margin-bottom: 12px; }
+.fs-dialog-bild > img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fs-text .fs-korb { font-size: .82rem; padding: 0 6px; min-height: 40px; }
