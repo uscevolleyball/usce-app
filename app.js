@@ -5151,7 +5151,10 @@ const FANSHOP_KOLLEKTIONEN = [['k-std-dunkel', 'Standardkollektion dunkel'], ['k
   ['k-vergleich', 'Dunkel- und Hellmodus'], ['k-saison-uebersicht', 'Saisonkollektionen'], ['k-saison-sondereditionen', 'Saison-Sondereditionen'], ['k-fruehling-ostern', 'Frühling & Ostern'],
   ['k-sommerferien', 'Sommerferien'], ['k-herbst', 'Herbst'], ['k-winter-weihnachten', 'Winter & Weihnachten'], ['k-japan-kleidung', 'Japan Edition · Kleidung'],
   ['k-japan-fanartikel', 'Japan Edition · Fanartikel'], ['k-japan-fahne-tasche', 'Japan Edition · Fahne & Tasche'], ['k-maskottchen-paar', 'Maskottchen · Widder & Widderin'],
-  ['k-maskottchen-konzept', 'Maskottchen · Charakter']];
+  ['k-maskottchen-konzept', 'Maskottchen · Charakter'],
+  // 0.9.29 (Basti 18.12.): Sprungschlag- und Original-Embleme als eigene Kollektionen (mehrere Bilder je Eintrag)
+  [['sprung-dame-gross', 'sprung-dame-hell', 'sprung-dame', 'sprung-emblem', 'sprung-hell'], 'Sprungschlag'],
+  [['emblem-original-dunkel', 'emblem-original-hell'], 'Original-Emblem dunkel & hell']];
 const fsPfad = (n) => 'bilder/fanshop/' + n + '.jpg';
 FANSHOP.forEach((a) => {
   const b = FANSHOP_BILDER[a.id];
@@ -5198,14 +5201,14 @@ function seiteFanshop(b) {
     <section class="karte" id="fsKollektionen">
       <h2>Kollektionen</h2>
       <p class="hinweis klein">Alle Artikel zusammen – zum Vergrößern antippen.</p>
-      <div class="fs-galerie">${FANSHOP_KOLLEKTIONEN.map(([n, t]) => `<button type="button" class="fs-gal" data-gross="${esc(fsPfad(n))}" data-titel="${esc(t)}"><img src="${esc(fsPfad(n))}" alt="${esc(t)}" loading="lazy"><span>${esc(t)}</span></button>`).join('')}</div>
+      <div class="fs-galerie">${FANSHOP_KOLLEKTIONEN.map(([n, t]) => { const l = [].concat(n).map(fsPfad); return `<button type="button" class="fs-gal${l.length > 1 ? ' fs-gal-mehr' : ''}" data-gross="${esc(l.join('|'))}" data-titel="${esc(t)}"><img src="${esc(l[0])}" alt="${esc(t)}" loading="lazy"><span>${esc(t)}${l.length > 1 ? ' · ' + l.length + ' Bilder' : ''}</span></button>`; }).join('')}</div>
     </section>`;
 }
 
 function fanshopGross(src, titel) {
   const d = document.createElement('dialog');
   d.className = 'fs-dialog fs-gross';
-  d.innerHTML = `<h2>${esc(titel)}</h2><img src="${esc(src)}" alt="${esc(titel)}"><button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
+  d.innerHTML = `<h2>${esc(titel)}</h2>${src.split('|').map((u) => `<img src="${esc(u)}" alt="${esc(titel)}">`).join('')}<button type="button" class="knopf knopf-leise knopf-klein" data-zu>Schließen</button>`;
   document.body.appendChild(d);
   const zu = () => { d.close(); d.remove(); };
   d.querySelector('[data-zu]').addEventListener('click', zu);

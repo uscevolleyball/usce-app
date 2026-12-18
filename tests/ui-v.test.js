@@ -47,7 +47,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       ok(await page.$$eval('#fsRaster .fs-korb', l => l.length === 40 && l.every(b => b.disabled)), tag + ': „In den Warenkorb“ überall grau/ohne Funktion');
       const bilder = await page.$$eval('#fsRaster .fs-oeffnen > img', l => l.map(i => i.getAttribute('src')));
       ok(bilder.length === 40 && await page.$$eval('#fsRaster .fs-platz', l => l.length === 0), tag + ': alle 40 Artikel mit Bild ' + bilder.length);
-      ok(await page.$$eval('#fsKollektionen .fs-gal', l => l.length === 15), tag + ': Galerie mit 15 Kollektionen');
+      ok(await page.$$eval('#fsKollektionen .fs-gal', l => l.length === 17), tag + ': Galerie mit 17 Kollektionen');
       const kaputteBilder = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fsRaster .fs-oeffnen > img, #fsKollektionen img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
       ok(kaputteBilder.length === 0, tag + ': alle Bilder laden ' + kaputteBilder.join(','));
       const breite = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
