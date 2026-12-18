@@ -1280,3 +1280,5 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 :root:not([data-thema="hell"]) .karte:nth-of-type(even), :root:not([data-thema="hell"]) .karte-update { border-left-color: var(--gold); }
 :root:not([data-thema="hell"]) .navi { background: #000; }
 :root:not([data-thema="hell"]) .navi a:not(.aktiv) { border-color: #2a4f30; background: linear-gradient(180deg, #17301a, #0f1f11); box-shadow: 0 4px 0 #050c06, 0 5px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+.tr-knoepfe { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tr-ausgeblendet { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

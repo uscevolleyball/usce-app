@@ -158,7 +158,7 @@ const THEMEN = [
       '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
       'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
-      'Alles steht als <strong>Baum</strong> untereinander: Trikot-Gruppe antippen klappt sie auf, darin „Varianten“ und jeder Kader einzeln. „Alle auf/zu“ oben, die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an.'],
+      'Alles steht als <strong>Baum</strong> untereinander: Trikot-Gruppe antippen klappt sie auf, darin „Varianten“ und jeder Kader einzeln. „Alle auf/zu“ oben, die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',

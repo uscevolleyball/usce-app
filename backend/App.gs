@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.26',
+  VERSION: '0.9.28',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -56,6 +56,11 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.ics) return appIcsAntwort_(String(p.ics), p);
   if (p.kassier) return appKassierSeite_(String(p.kassier));   // Verein.gs
+  if (p.fehler) {   // 0.9.27: letzter Serverfehler (nur Zeitpunkt, Aktion, Fehlertext, Code-Zeilen – keine Daten)
+    var lf = {}; try { lf = JSON.parse(PropertiesService.getScriptProperties().getProperty('LETZTER_FEHLER') || '{}'); } catch (x) { lf = {}; }
+    return appJson_({ ok: true, version: APP.VERSION, am: lf.am || '', aktion: lf.aktion || '', ansicht: lf.ansicht || '', text: lf.text || '',
+      zeilen: (String(lf.stack || '').match(/[A-Za-z]+(?:\.gs)?:\d+/g) || []).slice(0, 12) });
+  }
   return appJson_({ ok: true, dienst: 'USCE App API', version: APP.VERSION });
 }
 
@@ -70,7 +75,10 @@ function doPost(e) {
     return appJson_(appVerarbeiten_(anfrage));
   } catch (err) {
     console.error('Fehler bei ' + anfrage.aktion + ': ' + (err && err.stack || err));
-    return appJson_(appFehler_('SERVER', 'Interner Fehler. Bitte später nochmals versuchen.'));
+    // 0.9.27: Ursache kurz mitschicken (ohne Daten, nur Fehlertext + Zeile), weil Web-App-Protokolle anonymer Aufrufe fehlen
+    var kurz = String(err && err.message || err).slice(0, 160), wo = String(err && err.stack || '').match(/\(?([A-Za-z]+(?:\.gs)?):(\d+)/);
+    try { PropertiesService.getScriptProperties().setProperty('LETZTER_FEHLER', JSON.stringify({ am: new Date().toISOString(), aktion: anfrage.aktion, ansicht: anfrage.ansicht || '', text: kurz, stack: String(err && err.stack || '').slice(0, 1500) })); } catch (x) { /* egal */ }
+    return appJson_(appFehler_('SERVER', 'Interner Fehler (' + anfrage.aktion + ': ' + kurz + (wo ? ' · ' + wo[1] + ':' + wo[2] : '') + '). Bitte Screenshot an Basti.'));
   }
 }
 
@@ -212,6 +220,7 @@ function appVerarbeiten_(a) {
     case 'trikotGruppe':  return appMitSitzung_(a.token, function (b) { return appTrikotGruppe_(b, a); });
     case 'trikotVariante': return appMitSitzung_(a.token, function (b) { return appTrikotVariante_(b, a); });
     case 'trikotEntscheiden': return appMitSitzung_(a.token, function (b) { return appTrikotEntscheiden_(b, a); });
+    case 'trikotAusblenden': return appMitSitzung_(a.token, function (b) { return appTrikotAusblenden_(b, a); });
     case 'trikotSponsor': return appMitSitzung_(a.token, function (b) { return appTrikotSponsor_(b, a); });
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
