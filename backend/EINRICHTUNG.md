@@ -253,6 +253,17 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.32 (Wunschliste 18.12., Ladezeiten) – enthält 0.9.31
+
+1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+3. Prüfen: die exec-URL meldet `"version":"0.9.32"`. Erst dann den Pull Request mergen.
+
+Neu im Backend: `uebergabe`/`uebergabeEinloesen` (iPhone: Anmeldung vom Browser in die Startbildschirm-App,
+Einmal-Code 30 Tage, Skripteigenschaften `ueb:*`), `terminDurchgefuehrt`, `trikotBezahlt` (Spalte „Trikot bezahlt“
+im Tab App-Trikots wird automatisch angehängt), Mixed-Zusatz-Befreiung (Spalte „Geschlecht“ in der Memberlist, falls vorhanden),
+schnellerer Zwischenspeicher (gzip, geteilte Termindaten). Langsame Anfragen (≥ 4 s) sieht man unter exec-URL `?langsam=1`.
+
 ## Update auf 0.9.4 (Kassier-Ansicht, offene Mitgliedsbeiträge)
 
 Enthält auch 0.9.3 (News, Ansichten) – ein Durchgang reicht.

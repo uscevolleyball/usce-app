@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.30';
+const APP_VERSION = '0.9.32';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -401,6 +401,7 @@ function benutzerAusSpeicher() {
 function loginZeigen() {
   $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
   $('navi').hidden = true;
+  if ($('reiterLeiste')) $('reiterLeiste').hidden = true;
   menueBenutzer(null);
   $('ansichtLogin').hidden = false;
   $('loginNichtBereit').hidden = !!API_URL;
@@ -449,6 +450,7 @@ $('formCode').addEventListener('submit', async (e) => {
   if (!r.ok) { meldung(r.text || 'Code ungültig.', true); return; }
   schreiben(SPEICHER.token, r.token);
   schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+  schreiben(UEB_SPEICHER, null);
   location.hash = '#start';
   appZeigen(r.benutzer);
 });
@@ -464,6 +466,75 @@ $('knopfZurueck').addEventListener('click', () => {
   meldung('');
   $('eingabeEmail').focus();
 });
+
+// ── 0.9.32: Anmeldung vom Browser in die Startbildschirm-App mitnehmen (Basti 18.12.) ──
+// iPhone/iPad: die App am Home-Bildschirm hat einen eigenen Speicher. Der Browser holt nach dem Login einen geheimen,
+// einmal gültigen Übergabe-Code (30 Tage) und legt ihn (a) als Cookie ab (iOS übernimmt Cookies beim Hinzufügen)
+// und (b) in die Startadresse des Manifests (?ueb=…). Die sichtbare Adresse bleibt unverändert, damit ein geteilter
+// Link keinen Code enthält. Die App löst den Code beim ersten Start gegen eine eigene Sitzung ein.
+const IST_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const istStartbildschirmApp = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const UEB_SPEICHER = 'usce.uebergabe', UEB_COOKIE = 'usce_ueb';
+let uebergabeLaeuft = false;
+
+function uebergabeCookie(code) {
+  const pfad = location.pathname.replace(/[^/]*$/, '') || '/';
+  document.cookie = `${UEB_COOKIE}=${code ? encodeURIComponent(code) : ''}; path=${pfad}; max-age=${code ? 30 * 86400 : 0}; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
+}
+
+function uebergabeAusStart() {
+  const q = new URLSearchParams(location.search).get('ueb');
+  const c = (document.cookie.split('; ').find((x) => x.indexOf(UEB_COOKIE + '=') === 0) || '').slice(UEB_COOKIE.length + 1);
+  return q || decodeURIComponent(c || '');
+}
+
+function uebergabeAdresseAufraeumen() {
+  if (!new URLSearchParams(location.search).has('ueb')) return;
+  const url = new URL(location.href); url.searchParams.delete('ueb');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+}
+
+/** Im Browser (iPhone/iPad, angemeldet): Code holen bzw. täglich erneuern und ins Manifest + Cookie legen. */
+async function uebergabeVorbereiten() {
+  if (!IST_IOS || istStartbildschirmApp() || !lesen(SPEICHER.token) || uebergabeLaeuft) return;
+  let u = lesenJson(UEB_SPEICHER);
+  if (!u || !u.code || Date.now() - (u.am || 0) > 864e5) {
+    uebergabeLaeuft = true;
+    const r = await api('uebergabe', { token: lesen(SPEICHER.token) });
+    uebergabeLaeuft = false;
+    if (!r.ok || !r.code) return;
+    u = { code: r.code, bis: r.bis, am: Date.now() };
+    schreiben(UEB_SPEICHER, JSON.stringify(u));
+  }
+  uebergabeCookie(u.code);
+  uebergabeManifest(u.code);
+}
+
+function uebergabeManifest(code) {
+  const link = document.querySelector('link[rel=manifest]');
+  if (!link || link.dataset.ueb === code) return;
+  fetch('manifest.webmanifest').then((r) => r.json()).then((m) => {
+    const basis = new URL('./', location.href).href, abs = (x) => new URL(x, basis).href;
+    m.start_url = basis + '?ueb=' + encodeURIComponent(code);
+    m.scope = basis; m.id = basis;
+    m.icons = (m.icons || []).map((i) => Object.assign({}, i, { src: abs(i.src) }));
+    link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+    link.dataset.ueb = code;
+  }).catch(() => { /* egal: Cookie bleibt als Weg */ });
+}
+
+/** In der Startbildschirm-App ohne Anmeldung: Übergabe-Code einlösen. true = angemeldet. */
+async function uebergabeEinloesen() {
+  const code = uebergabeAusStart();
+  uebergabeAdresseAufraeumen();
+  if (!code || lesen(SPEICHER.token)) return false;
+  uebergabeCookie('');
+  const r = await api('uebergabeEinloesen', { code, geraet: geraetName() });
+  if (!r.ok || !r.token) return false;
+  schreiben(SPEICHER.token, r.token);
+  schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
+  return true;
+}
 
 function geraetName() {
   const ua = navigator.userAgent;
@@ -490,7 +561,7 @@ const SEITEN = {
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier'), zeichnen: seiteBuffet },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
-  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
+  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
   kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
@@ -556,6 +627,7 @@ function appZeigen(b) {
     $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
     menueBenutzer(b);
     inaktivZeigen(b);
+    reiterLeiste();
     return;
   }
   if (istGast(b)) {
@@ -564,6 +636,7 @@ function appZeigen(b) {
     $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht');
     menueBenutzer(b);
     seiteZeichnen();
+    reiterLeiste();
     return;
   }
   const eintraege = naviEintraege(b);
@@ -572,12 +645,15 @@ function appZeigen(b) {
   navi.hidden = false;
   naviZiehbar(navi);
   naviStapel(navi);
+  seitenWischen();   // 0.9.32
   menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
   kindLeiste(b);
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
+  setTimeout(uebergabeVorbereiten, 2500);   // 0.9.32
+  setTimeout(() => termineVorladen(b), 1500);   // 0.9.32: Ladezeiten
   setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
@@ -585,7 +661,7 @@ function appZeigen(b) {
 // ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht den Stapel wie einen Würfel weiter (Basti 17.12.) ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
 const STAPEL = {
-  spieler: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']]],
+  spieler: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage']]],   // 0.9.32: Spieltage bei Terminen (Basti 18.12.)
   trainer: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
     ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet', 'trikot']]],
   obmann: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
@@ -684,40 +760,18 @@ function stapelWeiter(a, richtung, w) {
   setTimeout(fertig, 250);
 }
 
+/**
+ * 0.9.32 (Basti 18.12.): Die Stapel-Taste unten wählt nur noch den Stapel (kurz tippen = zuletzt genutzter Reiter).
+ * Gewischt wird in der Bildschirmmitte (seitenWischen). Pfeiltasten am PC drehen weiter.
+ */
 function naviStapel(n) {
   if (n.dataset.stapelBereit) return;
   n.dataset.stapelBereit = '1';
-  let zug = null, gewischt = false;
-  const druckAus = () => document.body.classList.remove('navi-druck');
-  n.addEventListener('pointerdown', (e) => {
-    document.body.classList.add('navi-druck');   // iOS: langes Drücken soll nicht die ganze Seite markieren
-    const a = e.target.closest('a.stapel');
-    gewischt = false;
-    if (!a || a.classList.contains('dreht') || (e.pointerType === 'mouse' && e.button !== 0)) { zug = null; return; }
-    zug = { a, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, w: null, dx: 0 };
-  });
-  n.addEventListener('pointermove', (e) => {
-    if (!zug || e.pointerId !== zug.id) return;
-    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
-    if (!zug.w) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 12) zug = null; return; }
-      try { zug.a.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
-      zug.w = stapelWuerfel(zug.a); gewischt = true;
-    }
-    zug.dx = dx;
-    stapelDrehen(zug.w, Math.max(-90, Math.min(90, dx / zug.a.offsetWidth * 120)), false);
-  });
-  const los = (e) => {
-    druckAus();
-    if (!zug || e.pointerId !== zug.id) return;
-    const { a, w, dx, t } = zug; zug = null;
-    if (!w) return;
-    const tempo = Math.abs(dx) / Math.max(1, e.timeStamp - t);
-    if (e.type !== 'pointercancel' && (Math.abs(dx) > a.offsetWidth * 0.28 || (tempo > 0.35 && Math.abs(dx) > 20))) stapelWeiter(a, dx < 0 ? 1 : -1, w);
-    else { stapelDrehen(w, 0, true); setTimeout(() => { w.remove(); a.classList.remove('dreht'); }, 250); }
-  };
-  ['pointerup', 'pointercancel'].forEach((t) => n.addEventListener(t, los));
-  n.addEventListener('click', (e) => { if (gewischt) { e.preventDefault(); e.stopPropagation(); gewischt = false; } }, true);
+  let start = null;
+  n.addEventListener('pointerdown', (e) => { start = [e.clientX, e.clientY]; document.body.classList.add('navi-druck'); });   // iOS: langes Drücken soll nicht die Seite markieren
+  // Gezogen statt getippt (Finger/Maus über die Taste gewischt) → kein Reiterwechsel; gewischt wird in der Bildschirmmitte
+  n.addEventListener('click', (e) => { if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 12 && e.detail) { e.preventDefault(); e.stopPropagation(); } start = null; }, true);
+  ['pointerup', 'pointercancel'].forEach((t) => n.addEventListener(t, () => document.body.classList.remove('navi-druck')));
   n.addEventListener('contextmenu', (e) => e.preventDefault());
   n.addEventListener('selectstart', (e) => e.preventDefault());
   n.addEventListener('keydown', (e) => {
@@ -725,6 +779,110 @@ function naviStapel(n) {
     if (!a || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault(); stapelWeiter(a, e.key === 'ArrowRight' ? 1 : -1);
   });
+}
+
+// ── 0.9.32: Reiter in der Bildschirmmitte wischen (Basti 18.12.) ──
+// Waagrecht wischen auf der Seite = nächster/voriger Reiter im aktiven Stapel. Was selbst seitlich wischt, hat Vorrang:
+// Update-Karten, Wochenraster, Bildergalerien, Filterleisten, Eingabefelder, alles mit eigener waagrechter Scrollleiste.
+// Senkrecht scrollt die Seite wie gewohnt (Richtung wird nach den ersten Pixeln festgelegt).
+const EIGENES_WISCHEN = '[data-eigenes-wischen], .neu-bahn, .wr-wisch, .fs-galerie, .fs-filter, .reiter-leiste, input, textarea, select, canvas, dialog, .zeichenfeld, .tabelle-scroll';
+
+function aktiverStapel() {
+  return Array.from($('navi').querySelectorAll('a.stapel')).find((a) => a.classList.contains('aktiv')) || null;
+}
+
+function scrolltSeitlich(el, bis) {
+  for (let x = el; x && x !== bis; x = x.parentElement) {
+    if (x.scrollWidth > x.clientWidth + 2) { const o = getComputedStyle(x).overflowX; if (o === 'auto' || o === 'scroll') return true; }
+  }
+  return false;
+}
+
+/** Leiste oben mit den Reitern des aktiven Stapels – zeigt, wo man ist, und dass man wischen kann. */
+function reiterLeiste() {
+  let bar = $('reiterLeiste');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'reiterLeiste'; bar.className = 'reiter-leiste'; bar.setAttribute('role', 'tablist'); $('seite').before(bar); }
+  const a = benutzer && !benutzer.gesperrt && !istGast(benutzer) ? aktiverStapel() : null;
+  if (!a) { bar.hidden = true; document.body.classList.remove('mit-reiterleiste'); return; }
+  const seiten = a.dataset.mitglieder.split(','), akt = a.dataset.seite;
+  bar.innerHTML = seiten.map((k) => `<a href="#${k}" role="tab" data-reiter-sprung="${k}" class="${k === akt ? 'aktiv' : ''}" aria-selected="${k === akt}">${reiterName(k)}</a>`).join('');
+  bar.hidden = false; document.body.classList.add('mit-reiterleiste');
+  const aktiv = bar.querySelector('a.aktiv');
+  if (aktiv && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = aktiv.offsetLeft - (bar.clientWidth - aktiv.offsetWidth) / 2;
+}
+
+function seitenWischen() {
+  const main = document.querySelector('main'), flaeche = document.body;   // ganze Breite (am PC auch neben der Inhaltsspalte)
+  if (!main || main.dataset.wischen) return;
+  main.dataset.wischen = '1';
+  let zug = null;
+  const seite = () => $('seite');
+  const ruhig = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hinweis = (text, richtung) => {
+    let h = $('wischHinweis');
+    if (!h) { h = document.createElement('div'); h.id = 'wischHinweis'; h.className = 'wisch-hinweis'; document.body.appendChild(h); }
+    h.textContent = (richtung > 0 ? '' : '‹ ') + text + (richtung > 0 ? ' ›' : '');
+    h.classList.toggle('links', richtung < 0); h.classList.toggle('rechts', richtung > 0);
+    return h;
+  };
+  const zuruecksetzen = (weich) => {
+    const s = seite(); s.style.transition = weich ? 'transform .22s ease, opacity .22s ease' : ''; s.style.transform = ''; s.style.opacity = '';
+    const h = $('wischHinweis'); if (h) h.classList.remove('an');
+    setTimeout(() => { s.style.transition = ''; }, 240);
+  };
+  flaeche.addEventListener('pointerdown', (e) => {
+    zug = null;
+    // Überall im Inhaltsbereich – auch unter kurzem Inhalt –, nur nicht auf Elementen, die selbst seitlich wischen
+    if ((e.pointerType === 'mouse' && e.button !== 0) || !benutzer || $('seite').hidden || e.target.closest('#navi, header, .kopf, .menue, #menue, .ansicht-leiste, #tourBlase, .tour-blase')) return;
+    if (e.target.closest(EIGENES_WISCHEN) || scrolltSeitlich(e.target, seite())) return;
+    const a = aktiverStapel();
+    if (!a) return;
+    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, a, waag: null, dx: 0 };
+  });
+  flaeche.addEventListener('pointermove', (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+    if (zug.waag === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      zug.waag = Math.abs(dx) > Math.abs(dy) * 1.4;
+      if (!zug.waag) { zug = null; return; }
+      document.body.classList.add('navi-druck');
+      try { flaeche.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+    }
+    zug.dx = dx;
+    const r = dx < 0 ? 1 : -1, s = seite();
+    s.style.transform = `translateX(${dx * 0.85}px)`; s.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / (main.clientWidth * 1.4)));
+    const h = hinweis(reiterName(stapelNachbar(zug.a, r)).replace(/\u00ad/g, ''), r);
+    h.classList.toggle('an', Math.abs(dx) > 30);
+  });
+  const los = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const { dx, t, waag, a } = zug; zug = null;
+    document.body.classList.remove('navi-druck');
+    if (!waag) return;
+    main.dataset.gewischt = '1'; setTimeout(() => { delete main.dataset.gewischt; }, 400);
+    const tempo = Math.abs(dx) / Math.max(1, e.timeStamp - t);
+    const weit = Math.abs(dx) > main.clientWidth * 0.28 || (tempo > 0.4 && Math.abs(dx) > 40);
+    if (e.type === 'pointercancel' || !weit) { zuruecksetzen(true); return; }
+    const r = dx < 0 ? 1 : -1, ziel = stapelNachbar(a, r), s = seite();
+    if (ruhig()) { zuruecksetzen(false); location.hash = '#' + ziel; return; }
+    s.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
+    s.style.transform = `translateX(${r > 0 ? -60 : 60}%)`; s.style.opacity = '0';
+    setTimeout(() => {
+      const h = $('wischHinweis'); if (h) h.classList.remove('an');
+      s.style.transition = 'none'; s.style.transform = `translateX(${r > 0 ? 40 : -40}%)`;
+      location.hash = '#' + ziel;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        s.style.transition = 'transform .26s cubic-bezier(.2, .8, .3, 1), opacity .26s ease'; s.style.transform = ''; s.style.opacity = '';
+        setTimeout(() => { s.style.transition = ''; }, 280);
+      }));
+      if (navigator.vibrate) { try { navigator.vibrate(8); } catch (x) { /* egal */ } }
+    }, 170);
+  };
+  flaeche.addEventListener('pointerup', los);
+  flaeche.addEventListener('pointercancel', los);
+  // Nach einem Wisch keinen Klick auf einen Link/Knopf auslösen
+  flaeche.addEventListener('click', (e) => { if (main.dataset.gewischt) { e.preventDefault(); e.stopPropagation(); delete main.dataset.gewischt; } }, true);
 }
 
 // ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
@@ -800,6 +958,7 @@ function seiteZeichnen() {
   if (schraeg >= 0) name = name.slice(0, schraeg);
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
+  reiterLeiste();   // 0.9.32
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.classList.contains('aktiv');
     // aktive Taste in den sichtbaren Bereich der Leiste holen
@@ -1181,6 +1340,11 @@ function terminAktionen(t) {
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
   }
+  if (t.kannDurchfuehren) {   // 0.9.32
+    teile.push(`<form class="durchgefuehrt" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-klein">✓ Hat doch stattgefunden</button>
+        <p class="hinweis klein">Stellt den Termin rückwirkend auf durchgeführt – auch ohne Anmeldungen. ${t.spielerTraining ? '' : 'Ein Ausfall-Vermerk in der Stundenliste der Haupttrainer:in wird entfernt (nicht in übermittelten Monaten).'}</p>
+        <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  }
   if (t.kannZuruecknehmen) {
     teile.push(`<form class="zuruecknehmen" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Absage zurücknehmen</button>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
@@ -1260,7 +1424,7 @@ function termineAnfrage(b) {
 let letzteTermine = null;
 const kalenderVersatz = { woche: 0, monat: 0 };
 let kalenderTag = '';
-const SICHTEN = { liste: 'Liste', woche: 'Woche', monat: 'Monat' };
+const SICHTEN = { liste: 'Liste', tag: 'Tag', woche: 'Woche', monat: 'Monat' };   // 0.9.32: Tagesansicht
 let listenScroll = null;   // Scrollposition der Liste, wenn man in einen Termin springt
 
 function terminSicht() { const s = lesen('usce.terminsicht'); return SICHTEN[s] ? s : 'liste'; }
@@ -1359,23 +1523,17 @@ function termineKompakt(liste, leer) {
 
 const minuten = (z) => { const m = /^(\d{1,2}):(\d{2})/.exec(z || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
-/** Woche als Stundenraster wie im Trainingswochen-Blatt: nur Kader, Uhrzeit, Ort. */
-function wochenAnsicht(r) {
-  const heute = new Date(); heute.setHours(0, 0, 0, 0);
-  const mo = new Date(heute); mo.setDate(mo.getDate() - ((mo.getDay() + 6) % 7) + 7 * (kalenderVersatz.woche || 0));
-  const tage = termineNachTag(r), bis = new Date(mo); bis.setDate(bis.getDate() + 6);
-  const titel = `KW ${kw(mo)} · ${mo.getDate()}. ${MON[mo.getMonth()]} – ${bis.getDate()}. ${MON[bis.getMonth()]}`;
-  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
-  const woche = [];
-  for (let i = 0; i < 7; i++) { const d = new Date(mo); d.setDate(d.getDate() + i); woche.push({ d, iso: isoVon(d), liste: tage[isoVon(d)] || [] }); }
+/** Stundenraster für eine Reihe von Tagen (Woche oder einzelner Tag). */
+function stundenRaster(tage, tagKnopf) {
+  const heuteIso = isoVon(new Date());
   let von = 16 * 60, bisMin = 20 * 60;
-  woche.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = minuten(t.ende); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
+  tage.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = minuten(t.ende); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
   von = Math.floor(von / 60) * 60; bisMin = Math.ceil(bisMin / 60) * 60;
   const PX = 1.1;   // Pixel je Minute
   const hoehe = (bisMin - von) * PX;
   const stunden = [];
   for (let m = von; m < bisMin; m += 60) stunden.push(`<div class="wr-stunde" style="top:${(m - von) * PX}px">${m / 60}:00</div>`);
-  const spalten = woche.map((w) => {
+  const spalten = tage.map((w) => {
     const zeit = w.liste.filter((t) => minuten(t.beginn) != null).sort((x, y) => minuten(x.beginn) - minuten(y.beginn));
     const ganz = w.liste.filter((t) => minuten(t.beginn) == null);
     // Überlappungen nebeneinander (Bahnen)
@@ -1386,13 +1544,41 @@ function wochenAnsicht(r) {
       return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
         <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}</a>`;
     }).join('');
-    return `<div class="wr-spalte${w.iso === isoVon(heute) ? ' heute' : ''}">
-      <div class="wr-kopf">${WT[w.d.getDay()]} ${w.d.getDate()}.</div>
+    const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
+    return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
+      ${tagKnopf ? `<button type="button" class="wr-kopf wr-kopf-knopf" data-tag-oeffnen="${w.iso}" aria-label="Tagesansicht ${esc(datumText(w.iso))}">${kopfText}</button>` : `<div class="wr-kopf">${kopfText}</div>`}
       <div class="wr-ganz">${ganz.map((t) => `<a class="wr-ganztag" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join('')}</div>
       <div class="wr-flaeche" style="height:${hoehe}px">${bloecke}</div></div>`;
   }).join('');
+  return `<div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-ganz"></div><div class="wr-flaeche" style="height:${hoehe}px">${stunden.join('')}</div></div>${spalten}`;
+}
+
+/** Woche als Stundenraster wie im Trainingswochen-Blatt. 0.9.32: am Handy 3 Tage sichtbar, die übrigen seitlich wischen; Tipp auf den Tag → Tagesansicht. */
+function wochenAnsicht(r) {
+  const heute = new Date(); heute.setHours(0, 0, 0, 0);
+  const mo = new Date(heute); mo.setDate(mo.getDate() - ((mo.getDay() + 6) % 7) + 7 * (kalenderVersatz.woche || 0));
+  const tage = termineNachTag(r), bis = new Date(mo); bis.setDate(bis.getDate() + 6);
+  const titel = `KW ${kw(mo)} · ${mo.getDate()}. ${MON[mo.getMonth()]} – ${bis.getDate()}. ${MON[bis.getMonth()]}`;
+  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
+  const woche = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(mo); d.setDate(d.getDate() + i); woche.push({ d, iso: isoVon(d), liste: tage[isoVon(d)] || [] }); }
   return `${blaetterLeiste(titel, isoVon(mo) > (erstes || ''), isoVon(bis) < (r.bis || ''))}
-    <div class="wr-scroll"><div class="wr-raster"><div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-ganz"></div><div class="wr-flaeche" style="height:${hoehe}px">${stunden.join('')}</div></div>${spalten}</div></div>`;
+    <div class="wr-scroll wr-wisch" data-eigenes-wischen><div class="wr-raster">${stundenRaster(woche, true)}</div></div>
+    <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht</p>`;
+}
+
+/** 0.9.32: Tagesansicht – Stundenraster eines Tages und darunter die Termine als Karten. */
+function tagesAnsicht(r) {
+  const iso = kalenderTag || isoVon(new Date());
+  const d = new Date(iso + 'T12:00:00'), liste = termineNachTag(r)[iso] || [];
+  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
+  const vorher = lesen('usce.terminsicht.vorher');
+  const zurueck = vorher === 'woche' || vorher === 'monat'
+    ? `<button type="button" class="knopf knopf-leise knopf-klein tag-zurueck" data-sicht-zurueck="${vorher}">‹ ${SICHTEN[vorher]}</button>` : '';
+  return `${zurueck}${blaetterLeiste(esc(datumText(iso)), iso > (erstes || ''), iso < (r.bis || ''))}
+    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>
+      <div class="tk-liste tag-liste">${liste.map(terminKarte).join('')}</div>`
+    : '<p class="hinweis">Keine Termine an diesem Tag.</p>'}`;
 }
 
 /** Monat wie Klubraum: je Tag farbige Balken mit dem Trainingsnamen. */
@@ -1405,14 +1591,15 @@ function monatsAnsicht(r) {
   const zellen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => `<div class="monat-kopfzelle">${t}</div>`);
   for (let d = new Date(start); d <= letzter || (d.getDay() + 6) % 7 !== 0; d.setDate(d.getDate() + 1)) {
     const iso = isoVon(d), liste = tage[iso] || [], fremd = d.getMonth() !== erster.getMonth();
-    zellen.push(`<div class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}"><span class="zahl">${d.getDate()}</span>
-      ${liste.map((t) => `<a class="mb-balken${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t))}">${esc(t.training)}</a>`).join('')}</div>`);
+    // 0.9.32: ganzer Tag antippbar → Tagesansicht (Basti 18.12.)
+    zellen.push(`<button type="button" class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}" data-tag-oeffnen="${iso}" aria-label="Tagesansicht ${esc(datumText(iso))}"><span class="zahl">${d.getDate()}</span>
+      ${liste.map((t) => `<span class="mb-balken${terminAus(t) ? ' tk-aus' : ''}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t))}">${esc(t.training)}</span>`).join('')}</button>`);
   }
   const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][erster.getMonth()];
   const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
   return `${blaetterLeiste(name + ' ' + erster.getFullYear(), isoVon(erster) > (erstes || r.von || ''), isoVon(letzter) < (r.bis || ''))}
     <div class="monat-gitter mb-gitter">${zellen.join('')}</div>
-    <p class="hinweis klein">Termin antippen für Details${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
+    <p class="hinweis klein">Tag antippen für die Tagesansicht${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
 }
 
 /** Eigene Ansicht je Termin: alle Infos, Zu-/Absage und (für Trainer:innen) die Aktionen. */
@@ -1465,7 +1652,7 @@ function termineLaden(b) {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
       const liste = (rb.slice().reverse()).concat(r.termine || []);
-      const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r)
+      const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r) : sicht === 'tag' ? tagesAnsicht(r)
         : `<h2>${titel}</h2>${saisonKnopf}${termineKompakt(liste, leer)}`;
       ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
@@ -1477,12 +1664,32 @@ function termineLaden(b) {
       if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
       else if (sicht === 'liste' && saison && $('heuteAnker') && !ausGeraet) requestAnimationFrame(() => $('heuteAnker').scrollIntoView({ block: 'start' }));
     }
-    ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
+    ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     if ($('knopfSaison')) $('knopfSaison').addEventListener('click', () => { schreiben('usce.termineSaison', saison ? null : '1'); kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); });
     ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
+      if (sicht === 'tag') {   // 0.9.32: Tagesansicht blättert tageweise
+        const d = new Date((kalenderTag || isoVon(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + Number(k.dataset.blaettern));
+        kalenderTag = isoVon(d); termineNeuZeichnen(); return;
+      }
       kalenderVersatz[sicht] = (kalenderVersatz[sicht] || 0) + Number(k.dataset.blaettern); kalenderTag = ''; termineNeuZeichnen();
     }));
-    ziel.querySelectorAll('[data-tag]').forEach((k) => k.addEventListener('click', () => { kalenderTag = k.dataset.tag; termineNeuZeichnen(); }));
+    // 0.9.32: Tag in Monat/Woche antippen → Tagesansicht; „‹ Woche/Monat“ führt zurück
+    ziel.querySelectorAll('[data-tag-oeffnen]').forEach((k) => k.addEventListener('click', (e) => {
+      if (e.target.closest('a.wr-block, a.wr-ganztag')) return;
+      schreiben('usce.terminsicht.vorher', sicht); kalenderTag = k.dataset.tagOeffnen; schreiben('usce.terminsicht', 'tag'); termineNeuZeichnen();
+    }));
+    ziel.querySelectorAll('[data-sicht-zurueck]').forEach((k) => k.addEventListener('click', () => {
+      const z = k.dataset.sichtZurueck, d = new Date((kalenderTag || isoVon(new Date())) + 'T12:00:00'), h = new Date(); h.setHours(12, 0, 0, 0);
+      if (z === 'monat') kalenderVersatz.monat = (d.getFullYear() - h.getFullYear()) * 12 + d.getMonth() - h.getMonth();
+      if (z === 'woche') { const mo = (x) => { const y = new Date(x); y.setDate(y.getDate() - ((y.getDay() + 6) % 7)); return y; }; kalenderVersatz.woche = Math.round((mo(d) - mo(h)) / 6048e5); }
+      schreiben('usce.terminsicht', z); termineNeuZeichnen();
+    }));
+    // 0.9.32: Wochenraster an den heutigen (bzw. gewählten) Tag scrollen
+    const wisch = ziel.querySelector('.wr-wisch');
+    if (wisch) {
+      const zielTag = wisch.querySelector(`.wr-spalte[data-iso="${kalenderTag}"]`) || wisch.querySelector('.wr-spalte.heute');
+      if (zielTag) requestAnimationFrame(() => { wisch.scrollLeft += zielTag.getBoundingClientRect().left - wisch.getBoundingClientRect().left - wisch.querySelector('.wr-zeiten').offsetWidth; });
+    }
     if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
     if ($('regelnDetails')) $('regelnDetails').addEventListener('toggle', () => { if ($('regelnDetails').open) regelnLaden(); });
     const neuLaden = (antwort) => {
@@ -1502,6 +1709,7 @@ function termineLaden(b) {
     });
     binden('trotzdem', (f) => schreibAnfrage(f, 'trotzdem', { id: f.dataset.id, wert: f.dataset.wert === '1' }, neuLaden));
     binden('zuruecknehmen', (f) => schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden));
+    binden('durchgefuehrt', (f) => schreibAnfrage(f, 'terminDurchgefuehrt', { id: f.dataset.id }, neuLaden));   // 0.9.32
     binden('ersatz', (f) => { if (f.ersatz.value) schreibAnfrage(f, 'terminErsatz', { id: f.dataset.id, ersatz: f.ersatz.value }, neuLaden); });
     binden('ersatz-weg', (f) => schreibAnfrage(f, 'ersatzEntfernen', { id: f.dataset.id }, neuLaden));
     binden('assistenz', (f) => {
@@ -1566,6 +1774,18 @@ function termineLaden(b) {
     });
   };
   datenLaden(schluessel, 'termine', daten, zeichne);
+}
+
+/**
+ * 0.9.32 (Ladezeiten): Termine im Hintergrund vorladen, sobald die App offen ist – wer dann auf „Termine“ tippt, sieht
+ * sofort aktuelle Daten (gespeichert am Gerät), statt auf den Server zu warten. Nur wenn der Gerätestand älter als 3 Minuten ist.
+ */
+async function termineVorladen(b) {
+  if (!b || b.gesperrt || istGast(b) || !SEITEN.termine.sichtbar(b) || $('seite').dataset.seite === 'termine') return;
+  const { schluessel, daten } = termineAnfrage(b), alt = lesenJson(DATEN_PREFIX + schluessel);
+  if (alt && alt.stand && Date.now() - new Date(alt.geladen || alt.stand).getTime() < 180000) return;
+  const r = await api('termine', Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000);
+  if (r.ok && benutzer === b) { r.geladen = new Date().toISOString(); schreiben(DATEN_PREFIX + schluessel, JSON.stringify(r)); }
 }
 
 // Camp-Hinweis auf der Startseite (nur wenn der Obmann freigegeben hat und eine Karte im Turnierkader ist)
@@ -2699,8 +2919,16 @@ async function profilLaden(b) {
       <p class="meldung" role="status"></p></div>`;
   };
   zahlKonto = r.konto;
-  const trikot = (id, vor, nach) => (id && r.trikot ? `<div class="beitrag trikot"><h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>
-      <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot)}" data-titel="Trikot ${esc(vor)}">Trikot zahlen</button></div>` : '');
+  // 0.9.32: Nummern bisheriger Mitglieder = vorhandenes Trikot (bezahlt); ab Stichtag eingetreten → neues Trikot nötig
+  const trikot = (id, vor, nach, info) => {
+    if (!id || !r.trikot) return '';
+    info = info || {};
+    const kopf = `<h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>`;
+    if (info.bezahlt) return `<div class="beitrag trikot">${kopf}<p class="tr-bezahlt">✓ ${info.bezahlt === 'bestand' ? `Vorhandenes Trikot${info.nummer ? ' (Nr. ' + info.nummer + ')' : ''} – gilt als bezahlt` : 'Bezahlt – danke!'}</p></div>`;
+    return `<div class="beitrag trikot">${kopf}
+      ${info.neu ? '<p class="hinweis klein">Neu im Verein: du brauchst ein neues Trikot.</p>' : '<p class="hinweis klein">Du hast schon ein Vereinstrikot? Trag unten deine Nummer ein – dann gilt es als bezahlt.</p>'}
+      <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot)}" data-titel="Trikot ${esc(vor)}">Trikot zahlen</button></div>`;
+  };
   const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname, r.id)
     : r.beitrag && r.beitrag.posten.length ? `<div class="beitrag">${r.beitrag.posten.map((p) => `<div class="karte-zeile"><span>${esc(p.text)}</span><span>${euro(p.betrag)}</span></div>`).join('')}
       ${r.beitrag.posten.length > 1 ? `<div class="karte-zeile summe"><span>Summe</span><span>${euro(r.beitrag.summe)}</span></div>` : ''}
@@ -2714,7 +2942,7 @@ async function profilLaden(b) {
       <div class="mk-kopf"><img src="${r.bild ? esc(r.bild) : 'icons/icon-192.png'}" alt=""${r.bild ? ' class="mk-bild"' : ''}><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
-      ${beitrag}${trikot(r.id, r.vorname, r.nachname)}
+      ${beitrag}${trikot(r.id, r.vorname, r.nachname, r.trikotInfo)}
       ${campBlock(r.camp, r.id, r.vorname)}
       ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
     </section>
@@ -2722,7 +2950,7 @@ async function profilLaden(b) {
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
-      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname, w.id) : ''}${trikot(w.id, w.vorname, w.nachname)}
+      ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname, w.id) : ''}${trikot(w.id, w.vorname, w.nachname, w.trikotInfo)}
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
@@ -2741,7 +2969,11 @@ async function profilLaden(b) {
       </form></section>
     ${r.mitglied ? `<section class="karte" id="inaktivSetzenKarte"><h2>Pause vom Verein?</h2>
       <p class="hinweis klein">„Inaktiv setzen“ meldet ${esc(r.vorname)} in der Mitgliederliste als inaktiv. Danach zeigt die App nur noch die Startseite mit „Reaktivieren“ – zurückkommen geht jederzeit mit einem Tipp.</p>
-      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button><p class="meldung" role="status"></p></section>` : ''}
+      <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button>
+      <div class="inaktiv-frage" id="inaktivFrage" hidden><p><strong>Wirklich ${esc(r.vorname)} inaktiv setzen?</strong></p>
+        <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="inaktivAbbrechen">Abbrechen</button>
+        <button type="button" class="knopf knopf-klein knopf-warn" id="inaktivJa">Ja, inaktiv setzen</button></div></div>
+      <p class="meldung" role="status"></p></section>` : ''}
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
@@ -2751,13 +2983,15 @@ async function profilLaden(b) {
   zahlungVerbinden(ziel);
   const ki = $('knopfInaktiv');
   if (ki) {
-    let sicher = false;
-    ki.addEventListener('click', async () => {
-      const m = ki.nextElementSibling;
-      if (!sicher) { sicher = true; ki.textContent = `Wirklich? ${r.vorname} inaktiv setzen`; ki.classList.add('knopf-warnung'); return; }
-      ki.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    // 0.9.32: Sicherheitsfrage mit „Abbrechen“ (Basti 18.12.: der Abbruch-Knopf fehlte)
+    const frage = $('inaktivFrage'), m = $('inaktivSetzenKarte').querySelector('.meldung');
+    ki.addEventListener('click', () => { ki.hidden = true; frage.hidden = false; m.textContent = ''; $('inaktivAbbrechen').focus(); });
+    $('inaktivAbbrechen').addEventListener('click', () => { frage.hidden = true; ki.hidden = false; ki.focus(); });
+    $('inaktivJa').addEventListener('click', async () => {
+      const ja = $('inaktivJa'), nein = $('inaktivAbbrechen');
+      ja.disabled = true; nein.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
       const a = await api('inaktivSetzen', { token: lesen(SPEICHER.token) });
-      if (!a.ok) { ki.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+      if (!a.ok) { ja.disabled = false; nein.disabled = false; m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
       m.textContent = a.text;
       benutzerNeuLaden();
     });
@@ -3916,6 +4150,7 @@ function datenLoeschen() {
 
 async function abmelden() {
   const token = lesen(SPEICHER.token), fcm = lesen(PUSH_SPEICHER);
+  schreiben(UEB_SPEICHER, null); uebergabeCookie('');   // 0.9.32
   sitzungBeenden();
   schreiben(PUSH_SPEICHER, null);
   schreiben(PUSH_ZEIT, null);
@@ -3959,6 +4194,11 @@ async function starten() {
   if (schnupper) { schnupperZeigen(schnupper); return; }
   const kind = /^#kind=([a-f0-9]{32,})$/i.exec(location.hash || '');
   if (kind) { kindQrEinloesen(kind[1]); return; }
+  // 0.9.32: Startbildschirm-App übernimmt die Anmeldung aus dem Browser
+  if (!lesen(SPEICHER.token) && uebergabeAusStart()) {
+    $('ansichtLogin').hidden = false; $('formEmail').hidden = true; $('formCode').hidden = true; meldung('Anmeldung wird übernommen …');
+    if (await uebergabeEinloesen()) { location.hash = location.hash || '#start'; }
+  } else uebergabeAdresseAufraeumen();
   const token = lesen(SPEICHER.token);
   const gespeichert = benutzerAusSpeicher();
   if (!token || !gespeichert) { loginZeigen(); return; }
@@ -4393,11 +4633,20 @@ async function bilderLaden(ziel) {
 function profilBildKarte(r) {
   if (!r.personKey && r.personKey !== '') return '';
   return `<section class="karte" id="profilBildKarte"><h2>Profilbild &amp; Spitzname</h2>
-      <div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Profilbild">` : esc((r.spitzname || r.vorname || '?').charAt(0).toUpperCase())}</span>
+      <div class="pb-reihe">
+        <label class="pb-ava" title="Foto wählen">
+          <span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Profilbild">` : esc((r.spitzname || r.vorname || '?').charAt(0).toUpperCase())}</span>
+          <svg class="pb-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"></circle></svg>
+          <span class="pb-kamera" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h3l1.6-2.2A1.5 1.5 0 0 1 9.8 5h4.4a1.5 1.5 0 0 1 1.2.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+          <input type="file" accept="image/*" id="pbDatei" hidden></label>
         <div class="pb-knoepfe">
-          <label class="knopf knopf-klein knopf-leise pb-wahl">📷 Foto wählen<input type="file" accept="image/*" id="pbDatei" hidden></label>
-          ${r.bild ? '<button type="button" class="knopf knopf-klein knopf-leise" id="pbEntfernen">Bild entfernen</button>' : ''}
+          <label class="pb-knopf" for="pbDatei"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${r.bild ? 'Foto ändern' : 'Foto hochladen'}</span></label>
+          ${r.bild ? '<button type="button" class="pb-knopf pb-knopf-leise" id="pbEntfernen"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Entfernen</span></button>' : ''}
         </div></div>
+      <div class="pb-fortschritt" id="pbFortschritt" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Upload-Fortschritt">
+        <div class="pb-fs-kopf"><span id="pbFsText">Wird vorbereitet …</span><strong id="pbFsProzent">0 %</strong></div>
+        <div class="pb-fs-bahn"><div class="pb-fs-balken" id="pbFsBalken"></div></div>
+      </div>
       <label class="auswahl"><input type="checkbox" id="pbZustimmung"> Das Bild darf in der App für angemeldete Vereinsmitglieder sichtbar sein (bei Kindern: Zustimmung eines Elternteils).</label>
       <p class="hinweis klein">Das Bild wird verkleinert im Vereins-Drive gespeichert, nicht öffentlich. Es erscheint rund in den Zu- und Absagen.</p>
       <form id="pbSpitzForm" class="pb-spitz"><label>Spitzname <span class="hinweis klein">(statt Vorname in den Listen)</span><input name="spitzname" maxlength="20" value="${esc(r.spitzname || '')}" placeholder="${esc(r.vorname || '')}"></label>
@@ -4421,6 +4670,34 @@ function bildVerkleinern(datei) {
   });
 }
 
+/** 0.9.32: moderner Fortschrittsbalken (Profilfoto) – Balken + Ring um das Bild, Prozent und Status. */
+function uploadFortschritt() {
+  const box = $('pbFortschritt'), balken = $('pbFsBalken'), text = $('pbFsText'), proz = $('pbFsProzent'), karte = $('profilBildKarte');
+  let wert = 0, timer = null;
+  box.hidden = false; box.classList.remove('ok', 'fehler'); karte.classList.add('pb-laedt');
+  const setze = (p, t) => {
+    wert = Math.max(wert, Math.min(100, p));
+    balken.style.width = wert + '%'; karte.style.setProperty('--pb-wert', wert);
+    proz.textContent = Math.round(wert) + ' %'; box.setAttribute('aria-valuenow', String(Math.round(wert)));
+    if (t) text.textContent = t;
+  };
+  return {
+    setze,
+    schaetzen(von, bis, ms) {
+      const start = performance.now();
+      clearInterval(timer);
+      timer = setInterval(() => { const x = (performance.now() - start) / ms; setze(von + (bis - von) * (1 - Math.exp(-3 * x)), x > 1.2 ? 'Wird gespeichert …' : ''); }, 80);
+    },
+    fertig(ok) {
+      clearInterval(timer);
+      if (ok) setze(100, 'Fertig ✓');
+      box.classList.add(ok ? 'ok' : 'fehler'); karte.classList.remove('pb-laedt');
+      if (!ok) text.textContent = 'Nicht gespeichert';
+      setTimeout(() => { box.hidden = true; karte.style.removeProperty('--pb-wert'); }, ok ? 1200 : 2500);
+    }
+  };
+}
+
 function profilBildBinden(r) {
   const m = $('pbMeldung');
   if (!m) return;
@@ -4429,14 +4706,21 @@ function profilBildBinden(r) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     if (!$('pbZustimmung').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
-    zeig('Wird verkleinert und gespeichert …');
+    zeig('');
+    const fs = uploadFortschritt();
+    fs.setze(4, 'Foto wird vorbereitet …');
     let bild;
-    try { bild = await bildVerkleinern(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    try { bild = await bildVerkleinern(f); } catch (x) { fs.fertig(false); zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    fs.setze(18, 'Wird hochgeladen …');
+    // Der Server meldet keinen echten Upload-Fortschritt (Apps Script, keine Vorabanfrage möglich) → Schätzung nach Bildgröße,
+    // die bei 92 % wartet, bis die Antwort da ist.
+    fs.schaetzen(18, 92, 2500 + bild.length / 40);
     const a = await api('profilBild', { token: lesen(SPEICHER.token), bild, zustimmung: true }, 60000);
-    if (!a.ok) { zeig(a.text || 'Nicht gespeichert.', true); return; }
+    if (!a.ok) { fs.fertig(false); zeig(a.text || 'Nicht gespeichert.', true); return; }
+    fs.fertig(true);
     Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]);
     zeig(a.text);
-    setTimeout(seiteZeichnen, 800);
+    setTimeout(seiteZeichnen, 1100);
   });
   if ($('pbEntfernen')) $('pbEntfernen').addEventListener('click', async () => {
     const a = await api('profilBild', { token: lesen(SPEICHER.token), entfernen: true });
@@ -4699,7 +4983,7 @@ function scanPdf(seiten) {
 
 function darfTerminBearbeiten(t) {
   return !!benutzer && ansicht(benutzer) === 'obmann' && hatRolle(benutzer, 'obmann') && !nurLesendObmann(benutzer)
-    && t && t.id && !/^V\|/.test(t.id) && !t.typ && t.datum >= heuteIso();
+    && t && t.id && !/^V\|/.test(t.id) && !t.typ;   // 0.9.32: auch rückwirkend (Basti 18.12.)
 }
 
 function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -4719,7 +5003,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" required value="${esc(t.beginn || '')}"></label>
         <label>Ende <input type="time" name="ende" required value="${esc(t.ende || '')}"></label></div>
       <label>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <fieldset class="tb-umfang"><legend>Gilt für</legend>
+      <fieldset class="tb-umfang"${t.datum < heuteIso() ? ' hidden' : ''}><legend>Gilt für</legend>
         <label class="auswahl"><input type="radio" name="umfang" value="einzeln" checked> Nur diesen Termin</label>
         <label class="auswahl"><input type="radio" name="umfang" value="zukunft"> Diesen und alle künftigen „${esc(t.training)}“ am ${esc(tag)} um ${esc(t.beginn || '')}</label></fieldset>
       <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="abbrechen">Abbrechen</button>
@@ -4866,12 +5150,22 @@ function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
       <summary>${kopf}</summary><div class="tr-knoten-inhalt">${inhalt}</div></details>`;
 }
 
+/** 0.9.32: Trikot bezahlt? Bestand = Nummer eines bisherigen Mitglieds; neue Mitglieder (ab 1.1.2027) zahlen, Obmann hakt ab. */
+function trikotBezahltMarke(r, g, m) {
+  if (g.ohneNummern || (!m.nummer && !m.neu && !m.bezahlt)) return '';
+  const text = m.bezahlt === 'bestand' ? '✓ Bestand' : m.bezahlt === 'ja' ? '✓ bezahlt' : '€ offen';
+  const klasse = m.bezahlt ? 'tr-bez tr-bez-ok' : 'tr-bez tr-bez-offen';
+  return r.darfVerwalten
+    ? `<button type="button" class="${klasse}" data-tr-bezahlt="${m.bezahlt ? '' : '1'}" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}" title="${m.bezahlt ? 'Als offen markieren' : 'Als bezahlt abhaken'}">${text}${m.neu ? ' · neu' : ''}</button>`
+    : `<span class="${klasse}">${text}${m.neu ? ' · neu' : ''}</span>`;
+}
+
 function trikotNummernListe(r, g, mitglieder) {
   return `<ul class="tr-nummern">${mitglieder.map((m) => {
     const v = g.varianten.find((x) => x.id === m.stimme);
     return `<li><span class="tr-name">${esc(m.name)}<span class="hinweis klein">${m.kader.length > 1 ? esc(m.kader.join(', ')) + ' · ' : ''}${m.groesse ? 'Größe ' + esc(m.groesse) : ''}${v ? (m.groesse ? ' · ' : '') + '👍 ' + esc(v.name) : ''}</span></span>
       ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
-        : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}</li>`;
+        : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`;
   }).join('') || '<li class="hinweis">Keine aktiven Mitglieder.</li>'}</ul>`;
 }
 
@@ -5015,6 +5309,12 @@ async function trikotLaden() {
     const f = fc.querySelector('form');
     f.grund.focus();
     f.addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(f, 'trikotEntscheiden', { id: k.dataset.trAb, entscheidung: 'ab', grund: f.grund.value.trim() }, neu); });
+  }));
+  ziel.querySelectorAll('[data-tr-bezahlt]').forEach((k) => k.addEventListener('click', async () => {   // 0.9.32
+    k.disabled = true;
+    const a = await api('trikotBezahlt', { token: lesen(SPEICHER.token), ansicht: 'obmann', id: k.dataset.id, gruppe: k.dataset.gruppe, wert: k.dataset.trBezahlt === '1' });
+    if (!a.ok) { k.disabled = false; k.title = a.text || 'Das hat nicht geklappt.'; k.classList.add('fehler'); return; }
+    trikotLaden();
   }));
   ziel.querySelectorAll('form.tr-nr-form').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();

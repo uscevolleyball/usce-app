@@ -81,9 +81,9 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     const s2 = aufrufe.filter(a => a.aktion === 'terminBearbeiten' && !a.vorschau);
     ok(s2.length === 2 && s2[1].zukunft === true && s2[1].sicher === true, name + ': künftige mit „sicher“ gespeichert');
     await page.click('.tb-frage [data-ok]');
-    // kein Stift: vergangener Termin, Trainer-Ansicht
+    // 0.9.32: vergangener Termin hat den Stift (nur dieser Termin); Trainer-Ansicht ohne Stift
     await page.goto('http://localhost:8779/#termine/alt'); await page.waitForSelector('.td');
-    ok(!(await page.$('.td-stift')), name + ': vergangener Termin ohne Stift');
+    ok(!!(await page.$('.td-stift')), name + ': 0.9.32 vergangener Termin mit Stift');
     await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
     await page.goto('http://localhost:8779/#termine/a1'); await page.reload(); await page.waitForSelector('.td');
     ok(!(await page.$('.td-stift')), name + ': Trainer-Ansicht ohne Stift');

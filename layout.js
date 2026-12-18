@@ -1,0 +1,166 @@
+// USCE Vereinsapp – 0.9.32: eigenes Layout (Basti 18.12.)
+// Die Kopfzeile bleibt immer gleich. Darunter sind einstellbar: Begrenzungsfarbe (Strich), Tasten aktiv/inaktiv,
+// Kartenhintergrund und Gesamthintergrund. Die Schriftfarbe wird automatisch so gewählt, dass sie am besten lesbar ist
+// (Kontrast nach WCAG). Gespeichert am Gerät (localStorage usce.layout = aktive Farben).
+// Basti 18.12.: Voreingestellt ist das „Vereinslayout“ (= das bisherige Design, mit hell/dunkel wie gewohnt). Alles andere
+// stellt man selbst ein und speichert es unter eigenem Namen (usce.layout.liste, aktiver Name in usce.layout.name).
+(function () {
+  const SPEICHER = 'usce.layout';
+  const FELDER = [
+    ['linie', 'Begrenzung (Strich)', 'Linien an Karten und Leisten'],
+    ['aktiv', 'Taste aktiv', 'gewählte Reiter, Hauptknöpfe'],
+    ['inaktiv', 'Taste inaktiv', 'übrige Reiter und Knöpfe'],
+    ['karte', 'Kartenhintergrund', 'Flächen der Karten'],
+    ['grund', 'Hintergrund', 'ganze Seite hinter den Karten']
+  ];
+  const VEREIN = 'Vereinslayout', LISTE = 'usce.layout.liste', NAME = 'usce.layout.name';
+
+  const lesen = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (e) { return {}; } };
+  const speichern = (w) => { try { Object.keys(w).length ? localStorage.setItem(SPEICHER, JSON.stringify(w)) : localStorage.removeItem(SPEICHER); } catch (e) { /* privat */ } };
+  const liste = () => { try { const l = JSON.parse(localStorage.getItem(LISTE) || '[]'); return Array.isArray(l) ? l.filter((x) => x && x.name && x.werte) : []; } catch (e) { return []; } };
+  const listeSpeichern = (l) => { try { l.length ? localStorage.setItem(LISTE, JSON.stringify(l)) : localStorage.removeItem(LISTE); } catch (e) { /* privat */ } };
+  const name = () => localStorage.getItem(NAME) || '';
+  const nameSetzen = (n) => { try { n ? localStorage.setItem(NAME, n) : localStorage.removeItem(NAME); } catch (e) { /* privat */ } };
+  const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── Farbrechnung ──
+  const rgb = (hex) => { const h = String(hex).replace('#', ''); const v = h.length === 3 ? h.split('').map((c) => c + c).join('') : h; return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) || 0); };
+  const hex = (r) => '#' + r.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+  const lum = (c) => { const [r, g, b] = rgb(c).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const mischen = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
+  const HELL = '#f4f4f2', DUNKEL = '#141414';
+  /** Am besten lesbare Schrift auf einem Hintergrund (schwarz-ähnlich oder weiß-ähnlich). */
+  const schrift = (bg) => (kontrast(bg, DUNKEL) >= kontrast(bg, HELL) ? DUNKEL : HELL);
+  /** Leise Schrift: Richtung Hintergrund gemischt, aber mindestens Kontrast 4.5. */
+  const leise = (bg) => { const s = schrift(bg); for (let t = 0.38; t > 0; t -= 0.04) { const c = mischen(s, bg, t); if (kontrast(c, bg) >= 4.5) return c; } return s; };
+  /** Akzentfarbe nur nehmen, wenn sie auf dem Hintergrund lesbar ist (≥ 3), sonst die automatische Schrift. */
+  const akzent = (farbe, bg) => (kontrast(farbe, bg) >= 3 ? farbe : schrift(bg));
+  const dunkler = (c, t) => mischen(c, '#000000', t);
+
+  function aktuelleFarbe(feld) {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    const hell = document.documentElement.dataset.thema === 'hell';
+    const std = { linie: hell ? '#2e7d32' : v('--gold'), aktiv: v('--gold'), inaktiv: hell ? '#ffffff' : '#17301a', karte: v('--flaeche'), grund: v('--grund') };
+    const w = lesen()[feld] || std[feld] || '#000000';
+    return /^#[0-9a-f]{6}$/i.test(w) ? w : /^#[0-9a-f]{3}$/i.test(w) ? hex(rgb(w)) : '#000000';
+  }
+
+  function css(w) {
+    const r = [];
+    const s = (sel, regeln) => r.push(`${sel} { ${regeln} }`);
+    // Alles unterhalb der Kopfzeile – .kopf und .ansicht-leiste bleiben unverändert
+    if (w.grund) {
+      const t = schrift(w.grund), l = leise(w.grund);
+      s(':root', `--grund: ${w.grund}; --grund-2: ${mischen(w.grund, t, 0.05)};`);
+      s('html, body', `background: ${w.grund} !important;`);
+      s('main, .fuss', `color: ${t};`);
+      s('main > *:not(.karte), #seite > :not(.karte) > :is(h2, h3, p), .fuss, .fuss *', `color: ${t};`);
+      s('.stand, #seite > .hinweis', `color: ${l} !important;`);
+    }
+    if (w.karte) {
+      const t = schrift(w.karte), l = leise(w.karte), g = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d5ae49';
+      const rand = mischen(w.karte, t, 0.18);
+      s(':root', `--flaeche: ${w.karte};`);
+      s('.karte, .menue, dialog, .tb-dialog, .fs-dialog, .tk, .mb-zelle, .pb-fortschritt',
+        `--text: ${t}; --text-leise: ${l}; --rand: ${rand}; --grund-2: ${mischen(w.karte, t, 0.06)}; --gold: ${akzent(g, w.karte)}; --gold-hell: ${akzent(g, w.karte)}; color: ${t};`);
+      s('.karte, .menue', `background: ${w.karte} !important;`);
+      s('.karte h2, .karte h3', `color: ${akzent(w.linie || g, w.karte)} !important;`);
+      s('.karte input, .karte select, .karte textarea', `color: ${t}; background: ${mischen(w.karte, t, 0.06)}; border-color: ${rand};`);
+    }
+    if (w.linie) {
+      s(':root .karte, :root .karte:nth-of-type(even), :root .karte-update', `border-left-color: ${w.linie} !important; border-top-color: ${w.linie} !important;`);
+      s(':root[data-thema="hell"] .karte, :root[data-thema="hell"] .karte:nth-of-type(even)', `border-top: 5px solid ${w.linie} !important; border-left-width: 1px;`);
+      s(':root:not([data-thema="hell"]) .karte, :root:not([data-thema="hell"]) .karte:nth-of-type(even)', `border-left: 4px solid ${w.linie} !important;`);
+      s('.navi', `border-top: 3px solid ${w.linie} !important;`);
+      s('.wr-kopf, .wr-kopf-knopf, .umschalter', `border-color: ${w.linie} !important;`);
+    }
+    if (w.aktiv) {
+      const t = schrift(w.aktiv);
+      s(':root', `--auf-gold: ${t};`);
+      s('.navi a.aktiv, .knopf:not(.knopf-leise):not(.knopf-warn), .pb-knopf:not(.pb-knopf-leise), .umschalter button.aktiv, .reiter-leiste a.aktiv, .fs-filter button.aktiv, .wr-spalte.heute .wr-kopf, .wr-spalte.heute .wr-kopf-knopf',
+        `background: ${w.aktiv} !important; color: ${t} !important; border-color: ${dunkler(w.aktiv, 0.25)} !important;`);
+      s('.navi a.aktiv *, .knopf:not(.knopf-leise):not(.knopf-warn) *', `color: ${t} !important;`);
+      s('.st-punkte i.an', `background: ${t} !important;`);
+    }
+    if (w.inaktiv) {
+      const t = schrift(w.inaktiv);
+      s('.navi a:not(.aktiv), :root:not([data-thema="hell"]) .navi a:not(.aktiv), .knopf-leise, .pb-knopf-leise, .knopf-mini, .umschalter button:not(.aktiv), .reiter-leiste a:not(.aktiv), .fs-filter button:not(.aktiv)',
+        `background: ${w.inaktiv} !important; color: ${t} !important; border-color: ${mischen(w.inaktiv, t, 0.25)} !important;`);
+      s('.navi a:not(.aktiv) *', `color: ${t} !important;`);
+      s('.navi a:not(.aktiv) .st-punkte i', `background: ${mischen(w.inaktiv, t, 0.55)} !important;`);
+    }
+    return r.join('\n');
+  }
+
+  function anwenden() {
+    const w = lesen();
+    let st = document.getElementById('layoutStil');
+    if (!st) { st = document.createElement('style'); st.id = 'layoutStil'; document.head.appendChild(st); }
+    st.textContent = css(w);
+    document.documentElement.classList.toggle('layout-eigen', Object.keys(w).length > 0);
+  }
+
+  function menueZeichnen() {
+    const ziel = document.getElementById('layoutInhalt');
+    if (!ziel) return;
+    const w = lesen(), l = liste(), n = name(), verein = !Object.keys(w).length;
+    const ungespeichert = !verein && !l.some((x) => x.name === n);
+    const chip = (titel, an, extra) => `<span class="lo-chip${an ? ' aktiv' : ''}">${extra}</span>`;
+    ziel.innerHTML = `<p class="hinweis klein">Die Kopfzeile bleibt gleich. Die Schrift passt sich automatisch an, damit sie gut lesbar bleibt.</p>
+      <div class="lo-vorlagen" role="group" aria-label="Layouts">
+        ${chip(VEREIN, verein, `<button type="button" class="lo-vorlage${verein ? ' aktiv' : ''}" data-layout-verein aria-pressed="${verein}">${VEREIN}</button>`)}
+        ${l.map((x, i) => chip(x.name, !verein && x.name === n, `<button type="button" class="lo-vorlage${!verein && x.name === n ? ' aktiv' : ''}" data-layout-wahl="${i}" aria-pressed="${!verein && x.name === n}">${escH(x.name)}</button><button type="button" class="lo-loeschen" data-layout-loeschen="${i}" aria-label="${escH(x.name)} löschen">×</button>`)).join('')}
+        ${ungespeichert ? '<span class="lo-chip aktiv"><span class="lo-vorlage aktiv lo-entwurf">Eigenes (nicht gespeichert)</span></span>' : ''}
+      </div>
+      <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Farbe unten ändern = eigenes Layout.' : 'Farben ändern und unter einem Namen speichern.'}</p>
+      ${FELDER.map(([k, titel, info]) => `<div class="lo-zeile"><label for="lo-${k}"><strong>${titel}</strong><span>${info}</span></label>
+        <span class="lo-wahl"><input type="color" id="lo-${k}" data-feld="${k}" value="${aktuelleFarbe(k)}">
+        <button type="button" class="lo-zurueck" data-zurueck-feld="${k}" aria-label="${titel} zurücksetzen"${w[k] ? '' : ' hidden'}>↺</button></span></div>`).join('')}
+      <form class="lo-speichern" id="layoutSpeichern"${verein ? ' hidden' : ''}>
+        <input type="text" id="layoutName" maxlength="30" placeholder="Name für dein Layout" value="${escH(n)}" aria-label="Name für dein Layout" required>
+        <button type="submit" class="knopf knopf-klein">Speichern</button></form>
+      <p class="lo-meldung hinweis klein" role="status" aria-live="polite"></p>
+      <button type="button" class="knopf knopf-leise knopf-klein" id="layoutReset"${verein ? ' hidden' : ''}>Zurück zum Vereinslayout</button>`;
+    const meldung = (t) => { const m = ziel.querySelector('.lo-meldung'); if (m) m.textContent = t; };
+    ziel.querySelectorAll('input[type=color]').forEach((i) => i.addEventListener('input', () => {
+      const neu = lesen(), warVerein = !Object.keys(neu).length;
+      neu[i.dataset.feld] = i.value; speichern(neu); anwenden();
+      // Ein gespeichertes Layout bleibt gewählt (Name steht im Feld) – erst „Speichern“ überschreibt es.
+      if (warVerein) { nameSetzen(''); menueZeichnen(); const f = document.getElementById('lo-' + i.dataset.feld); if (f) f.focus(); return; }
+      const z = ziel.querySelector(`[data-zurueck-feld="${i.dataset.feld}"]`); if (z) z.hidden = false;
+    }));
+    ziel.querySelectorAll('[data-zurueck-feld]').forEach((b) => b.addEventListener('click', () => { const neu = lesen(); delete neu[b.dataset.zurueckFeld]; speichern(neu); if (!Object.keys(neu).length) nameSetzen(''); anwenden(); menueZeichnen(); }));
+    ziel.querySelector('[data-layout-verein]').addEventListener('click', () => { speichern({}); nameSetzen(''); anwenden(); menueZeichnen(); });
+    ziel.querySelectorAll('[data-layout-wahl]').forEach((b) => b.addEventListener('click', () => {
+      const x = liste()[Number(b.dataset.layoutWahl)]; if (!x) return;
+      speichern(Object.assign({}, x.werte)); nameSetzen(x.name); anwenden(); menueZeichnen();
+    }));
+    ziel.querySelectorAll('[data-layout-loeschen]').forEach((b) => b.addEventListener('click', () => {
+      const ll = liste(), x = ll[Number(b.dataset.layoutLoeschen)]; if (!x) return;
+      if (!window.confirm(`Layout „${x.name}“ löschen?`)) return;
+      ll.splice(Number(b.dataset.layoutLoeschen), 1); listeSpeichern(ll);
+      if (name() === x.name) { speichern({}); nameSetzen(''); anwenden(); }
+      menueZeichnen();
+    }));
+    document.getElementById('layoutSpeichern').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nm = document.getElementById('layoutName').value.trim().slice(0, 30);
+      if (!nm) return;
+      if (nm.toLowerCase() === VEREIN.toLowerCase()) { meldung('Diesen Namen hat schon das Vereinslayout – bitte einen anderen wählen.'); return; }
+      const ll = liste(), i = ll.findIndex((x) => x.name.toLowerCase() === nm.toLowerCase()), werte = lesen();
+      if (i >= 0) ll[i] = { name: ll[i].name, werte }; else ll.push({ name: nm, werte });
+      listeSpeichern(ll); nameSetzen(i >= 0 ? ll[i].name : nm); menueZeichnen();
+      meldung(i >= 0 ? `„${ll[i].name}“ aktualisiert.` : `„${nm}“ gespeichert.`);
+    });
+    document.getElementById('layoutReset').addEventListener('click', () => { speichern({}); nameSetzen(''); anwenden(); menueZeichnen(); });
+  }
+
+  anwenden();
+  const d = document.getElementById('menueLayout');
+  if (d) d.addEventListener('toggle', () => { if (d.open) menueZeichnen(); });
+  // Thema (hell/dunkel) gewechselt → Standardwerte der Farbwähler neu lesen
+  new MutationObserver(() => { anwenden(); if (d && d.open) menueZeichnen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-thema'] });
+  window.layoutHilfen = { schrift, kontrast, leise, css };   // für Tests
+})();

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.28',
+  VERSION: '0.9.32',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -61,6 +61,10 @@ function doGet(e) {
     return appJson_({ ok: true, version: APP.VERSION, am: lf.am || '', aktion: lf.aktion || '', ansicht: lf.ansicht || '', text: lf.text || '',
       zeilen: (String(lf.stack || '').match(/[A-Za-z]+(?:\.gs)?:\d+/g) || []).slice(0, 12) });
   }
+  if (p.langsam) {   // 0.9.32: langsamste Anfragen (nur Aktion, Ansicht, Dauer – keine Daten)
+    var ls = []; try { ls = JSON.parse(PropertiesService.getScriptProperties().getProperty('LANGSAM') || '[]'); } catch (x) { ls = []; }
+    return appJson_({ ok: true, version: APP.VERSION, langsam: ls });
+  }
   return appJson_({ ok: true, dienst: 'USCE App API', version: APP.VERSION });
 }
 
@@ -71,8 +75,12 @@ function doPost(e) {
   } catch (err) {
     return appJson_(appFehler_('ANFRAGE', 'Ungültige Anfrage.'));
   }
+  var t0 = Date.now();
   try {
-    return appJson_(appVerarbeiten_(anfrage));
+    var erg = appVerarbeiten_(anfrage), ms = Date.now() - t0;
+    if (erg && typeof erg === 'object' && !Array.isArray(erg)) erg.ms = ms;   // 0.9.32: Serverzeit mitschicken (Ladezeiten messen)
+    appLangsamMerken_(anfrage.aktion, anfrage.ansicht, ms);
+    return appJson_(erg);
   } catch (err) {
     console.error('Fehler bei ' + anfrage.aktion + ': ' + (err && err.stack || err));
     // 0.9.27: Ursache kurz mitschicken (ohne Daten, nur Fehlertext + Zeile), weil Web-App-Protokolle anonymer Aufrufe fehlen
@@ -94,6 +102,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
+  APP_MEMO = {};   // 0.9.32: Grunddaten je Anfrage frisch aus dem Cache
   APP_ANSICHT = String(a.ansicht || '');
   APP_FUER = String(a.fuer || '').trim().toUpperCase();
   switch (a.aktion) {
@@ -101,6 +110,8 @@ function appVerarbeiten_(a) {
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
     case 'ich':           return appMitSitzung_(a.token, function (b) { return { ok: true, benutzer: appProfil_(b) }; });
     case 'abmelden':      return appAbmelden_(a.token);
+    case 'uebergabe':     return appMitSitzung_(a.token, function (b) { return appUebergabeErstellen_(b); });   // 0.9.32
+    case 'uebergabeEinloesen': return appUebergabeEinloesen_(a.code, a.geraet);   // 0.9.32
     case 'termine':       return appMitSitzung_(a.token, function (b) { return appTermine_(b, a); });
     case 'prae':          return appMitSitzung_(a.token, function (b) { return appPrae_(b); });
     case 'obmann':        return appMitSitzung_(a.token, function (b) { return appObmann_(b); });
@@ -115,6 +126,7 @@ function appVerarbeiten_(a) {
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'terminErsatz':  return appMitSitzung_(a.token, function (b) { return appTerminErsatz_(b, a); });
     case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appTerminBearbeiten_(b, a); });
+    case 'terminDurchgefuehrt': return appMitSitzung_(a.token, function (b) { return appTerminDurchgefuehrt_(b, a); });   // 0.9.32
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
     case 'zusage':        return appMitSitzung_(a.token, function (b) { return appZusage_(b, a); });
@@ -224,6 +236,7 @@ function appVerarbeiten_(a) {
     case 'trikotSponsor': return appMitSitzung_(a.token, function (b) { return appTrikotSponsor_(b, a); });
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
+    case 'trikotBezahlt': return appMitSitzung_(a.token, function (b) { return appTrikotBezahltSetzen_(b, a); });   // 0.9.32
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -327,6 +340,43 @@ function appAbmelden_(token) {
     lock.releaseLock();
   }
   return { ok: true };
+}
+
+// ── 0.9.32: Anmeldung vom Browser in die Startbildschirm-App mitnehmen (Basti 18.12.) ──
+// iPhone/iPad: die App am Home-Bildschirm hat einen eigenen Speicher und kennt die Anmeldung aus Safari nicht.
+// Der Browser holt nach dem Login einen geheimen Übergabe-Code; die App bekommt ihn über die Startadresse (?ueb=…)
+// und löst ihn einmal gegen eine eigene Sitzung ein. Ablage: Skripteigenschaft 'ueb:<sha256(Code)>' = {e, bis}.
+var APP_UEB_TAGE = 30;
+
+function appUebergabeErstellen_(b) {
+  var props = PropertiesService.getScriptProperties(), jetzt = Date.now();
+  var alt = props.getProperty('uebTok:' + b.email);
+  if (alt) props.deleteProperty('ueb:' + alt);
+  // abgelaufene Codes aufräumen
+  var alle = props.getProperties();
+  Object.keys(alle).forEach(function (k) {
+    if (k.indexOf('ueb:') !== 0) return;
+    try { if (JSON.parse(alle[k]).bis < jetzt) props.deleteProperty(k); } catch (x) { props.deleteProperty(k); }
+  });
+  var code = appZufallsToken_(), h = appHash_(code), bis = jetzt + APP_UEB_TAGE * 86400000;
+  props.setProperty('ueb:' + h, JSON.stringify({ e: b.email, bis: bis }));
+  props.setProperty('uebTok:' + b.email, h);
+  return { ok: true, code: code, bis: new Date(bis).toISOString() };
+}
+
+function appUebergabeEinloesen_(code, geraet) {
+  code = String(code || '').trim();
+  if (!/^[A-Za-z0-9_-]{16,}$/.test(code)) return appFehler_('CODE', 'Bitte neu anmelden.');
+  var props = PropertiesService.getScriptProperties(), h = appHash_(code), roh = props.getProperty('ueb:' + h);
+  if (!roh) return appFehler_('CODE', 'Bitte neu anmelden.');
+  props.deleteProperty('ueb:' + h);   // nur einmal gültig
+  var x = JSON.parse(roh);
+  if (props.getProperty('uebTok:' + x.e) === h) props.deleteProperty('uebTok:' + x.e);
+  if (!x.e || x.bis < Date.now()) return appFehler_('CODE', 'Bitte neu anmelden.');
+  var b = appBenutzer_(x.e);
+  if (!b) return appFehler_('CODE', 'Bitte neu anmelden.');
+  var sz = appSitzungAnlegen_(x.e, geraet);
+  return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b) };
 }
 
 /** Prüft das Token und ruft fn(benutzer) auf. Sitzungen werden 10 Minuten zwischengespeichert. */
@@ -436,11 +486,11 @@ function appTermine_(b, a) {
   var ab = saison ? appSaisonBeginn_(heute) : ab14;
   if (ab > ab14) ab = ab14;
   var name = appNorm_(b.name);
-  var funktionen = appTrainingsFunktionen_(o);
-  var einsaetze = appEinsaetze_(o), zusagen = appZusagenLesen_(o);
+  var funktionen = appBasis_('fk', function () { return appTrainingsFunktionen_(o); });   // 0.9.32: gemeinsam zwischengespeichert
+  var einsaetze = appBasis_('es', function () { return appEinsaetze_(o); }), zusagen = appZusagenLesen_(o);
   var kaderAlle = {};
   var rueckblick = [];
-  var termine = appZeilen_(o, 'Termine', 17).map(function (z) {
+  var termine = appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); }).map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: z[3], ende: z[4], training: z[5], kader: z[6],
       ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13], geaendertVon: z[15] };
   }).filter(function (t) {
@@ -487,6 +537,8 @@ function appTermine_(b, a) {
     t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
     // 0.9.7: Vertretung auch rückwirkend (vergangene Trainings) – Haupttrainer:in oder Obmann (Ansicht Obmann)
     var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
+    // 0.9.32: abgesagt/entfallen, aber doch durchgeführt – rückwirkend (heute oder früher), auch ohne Anmeldungen (Basti 18.12.)
+    t.kannDurchfuehren = !spieler && (t.status === 'abgesagt' || t.status === 'entfällt') && d <= heute && (obmannDarf || binHaupt || (sp && ich.length > 0));
     t.kannErsatz = geplant && !spieler && !sp && (binHaupt || obmannDarf);
     t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
@@ -555,7 +607,7 @@ function appTermine_(b, a) {
     sperren: sperren, ferien: ferien,
     kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
     auswahl: { kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt }, stand: new Date().toISOString() };
-  if (!spieler && (appHatRolle_(b, 'trainer') || alle)) r.trainerListe = appTrainerDateien_(o).liste;
+  if (!spieler && (appHatRolle_(b, 'trainer') || alle)) r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
   appCacheSchreiben_(key, r);
   return r;
 }
@@ -790,14 +842,67 @@ function appIsoAusDe_(t) {
 
 function appNorm_(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 
+// 0.9.32 (Ladezeiten): große Antworten (Obmann „alle“, ganze Saison) passten nicht in einen Cache-Eintrag (100 KB) und
+// wurden deshalb bei JEDEM Aufruf neu aus den Sheets gerechnet. Jetzt: gzip + Base64, bei Bedarf auf mehrere Einträge verteilt.
 function appCacheLesen_(key) {
-  var c = CacheService.getScriptCache().get(key);
-  return c ? JSON.parse(c) : null;
+  var c = CacheService.getScriptCache(), roh = c.get(key);
+  if (!roh) return null;
+  try {
+    if (roh.charAt(0) !== 'Z') return JSON.parse(roh);
+    var m = /^Z(\d+)\|/.exec(roh), n = Number(m[1]), teile = [roh.slice(m[0].length)];
+    if (n > 1) {
+      var ks = []; for (var i = 1; i < n; i++) ks.push(key + '#' + i);
+      var g = c.getAll(ks);
+      for (var k = 0; k < ks.length; k++) { if (!g[ks[k]]) return null; teile.push(g[ks[k]]); }
+    }
+    var blob = Utilities.newBlob(Utilities.base64Decode(teile.join('')), 'application/x-gzip');
+    return JSON.parse(Utilities.ungzip(blob).getDataAsString());
+  } catch (x) { return null; }
 }
 
-function appCacheSchreiben_(key, obj) {
-  var t = JSON.stringify(obj);
-  if (t.length < 95000) CacheService.getScriptCache().put(key, t, APP_CACHE_SEK);
+function appCacheSchreiben_(key, obj, sek) {
+  var t = JSON.stringify(obj), c = CacheService.getScriptCache(), dauer = sek || APP_CACHE_SEK;
+  if (t.length < 20000) { c.put(key, t, dauer); return; }
+  try {
+    var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(t, 'application/json')).getBytes());
+    var STUECK = 90000, n = Math.ceil(z.length / STUECK);
+    if (n > 10) return;
+    if (n > 1) {
+      var w = {};
+      for (var i = 1; i < n; i++) w[key + '#' + i] = z.slice(i * STUECK, (i + 1) * STUECK);
+      c.putAll(w, dauer);
+    }
+    c.put(key, 'Z' + n + '|' + z.slice(0, STUECK), dauer);
+  } catch (x) {
+    if (t.length < 95000) c.put(key, t, dauer);
+  }
+}
+
+// 0.9.32: gemeinsame Grunddaten für alle Benutzer:innen (Tab Termine, Trainings-Funktionen, Einsätze, Trainerliste).
+// Bisher las JEDE Person nach jeder Änderung irgendwo alles neu aus den Sheets. Jetzt liest das nur die erste Anfrage,
+// alle weiteren nehmen die Grunddaten aus dem Cache. Eigener Zähler 'bgen': Zu-/Absagen, Chat, Fahrten, Profilbild
+// u. ä. ändern diese Grunddaten nicht und machen sie deshalb nicht ungültig.
+var APP_MEMO = {};
+var APP_BASIS_UNBERUEHRT = ['zusage', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
+  'pushAnmelden', 'pushAbmelden', 'zahlungMelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild', 'newsSpeichern', 'newsLoeschen',
+  'buffetSpeichern', 'buffetLoeschen', 'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'unterschriftSpeichern', 'campAnmelden', 'werSetzen'];
+function appBasisGen_() { return CacheService.getScriptCache().get('bgen') || '0'; }
+function appBasis_(name, fn) {
+  if (APP_MEMO.hasOwnProperty(name)) return APP_MEMO[name];
+  var key = 'b:' + name + ':' + appBasisGen_(), c = appCacheLesen_(key);
+  if (!c) { c = { v: fn() }; appCacheSchreiben_(key, c); }
+  APP_MEMO[name] = c.v;
+  return c.v;
+}
+
+/** Messung je Anfrage (ms) – die langsamsten landen in der Skripteigenschaft LANGSAM (exec?langsam=1 zeigt sie). */
+function appLangsamMerken_(aktion, ansicht, ms) {
+  if (ms < 4000) return;
+  try {
+    var p = PropertiesService.getScriptProperties(), l = JSON.parse(p.getProperty('LANGSAM') || '[]');
+    l.unshift({ am: new Date().toISOString(), aktion: aktion, ansicht: ansicht || '', ms: ms });
+    p.setProperty('LANGSAM', JSON.stringify(l.slice(0, 30)));
+  } catch (x) { /* egal */ }
 }
 
 /** Zwischenspeicher leeren, z. B. nach Änderungen im Sheet (im Editor ausführen). */
@@ -1459,6 +1564,8 @@ function appCacheNachSchreiben_(b) {
   var c = CacheService.getScriptCache();
   c.removeAll(['pr:' + appHash_(b.email), 'obm']);
   c.put('gen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
+  if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) c.put('bgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // 0.9.32
+  APP_MEMO = {};
 }
 
 function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
@@ -2164,7 +2271,8 @@ var APP_ML_FELDER = { status: 'Status', vorname: 'Vorname', nachname: 'Nachname'
   sem1: '1. · Sep–Feb', sem2: '2. · Mär–Aug', camp: 'Camp angemeldet', campAnz: 'Camp Anzahlung bezahlt', campRest: 'Camp Rest bezahlt',
   id: 'Mitglieds-ID', klubraum: 'Klubraum', pdf: 'Anmeldung PDF',
   // 0.9.2: Saisonkarten / Zusatz als Checkbox-Spalten (Kopf beginnt mit diesem Text, z. B. „Saisonkarte Mixed – 180 €“)
-  saisonSenior: 'Saisonkarte Senior Hobby', saisonJunior: 'Saisonkarte Junior Hobby', saisonMixed: 'Saisonkarte Mixed', liga: 'Zusatzpaket Ligabeitrag' };
+  saisonSenior: 'Saisonkarte Senior Hobby', saisonJunior: 'Saisonkarte Junior Hobby', saisonMixed: 'Saisonkarte Mixed', liga: 'Zusatzpaket Ligabeitrag',
+  geschlecht: 'Geschlecht' };   // 0.9.32: optional (Mixedliga-Zusatz)
 var APP_ML_PRAEFIX = ['saisonSenior', 'saisonJunior', 'saisonMixed', 'liga'];
 // Köpfe dürfen auch die Namen aus der Finanzen-Tabelle tragen (z. B. „Ligagebühr Mixed (LL) – 20 €“)
 var APP_ML_RE = { saisonSenior: /^saisonkarte\s+senior/i, saisonJunior: /^saisonkarte\s+junior/i, saisonMixed: /^saisonkarte\s+mixed/i, liga: /^(zusatzpaket\s+)?liga/i };
@@ -2204,7 +2312,7 @@ function appMitgliederAlle_(o) {
       strasse: f('strasse'), sonder: b('sonder'), sem1: b('sem1'), sem2: b('sem2'), camp: b('camp'), campAnz: b('campAnz'), campRest: b('campRest'),
       saisonSenior: m.sp.saisonSenior >= 0 ? b('saisonSenior') : null, saisonJunior: m.sp.saisonJunior >= 0 ? b('saisonJunior') : null,
       saisonMixed: m.sp.saisonMixed >= 0 ? b('saisonMixed') : null, liga: m.sp.liga >= 0 ? b('liga') : null,
-      klubraum: b('klubraum') });
+      klubraum: b('klubraum'), geschlecht: f('geschlecht') });
   });
   return { liste: liste, m: m };
 }
