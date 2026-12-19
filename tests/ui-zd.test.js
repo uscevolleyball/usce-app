@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-zd.test.js .  (0.9.42: Feedback-Knopf in der Fußzeile, Fenster mit Absender, Formatierung, Bildern, Versand, Tour)
+// Aufruf: node tests/ui-zd.test.js .  (0.9.43: Feedback-Knopf in der Fußzeile, Fenster mit Absender, Formatierung, Bildern, Versand, Tour)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';

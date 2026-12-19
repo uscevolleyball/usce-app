@@ -1,5 +1,5 @@
 // Aufruf: node tests/backend-p.test.js backend/App.gs
-// 0.9.42: Feedback per E-Mail – Absender/anonym, HTML bereinigt, Bilder inline, lange Nachricht als Anhang, Schutz vor Mehrfachsenden
+// 0.9.43: Feedback per E-Mail – Absender/anonym, HTML bereinigt, Bilder inline, lange Nachricht als Anhang, Schutz vor Mehrfachsenden
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const gesendet = [], cache = {}, props = {};

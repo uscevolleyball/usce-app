@@ -331,7 +331,7 @@ async function tourSchritt() {
   while (tour === aktuell && Date.now() < bis && !(el = tourZiel(s.ziel))) await new Promise((r) => { aktuell.warten = setTimeout(r, 150); });
   if (tour !== aktuell) return;
   tour.el = el;
-  // 0.9.42: Ziel in einem offenen Fenster (z. B. Feedback) → Ring und Sprechblase dorthin, sonst lägen sie hinter dem Fenster
+  // 0.9.43: Ziel in einem offenen Fenster (z. B. Feedback) → Ring und Sprechblase dorthin, sonst lägen sie hinter dem Fenster
   const wirt = (el && el.closest('dialog[open]')) || document.body;
   if ($('tourBlase') && $('tourBlase').parentNode !== wirt) wirt.append($('tourRing'), $('tourBlase'));
   if (el) {
@@ -459,7 +459,7 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  { version: '0.9.42', punkte: [
+  { version: '0.9.43', punkte: [
     { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
   { version: '0.9.40', punkte: [
     { kapitel: 'trainer', text: 'Anwesenheit: Tipp auf die Leiste einer Person zeigt alle Termine mit Antwort und Absagegrund. Gezählt werden nur Spieler:innen des gewählten Teams.', thema: 't-anwesenheit' },
