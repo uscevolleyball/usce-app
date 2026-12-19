@@ -1585,7 +1585,7 @@ a.knopf, label.knopf, a.knopf-leise, label.knopf-leise, a.knopf-mini, label.knop
   background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold)); transform: translateY(3px); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.45); }
 .blaettern .knopf-mini:disabled { box-shadow: none; }
 
-/* 0.9.42 (Basti 19.12.): Feedback-Knopf in der Fußzeile unter den Stapeln + Feedback-Fenster */
+/* 0.9.43 (Basti 19.12.): Feedback-Knopf in der Fußzeile unter den Stapeln + Feedback-Fenster */
 .fuss-zeile { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 body:not(.mit-navi) #feedbackKnopf { display: none; }
 body.mit-navi { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }

@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.42';
+const APP_VERSION = '0.9.43';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -5128,7 +5128,7 @@ function ikon(name, gr) {
   return `<svg viewBox="0 0 24 24" width="${gr || 18}" height="${gr || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IKON[name]}</svg>`;
 }
 
-// ── 0.9.42 (Basti 19.12.): Feedback-Knopf in der Fußzeile → Fenster mit Absender, Betreff, formatiertem Text und Bildern ──
+// ── 0.9.43 (Basti 19.12.): Feedback-Knopf in der Fußzeile → Fenster mit Absender, Betreff, formatiertem Text und Bildern ──
 // Geht per E-Mail an das Vereinspostfach. Ein angefangener Entwurf bleibt erhalten, bis er gesendet ist (nur im Arbeitsspeicher).
 const FB_BILDER_MAX = 10;
 let fbEntwurf = null;

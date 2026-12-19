@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.42',
+  VERSION: '0.9.43',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -249,7 +249,7 @@ function appVerarbeiten_(a) {
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
     case 'trikotBezahlt': return appMitSitzung_(a.token, function (b) { return appTrikotBezahltSetzen_(b, a); });   // 0.9.32
-    case 'feedback':      return appMitSitzung_(a.token, function (b) { return appFeedback_(b, a); });   // 0.9.42
+    case 'feedback':      return appMitSitzung_(a.token, function (b) { return appFeedback_(b, a); });   // 0.9.43
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -2941,7 +2941,7 @@ function appSpieltagOrt_(text) {
 function appIstHeimOrt_(ort) { return APP_HEIM_RE.test(String(ort || '')); }
 
 
-// ───────────── 0.9.42: Feedback aus der Fußzeile (Basti 19.12.) ─────────────
+// ───────────── 0.9.43: Feedback aus der Fußzeile (Basti 19.12.) ─────────────
 // Absender wählbar (eigenes Profil oder anonym), Betreff, formatierter Text (beliebig lang), Bilder.
 // Geht als E-Mail an das Vereinspostfach (= Konto, unter dem die API läuft). Andere Adresse: Skripteigenschaft FEEDBACK_AN.
 // Anonym heißt: Die Mail enthält weder Name noch E-Mail-Adresse, es wird nichts dazu gespeichert.
