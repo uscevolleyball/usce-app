@@ -42,6 +42,7 @@ const THEMEN = [
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Die untere Leiste wird nur noch angetippt (am PC: Pfeiltasten).',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
       'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
+      'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       'Die <strong>Update-Karten</strong> auf der Startseite: auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Zum nächsten Reiter wischst du in der Mitte des Bildschirms.' },
       { ziel: '#reiterLeiste', text: 'Die Reiter des aktiven Stapels – antippen springt direkt hin.' }] },
@@ -444,6 +445,9 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.35', titel: '⚡ Performance-Update', punkte: [
+    { kapitel: 'grund', text: 'Reiter laden vorab: Nach dem Start holt die App die übrigen Reiter im Hintergrund – beim Antippen sind die Daten schon da.', thema: 'stapel' },
+    { kapitel: 'obmann', text: 'In der Obmann-Ansicht wird beim Stapelwechsel der jeweilige Stapel vorgeladen (die großen Obmann-Daten nicht alle auf einmal).', thema: 'stapel' }] },
   { version: '0.9.34', punkte: [
     { kapitel: 'grund', text: '„Heute“-Knopf in Termine und Spieltage: springt zum heutigen Tag bzw. zur Heute-Linie zwischen den Spieltagen.', thema: 'zusagen' },
     { kapitel: 'grund', text: 'Layout: fünf fertige Vorlagen (Schwarz-Rot, Blau-Weiß, Orange-Schwarz, Lila-Gold, Petrol-Anthrazit), Name für eigene Layouts jetzt groß über „Speichern“.', thema: 'menue' },
@@ -521,13 +525,13 @@ function updateNewsZeigen(b) {
       erst[v.version] = new Date(jetzt).toISOString();
     }
     if (jetzt - Date.parse(erst[v.version]) > NEU_TAGE * 864e5 || weg.includes(v.version)) return;
-    karten.push({ version: v.version, punkte, seit: erst[v.version] });
+    karten.push({ version: v.version, titel: v.titel, punkte, seit: erst[v.version] });
   });
   schreiben('usce.neu.erst', JSON.stringify(erst));
   schreiben('usce.neu.gesehen', APP_VERSION);
   if (!karten.length) { ziel.innerHTML = ''; return; }
   const karte = (k, i) => `<section class="karte karte-news karte-update" data-neu-version="${esc(k.version)}"${i === 0 ? ' id="karteUpdate"' : ''} aria-roledescription="Karte" aria-label="Neu in Version ${esc(k.version)}">
-      <h2>✨ Neu in Version ${esc(k.version)}</h2>
+      <h2>${k.titel ? `${esc(k.titel)} · Version ${esc(k.version)}` : `✨ Neu in Version ${esc(k.version)}`}</h2>
       <p class="hinweis klein">seit ${new Date(k.seit).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' })} · bleibt ${NEU_TAGE} Tage hier${karten.length > 1 ? ` · ${i + 1} von ${karten.length}` : ''}</p>
       <ul class="news-liste neu-liste">${k.punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
       <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
