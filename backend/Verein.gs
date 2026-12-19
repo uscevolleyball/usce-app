@@ -72,8 +72,52 @@ function appPraeTab_(o) {
 /** Täglich (Trigger von AppTriggerEinrichten): Probetrainings prüfen, Entwürfe anlegen, erinnern. */
 function AppTaeglich() {
   var r = appProbetrainingsPruefen_();
+  try { r.spieltAbgleich = appSpieltAbgleich_(false).geaendert; } catch (x) { console.error('Spielt-Abgleich: ' + (x && x.message || x)); }   // 0.9.42
   Logger.log(JSON.stringify(r));
   return r;
+}
+
+// ───────────── 0.9.42: „Spielt in“ der App-Zugänge an die Memberlist angleichen ─────────────
+// Basti ändert Kader/Teams direkt in der Memberlist. Die App merkt sich je Zugang, wo jemand spielt (App-Benutzer Spalte I);
+// bisher wurde das nur bei Änderungen über die App nachgezogen. Regel: Kader aus der Memberlist (aller verknüpften
+// Mitglieds-IDs, Geschwister vereinigt) kommen dazu; Memberlist-Kader, die keines der Mitglieder mehr hat, fallen weg.
+// Selbst gewählte Einträge, die in der Memberlist gar nicht als Kader vorkommen (z. B. Trainingsnamen), bleiben.
+
+/** Nur anzeigen, was sich ändern würde (Ausführungsprotokoll). */
+function AppSpieltVorschau() { var r = appSpieltAbgleich_(true); Logger.log(JSON.stringify(r, null, 1)); return r; }
+/** Jetzt angleichen (läuft ab 0.9.42 auch täglich um 7 Uhr in AppTaeglich mit). */
+function AppSpieltAbgleichen() { var r = appSpieltAbgleich_(false); Logger.log(JSON.stringify(r, null, 1)); return r; }
+
+function appSpieltAbgleich_(vorschau) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var ml = appMitgliederAlle_(o).liste, proId = {}, mlKader = {};
+  ml.forEach(function (x) { x.kader.forEach(function (k) { mlKader[k] = true; }); if (x.id) proId[x.id] = x; });
+  var out = { vorschau: !!vorschau, geaendert: 0, aenderungen: [] };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER);
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId).filter(function (id) { return proId[id]; });
+      if (!ids.length) return;   // ohne Memberlist-Verknüpfung nichts anfassen
+      var soll = [];
+      ids.forEach(function (id) { proId[id].kader.forEach(function (k) { if (soll.indexOf(k) < 0) soll.push(k); }); });
+      var neu = u.spielt.filter(function (k) { return !mlKader[k] || soll.indexOf(k) >= 0; });
+      soll.forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); });
+      if (neu.join('|') === u.spielt.join('|')) return;
+      out.geaendert++;
+      out.aenderungen.push(u.name + ': ' + (u.spielt.join(', ') || '–') + ' → ' + (neu.join(', ') || '–'));
+      if (!vorschau) s.getRange(u.zeile, 9).setValue(neu.join(', '));
+    });
+    if (!vorschau && out.geaendert) {
+      var c = CacheService.getScriptCache(), g = Date.now() + '-spielt';
+      ['gen', 'bgen', 'pfgen'].forEach(function (k) { c.put(k, g, 21600); });
+      APP_MEMO = {};
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return out;
 }
 
 /** Einmalig im Vereinskonto ausführen: AppTaeglich (7 Uhr), ab 0.9.14 AppViertelstunde (Mindestteilnehmer), ab 0.9.37 AppAufwaermen. */
