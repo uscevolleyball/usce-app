@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.36';
+const APP_VERSION = '0.9.41';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1664,6 +1664,13 @@ function termineKompakt(liste, leer) {
 
 const minuten = (z) => { const m = /^(\d{1,2}):(\d{2})/.exec(z || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
+/** 0.9.39 (Basti 19.12.): Zu- und Absagen als Gesamtzahl direkt im Block (Tag + Woche), statt Liste unter dem Raster. */
+function blockZahlen(t) {
+  const z = t.zusagen;
+  if (!z || (!(z.zu || []).length && !(z.ab || []).length)) return '';
+  return `<span class="wr-zahlen"><b class="wr-zu" aria-label="${(z.zu || []).length} Zusagen">✓ ${(z.zu || []).length}</b><b class="wr-ab" aria-label="${(z.ab || []).length} Absagen">✗ ${(z.ab || []).length}</b></span>`;
+}
+
 /** Stundenraster für eine Reihe von Tagen (Woche oder einzelner Tag). */
 function stundenRaster(tage, tagKnopf) {
   const heuteIso = isoVon(new Date());
@@ -1683,7 +1690,7 @@ function stundenRaster(tage, tagKnopf) {
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
       return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}</a>`;
+        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
@@ -1708,7 +1715,7 @@ function wochenAnsicht(r) {
     <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht</p>`;
 }
 
-/** 0.9.32: Tagesansicht – Stundenraster eines Tages und darunter die Termine als Karten. */
+/** 0.9.32: Tagesansicht – Stundenraster eines Tages. 0.9.39: ohne Kartenliste darunter (dafür gibt es die Liste). */
 function tagesAnsicht(r) {
   const iso = kalenderTag || isoVon(new Date());
   const d = new Date(iso + 'T12:00:00'), liste = termineNachTag(r)[iso] || [];
@@ -1717,8 +1724,7 @@ function tagesAnsicht(r) {
   const zurueck = vorher === 'woche' || vorher === 'monat'
     ? `<button type="button" class="knopf knopf-leise knopf-klein tag-zurueck" data-sicht-zurueck="${vorher}">‹ ${SICHTEN[vorher]}</button>` : '';
   return `${zurueck}${blaetterLeiste(esc(datumText(iso)), iso > (erstes || ''), iso < (r.bis || ''))}
-    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>
-      <div class="tk-liste tag-liste">${liste.map(terminKarte).join('')}</div>`
+    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>`
     : '<p class="hinweis">Keine Termine an diesem Tag.</p>'}`;
 }
 
@@ -4452,8 +4458,20 @@ function anwKarte(titel, r, feld, gesamt, zuletzt, leer) {
   return `<section class="karte"><h2>${titel}</h2>
       <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · Teilnahme gesamt ${quote} %</p>
       <ul class="anw-legende">${ANW_FARBEN.map((f, i) => `<li><span class="${f[1]}"></span>${f[0]} (${summe[i]})</li>`).join('')}</ul>
-      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name">${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
-        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span></li>`).join('')}</ul></section>`;
+      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf anw-zeile" data-anw-person="${esc(feld + ':' + p.name)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(p.name)}: alle ${feld === 'tr' ? 'Trainings' : 'Turniere'} anzeigen">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name"><span class="anw-pfeil" aria-hidden="true">▸</span> ${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
+        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span>${anwVerlauf(p, feld)}</li>`).join('')}</ul></section>`;
+}
+
+/** 0.9.40 (Basti 19.12.): Tipp auf die Leiste einer Person → alle Termine mit Antwort und Absagegrund. */
+const ANW_SYMBOL = ['✓', '🤒', '✗', '–'];
+function anwVerlauf(p, feld) {
+  const liste = (p.verlauf || []).filter((v) => v.f === feld);
+  if (!liste.length) return '<div class="anw-verlauf" hidden><p class="hinweis klein">Keine Termine.</p></div>';
+  return `<div class="anw-verlauf" hidden><ul>${liste.map((v) => {
+    const dt = new Date(v.d + 'T12:00:00');
+    const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'ohne Rückmeldung' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, ohne Grund'));
+    return `<li class="${ANW_FARBEN[v.a][1]}-z"><span class="anw-v-datum">${WT[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</span><span class="anw-v-name">${esc(v.n)}</span><span class="anw-v-a"><b>${ANW_SYMBOL[v.a]}</b> ${esc(text)}${v.s ? ' <span class="hinweis klein">(spät)</span>' : ''}</span></li>`;
+  }).join('')}</ul></div>`;
 }
 
 function anwesenheitLaden(kader) {
@@ -4472,6 +4490,16 @@ function anwesenheitLaden(kader) {
       + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
       + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
     bilderLaden(ziel);   // 0.9.34
+    ziel.querySelectorAll('[data-anw-person]').forEach((z) => {
+      const auf = (e) => {
+        if (e.target.closest('a, .anw-verlauf')) return;   // Kopf → Profil; im Verlauf scrollen/markieren erlaubt
+        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const v = z.querySelector('.anw-verlauf'), offen = v.hidden;
+        v.hidden = !offen; z.setAttribute('aria-expanded', String(offen)); z.classList.toggle('offen', offen);
+      };
+      z.addEventListener('click', auf); z.addEventListener('keydown', auf);
+    });
     ziel.querySelectorAll('[data-anw-kader]').forEach((k) => k.addEventListener('click', () => {
       schreiben('usce.anwKader', k.dataset.anwKader);
       anwesenheitLaden(k.dataset.anwKader);
