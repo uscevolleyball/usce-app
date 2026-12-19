@@ -52,6 +52,17 @@ const THEMEN = [
       { ziel: '#menueKalender summary', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
       { ziel: '#menuePush summary', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
       { ziel: '#menueLayout summary', text: 'Layout: Farben nach deinem Geschmack, mit Vorlagen und „Zurücksetzen“.' }] },
+  { id: 'feedback', kapitel: 'grund', titel: 'Feedback an den Verein (Fehler, Wünsche, Ideen)', seiten: [],
+    text: ['Ganz unten, unter den Stapeln: <strong>Feedback</strong> antippen.',
+      '<strong>Absender</strong>: dein Profil (der Verein kann dir antworten) oder <strong>Anonym</strong> (die Mail enthält weder Namen noch E-Mail-Adresse).',
+      'Betreff und Nachricht eingeben – so lang du willst. Die Leiste über dem Textfeld formatiert wie in Word: <strong>F</strong>ett, <em>K</em>ursiv, <u>U</u>nterstrichen, <s>durchgestrichen</s>, Aufzählung, Nummerierung, Einrücken (Unterpunkte), Überschrift, Zitat, Trennlinie, Formatierung entfernen, Rückgängig.',
+      '<strong>Bilder hinzufügen</strong> (bis zu 10, z. B. Bildschirmfotos eines Fehlers). Am Computer gehen auch Einfügen (Strg+V) und Hineinziehen.',
+      '<strong>Absenden</strong> schickt alles als E-Mail an das Vereinspostfach. Schließt du das Fenster vorher, bleibt der Entwurf erhalten, solange die App offen ist.'],
+    tour: [{ ziel: '#feedbackKnopf', text: 'Feedback: Fehler melden oder Ideen schicken – tipp drauf!', klick: true },
+      { ziel: '.fb-absender', text: 'Absender wählen: dein Profil oder anonym.' },
+      { ziel: '.fb-leiste', text: 'Formatieren wie in Word: Fett, Kursiv, Listen, Nummerierung …' },
+      { ziel: '.fb-bild-knopf', text: 'Bilder anhängen, damit man den Fehler gleich sieht.' },
+      { ziel: '#fbSenden', text: 'Absenden – die Nachricht geht als E-Mail an den Verein.' }] },
   { id: 'events', kapitel: 'grund', titel: 'Events und Livestreams', seiten: ['events', 'live'],
     text: ['Reiter <strong>Events</strong>: Heimspiele, Weihnachtsfeier, Grillfest.', 'Reiter <strong>Live</strong>: YouTube-Livestreams unserer Heimspiele und die Bibliothek vergangener Übertragungen.'],
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
@@ -276,7 +287,7 @@ function tourStarten(id) {
   const ring = document.createElement('div'); ring.id = 'tourRing'; ring.className = 'tour-ring'; ring.hidden = true;
   const blase = document.createElement('div'); blase.id = 'tourBlase'; blase.className = 'tour-blase'; blase.setAttribute('role', 'dialog'); blase.setAttribute('aria-live', 'polite');
   document.body.append(ring, blase);
-  window.addEventListener('scroll', tourLage, { passive: true });
+  document.addEventListener('scroll', tourLage, { passive: true, capture: true });   // capture: auch Scrollen in Fenstern
   window.addEventListener('resize', tourLage);
   document.addEventListener('keydown', tourTaste);
   tourSchritt();
@@ -287,7 +298,7 @@ function tourTaste(e) { if (e.key === 'Escape') tourEnde(); }
 function tourEnde() {
   if (!tour) return;
   ['tourRing', 'tourBlase'].forEach((x) => { const el = $(x); if (el) el.remove(); });
-  window.removeEventListener('scroll', tourLage);
+  document.removeEventListener('scroll', tourLage, { capture: true });
   window.removeEventListener('resize', tourLage);
   document.removeEventListener('keydown', tourTaste);
   document.removeEventListener('click', tourKlick, true);
@@ -320,6 +331,9 @@ async function tourSchritt() {
   while (tour === aktuell && Date.now() < bis && !(el = tourZiel(s.ziel))) await new Promise((r) => { aktuell.warten = setTimeout(r, 150); });
   if (tour !== aktuell) return;
   tour.el = el;
+  // 0.9.42: Ziel in einem offenen Fenster (z. B. Feedback) → Ring und Sprechblase dorthin, sonst lägen sie hinter dem Fenster
+  const wirt = (el && el.closest('dialog[open]')) || document.body;
+  if ($('tourBlase') && $('tourBlase').parentNode !== wirt) wirt.append($('tourRing'), $('tourBlase'));
   if (el) {
     el.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     if (s.klick) setTimeout(() => document.addEventListener('click', tourKlick, true), 0);
@@ -445,6 +459,8 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.42', punkte: [
+    { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
   { version: '0.9.40', punkte: [
     { kapitel: 'trainer', text: 'Anwesenheit: Tipp auf die Leiste einer Person zeigt alle Termine mit Antwort und Absagegrund. Gezählt werden nur Spieler:innen des gewählten Teams.', thema: 't-anwesenheit' },
     { kapitel: 'obmann', text: 'Anwesenheit: Tipp auf eine Person zeigt alle Termine mit Absagegrund; je Team nur die zugeordneten Spieler:innen.', thema: 'o-anwesenheit' }] },
