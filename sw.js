@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v52';
+const CACHE_NAME = 'usce-app-v53';
 const APP_DATEIEN = [
   './',
   './index.html',
