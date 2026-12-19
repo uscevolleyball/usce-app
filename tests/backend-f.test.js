@@ -610,4 +610,18 @@ assert.ok(!call({ aktion: 'termine', token: basti, alle: true }).termine.some(t 
 assert.strictEqual(call({ aktion: 'newsLoeschen', token: sepp, id: infoId }).fehler, 'ROLLE');
 console.log('0.9.3 News/Veranstaltungen: alle Prüfungen bestanden');
 
+// ── 0.9.37: Aufwärmen füllt die Zwischenspeicher der zuletzt aktiven Personen ──
+cache.clear();
+let aw = ctx.AppAufwaermen();
+assert.ok(aw.grunddaten && !aw.fehler, JSON.stringify(aw));
+assert.ok(aw.personen >= 4 && aw.termine >= 4 && aw.profile >= 1, 'Termine + Profile aufgewärmt ' + JSON.stringify(aw));
+const tmKeys = [...cache.keys()].filter(k => k.startsWith('tm:')).length, pfKeys = [...cache.keys()].filter(k => k.startsWith('pf:')).length;
+assert.ok(tmKeys >= 4 && pfKeys >= 1, 'Cache-Einträge vorhanden tm=' + tmKeys + ' pf=' + pfKeys);
+// gleiche Schlüssel wie die echte Anfrage der App → Treffer, nichts kommt dazu
+call({ aktion: 'termine', token: basti, alle: true, tage: 70, saison: false, ansicht: 'obmann' });
+assert.strictEqual([...cache.keys()].filter(k => k.startsWith('tm:')).length, tmKeys, 'App-Anfrage trifft den aufgewärmten Eintrag');
+const vorherAw = cache.size; aw = ctx.AppAufwaermen();
+assert.strictEqual(cache.size, vorherAw, 'zweiter Lauf: alles schon warm');
+console.log('0.9.37 Aufwärmen: alle Prüfungen bestanden ' + JSON.stringify(aw));
+
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');
