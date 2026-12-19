@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.34';
+const APP_VERSION = '0.9.35';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -367,7 +367,7 @@ function lesenJson(k) { try { return JSON.parse(lesen(k) || 'null'); } catch (e)
 function schreiben(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* privat */ } }
 
 /** Anfrage an die Apps-Script-Web-App. text/plain vermeidet die CORS-Vorabanfrage. */
-async function api(aktion, daten = {}, wartezeit = 25000) {
+async function apiDirekt(aktion, daten = {}, wartezeit = 25000) {
   if (!API_URL) return { ok: false, fehler: 'NICHT_BEREIT', text: 'Die Anmeldung ist noch nicht eingerichtet.' };
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), wartezeit);
@@ -387,6 +387,135 @@ async function api(aktion, daten = {}, wartezeit = 25000) {
     clearTimeout(timer);
   }
 }
+
+// ── 0.9.35 (Basti 19.12.): Reiter vorab laden – „Performance-Update“ ──
+// Lesende Anfragen landen in einem Vorrat im Arbeitsspeicher (nie am Gerät gespeichert). Tippt man dann auf einen Reiter,
+// ist die Antwort schon da. Mitglied, Trainer:in, Kassier: nach dem Start werden ALLE sichtbaren Reiter nacheinander
+// im Hintergrund geladen. Obmann: nur der Stapel, in dem man gerade ist (beim Stapelwechsel der neue Stapel).
+// Jede schreibende Anfrage leert den Vorrat (danach wird er verzögert neu befüllt), damit nichts Veraltetes erscheint.
+const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe',
+  'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
+  'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank']);
+// lesend, ohne Vorrat – leeren den Vorrat nicht
+const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
+  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern']);
+const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
+const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
+const VORRAT_AUFFRISCHEN = 30000;         // älter = verwenden und dabei im Hintergrund frisch holen
+let vorratNeuTimer = null, vorladenStand = { zeit: 0, stapel: '' }, vorladenLauf = 0;
+
+function vorratSchluessel(aktion, daten) {
+  const d = Object.assign({ aktion, ansicht: benutzer ? ansicht(benutzer) : '', fuer: benutzer ? kindAktiv(benutzer) : '' }, daten);
+  return JSON.stringify(Object.keys(d).sort().map((k) => [k, d[k]]));
+}
+
+function vorratHolen(aktion, daten, wartezeit) {
+  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), antwort: null };
+  e.antwort = apiDirekt(aktion, daten, wartezeit).then((r) => {
+    if (!r || !r.ok) { if (VORRAT.get(k) === e) VORRAT.delete(k); }
+    return r;
+  });
+  VORRAT.set(k, e);
+  return e;
+}
+
+function vorratLeeren() {
+  VORRAT.clear();
+  vorladenStand = { zeit: 0, stapel: '' };
+  clearTimeout(vorratNeuTimer);
+  vorratNeuTimer = setTimeout(() => vorladenStarten(benutzer), 15000);   // nach Änderungen gesammelt neu befüllen
+}
+
+async function api(aktion, daten = {}, wartezeit = 25000) {
+  if (!VORRAT_AKTIONEN.has(aktion)) {
+    if (!OHNE_FOLGEN.has(aktion)) vorratLeeren();
+    return apiDirekt(aktion, daten, wartezeit);
+  }
+  const k = vorratSchluessel(aktion, daten), e = VORRAT.get(k);
+  if (e && Date.now() - e.zeit < VORRAT_GUELTIG) {
+    const r = await e.antwort;
+    if (r && r.ok) {
+      const alter = Date.now() - e.zeit;
+      if (alter > VORRAT_AUFFRISCHEN && VORRAT.get(k) === e) vorratHolen(aktion, daten, Math.max(wartezeit, 60000));   // fürs nächste Mal
+      return alter > VORRAT_AUFFRISCHEN ? Object.assign({}, r, { vorratAlter: alter }) : r;
+    }
+  }
+  return vorratHolen(aktion, daten, wartezeit).antwort;
+}
+
+/** Welche Anfragen ein Reiter beim Öffnen stellt – muss zu den …Laden-Funktionen passen (gleiche Daten = gleicher Schlüssel). */
+function vorladeAnfragen(b, seite) {
+  const a = ansicht(b), monat = jkMonat || (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0'); })();
+  const termine = () => (TERMIN_ROLLEN.some((r) => hatRolle(b, r)) ? [['termine', termineAnfrage(b).daten, 60000]] : []);
+  return ({
+    start: () => (a === 'kassier' ? [['kassa']] : [['news', { ansicht: a }]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
+    termine,
+    spieltage: () => [['spieltage']],
+    events: () => [['events']],
+    live: () => [['events']],
+    prae: () => [['prae'], ['unterschrift']],
+    eingaben: () => [['eingaben']],
+    beleg: () => [['eingaben']],
+    kader: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'trainer' }], ['probeListe']],
+    mitglieder: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'obmann' }], ['probeListe']],
+    obmann: () => [['obmann'], ['antraege'], ['beitraegeOffen'], ['unterschrift'], ['praeFreigaben', { neu: false }, 90000]],
+    hallen: () => [['jkHallen', { monat }], ['sperren']],
+    gehalt: () => [['trainergehalt']],
+    anwesenheit: () => [['anwesenheit', { kader: lesen('usce.anwKader') || '' }]],
+    buffet: () => [['buffet']],
+    profil: () => [['profil'], ['team']],
+    trikot: () => [['trikot']],
+    kassa: () => [['kassa'], ['antraege'], ['kassaBelege'], ['kassaCamp'], ['kassaBank', {}, 120000]]
+  }[seite] || (() => []))();
+}
+
+/** Reiter nacheinander (höchstens 2 gleichzeitig) im Hintergrund laden; was frisch im Vorrat liegt, wird übersprungen. */
+async function vorladen(b, seiten) {
+  const lauf = ++vorladenLauf, token = lesen(SPEICHER.token), gesehen = new Set(), liste = [];
+  seiten.forEach((s) => vorladeAnfragen(b, s).forEach(([aktion, daten, zeit]) => {
+    const d = Object.assign({ token }, daten || {}), k = vorratSchluessel(aktion, d), e = VORRAT.get(k);
+    if (gesehen.has(k) || (e && Date.now() - e.zeit < VORRAT_AUFFRISCHEN * 2)) return;
+    gesehen.add(k); liste.push([aktion, d, zeit || 60000]);
+  }));
+  const arbeiter = async () => {
+    while (liste.length) {
+      if (benutzer !== b || lauf !== vorladenLauf || document.hidden) return;   // abgemeldet, neuer Lauf (z. B. Ansicht gewechselt) oder App im Hintergrund
+      const [aktion, d, zeit] = liste.shift();
+      await vorratHolen(aktion, d, zeit).antwort;
+    }
+  };
+  await Promise.all([arbeiter(), arbeiter()]);
+}
+
+/** Stapel (Schlüssel + Reiter), in dem ein Reiter liegt – oder der Reiter allein. */
+function stapelVon(name) {
+  const a = Array.from($('navi').querySelectorAll('a.stapel')).find((x) => x.dataset.mitglieder.split(',').includes(name));
+  return a ? { id: a.dataset.stapel, seiten: a.dataset.mitglieder.split(',') } : { id: name, seiten: [name] };
+}
+
+/** Nach dem Start, nach Änderungen und wenn die App wieder in den Vordergrund kommt. */
+function vorladenStarten(b) {
+  if (!b || b !== benutzer || b.gesperrt || istGast(b) || document.hidden) return;
+  const jetzt = $('seite').dataset.seite || 'start';
+  if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, Date.now() - vorladenStand.zeit > VORRAT_GUELTIG); return; }
+  const st = stapelVon(jetzt);
+  const alle = naviEintraege(b).reduce((l, e) => l.concat(e.seiten || [e.seite]), []);
+  vorladenStand = { zeit: Date.now(), stapel: st.id };
+  vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt));
+}
+
+/** Obmann: beim Wechsel in einen anderen Stapel dessen übrige Reiter vorladen. */
+function obmannStapelVorladen(name, immer) {
+  if (!benutzer || ansicht(benutzer) !== 'obmann') return;
+  const st = stapelVon(name);
+  if (!immer && st.id === vorladenStand.stapel && Date.now() - vorladenStand.zeit < VORRAT_GUELTIG) return;
+  vorladenStand = { zeit: Date.now(), stapel: st.id };
+  vorladen(benutzer, st.seiten.filter((s) => s !== name));
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && benutzer && Date.now() - vorladenStand.zeit > VORRAT_GUELTIG) setTimeout(() => vorladenStarten(benutzer), 1500);
+});
 
 function esc(t) {
   return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -653,7 +782,8 @@ function appZeigen(b) {
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
   setTimeout(uebergabeVorbereiten, 2500);   // 0.9.32
-  setTimeout(() => termineVorladen(b), 1500);   // 0.9.32: Ladezeiten
+  vorladenStand = { zeit: 0, stapel: '' }; vorladenLauf++;
+  setTimeout(() => vorladenStarten(b), 2000);   // 0.9.35: alle Reiter (Obmann: aktueller Stapel) vorab laden
   setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
@@ -959,6 +1089,7 @@ function seiteZeichnen() {
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
   reiterLeiste();   // 0.9.32
+  if (ansicht(benutzer) === 'obmann') setTimeout(() => obmannStapelVorladen(name), 1500);   // 0.9.35: Stapelwechsel → neuen Stapel vorladen
   $('navi').querySelectorAll('a').forEach((a) => {
     const aktiv = a.classList.contains('aktiv');
     // aktive Taste in den sichtbaren Bereich der Leiste holen
@@ -1118,8 +1249,17 @@ async function datenLaden(schluessel, aktion, extra, zeichne) {
   const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, extra || {}));
   if ($('seite').dataset.seite !== seite) return;        // inzwischen weitergeblättert
   if (r.ok) {
+    const alter = r.vorratAlter;
+    delete r.vorratAlter;
     schreiben(DATEN_PREFIX + schluessel, JSON.stringify(r));
     zeichne(r, false);
+    if (alter) {   // 0.9.35: aus dem Vorrat, aber schon etwas älter – die frische Antwort ist unterwegs, danach neu zeichnen
+      const neu = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, extra || {}));
+      if ($('seite').dataset.seite !== seite || !neu.ok) return;
+      delete neu.vorratAlter;
+      schreiben(DATEN_PREFIX + schluessel, JSON.stringify(neu));
+      zeichne(neu, false);
+    }
   } else if (r.fehler === 'SITZUNG') {
     sitzungBeenden(r.text);
   } else if (r.fehler === 'NETZ') {
@@ -1782,18 +1922,6 @@ function termineLaden(b) {
     });
   };
   datenLaden(schluessel, 'termine', daten, zeichne);
-}
-
-/**
- * 0.9.32 (Ladezeiten): Termine im Hintergrund vorladen, sobald die App offen ist – wer dann auf „Termine“ tippt, sieht
- * sofort aktuelle Daten (gespeichert am Gerät), statt auf den Server zu warten. Nur wenn der Gerätestand älter als 3 Minuten ist.
- */
-async function termineVorladen(b) {
-  if (!b || b.gesperrt || istGast(b) || !SEITEN.termine.sichtbar(b) || $('seite').dataset.seite === 'termine') return;
-  const { schluessel, daten } = termineAnfrage(b), alt = lesenJson(DATEN_PREFIX + schluessel);
-  if (alt && alt.stand && Date.now() - new Date(alt.geladen || alt.stand).getTime() < 180000) return;
-  const r = await api('termine', Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000);
-  if (r.ok && benutzer === b) { r.geladen = new Date().toISOString(); schreiben(DATEN_PREFIX + schluessel, JSON.stringify(r)); }
 }
 
 // Camp-Hinweis auf der Startseite (nur wenn der Obmann freigegeben hat und eine Karte im Turnierkader ist)
@@ -4145,6 +4273,7 @@ function sitzungBeenden(text) {
   schreiben(SPEICHER.token, null);
   schreiben(SPEICHER.benutzer, null);
   datenLoeschen();
+  VORRAT.clear(); vorladenLauf++;   // 0.9.35
   benutzer = null;
   document.body.classList.remove('mit-navi');
   loginZeigen();
