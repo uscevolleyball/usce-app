@@ -115,7 +115,7 @@ const THEMEN = [
   // ── Trainer:in ──
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
-      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
+      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '[data-sicht]', text: 'Liste, Woche oder Monat – wie du magst.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht.',
