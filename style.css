@@ -96,7 +96,9 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 .menue-knopf:hover, .menue-knopf:focus-visible, .menue-knopf[aria-expanded="true"] { background: rgba(0,0,0,.8); border-color: #d5ae49; }
-.menue-hintergrund { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); }
+.menue-hintergrund { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); touch-action: none; }
+/* Offenes Menü: Seite dahinter steht still, nur das Menü scrollt (iOS) */
+html.menue-offen, html.menue-offen body { overflow: hidden; overscroll-behavior: none; }
 .menue {
   position: fixed;
   z-index: 50;
@@ -104,7 +106,10 @@ body {
   right: calc(env(safe-area-inset-right) + 10px);
   width: min(330px, calc(100vw - 20px));
   max-height: calc(100vh - env(safe-area-inset-top) - 100px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 96px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--flaeche);
   color: var(--text);
   border: 1px solid var(--gold);
