@@ -107,7 +107,7 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 3. Bereitstellen → Bereitstellungen verwalten → Stift → „Neue Version“. Kein neuer Trigger nötig: `AppViertelstunde` ruft den Abgleich einmal pro Stunde auf.
 
 Was der Abgleich tut: neue Zeilen in der Memberlist (Aktiv/Inaktiv) bekommen Mitglieds-ID und App-Zugang (Rolle Spieler),
-„Spielt in“ folgt den Memberlist-Kadern, geänderte E-Mail-Adressen stellen den Zugang um (nur wenn die neue Adresse noch keinen eigenen Zugang hat).
+„Spielt in“ folgt den Memberlist-Kadern (bei Zugängen mit Trainer-/Obmann-/Vorstandsrolle nur ergänzen, nie entfernen), geänderte E-Mail-Adressen stellen den Zugang um (nur wenn die neue Adresse noch keinen eigenen Zugang hat).
 Skripteigenschaften: `ML_MAILS` (letzte Adresse je Mitglieds-ID), `ML_ABGLEICH_AM` (letzter Lauf).
 
 ## Update auf 0.9.20 (Trikots) – enthält 0.9.19

@@ -457,5 +457,12 @@ pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
   pruef(zeileVon('lena@example.org')[8] === 'Leistungskader, KF+', 'Lena: alter Kader weg, KF+ dazu, Trainingsname bleibt: ' + zeileVon('lena@example.org')[8]);
   pruef(zeileVon('max@example.org')[8] === 'U14 LK, KF+', 'Geschwister vereinigt, alter Kader U16 LK weg: ' + zeileVon('max@example.org')[8]);
   pruef(ctx.AppSpieltVorschau().geaendert === 0, 'zweiter Lauf ändert nichts');
+  // 0.9.44: Zugang mit weiterer Rolle (Trainer/Obmann) – selbst gewählte Memberlist-Kader bleiben, fehlende kommen dazu
+  const tr = BEN.z.find(z => z && /trainer|obmann/i.test(String(z[3])) && z[2]);
+  const trId = ML.z.find(z => z && /^M\d+$/.test(String(z[18])) && String(z[6]) === 'U14 LK')[18];
+  tr[9] = trId; tr[8] = 'KF+';
+  ctx.AppSpieltAbgleichen();
+  pruef(tr[8] === 'KF+, U14 LK', 'Trainer:in behält selbst gewählten Kader: ' + tr[8]);
+  tr[9] = ''; tr[8] = '';
 }
 console.log('backend-i: ' + ok + ' Prüfungen ok');

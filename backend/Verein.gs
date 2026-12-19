@@ -105,7 +105,10 @@ function appSpieltAbgleich_(vorschau) {
       if (!ids.length) return;   // ohne Memberlist-Verknüpfung nichts anfassen
       var soll = [];
       ids.forEach(function (id) { proId[id].kader.forEach(function (k) { if (soll.indexOf(k) < 0) soll.push(k); }); });
-      var neu = u.spielt.filter(function (k) { return !mlKader[k] || soll.indexOf(k) >= 0; });
+      // 0.9.44 (Basti 19.12.): bei Zugängen mit weiterer Rolle (Trainer, Obmann, Vorstand, Kassier …) nur ergänzen, nichts
+      // entfernen – dort sind zusätzliche Kader selbst gewählt (z. B. Basti spielt Mixed, steht in der Memberlist nur bei Hobby Kraiwiesn).
+      var nurErgaenzen = u.rollen.some(function (r) { return r !== 'spieler'; });
+      var neu = u.spielt.filter(function (k) { return nurErgaenzen || !mlKader[k] || soll.indexOf(k) >= 0; });
       soll.forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); });
       if (neu.join('|') === u.spielt.join('|')) return;
       out.geaendert++;
