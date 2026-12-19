@@ -476,6 +476,12 @@ function appProbetrainingsPruefen_() {
 
 /** Beiträge aus dem Tab Finanzen (Kopf „Beitrag … Art … Kader“): teuerster Beitrag der Kader + passende Zusätze. */
 function appBeitraege_(o) {
+  // 0.9.36: je Anfrage nur einmal lesen (das Profil las Finanzen bis zu 3× + je Familienmitglied)
+  if (APP_MEMO.hasOwnProperty('_beitraege')) return APP_MEMO._beitraege;
+  return (APP_MEMO._beitraege = appBeitraegeLesen_(o));
+}
+
+function appBeitraegeLesen_(o) {
   var f = o.getSheetByName('Finanzen');
   if (!f) return [];
   var w = f.getRange(1, 1, Math.min(f.getLastRow(), 80), Math.min(f.getLastColumn(), 16)).getValues();
@@ -616,7 +622,20 @@ function appMeinMitglied_(o, b) {
   return { m: m, blatt: alle.m, weitere: meine.slice(1) };
 }
 
+// 0.9.36 (Basti 19.12.: „Profil laden dauert sehr lange“): fertiges Profil 10 Minuten je Person (und Kind) im Cache.
+// Ungültig, sobald irgendwer etwas ändert, das ein Profil betreffen kann (Zähler 'pfgen', siehe appVerarbeiten_).
+// Direkte Änderungen in der Memberlist/Finanzen (im Sheet) zeigt das Profil spätestens nach 10 Minuten.
+var APP_PROFIL_SEK = 600;
 function appMeinProfil_(b) {
+  var key = 'pf:' + appHash_(b.email + '|' + APP_FUER).slice(0, 24) + ':' + (CacheService.getScriptCache().get('pfgen') || '0');
+  var c = appCacheLesen_(key);
+  if (c && c.ok) return c;
+  var p = appMeinProfilLesen_(b);
+  if (p && p.ok) appCacheSchreiben_(key, p, APP_PROFIL_SEK);
+  return p;
+}
+
+function appMeinProfilLesen_(b) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var r = appMeinMitglied_(o, b), m = r.m;
   var e = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0] || null;

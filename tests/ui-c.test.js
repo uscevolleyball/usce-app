@@ -111,7 +111,7 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     ok((await page.evaluate(() => SEITEN.eingaben.titel)) === 'Sondertrainings' && !(await page.$('#eingabenInhalt #formBeleg')), name + ': Reiter Sondertrainings ohne Beleg');
     await page.evaluate(() => { location.hash = '#beleg'; }); await page.waitForSelector('#formBeleg');
     ok(!(await page.$('#formSonder')), name + ': Reiter Beleg nur mit Beleg-Formular');
-    await page.setInputFiles('#formBeleg input[type=file]', { name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+    await page.setInputFiles('#formBeleg input.einf-datei', { name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
     await page.fill('#formBeleg input[name=betrag]', '12,30');
     await page.fill('#formBeleg input[name=text]', 'Tape');
     await page.click('#formBeleg button[type=submit]');

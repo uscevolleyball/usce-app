@@ -257,6 +257,15 @@ const ML = obmann['Memberlist Saison 26/27'], uweZ = zeileVon(ML, z => z[18] ===
 assert.strictEqual(ML.zelle(uweZ, 8), "'+436605555555", 'Telefon als Text, ohne setNumberFormat'); assert.strictEqual(ML.zelle(uweZ, 12), 'Neuweg 9');
 r = call({ aktion: 'profil', token: uwe });
 assert.ok(r.mitglied && r.id === 'M0007' && r.strasse === 'Neuweg 9' && !r.anmeldungOffen && r.beitrag.summe === 160, JSON.stringify(r));
+// 0.9.36: fertiges Profil im Cache – direkte Sheet-Änderung erst nach einer schreibenden Aktion (oder 10 min) sichtbar, Lesen lässt den Cache stehen
+ML.z[uweZ - 1][11] = 'Direktgasse 1';
+assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9', 'Profil aus dem Cache');
+call({ aktion: 'termine', token: uwe }); call({ aktion: 'team', token: uwe });
+assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9', 'Lesen macht den Cache nicht ungültig');
+call({ aktion: 'spitzname', token: basti, wert: 'Basti' });
+assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Direktgasse 1', 'nach einer Änderung frisch gelesen');
+assert.ok(call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 9', plz: '5301', ort: 'Eugendorf' }).ok);
+assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9');
 
 // ── 4. Anmeldung ──
 assert.strictEqual(call({ aktion: 'anmeldeVorlage', token: nina }).vorlage, '', 'keine Vorlage im Drive');
