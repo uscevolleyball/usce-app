@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.36';
+const APP_VERSION = '0.9.43';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -91,7 +91,19 @@ function menueOeffnen(auf) {
   menueHintergrund.hidden = !auf;
   menueKnopf.setAttribute('aria-expanded', auf ? 'true' : 'false');
   menueKnopf.setAttribute('aria-label', auf ? 'Menü schließen' : 'Menü öffnen');
+  document.documentElement.classList.toggle('menue-offen', auf);   // Seite dahinter sperren (CSS)
 }
+// iOS: Bei offenem Menü scrollt nur das Menü. Wischen außerhalb (Hintergrund) bewegt die Seite nicht,
+// und am oberen/unteren Ende des Menüs wird die Bewegung nicht an die Seite dahinter weitergereicht.
+let menueTouchY = null;
+document.addEventListener('touchstart', (e) => { menueTouchY = menue.hidden ? null : e.touches[0].clientY; }, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (menue.hidden || e.touches.length !== 1) return;
+  if (!menue.contains(e.target)) { if (e.cancelable) e.preventDefault(); return; }
+  const y = e.touches[0].clientY, dy = menueTouchY == null ? 0 : y - menueTouchY; menueTouchY = y;
+  const oben = menue.scrollTop <= 0, unten = menue.scrollTop + menue.clientHeight >= menue.scrollHeight - 1;
+  if (e.cancelable && ((dy > 0 && oben) || (dy < 0 && unten))) e.preventDefault();
+}, { passive: false });
 menueKnopf.addEventListener('click', () => menueOeffnen(menue.hidden));
 menueHintergrund.addEventListener('click', () => menueOeffnen(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menue.hidden) { menueOeffnen(false); menueKnopf.focus(); } });
@@ -964,7 +976,7 @@ function seitenWischen() {
   flaeche.addEventListener('pointerdown', (e) => {
     zug = null;
     // Überall im Inhaltsbereich – auch unter kurzem Inhalt –, nur nicht auf Elementen, die selbst seitlich wischen
-    if ((e.pointerType === 'mouse' && e.button !== 0) || !benutzer || $('seite').hidden || e.target.closest('#navi, header, .kopf, .menue, #menue, .ansicht-leiste, #tourBlase, .tour-blase')) return;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || !benutzer || $('seite').hidden || !$('menue').hidden || e.target.closest('#navi, header, .kopf, .menue, #menue, .ansicht-leiste, #tourBlase, .tour-blase')) return;
     if (e.target.closest(EIGENES_WISCHEN) || scrolltSeitlich(e.target, seite())) return;
     const a = aktiverStapel();
     if (!a) return;
