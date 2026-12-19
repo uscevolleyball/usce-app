@@ -1896,10 +1896,18 @@ function appNews098_(o, b, modus) {
 }
 
 /** Trainingszeilen aus „Termine“ als Objekte (Spalten wie appTermine_). */
-function appTermineRoh_(o) {
+function appTermineRoh_(o, mitArchiv) {
   // 0.9.33: je Anfrage nur einmal lesen (die News riefen das bis zu 3× auf); nach dem Schreiben leert appCacheNachSchreiben_ APP_MEMO
-  if (APP_MEMO.hasOwnProperty('_roh')) return APP_MEMO._roh;
-  return (APP_MEMO._roh = appZeilen_(o, 'Termine', 12).map(function (z) {
+  var mk = mitArchiv ? '_rohA' : '_roh';
+  if (APP_MEMO.hasOwnProperty(mk)) return APP_MEMO[mk];
+  var zeilen = appZeilen_(o, 'Termine', 12);
+  var archiv = mitArchiv ? appArchivDatei_(false) : null;   // 0.9.38: Saison-Auswertungen mit Archiv (Archiv gewinnt bei gleicher ID)
+  if (archiv) {
+    var alt = appZeilen_(archiv, 'Termine', 12), ids = {};
+    alt.forEach(function (z) { ids[z[0]] = true; });
+    zeilen = alt.concat(zeilen.filter(function (z) { return !ids[z[0]]; }));
+  }
+  return (APP_MEMO[mk] = zeilen.map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6],
       haupt: z[9], status: z[11] || 'geplant' };
   }).filter(function (t) { return t.id && t.datum; }));
@@ -1976,13 +1984,13 @@ function appAnwesenheit_(b, a) {
   r.kader = kader;
   r.pflicht = appPflichtKader_(kader, o);
   var heute = appHeute_(), ab = appIso_(appSaisonBeginn_(heute));
-  var trainings = appTermineRoh_(o).filter(function (t) {
+  var trainings = appTermineRoh_(o, true).filter(function (t) {   // 0.9.38: ganze Saison inkl. Archiv
     return t.datum >= ab && t.status === 'geplant' && !/^ferientraining/i.test(t.training) && appListe_(t.kader).indexOf(kader) >= 0 && appTerminVorbei_(t);
   }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
   var hIso = appIso_(heute);
   var turniere = appJkDaten_(o).filter(function (j) { var d = appIso_(j.d); return d >= ab && d < hIso && appListe_(j.kader).indexOf(kader) >= 0; })
     .map(function (j) { return { id: appTurnierId_(appIso_(j.d), kader), datum: appIso_(j.d), titel: j.bezeichnung || 'Turnier' }; });
-  var zusagen = appZusagenLesen_(o);
+  var zusagen = appZusagenLesen_(o, true);
   // Personen: aktive Mitglieder des Kaders; Antworten über Namen, sonst über die E-Mail (Eltern-Zugang)
   var personen = aktiv.filter(function (x) { return x.kader.indexOf(kader) >= 0; }).map(function (x) {
     return { name: x.vorname + ' ' + x.nachname, schluessel: appNamensSchluessel_(x.vorname + ' ' + x.nachname), email: appEmail_(x.email),
@@ -2824,6 +2832,11 @@ function appSpaetBenutzt_(zusagen, b, training, ohneId) {
       if (x.zeit instanceof Date && x.zeit < ab) return;
       n++;
     });
+  });
+  // 0.9.38: archivierte Spätmeldungen dieses Semesters zählen mit
+  appArchivSpaet_().forEach(function (x) {
+    if (appNorm_(x.training) !== tr || Date.parse(x.zeit) < ab.getTime() || !appMeineZeile_(x.email, x.name, b)) return;
+    n++;
   });
   return n;
 }
@@ -4152,4 +4165,165 @@ function appTrikotNummer_(b, a) {
     appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: ersatz }, b.name);
     return { ok: true, text: nr ? m.vorname + ' ' + m.nachname + ': Nummer ' + nr + (ersatz ? ' (Ersatz, ohne Namen)' : '') : 'Nummer von ' + m.vorname + ' ' + m.nachname + ' freigegeben.' };
   } finally { lock.releaseLock(); }
+}
+
+
+// ───────────────────────────── 0.9.38 Archiv (Basti 19.12.) ─────────────────────────────
+//
+// Aktueller Monat und Vormonat bleiben in der Obmann-Datei, alles davor wandert in die eigene Datei „USCE App Archiv“
+// (Vereins-Drive, gleiche Tabs, ID in der Skripteigenschaft ARCHIV_ID). Der Alltag (Termine, News, Profil, Zusagen) liest
+// dadurch deutlich weniger Zeilen. Saison-Auswertungen (Rückblick ab 1. September, Anwesenheit) lesen das Archiv mit
+// (Basti-Entscheidung 19.12.); Spätmeldungen des laufenden Semesters merkt sich ARCHIV_SPAET, damit die Zählung stimmt.
+// Nicht archiviert: Spieltage (JK-Daten/App-Spieltage, klein und ganzjährig gebraucht), PRAE-Tabs (klein, offene
+// Monate dürfen nicht verschwinden), Trainerdateien.
+//
+// AppArchivVorschau – zählt nur · AppArchivieren – verschiebt · AppArchivZurueckholen – holt alles zurück
+// AppArchivTriggerEinrichten – monatlich am 1. um ca. 3 Uhr
+var APP_ARCHIV_NAME = 'USCE App Archiv';
+// tab · datum: Spalte(n) mit dem Datum (0-basiert, erste gefüllte zählt) · id: Spalte, deren Text ein Datum JJJJ-MM-TT enthält
+// · ref: Zeile folgt der archivierten ID eines anderen Tabs (Buffet-Einträge → Buffet) · loeschen: Zeilen einzeln löschen
+// statt neu schreiben (Tabs mit Formaten/Prüfregeln aus der Obmann-Datei)
+var APP_ARCHIV_TABS = [
+  { tab: 'Termine', datum: [1], loeschen: true },
+  { tab: 'App-Zusagen', datum: [1], id: 0 },
+  { tab: 'App-Einsätze', datum: [1], id: 0 },
+  { tab: 'App-Chat', id: 0 },
+  { tab: 'App-Fahrten', id: 1 },
+  { tab: 'Sperren', datum: [0], loeschen: true },
+  { tab: 'App-News', datum: [10, 3] },
+  { tab: 'App-Buffet', datum: [1], merke: 0 },
+  { tab: 'App-Buffet-Einträge', ref: ['App-Buffet', 0] }
+];
+
+/** Erster Tag des Vormonats (ISO) – alles davor gehört ins Archiv. */
+function appArchivGrenze_(heute) {
+  heute = heute || appHeute_();
+  return appIso_(new Date(heute.getFullYear(), heute.getMonth() - 1, 1));
+}
+
+/** Datum eines Zellwerts als ISO (Date, „TT.MM.JJJJ“ oder „JJJJ-MM-TT…“), sonst ''. */
+function appArchivIso_(v) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, 'Europe/Vienna', 'yyyy-MM-dd');
+  var t = String(v || '').trim(), m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(t);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  m = /(\d{4}-\d{2}-\d{2})/.exec(t);
+  return m ? m[1] : '';
+}
+
+/** Archiv-Datei (oder null, solange noch nie archiviert wurde). anlegen = beim ersten Lauf erstellen. */
+function appArchivDatei_(anlegen) {
+  if (APP_MEMO.hasOwnProperty('_archiv') && (APP_MEMO._archiv || !anlegen)) return APP_MEMO._archiv;
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('ARCHIV_ID'), a = null;
+  if (id) { try { a = SpreadsheetApp.openById(id); } catch (x) { a = null; } }
+  if (!a && anlegen) { a = SpreadsheetApp.create(APP_ARCHIV_NAME); p.setProperty('ARCHIV_ID', a.getId()); }
+  APP_MEMO._archiv = a;
+  return a;
+}
+
+/** Archiv-Tab mit den Kopfzeilen des Original-Tabs. */
+function appArchivTab_(a, live, name) {
+  var s = a.getSheetByName(name);
+  if (s) return s;
+  s = a.insertSheet(name);
+  var n = Math.max(live.getLastColumn(), 1);
+  s.getRange(1, 1, APP.R0 - 1, n).setValues(live.getRange(1, 1, APP.R0 - 1, n).getValues());
+  s.getRange(1, 1, APP.R0 - 1, n).setFontWeight('bold');
+  s.setFrozenRows(APP.R0 - 1);
+  var leer = a.getSheetByName('Tabellenblatt1') || a.getSheetByName('Sheet1');
+  if (leer && a.getSheets().length > 1 && leer.getLastRow() === 0) a.deleteSheet(leer);
+  return s;
+}
+
+function AppArchivVorschau() { var r = appArchivieren_(true); Logger.log(JSON.stringify(r)); return r; }
+function AppArchivieren() { var r = appArchivieren_(false); Logger.log(JSON.stringify(r)); return r; }
+
+function AppArchivTriggerEinrichten() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'AppArchivieren') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('AppArchivieren').timeBased().onMonthDay(1).atHour(3).inTimezone('Europe/Vienna').create();
+  return 'Trigger eingerichtet: AppArchivieren (monatlich am 1., ca. 3 Uhr).';
+}
+
+function appArchivieren_(vorschau, heute) {
+  var grenze = appArchivGrenze_(heute), o = SpreadsheetApp.openById(APP.OBMANN_ID), out = { grenze: grenze, vorschau: !!vorschau, tabs: {} };
+  var lock = LockService.getScriptLock();
+  if (!vorschau) lock.waitLock(30000);
+  try {
+    var a = vorschau ? null : appArchivDatei_(true), gemerkt = {}, spaet = [];
+    APP_ARCHIV_TABS.forEach(function (sp) {
+      var s = o.getSheetByName(sp.tab);
+      if (!s || s.getLastRow() < APP.R0) { out.tabs[sp.tab] = 0; return; }
+      var n = s.getLastRow() - APP.R0 + 1, sp2 = s.getLastColumn();
+      var w = s.getRange(APP.R0, 1, n, sp2).getValues(), raus = [], bleib = [];
+      w.forEach(function (z, i) {
+        var leer = z.every(function (x) { return x === '' || x === null; });
+        var iso = '';
+        (sp.datum || []).some(function (c) { iso = appArchivIso_(z[c]); return !!iso; });
+        if (!iso && sp.id !== undefined) iso = appArchivIso_(z[sp.id]);
+        var alt = !leer && (sp.ref ? !!(gemerkt[sp.ref[0]] || {})[String(z[sp.ref[1]]).trim()] : (iso && iso < grenze));
+        if (alt) raus.push(i); else bleib.push(i);
+      });
+      out.tabs[sp.tab] = raus.length;
+      if (sp.merke !== undefined) { gemerkt[sp.tab] = {}; raus.forEach(function (i) { gemerkt[sp.tab][String(w[i][sp.merke]).trim()] = true; }); }
+      if (sp.tab === 'App-Zusagen') raus.forEach(function (i) { var z = w[i]; if ((z[9] === true || String(z[9]).toUpperCase() === 'TRUE') && String(z[5]).trim() === 'zu') spaet.push({ email: String(z[4] || '').trim(), name: String(z[3] || '').trim(), training: String(z[2] || '').trim(), zeit: z[7] instanceof Date ? z[7].toISOString() : String(z[7] || '') }); });
+      if (vorschau || !raus.length) return;
+      // 1. ins Archiv anhängen …
+      var t = appArchivTab_(a, s, sp.tab), zeilen = raus.map(function (i) { return w[i]; });
+      t.getRange(Math.max(t.getLastRow(), APP.R0 - 1) + 1, 1, zeilen.length, sp2).setValues(zeilen);
+      SpreadsheetApp.flush();
+      // 2. … dann aus der Obmann-Datei entfernen
+      if (sp.loeschen) {
+        var laeufe = [];   // zusammenhängende Blöcke, von unten nach oben löschen
+        raus.forEach(function (i) { var l = laeufe[laeufe.length - 1]; if (l && l[0] + l[1] === i) l[1]++; else laeufe.push([i, 1]); });
+        laeufe.reverse().forEach(function (l) { s.deleteRows(APP.R0 + l[0], l[1]); });
+      } else {
+        var neu = bleib.map(function (i) { return w[i]; });
+        if (neu.length) s.getRange(APP.R0, 1, neu.length, sp2).setValues(neu);
+        s.getRange(APP.R0 + neu.length, 1, n - neu.length, sp2).clearContent();
+      }
+    });
+    if (!vorschau) {
+      appArchivSpaetMerken_(spaet);
+      var c = CacheService.getScriptCache(), g = Date.now() + '-archiv';
+      c.putAll({ gen: g, bgen: g, pfgen: g }, 21600);
+      APP_MEMO = {};
+      out.archiv = a ? a.getUrl() : '';
+    }
+    out.spaetmeldungen = spaet.length;
+  } finally {
+    if (!vorschau) lock.releaseLock();
+  }
+  return out;
+}
+
+/** Spätmeldungen aus archivierten Zusagen, die noch im laufenden Semester zählen (Skripteigenschaft ARCHIV_SPAET). */
+function appArchivSpaetMerken_(neu) {
+  var ab = appSemesterBeginn_().getTime(), alt = appJsonProp_('ARCHIV_SPAET');
+  var liste = (Array.isArray(alt) ? alt : []).concat(neu || []).filter(function (x) { var t = Date.parse(x.zeit); return !isNaN(t) && t >= ab; });
+  PropertiesService.getScriptProperties().setProperty('ARCHIV_SPAET', JSON.stringify(liste));
+}
+
+function appArchivSpaet_() {
+  if (!APP_MEMO.hasOwnProperty('_aspaet')) { var l = appJsonProp_('ARCHIV_SPAET'); APP_MEMO._aspaet = Array.isArray(l) ? l : []; }
+  return APP_MEMO._aspaet;
+}
+
+/** Notfall/Rückgängig: alle Archivzeilen wieder in die Obmann-Datei (hinten angehängt), Archiv-Tabs danach leer. */
+function AppArchivZurueckholen() {
+  var a = appArchivDatei_(false), o = SpreadsheetApp.openById(APP.OBMANN_ID), out = {};
+  if (!a) return 'Kein Archiv vorhanden.';
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    APP_ARCHIV_TABS.forEach(function (sp) {
+      var t = a.getSheetByName(sp.tab), s = o.getSheetByName(sp.tab);
+      if (!t || !s || t.getLastRow() < APP.R0) { out[sp.tab] = 0; return; }
+      var n = t.getLastRow() - APP.R0 + 1, w = t.getRange(APP.R0, 1, n, t.getLastColumn()).getValues();
+      s.getRange(Math.max(s.getLastRow(), APP.R0 - 1) + 1, 1, n, w[0].length).setValues(w);
+      t.getRange(APP.R0, 1, n, w[0].length).clearContent();
+      out[sp.tab] = n;
+    });
+    var c = CacheService.getScriptCache(), g = Date.now() + '-zurueck';
+    c.putAll({ gen: g, bgen: g, pfgen: g }, 21600);
+  } finally { lock.releaseLock(); }
+  Logger.log(JSON.stringify(out));
+  return out;
 }
