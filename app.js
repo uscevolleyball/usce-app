@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.36';
+const APP_VERSION = '0.9.39';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1664,6 +1664,13 @@ function termineKompakt(liste, leer) {
 
 const minuten = (z) => { const m = /^(\d{1,2}):(\d{2})/.exec(z || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
+/** 0.9.39 (Basti 19.12.): Zu- und Absagen als Gesamtzahl direkt im Block (Tag + Woche), statt Liste unter dem Raster. */
+function blockZahlen(t) {
+  const z = t.zusagen;
+  if (!z || (!(z.zu || []).length && !(z.ab || []).length)) return '';
+  return `<span class="wr-zahlen"><b class="wr-zu" aria-label="${(z.zu || []).length} Zusagen">✓ ${(z.zu || []).length}</b><b class="wr-ab" aria-label="${(z.ab || []).length} Absagen">✗ ${(z.ab || []).length}</b></span>`;
+}
+
 /** Stundenraster für eine Reihe von Tagen (Woche oder einzelner Tag). */
 function stundenRaster(tage, tagKnopf) {
   const heuteIso = isoVon(new Date());
@@ -1683,7 +1690,7 @@ function stundenRaster(tage, tagKnopf) {
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
       return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}</a>`;
+        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
@@ -1708,7 +1715,7 @@ function wochenAnsicht(r) {
     <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht</p>`;
 }
 
-/** 0.9.32: Tagesansicht – Stundenraster eines Tages und darunter die Termine als Karten. */
+/** 0.9.32: Tagesansicht – Stundenraster eines Tages. 0.9.39: ohne Kartenliste darunter (dafür gibt es die Liste). */
 function tagesAnsicht(r) {
   const iso = kalenderTag || isoVon(new Date());
   const d = new Date(iso + 'T12:00:00'), liste = termineNachTag(r)[iso] || [];
@@ -1717,8 +1724,7 @@ function tagesAnsicht(r) {
   const zurueck = vorher === 'woche' || vorher === 'monat'
     ? `<button type="button" class="knopf knopf-leise knopf-klein tag-zurueck" data-sicht-zurueck="${vorher}">‹ ${SICHTEN[vorher]}</button>` : '';
   return `${zurueck}${blaetterLeiste(esc(datumText(iso)), iso > (erstes || ''), iso < (r.bis || ''))}
-    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>
-      <div class="tk-liste tag-liste">${liste.map(terminKarte).join('')}</div>`
+    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>`
     : '<p class="hinweis">Keine Termine an diesem Tag.</p>'}`;
 }
 
