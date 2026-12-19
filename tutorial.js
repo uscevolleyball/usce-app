@@ -115,7 +115,7 @@ const THEMEN = [
   // ── Trainer:in ──
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
-      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
+      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '[data-sicht]', text: 'Liste, Woche oder Monat – wie du magst.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht.',
@@ -147,7 +147,7 @@ const THEMEN = [
     text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
-    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend.'],
+    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt alle Trainings bzw. Turniere mit Antwort und Absagegrund.'],
     tour: [{ seite: 'anwesenheit', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',
@@ -445,6 +445,9 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.40', punkte: [
+    { kapitel: 'trainer', text: 'Anwesenheit: Tipp auf die Leiste einer Person zeigt alle Termine mit Antwort und Absagegrund. Gezählt werden nur Spieler:innen des gewählten Teams.', thema: 't-anwesenheit' },
+    { kapitel: 'obmann', text: 'Anwesenheit: Tipp auf eine Person zeigt alle Termine mit Absagegrund; je Team nur die zugeordneten Spieler:innen.', thema: 'o-anwesenheit' }] },
   { version: '0.9.35', titel: '⚡ Performance-Update', punkte: [
     { kapitel: 'grund', text: 'Reiter laden vorab: Nach dem Start holt die App die übrigen Reiter im Hintergrund – beim Antippen sind die Daten schon da.', thema: 'stapel' },
     { kapitel: 'obmann', text: 'In der Obmann-Ansicht wird beim Stapelwechsel der jeweilige Stapel vorgeladen (die großen Obmann-Daten nicht alle auf einmal).', thema: 'stapel' }] },
