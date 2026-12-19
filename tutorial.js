@@ -131,7 +131,7 @@ const THEMEN = [
       'Darunter: Trainings an Urlaubs- und Feiertagen („findet trotzdem statt“) und deine Sondertage der nächsten Wochen.'],
     tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
   { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
-    text: ['Reiter <strong>Beleg</strong>: „📎 Einfügen“ → Datei, Bild oder <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF), dann Datum, Betrag, Beschreibung – hochladen.',
+    text: ['Reiter <strong>Beleg</strong>: <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF) oder eine <strong>Datei</strong> bzw. ein <strong>Foto</strong> wählen, dann Datum, Betrag, Beschreibung – hochladen.',
       'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).'],
     tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
   { id: 't-trikot', kapitel: 'trainer', titel: 'Trikotnummern und eigene Designs', seiten: ['trikot'],

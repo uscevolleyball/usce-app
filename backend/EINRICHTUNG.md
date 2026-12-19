@@ -253,6 +253,16 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.36 (Profil lädt schneller)
+
+1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).
+2. Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen.
+3. Prüfen: die exec-URL meldet `"version":"0.9.36"`. Dann den Pull Request mergen (Reihenfolge egal, die App braucht nichts Neues vom Server).
+
+Das fertige Profil liegt 10 Minuten je Person im Script-Cache (`pf:…`). Jede schreibende Aktion (alles außer `APP_PROFIL_LESEN`
+in App.gs) macht alle Profile ungültig (Zähler `pfgen`). Änderungen direkt im Sheet (Memberlist, Finanzen) zeigt das Profil
+spätestens nach 10 Minuten. Finanzen wird je Anfrage nur noch einmal gelesen.
+
 ## Update auf 0.9.34 (Wunschliste 18.12. Teil 2) – enthält 0.9.33
 
 1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).
