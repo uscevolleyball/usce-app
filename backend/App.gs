@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.37',
+  VERSION: '0.9.38',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -499,10 +499,16 @@ function appTermine_(b, a) {
   if (ab > ab14) ab = ab14;
   var name = appNorm_(b.name);
   var funktionen = appBasis_('fk', function () { return appTrainingsFunktionen_(o); });   // 0.9.32: gemeinsam zwischengespeichert
-  var einsaetze = appBasis_('es', function () { return appEinsaetze_(o); }), zusagen = appZusagenLesen_(o);
+  var einsaetze = appBasis_('es', function () { return appEinsaetze_(o); }), zusagen = appZusagenLesen_(o, saison);
   var kaderAlle = {};
   var rueckblick = [];
-  var termine = appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); }).map(function (z) {
+  var tmZeilen = appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); });
+  if (saison && typeof appArchivDatei_ === 'function' && appArchivDatei_(false)) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
+    var archivIds = {}, archivZ = appZeilen_(appArchivDatei_(false), 'Termine', 17);
+    archivZ.forEach(function (z) { archivIds[z[0]] = true; });
+    tmZeilen = archivZ.concat(tmZeilen.filter(function (z) { return !archivIds[z[0]]; }));
+  }
+  var termine = tmZeilen.map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: z[3], ende: z[4], training: z[5], kader: z[6],
       ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13], geaendertVon: z[15] };
   }).filter(function (t) {
@@ -1696,12 +1702,16 @@ function appEinsaetze_(o) {
   return m;
 }
 
-function appZusagenLesen_(o) {
+function appZusagenLesen_(o, mitArchiv) {
   var m = {};
-  appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
+  // 0.9.38: Saison-Auswertungen lesen die archivierten Zusagen mit (zeile 0 = im Archiv, nie zurückschreiben)
+  var archiv = mitArchiv && typeof appArchivDatei_ === 'function' ? appArchivDatei_(false) : null;
+  var alt = archiv ? appZeilenWerte_(archiv, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length) : [];
+  alt.concat(appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length)).forEach(function (z, j) {
+    var i = j - alt.length;
     var id = String(z[0]).trim(), antwort = String(z[5] || '').trim();
     if (!id || (antwort !== 'zu' && antwort !== 'ab')) return;
-    (m[id] = m[id] || []).push({ zeile: APP.R0 + i, name: String(z[3]).trim(), email: String(z[4]).trim(), antwort: antwort, kommentar: String(z[6] || ''),
+    (m[id] = m[id] || []).push({ zeile: i >= 0 ? APP.R0 + i : 0, name: String(z[3]).trim(), email: String(z[4]).trim(), antwort: antwort, kommentar: String(z[6] || ''),
       grund: antwort === 'ab' ? String(z[8] || '').trim() : '', zeit: z[7], training: String(z[2] || '').trim(), spaet: z[9] === true || String(z[9]).toUpperCase() === 'TRUE' });
   });
   return m;
