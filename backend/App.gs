@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.36',
+  VERSION: '0.9.37',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -873,7 +873,7 @@ function appCacheLesen_(key) {
 }
 
 function appCacheSchreiben_(key, obj, sek) {
-  var t = JSON.stringify(obj), c = CacheService.getScriptCache(), dauer = sek || APP_CACHE_SEK;
+  var t = JSON.stringify(obj), c = CacheService.getScriptCache(), dauer = sek || (APP_AKTION === 'aufwaermen' ? APP_AUFWAERM_CACHE_SEK : APP_CACHE_SEK);
   if (t.length < 20000) { c.put(key, t, dauer); return; }
   try {
     var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(t, 'application/json')).getBytes());
@@ -915,6 +915,62 @@ function appLangsamMerken_(aktion, ansicht, ms) {
     l.unshift({ am: new Date().toISOString(), aktion: aktion, ansicht: ansicht || '', ms: ms });
     p.setProperty('LANGSAM', JSON.stringify(l.slice(0, 30)));
   } catch (x) { /* egal */ }
+}
+
+// ── 0.9.37 (Basti 19.12.): Aufwärmen – alle 10 Minuten (Trigger, siehe AppTriggerEinrichten in Verein.gs) die
+// Zwischenspeicher füllen, damit niemand auf einen „kalten“ Server trifft. Nur was fehlt, wird gelesen (sonst Cache-Treffer).
+// Kontingent: Trigger dürfen im Gmail-Konto zusammen ca. 90 Minuten am Tag laufen → je Lauf höchstens APP_AUFWAERM_SEK.
+var APP_AUFWAERM_SEK = 20;          // Zeitbudget je Lauf
+var APP_AUFWAERM_TAGE = 14;         // nur wer in den letzten 14 Tagen die App benutzt hat
+var APP_AUFWAERM_CACHE_SEK = 660;   // vom Aufwärmen gefüllte Einträge leben bis knapp nach dem nächsten Lauf
+
+function AppAufwaermen() {
+  var start = Date.now(), out = { grunddaten: false, personen: 0, termine: 0, profile: 0, abgebrochen: false, ms: 0 };
+  APP_AKTION = 'aufwaermen'; APP_MEMO = {}; APP_FUER = '';
+  var zeitUm = function () { return Date.now() - start > APP_AUFWAERM_SEK * 1000; };
+  try {
+    var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+    appBasis_('fk', function () { return appTrainingsFunktionen_(o); });
+    appBasis_('es', function () { return appEinsaetze_(o); });
+    appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); });
+    appBasis_('td', function () { return appTrainerDateien_(o).liste; });
+    out.grunddaten = true;
+    var emails = appAufwaermPersonen_();
+    out.personen = emails.length;
+    for (var i = 0; i < emails.length; i++) {
+      if (zeitUm()) { out.abgebrochen = true; break; }
+      var b = appBenutzer_(emails[i]);
+      if (!b || (b.rollen.length === 1 && b.rollen[0] === 'gast')) continue;
+      // die Ansichten, die die App beim Start/Vorladen abfragt (gleiche Parameter = gleicher Cache-Schlüssel)
+      var ansichten = [];
+      if (appHatRolle_(b, 'obmann')) ansichten.push(['obmann', { tage: 70, alle: true }]);
+      if (appHatRolle_(b, 'trainer')) ansichten.push(['trainer', { tage: 70 }]);
+      if (appHatRolle_(b, 'spieler')) ansichten.push(['spieler', { tage: 70, spieler: true }]);
+      for (var k = 0; k < ansichten.length && !zeitUm(); k++) {
+        APP_ANSICHT = ansichten[k][0];
+        appTermine_(b, ansichten[k][1]); out.termine++;
+      }
+      if (appHatRolle_(b, 'spieler') && !zeitUm()) { APP_ANSICHT = 'spieler'; appMeinProfil_(b); out.profile++; }
+    }
+  } catch (x) {
+    out.fehler = String(x && x.message || x);
+  }
+  out.ms = Date.now() - start;
+  if (out.fehler || out.abgebrochen) Logger.log(JSON.stringify(out));
+  return out;
+}
+
+/** E-Mails mit einer Sitzung, die in den letzten APP_AUFWAERM_TAGE Tagen benutzt wurde – zuletzt aktive zuerst. */
+function appAufwaermPersonen_() {
+  var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1;
+  if (n <= 0) return [];
+  var grenze = Date.now() - APP_AUFWAERM_TAGE * 86400000, jetzt = new Date(), zuletzt = {};
+  s.getRange(APP.R0, 1, n, 5).getValues().forEach(function (z) {
+    var e = appEmail_(z[1]), t = new Date(z[4]).getTime();
+    if (!e || !(t >= grenze) || new Date(z[3]) < jetzt) return;   // abgelaufene Sitzungen zählen nicht
+    if (!zuletzt[e] || t > zuletzt[e]) zuletzt[e] = t;
+  });
+  return Object.keys(zuletzt).sort(function (a, b) { return zuletzt[b] - zuletzt[a]; });
 }
 
 /** Zwischenspeicher leeren, z. B. nach Änderungen im Sheet (im Editor ausführen). */
@@ -2317,6 +2373,13 @@ function appMemberBlatt_(o) {
 
 /** Alle Mitglieder (aktiv, mit Namen) als Objekte mit allen Feldern. */
 function appMitgliederAlle_(o) {
+  // 0.9.37: beim Aufwärmen (viele Profile hintereinander) die Mitgliederliste nur einmal lesen
+  if (APP_AKTION !== 'aufwaermen') return appMitgliederAlleLesen_(o);
+  if (!APP_MEMO._ma) APP_MEMO._ma = appMitgliederAlleLesen_(o);
+  return APP_MEMO._ma;
+}
+
+function appMitgliederAlleLesen_(o) {
   var m = appMemberBlatt_(o);
   if (!m || m.s.getLastRow() < m.r0) return { liste: [], m: m };
   var n = m.s.getLastRow() - m.r0 + 1;

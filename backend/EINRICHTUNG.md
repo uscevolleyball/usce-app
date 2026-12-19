@@ -253,6 +253,16 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.37 (Aufwärm-Trigger)
+
+1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen – **jede Datei in die gleichnamige Datei** (App.gs → „App“, Verein.gs → „Verein“), speichern.
+2. Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen. exec meldet `"version":"0.9.37"`.
+3. Im Editor oben die Funktion **`AppTriggerEinrichten`** (Datei Verein) auswählen und einmal ▶ Ausführen. Danach gibt es zusätzlich den Trigger `AppAufwaermen` (alle 10 Minuten).
+
+`AppAufwaermen` füllt die Zwischenspeicher: Grunddaten (Termine, Trainingsfunktionen, Einsätze, Trainerliste), die Termine aller Ansichten
+und das Profil jeder Person, die die App in den letzten 14 Tagen benutzt hat. Was schon im Cache liegt, wird nicht neu gelesen.
+Je Lauf höchstens 20 s (Trigger-Kontingent im Gmail-Konto ca. 90 min/Tag; 144 Läufe × meist wenige Sekunden).
+
 ## Update auf 0.9.36 (Profil lädt schneller)
 
 1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen, speichern (Kassa.gs/Push.gs unverändert).

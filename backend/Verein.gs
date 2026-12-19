@@ -76,14 +76,15 @@ function AppTaeglich() {
   return r;
 }
 
-/** Einmalig im Vereinskonto ausführen: AppTaeglich (7 Uhr) und ab 0.9.14 AppViertelstunde (Mindestteilnehmer). */
+/** Einmalig im Vereinskonto ausführen: AppTaeglich (7 Uhr), ab 0.9.14 AppViertelstunde (Mindestteilnehmer), ab 0.9.37 AppAufwaermen. */
 function AppTriggerEinrichten() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (['AppTaeglich', 'AppViertelstunde'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+    if (['AppTaeglich', 'AppViertelstunde', 'AppAufwaermen'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('AppTaeglich').timeBased().everyDays(1).atHour(7).inTimezone('Europe/Vienna').create();
   ScriptApp.newTrigger('AppViertelstunde').timeBased().everyMinutes(15).create();
-  return 'Trigger eingerichtet: AppTaeglich (täglich 7 Uhr), AppViertelstunde (alle 15 Minuten).';
+  ScriptApp.newTrigger('AppAufwaermen').timeBased().everyMinutes(10).create();   // 0.9.37 (App.gs)
+  return 'Trigger eingerichtet: AppTaeglich (täglich 7 Uhr), AppViertelstunde (alle 15 Minuten), AppAufwaermen (alle 10 Minuten).';
 }
 
 
