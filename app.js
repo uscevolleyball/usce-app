@@ -410,7 +410,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
-  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern']);
+  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback']);
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
 const VORRAT_AUFFRISCHEN = 30000;         // älter = verwenden und dabei im Hintergrund frisch holen
@@ -1621,7 +1621,7 @@ function blaetterLeiste(text, links, rechts) {
 /** Farbe je Kader/Training (angelehnt an das Trainingswochen-Blatt). Unbekannte Namen bekommen eine feste Farbe aus der Palette. */
 const KADER_FARBEN = [
   [/kraiwies/i, '#1aa7c4'], [/hobby\s*kids/i, '#9b59d6'], [/hobby\s*mixed|1\s*ll\s*mixed/i, '#1f74c9'], [/mixed/i, '#d33a3a'],
-  [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kleinfeld/i, '#2e9a4c'],
+  [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kf\s*\+/i, '#16a085'], [/kleinfeld/i, '#2e9a4c'],
   [/leistung|u1[45]\s*lk/i, '#d9446a'], [/2\s*ll/i, '#e0701c'], [/3\s*ll/i, '#cc8a12'], [/u1[68]|u20/i, '#7b45cf'], [/zusatz|spezial/i, '#2196f3'],
   [/turnier/i, '#b8901a']
 ];
@@ -1676,6 +1676,13 @@ function termineKompakt(liste, leer) {
 
 const minuten = (z) => { const m = /^(\d{1,2}):(\d{2})/.exec(z || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
+/** 0.9.39 (Basti 19.12.): Zu- und Absagen als Gesamtzahl direkt im Block (Tag + Woche), statt Liste unter dem Raster. */
+function blockZahlen(t) {
+  const z = t.zusagen;
+  if (!z || (!(z.zu || []).length && !(z.ab || []).length)) return '';
+  return `<span class="wr-zahlen"><b class="wr-zu" aria-label="${(z.zu || []).length} Zusagen">✓ ${(z.zu || []).length}</b><b class="wr-ab" aria-label="${(z.ab || []).length} Absagen">✗ ${(z.ab || []).length}</b></span>`;
+}
+
 /** Stundenraster für eine Reihe von Tagen (Woche oder einzelner Tag). */
 function stundenRaster(tage, tagKnopf) {
   const heuteIso = isoVon(new Date());
@@ -1695,7 +1702,7 @@ function stundenRaster(tage, tagKnopf) {
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
       return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}</a>`;
+        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
@@ -1720,7 +1727,7 @@ function wochenAnsicht(r) {
     <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht</p>`;
 }
 
-/** 0.9.32: Tagesansicht – Stundenraster eines Tages und darunter die Termine als Karten. */
+/** 0.9.32: Tagesansicht – Stundenraster eines Tages. 0.9.39: ohne Kartenliste darunter (dafür gibt es die Liste). */
 function tagesAnsicht(r) {
   const iso = kalenderTag || isoVon(new Date());
   const d = new Date(iso + 'T12:00:00'), liste = termineNachTag(r)[iso] || [];
@@ -1729,8 +1736,7 @@ function tagesAnsicht(r) {
   const zurueck = vorher === 'woche' || vorher === 'monat'
     ? `<button type="button" class="knopf knopf-leise knopf-klein tag-zurueck" data-sicht-zurueck="${vorher}">‹ ${SICHTEN[vorher]}</button>` : '';
   return `${zurueck}${blaetterLeiste(esc(datumText(iso)), iso > (erstes || ''), iso < (r.bis || ''))}
-    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>
-      <div class="tk-liste tag-liste">${liste.map(terminKarte).join('')}</div>`
+    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>`
     : '<p class="hinweis">Keine Termine an diesem Tag.</p>'}`;
 }
 
@@ -4464,8 +4470,20 @@ function anwKarte(titel, r, feld, gesamt, zuletzt, leer) {
   return `<section class="karte"><h2>${titel}</h2>
       <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · Teilnahme gesamt ${quote} %</p>
       <ul class="anw-legende">${ANW_FARBEN.map((f, i) => `<li><span class="${f[1]}"></span>${f[0]} (${summe[i]})</li>`).join('')}</ul>
-      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name">${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
-        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span></li>`).join('')}</ul></section>`;
+      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf anw-zeile" data-anw-person="${esc(feld + ':' + p.name)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(p.name)}: alle ${feld === 'tr' ? 'Trainings' : 'Turniere'} anzeigen">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name"><span class="anw-pfeil" aria-hidden="true">▸</span> ${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
+        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span>${anwVerlauf(p, feld)}</li>`).join('')}</ul></section>`;
+}
+
+/** 0.9.40 (Basti 19.12.): Tipp auf die Leiste einer Person → alle Termine mit Antwort und Absagegrund. */
+const ANW_SYMBOL = ['✓', '🤒', '✗', '–'];
+function anwVerlauf(p, feld) {
+  const liste = (p.verlauf || []).filter((v) => v.f === feld);
+  if (!liste.length) return '<div class="anw-verlauf" hidden><p class="hinweis klein">Keine Termine.</p></div>';
+  return `<div class="anw-verlauf" hidden><ul>${liste.map((v) => {
+    const dt = new Date(v.d + 'T12:00:00');
+    const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'ohne Rückmeldung' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, ohne Grund'));
+    return `<li class="${ANW_FARBEN[v.a][1]}-z"><span class="anw-v-datum">${WT[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</span><span class="anw-v-name">${esc(v.n)}</span><span class="anw-v-a"><b>${ANW_SYMBOL[v.a]}</b> ${esc(text)}${v.s ? ' <span class="hinweis klein">(spät)</span>' : ''}</span></li>`;
+  }).join('')}</ul></div>`;
 }
 
 function anwesenheitLaden(kader) {
@@ -4484,6 +4502,16 @@ function anwesenheitLaden(kader) {
       + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
       + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
     bilderLaden(ziel);   // 0.9.34
+    ziel.querySelectorAll('[data-anw-person]').forEach((z) => {
+      const auf = (e) => {
+        if (e.target.closest('a, .anw-verlauf')) return;   // Kopf → Profil; im Verlauf scrollen/markieren erlaubt
+        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const v = z.querySelector('.anw-verlauf'), offen = v.hidden;
+        v.hidden = !offen; z.setAttribute('aria-expanded', String(offen)); z.classList.toggle('offen', offen);
+      };
+      z.addEventListener('click', auf); z.addEventListener('keydown', auf);
+    });
     ziel.querySelectorAll('[data-anw-kader]').forEach((k) => k.addEventListener('click', () => {
       schreiben('usce.anwKader', k.dataset.anwKader);
       anwesenheitLaden(k.dataset.anwKader);
@@ -5095,10 +5123,197 @@ const IKON = {
   weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
-  glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>'
+  glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  feedback: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  senden: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
+  punkte: '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/>',
+  nummern: '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V8M4 8h3M4 10.5h2.5a.8.8 0 0 1 .5 1.4L4 14h3M4 16.5h2.7a.9.9 0 0 1 0 1.8H5.2h1.5a.9.9 0 0 1 0 1.8H4"/>',
+  einruecken: '<path d="M11 6h10M11 12h10M11 18h10M3 8l4 4-4 4"/>',
+  ausruecken: '<path d="M11 6h10M11 12h10M11 18h10M7 8l-4 4 4 4"/>',
+  zitat: '<path d="M5 8h5v5H7l-1 4M14 8h5v5h-3l-1 4"/>',
+  linie: '<path d="M3 12h18M7 7h10M7 17h10" opacity=".9"/>',
+  radieren: '<path d="M4 7V5h12v2M10 5 7 19M5 19h6M15 13l6 6M21 13l-6 6"/>',
+  rueck: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  vor: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'
 };
 function ikon(name, gr) {
   return `<svg viewBox="0 0 24 24" width="${gr || 18}" height="${gr || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IKON[name]}</svg>`;
+}
+
+// ── 0.9.43 (Basti 19.12.): Feedback-Knopf in der Fußzeile → Fenster mit Absender, Betreff, formatiertem Text und Bildern ──
+// Geht per E-Mail an das Vereinspostfach. Ein angefangener Entwurf bleibt erhalten, bis er gesendet ist (nur im Arbeitsspeicher).
+const FB_BILDER_MAX = 10;
+let fbEntwurf = null;
+document.getElementById('feedbackKnopf').addEventListener('click', () => feedbackOeffnen());
+
+function fbGeraet() {
+  const ua = navigator.userAgent || '';
+  const art = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : 'Computer';
+  const app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 'Startbildschirm-App' : 'Browser';
+  return art + ' · ' + app;
+}
+
+function feedbackOeffnen() {
+  if (!benutzer || document.querySelector('.fb-dialog')) return;
+  const e = fbEntwurf || { anonym: false, betreff: '', html: '', bilder: [] };
+  const name = benutzer.vorname || benutzer.name || 'mein Profil';
+  const taste = (cmd, inhalt, titel, wert) => `<button type="button" class="fb-taste" data-cmd="${cmd}"${wert ? ` data-wert="${wert}"` : ''} title="${titel}" aria-label="${titel}">${inhalt}</button>`;
+  const d = document.createElement('dialog');
+  d.className = 'fb-dialog';
+  d.innerHTML = `<form method="dialog" class="fb-form" novalidate>
+      <div class="fb-kopf"><h2>${ikon('feedback', 22)}<span>Feedback an den Verein</span></h2>
+        <button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+      <fieldset class="fb-absender"><legend>Absender</legend>
+        <label class="fb-wahl"><input type="radio" name="fbAbs" value="profil"${e.anonym ? '' : ' checked'}><span>${ikon('person', 16)} ${esc(name)}</span></label>
+        <label class="fb-wahl"><input type="radio" name="fbAbs" value="anonym"${e.anonym ? ' checked' : ''}><span>Anonym</span></label>
+      </fieldset>
+      <p class="hinweis klein fb-abs-info"></p>
+      <label for="fbBetreff">Betreff</label>
+      <input id="fbBetreff" type="text" maxlength="150" autocomplete="off" placeholder="Worum geht es?" value="${esc(e.betreff)}">
+      <label for="fbText" class="fb-text-label">Nachricht</label>
+      <div class="fb-editor">
+        <div class="fb-leiste" role="toolbar" aria-label="Formatierung">
+          <span class="fb-gruppe">${taste('bold', '<b>F</b>', 'Fett')}${taste('italic', '<i>K</i>', 'Kursiv')}${taste('underline', '<u>U</u>', 'Unterstrichen')}${taste('strikeThrough', '<s>ab</s>', 'Durchgestrichen')}</span>
+          <span class="fb-gruppe">${taste('insertUnorderedList', ikon('punkte'), 'Aufzählung (Punkte)')}${taste('insertOrderedList', ikon('nummern'), 'Nummerierung')}${taste('indent', ikon('einruecken'), 'Einrücken (Unterpunkt)')}${taste('outdent', ikon('ausruecken'), 'Ausrücken')}</span>
+          <span class="fb-gruppe">${taste('formatBlock', '<b>Ü</b>', 'Überschrift', 'h3')}${taste('formatBlock', ikon('zitat'), 'Zitat', 'blockquote')}${taste('insertHorizontalRule', ikon('linie'), 'Trennlinie')}${taste('removeFormat', ikon('radieren'), 'Formatierung entfernen')}</span>
+          <span class="fb-gruppe">${taste('undo', ikon('rueck'), 'Rückgängig')}${taste('redo', ikon('vor'), 'Wiederholen')}</span>
+        </div>
+        <div id="fbText" class="fb-text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="fbTextLabel"
+          data-leer="Was ist dir aufgefallen? Verbesserungsvorschläge, Fehler, Wünsche …">${e.html}</div>
+      </div>
+      <div class="fb-bilder-kopf">
+        <label class="pb-knopf pb-knopf-umriss fb-bild-knopf">${ikon('bild')}<span>Bilder hinzufügen</span><input id="fbBilder" type="file" accept="image/*" multiple hidden></label>
+        <span class="hinweis klein fb-bild-info"></span>
+      </div>
+      <div class="fb-bilder"></div>
+      <p class="hinweis klein">Mitgeschickt werden App-Version, Reiter und Gerätetyp – das hilft bei Fehlern.</p>
+      <p class="meldung fb-meldung" role="status" aria-live="polite"></p>
+      <button type="submit" id="fbSenden" class="pb-knopf fb-senden">${ikon('senden')}<span>Absenden</span></button>
+    </form>`;
+  document.body.appendChild(d);
+  d.querySelector('.fb-text-label').id = 'fbTextLabel';
+  const f = d.querySelector('form'), ed = d.querySelector('#fbText'), m = d.querySelector('.fb-meldung');
+  const bilder = e.bilder.slice();
+  let gesendet = false, bereich = null;
+
+  const absInfo = () => {
+    const anonym = f.fbAbs.value === 'anonym';
+    d.querySelector('.fb-abs-info').textContent = anonym
+      ? 'Die Mail enthält weder deinen Namen noch deine E-Mail-Adresse. Der Verein kann dir dann aber nicht direkt antworten.'
+      : 'Der Verein sieht deinen Namen und kann dir direkt antworten.';
+  };
+  const leerPruefen = () => ed.classList.toggle('leer', !ed.textContent.trim() && !ed.querySelector('li, hr'));
+  const merken = () => {
+    if (gesendet) return;
+    fbEntwurf = { anonym: f.fbAbs.value === 'anonym', betreff: f.querySelector('#fbBetreff').value, html: ed.innerHTML, bilder: bilder.slice() };
+  };
+  const bilderZeigen = () => {
+    d.querySelector('.fb-bilder').innerHTML = bilder.map((b, i) => `<figure class="fb-bild"><img src="data:${b.mime};base64,${b.daten}" alt="Bild ${i + 1}">
+      <button type="button" class="fb-bild-weg" data-i="${i}" aria-label="Bild ${i + 1} entfernen">✕</button></figure>`).join('');
+    d.querySelector('.fb-bild-info').textContent = bilder.length ? bilder.length + ' von ' + FB_BILDER_MAX + ' Bildern' : 'z. B. Bildschirmfotos von Fehlern';
+    d.querySelector('.fb-bild-knopf').classList.toggle('aus', bilder.length >= FB_BILDER_MAX);
+  };
+  const bilderDazu = async (dateien) => {
+    const liste = [...dateien].filter((x) => /^image\//.test(x.type || '') || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(x.name || ''));
+    for (const datei of liste) {
+      if (bilder.length >= FB_BILDER_MAX) { m.textContent = 'Höchstens ' + FB_BILDER_MAX + ' Bilder.'; m.className = 'meldung fb-meldung fehler'; break; }
+      try {
+        const t = await dateiVorbereiten(datei);
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(t.mime)) { m.textContent = (datei.name || 'Bild') + ': Format nicht lesbar – bitte als JPG oder PNG.'; m.className = 'meldung fb-meldung fehler'; continue; }
+        if (t.groesse > 4 * 1024 * 1024) { m.textContent = (datei.name || 'Bild') + ' ist zu groß (über 4 MB).'; m.className = 'meldung fb-meldung fehler'; continue; }
+        bilder.push({ name: t.name, mime: t.mime, daten: t.daten });
+      } catch (x) { m.textContent = 'Bild konnte nicht gelesen werden.'; m.className = 'meldung fb-meldung fehler'; }
+    }
+    bilderZeigen(); merken();
+  };
+  const tastenStand = () => {
+    d.querySelectorAll('.fb-taste').forEach((t) => {
+      const c = t.dataset.cmd;
+      let an = false;
+      try {
+        if (c === 'formatBlock') an = String(document.queryCommandValue('formatBlock') || '').toLowerCase() === t.dataset.wert;
+        else if (!/^(indent|outdent|undo|redo|removeFormat|insertHorizontalRule)$/.test(c)) an = document.queryCommandState(c);
+      } catch (x) { an = false; }
+      t.classList.toggle('an', !!an); t.setAttribute('aria-pressed', an ? 'true' : 'false');
+    });
+  };
+  const auswahlMerken = () => {
+    const s = window.getSelection();
+    if (s && s.rangeCount && ed.contains(s.anchorNode)) { bereich = s.getRangeAt(0).cloneRange(); tastenStand(); }
+  };
+  document.addEventListener('selectionchange', auswahlMerken);
+
+  // Tasten: Fokus im Textfeld lassen (sonst verliert iPhone/Android die Markierung)
+  d.querySelectorAll('.fb-taste').forEach((t) => {
+    t.addEventListener('pointerdown', (ev) => ev.preventDefault());
+    t.addEventListener('mousedown', (ev) => ev.preventDefault());
+    t.addEventListener('click', () => {
+      if (document.activeElement !== ed) {
+        ed.focus();
+        if (bereich) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(bereich); }
+      }
+      try { document.execCommand('styleWithCSS', false, false); } catch (x) { /* älterer Browser */ }
+      let cmd = t.dataset.cmd, wert = t.dataset.wert || null;
+      if (cmd === 'formatBlock') {
+        const aktiv = String(document.queryCommandValue('formatBlock') || '').toLowerCase() === wert;
+        wert = '<' + (aktiv ? 'div' : wert) + '>';
+      }
+      document.execCommand(cmd, false, wert);
+      leerPruefen(); tastenStand(); merken();
+    });
+  });
+  ed.addEventListener('input', () => { leerPruefen(); merken(); });
+  ed.addEventListener('keyup', tastenStand);
+  ed.addEventListener('keydown', (ev) => {   // Tab = Unterpunkt in Listen (am Computer)
+    if (ev.key === 'Tab' && window.getSelection().anchorNode && (window.getSelection().anchorNode.parentElement || {}).closest && window.getSelection().anchorNode.parentElement.closest('li')) {
+      ev.preventDefault(); document.execCommand(ev.shiftKey ? 'outdent' : 'indent'); merken();
+    }
+  });
+  // Einfügen: Bilder aus der Zwischenablage landen bei den Bildern, Text ohne fremde Formatierung
+  ed.addEventListener('paste', (ev) => {
+    const cd = ev.clipboardData; if (!cd) return;
+    const dateien = [...(cd.files || [])].filter((x) => /^image\//.test(x.type));
+    ev.preventDefault();
+    if (dateien.length) { bilderDazu(dateien); return; }
+    const text = cd.getData('text/plain'); if (text) document.execCommand('insertText', false, text);
+  });
+  ed.addEventListener('drop', (ev) => {
+    const dateien = [...((ev.dataTransfer && ev.dataTransfer.files) || [])].filter((x) => /^image\//.test(x.type));
+    if (dateien.length) { ev.preventDefault(); bilderDazu(dateien); }
+  });
+  f.querySelector('#fbBilder').addEventListener('change', async (ev) => { await bilderDazu(ev.target.files); ev.target.value = ''; });
+  d.querySelector('.fb-bilder').addEventListener('click', (ev) => {
+    const w = ev.target.closest('.fb-bild-weg'); if (!w) return;
+    bilder.splice(Number(w.dataset.i), 1); bilderZeigen(); merken();
+  });
+  f.querySelectorAll('input[name="fbAbs"]').forEach((r) => r.addEventListener('change', () => { absInfo(); merken(); }));
+  f.querySelector('#fbBetreff').addEventListener('input', merken);
+  d.querySelector('.fb-zu').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => { document.removeEventListener('selectionchange', auswahlMerken); if (!gesendet) merken(); d.remove(); });
+
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const betreff = f.querySelector('#fbBetreff').value.trim(), text = ed.innerText.replace(/\n{3,}/g, '\n\n').trim();
+    m.className = 'meldung fb-meldung';
+    if (!betreff) { m.textContent = 'Bitte einen Betreff eingeben.'; m.classList.add('fehler'); f.querySelector('#fbBetreff').focus(); return; }
+    if (!text && !bilder.length) { m.textContent = 'Bitte schreib eine Nachricht oder füge ein Bild hinzu.'; m.classList.add('fehler'); ed.focus(); return; }
+    const knopf = f.querySelector('#fbSenden');
+    knopf.disabled = true; knopf.querySelector('span').textContent = 'Wird gesendet …';
+    m.textContent = bilder.length ? 'Bilder werden hochgeladen …' : '';
+    const r = await api('feedback', { token: lesen(SPEICHER.token), anonym: f.fbAbs.value === 'anonym', betreff, text, html: ed.innerHTML,
+      bilder, version: APP_VERSION, seite: (location.hash || '#start').slice(1), geraet: fbGeraet() }, 120000);
+    knopf.disabled = false; knopf.querySelector('span').textContent = 'Absenden';
+    if (r.fehler === 'SITZUNG') { merken(); d.close(); sitzungBeenden(r.text); return; }
+    if (!r.ok) { m.textContent = r.text || 'Senden hat nicht geklappt. Dein Text bleibt erhalten – bitte nochmals versuchen.'; m.classList.add('fehler'); return; }
+    gesendet = true; fbEntwurf = null;
+    f.innerHTML = `<div class="fb-fertig"><div class="fb-haken" aria-hidden="true">✓</div><h2>Danke!</h2><p>${esc(r.text || 'Deine Nachricht ist beim Verein angekommen.')}</p>
+      <button type="button" class="pb-knopf fb-ok">Schließen</button></div>`;
+    f.querySelector('.fb-ok').addEventListener('click', () => d.close());
+  });
+
+  absInfo(); leerPruefen(); bilderZeigen();
+  d.showModal();
+  if (!e.betreff) f.querySelector('#fbBetreff').focus({ preventScroll: true }); else { ed.focus({ preventScroll: true }); }
 }
 
 function einfuegenHtml() {
