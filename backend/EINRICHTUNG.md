@@ -253,6 +253,31 @@ Geändert: **App.gs**, **Verein.gs** und **Kassa.gs** (Push.gs bleibt).
 
 Gäste stehen im Tab App-Benutzer mit Rolle `Gast` und einer Adresse `g0001@gast.usce.invalid` (nie zustellbar, nur interne Kennung) und im Tab App-Einladungen. Der tägliche Lauf (`AppTaeglich`) zählt die Trainings und meldet „Schnuppern vorbei“ an Obmann und QR-Ersteller:in.
 
+## Update auf 0.9.38 (Archiv)
+
+Reihenfolge einhalten:
+
+1. Skript „USCE App API“: `App.gs` → Datei „App“, `Verein.gs` → Datei „Verein“ ersetzen, Neue Version bereitstellen, exec meldet `"version":"0.9.38"`.
+2. **Obmann-Skript** (Obmann-Datei → Erweiterungen → Apps Script), Datei `Termine.gs`, Funktion `TermineErzeugen` – zwei Stellen:
+   - nach der Zeile `var kal = tmKalender_(o, jahr);` einfügen:
+     ```
+     // App 0.9.38 (Archiv): nur ab dem 1. des Vormonats erzeugen – ältere Zeilen bleiben stehen, bis AppArchivieren sie holt
+     var heuteA = new Date(), grenzeA = new Date(heuteA.getFullYear(), heuteA.getMonth() - 1, 1);
+     kal = kal.filter(function (k) { return k.datum >= grenzeA; });
+     ```
+   - die Zeile `.forEach(function (r) { if (r[0] && String(r[15]).trim()) alt[r[0]] = r; });` ersetzen durch
+     ```
+     .forEach(function (r) { if (r[0] && (String(r[15]).trim() || (r[1] instanceof Date && r[1] < grenzeA))) alt[r[0]] = r; });
+     ```
+   Ohne diese Änderung würde TermineErzeugen (täglich ~00:20) die archivierten Trainings wieder neu anlegen.
+3. Skript „USCE App API“: **`AppArchivVorschau`** ausführen – das Ausführungsprotokoll zeigt je Tab, wie viele Zeilen wandern würden (nichts wird geändert).
+4. Passt das: **`AppArchivieren`** ausführen (legt beim ersten Mal die Datei „USCE App Archiv“ im Vereins-Drive an), danach **`AppArchivTriggerEinrichten`** (monatlich am 1., ca. 3 Uhr).
+
+Archiviert wird alles vor dem 1. des Vormonats: Termine, App-Zusagen, App-Einsätze, App-Chat, App-Fahrten, Sperren, App-News,
+App-Buffet(-Einträge). Nicht archiviert: Spieltage, PRAE-Tabs, Trainerdateien. Saison-Auswertungen (Termine „Alle Termine ab
+1. September“, Anwesenheit) lesen das Archiv mit; Spätmeldungen des laufenden Semesters merkt sich die Skripteigenschaft
+`ARCHIV_SPAET`. Rückgängig: `AppArchivZurueckholen` hängt alle Archivzeilen wieder an die Tabs der Obmann-Datei an.
+
 ## Update auf 0.9.37 (Aufwärm-Trigger)
 
 1. Im Vereinskonto `App.gs` und `Verein.gs` im Editor komplett ersetzen – **jede Datei in die gleichnamige Datei** (App.gs → „App“, Verein.gs → „Verein“), speichern.
