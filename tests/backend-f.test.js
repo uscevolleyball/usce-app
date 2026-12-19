@@ -624,4 +624,41 @@ const vorherAw = cache.size; aw = ctx.AppAufwaermen();
 assert.strictEqual(cache.size, vorherAw, 'zweiter Lauf: alles schon warm');
 console.log('0.9.37 Aufwärmen: alle Prüfungen bestanden ' + JSON.stringify(aw));
 
+// ── 0.9.44: Memberlist → App-Benutzer automatisch (stündlich aus AppViertelstunde) ──
+{
+  const zVon = mail => zeileVon(B, z => String(z[2]).toLowerCase() === mail);
+  // Adressen sind gemerkt (schon „Mitgliederkarten anlegen“ oben gleicht mit ab)
+  let ab = ctx.AppMitgliederAbgleich();
+  assert.ok(ab.karten && ab.mail.ok && !ab.mail.neu.length && props.ML_MAILS, JSON.stringify(ab));
+  // 1. neues Mitglied direkt im Sheet → ID + Zugang ohne Knopfdruck
+  ML.appendRow(['Aktiv', true, 'Neo', 'Neumann', 2012, '', 'U18', '', 'neo@example.org', '', '', '', '', false, false, false, false, false, '', '']);
+  ML.appendRow(['Aktiv', true, 'Karl', 'Kein', 2012, '', 'Kein aktiver Kader', '', 'kein@example.org', '', '', '', '', false, false, false, false, false, '', '']);
+  ab = ctx.AppMitgliederAbgleich();
+  const neoId = ML.zelle(zeileVon(ML, z => z[2] === 'Neo'), 19), nz = zVon('neo@example.org');
+  assert.ok(/^M\d{4}$/.test(neoId) && nz > 0 && B.zelle(nz, 10) === neoId && B.zelle(nz, 9) === 'U18' && B.zelle(nz, 4) === 'Spieler', JSON.stringify([ab, B.z[nz - 1]]));
+  assert.strictEqual(B.zelle(zVon('kein@example.org'), 9), '', '„Kein aktiver Kader“ landet nicht in „Spielt in“');
+  // 2. Kader im Sheet geändert → „Spielt in“ zieht nach (0.9.42-Logik, jetzt stündlich)
+  ML.setze(zeileVon(ML, z => z[2] === 'Neo'), 7, 'U18, 1LL Mixed');
+  ctx.AppMitgliederAbgleich();
+  assert.strictEqual(B.zelle(nz, 9), 'U18, 1LL Mixed');
+  // 3. E-Mail im Sheet geändert → Zugang wechselt auf die neue Adresse
+  ML.setze(zeileVon(ML, z => z[2] === 'Neo'), 9, 'neo.neu@example.org');
+  ab = ctx.AppMitgliederAbgleich();
+  assert.ok(ab.mail.neu.length === 1 && B.zelle(nz, 3) === 'neo.neu@example.org', JSON.stringify(ab.mail));
+  assert.ok(!zVon('neo@example.org'), 'kein zweiter Zugang mit alter Adresse');
+  // neue Adresse gehört schon jemand anderem → nichts überschreiben, nur melden
+  ML.setze(zeileVon(ML, z => z[2] === 'Neo'), 9, 'sepp@example.org');
+  ab = ctx.AppMitgliederAbgleich();
+  assert.ok(ab.mail.konflikt.length === 1 && B.zelle(nz, 3) === 'neo.neu@example.org', JSON.stringify(ab.mail));
+  // AppViertelstunde: höchstens einmal pro Stunde
+  delete props.ML_ABGLEICH_AM;
+  assert.ok(ctx.AppViertelstunde().abgleich, 'erster Viertelstunden-Lauf gleicht ab');
+  assert.ok(!ctx.AppViertelstunde().abgleich, 'zweiter Lauf in derselben Stunde nicht');
+  // 4. Obmann übernimmt Anmeldung mit E-Mail → Zugang sofort da
+  r = call({ aktion: 'anmeldungAnlegen', token: basti, vorname: 'Ola', nachname: 'Obmannweg', kader: ['U18'], email: 'ola@example.org' });
+  const oz = zVon('ola@example.org');
+  assert.ok(r.ok && oz > 0 && B.zelle(oz, 10) === r.id && B.zelle(oz, 9) === 'U18', JSON.stringify([r, B.z[oz - 1]]));
+  console.log('0.9.44 Memberlist → App-Benutzer: alle Prüfungen bestanden');
+}
+
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');

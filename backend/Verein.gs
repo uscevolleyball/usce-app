@@ -91,7 +91,10 @@ function AppSpieltAbgleichen() { var r = appSpieltAbgleich_(false); Logger.log(J
 function appSpieltAbgleich_(vorschau) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var ml = appMitgliederAlle_(o).liste, proId = {}, mlKader = {};
-  ml.forEach(function (x) { x.kader.forEach(function (k) { mlKader[k] = true; }); if (x.id) proId[x.id] = x; });
+  ml.forEach(function (x) {
+    x.kader = x.kader.filter(function (k) { return !APP_KEIN_KADER_RE.test(k); });   // 0.9.44: Platzhalter ist kein Kader
+    x.kader.forEach(function (k) { mlKader[k] = true; }); if (x.id) proId[x.id] = x;
+  });
   var out = { vorschau: !!vorschau, geaendert: 0, aenderungen: [] };
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -865,6 +868,8 @@ function appAnmeldungAnlegen_(b, a) {
   } finally {
     lock.releaseLock();
   }
+  // 0.9.44: vom Obmann übernommene Anmeldung mit E-Mail bekommt sofort Mitgliedskarte + App-Zugang (es wird nichts gesendet)
+  if (!selbst && d.mail) { try { appKartenKern_(true); } catch (x) { console.error('anmeldung zugang: ' + (x && x.message || x)); } }
   if (selbst) appPushAn_(appObmannMails_().concat(einl ? [einl.vonMail] : []), { titel: 'Neue Anmeldung: ' + d.vor + ' ' + d.nach,
     text: kader.join(', ') + ' · ' + id + '. Steht jetzt in der Mitgliederliste.', url: './#mitglieder', tag: 'anmeldung-' + id });
   var neuAnmelden = gast && !neuB;
@@ -1502,9 +1507,25 @@ function appTelefon_(t) {
  */
 function appKartenAnlegen_(b, a) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var los = !!a.ausfuehren && !b.nurLesen;
+  // 0.9.44: gleich mit abgleichen – geänderte E-Mail zuerst (sonst entstünde ein zweiter Zugang), danach „Spielt in“
+  var ma = null;
+  try { ma = appMailAbgleich_(los); } catch (x) { console.error('kartenAnlegen mail: ' + (x && x.message || x)); }
+  var r = appKartenKern_(los);
+  if (!r.ok) return r;
+  try {
+    var sp = appSpieltAbgleich_(!los);
+    if (sp.geaendert) r.text += ' ' + sp.geaendert + '× „Spielt in“ an die Mitgliederliste ' + (los ? 'angepasst' : 'anzupassen') + '.';
+    r.spielt = sp.geaendert;
+  } catch (x) { console.error('kartenAnlegen spielt: ' + (x && x.message || x)); }
+  if (ma) { if (ma.text) r.text += ' ' + ma.text + '.'; r.mail = ma.neu.length; }
+  return r;
+}
+
+/** Kern von „Mitgliederkarten anlegen“ (ohne Rollenprüfung) – auch für den stündlichen Abgleich. los = false → nur zählen. */
+function appKartenKern_(los) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), bl = appMemberBlatt_(o);
   if (!bl) return appFehler_('DATEI', 'Tab „Memberlist…“ nicht gefunden.');
-  var los = !!a.ausfuehren;
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -1531,7 +1552,7 @@ function appKartenAnlegen_(b, a) {
     var s = appTab_(APP.TAB_BENUTZER);
     Object.keys(gruppen).sort().forEach(function (email) {
       var g = gruppen[email], kader = [];
-      g.forEach(function (x) { x.kader.forEach(function (k) { if (kader.indexOf(k) < 0) kader.push(k); }); });
+      g.forEach(function (x) { x.kader.forEach(function (k) { if (kader.indexOf(k) < 0 && !APP_KEIN_KADER_RE.test(k)) kader.push(k); }); });
       var ids = g.map(function (x) { return x.id; }).filter(String).join(', ');
       if (g.length > 1) familien++;
       var u = benutzer[email];
@@ -1569,6 +1590,71 @@ function appKartenAnlegen_(b, a) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ───────────── 0.9.44: Mitgliederliste → App-Benutzer automatisch (Basti 19.12.) ─────────────
+// Wer direkt im Sheet in der Memberlist ergänzt oder geändert wird, landet ohne Knopfdruck in der App. Stündlich aus AppViertelstunde:
+//  1. neue Mitglieder (Aktiv/Inaktiv) → Mitglieds-ID + App-Zugang (wie „Mitgliederkarten anlegen“, es wird nichts gesendet)
+//  2. „Spielt in“ an die Memberlist-Kader angleichen (appSpieltAbgleich_ aus 0.9.42, vorher nur täglich)
+//  3. E-Mail in der Memberlist geändert → Zugang mit der alten Adresse auf die neue umstellen (nur wenn die neue noch frei ist).
+//     Alte Adresse je Mitglieds-ID merkt sich die Skripteigenschaft ML_MAILS (JSON {id: E-Mail}); beim ersten Lauf wird nur gemerkt.
+
+var APP_KEIN_KADER_RE = /^kein\s+aktiver\s+kader$/i;
+var APP_ABGLEICH_MIN = 60;
+
+function appAbgleichFaellig_() {
+  var p = PropertiesService.getScriptProperties(), alt = Number(p.getProperty('ML_ABGLEICH_AM') || 0);
+  if (Date.now() - alt < (APP_ABGLEICH_MIN - 1) * 60000) return false;
+  p.setProperty('ML_ABGLEICH_AM', String(Date.now()));
+  return true;
+}
+
+/** Stündlich (AppViertelstunde), auch von Hand im Editor ausführbar. Es wird nichts gesendet. */
+function AppMitgliederAbgleich() {
+  var out = {};
+  APP_AKTION = 'abgleich'; APP_MEMO = {};   // frisch lesen (kein Vorrat aus dem Aufwärmen)
+  out.mail = appMailAbgleich_(true);   // zuerst: sonst legt Schritt 1 für die neue Adresse einen zweiten Zugang an
+  var k = appKartenKern_(true);
+  out.karten = k.ok ? { idsNeu: k.idsNeu, neu: k.neu, verknuepft: k.verknuepft } : k;
+  try { out.spielt = appSpieltAbgleich_(false).geaendert; } catch (x) { out.spielt = 'Fehler: ' + (x && x.message || x); }
+  Logger.log(JSON.stringify(out));
+  return out;
+}
+
+/** E-Mail-Änderungen aus der Memberlist in App-Benutzer Spalte C übernehmen. los = false → nur zählen. */
+function appMailAbgleich_(los) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), ml = {};
+  appMitgliederAlle_(o).liste.forEach(function (x) {
+    if (x.id && (x.status === 'Aktiv' || x.status === 'Inaktiv') && appEmail_(x.email)) ml[x.id] = appEmail_(x.email);
+  });
+  var stand = appJsonProp_('ML_MAILS'), ersterLauf = !Object.keys(stand).length;
+  var neu = [], konflikt = [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var s = appTab_(APP.TAB_BENUTZER), nutzer = appAlleBenutzer_(), mails = {};
+    nutzer.forEach(function (u) { if (u.email) mails[u.email] = true; });
+    nutzer.forEach(function (u) {
+      if (!u.email || appIstGast_(u.email) || /@kind\.usce\.invalid$/.test(u.email)) return;
+      var id = appListe_(u.mitgliedsId)[0], alt = stand[id], jetzt = ml[id];   // maßgeblich: eigene (erste) Karte des Zugangs
+      if (!alt || !jetzt || alt === jetzt || u.email !== alt) return;
+      if (mails[jetzt]) { konflikt.push(u.name + ' → ' + jetzt); return; }
+      neu.push(u.name + ': ' + alt + ' → ' + jetzt);
+      mails[jetzt] = true;
+      if (los) s.getRange(u.zeile, 3).setValue(jetzt);
+    });
+    if (los) {
+      appJsonPropSetzen_('ML_MAILS', ml);
+      if (neu.length) CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  var teile = [];
+  if (neu.length) teile.push(neu.length + '× App-Zugang auf die neue E-Mail aus der Mitgliederliste umgestellt');
+  if (konflikt.length) teile.push(konflikt.length + '× neue E-Mail hat schon einen eigenen Zugang, bitte im Tab App-Benutzer zusammenführen: ' + konflikt.join(' · '));
+  return { ok: true, ersterLauf: ersterLauf, neu: neu, konflikt: konflikt, text: teile.join(' · ') };
 }
 
 
@@ -3004,6 +3090,8 @@ function appTrainingsRegelSpeichern_(b, a) {
 function AppViertelstunde() {
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
+  // 0.9.44: einmal pro Stunde Mitgliederliste ↔ App-Benutzer abgleichen (Fehler stören die Mindest-Prüfung nicht)
+  try { if (appAbgleichFaellig_()) r.abgleich = AppMitgliederAbgleich(); } catch (x) { console.error('Abgleich: ' + (x && x.stack || x)); }
   return r;
 }
 
