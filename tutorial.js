@@ -205,6 +205,7 @@ const THEMEN = [
       '<strong>Anmeldung (PDF) übernehmen</strong>: Papierformular hochladen statt abtippen.'] },
   { id: 'o-zugaenge', kapitel: 'obmann', titel: 'Mitgliederkarten anlegen, Zugänge prüfen', seiten: [],
     text: ['Mitglieder → <strong>Mitgliederkarten anlegen</strong>: Vorschau, dann für jedes Mitglied (auch Inaktive) eine Karte und einen App-Zugang – es geht keine Mail raus.',
+      'Das passiert inzwischen auch von selbst: einmal pro Stunde bekommen neue Zeilen in der Memberlist eine Mitglieds-ID und einen App-Zugang, geänderte Kader landen in „Spielt in“ und eine geänderte E-Mail-Adresse stellt den App-Zugang um. Der Knopf ist nur noch für „sofort“.',
       '<strong>Zugänge prüfen</strong> zeigt Doppelte, fehlende E-Mails und Geschwister mit gemeinsamer Adresse.',
       'Meldet sich jemand nach einer Pause zurück („Reaktivieren“), bekommst du eine News mit Link – Kader zuweisen (alter Kader ist vorgeschlagen) oder erst einmal ohne lassen.'] },
   { id: 'o-bearbeiten', kapitel: 'obmann', titel: 'Termin bearbeiten: Ort, Uhrzeit, Haupttrainer:in', seiten: [],

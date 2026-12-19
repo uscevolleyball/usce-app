@@ -100,6 +100,16 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.44 (Memberlist → App-Benutzer automatisch) – setzt 0.9.39–0.9.43 voraus
+
+1. `App.gs` und `Verein.gs` im Editor „USCE App API“ ersetzen, speichern.
+2. Einmal **AppMitgliederAbgleich** ausführen (Ausführungsprotokoll zeigt, was angelegt/angepasst wurde; es wird nichts gesendet).
+3. Bereitstellen → Bereitstellungen verwalten → Stift → „Neue Version“. Kein neuer Trigger nötig: `AppViertelstunde` ruft den Abgleich einmal pro Stunde auf.
+
+Was der Abgleich tut: neue Zeilen in der Memberlist (Aktiv/Inaktiv) bekommen Mitglieds-ID und App-Zugang (Rolle Spieler),
+„Spielt in“ folgt den Memberlist-Kadern, geänderte E-Mail-Adressen stellen den Zugang um (nur wenn die neue Adresse noch keinen eigenen Zugang hat).
+Skripteigenschaften: `ML_MAILS` (letzte Adresse je Mitglieds-ID), `ML_ABGLEICH_AM` (letzter Lauf).
+
 ## Update auf 0.9.20 (Trikots) – enthält 0.9.19
 
 Neu: Reiter „Trikot“ (Obmann: Trikot-Gruppen, 2–4 Varianten mit Bild, Sponsorenlogos/Pflicht-Sponsoren, Design-Anträge freigeben, Nummern; Trainer:in: Nummern der eigenen Kader, eigenes Design nach Freischaltung), Trikot-Karte im Profil (Nummer, Größe, Abstimmung).
