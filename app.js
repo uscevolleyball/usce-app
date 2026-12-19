@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.41';
+const APP_VERSION = '0.9.42';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1609,7 +1609,7 @@ function blaetterLeiste(text, links, rechts) {
 /** Farbe je Kader/Training (angelehnt an das Trainingswochen-Blatt). Unbekannte Namen bekommen eine feste Farbe aus der Palette. */
 const KADER_FARBEN = [
   [/kraiwies/i, '#1aa7c4'], [/hobby\s*kids/i, '#9b59d6'], [/hobby\s*mixed|1\s*ll\s*mixed/i, '#1f74c9'], [/mixed/i, '#d33a3a'],
-  [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kleinfeld/i, '#2e9a4c'],
+  [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kf\s*\+/i, '#16a085'], [/kleinfeld/i, '#2e9a4c'],
   [/leistung|u1[45]\s*lk/i, '#d9446a'], [/2\s*ll/i, '#e0701c'], [/3\s*ll/i, '#cc8a12'], [/u1[68]|u20/i, '#7b45cf'], [/zusatz|spezial/i, '#2196f3'],
   [/turnier/i, '#b8901a']
 ];
