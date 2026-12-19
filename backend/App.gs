@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.34',
+  VERSION: '0.9.36',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -100,11 +100,23 @@ var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'prae
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
+// 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
+var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'unterschrift', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
+  'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
+  'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
+  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+function appProfilCacheVerwerfen_() {
+  try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
+}
+
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
   APP_MEMO = {};   // 0.9.32: Grunddaten je Anfrage frisch aus dem Cache
   APP_ANSICHT = String(a.ansicht || '');
   APP_FUER = String(a.fuer || '').trim().toUpperCase();
+  if (APP_PROFIL_LESEN.indexOf(APP_AKTION) < 0) appProfilCacheVerwerfen_();   // 0.9.36: alles außer reinem Lesen kann ein Profil ändern
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
