@@ -1512,3 +1512,75 @@ li.mit-kopf > details, li.mit-kopf > .tr-name, li.mit-kopf > .anw-name { flex: 1
 .einfuegen .einf-weg { grid-column: 1 / -1; justify-self: start; }
 .einfuegen .einf-weg[hidden] { display: none; }
 .te-punkt > .pb-knopf { grid-column: 2; justify-self: start; width: auto; margin: 0; min-height: 40px; padding: 0 16px; font-size: .9rem; }
+
+/* ── 0.9.39: Zeitachse nicht mehr abgeschnitten (15:00 statt 5:00), Zu-/Absagen im Block, keine Liste unter der Tagesansicht ── */
+.wr-raster { grid-template-columns: 40px repeat(7, minmax(0, 1fr)); }
+.wr-stunde { white-space: nowrap; }
+.wr-wisch { scroll-padding-left: 40px; }
+.wr-wisch .wr-raster { grid-template-columns: 40px repeat(7, calc((100cqw - 40px) / 3)); }
+.wr-raster-tag { grid-template-columns: 44px minmax(0, 1fr); }
+@media (min-width: 700px) {
+  .wr-raster, .wr-wisch .wr-raster { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+  .wr-wisch { scroll-padding-left: 44px; }
+  .wr-raster-tag { grid-template-columns: 44px minmax(0, 1fr); }
+}
+.wr-block .wr-zahlen { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; opacity: 1; }
+.wr-zahlen b { font-weight: 700; background: rgba(0, 0, 0, 0.28); border-radius: 999px; padding: 0 6px; line-height: 1.5; white-space: nowrap; }
+.wr-block.tk-aus .wr-zahlen { display: none; }
+
+/* ── 0.9.40: Anwesenheit – Tipp auf die Leiste zeigt alle Termine mit Absagegrund ── */
+.anw-zeile { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px; padding: 2px 0; }
+.anw-zeile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.anw-pfeil { display: inline-block; color: var(--gold); transition: transform 0.15s; }
+.anw-zeile.offen .anw-pfeil { transform: rotate(90deg); }
+.anw-liste li.anw-zeile > .anw-verlauf { grid-column: 1 / -1; grid-row: auto; cursor: default; min-width: 0; }
+.anw-liste li.anw-zeile { grid-template-columns: 54px minmax(6em, 30%) minmax(0, 1fr) auto; }
+@media (max-width: 420px) { .anw-liste li.anw-zeile { grid-template-columns: 54px minmax(0, 1fr) auto; } }
+.anw-verlauf ul { list-style: none; margin: 4px 0 6px; padding: 6px 8px; display: grid; gap: 4px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.anw-verlauf li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 0 8px; font-size: 0.82rem; padding: 3px 0 3px 8px; border-left: 4px solid var(--z, transparent); }
+.anw-v-datum { font-variant-numeric: tabular-nums; color: var(--text-leise); }
+.anw-v-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anw-v-a { grid-column: 2; color: var(--text-leise); }
+.anw-v-a b { color: var(--text); }
+.anw-teil-z { --z: var(--gruen); }
+.anw-krank-z { --z: #f0a030; }
+.anw-ab-z { --z: var(--rot); }
+.anw-offen-z { --z: color-mix(in srgb, var(--text-leise) 45%, transparent); }
+
+/* ═══ 0.9.41 (Basti 19.12.): Knöpfe im Pillen-Format wie „Dokument scannen / Datei / Foto“ ═══
+   Ausnahmen (bleiben rechteckig): Fußzeile (.navi) und Kalender (Ansicht-Umschalter Liste/Tag/Woche/Monat, Blättern-Pfeile, Tageskopf).
+   Termin-Blöcke bleiben unverändert. Text überall mittig. */
+.knopf, .knopf-leise, .knopf-mini, .kader-knopf, .chip, .umschalter button { text-align: center; justify-content: center; align-items: center; line-height: 1.2; }
+a.knopf, label.knopf, a.knopf-leise, label.knopf-leise, a.knopf-mini, label.knopf-mini { display: flex; text-decoration: none; }
+/* Hauptknöpfe: goldene Pille mit Glanz */
+.knopf { border-radius: 999px; border: 0; background: linear-gradient(135deg, var(--gold-hell), var(--gold)); color: var(--auf-gold); font-weight: 700;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 1px 0 rgba(255,255,255,.35); transform: none; padding-left: 18px; padding-right: 18px; }
+.knopf:hover, .knopf:focus-visible { background: linear-gradient(135deg, color-mix(in srgb, var(--gold-hell) 85%, #fff), var(--gold)); }
+.knopf:active:not(:disabled) { transform: translateY(1px) scale(.98); box-shadow: 0 3px 8px color-mix(in srgb, var(--gold) 30%, transparent); }
+.knopf:disabled { box-shadow: none; }
+.knopf-warn { background: linear-gradient(135deg, #e5534b, #c62828); color: #fff; box-shadow: 0 6px 16px rgba(198,40,40,.35), inset 0 1px 0 rgba(255,255,255,.25); }
+.knopf-warn:hover, .knopf-warn:focus-visible { background: linear-gradient(135deg, #ef6a62, #d32f2f); }
+/* Nebenknöpfe, Auswahl-Chips, Umschalter, kleine Knöpfe: Umriss-Pille; gewählt = gold gefüllt */
+.knopf.knopf-leise, .knopf-leise, .kader-knopf, .chip, .umschalter button, .knopf-mini, .pb-knopf-leise {
+  border-radius: 999px; background: color-mix(in srgb, var(--gold) 8%, transparent); color: var(--gold);
+  border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--rand)); box-shadow: none; transform: none; font-weight: 700; }
+.knopf-leise:hover, .knopf-leise:focus-visible, .knopf-mini:hover, .knopf-mini:focus-visible { background: color-mix(in srgb, var(--gold) 16%, transparent); }
+.knopf-leise:active:not(:disabled), .kader-knopf:active, .chip:active, .umschalter button:active, .knopf-mini:active:not(:disabled) { transform: scale(.98); box-shadow: none; background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.kader-knopf.aktiv, .chip.aktiv, .umschalter button.aktiv { background: linear-gradient(135deg, var(--gold-hell), var(--gold)); color: var(--auf-gold); border-color: transparent; transform: none;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 1px 0 rgba(255,255,255,.35); }
+.knopf-warnung { background: color-mix(in srgb, var(--rot) 8%, transparent); }
+.umschalter { gap: 8px; }
+/* Kopfzeile: Pille, Farben bleiben schwarz/gold */
+.kopf > .ansicht-leiste .umschalter button { border-radius: 999px; background: linear-gradient(180deg, #232323, #111); color: #d5ae49; border: 1.5px solid rgba(213,174,73,.6);
+  box-shadow: 0 3px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+.kopf > .ansicht-leiste .umschalter button.aktiv { background: linear-gradient(135deg, #f0d27a, #d5ae49); color: #1a1a1a; border-color: transparent; box-shadow: 0 4px 14px rgba(213,174,73,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+/* Ausnahme Kalender: Ansicht-Umschalter und Blättern-Pfeile bleiben rechteckige 3D-Tasten wie bisher */
+.umschalter.sicht-umschalter { gap: 6px; }
+.sicht-umschalter button, .blaettern .knopf-mini { border-radius: 9px; transform: none;
+  color: var(--gold); border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 12%, var(--flaeche)), color-mix(in srgb, var(--text) 4%, var(--flaeche)));
+  box-shadow: 0 3px 0 color-mix(in srgb, #000 55%, var(--flaeche)), 0 4px 5px rgba(0, 0, 0, 0.3), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent); }
+.sicht-umschalter button:active, .blaettern .knopf-mini:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, #000 55%, var(--flaeche)), inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+.sicht-umschalter button.aktiv { color: var(--auf-gold); border-color: color-mix(in srgb, var(--gold) 70%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 82%, #000), var(--gold)); transform: translateY(3px); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.45); }
+.blaettern .knopf-mini:disabled { box-shadow: none; }

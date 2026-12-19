@@ -84,7 +84,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#start'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
