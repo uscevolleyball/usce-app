@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.42',
+  VERSION: '0.9.44',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -92,7 +92,7 @@ function doPost(e) {
 
 /** Verteilt eine Anfrage auf die Aktion. Getrennt von doPost, damit es ohne Web-App testbar ist. */
 // Schnupperer (nur Rolle „gast“) dürfen nur diese Aktionen – alles andere ist für sie gesperrt.
-var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest'];
+var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest', 'feedback'];
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
@@ -106,7 +106,7 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
-  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'feedback'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -249,6 +249,7 @@ function appVerarbeiten_(a) {
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
     case 'trikotBezahlt': return appMitSitzung_(a.token, function (b) { return appTrikotBezahltSetzen_(b, a); });   // 0.9.32
+    case 'feedback':      return appMitSitzung_(a.token, function (b) { return appFeedback_(b, a); });   // 0.9.43
     case 'kindEinloesen': return appKindEinloesen_(a);
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
@@ -2938,3 +2939,94 @@ function appSpieltagOrt_(text) {
   return m ? m[1].trim() : '';
 }
 function appIstHeimOrt_(ort) { return APP_HEIM_RE.test(String(ort || '')); }
+
+
+// ───────────── 0.9.43: Feedback aus der Fußzeile (Basti 19.12.) ─────────────
+// Absender wählbar (eigenes Profil oder anonym), Betreff, formatierter Text (beliebig lang), Bilder.
+// Geht als E-Mail an das Vereinspostfach (= Konto, unter dem die API läuft). Andere Adresse: Skripteigenschaft FEEDBACK_AN.
+// Anonym heißt: Die Mail enthält weder Name noch E-Mail-Adresse, es wird nichts dazu gespeichert.
+var APP_FB = { BETREFF_MAX: 150, BILDER_MAX: 10, BILD_MAX: 4 * 1024 * 1024, BILDER_GESAMT: 18 * 1024 * 1024, TEXT_MAX: 2000000, KOERPER_MAX: 150000,
+  PRO_STUNDE: 10 };
+var APP_FB_TAGS = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', ul: 'ul', ol: 'ol', li: 'li', p: 'p', div: 'div',
+  br: 'br', blockquote: 'blockquote', h3: 'h3', h4: 'h3', h2: 'h3' };
+
+/** Nur einfache Formatierung durchlassen (keine Attribute, keine Links, keine Skripte); Text bleibt maskiert. */
+function appFbHtmlSauber_(html) {
+  var s = String(html || '').replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|head|title|iframe|object|svg|math|template)\b[\s\S]*?<\/\1\s*>/gi, '');
+  return s.replace(/<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>|[<>]/g, function (m, zu, tag) {
+    if (!tag) return m === '<' ? '&lt;' : '&gt;';
+    var t = APP_FB_TAGS[tag.toLowerCase()];
+    if (!t) return '';
+    if (t === 'br') return zu ? '' : '<br>';
+    return '<' + (zu ? '/' : '') + t + '>';
+  }).replace(/&(?!(?:[a-zA-Z]{2,8}|#\d{1,6}|#x[0-9a-fA-F]{1,6});)/g, '&amp;');
+}
+
+function appFbAn_() {
+  var an = String(PropertiesService.getScriptProperties().getProperty('FEEDBACK_AN') || '').trim();
+  if (!an) { try { an = Session.getEffectiveUser().getEmail(); } catch (x) { an = ''; } }
+  return an || 'usce.volleyball@gmail.com';
+}
+
+function appFeedback_(b, a) {
+  var anonym = a.anonym === true;
+  var betreff = String(a.betreff || '').replace(/\s+/g, ' ').trim();
+  var text = String(a.text || '').trim();
+  var bilder = Array.isArray(a.bilder) ? a.bilder : [];
+  if (!betreff) return appFehler_('EINGABE', 'Bitte einen Betreff eingeben.');
+  if (betreff.length > APP_FB.BETREFF_MAX) return appFehler_('EINGABE', 'Der Betreff ist zu lang (höchstens ' + APP_FB.BETREFF_MAX + ' Zeichen).');
+  if (!text && !bilder.length) return appFehler_('EINGABE', 'Bitte schreib eine Nachricht oder füge ein Bild hinzu.');
+  if (String(a.html || '').length > APP_FB.TEXT_MAX) return appFehler_('EINGABE', 'Die Nachricht ist zu lang. Bitte auf zwei Nachrichten aufteilen.');
+  if (bilder.length > APP_FB.BILDER_MAX) return appFehler_('EINGABE', 'Höchstens ' + APP_FB.BILDER_MAX + ' Bilder je Nachricht.');
+
+  // Schutz vor versehentlichem Mehrfachsenden (zählt je Konto, nur kurzlebig im Cache – auch bei anonym nichts Dauerhaftes)
+  var cache = CacheService.getScriptCache(), ck = 'fb:' + appHash_(b.email).slice(0, 16), n = Number(cache.get(ck) || 0);
+  if (n >= APP_FB.PRO_STUNDE) return appFehler_('ZUVIEL', 'Du hast in der letzten Stunde schon ' + n + ' Nachrichten geschickt. Bitte später nochmals.');
+
+  var anhang = [], inline = {}, gesamt = 0, bildHtml = [];
+  for (var i = 0; i < bilder.length; i++) {
+    var x = bilder[i] || {}, mime = String(x.mime || ''), daten = String(x.daten || '');
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(mime) || !/^[A-Za-z0-9+\/=]+$/.test(daten)) return appFehler_('EINGABE', 'Bild ' + (i + 1) + ' ist nicht lesbar (bitte JPG oder PNG).');
+    var groesse = Math.floor(daten.length * 3 / 4);
+    if (groesse > APP_FB.BILD_MAX) return appFehler_('EINGABE', 'Bild ' + (i + 1) + ' ist zu groß.');
+    gesamt += groesse;
+    if (gesamt > APP_FB.BILDER_GESAMT) return appFehler_('EINGABE', 'Die Bilder sind zusammen zu groß. Bitte weniger Bilder anhängen.');
+    var endung = mime.split('/')[1].replace('jpeg', 'jpg');
+    var name = 'Bild-' + (i + 1) + '.' + endung;
+    var blob = Utilities.newBlob(Utilities.base64Decode(daten), mime, name);
+    inline['bild' + i] = blob;
+    bildHtml.push('<p style="margin:12px 0 4px;color:#555;font-size:12px">' + appHtml_(name) + '</p><img src="cid:bild' + i
+      + '" alt="' + appHtml_(name) + '" style="max-width:100%;height:auto;border:1px solid #ddd;border-radius:6px">');
+  }
+
+  var inhalt = appFbHtmlSauber_(a.html) || ('<p>' + appHtml_(text).replace(/\n/g, '<br>') + '</p>');
+  var zeit = Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy HH:mm');
+  var info = [['Von', anonym ? 'Anonym' : appHtml_(b.name || '') + ' &lt;' + appHtml_(b.email) + '&gt;'], ['Gesendet', zeit],
+    ['App-Version', appHtml_(String(a.version || '').slice(0, 20))], ['Reiter', appHtml_(String(a.seite || '').slice(0, 40))],
+    ['Gerät', appHtml_(String(a.geraet || '').slice(0, 40))]].filter(function (z) { return z[1]; });
+  var kopf = '<table style="border-collapse:collapse;font-size:13px;color:#333;margin-bottom:14px">' + info.map(function (z) {
+    return '<tr><td style="padding:2px 12px 2px 0;color:#777">' + z[0] + '</td><td style="padding:2px 0">' + z[1] + '</td></tr>';
+  }).join('') + '</table>';
+  var rahmen = function (mitte) {
+    return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111">'
+      + '<div style="border-bottom:3px solid #D5AE49;padding-bottom:6px;margin-bottom:12px;font-weight:bold;font-size:16px">App-Feedback: ' + appHtml_(betreff) + '</div>'
+      + kopf + mitte + bildHtml.join('') + '</div>';
+  };
+  var html = rahmen('<div style="border-left:3px solid #2E7D32;padding:4px 0 4px 12px">' + inhalt + '</div>');
+  var klartext = 'App-Feedback: ' + betreff + '\nVon: ' + (anonym ? 'Anonym' : (b.name || '') + ' <' + b.email + '>') + '\nGesendet: ' + zeit + '\n\n' + text;
+  if (html.length > APP_FB.KOERPER_MAX) {   // Mail-Text ist bei Apps Script begrenzt → lange Nachricht als Anhang
+    anhang.push(Utilities.newBlob('<!DOCTYPE html><meta charset="utf-8"><title>' + appHtml_(betreff) + '</title>' + rahmen(inhalt), 'text/html', 'Feedback.html'));
+    html = rahmen('<p><b>Die Nachricht ist sehr lang und hängt vollständig als „Feedback.html“ an.</b></p>');
+    klartext = klartext.slice(0, 20000) + '\n\n[… vollständig im Anhang Feedback.html]';
+  }
+  if (MailApp.getRemainingDailyQuota() < 1) return appFehler_('KONTINGENT', 'Der Verein kann heute keine Mails mehr senden. Bitte morgen nochmals versuchen.');
+  var mail = { to: appFbAn_(), subject: 'App-Feedback: ' + betreff + (anonym ? ' (anonym)' : ' · ' + (b.name || b.email)),
+    body: klartext, htmlBody: html, name: APP.ABSENDER + ' · Feedback' };
+  if (bildHtml.length) mail.inlineImages = inline;
+  if (anhang.length) mail.attachments = anhang;
+  if (!anonym && b.email) mail.replyTo = b.email;
+  MailApp.sendEmail(mail);
+  cache.put(ck, String(n + 1), 3600);
+  return { ok: true, text: 'Deine Nachricht ist beim Verein angekommen' + (anonym ? ' (anonym).' : '.') };
+}
