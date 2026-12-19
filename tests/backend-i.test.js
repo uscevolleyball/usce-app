@@ -209,6 +209,7 @@ BEN.z.push([true, 'Brunthaler Marianne', 'marianne@example.org', 'Vorstand, Trai
 ML.z.push(['Aktiv', true, 'Lena', 'Lang', 2012, '', 'U14 LK', '', 'lena@example.org', '', '', '', '', false, false, false, false, false, 'M0010', '']);
 ML.z.push(['Aktiv', true, 'Max', 'Moser', 2012, '', 'U14 LK', '', 'max@example.org', '', '', '', '', false, false, false, false, false, 'M0011', '']);
 ML.z.push(['Aktiv', true, 'Mia', 'Moser', 2013, '', 'U14 LK', '', 'max@example.org', '', '', '', '', false, false, false, false, false, 'M0012', '']);
+ML.z.push(['Aktiv', true, 'Ulli', 'Ulrich', 2010, '', 'U16 LK', '', 'ulli@example.org', '', '', '', '', false, false, false, false, false, 'M0013', '']);   // 0.9.40: anderes Team im selben Training
 const jkZeile = d => JK.z.findIndex(r => r[0] === wt(d));
 JK.z[jkZeile(plus(-1))] = [wt(plus(-1)), 'U14 LK', 'Cup', ''];
 JK.z[jkZeile(plus(5))] = [wt(plus(5)), 'U14 LK', 'Turnier', ''];
@@ -216,6 +217,8 @@ JK.z[jkZeile(plus(12))] = [wt(plus(12)), 'Kleinfeld', 'EUG2', ''];
 // vergangene Antworten (8 Spalten wie der bestehende Tab)
 ZU.z.push(['lk1', de(plus(-2)), 'Leistungskader', 'Lang Lena', 'lena@example.org', 'zu', '', new Date()]);
 ZU.z.push(['lk1', de(plus(-2)), 'Leistungskader', 'Moser Max', 'max@example.org', 'ab', '', new Date(), 'krank']);
+ZU.z.push(['lk1', de(plus(-2)), 'Leistungskader', 'Ulrich Ulli', 'ulli@example.org', 'zu', '', new Date()]);
+ZU.z.push(['lk1', de(plus(-2)), 'Leistungskader', 'Gast Gerda', 'gerda@example.org', 'zu', '', new Date()]);   // ohne Memberlist, gemeinsames Training
 ZU.z.push(['f1', de(plus(-4)), 'Ferientraining U14', 'Lang Lena', 'lena@example.org', 'zu', '', new Date()]);
 ZU.z.push(['T|' + iso(plus(-1)) + '|U14 LK', de(plus(-1)), 'Turnier: Cup', 'Lang Lena', 'lena@example.org', 'zu', '', new Date()]);
 const lena = sitzung('lena@example.org'), max = sitzung('max@example.org'), marianne = sitzung('marianne@example.org');
@@ -272,6 +275,11 @@ pruef(JSON.stringify(P_('Lena Lang').tr) === '[1,0,0,1]' && JSON.stringify(P_('L
 pruef(JSON.stringify(P_('Max Moser').tr) === '[0,1,0,1]', 'Max krank: ' + JSON.stringify(P_('Max Moser')));
 pruef(JSON.stringify(P_('Mia Moser').tr) === '[0,0,0,2]', 'Mia ohne Rückmeldung: ' + JSON.stringify(P_('Mia Moser')));
 pruef(r.personen[0].name === 'Lena Lang', 'sortiert nach Teilnahme');
+// 0.9.40: Verlauf je Person mit Absagegrund, neueste zuerst
+const vMax = P_('Max Moser').verlauf.filter(v => v.f === 'tr');
+pruef(vMax.length === 2 && vMax.some(v => v.a === 1 && /^Krank/.test(v.g)) && vMax.some(v => v.a === 3) && vMax[0].d >= vMax[1].d, 'Verlauf Max: ' + JSON.stringify(vMax));
+pruef(P_('Lena Lang').verlauf.some(v => v.f === 'tu' && v.a === 0), 'Verlauf Lena enthält Turnier');
+pruef(!r.personen.some(p => p.ohneListe || /Ulli|Gerda/.test(p.name)), 'nur Spieler:innen des Teams (U16 LK und Gast aus gemeinsamem Training nicht): ' + r.personen.map(p => p.name).join(', '));
 r = call({ aktion: 'anwesenheit', token: toni, ansicht: 'trainer', kader: 'U14 LK' });
 pruef(r.fehler === 'ROLLE', 'fremder Kader gesperrt');
 r = call({ aktion: 'anwesenheit', token: rita, ansicht: 'obmann', kader: 'Kleinfeld' });

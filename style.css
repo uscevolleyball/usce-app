@@ -1527,3 +1527,22 @@ li.mit-kopf > details, li.mit-kopf > .tr-name, li.mit-kopf > .anw-name { flex: 1
 .wr-block .wr-zahlen { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; opacity: 1; }
 .wr-zahlen b { font-weight: 700; background: rgba(0, 0, 0, 0.28); border-radius: 999px; padding: 0 6px; line-height: 1.5; white-space: nowrap; }
 .wr-block.tk-aus .wr-zahlen { display: none; }
+
+/* ── 0.9.40: Anwesenheit – Tipp auf die Leiste zeigt alle Termine mit Absagegrund ── */
+.anw-zeile { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px; padding: 2px 0; }
+.anw-zeile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.anw-pfeil { display: inline-block; color: var(--gold); transition: transform 0.15s; }
+.anw-zeile.offen .anw-pfeil { transform: rotate(90deg); }
+.anw-liste li.anw-zeile > .anw-verlauf { grid-column: 1 / -1; grid-row: auto; cursor: default; min-width: 0; }
+.anw-liste li.anw-zeile { grid-template-columns: 54px minmax(6em, 30%) minmax(0, 1fr) auto; }
+@media (max-width: 420px) { .anw-liste li.anw-zeile { grid-template-columns: 54px minmax(0, 1fr) auto; } }
+.anw-verlauf ul { list-style: none; margin: 4px 0 6px; padding: 6px 8px; display: grid; gap: 4px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.anw-verlauf li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 0 8px; font-size: 0.82rem; padding: 3px 0 3px 8px; border-left: 4px solid var(--z, transparent); }
+.anw-v-datum { font-variant-numeric: tabular-nums; color: var(--text-leise); }
+.anw-v-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anw-v-a { grid-column: 2; color: var(--text-leise); }
+.anw-v-a b { color: var(--text); }
+.anw-teil-z { --z: var(--gruen); }
+.anw-krank-z { --z: #f0a030; }
+.anw-ab-z { --z: var(--rot); }
+.anw-offen-z { --z: color-mix(in srgb, var(--text-leise) 45%, transparent); }
