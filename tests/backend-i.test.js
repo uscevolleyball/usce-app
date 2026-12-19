@@ -444,4 +444,18 @@ ctx.appEintrittMerken_('M0012', iso(plus(40)));
 r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });
 pruef(r.weitere[0].karte.zeilen.filter(z => z.feld).every(z => z.faellig >= iso(plus(54))), 'Eintrittsregel: 2 Wochen ab Anmeldung, wenn später: ' + JSON.stringify(r.weitere[0].karte.zeilen.map(z => z.faellig)));
 pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
+// 0.9.42: „Spielt in“ an die Memberlist angleichen (Basti ändert Kader direkt im Sheet)
+{
+  const zeileVon = (mail) => BEN.z.find(z => z[2] === mail);
+  zeileVon('lena@example.org')[8] = 'U14 LK, Leistungskader'; zeileVon('lena@example.org')[9] = 'M0010';   // „Leistungskader“ = Trainingsname, selbst gewählt
+  ML.z.find(z => z[18] === 'M0010')[6] = 'KF+';                          // Lena wechselt in die neue Gruppe
+  ML.z.find(z => z[18] === 'M0011')[6] = 'KF+';                          // Max wechselt, Schwester Mia bleibt U14 LK
+  ctx.CacheService.getScriptCache().put('gen', 'z' + Date.now(), 1); ctx.APP_MEMO = {};
+  const vor = ctx.AppSpieltVorschau();
+  pruef(vor.geaendert === 2 && zeileVon('lena@example.org')[8] === 'U14 LK, Leistungskader', 'Vorschau ändert nichts: ' + JSON.stringify(vor.aenderungen));
+  ctx.AppSpieltAbgleichen();
+  pruef(zeileVon('lena@example.org')[8] === 'Leistungskader, KF+', 'Lena: alter Kader weg, KF+ dazu, Trainingsname bleibt: ' + zeileVon('lena@example.org')[8]);
+  pruef(zeileVon('max@example.org')[8] === 'U14 LK, KF+', 'Geschwister vereinigt, alter Kader U16 LK weg: ' + zeileVon('max@example.org')[8]);
+  pruef(ctx.AppSpieltVorschau().geaendert === 0, 'zweiter Lauf ändert nichts');
+}
 console.log('backend-i: ' + ok + ' Prüfungen ok');
