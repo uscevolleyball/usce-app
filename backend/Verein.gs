@@ -1994,37 +1994,55 @@ function appAnwesenheit_(b, a) {
   // Personen: aktive Mitglieder des Kaders; Antworten über Namen, sonst über die E-Mail (Eltern-Zugang)
   var personen = aktiv.filter(function (x) { return x.kader.indexOf(kader) >= 0; }).map(function (x) {
     return { name: x.vorname + ' ' + x.nachname, schluessel: appNamensSchluessel_(x.vorname + ' ' + x.nachname), email: appEmail_(x.email),
-      tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], kopf: appKopfNachId_(x.id, aktiv) };
+      tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], kopf: appKopfNachId_(x.id, aktiv), verlauf: [] };
   });
-  var finden = function (z) {
+  // 0.9.40 (Basti 19.12.): Nur wer dem gewählten Team zugeordnet ist. Wer im selben Training mittrainiert, aber in der
+  // Memberlist einem anderen Kader angehört (z. B. 2LLD in Walters Training mit U18 T1), zählt hier nicht mit.
+  var anderswo = {};
+  aktiv.forEach(function (x) {
+    if (x.kader.indexOf(kader) >= 0) return;
+    anderswo['n:' + appNamensSchluessel_(x.vorname + ' ' + x.nachname)] = true;
+    var e = appEmail_(x.email); if (e) anderswo['e:' + e] = true;
+  });
+  var finden = function (z, t) {
     var s = appNamensSchluessel_(z.name), e = appEmail_(z.email);
     var p = personen.filter(function (x) { return x.schluessel === s; })[0];
     if (!p) p = personen.filter(function (x) { return e && x.email === e; })[0];
-    if (!p) {   // z. B. Erwachsene mit App-Zugang, die (noch) nicht in der Memberlist stehen
-      p = { name: z.name, schluessel: s, email: e, tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], ohneListe: true };
-      personen.push(p);
-    }
+    if (p) return p;
+    if (anderswo['n:' + s] || (e && anderswo['e:' + e])) return null;   // gehört zu einem anderen Team
+    if (t && appListe_(t.kader).length > 1) return null;                // gemeinsames Training: ohne Memberlist nicht zuordenbar
+    // z. B. Erwachsene mit App-Zugang, die (noch) nicht in der Memberlist stehen (nur bei Trainings dieses einen Teams)
+    p = { name: z.name, schluessel: s, email: e, tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], ohneListe: true, verlauf: [] };
+    personen.push(p);
     return p;
   };
   var zaehlen = function (liste, feld) {
     liste.forEach(function (t) {
       var gesehen = {};
       (zusagen[t.id] || []).forEach(function (z) {
-        var p = finden(z);
-        if (gesehen[p.schluessel]) return;
+        var p = finden(z, feld === 'tr' ? t : null);
+        if (!p || gesehen[p.schluessel]) return;
         gesehen[p.schluessel] = true;
         var i = z.antwort === 'zu' ? 0 : z.grund === 'krank' ? 1 : 2;
         p[feld][i]++;
         if (i === 1 && feld === 'tr') p.krankTage.push(t.datum);
+        // 0.9.40: Verlauf je Person (Tipp auf die Leiste) mit Absagegrund
+        var g = i ? [APP_ABSAGE_GRUENDE[z.grund] || '', String(z.kommentar || '').trim()].filter(String).join(': ') : '';
+        p.verlauf.push({ d: t.datum, b: t.beginn || '', f: feld, n: t.training || t.titel || '', a: i, g: g, s: !!z.spaet });
       });
-      personen.forEach(function (p) { if (!gesehen[p.schluessel]) p[feld][3]++; });
+      personen.forEach(function (p) {
+        if (gesehen[p.schluessel]) return;
+        p[feld][3]++;
+        p.verlauf.push({ d: t.datum, b: t.beginn || '', f: feld, n: t.training || t.titel || '', a: 3, g: '', s: false });
+      });
     });
   };
   zaehlen(trainings, 'tr');
   zaehlen(turniere, 'tu');
   // Personen ohne Memberlist-Eintrag nur zeigen, wenn sie überhaupt geantwortet haben
   r.personen = personen.filter(function (p) { return !p.ohneListe || p.tr[3] < trainings.length || p.tu[3] < turniere.length; }).map(function (p) {
-    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe, kopf: p.kopf || null };
+    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe, kopf: p.kopf || null,
+      verlauf: p.verlauf.sort(function (x, y) { return (y.d + y.b).localeCompare(x.d + x.b); }) };
   }).sort(function (x, y) { return (y.tr[0] - x.tr[0]) || (y.tu[0] - x.tu[0]) || x.name.localeCompare(y.name, 'de'); });
   r.trainings = trainings.length;
   r.turniere = turniere.length;

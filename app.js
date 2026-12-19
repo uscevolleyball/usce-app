@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.39';
+const APP_VERSION = '0.9.40';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -4458,8 +4458,20 @@ function anwKarte(titel, r, feld, gesamt, zuletzt, leer) {
   return `<section class="karte"><h2>${titel}</h2>
       <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · Teilnahme gesamt ${quote} %</p>
       <ul class="anw-legende">${ANW_FARBEN.map((f, i) => `<li><span class="${f[1]}"></span>${f[0]} (${summe[i]})</li>`).join('')}</ul>
-      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name">${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
-        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span></li>`).join('')}</ul></section>`;
+      <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf anw-zeile" data-anw-person="${esc(feld + ':' + p.name)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(p.name)}: alle ${feld === 'tr' ? 'Trainings' : 'Turniere'} anzeigen">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name"><span class="anw-pfeil" aria-hidden="true">▸</span> ${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
+        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span>${anwVerlauf(p, feld)}</li>`).join('')}</ul></section>`;
+}
+
+/** 0.9.40 (Basti 19.12.): Tipp auf die Leiste einer Person → alle Termine mit Antwort und Absagegrund. */
+const ANW_SYMBOL = ['✓', '🤒', '✗', '–'];
+function anwVerlauf(p, feld) {
+  const liste = (p.verlauf || []).filter((v) => v.f === feld);
+  if (!liste.length) return '<div class="anw-verlauf" hidden><p class="hinweis klein">Keine Termine.</p></div>';
+  return `<div class="anw-verlauf" hidden><ul>${liste.map((v) => {
+    const dt = new Date(v.d + 'T12:00:00');
+    const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'ohne Rückmeldung' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, ohne Grund'));
+    return `<li class="${ANW_FARBEN[v.a][1]}-z"><span class="anw-v-datum">${WT[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</span><span class="anw-v-name">${esc(v.n)}</span><span class="anw-v-a"><b>${ANW_SYMBOL[v.a]}</b> ${esc(text)}${v.s ? ' <span class="hinweis klein">(spät)</span>' : ''}</span></li>`;
+  }).join('')}</ul></div>`;
 }
 
 function anwesenheitLaden(kader) {
@@ -4478,6 +4490,16 @@ function anwesenheitLaden(kader) {
       + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
       + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
     bilderLaden(ziel);   // 0.9.34
+    ziel.querySelectorAll('[data-anw-person]').forEach((z) => {
+      const auf = (e) => {
+        if (e.target.closest('a, .anw-verlauf')) return;   // Kopf → Profil; im Verlauf scrollen/markieren erlaubt
+        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const v = z.querySelector('.anw-verlauf'), offen = v.hidden;
+        v.hidden = !offen; z.setAttribute('aria-expanded', String(offen)); z.classList.toggle('offen', offen);
+      };
+      z.addEventListener('click', auf); z.addEventListener('keydown', auf);
+    });
     ziel.querySelectorAll('[data-anw-kader]').forEach((k) => k.addEventListener('click', () => {
       schreiben('usce.anwKader', k.dataset.anwKader);
       anwesenheitLaden(k.dataset.anwKader);
