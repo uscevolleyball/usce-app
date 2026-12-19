@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.35';
+const APP_VERSION = '0.9.36';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -498,8 +498,9 @@ function vorladenStarten(b) {
   if (!b || b !== benutzer || b.gesperrt || istGast(b) || document.hidden) return;
   const jetzt = $('seite').dataset.seite || 'start';
   if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, Date.now() - vorladenStand.zeit > VORRAT_GUELTIG); return; }
-  const st = stapelVon(jetzt);
-  const alle = naviEintraege(b).reduce((l, e) => l.concat(e.seiten || [e.seite]), []);
+  const st = stapelVon(jetzt), eintraege = naviEintraege(b);
+  // 0.9.36: Reihenfolge – aktueller Stapel, dann einzelne Tasten (z. B. Profil, Buffet: ein Tipp entfernt), dann die übrigen Stapel
+  const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
   vorladenStand = { zeit: Date.now(), stapel: st.id };
   vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt));
 }
@@ -4679,9 +4680,9 @@ function trainerEinrichtungHtml() {
       <div><strong>${titel}</strong><span class="hinweis klein">${text}</span></div>${knopf || ''}</li>`;
   return `<ul class="te-liste">
       ${punkt(true, 'Sprache', 'Eingestellt: ' + sprache + '. Ändern im Menü ☰ → Sprache.')}
-      ${punkt(false, 'Profilbild &amp; Spitzname', 'Damit dich deine Spieler:innen in Terminen erkennen.', '<a class="knopf knopf-klein knopf-leise" href="#profil" data-te-zu>Zum Profil</a>')}
-      ${punkt(push, 'Benachrichtigungen', push ? 'Eingeschaltet.' : 'Damit du Absagen sofort erfährst.', push ? '' : '<button type="button" class="knopf knopf-klein knopf-leise" data-te-menue="menuePush">Einschalten</button>')}
-      ${punkt(false, 'Kalender-Abo', 'Deine Trainings automatisch im Handy-Kalender (kostenlos).', '<button type="button" class="knopf knopf-klein knopf-leise" data-te-menue="menueKalender">Abo einrichten</button>')}
+      ${punkt(false, 'Profilbild &amp; Spitzname', 'Damit dich deine Spieler:innen in Terminen erkennen.', `<a class="pb-knopf pb-knopf-umriss te-knopf" href="#profil" data-te-zu>${ikon('person')}<span>Zum Profil</span></a>`)}
+      ${punkt(push, 'Benachrichtigungen', push ? 'Eingeschaltet.' : 'Damit du Absagen sofort erfährst.', push ? '' : `<button type="button" class="pb-knopf pb-knopf-umriss te-knopf" data-te-menue="menuePush">${ikon('glocke')}<span>Einschalten</span></button>`)}
+      ${punkt(false, 'Kalender-Abo', 'Deine Trainings automatisch im Handy-Kalender (kostenlos).', `<button type="button" class="pb-knopf pb-knopf-umriss te-knopf" data-te-menue="menueKalender">${ikon('kalender')}<span>Abo einrichten</span></button>`)}
     </ul>
     <p class="hinweis klein">Diese vier Punkte sind freiwillig – du kannst sie jederzeit später erledigen.</p>`;
 }
@@ -5073,13 +5074,28 @@ function alertMeldung(ziel, text) {
 
 // ── 0.9.16: „Einfügen“ wie in WhatsApp: Datei, Bild oder Dokument scannen (Kamera → PDF, mehrere Seiten) ──
 
+// 0.9.36 (Basti 19.12.): Knöpfe im Stil des Profilbild-Knopfs, schlanke Linien-Symbole statt Emojis
+const IKON = {
+  scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+  bild: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+  glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>'
+};
+function ikon(name, gr) {
+  return `<svg viewBox="0 0 24 24" width="${gr || 18}" height="${gr || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IKON[name]}</svg>`;
+}
+
 function einfuegenHtml() {
   return `<div class="einfuegen">
-      <label class="knopf knopf-klein knopf-leise">📎 Datei<input type="file" class="einf-datei" accept="application/pdf,image/*" hidden></label>
-      <label class="knopf knopf-klein knopf-leise">🖼️ Bild<input type="file" class="einf-bild" accept="image/*" hidden></label>
-      <label class="knopf knopf-klein knopf-leise">📷 Dokument scannen<input type="file" class="einf-scan" accept="image/*" capture="environment" hidden></label>
+      <label class="pb-knopf einf-gross">${ikon('scan')}<span>Dokument scannen</span><input type="file" class="einf-scan" accept="image/*" capture="environment" hidden></label>
+      <label class="pb-knopf pb-knopf-umriss">${ikon('datei')}<span>Datei</span><input type="file" class="einf-datei" accept="application/pdf,image/*" hidden></label>
+      <label class="pb-knopf pb-knopf-umriss">${ikon('bild')}<span>Foto</span><input type="file" class="einf-bild" accept="image/*" hidden></label>
       <span class="einf-name hinweis klein">Noch nichts eingefügt.</span>
-      <button type="button" class="knopf knopf-klein knopf-leise einf-weg" hidden>✕ Entfernen</button></div>`;
+      <button type="button" class="pb-knopf pb-knopf-leise einf-weg" hidden>${ikon('weg', 16)}<span>Entfernen</span></button></div>`;
 }
 
 function einfuegenDatei(form) { return form._einfuegen || null; }
@@ -5102,12 +5118,12 @@ document.addEventListener('change', async (e) => {
       form._scanSeiten = (form._scanSeiten || []).concat([await scanSeite(f)]);
       const pdf = scanPdf(form._scanSeiten), heute = new Date().toISOString().slice(0, 10);
       form._einfuegen = new File([pdf], `Scan_${heute}.pdf`, { type: 'application/pdf' });
-      name.textContent = `📄 Scan als PDF · ${form._scanSeiten.length} Seite${form._scanSeiten.length > 1 ? 'n' : ''} – „Dokument scannen“ fügt eine weitere Seite hinzu.`;
+      name.innerHTML = `${ikon('pdf', 16)} Scan als PDF · ${form._scanSeiten.length} Seite${form._scanSeiten.length > 1 ? 'n' : ''} – „Dokument scannen“ fügt eine weitere Seite hinzu.`;
     } catch (x) { name.textContent = 'Foto konnte nicht gelesen werden.'; }
   } else {
     form._scanSeiten = [];
     form._einfuegen = f;
-    name.textContent = (inp.classList.contains('einf-bild') ? '🖼️ ' : '📎 ') + f.name;
+    name.innerHTML = ikon(inp.classList.contains('einf-bild') ? 'bild' : 'datei', 16) + ' ' + esc(f.name);
   }
   weg.hidden = !form._einfuegen;
   inp.value = '';

@@ -1497,3 +1497,18 @@ li.mit-kopf > details, li.mit-kopf > .tr-name, li.mit-kopf > .anw-name { flex: 1
 /* 0.9.34: Anwesenheit mit Kopf – Raster statt Flex, damit der Balken Breite behält */
 .anw-liste li.mit-kopf { display: grid; grid-template-columns: 54px minmax(6em, 30%) 1fr auto; }
 @media (max-width: 420px) { .anw-liste li.mit-kopf { grid-template-columns: 54px 1fr auto; } .anw-liste li.mit-kopf .anw-balken { grid-column: 2 / -1; grid-row: 2; } .anw-liste li.mit-kopf > .pkopf, .anw-liste li.mit-kopf > .pkopf-link { grid-row: 1 / span 2; } }
+
+/* 0.9.36 (Basti 19.12.): Einfügen (Beleg) und Trainer-Einrichtung im Stil des Profilbild-Knopfs */
+.pb-knopf { justify-content: center; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.pb-knopf svg { flex: none; }
+.pb-knopf-umriss { background: color-mix(in srgb, var(--gold) 8%, transparent); color: var(--gold); border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--rand));
+  box-shadow: none; font-weight: 700; }
+.pb-knopf-umriss:active { background: color-mix(in srgb, var(--gold) 18%, transparent); box-shadow: none; }
+.einfuegen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
+.einfuegen label.pb-knopf { display: inline-flex; width: auto; margin: 0; cursor: pointer; }
+.einfuegen .einf-gross { grid-column: 1 / -1; }
+.einfuegen .einf-name { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.einfuegen .einf-name svg { color: var(--gold); flex: none; }
+.einfuegen .einf-weg { grid-column: 1 / -1; justify-self: start; }
+.einfuegen .einf-weg[hidden] { display: none; }
+.te-punkt > .pb-knopf { grid-column: 2; justify-self: start; width: auto; margin: 0; min-height: 40px; padding: 0 16px; font-size: .9rem; }
