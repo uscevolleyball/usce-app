@@ -1,4 +1,4 @@
-// Aufruf: node tests/backend-c.test.js backend/App.gs
+// Aufruf: node tests/backend-c.test.js backend/App.gs backend/Verein.gs
 // Phase C: Sondertage, Absagen, PRAE übermitteln, Belege – mit nachgebauter Trainerdatei
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
@@ -207,11 +207,16 @@ rech.z.pop(); rech.formeln = { '2,4': rech.formeln['2,4'] };   // wieder entfern
 
 // ── PRAE übermitteln ──
 assert.strictEqual(call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 9 }).fehler, 'STATUS', 'bereits freigegeben');
-assert.strictEqual(call({ aktion: 'praeVorschau', token: basti, jahr: sj + 1, monat: 8 }).fehler, 'ZU_FRUEH');
+// 0.9.47: Vorschau geht jederzeit, Übermitteln erst ab dem 1. des Folgemonats
+r = call({ aktion: 'praeVorschau', token: basti, jahr: sj + 1, monat: 8 });
+assert.ok(r.ok && r.uebermittelbar === false, JSON.stringify(r));
+assert.strictEqual(call({ aktion: 'praeUebermitteln', token: basti, jahr: sj + 1, monat: 8 }).fehler, 'ZU_FRUEH');
 assert.strictEqual(call({ aktion: 'praeVorschau', token: basti, jahr: sj + 5, monat: vm1 }).fehler, 'EINGABE');
 r = call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: vm1 });
 assert.ok(r.ok, JSON.stringify(r));
 // Tage 2 (20 €) und 9 (65 €) + 150 € Rechnung auf freie Tage 1 (120 €) und 3 (30 €)
+assert.deepStrictEqual(r.tage.map(t => [t.datum.slice(8), t.gruppen, t.turnier, t.stunden, t.betrag]), [['02', ['Kleinfeld 2:00'], '', 2, 20], ['09', ['U18 1:30'], 'Turnier', 1.5, 65]]);
+assert.strictEqual(r.bisher, r.tage.filter(t => t.fertig).reduce((x, t) => x + t.betrag, 0));
 assert.strictEqual(r.summe, 235); assert.strictEqual(r.einsatztage, 2); assert.strictEqual(r.rechnungen, 1);
 assert.strictEqual(gue.zelle(22, 44), 12, 'Monatsansicht zurückgestellt');
 r = call({ aktion: 'praeUebermitteln', token: basti, jahr: sj, monat: vm1 });
@@ -235,7 +240,22 @@ const z0 = ueb.z[ueb.getLastRow() - 1];
 assert.deepStrictEqual([z0[1], z0[2], z0[7]], [10, 'freigegeben', 'automatisch (0 €)']);
 assert.strictEqual(mails.length, 1, 'keine Mail bei 0 €');
 // Stammdaten fehlen
+r = call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 });
+assert.ok(r.ok, JSON.stringify(r));
 stamm.setze(6, 2, '');
-assert.strictEqual(call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 }).fehler === 'STAMMDATEN' || heute < tag(sj + 1, 1, 1), true);
+assert.ok(call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 }).warnungen.some(w => /Stammdaten/.test(w)), 'Vorschau trotz fehlender IBAN, mit Hinweis');
 assert.strictEqual(call({ aktion: 'praeVorschau', token: tom, jahr: sj, monat: vm1 }).fehler, 'KEINE_DATEI');
+// 0.9.47: bisher geleistet = abgeschlossene Monate + gehaltene Tage des laufenden Monats
+{
+  gue.z[23] = [tag(sj, vm1, 2), '2:00', '', '', '', '2:00', 20]; gue.z[24] = [tag(sj, vm1, 9), '', '1:30', 'Turnier', '', '1:30', 65];
+  const echt = ctx.appHeute_, m = [{ jahr: sj, nr: 9, stunden: '10:30', lohn: '1.092,50 €' }, { jahr: sj, nr: 10, stunden: '1:30', lohn: '20,00 €' }, { jahr: sj, nr: vm1, stunden: '99:00', lohn: '999,00 €' }];
+  const lauf = (d, frei = true) => { ctx.appHeute_ = () => tag(sj, vm1, d); ctx.LockService = { getScriptLock: () => ({ tryLock: () => frei, waitLock() {}, releaseLock() {} }) };
+    ctx.CacheService.getScriptCache().removeAll(['prb:' + ctx.appHash_('basti@example.org')]);
+    return JSON.parse(JSON.stringify(ctx.appPraeBisher_(ctx.SpreadsheetApp.openById('DATEI-S'), { email: 'basti@example.org' }, m))); };
+  assert.deepStrictEqual(lauf(9), { stunden: 14, lohn: 1132.5, bis: iso(tag(sj, vm1, 9)) }, 'der 9. zählt erst ab morgen');
+  assert.deepStrictEqual(lauf(10), { stunden: 15.5, lohn: 1197.5, bis: iso(tag(sj, vm1, 10)) });
+  assert.strictEqual(lauf(10, false), null, 'Datei in Benutzung → App zeigt abgeschlossene Monate');
+  assert.strictEqual(gue.zelle(22, 44), 12, 'Monatsansicht zurückgestellt');
+  ctx.appHeute_ = echt;
+}
 console.log('Backend Phase C: alle Prüfungen bestanden');
