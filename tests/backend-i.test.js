@@ -417,6 +417,8 @@ pruef(!r.news.some(n => n.art === 'beitrag'), 'keine Beitrags-Erinnerung in der 
 // 0.9.13: Inaktiv setzen / Reaktivieren
 r = call({ aktion: 'inaktivSetzen', token: max, ansicht: 'spieler' });
 pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[0] === 'Inaktiv', 'Max inaktiv gesetzt');
+pruef(/Inaktiv gemeldet: Max Moser/.test(pushes[pushes.length - 1].titel) && pushes[pushes.length - 1].an.includes('basti@example.org'), '0.9.47: Obmann erfährt von „inaktiv“');
+pruef(call({ aktion: 'news', token: basti, ansicht: 'obmann' }).news.some(n => n.art === 'inaktiv' && /Max Moser/.test(n.titel)), '0.9.47: Inaktiv-Meldung auf der Startseite');
 r = call({ aktion: 'ich', token: max });
 pruef(r.benutzer.inaktiv && !r.benutzer.gesperrt, 'Familie mit aktiver Mia: Zugang nicht gesperrt: ' + JSON.stringify([r.benutzer.inaktiv, r.benutzer.gesperrt]));
 ML.z.find(z => z[18] === 'M0012')[0] = 'Inaktiv'; ctx.CacheService.getScriptCache().put('gen', 'x' + Date.now(), 1);
@@ -424,16 +426,27 @@ r = call({ aktion: 'ich', token: max });
 pruef(r.benutzer.gesperrt, 'alle Karten inaktiv → gesperrt');
 ML.z.find(z => z[18] === 'M0012')[0] = 'Aktiv'; ctx.CacheService.getScriptCache().put('gen', 'y' + Date.now(), 1);
 r = call({ aktion: 'reaktivieren', token: max, ansicht: 'spieler' });
-pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[0] === 'Aktiv', 'reaktiviert');
-pruef(/Reaktiviert: Max Moser/.test(pushes[pushes.length - 1].titel), 'Push an Obmann');
+pruef(r.ok && r.wartet && ML.z.find(z => z[18] === 'M0011')[0] === 'Inaktiv', '0.9.47: bleibt inaktiv, bis der Obmann bestätigt');
+pruef(call({ aktion: 'ich', token: max }).benutzer.reaktivWartet === true, 'App weiß: wartet auf Bestätigung');
+pruef(/Möchte wieder mitmachen: Max Moser/.test(pushes[pushes.length - 1].titel), 'Push an Obmann');
 r = call({ aktion: 'news', token: basti, ansicht: 'obmann' });
 pruef(r.news.some(n => n.art === 'reaktiv' && /Max Moser/.test(n.titel) && /U14 LK/.test(n.text)), 'News Reaktivierung mit altem Kader');
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
-pruef(r.reaktiviert.length === 1 && r.reaktiviert[0].kaderAlt.join() === 'U14 LK', 'Mitglieder-Seite: Reaktivierte');
+pruef(r.reaktiviert.length === 1 && r.reaktiviert[0].wartet && r.reaktiviert[0].kaderAlt.join() === 'U14 LK', 'Mitglieder-Seite: Reaktivierte');
+{ // zweites Tippen meldet nicht doppelt; ablehnen lässt die Karte inaktiv
+  const n = pushes.length;
+  pruef(call({ aktion: 'reaktivieren', token: max, ansicht: 'spieler' }).ok && pushes.length === n, 'erneut angefragt: keine zweite Nachricht');
+  r = call({ aktion: 'reaktivZuweisen', token: basti, ansicht: 'obmann', id: 'M0011', ablehnen: true });
+  pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[0] === 'Inaktiv' && call({ aktion: 'ich', token: max }).benutzer.reaktivWartet === false, 'abgelehnt: bleibt inaktiv');
+  pruef(pushes[pushes.length - 1].an.join() === 'max@example.org', 'Mitglied erfährt die Ablehnung');
+  call({ aktion: 'reaktivieren', token: max, ansicht: 'spieler' });
+}
 r = call({ aktion: 'reaktivZuweisen', token: max, ansicht: 'spieler', id: 'M0011', kader: ['U16 LK'] });
 pruef(r.fehler === 'ROLLE', 'Kader zuweisen nur Obmann');
 r = call({ aktion: 'reaktivZuweisen', token: basti, ansicht: 'obmann', id: 'M0011', kader: ['U16 LK'] });
-pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[6] === 'U16 LK', 'Kader zugewiesen');
+pruef(r.ok && ML.z.find(z => z[18] === 'M0011')[6] === 'U16 LK' && ML.z.find(z => z[18] === 'M0011')[0] === 'Aktiv', 'bestätigt: aktiv und Kader zugewiesen');
+pruef(pushes.some(p => p.titel === 'Willkommen zurück!' && p.an.join() === 'max@example.org'), 'Mitglied erfährt die Bestätigung');
+pruef(call({ aktion: 'ich', token: max }).benutzer.reaktivWartet === false, 'wartet nicht mehr');
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
 pruef(r.reaktiviert.length === 0, 'Eintrag erledigt');
 ML.z.find(z => z[18] === 'M0011')[6] = 'U14 LK';
@@ -464,5 +477,71 @@ pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
   ctx.AppSpieltAbgleichen();
   pruef(tr[8] === 'KF+, U14 LK', 'Trainer:in behält selbst gewählten Kader: ' + tr[8]);
   tr[9] = ''; tr[8] = '';
+}
+// ───────── 0.9.47 ─────────
+{ // Kaderzugang: eine Nachricht je Kader, nur Vornamen, nicht an die Person selbst, nicht doppelt
+  delete props.KADER_NEU; pushes.length = 0;
+  const zeileVon = (mail) => BEN.z.find(z => z[2] === mail);
+  zeileVon('sepp@example.org')[8] = 'KF+';
+  const o = ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc');
+  ctx.appKaderZugang_(o, [{ id: 'M0011', vorname: 'Max', kader: ['KF+'] }, { id: 'M0077', vorname: 'Nina', kader: ['KF+'] }]);
+  pruef(pushes.length === 1 && pushes[0].titel === 'Neu im Kader KF+' && pushes[0].text === 'Max, Nina sind jetzt dabei.', 'eine Nachricht je Kader: ' + JSON.stringify(pushes));
+  pruef(pushes[0].an.includes('sepp@example.org') && !pushes[0].an.includes('max@example.org'), 'an den Kader, nicht an die Person selbst');
+  ctx.appKaderZugang_(o, [{ id: 'M0011', vorname: 'Max', kader: ['KF+'] }]);
+  pruef(pushes.length === 1, 'nicht doppelt');
+  pruef(call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.some(n => n.art === 'kaderneu' && /Max, Nina/.test(n.text)), 'steht 7 Tage auf der Startseite');
+}
+{ // Umtragen
+  const ZU = obmann['App-Zusagen'], vorher = ZU.z.length;
+  ZU.z.push(['v1', plus(10), 'Kleinfeld', 'Moser Max', 'max@example.org', 'zu', '', new Date(), '', true]);
+  const k = ctx.appKeyHash_(ctx.appPersonKey_('max@example.org', 'Moser Max')), z = ZU.z[ZU.z.length - 1];
+  ctx.CacheService.getScriptCache().put('gen', 'u1', 1); ctx.CacheService.getScriptCache().put('bgen', 'u1', 1);
+  r = call({ aktion: 'termine', token: basti, ansicht: 'trainer' });
+  pruef(r.termine.find(t => t.id === 'v1').kannUmtragen === true, 'Haupttrainer darf umtragen');
+  r = call({ aktion: 'zusageSetzen', token: toni, ansicht: 'trainer', id: 'v1', k, antwort: 'ab' });
+  pruef(r.fehler === 'ROLLE' && z[5] === 'zu', 'fremde Trainerin nicht');
+  pruef(call({ aktion: 'zusageSetzen', token: rita, ansicht: 'obmann', id: 'v1', k, antwort: 'ab' }).fehler === 'ROLLE', 'Vorstand nur lesend');
+  pruef(call({ aktion: 'zusageSetzen', token: max, ansicht: 'spieler', id: 'v1', k, antwort: 'ab' }).fehler === 'ROLLE', 'Mitglied nicht');
+  pushes.length = 0;
+  r = call({ aktion: 'zusageSetzen', token: basti, ansicht: 'trainer', id: 'v1', k, antwort: 'ab', grund: 'krank' });
+  pruef(r.ok && z[5] === 'ab' && z[8] === 'krank' && z[6] === 'umgetragen von Ibertsberger Sebastian', 'umgetragen: ' + JSON.stringify(r));
+  const pr = obmann['App-Protokoll'];
+  pruef(pr && pr.z[2][4] === 'Moser Max' && pr.z[2][5] === 'Zusage' && pr.z[2][6] === 'Absage' && pr.z[2][8] === 'Ibertsberger Sebastian', 'protokolliert: ' + JSON.stringify(pr && pr.z[2]));
+  pruef(pushes.length === 1 && pushes[0].an.join() === 'max@example.org' && /abgesagt/.test(pushes[0].text), 'Person wird verständigt');
+  r = call({ aktion: 'zusageSetzen', token: philipp, ansicht: 'obmann', id: 'v1', k, antwort: 'zu' });
+  pruef(r.ok && z[5] === 'zu' && z[8] === '' && pr.z.length === 4, 'Gegenrichtung durch Obmann');
+  pruef(call({ aktion: 'zusageSetzen', token: basti, ansicht: 'trainer', id: 'v1', k: 'f'.repeat(24), antwort: 'ab' }).fehler === 'EINGABE', 'unbekannte Person');
+  ZU.z.length = vorher;
+}
+{ // Social Media
+  r = call({ aktion: 'social', token: sepp, ansicht: 'spieler', links: ['https://www.instagram.com/sepp.h/?igsh=abc&utm_source=qr', 'tiktok.com/@sepp', 'https://m.facebook.com/profile.php?id=123&ref=x'] });
+  pruef(r.ok && r.social.map(x => x.url).join(' ') === 'https://www.instagram.com/sepp.h https://www.tiktok.com/@sepp https://www.facebook.com/profile.php?id=123', 'Links bereinigt: ' + JSON.stringify(r));
+  ['https://evil.example/instagram.com/x', 'javascript:alert(1)', 'https://instagram.com.evil.example/x', 'https://instagram.com/', 'https://instagram.com/"><img>', 'https://instagram.com@evil.example/x'].forEach(l =>
+    pruef(call({ aktion: 'social', token: sepp, ansicht: 'spieler', links: [l] }).fehler === 'EINGABE', 'abgelehnt: ' + l));
+  pruef(call({ aktion: 'profil', token: sepp, ansicht: 'spieler' }).social.length === 3, 'im eigenen Profil');
+  const k = ctx.appKeyHash_(ctx.appPersonKey_('sepp@example.org', 'Huber Sepp')), zs = BEN.z.find(z => z[2] === 'sepp@example.org');
+  pruef(call({ aktion: 'person', token: max, ansicht: 'spieler', k }).social.length === 3, 'Mitglied sieht es bei „alle Mitglieder“');
+  zs[10] = 'nur Trainer:innen und Obmann';
+  r = call({ aktion: 'person', token: max, ansicht: 'spieler', k });
+  pruef(r.ok && r.social === undefined, 'sonst für Mitglieder verborgen');
+  pruef(call({ aktion: 'person', token: basti, ansicht: 'obmann', k }).social.length === 3, 'Obmann sieht es immer');
+  r = call({ aktion: 'profil', token: basti, ansicht: 'spieler' });
+  pruef(r.social.length === 1 && r.social[0].url === 'https://www.instagram.com/basti_ib', 'Bastis Link vorbelegt');
+  call({ aktion: 'social', token: basti, ansicht: 'spieler', links: [] });
+  pruef(call({ aktion: 'profil', token: basti, ansicht: 'spieler' }).social.length === 0, 'entfernt bleibt entfernt');
+}
+{ // Camp, Buffet beim Heimspiel, Neuanmeldung, PRAE-Erinnerung
+  const darf = k => ctx.appCampInfo_({ kader: [k] }).berechtigt;
+  pruef(['Minivolleys', 'Kleinfeld', 'U12', 'U13', 'U14 LK', 'U18 T1', 'U20', '2LLD', '3DLL'].every(darf), 'Turnierkader dürfen aufs Camp');
+  pruef(!['KF+', 'Hobby Kraiwiesn', '1LL Mixed', 'Hobby Mixed'].some(darf), 'Hobby, Mixed, KF+ nicht');
+  pruef(call({ aktion: 'spieltage', token: basti, ansicht: 'obmann' }).buffetOrga === true && call({ aktion: 'events', token: sepp, ansicht: 'spieler' }).buffetOrga === false, 'Buffet-Orga-Kennzeichen');
+  pushes.length = 0; ctx.appNeuAnmeldung_('Nina Neu', 'Schnuppert in U14 LK', ['philipp@example.org']);
+  pruef(pushes.length === 1 && pushes[0].an.includes('basti@example.org') && !pushes[0].an.includes('philipp@example.org'), 'Neuanmeldung an die übrigen Obleute');
+  pruef(call({ aktion: 'news', token: basti, ansicht: 'obmann' }).news.some(n => n.art === 'anmeldung' && /Nina Neu/.test(n.titel)), 'Neuanmeldung in den Meldungen');
+  const echt = ctx.appHeute_; pushes.length = 0; delete props.PRAE_ERINNERT;
+  ctx.appHeute_ = () => new Date(2026, 0, 4); pruef(ctx.appPraeErinnern_() === 0, 'am 4. keine Erinnerung mehr');
+  ctx.appHeute_ = () => new Date(2026, 0, 1); pruef(ctx.appPraeErinnern_() === 2 && /PRAE Dezember 2025/.test(pushes[0].titel), 'am 1.: ' + JSON.stringify(pushes));
+  pruef(ctx.appPraeErinnern_() === 0 && pushes.length === 1, 'nur einmal je Monat');
+  ctx.appHeute_ = echt;
 }
 console.log('backend-i: ' + ok + ' Prüfungen ok');
