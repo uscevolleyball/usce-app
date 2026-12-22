@@ -122,13 +122,13 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
 
     // PRAE übermitteln
     await page.evaluate(() => { location.hash = '#prae'; }); await page.waitForSelector('form.uebermitteln');
-    ok((await page.$$('form.uebermitteln')).length === 1, name + ': Übermitteln nur für abgelaufene, offene Monate');
-    await page.click('form.uebermitteln button');
+    ok((await page.$$('form.uebermitteln button[type=submit]:not([disabled])')).length === 1, name + ': Übermitteln nur für abgelaufene, offene Monate');
+    await page.click('form.uebermitteln button[type=submit]:not([disabled])');
     await page.waitForSelector('form.uebermitteln .vorschau:not([hidden])');
-    ok((await page.textContent('form.uebermitteln .vorschau')).includes('235,00 €') && !aufrufe.some(a => a.aktion === 'praeUebermitteln'), name + ': erst Vorschau mit Summe und Warnung');
+    ok((await page.textContent('form.uebermitteln:has(button[type=submit]:not([data-gesperrt])) .vorschau')).includes('235,00 €') && !aufrufe.some(a => a.aktion === 'praeUebermitteln'), name + ': erst Vorschau mit Summe und Warnung');
     await page.screenshot({ path: `${OUT}/${name}-c5-prae-vorschau.png`, fullPage: true });
-    await page.click('form.uebermitteln button');
-    await page.waitForFunction(() => document.querySelector('form.uebermitteln .meldung').textContent.includes('übermittelt'));
+    await page.click('form.uebermitteln button[type=submit]:not([disabled])');
+    await page.waitForFunction(() => document.querySelector('form.uebermitteln:has(button[type=submit]:not([data-gesperrt])) .meldung').textContent.includes('übermittelt'));
     const ue = aufrufe.find(a => a.aktion === 'praeUebermitteln');
     ok(ue && ue.jahr === vj && ue.monat === vm, name + ': zweites Tippen übermittelt');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));

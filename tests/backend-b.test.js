@@ -1,4 +1,4 @@
-// Aufruf: node tests/backend-b.test.js backend/App.gs
+// Aufruf: node tests/backend-b.test.js backend/App.gs backend/Verein.gs
 // Phase B: Termine, PRAE, Obmann-Übersicht mit nachgebauten Tabellen
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
@@ -80,7 +80,7 @@ const ctx = {
     getUuid: () => crypto.randomUUID(),
     formatDate: (d, tz, f) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
   MailApp: { sendEmail() {} },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
 };
 vm.createContext(ctx); vm.runInContext(src, ctx);

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.44',
+  VERSION: '0.9.47',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
-  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'feedback'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -141,6 +141,8 @@ function appVerarbeiten_(a) {
     case 'terminDurchgefuehrt': return appMitSitzung_(a.token, function (b) { return appTerminDurchgefuehrt_(b, a); });   // 0.9.32
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
+    case 'zusageSetzen':  return appMitSitzung_(a.token, function (b) { return appZusageSetzen_(b, a); });   // 0.9.47
+    case 'social':        return appMitSitzung_(a.token, function (b) { return appSocialSetzen_(b, a); });   // 0.9.47
     case 'zusage':        return appMitSitzung_(a.token, function (b) { return appZusage_(b, a); });
     case 'sperren':       return appMitSitzung_(a.token, function (b) { return appSperrenListe_(b); });
     case 'sperreSpeichern': return appMitSitzung_(a.token, function (b) { return appSperreSpeichern_(b, a); });
@@ -464,7 +466,8 @@ function appProfil_(b) {
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
     wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
-    gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false };
+    gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false,
+    reaktivWartet: typeof appReaktivWartet_ === 'function' && b.mitgliedsId ? appReaktivWartet_(b) : false };   // 0.9.47
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */
@@ -573,6 +576,8 @@ function appTermine_(b, a) {
     }
     t.pflicht = appPflichtTraining_(t.training);   // 0.9.34
     if (zs.length && (alle || spieler || t.grundAnzeige)) t.zusagen = appZusagenListe_(zs, !spieler);
+    // 0.9.47: Trainer:in dieses Trainings bzw. Obmann darf Zu-/Absagen umtragen (ab dem Rückblick von 14 Tagen)
+    if (zs.length && !spieler && geplant && d >= ab14 && (obmannDarf || binHaupt || binErsatz || binAssistenz || ich.length)) t.kannUmtragen = true;
     t.vergangen = vergangen;
     delete t.weitere;
     delete t.geaendertVon;
@@ -597,6 +602,7 @@ function appTermine_(b, a) {
       t.kannZusagen = !t.vergangen && b.spielt.indexOf(t.kader) >= 0;
     }
     if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');
+    if (zs.length && modus !== 'spieler' && appDatum_(t.datum) >= ab14 && ((modus === 'obmann' && !b.nurLesen) || t.grundAnzeige === 'haupt' || t.grundAnzeige === 'assistenz' || appNorm_(t.gefuehrtVon) === name)) t.kannUmtragen = true;   // 0.9.47
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
   });
@@ -760,8 +766,50 @@ function appPrae_(b) {
         summe: r[col('Summe')], begruendung: r[col('Begründung')], ueberwiesenAm: r[col('Überwiesen am')] };
     });
   }
+  // 0.9.47: bisher geleistet, genau bis gestern (abgeschlossene Monate + gehaltene Tage des laufenden Monats)
+  try { var bis = appPraeBisher_(t, b, monate); if (bis) erg.bisher = bis; } catch (x) { console.error('PRAE bisher: ' + (x && x.message || x)); }
   appCacheSchreiben_(key, erg);
   return erg;
+}
+
+/** Zahl aus einer Anzeige: "1.234,50 €" → 1234.5 */
+function appZahlAnzeige_(x) {
+  if (typeof x === 'number') return x;
+  return Number(String(x || '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')) || 0;
+}
+/** Stunden aus einer Anzeige: "10:30" → 10.5, "10,5" → 10.5 */
+function appStundenAnzeige_(x) {
+  if (typeof x === 'number') return x;
+  var m = String(x || '').match(/(\d+):(\d{2})/);
+  return m ? Number(m[1]) + Number(m[2]) / 60 : appZahlAnzeige_(x);
+}
+
+/**
+ * 0.9.47: Stunden und Ertrag bis gestern. Der laufende Monat kommt aus der Monatsansicht der Trainerdatei; die muss dafür
+ * kurz auf den Monat gestellt werden – deshalb eigener Zwischenspeicher (3 h, eigene Änderungen verwerfen ihn).
+ * null = gerade nicht ermittelbar (z. B. Datei in Benutzung) → die App zeigt dann die abgeschlossenen Monate.
+ */
+function appPraeBisher_(ss, b, monate) {
+  var heute = appHeute_(), jahr = heute.getFullYear(), monat = heute.getMonth() + 1;
+  var stunden = 0, lohn = 0, laufend = false;
+  monate.forEach(function (m) {
+    if (m.jahr === jahr && m.nr === monat) laufend = true;
+    if (m.jahr * 12 + m.nr >= jahr * 12 + monat) return;
+    stunden += appStundenAnzeige_(m.stunden); lohn += appZahlAnzeige_(m.lohn);
+  });
+  if (laufend && heute.getDate() > 1) {
+    var key = 'prb:' + appHash_(b.email), tag = appIso_(heute), c = appCacheLesen_(key);
+    if (!c || c.tag !== tag) {
+      var lock = LockService.getScriptLock();
+      if (!lock.tryLock(4000)) return null;
+      try { var liste = appPraeSnapshot_(ss, monat, jahr, true).liste; } finally { lock.releaseLock(); }
+      c = { tag: tag, stunden: 0, lohn: 0 };
+      liste.forEach(function (x) { if (x.datum < tag) { c.stunden += x.stunden; c.lohn += x.betrag; } });
+      appCacheSchreiben_(key, c, 10800);
+    }
+    stunden += c.stunden; lohn += c.lohn;
+  }
+  return { stunden: Math.round(stunden * 100) / 100, lohn: Math.round(lohn * 100) / 100, bis: appIso_(heute) };
 }
 
 /** Obmann: PRAE-Matrix (Tab Eingang + Trainer) und Budget-Kennzahlen (Obmann-Gesamtübersicht). */
@@ -902,7 +950,7 @@ function appCacheSchreiben_(key, obj, sek) {
 // alle weiteren nehmen die Grunddaten aus dem Cache. Eigener Zähler 'bgen': Zu-/Absagen, Chat, Fahrten, Profilbild
 // u. ä. ändern diese Grunddaten nicht und machen sie deshalb nicht ungültig.
 var APP_MEMO = {};
-var APP_BASIS_UNBERUEHRT = ['zusage', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
+var APP_BASIS_UNBERUEHRT = ['zusage', 'zusageSetzen', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
   'pushAnmelden', 'pushAbmelden', 'zahlungMelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild', 'newsSpeichern', 'newsLoeschen',
   'buffetSpeichern', 'buffetLoeschen', 'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'unterschriftSpeichern', 'campAnmelden', 'werSetzen'];
 function appBasisGen_() { return CacheService.getScriptCache().get('bgen') || '0'; }
@@ -1178,11 +1226,22 @@ function appTerminZuruecknehmen_(b, a) {
 
 /** PRAE eines Monats: Vorschau (nur lesen) – Summe, Einsatztage, Rechnungen, Warnungen. */
 function appPraeVorschau_(b, a) {
-  var p = appPraePruefen_(b, a);
+  // 0.9.47 (Basti 21.12.): Vorschau geht auch im laufenden und in künftigen Monaten; „tage“ sagt je Tag, ob er schon gehalten ist
+  var p = appPraePruefen_(b, a, true);
   if (!p.ok) return p;
-  var snap = appPraeSnapshot_(p.ss, p.monat, p.jahr);
-  return { ok: true, jahr: p.jahr, monat: p.monat, summe: snap.summe, einsatztage: snap.einsatztage,
-    rechnungen: snap.rechnungen.length, warnungen: appPraeWarnungen_(snap, p.status) };
+  var lock = LockService.getScriptLock(), snap;
+  lock.waitLock(30000);
+  try { snap = appPraeSnapshot_(p.ss, p.monat, p.jahr, true); } finally { lock.releaseLock(); }
+  var heute = appIso_(appHeute_()), bisher = 0;
+  var tage = snap.liste.map(function (x) {
+    var fertig = x.datum < heute;
+    if (fertig) bisher += x.betrag;
+    return { datum: x.datum, gruppen: x.gruppen, turnier: x.turnier, stunden: x.stunden, betrag: x.betrag, fertig: fertig };
+  });
+  var warnungen = appPraeWarnungen_(snap, p.status);
+  if (p.hinweis) warnungen.push(p.hinweis);
+  return { ok: true, jahr: p.jahr, monat: p.monat, summe: snap.summe, einsatztage: snap.einsatztage, rechnungen: snap.rechnungen.length, warnungen: warnungen,
+    tage: tage, bisher: Math.round(bisher * 100) / 100, belege: snap.rechnungen.map(function (r) { return { datum: r.datum, betrag: r.betrag, text: r.text }; }), uebermittelbar: !p.zuFrueh };
 }
 
 /** PRAE übermitteln wie der Knopf in der Trainerdatei: Snapshot in "Übermittlungen", Mail an die Obmann-Adressen. */
@@ -1448,7 +1507,7 @@ function appPraeJahr_(ss, monat) {
   return g > 2000 ? g : new Date().getFullYear();
 }
 
-function appPraePruefen_(b, a) {
+function appPraePruefen_(b, a, vorschau) {
   var monat = Number(a.monat), jahr = Number(a.jahr);
   if (!(monat >= 1 && monat <= 12)) return appFehler_('EINGABE', 'Ungültiger Monat.');
   var t = appTrainerdatei_(b);
@@ -1456,12 +1515,17 @@ function appPraePruefen_(b, a) {
   var ss = t.ss;
   if (appPraeJahr_(ss, monat) !== jahr) return appFehler_('EINGABE', 'Monat gehört nicht zur Saison deiner Trainerdatei.');
   var titel = APP_MONATE[monat - 1] + ' ' + jahr;
-  if (new Date() < new Date(jahr, monat, 1)) return appFehler_('ZU_FRUEH', 'Übermitteln ist erst ab dem 1. des Folgemonats möglich.');
+  var zuFrueh = new Date() < new Date(jahr, monat, 1);
+  if (zuFrueh && !vorschau) return appFehler_('ZU_FRUEH', 'Übermitteln ist erst ab dem 1. des Folgemonats möglich.');
   var st = appUebStatus_(ss, jahr, monat);
   if (st.status === APP_ST.UEB) return appFehler_('STATUS', titel + ' wurde bereits übermittelt und wartet auf die Kontrolle durch den Obmann.');
   if (st.status === APP_ST.FREI) return appFehler_('STATUS', titel + ' ist bereits freigegeben.');
-  if (!appStamm_(ss, APP_STAMM.name) || !appStamm_(ss, APP_STAMM.iban)) return appFehler_('STAMMDATEN', 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ Name und IBAN eintragen.');
-  return { ok: true, ss: ss, jahr: jahr, monat: monat, status: st };
+  var hinweis = '';
+  if (!appStamm_(ss, APP_STAMM.name) || !appStamm_(ss, APP_STAMM.iban)) {
+    hinweis = 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ Name und IBAN eintragen.';
+    if (!vorschau) return appFehler_('STAMMDATEN', hinweis);
+  }
+  return { ok: true, ss: ss, jahr: jahr, monat: monat, status: st, zuFrueh: zuFrueh, hinweis: hinweis };
 }
 
 function appPraeWarnungen_(snap, st) {
@@ -1478,7 +1542,7 @@ function appPraeWarnungen_(snap, st) {
  * Snapshot wie uebSnapshot_ (Freigabe.gs) + praeTagesbetraege_ (PRAE.gs): Monatsansicht der Gesamtübersicht
  * kurz auf den Monat stellen, Tagesbeträge und Zeilen lesen, Auswahl zurückstellen; Rechnungen verteilen.
  */
-function appPraeSnapshot_(ss, monat, jahr) {
+function appPraeSnapshot_(ss, monat, jahr, mitListe) {   // mitListe (0.9.47): zusätzlich „liste“ je Tag, nur für Vorschau/Stand – nicht im gespeicherten Schnappschuss
   var g = ss.getSheetByName('Gesamtübersicht');
   var hc = appLiveSpalte_(g);
   if (!hc) throw new Error('Hilfsspalte der Monatsansicht nicht gefunden.');
@@ -1497,7 +1561,7 @@ function appPraeSnapshot_(ss, monat, jahr) {
     if (String(vorher) !== String(monat)) { zelle.setValue(vorher); SpreadsheetApp.flush(); }
   }
   var leer = function (w) { return !w || /^[\s0:,.€-]*$/.test(w); };
-  var gruppen = [], turniere = [], tage = {};
+  var gruppen = [], turniere = [], tage = {}, liste = [], iStd = kopf.lastIndexOf('Stunden');
   werte.forEach(function (z, zi) {
     var d = appPraeDatum_(z[0]);
     if (!d || d.getMonth() + 1 !== monat || d.getFullYear() !== jahr) return;
@@ -1506,6 +1570,12 @@ function appPraeSnapshot_(ss, monat, jahr) {
     if (tu && turniere.indexOf(tu) < 0) turniere.push(tu);
     var betrag = Number(z[iBetrag]) || 0;
     if (betrag) tage[d.getDate()] = Math.round(((tage[d.getDate()] || 0) + betrag) * 100) / 100;
+    if (mitListe) {
+      var g1 = [], std = 0;
+      for (var q = 1; q < iTurnier; q++) if (!leer(anzeige[zi][q]) && kopf[q] && !/^(stunden|rechnungen?)$/i.test(kopf[q])) { g1.push(kopf[q] + ' ' + anzeige[zi][q].trim()); std += appStundenAnzeige_(anzeige[zi][q]); }
+      if (iStd > 0 && !leer(anzeige[zi][iStd])) std = appStundenAnzeige_(anzeige[zi][iStd]);
+      if (g1.length || tu || betrag) liste.push({ datum: appIso_(d), gruppen: g1, turnier: tu, stunden: Math.round(std * 100) / 100, betrag: Math.round(betrag * 100) / 100 });
+    }
   });
   var zweck = [];
   if (gruppen.length) zweck.push('Kurskosten ' + gruppen.join(', '));
@@ -1528,8 +1598,10 @@ function appPraeSnapshot_(ss, monat, jahr) {
   var verteilung = appRechnungenVerteilen_(tage, rech, monat, jahr);
   if (rech.length) zweck = (zweck ? zweck + '\n' : '') + 'Rechnungen: ' + rech.map(function (r) { return r.text || appEuro_(r.betrag); }).join(', ');
   var summe = Math.round(Object.keys(tage).reduce(function (s, t) { return s + tage[t]; }, 0) * 100) / 100;
-  return { name: String(appStamm_(ss, APP_STAMM.name) || ''), jahr: jahr, monat: monat, kopf: kopf, zeilen: zeilen, tage: tage,
+  var snap = { name: String(appStamm_(ss, APP_STAMM.name) || ''), jahr: jahr, monat: monat, kopf: kopf, zeilen: zeilen, tage: tage,
     zweck: zweck, summe: summe, rechnungen: rech, einsatztage: einsatztage, rest: verteilung.rest };
+  if (mitListe) snap.liste = liste;
+  return snap;
 }
 
 /** Wie praeRechnungenVerteilen_: Rechnungssumme auf Tage ohne Einsatz verteilen (max. 120 € je Tag). Ändert "tage". */
@@ -1637,7 +1709,7 @@ function appEuro_(x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; }
 /** Nach jedem Schreiben: eigene PRAE-Daten, Termine (alle) und Obmann-Übersicht neu lesen. */
 function appCacheNachSchreiben_(b) {
   var c = CacheService.getScriptCache();
-  c.removeAll(['pr:' + appHash_(b.email), 'obm']);
+  c.removeAll(['pr:' + appHash_(b.email), 'prb:' + appHash_(b.email), 'obm']);
   c.put('gen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
   if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) c.put('bgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // 0.9.32
   APP_MEMO = {};
@@ -2504,7 +2576,7 @@ function appMitgliedSpeichern_(b, a) {
   var status = a.status === 'Inaktiv' ? 'Inaktiv' : 'Aktiv';
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), m = appMemberBlatt_(o);
   if (!m) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
-  var lock = LockService.getScriptLock(), fehler = [], geaendert = [];
+  var lock = LockService.getScriptLock(), fehler = [], geaendert = [], kaderAlt = [];
   lock.waitLock(20000);
   try {
     var z = Number(a.zeile);
@@ -2538,7 +2610,7 @@ function appMitgliedSpeichern_(b, a) {
     setz('plz', String(a.plz || '').replace(/\D/g, '').slice(0, 5), String(a.plz || '').replace(/\D/g, '').slice(0, 5), 'PLZ');
     setz('ort', appText_(a.ort, 60), appText_(a.ort, 60), 'Ort');
     var mailAlt = appEmail_(d[m.sp.email]);
-    var kaderAlt = appListe_(d[m.sp.kader]);
+    kaderAlt = appListe_(d[m.sp.kader]);
     if (kaderAlt.join('|') !== kader.join('|')) setz('kader', kader.join(', '), '\u0000', 'Kader');
     setz('status', status, status, 'Status');
   } finally {
@@ -2557,6 +2629,10 @@ function appMitgliedSpeichern_(b, a) {
         if (neu.join('|') !== u.spielt.join('|')) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(neu.join(', '));
       });
     } catch (x) { console.error('mitgliedSpeichern spielt: ' + (x && x.message || x)); }
+    if (status === 'Aktiv' && typeof appKaderZugang_ === 'function') {   // 0.9.47: Kader über den Neuzugang informieren
+      var dazu = kader.filter(function (k) { return kaderAlt.indexOf(k) < 0; });
+      if (dazu.length) appKaderZugang_(o, [{ id: String(a.id), vorname: vorname, kader: dazu }]);
+    }
   }
   // E-Mail geändert → App-Zugang (App-Benutzer Spalte C) mit dieser Mitglieds-ID und der alten Adresse umstellen,
   // damit die Anmeldung mit der neuen Adresse klappt. Gibt es die neue Adresse schon als Zugang, wird nichts überschrieben.
