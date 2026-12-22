@@ -57,7 +57,7 @@ async function seite(browser, opt, ansicht, extra) {
   const page = await ctx.newPage(); page.fehler = [];
   page.on('pageerror', (e) => page.fehler.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' ')));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
-  await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: (() => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); return JSON.stringify(ANTW(a)); })() }));
+  await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: (() => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); if (a.aktion === 'zusageSetzen') KOEPFE.find((x) => x.k === a.k).a = a.antwort; return JSON.stringify(ANTW(a)); })() }));
   await page.goto(URL0 + '#start'); await page.waitForSelector(opt.b ? '#seite' : '#navi a');
   page.gehe = async (h, warte) => { await page.evaluate((x) => { location.hash = '#' + x; }, h); await page.waitForSelector(warte || '#seite'); await page.waitForTimeout(250); };
   page.bild = (n) => page.screenshot({ path: `${OUT}/zf-${n}.png` });
@@ -106,6 +106,7 @@ const NUR = process.argv[4];   // optional nur eine Variante, z. B. iphone-hell
     await page.selectOption('.um-dialog select', 'krank'); await page.bild('grund-' + n); await page.click('.um-dialog [type=submit]'); await page.waitForSelector('.um-dialog', { state: 'detached' });
     const z = aufrufe.find((a) => a.aktion === 'zusageSetzen');
     ok(z && z.id === 't0' && z.k === 'b'.repeat(24) && z.antwort === 'ab' && z.grund === 'krank', `${n}: Absage mit Grund gesendet`);
+    await page.waitForFunction(() => /Protokoll/.test((document.querySelector('.um-meldung') || {}).textContent));   // 0.9.55: Kopf wechselt sofort, die Antwort kommt danach
     ok(await page.$eval('[data-zone=ab]', (e) => /Anni/.test(e.textContent) && /2 Absagen/.test(e.textContent)) && /Protokoll/.test(await page.textContent('.um-meldung')), `${n}: Kopf steht jetzt bei den Absagen`);
     if (gn !== 'pc') {   // kurzer Wisch über die Köpfe scrollt, statt zu ziehen; Tipp öffnet das Profil
       const y0 = await page.evaluate(() => { window.scrollTo(0, 60); return window.scrollY; }); await page.waitForTimeout(100);
