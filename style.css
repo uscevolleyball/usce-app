@@ -1938,3 +1938,4 @@ body.mit-navi .insta-knopf.insta-gross { position: static; }
 .fan-offen summary { cursor: pointer; font-weight: 600; }
 #fanKarte .fan-liste { padding-left: 0; list-style: none; }
 #fanDetail:not(:empty) { margin-top: 14px; }
+.neu-liste > li.neu-kapitel { display: block; margin-top: 12px; padding-bottom: 0; border: 0; color: var(--gold); font-weight: 700; }
