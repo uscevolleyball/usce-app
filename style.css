@@ -365,7 +365,6 @@ h3.tag:first-of-type { margin-top: 4px; }
 .monat-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .monat-werte { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; color: var(--text-leise); margin-top: 2px; }
 .monat-werte strong { margin-left: auto; color: var(--text); }
-.monat-vorschau { opacity: 0.6; }
 .monat details { border: 0; padding: 4px 0 0; }
 .monat summary { min-height: 32px; font-weight: 400; font-size: 0.85rem; color: var(--gold-hell); }
 
@@ -1832,3 +1831,34 @@ span.tr-ok { width: 32px; height: 32px; border-radius: 50%; box-shadow: var(--gl
 @keyframes tour-tipp { 0%, 55%, 100% { transform: translateY(12px) rotate(4deg); } 28% { transform: translateY(0) scale(.92); } }
 @keyframes tour-welle { 0%, 26% { opacity: 0; transform: scale(.3); } 32% { opacity: .95; } 70%, 100% { opacity: 0; transform: scale(1.3); } }
 @media (prefers-reduced-motion: reduce) { .tour-hand svg, .tour-hand i { animation: none; } }
+
+/* ── 0.9.47: PRAE-Vorschau je Tag, Umtragen, Social Media, Buffet am Spieltag ── */
+.uebermitteln .knopf-reihe { margin-top: 8px; }
+.uebermitteln .pb-knopf { min-height: 42px; padding: 0 15px; font-size: .92rem; }
+.pb-knopf:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.monat-vorschau > .monat-kopf, .monat-vorschau > .monat-werte, .monat-vorschau > details { opacity: .6; }
+.prae-tage { margin-top: 10px; border-top: 1px solid var(--rand); padding-top: 6px; }
+.pt-liste { list-style: none; margin: 0; padding: 0; }
+.pt-liste li, .pt-beleg { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--rand) 60%, transparent); font-size: .95rem; }
+.pt-beleg { grid-template-columns: minmax(0, 1fr) auto; }
+.pt-was { overflow-wrap: anywhere; }
+.pt-betrag, .pt-beleg span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.pt-fertig { color: var(--text); }
+.pt-kommt { color: color-mix(in srgb, var(--text-leise) 75%, transparent); font-style: italic; }
+.pt-kommt .pt-betrag { font-weight: 400; }
+.pt-summe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 10px 0 4px; }
+.um-kopf { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+.um-kopf img { -webkit-user-drag: none; pointer-events: none; }
+.um-quelle { opacity: .25; }
+.um-geist { position: fixed; left: 0; top: 0; z-index: 95; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+.um-geist figcaption { font-weight: 700; }
+body.um-zieht { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed color-mix(in srgb, var(--gold) 45%, transparent); outline-offset: 2px; }
+.td-koepfe.um-ziel { background: color-mix(in srgb, var(--gold) 20%, transparent); outline: 2px solid var(--gold) !important; }
+.um-dialog h2 { margin-top: 0; font-size: 1.2rem; }
+.social-reihe { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.social-knopf { min-height: 40px; padding: 0 14px; font-size: .92rem; }
+.social-liste { list-style: none; margin: 0 0 12px; padding: 0; }
+.social-liste li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.st-buffet { flex: 1 1 100%; margin: 6px 0 0; }
+.st-buffet .pb-knopf { min-height: 38px; font-size: .9rem; padding: 0 14px; }
