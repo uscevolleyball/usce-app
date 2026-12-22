@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.51';
+const APP_VERSION = '0.9.52';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -744,10 +744,11 @@ const SEITEN = {
 FIN_REITER.forEach(([k, titel]) => {
   SEITEN[k] = { titel, nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen(k), laden: () => finanzenLaden(k) };
 });
-// 0.9.46: Fanshop – ein Reiter je Edition (Daten und Darstellung in fanshop.js)
+// 0.9.46: Fanshop – ein Reiter je Edition (Daten und Darstellung in fanshop.js); 0.9.52: nur für freigeschaltete Personen
+const shopFrei = (b) => !!(b && b.shop);
 SHOP_REITER.forEach(([k, titel]) => {
-  SEITEN[k] = k === 'kollektionen' ? { titel, nichtAlsStart: true, sichtbar: () => true, zeichnen: seiteKollektionen, laden: kollektionenLaden }
-    : { titel, startTitel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: () => true, zeichnen: () => seiteShop(k), laden: shopLaden };
+  SEITEN[k] = k === 'kollektionen' ? { titel, nichtAlsStart: true, sichtbar: shopFrei, zeichnen: seiteKollektionen, laden: kollektionenLaden }
+    : { titel, startTitel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: shopFrei, zeichnen: () => seiteShop(k), laden: shopLaden };
 });
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
@@ -853,7 +854,7 @@ const STAPEL = {
   obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'gehalt'].concat(FIN_REITER.map((r) => r[0]))], SHOP_STAPEL],
   kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL],
-  fan: [VEREIN_STAPEL, SHOP_STAPEL]   // 0.9.49
+  fan: [VEREIN_STAPEL]   // 0.9.49; 0.9.52 ohne Fanshop
 };
 
 // 0.9.46 (Basti 22.12.): Symbol je Stapel bzw. Einzeltaste – Lucide-Icons 1.95.0 (ISC-Lizenz, https://lucide.dev)
@@ -873,6 +874,51 @@ STAPEL_IKON.mitglieder = STAPEL_IKON.team;
 const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', instagram: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
 function stapelIkon(k) {
   return `<svg class="st-ikon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${STAPEL_IKON[k] || STAPEL_IKON[REITER_IKON[k]] || STAPEL_IKON.verein}</svg>`;
+}
+
+// 0.9.52: ein Symbol je Reiter für das Karussell der oberen Leiste – Lucide-Icons 1.95.0 (ISC-Lizenz); Fanshop-Editionen zeigen ihr Emblem
+const REITER_BILD = {
+  'badge-check': '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/>',
+  'banknote': '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  'building-2': '<path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>',
+  'bus': '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+  'calendar-days': '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+  'camera': '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  'chart-column': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  'chart-pie': '<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',
+  'coffee': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+  'credit-card': '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><path d="M6 14h2"/>',
+  'download': '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  'file-text': '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  'gift': '<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>',
+  'graduation-cap': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  'handshake': '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+  'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  'id-card': '<path d="M13 19a4 4 0 0 0-8 0"/><path d="M16 10h2"/><path d="M16 14h2"/><circle cx="9" cy="12" r="3"/><rect x="2" y="5" width="20" height="14" rx="2"/>',
+  'inbox': '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/>',
+  'landmark': '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  'layers': '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  'notebook-pen': '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+  'package': '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  'party-popper': '<path d="M10 2.015a3 3 0 0 1 .836 3.216"/><path d="M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2"/><path d="M15 2h.01"/><path d="M21 16h.01"/><path d="M22 11.764a3 3 0 0 0-4.246.247"/><path d="M22 7h.01"/><path d="M3.828 15.828 8.13 20.13"/><path d="m5.46 11.462 7.001 7"/><path d="M6 3h.01"/><path d="M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z"/>',
+  'piggy-bank': '<path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/>',
+  'radio': '<path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/><path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/>',
+  'receipt': '<path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
+  'shield': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  'shirt': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
+  'tent': '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
+  'trophy': '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
+  'user-check': '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+  'users-round': '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+  'volleyball': '<path d="M11 7a16 16 20 0 1 10.98 4.362"/><path d="M12 12a13 13 0 0 1-8.66 5"/><path d="M16.83 13.634a16 16 0 0 1-9.267 7.328"/><path d="M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10"/><path d="M8.17 15.366a16 16 0 0 1-1.713-11.69"/><circle cx="12" cy="12" r="10"/>',
+  'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  'warehouse': '<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>'
+};
+const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'gehalt': 'banknote', 'fin-beitrag': 'id-card', 'fin-sponsoren': 'handshake', 'fin-buffet': 'coffee', 'fin-events': 'bus', 'fin-foerderung': 'landmark', 'fin-halle': 'warehouse', 'fin-verband': 'building-2', 'fin-material': 'package', 'fin-turniere': 'trophy', 'fin-ausbildung': 'graduation-cap', 'fin-versicherung': 'shield', 'fin-spenden': 'gift', 'fin-ruecklagen': 'piggy-bank', 'fin-camp': 'tent', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent', 'kollektionen': 'layers'};
+function reiterBild(k) {
+  const e = SHOP_EDITIONEN.find((x) => x[3] === k);
+  if (e) return `<img src="${SHOP_BILD}embleme/${e[2]}" alt="" width="64" height="64">`;
+  return REITER_BILD_VON[k] ? `<svg viewBox="0 0 24 24" width="54" height="54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${REITER_BILD[REITER_BILD_VON[k]]}</svg>` : stapelIkon(k);
 }
 
 // Kurze Namen für die Taste unten (dort ist nur Platz für zwei Zeilen); oben in der Reiterleiste steht der volle Name
@@ -1023,7 +1069,7 @@ function reiterLeiste() {
   const seiten = a.dataset.mitglieder.split(','), akt = a.dataset.seite;
   bar.innerHTML = seiten.map((k) => `<a href="#${k}" role="tab" data-reiter-sprung="${k}" class="${k === akt ? 'aktiv' : ''}" aria-selected="${k === akt}">${(REITER_KURZ[k] ? SEITEN[k].titel : reiterName(k))}</a>`).join('');
   bar.hidden = false; document.body.classList.add('mit-reiterleiste');
-  glasSchieben(bar);   // 0.9.46
+  glasSchieben(bar, { karussell: true, innen: true });   // 0.9.46; 0.9.52 mit Karussell
   const aktiv = bar.querySelector('a.aktiv');
   if (aktiv && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = aktiv.offsetLeft - (bar.clientWidth - aktiv.offsetWidth) / 2;
 }
@@ -1104,13 +1150,18 @@ function seitenWischen() {
 
 // ── 0.9.46 (Basti 21./22.12., Vorbild Tableiste iOS 26): Glas-Linse über Fußleiste und Pillen-Unterreiter schieben ──
 // Gedrückt halten (oder in der Fußleiste gleich seitlich ziehen): Die Linse wächst, folgt dem Finger und hebt hervor, was darunter liegt.
-// Loslassen öffnet das Ziel, weit nach oben/unten wegziehen bricht ab. In der Fußleiste zeigt darüber ein 3D-Karussell die Stapel.
+// Loslassen öffnet das Ziel, weit nach oben/unten wegziehen bricht ab. In der Fußleiste zeigt darüber ein 3D-Karussell die Stapel,
+// bei den Reitern oben darunter eines die Reiter des Stapels (0.9.52).
 // Passt eine Pillenleiste nicht auf den Schirm, scrollt kurzes Wischen sie weiterhin normal; erst nach dem Halten schiebt man die Linse.
 
-function karussellZeigen(tasten) {
+/** Karussell der Stapel (Fußleiste) bzw. 0.9.52 (Basti 22.12.) der Reiter innerhalb eines Stapels (unter der oberen Leiste). */
+function karussellZeigen(tasten, leiste) {
   const k = document.createElement('div');
-  k.className = 'stapel-karussell'; k.setAttribute('aria-hidden', 'true');
-  k.innerHTML = `<div class="sk-ring">${tasten.map((a) => {
+  const innen = !!leiste;
+  k.className = 'stapel-karussell' + (innen ? ' sk-innen' : ''); k.setAttribute('aria-hidden', 'true');
+  if (innen) k.style.top = Math.round(leiste.getBoundingClientRect().bottom + 12) + 'px';
+  k.innerHTML = `<div class="sk-ring">${tasten.map((a, nr) => {
+    if (innen) return `<div class="sk-karte"><span class="sk-ikon">${reiterBild(a.dataset.reiterSprung)}</span><strong>${reiterName(a.dataset.reiterSprung)}</strong><span class="sk-nr">${nr + 1} von ${tasten.length}</span></div>`;
     const seiten = (a.dataset.mitglieder || a.dataset.seite).split(','), titel = a.querySelector('.nur-vorlesen');
     return `<div class="sk-karte"><span class="sk-ikon">${a.querySelector('.st-ikon').outerHTML}</span><strong>${titel ? titel.innerHTML : reiterName(a.dataset.seite)}</strong>
       <span class="sk-liste">${seiten.length > 1 ? seiten.slice(0, 5).map((s) => `<i${s === a.dataset.seite ? ' class="an"' : ''}>${reiterName(s).replace(/\u00ad/g, '')}</i>`).join('') + (seiten.length > 5 ? `<i>+ ${seiten.length - 5}</i>` : '') : ''}</span></div>`;
@@ -1149,7 +1200,7 @@ function glasSchieben(leiste, opt = {}) {
     leiste.appendChild(l); zug.linse = l;
     linseSetzen(erste.l + erste.b / 2, erste.b); l.getBoundingClientRect();
     leiste.classList.add('schiebt'); document.body.classList.add('navi-druck');
-    if (opt.karussell) zug.karussell = karussellZeigen(liste);
+    if (opt.karussell) zug.karussell = karussellZeigen(liste, opt.innen ? leiste : null);
     if (navigator.vibrate) { try { navigator.vibrate(10); } catch (x) { /* egal */ } }
     folgen();
   };

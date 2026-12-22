@@ -28,7 +28,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.route(API, async r => {
       const a = JSON.parse(r.request().postData()); anfragen.push(a);
       if (!r.request().headers()['content-type'].startsWith('text/plain')) textPlain = false;
-      const b = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'basti@example.org', rollen: ['obmann', 'trainer'], kader: [], hatTrainerdatei: true };
+      const b = { shop: true, name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'basti@example.org', rollen: ['obmann', 'trainer'], kader: [], hatTrainerdatei: true };
       const antw = { codeAnfordern: { ok: true, minuten: 10 },
         codePruefen: a.code === '123456' ? { ok: true, token: TOK, benutzer: b } : { ok: false, fehler: 'CODE', text: 'Code falsch. Noch 4 Versuche.' },
         ich: sitzungGueltig ? { ok: true, benutzer: b } : { ok: false, fehler: 'SITZUNG', text: 'Bitte neu anmelden.' },
@@ -119,7 +119,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.evaluate(([t, b]) => { localStorage.setItem('usce.token', t); localStorage.setItem('usce.benutzer', b); }, [TOK, tom]);
     await page.unroute(API); await page.route(API, r => r.abort());
     await page.reload(); await page.waitForSelector('#offlineHinweis:not([hidden])');
-    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 23, name + ': Trainer ohne Obmann-Reiter, offline nutzbar');
+    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 13, name + ': Trainer ohne Obmann-Reiter und ohne Fanshop-Freigabe, offline nutzbar');
     await page.screenshot({ path: `${OUT}/${name}-4-offline.png` });
     ok(textPlain, name + ': alle Anfragen text/plain (keine CORS-Vorabanfrage)');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));
