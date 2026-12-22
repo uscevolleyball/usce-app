@@ -76,15 +76,15 @@ const termine = (a) => {
       name + ': Vertretung hervorgehoben, Haupttrainer durchgestrichen');
     ok(!(await page.$('.td form.absage')) && !!(await page.$('[data-ersatz-weg]')) && !(await page.$('form.ersatz, form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
 
-    // Rückblick + Assistenz (max. 2)
+    // Rückblick + Assistenz (0.9.54: Bilderleiste, ohne gepflegte Rolle „Assistent“ stehen alle zur Wahl)
     await page.goto('http://localhost:8768/#termine'); await page.waitForSelector('.tk[data-termin=e2]');
     ok(await page.$eval('.tk[data-termin=e2]', a => a.classList.contains('tk-alt')), name + ': vergangenes Training in der Liste');
     await offen('e2');
-    const frei = await page.$$eval('.tt-frei', l => l.map(x => x.dataset.name));
-    ok(frei.join() === 'Huber Sepp', name + ': Assistenz-Auswahl ohne Leitung, 2. Trainer und schon Eingetragene (' + frei + ')');
-    ok(await page.$eval('.tt-zone .tt-mit', i => i.dataset.name) === 'Zöschg Jakob', name + ': bisherige Assistenz eingetragen');
+    const frei = await page.$$eval('.tt-assistenz .tt-frei', l => l.map(x => x.dataset.name));
+    ok(frei.join() === 'Bammer Philipp,Huber Sepp,Zöschg Jakob', name + ': Assistenz-Auswahl ohne Leitung (' + frei + ')');
+    ok(await page.$eval('.tt-assistenz .tt-mit', i => i.dataset.name) === 'Zöschg Jakob', name + ': bisherige Assistenz eingetragen');
     await page.screenshot({ path: path.join(OUT, name + '-trainer.png'), fullPage: true });
-    await page.click('.tt-frei');
+    await page.click('.tt-assistenz .tt-frei[data-name="Huber Sepp"]'); await page.click('.tt-assistenz .kw-speichern');
     await page.waitForFunction(() => /Assistenz:/.test(document.querySelector('.tt-meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Zöschg Jakob,Huber Sepp'), name + ': Assistenz gesendet');
 

@@ -62,7 +62,7 @@ const obmann = {
   'App-Sitzungen': blatt([T, K]),
   'Trainer': blatt([['Status', 'Funktion', 'Rolle', 'Name', 'E-Mail', 'Datei-ID'],
     ['Aktiv', '', '', 'Ibertsberger Sebastian', '', 'DATEI-S'], ['Aktiv', '', '', 'Bammer Philipp', '', 'DATEI-P'],
-    ['Aktiv', '', '', 'Zöschg Jakob', '', 'DATEI-J'], ['Aktiv', '', '', 'Ohne Datei', '', ''], ['Inaktiv', '', '', 'Alt Anna', '', 'X']]),
+    ['Aktiv', '', '', 'Zöschg Jakob', '', 'DATEI-J'], ['Aktiv', '', '', 'Ohne Datei', '', ''], ['Aktiv', 'Kassier', '---', 'Kassa Karl', '', ''], ['Aktiv', '', 'Übungsleiter', 'Vierte Vera', '', ''], ['Inaktiv', '', '', 'Alt Anna', '', 'X']]),
   'Termine': blatt([T, K,
     ['e1', plus(1), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['e2', plus(-1), 'So', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
@@ -104,7 +104,7 @@ assert.deepStrictEqual(r.benutzer.spielt, ['Hobby Kraiwiesn']);
 // ── Trainer-Ansicht: Flags, Rückblick, Trainerliste ──
 r = call({ aktion: 'termine', token: basti });
 assert.ok(r.ok, JSON.stringify(r));
-assert.deepStrictEqual(r.trainerListe, ['Bammer Philipp', 'Ibertsberger Sebastian', 'Ohne Datei', 'Zöschg Jakob'], 'nur aktive');
+assert.deepStrictEqual(r.trainerListe, ['Bammer Philipp', 'Ibertsberger Sebastian', 'Kassa Karl', 'Ohne Datei', 'Vierte Vera', 'Zöschg Jakob'], 'nur aktive');
 assert.ok(termin(r, 'e1').kannErsatz && termin(r, 'e1').kannAbsagen && !termin(r, 'e1').kannAssistenz);
 assert.ok(termin(r, 'e2').vergangen && termin(r, 'e2').kannAssistenz, 'gestern: Assistenz eintragen');
 assert.ok(!termin(r, 'alt'), 'älter als 14 Tage nicht im Rückblick');
@@ -146,7 +146,7 @@ assert.strictEqual(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e1' }).f
 // ── Assistenz ──
 assert.strictEqual(call({ aktion: 'assistenz', token: basti, id: 'e1', namen: ['Bammer Philipp'] }).fehler, 'ZU_FRUEH', 'erst ab Beginn');
 assert.strictEqual(call({ aktion: 'assistenz', token: philipp, id: 'e2', namen: ['Zöschg Jakob'] }).fehler, 'ROLLE', 'nur wer geführt hat');
-assert.strictEqual(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Bammer Philipp', 'Zöschg Jakob', 'Ohne Datei'] }).fehler, 'EINGABE', 'max 2');
+assert.strictEqual(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Bammer Philipp', 'Zöschg Jakob', 'Ohne Datei', 'Vierte Vera'] }).fehler, 'EINGABE', 'max 3');
 assert.strictEqual(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Ibertsberger Sebastian'] }).fehler, 'EINGABE', 'nicht sich selbst');
 assert.strictEqual(call({ aktion: 'assistenz', token: basti, id: 'alt', namen: ['Bammer Philipp'] }).fehler, 'STATUS', 'zu weit zurück');
 const z2 = grZeile(plus(-1));
@@ -221,25 +221,39 @@ assert.strictEqual(call({ aktion: 'terminErsatz', token: sepp, id: 'e2', ersatz:
 const zt = (token, id, name) => call({ aktion: 'zweitTrainer', token, id, name }), z3 = grZeile(plus(3)), pc3 = pcZeile(plus(3));
 const e3 = () => termin(call({ aktion: 'termine', token: basti }), 'e3');
 let t3 = e3(); if (t3.gefuehrtVon) { assert.ok(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e3' }).ok); t3 = e3(); }
-assert.strictEqual(t3.zweit, 'Zöschg Jakob', 'laut Plan'); assert.ok(t3.kannZweit); assert.deepStrictEqual(t3.belegt, { 'Bammer Philipp': 'U18' }, 'leitet gleichzeitig');
+assert.strictEqual(t3.zweit, '', 'nichts voreingestellt'); assert.strictEqual(t3.zweitGeplant, 'Zöschg Jakob', 'Plan nur als Hinweis'); assert.ok(t3.kannZweit); assert.deepStrictEqual(t3.belegt, { 'Bammer Philipp': 'U18' }, 'leitet gleichzeitig');
 r = call({ aktion: 'termine', token: basti }); assert.ok(/^[0-9a-f]{24}$/.test(r.trainerKoepfe['Bammer Philipp'].k), 'Köpfe für die Auswahl');
 assert.strictEqual(zt(sepp, 'e3', 'Ohne Datei').fehler, 'ROLLE'); assert.strictEqual(zt(basti, 'e3', 'Erfunden').fehler, 'EINGABE');
-assert.ok(/zur selben Zeit U18/.test(zt(basti, 'e3', 'Bammer Philipp').text), 'Belegte abgelehnt'); assert.ok(/leitet dieses Training/.test(zt(basti, 'e3', 'Ibertsberger Sebastian').text));
+assert.ok(/leitet dieses Training/.test(zt(basti, 'e3', 'Ibertsberger Sebastian').text));
 assert.ok(!zt(basti, 'k1', 'Zöschg Jakob').ok, 'Kraiwiesen nicht');
 J['Kleinfeld'].setze(z3, 2, 18 / 24); J['Kleinfeld'].setze(z3, 3, 20 / 24); J['Kleinfeld'].setze(z3, 4, 2 / 24);   // steht laut Plan schon in seiner Datei
-r = zt(basti, 'e3', ''); assert.ok(r.ok && /entfernt/.test(r.text), JSON.stringify(r)); t3 = e3(); assert.strictEqual(t3.zweit, ''); assert.strictEqual(t3.zweitGeplant, 'Zöschg Jakob');
-assert.ok(!t3.trainer.some(x => x.funktion === '2. Trainer:in')); assert.ok(/2\. Trainer:in: Kleinfeld/.test(J['Personal Calender'].zelle(pc3, 4)), 'Ausfall beim geplanten 2. Trainer');
-r = zt(basti, 'e3', 'zöschg jakob'); assert.ok(r.ok); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), '', 'zurück = Ausfall weg'); assert.strictEqual(e3().zweit, 'Zöschg Jakob'); assert.strictEqual(E.zelle(eZ('e3'), 11), '');
+// Geplanten eintragen: steht da, Trainerdatei unberührt; wieder herausnehmen ändert auch nichts
+r = zt(basti, 'e3', 'zöschg jakob'); assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(e3().zweit, 'Zöschg Jakob'); assert.strictEqual(E.zelle(eZ('e3'), 11), 'Zöschg Jakob'); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), ''); assert.strictEqual(J['Kleinfeld'].zelle(z3, 2), 18 / 24);
+r = zt(basti, 'e3', ''); assert.ok(r.ok && /entfernt/.test(r.text)); assert.strictEqual(e3().zweit, ''); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), '', 'herausnehmen = kein Ausfall'); assert.strictEqual(J['Kleinfeld'].zelle(z3, 2), 18 / 24, 'eigene Stunden bleiben');
+// Jede:r wählbar, auch wer zeitgleich leitet – mit Hinweis; der Geplante bekommt den Ausfall, beim Zurücknehmen ist er weg
+r = zt(basti, 'e3', 'Bammer Philipp'); assert.ok(r.ok && /Achtung: Bammer Philipp leitet zur selben Zeit U18/.test(r.text), JSON.stringify(r)); assert.strictEqual(e3().zweit, 'Bammer Philipp');
+assert.ok(/2\. Trainer:in: Kleinfeld – Bammer Philipp/.test(J['Personal Calender'].zelle(pc3, 4)), 'Ausfall beim ersetzten Geplanten');
+assert.ok(zt(basti, 'e3', '').ok); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), '', 'Ausfall wieder weg'); assert.strictEqual(P['Kleinfeld'].zelle(z3, 2), '', 'Stunden wieder weg');
+// Altbestand 0.9.53 („–“ = bewusst niemand, Ausfall vermerkt): bleibt leer; Geplanten wieder eintragen nimmt den Ausfall zurück
+E.setze(eZ('e3'), 11, '–'); J['Personal Calender'].setze(pc3, 4, '2. Trainer:in: Kleinfeld – entfällt'); cache.clear && cache.clear(); t3 = e3(); assert.strictEqual(t3.zweit, ''); assert.strictEqual(t3.zweitGeplant, '');
+assert.ok(zt(basti, 'e3', 'Zöschg Jakob').ok); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), ''); assert.strictEqual(e3().zweit, 'Zöschg Jakob');
 // Anderer 2. Trainer bekommt die Stunden, beim Entfernen sind sie wieder weg (e1: laut Plan niemand)
 const z1b = grZeile(plus(1)); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), '');
 assert.ok(zt(basti, 'e1', 'Bammer Philipp').ok); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), 18 / 24); assert.strictEqual(termin(call({ aktion: 'termine', token: basti }), 'e1').zweit, 'Bammer Philipp');
 assert.ok(zt(philipp, 'e1', 'Zöschg Jakob').ok, 'Obmann darf auch'); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), ''); assert.strictEqual(J['Kleinfeld'].zelle(z1b, 2), 18 / 24);
 assert.ok(zt(basti, 'e1', '').ok); assert.strictEqual(J['Kleinfeld'].zelle(z1b, 2), '');
-// 2. Trainer übernimmt als Ersatz → seine Stelle ist frei; Ersatz weg → Plan gilt wieder
-assert.ok(call({ aktion: 'terminErsatz', token: basti, id: 'e3', ersatz: 'Zöschg Jakob' }).ok); t3 = e3(); assert.strictEqual(t3.gefuehrtVon, 'Zöschg Jakob'); assert.strictEqual(t3.zweit, '');
-assert.ok(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e3' }).ok); t3 = e3(); assert.strictEqual(t3.zweit, 'Zöschg Jakob'); assert.strictEqual(t3.gefuehrtVon || '', '');
+// Eingetragener 2. Trainer übernimmt als Ersatz → seine Stelle ist frei und er steht nicht doppelt da
+assert.ok(call({ aktion: 'terminErsatz', token: basti, id: 'e3', ersatz: 'Zöschg Jakob' }).ok); t3 = e3(); assert.strictEqual(t3.gefuehrtVon, 'Zöschg Jakob'); assert.strictEqual(t3.zweit, ''); assert.ok(!t3.trainer.some(x => x.funktion === '2. Trainer:in'));
+assert.ok(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e3' }).ok); t3 = e3(); assert.strictEqual(t3.zweit, ''); assert.strictEqual(t3.zweitGeplant, 'Zöschg Jakob'); assert.strictEqual(t3.gefuehrtVon || '', '');
 // Assistenz: wer 2. Trainer ist, geht nicht zusätzlich
 assert.ok(zt(basti, 'e2', 'Ohne Datei').ok); assert.ok(/schon 2\. Trainer/.test(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Ohne Datei'] }).text));
-assert.strictEqual(E.zelle(2, 11), '2. Trainer:in', 'Spalte nachgerüstet');
+assert.strictEqual(E.zelle(2, 11), '2. Trainer:in', 'Spalte nachgerüstet'); assert.strictEqual(E.zelle(2, 12), 'Assistenz 3');
+// 0.9.54: Assistenz – sobald Rollen „Assistent“ gepflegt sind, nur diese; drei auf einmal
+r = call({ aktion: 'termine', token: basti }); assert.deepStrictEqual(r.assistentenListe, []); assert.deepStrictEqual(r.ohneTraining, ['Kassa Karl']);
+assert.ok(zt(basti, 'e2', '').ok);
+[['Buchner Lisa', 'Assitent'], ['Eibl Iris', 'Assistent'], ['Tran Linh', 'Assistentin']].forEach(x => obmann['Trainer'].appendRow(['Aktiv', '---', x[1], x[0], '', ''])); cache.clear && cache.clear();
+assert.ok(/nicht die Rolle Assistent/.test(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Ohne Datei'] }).text));
+r = call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Tran Linh', 'Eibl Iris', 'Buchner Lisa'] }); assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(E.zelle(eZ('e2'), 12), 'Buchner Lisa');
+r = call({ aktion: 'termine', token: basti }); assert.deepStrictEqual(termin(r, 'e2').assistenz, ['Tran Linh', 'Eibl Iris', 'Buchner Lisa']); assert.deepStrictEqual(r.assistentenListe, ['Buchner Lisa', 'Eibl Iris', 'Tran Linh']);
 
 console.log('Backend 0.6.0 (Vertretung, Assistenz, Spieler:innen): alle Prüfungen bestanden');
