@@ -189,7 +189,7 @@ const THEMEN = [
     text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
-    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt alle Trainings bzw. Turniere mit Antwort und Absagegrund.'],
+    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],
     tour: [{ seite: 'anwesenheit', ansicht: 'trainer', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',

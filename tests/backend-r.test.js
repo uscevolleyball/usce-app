@@ -269,7 +269,7 @@ pruef(web.includes('https://cdn/vorschau') && !web.includes('https://cdn/video')
 pruef(IT.z[2][1] === '17900000000000001' && IT.z[4][4] === ' =SUMME(1)' && IT.z[2][6], 'Tab');
 r = call({ aktion: 'instagram', token: sepp }); pruef(r.beitraege.length === 3 && r.beitraege[0].id === '17900000000000001' && r.beitraege[2].text === '=SUMME(1)' && r.beitraege[1].art === 'Video', JSON.stringify(r).slice(0, 300));
 pruef(call({ aktion: 'instaBild', token: sepp, id: '17900000000000001' }).bild === 'data:image/jpeg;base64,AQID' && !call({ aktion: 'instaBild', token: sepp, id: IT.z[2][6] }).ok, 'Bild nur über Beitrags-ID');
-r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.filter(n => n.art === 'insta'); pruef(r.length === 2 && r[0].text.length <= 160 && r[0].insta && /instagram\.com/.test(r[0].url), JSON.stringify(r).slice(0, 200));
+r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.filter(n => n.art === 'insta'); pruef(r.length === 2 && r[0].text.length > 160 && r[0].insta && /instagram\.com/.test(r[0].url), JSON.stringify(r).slice(0, 200));
 // ausblenden, gelöschte Beiträge, neuer Lauf lädt Bilder nicht nochmals
 IT.z[3][0] = false; const altBild = IT.z[4][6]; web = []; POSTS = [post('17900000000000004', 0)].concat(POSTS.slice(0, 2)); neu(); r = ctx.appInstaAbholen_();
 pruef(r.gesamt === 3 && r.entfernt === 1 && drive[altBild].trashed && web.length === 2 && !IT.z[5], 'gespiegelt ' + JSON.stringify(r) + web.length);

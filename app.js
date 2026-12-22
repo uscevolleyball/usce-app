@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.57';
+const APP_VERSION = '0.9.58';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -517,7 +517,7 @@ function vorladeAnfragen(b, seite) {
     'fin-camp': () => [['finanzen', {}, 60000], ['antraege'], ['kassaCamp']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
     gehalt: () => [['finanzen', {}, 60000], ['trainergehalt']],
-    anwesenheit: () => [['anwesenheit', { kader: lesen('usce.anwKader') || '' }]],
+    anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
     buffet: () => [['buffet']],
     profil: () => [['profil'], ['team']],
     trikot: () => [['trikot']],
@@ -1148,13 +1148,15 @@ function seitenWischen() {
     if (e.target.closest(EIGENES_WISCHEN) || scrolltSeitlich(e.target, seite())) return;
     const a = aktiverStapel();
     if (!a) return;
-    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, a, waag: null, dx: 0 };
+    // 0.9.58: Auf Knöpfen erst ab 24 px als Wischen werten – ein leicht verrutschter Tipp ging sonst verloren
+    const ab = e.target.closest('button, a, label, summary, [role=button]') ? 24 : 10;
+    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, a, ab, waag: null, dx: 0 };
   });
   flaeche.addEventListener('pointermove', (e) => {
     if (!zug || e.pointerId !== zug.id) return;
     const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
     if (zug.waag === null) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) < zug.ab && Math.abs(dy) < zug.ab) return;
       zug.waag = Math.abs(dx) > Math.abs(dy) * 1.4;
       if (!zug.waag) { zug = null; return; }
       document.body.classList.add('navi-druck'); const sel = getSelection(); if (sel) sel.removeAllRanges();   // auf den ersten Pixeln schon Markiertes lösen
@@ -1222,8 +1224,9 @@ function karussellZeigen(tasten, leiste) {
     const x = i - stelle, weit = Math.abs(x), da = weit < 2.9, st = t.el.style;
     if (da !== t.da) { t.da = da; st.visibility = da ? '' : 'hidden'; }
     if (!da) return;
-    const w = Math.max(-1.35, Math.min(1.35, x * 0.62)), ebene = 100 - Math.round(weit * 10), vorne = weit < 0.5;
-    st.transform = `translate3d(${(Math.sin(w) * 178).toFixed(1)}px, 0, ${(-Math.min(1, weit) * 90 - Math.abs(w) * 70).toFixed(1)}px) rotateY(${(w * 38).toFixed(1)}deg)`;
+    // 0.9.58 (Basti 22.12.): Karten liegen nebeneinander – seitlicher Abstand immer größer als eine Kartenbreite, damit sich beim Wischen nichts überschneidet
+    const w = Math.max(-1, Math.min(1, x)), ebene = 100 - Math.round(weit * 10), vorne = weit < 0.5;
+    st.transform = `translate3d(${(x * 164).toFixed(1)}px, 0, ${(-Math.abs(w) * 90).toFixed(1)}px) rotateY(${(w * 24).toFixed(1)}deg)`;
     st.opacity = Math.max(0, 1 - Math.max(0, weit - 0.4) * 0.42).toFixed(2);
     if (ebene !== t.ebene) { t.ebene = ebene; st.zIndex = String(ebene); }
     if (vorne !== t.vorne) { t.vorne = vorne; t.el.classList.toggle('vorne', vorne); }
@@ -1450,7 +1453,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', insta: '📸', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -1461,6 +1464,7 @@ function newsZeit(n) {
 }
 
 function newsEintrag(n, darf) {
+  if (n.art === 'insta') return `<li class="news-eintrag news-insta">${instaBeitrag({ id: n.insta, link: n.url, titel: n.titel, zeit: newsZeit(n), text: n.text || '' })}</li>`;   // 0.9.58
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
     : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
@@ -1470,7 +1474,6 @@ function newsEintrag(n, darf) {
         <span class="news-zeit">${esc(newsZeit(n))}</span>
         ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
         ${n.text ? `<span class="news-text">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.text)} ↗</a>` : esc(n.text)}</span>` : ''}
-        ${n.insta ? `<a class="news-instabild" href="#instagram" aria-label="Reiter Instagram öffnen"><img class="insta-bild" data-insta="${esc(n.insta)}" alt="" hidden></a>` : ''}
         ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
         ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
       </div></li>`;
@@ -3044,6 +3047,7 @@ function hallenLaden() {
 // Mitgliederdaten werden bewusst NICHT am Gerät zwischengespeichert.
 
 let mitgliederKader = '', mitgliederAnfrage = 0;
+let anwAnfrage = 0;
 
 function seiteMitglieder() {
   return '<div id="mitgliederInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + probeKarteHtml() + '<div id="kartenAnlegen"></div><div id="anmeldungImport"></div>';
@@ -3255,6 +3259,7 @@ async function mitgliederLaden(b) {
   kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
+    ziel.querySelectorAll('.kader-knopf').forEach((x) => x.classList.toggle('aktiv', x === k));   // 0.9.58: Tipp sofort sichtbar, die Liste folgt
     mitgliederLaden(b);
   }));
   ziel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
@@ -5522,55 +5527,92 @@ function anwKarte(titel, r, feld, gesamt, zuletzt, leer) {
   const quote = Math.round((summe[0] / Math.max(1, summe.reduce((a, b) => a + b, 0))) * 100);
   const liste = r.personen.slice().sort((x, y) => (y[feld][0] - x[feld][0]) || x.name.localeCompare(y.name, 'de'));
   return `<section class="karte"><h2>${titel}</h2>
-      <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · Teilnahme gesamt ${quote} %</p>
+      <p class="hinweis klein">${gesamt} ${feld === 'tr' ? 'Trainings' : 'Turniere'} seit ${esc(kurzDatum(r.seit))}${feld === 'tr' ? ' (ohne Ferientrainings)' : ''}, zuletzt am ${esc(kurzDatum(zuletzt))} · ${summe[0] + summe[1] + summe[2] ? `Teilnahme gesamt ${quote} %` : 'noch keine Zu- oder Absage in der App, daher keine Quote'}</p>
       <ul class="anw-legende">${ANW_FARBEN.map((f, i) => `<li><span class="${f[1]}"></span>${f[0]} (${summe[i]})</li>`).join('')}</ul>
       <ul class="anw-liste">${liste.map((p) => `<li class="mit-kopf anw-zeile" data-anw-person="${esc(feld + ':' + p.name)}" tabindex="0" role="button" aria-expanded="false" aria-label="${esc(p.name)}: alle ${feld === 'tr' ? 'Trainings' : 'Turniere'} anzeigen">${mitgliedKopf(p.kopf, p.name.split(' ')[0])}<span class="anw-name"><span class="anw-pfeil" aria-hidden="true">▸</span> ${esc(p.name)}${p.ohneListe ? ' <span class="hinweis klein">(nicht in der Mitgliederliste)</span>' : ''}</span>
-        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}${p[feld][1] ? ` · ${p[feld][1]}× krank` : ''}</span>${anwVerlauf(p, feld)}</li>`).join('')}</ul></section>`;
+        ${anwBalken(p[feld], gesamt)}<span class="anw-zahl">${p[feld][0]}/${gesamt}</span><div class="anw-verlauf" hidden></div></li>`).join('')}</ul></section>`;
 }
 
 /** 0.9.40 (Basti 19.12.): Tipp auf die Leiste einer Person → alle Termine mit Antwort und Absagegrund. */
 const ANW_SYMBOL = ['✓', '🤒', '✗', '–'];
 function anwVerlauf(p, feld) {
   const liste = (p.verlauf || []).filter((v) => v.f === feld);
-  if (!liste.length) return '<div class="anw-verlauf" hidden><p class="hinweis klein">Keine Termine.</p></div>';
-  return `<div class="anw-verlauf" hidden><ul>${liste.map((v) => {
+  if (!liste.length) return '<p class="hinweis klein">Keine Termine.</p>';
+  const zahl = [`${p[feld][0]}× teilgenommen`, p[feld][1] ? `${p[feld][1]}× krank` : '', p[feld][2] ? `${p[feld][2]}× abgesagt` : '', p[feld][3] ? `${p[feld][3]}× ohne Grund` : ''].filter(Boolean).join(' · ');
+  return `<p class="anw-v-summe">${zahl}</p><ul>${liste.map((v) => {
     const dt = new Date(v.d + 'T12:00:00');
     const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'Abwesend – ohne Grund' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, kein Grund angegeben'));
     return `<li class="${ANW_FARBEN[v.a][1]}-z"><span class="anw-v-datum">${WT[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</span><span class="anw-v-name">${esc(v.n)}</span><span class="anw-v-a"><b>${ANW_SYMBOL[v.a]}</b> ${esc(text)}${v.s ? ' <span class="hinweis klein">(spät)</span>' : ''}</span></li>`;
-  }).join('')}</ul></div>`;
+  }).join('')}</ul>`;
 }
 
+/** 0.9.58: Verlauf aus der knappen Fassung des Servers (v = nur Antworten) – erst beim Aufklappen gebaut. */
+function anwVerlaufVoll(p, termine) {
+  if (p.verlauf || !p.v) return p;
+  const mit = new Map(p.v.map((x) => [x[0], x]));
+  const verlauf = termine.map((t, i) => { const x = mit.get(i) || [i, 3, '', 0]; return { d: t[1], b: t[2], f: t[0], n: t[3], a: x[1], g: x[2], s: !!x[3] }; }).slice(p.ab || 0);
+  return Object.assign({}, p, { verlauf: verlauf.sort((x, y) => (y.d + y.b).localeCompare(x.d + x.b)) });
+}
+
+
+/**
+ * 0.9.58 (Basti 22.12.: „Wechseln der Kader dauert extrem lang“): Der Server schickt alle Kader auf einmal, gewechselt wird ohne Anfrage.
+ * Die Kaderknöpfe bleiben beim Auffrischen stehen (sonst geht ein Tipp verloren, der genau dann kommt). Ältere Server ohne „alle“
+ * antworten je Kader – dann zeigt der Knopf sofort die Wahl, und die Auswertung folgt.
+ */
 function anwesenheitLaden(kader) {
-  kader = kader || lesen('usce.anwKader') || '';
-  datenLaden('anwesenheit' + (kader ? '-' + kader : ''), 'anwesenheit', { kader }, (r, ausGeraet, fehler) => {
+  const nr = ++anwAnfrage;
+  datenLaden('anwesenheit' + (kader ? '-' + kader : '-alle'), 'anwesenheit', kader ? { kader } : { alle: true }, (r, ausGeraet, fehler) => {
     const ziel = $('anwInhalt');
-    if (!ziel) return;
+    if (!ziel || nr !== anwAnfrage) return;   // inzwischen anderer Kader gewählt
     if (!r) {
-      if (kader) { schreiben('usce.anwKader', ''); anwesenheitLaden(''); return; }   // Kader nicht (mehr) sichtbar
+      if (kader && !/nochmals versuchen/.test(fehler || '')) { schreiben('usce.anwKader', ''); anwesenheitLaden(); return; }   // Kader nicht (mehr) sichtbar
       ziel.innerHTML = fehlerKarte(fehler); return;
     }
-    const auswahl = `<section class="karte"><h2>Anwesenheit</h2>
-        <div class="chip-reihe" role="group" aria-label="Kader wählen">${(r.kaderListe || []).map((k) => `<button type="button" class="chip${k.name === r.kader ? ' aktiv' : ''}" data-anw-kader="${esc(k.name)}" aria-pressed="${k.name === r.kader}">${esc(k.name)}${k.pflicht ? ' 📝' : ''}</button>`).join('') || '<span class="hinweis">Keine Kader mit Mitgliedern gefunden.</span>'}</div>
-        <p class="hinweis klein">Gezählt aus den Zu- und Absagen in der App: zugesagt = teilgenommen, abgesagt mit Grund „Krank“ = krank, keine Antwort = abwesend ohne Grund. Die Auswertung ist nach jedem Training sofort aktuell.${r.kader && r.pflicht ? ' 📝 An-/Abmeldepflicht mit Begründung.' : ''}</p></section>`;
-    ziel.innerHTML = auswahl + (r.kader ? anwKarte('Trainings', r, 'tr', r.trainings, r.letztesTraining, 'Seit Saisonbeginn noch kein Training vorbei.')
-      + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
-      + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
-    bilderLaden(ziel);   // 0.9.34
-    ziel.querySelectorAll('[data-anw-person]').forEach((z) => {
-      const auf = (e) => {
-        if (e.target.closest('a, .anw-verlauf')) return;   // Kopf → Profil; im Verlauf scrollen/markieren erlaubt
-        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        const v = z.querySelector('.anw-verlauf'), offen = v.hidden;
-        v.hidden = !offen; z.setAttribute('aria-expanded', String(offen)); z.classList.toggle('offen', offen);
-      };
-      z.addEventListener('click', auf); z.addEventListener('keydown', auf);
-    });
-    ziel.querySelectorAll('[data-anw-kader]').forEach((k) => k.addEventListener('click', () => {
-      schreiben('usce.anwKader', k.dataset.anwKader);
-      anwesenheitLaden(k.dataset.anwKader);
-    }));
+    anwZeichnen(ziel, r, ausGeraet, kader);
   });
+}
+
+function anwZeichnen(ziel, r, ausGeraet, gefragt) {
+  const gewaehlt = lesen('usce.anwKader') || r.kader || '', knoepfe = (r.kaderListe || []).map((k) => `<button type="button" class="chip" data-anw-kader="${esc(k.name)}">${esc(k.name)}${k.pflicht ? ' 📝' : ''}</button>`).join('') || '<span class="hinweis">Keine Kader mit Mitgliedern gefunden.</span>';
+  if (!$('anwErgebnis')) ziel.innerHTML = `<section class="karte"><h2>Anwesenheit</h2><div class="chip-reihe" id="anwKader" role="group" aria-label="Kader wählen"></div>
+      <p class="hinweis klein">Gezählt aus den Zu- und Absagen in der App: zugesagt = teilgenommen, abgesagt mit Grund „Krank“ = krank, keine Antwort = abwesend ohne Grund. Die Auswertung ist nach jedem Training sofort aktuell.<span id="anwPflicht" hidden> 📝 An-/Abmeldepflicht mit Begründung.</span></p></section><div id="anwErgebnis"></div>`;
+  const leiste = $('anwKader'), feld = $('anwErgebnis');
+  if (leiste.dataset.stand !== knoepfe) { leiste.dataset.stand = knoepfe; leiste.innerHTML = knoepfe; }
+  const zeigen = (name) => {
+    leiste.querySelectorAll('[data-anw-kader]').forEach((k) => { const an = k.dataset.anwKader === name; k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); });
+    const info = (r.kaderListe || []).find((k) => k.name === name), e = (r.alle || {})[name] || (r.kader && r.kader === name ? r : null);
+    $('anwPflicht').hidden = !(info && info.pflicht);
+    if (!name || !info) { feld.innerHTML = '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>'; return true; }
+    if (!e) { feld.innerHTML = '<section class="karte"><p class="hinweis">Wird geladen …</p></section>'; return false; }
+    const d = Object.assign({ seit: r.seit }, e), offen = feld.dataset.kader === name ? [...feld.querySelectorAll('.anw-zeile.offen')].map((z) => z.dataset.anwPerson) : [];
+    feld.dataset.kader = name;
+    feld.innerHTML = anwKarte('Trainings', d, 'tr', d.trainings, d.letztesTraining, 'Seit Saisonbeginn noch kein Training vorbei.')
+      + anwKarte('Turniere', d, 'tu', d.turniere, d.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
+    bilderLaden(feld);   // 0.9.34
+    feld.querySelectorAll('[data-anw-person]').forEach((z) => {
+      const klappen = () => {
+        const v = z.querySelector('.anw-verlauf'), auf = v.hidden, [f, ...rest] = z.dataset.anwPerson.split(':');
+        if (auf && !v.innerHTML) { const p = d.personen.find((x) => x.name === rest.join(':')); v.innerHTML = p ? anwVerlauf(anwVerlaufVoll(p, d.termine || []), f) : ''; }
+        v.hidden = !auf; z.setAttribute('aria-expanded', String(auf)); z.classList.toggle('offen', auf);
+      };
+      const tipp = (e2) => {
+        if (e2.target.closest('a, .anw-verlauf')) return;   // Kopf → Profil; im Verlauf scrollen/markieren erlaubt
+        if (e2.type === 'keydown' && e2.key !== 'Enter' && e2.key !== ' ') return;
+        e2.preventDefault(); klappen();
+      };
+      z.addEventListener('click', tipp); z.addEventListener('keydown', tipp);
+      if (offen.includes(z.dataset.anwPerson)) klappen();   // beim stillen Auffrischen offen lassen
+    });
+    return true;
+  };
+  leiste.onclick = (e) => {
+    const k = e.target.closest('[data-anw-kader]');
+    if (!k) return;
+    schreiben('usce.anwKader', k.dataset.anwKader);
+    if (!zeigen(k.dataset.anwKader)) anwesenheitLaden(k.dataset.anwKader);
+  };
+  if (!zeigen(gewaehlt) && !r.alle && !ausGeraet && !gefragt && gewaehlt) anwesenheitLaden(gewaehlt);   // alter Server: nur die Kaderliste bekommen
 }
 
 // ═════════════════════════════ 0.9.8 Buffet-Schichtplan Heimspiele ═════════════════════════════
