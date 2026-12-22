@@ -57,7 +57,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     // Detail mit Assistenz (Trainer, vergangen)
     await page.click('.tk[data-termin="alt"]');
     await page.waitForSelector('.td');
-    ok(await page.isVisible('text=Wer hat assistiert?'), name + ': Assistenz in der Detailseite');
+    ok(await page.isVisible('.tt-assistenz .tt-zone'), name + ': Assistenz in der Detailseite');
     await page.screenshot({ path: `${OUT}/g-${name}-detail-trainer.png`, fullPage: true });
     await page.click('.td-zurueck');
     await page.waitForSelector('.tk-tag');
