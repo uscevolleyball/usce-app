@@ -39,10 +39,10 @@ const THEMEN = [
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
-      '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber dreht sich ein Karussell mit ihrem Inhalt. Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso.',
+      '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber dreht sich ein Karussell mit ihrem Inhalt. Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort dreht sich das Karussell mit den Reitern des Stapels darunter.',
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
-      'Trainer:in: Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Trikot). Obmann: Verein · Kalender (Termine, Spieltage, Buffet, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen (Obmann, Gehalt). Kassier: Verein · Kassa. Alle: Fanshop und Updates.',
+      'Trainer:in: Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Trikot). Obmann: Verein · Kalender (Termine, Spieltage, Buffet, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen (Obmann, Gehalt). Kassier: Verein · Kassa. Alle: Updates.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
@@ -74,16 +74,16 @@ const THEMEN = [
     tour: [{ seite: 'instagram', ziel: '#instaInhalt', text: 'Die neuesten Beiträge des Vereins – Tipp aufs Bild öffnet Instagram.' }] },
   { id: 'fans', kapitel: 'grund', titel: 'Meine Fans', seiten: [],
     text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
-      'Fans sehen nur Spieltage, Livestreams, Instagram und den Fanshop – keine Namen, Bilder, Chats, Fahrgemeinschaften oder Zusagen.',
+      'Fans sehen nur Spieltage, Livestreams und Instagram – keine Namen, Bilder, Chats, Fahrgemeinschaften oder Zusagen.',
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
     tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#fanNeu', text: 'Hier entsteht der Fan-QR – gilt für eine Person, 7 Tage.' },
       { seite: 'profil', ansicht: 'spieler', ziel: '#fanListe', text: 'Deine Fans mit Foto und Namen – Tipp auf einen Fan zum Sperren.' }] },
-  { id: 'fanshop', kapitel: 'grund', titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
+  { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
     text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
-      'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition zum Sonderpreis – Umfang und Preis folgen.',
-      'Der Shop ist <strong>nur eine Idee</strong>: bestellen geht noch nicht. „Preis folgt“ heißt, der Preis steht noch nicht fest.'],
-    tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch nicht gültig, nur ein Entwurf.' },
+      'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition – der Umfang folgt.',
+      'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
+    tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
       { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition – tippen, wischen oder gedrückt halten und ziehen.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
@@ -273,7 +273,7 @@ function tutMehrereAnsichten(b) { return ANSICHTEN.filter((r) => ansichtMoeglich
 
 function seiteHilfe(b) {
   const kap = tutKapitelFuer(b);
-  const themen = (k) => THEMEN.filter((t) => t.kapitel === k.id && (!t.nurMehrere || tutMehrereAnsichten(b)));
+  const themen = (k) => THEMEN.filter((t) => t.kapitel === k.id && (!t.nurMehrere || tutMehrereAnsichten(b)) && (!t.nurShop || shopFrei(b)));
   return `<section class="karte"><h2>📖 Anleitung</h2>
       <p class="hinweis klein">Kurze Themen zum Durchklicken. Mit <strong>▶ Zeig's mir</strong> führt dich die App direkt hin und hebt hervor, was du tippen musst.</p>
       <ol class="tut-inhalt">${kap.map((k) => `<li><a href="#hilfe" data-tut-sprung="${k.id}">${esc(k.titel)}</a> <span class="leise klein">(${themen(k).length})</span></li>`).join('')}</ol>
@@ -495,10 +495,10 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.51) auf einer einzigen Karte
   { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
-    { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
+    { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
     { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Fanshop neu: eigener Stapel mit einem Reiter je Edition (noch ohne Bestellung).', thema: 'fanshop' },
-    { kapitel: 'grund', text: 'Untere Leiste: gedrückt halten und ziehen dreht durch die Stapel – loslassen öffnet. Geht auch bei den Reitern oben.', thema: 'stapel' },
+    { kapitel: 'grund', text: 'Untere Leiste: gedrückt halten und ziehen dreht durch die Stapel – loslassen öffnet. Geht auch bei den Reitern oben, mit eigenem Karussell.', thema: 'stapel' },
     { kapitel: 'grund', text: 'Kalender: Training in der Woche oder Tag im Monat gedrückt halten – die Details erscheinen groß.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
     { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Stapel „Updates“.' },
@@ -539,7 +539,7 @@ const NEU_IN = [
   { version: '0.9.30', punkte: [
     { kapitel: 'grund', text: 'Neuer Reiter Kollektionen neben dem Fanshop: Unterreiter je Saison (Frühling bis Japan) mit allen Einzelteilen als eigene Karten. Weiterhin nur ein Entwurf.', thema: 'fanshop' }] },
   { version: '0.9.29', punkte: [
-    { kapitel: 'grund', text: 'Neuer Reiter Fanshop im Stapel Verein: alle geplanten Fanartikel mit Richtpreisen, nach Kategorie filterbar. Nur ein Entwurf – bestellen geht noch nicht.', thema: 'fanshop' }] },
+    { kapitel: 'grund', text: 'Neuer Reiter Fanshop im Stapel Verein: alle geplanten Fanartikel, nach Kategorie filterbar. Nur ein Entwurf – bestellen geht noch nicht.', thema: 'fanshop' }] },
   { version: '0.9.26', punkte: [
     { kapitel: 'obmann', text: 'Trikots: neue Trikot-Gruppen nach den Trainings – Leistungskader (U14/U16/U18 LK), U18 (U16 T1, U18 T2), 2LLD (U18 T1, U20, 2LLD) und 3LLD, beide 2LLD/3LLD mit Nummern 1–99.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Trikots: dein Team hat jetzt eine eigene Trikot-Gruppe – Nummern vergeben im Reiter Trikot.', thema: 't-trikot' }] },
@@ -591,7 +591,7 @@ function updateKarten(b) {
   const karten = [];
   NEU_IN.forEach((v) => {
     if (versionNeuer(v.version, APP_VERSION)) return;
-    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel));
+    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel) && (p.thema !== 'fanshop' || shopFrei(b)));   // 0.9.52: Shop-Punkte nur für Freigeschaltete
     if (!punkte.length) return;
     if (!erst[v.version]) {
       if (gesehen && !versionNeuer(v.version, gesehen)) return;   // schon vor dieser Regel gesehen

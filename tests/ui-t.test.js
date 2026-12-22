@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const ELTERN = { name: 'Kelnreiter Hannah', vorname: 'Hannah', email: 'eltern@x.at', rollen: ['spieler'], kader: [], spielt: ['Kleinfeld'], mitgliedsId: 'M0070' };
-const OBMANN = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
+const OBMANN = { shop: true, name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
 const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['Kleinfeld'], termine: [], rueckblick: [] };
 
 async function seite(browser, opt, b, init) {

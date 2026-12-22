@@ -11,10 +11,10 @@ const srv = http.createServer((q, r) => {
 }).listen(8774);
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
-const KARL = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['kassier'], kader: [], spielt: [] };
-const PHIL = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
-const BASTI = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler', 'kassier'], kader: [], spielt: [], hatTrainerdatei: true };
-const MARI = { name: 'Brunthaler Marianne', vorname: 'Marianne', email: 'm@x.at', rollen: ['vorstand', 'trainer', 'spieler'], kader: [], spielt: [], hatTrainerdatei: true };
+const KARL = { shop: true, name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['kassier'], kader: [], spielt: [] };
+const PHIL = { shop: true, name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer'], kader: [], spielt: [], hatTrainerdatei: true };
+const BASTI = { shop: true, name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler', 'kassier'], kader: [], spielt: [], hatTrainerdatei: true };
+const MARI = { shop: true, name: 'Brunthaler Marianne', vorname: 'Marianne', email: 'm@x.at', rollen: ['vorstand', 'trainer', 'spieler'], kader: [], spielt: [], hatTrainerdatei: true };
 const MN = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const monate = []; for (let i = 0; i < 12; i++) { const d = new Date(2026, 8 + i, 1); monate.push({ jahr: d.getFullYear(), monat: d.getMonth() + 1, key: d.getFullYear() + '-' + (d.getMonth() + 1), name: MN[d.getMonth()] }); }
 const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new Date().toISOString(),

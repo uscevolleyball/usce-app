@@ -1,5 +1,5 @@
 /* USCE Vereinsapp – Fan-Zugang und Instagram (lädt vor app.js, braucht dessen Hilfsfunktionen erst beim Aufruf)
-   Fans (Rolle „fan“) sehen nur die Team-Ebene: Spieltage, Livestreams, Instagram, Fanshop. Die Daten dafür kommen aus der
+   Fans (Rolle „fan“) sehen nur die Team-Ebene: Spieltage, Livestreams, Instagram. Die Daten dafür kommen aus der
    eigenen Aktion „fan“ – das Backend lehnt alles andere ab, die Oberfläche blendet es zusätzlich aus. */
 'use strict';
 
@@ -35,7 +35,7 @@ function fanFilterZeigen(ziel, neu) {
 }
 
 function fanStart(b) {
-  return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt! Hier findest du Spieltage, Livestreams, Instagram und den Fanshop.</p></section>
+  return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt! Hier findest du Spieltage, Livestreams und Instagram.</p></section>
     <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>
     <section class="karte" id="fanTeams"><h2>Meine Teams</h2><p class="hinweis">Wird geladen …</p></section>
     <section class="karte" id="fanBild" hidden></section>
@@ -128,7 +128,7 @@ async function fanZeigen(code) {
   const p = await api('fanPruefen', { code });
   if (!p.ok) { v.innerHTML = `<h2>Fan-Zugang</h2><p class="meldung fehler">${esc(p.text)}</p>`; return; }
   v.innerHTML = `<h2>Werde Fan des USC Eugendorf Volleyball</h2>
-    <p>${esc(p.von)} lädt dich ein. Du siehst alle Spieltage, Livestreams, unser Instagram und den Fanshop – ohne E-Mail und ohne Passwort.</p>
+    <p>${esc(p.von)} lädt dich ein. Du siehst alle Spieltage, Livestreams und unser Instagram – ohne E-Mail und ohne Passwort.</p>
     <form id="formFanEin" class="formular" novalidate><label>Dein Name<input name="name" autocomplete="nickname" required maxlength="40" placeholder="Vorname genügt"></label>
       ${fanKaderWahl(p.kaderListe, [])}
       <p class="hinweis klein">Gespeichert werden nur dein Name, deine Teams und wer dich eingeladen hat, später auf Wunsch auch ein Foto. Der Code gilt einmal.</p>
@@ -155,7 +155,7 @@ async function fanZeigen(code) {
 function fanKarteHtml(b) {
   const alle = ansicht(b) === 'obmann', profil = ansicht(b) === 'spieler';
   return `<section class="karte" id="fanKarte"${profil ? ' data-koepfe="1"' : ''}><h2>${profil ? 'Meine Fans' : 'Fans'}</h2>
-      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen Spieltage, Livestreams, Instagram und den Fanshop – keine Namen, Bilder oder Chats. Du kannst beliebig viele einladen. Ein Code gilt für eine Person, 7 Tage.</p>
+      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen Spieltage, Livestreams und Instagram – keine Namen, Bilder oder Chats. Du kannst beliebig viele einladen. Ein Code gilt für eine Person, 7 Tage.</p>
       <div class="knopf-reihe"><button type="button" class="pb-knopf" id="fanNeu">Fan einladen</button>
         ${profil ? '' : `<button type="button" class="pb-knopf pb-knopf-umriss" id="fanListeKnopf">${alle ? 'Alle Fans' : 'Meine Fans'}</button>`}</div>
       <p class="meldung" id="fanMeldung" role="status" aria-live="polite"></p><div id="fanQr"></div><div id="fanListe"></div></section>`;
