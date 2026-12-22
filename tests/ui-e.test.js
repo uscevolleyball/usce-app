@@ -120,7 +120,7 @@ const MG = (a) => {
     // Obmann: Hallen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
-    ok(reiterAlle.length === 14 && (await page.$$('#navi a')).length === 4, name + ': Obmann: 14 Reiter (inkl. Trikot, Fanshop, Kollektionen) in 4 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
+    ok(reiterAlle.length === 23 && (await page.$$('#navi a')).length === 6, name + ': Obmann: 23 Reiter (inkl. Trikot, Fanshop-Editionen, Updates) in 6 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Events, Live (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');
     await page.evaluate(() => { location.hash = '#hallen'; }); await page.waitForSelector('#formSperre');
     // 0.9.10: Datum/Von/Bis bleiben in der Karte und überlappen nicht
@@ -150,8 +150,7 @@ const MG = (a) => {
     await page.waitForTimeout(800);
     ok(aufrufe.slice(vorher).some(a => a.aktion === 'sperreSpeichern' && a.von === '' && a.bis === '' && a.grund === 'Turnier'), name + ': ganztägige Sperre ohne Zeit gesendet');
     await page.screenshot({ path: path.join(OUT, name + '-hallen.png'), fullPage: true });
-    const lo = await page.$('form.sperre-loeschen button');
-    await lo.click();
+    await page.click('form.sperre-loeschen button');
     ok(await page.isVisible('text=Wirklich entfernen?'), name + ': Entfernen fragt nach');
     ok(!aufrufe.some(a => a.aktion === 'sperreLoeschen'), name + ': erst beim zweiten Tippen');
 

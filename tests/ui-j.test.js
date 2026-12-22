@@ -70,7 +70,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#navi');
     // Kassier allein: nur Start + Kassa, keine Termine
     const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter));
-    ok(navi.join('|') === 'start events live fanshop kollektionen|kassa', name + ': Navigation Kassier ' + navi.join('|'));
+    ok(navi.join('|') === 'start events live|kassa kassa-antraege kassa-budget kassa-belege kassa-bank kassa-export kassa-camp|fanshop shop-fruehling shop-ostern shop-sommer shop-herbst shop-winter shop-weihnachten shop-sonder shop-maskottchen kollektionen|updates', name + ': Navigation Kassier ' + navi.join('|'));
     await page.waitForFunction(() => /3 PRAE zur Überweisung/.test((document.querySelector('#startKassa') || {}).textContent || ''));
     ok(/1\.017,50 €/.test(await page.$eval('#startKassa', e => e.textContent)), name + ': Startseite zeigt offene Überweisungen');
     ok(!aufrufe.some(a => a.aktion === 'termine'), name + ': keine Termine-Anfrage');
@@ -107,27 +107,27 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.click('.kassa-qr[data-name="Brunthaler Marianne"]');
     await page.waitForSelector('.kassa-qr-box svg');
     ok(/AT61 1904 3002 3457 3201/.test(await page.$eval('.kassa-qr-box', e => e.textContent)), name + ': QR mit IBAN');
-    ok(aufrufe.filter(a => a.aktion === 'kassaBank').length === 1, name + ': Bankdaten nur einmal geladen');
+    ok(aufrufe.filter(a => a.aktion === 'kassaBank').length <= 2, name + ': Bankdaten höchstens zweimal geladen (Vorladen, frisch nach dem Überweisen)');
     await page.screenshot({ path: `${OUT}/j-${name}-qr.png`, fullPage: true });
     // Budget
-    await page.click('.kassa-tabs [data-tab="budget"]');
+    await page.evaluate(() => { location.hash = '#kassa-budget'; });
     await page.waitForFunction(() => /SOLL \/ IST je Gruppe/.test(document.querySelector('#kassaInhalt').textContent));
     ok(await page.$('#kassaInhalt td.minus'), name + ': Budget mit Minus rot');
     // Belege
-    await page.click('.kassa-tabs [data-tab="belege"]');
+    await page.evaluate(() => { location.hash = '#kassa-belege'; });
     await page.waitForSelector('.kassa-person');
     await page.click('.kassa-person summary');
     const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('.kassa-beleg-dl')]);
     ok(dl2.suggestedFilename() === 'b.pdf', name + ': Beleg herunterladen');
     ok((await page.$$('.kassa-person')).length === 1, name + ': nur Personen mit Belegen');
     // Bankdaten
-    await page.click('.kassa-tabs [data-tab="bank"]');
+    await page.evaluate(() => { location.hash = '#kassa-bank'; });
     await page.waitForSelector('.kassa-bank');
     ok(/fehlt/.test(await page.$eval('.kassa-bank', e => e.textContent)), name + ': fehlende IBAN markiert');
     ok(!(await page.evaluate(() => Object.keys(localStorage).some(k => /bank/i.test(k)))), name + ': Bankdaten nicht am Gerät gespeichert');
     // Anträge prüfen
-    ok(!(await page.$('.kassa-tabs [data-tab="buchung"]')), name + ': kein Buchung-Reiter mehr');
-    await page.click('.kassa-tabs [data-tab="antraege"]');
+    ok(!(await page.$('#navi a[data-reiter~="kassa-buchung"]')), name + ': kein Buchung-Reiter mehr');
+    await page.evaluate(() => { location.hash = '#kassa-antraege'; });
     await page.waitForSelector('.antrag-ja');
     ok(/Bus Turnier Linz/.test(await page.$eval('#kassaInhalt', e => e.textContent)) && /480,00 €/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': offener Antrag sichtbar');
     await page.click('.antrag-nein');
@@ -140,13 +140,13 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(en.id === 'A0002' && en.entscheidung === 'ja' && en.kommentar === 'ok, Budget passt', name + ': Bestätigen schickt ID und Kommentar');
     await page.waitForSelector('.antrag-ja');
     // Export
-    await page.click('.kassa-tabs [data-tab="export"]');
+    await page.evaluate(() => { location.hash = '#kassa-export'; });
     await page.waitForSelector('#formExport');
     await page.selectOption('#formExport [name=zeitraum]', 'saison');
     const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('[data-export="csv"]')]);
     ok(dl3.suggestedFilename() === 'USCE_Kassa_Saison.csv', name + ': CSV-Export');
     // Camp
-    await page.click('.kassa-tabs [data-tab="camp"]');
+    await page.evaluate(() => { location.hash = '#kassa-camp'; });
     await page.waitForSelector('.kassa-camp');
     ok(/noch nicht freigeschaltet/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Hinweis Camp gesperrt');
     ok(await page.$eval('.kassa-camp input[data-feld="anzahlung"]', c => c.disabled) && /hakt der Obmann ab/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Kassier sieht Camp nur');
@@ -162,10 +162,10 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.evaluate(() => { location.hash = '#kassa'; });
     await page.waitForSelector('.kassa-matrix');
     ok(/nur der Kassier/.test(await page.textContent('#seite')), name + ': Obmann kann nicht abhaken');
-    await page.click('.kassa-tabs [data-tab="antraege"]');
+    await page.evaluate(() => { location.hash = '#kassa-antraege'; });
     await page.waitForSelector('.antrag');
     ok(!(await page.$('.antrag-ja')) && /Nur ansehen/.test(await page.$eval('#kassaInhalt', e => e.textContent)), name + ': Obmann bestätigt keine Anträge');
-    await page.click('.kassa-tabs [data-tab="camp"]');
+    await page.evaluate(() => { location.hash = '#kassa-camp'; });
     await page.waitForSelector('.kassa-camp');
     await page.check('.kassa-camp input[data-feld="anzahlung"]');
     await page.waitForFunction(() => /Anzahlung bezahlt/.test(document.querySelector('#kassaMeldung').textContent));

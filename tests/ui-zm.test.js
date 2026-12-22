@@ -9,7 +9,7 @@ const srv = http.createServer((q, r) => {
   const f = path.join(ROOT, p);
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
-}).listen(8796);
+}).listen(8800);
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,9 +28,9 @@ const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.a
       termine: { ok: true, stand: new Date().toISOString(), termine: [], rueckblick: [], ferien: [], sperren: [], kaderListe: [], auswahl: { kader: [], coTrainings: false } } }[a.aktion];
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true }) });
   });
-  await page.goto('http://localhost:8796/');
+  await page.goto('http://localhost:8800/');
   await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, OB);
-  await page.goto('http://localhost:8796/#start'); await page.reload(); await warte(2500);
+  await page.goto('http://localhost:8800/#start'); await page.reload(); await warte(2500);
   // Lange Seite, damit dahinter etwas zu scrollen wäre
   await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '3000px'; d.id = 'testLang'; document.body.appendChild(d); window.scrollTo(0, 200); });
   const cdp = await ctx.newCDPSession(page);

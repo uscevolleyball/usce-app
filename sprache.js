@@ -14,6 +14,14 @@
     'Fanshop': 'Fan shop', 'Kollektionen': 'Collections', 'Trikot': 'Jersey', 'PRAE': 'PRAE',
     'Verein': 'Club', 'Kalender': 'Calendar', 'Abrechnung': 'Billing', 'Team': 'Team', 'Finanzen': 'Finance',
     'Mitglied': 'Member', 'Trainer:in': 'Coach', 'Kassier': 'Treasurer', 'Obmann / Vorstand': 'Chair / Board',
+    // 0.9.46: Updates, Fanshop-Editionen, Kassa-Stapel, PRAE/Belege, Trikot, Kalender-Zoom
+    'Keine Neuheiten': 'Nothing new', 'Kontakt per E-Mail': 'Contact by e-mail',
+    'Standard': 'Standard', 'Frühling': 'Spring', 'Ostern': 'Easter', 'Sommer': 'Summer', 'Herbst': 'Autumn', 'Winter': 'Winter', 'Weihnachten': 'Christmas',
+    'Sonder-Editionen': 'Special editions', 'Maskottchen': 'Mascots', 'Maskott\u00adchen': 'Mascots', 'Kollek\u00adtionen': 'Collections', 'Zur Kollektion': 'To the collection',
+    'Preis folgt': 'Price to follow', 'Vorschlag': 'Suggestion', 'Nur eine Idee – kein gültiger Shop': 'Just an idea – not a real shop',
+    'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
+    'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
+    'Trikot-Varianten': 'Jersey designs', 'Nummernvergabe': 'Number assignment',
     // Menü
     'Einstellungen': 'Settings', 'Darstellung': 'Appearance', 'Dunkel': 'Dark', 'Hell': 'Light', 'Wie Gerät': 'Like device',
     'Startseite': 'Start page', 'Ansicht beim Öffnen': 'View on opening', 'Zuletzt verwendet': 'Last used',
