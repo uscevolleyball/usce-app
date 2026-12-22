@@ -232,8 +232,16 @@ function appKassaBelegeLesen_(o) {
   var c = appCacheLesen_('kassabelege');
   if (c) return c;
   var td = appTrainerDateien_(o), grenze = new Date(appHeute_().getTime() - 400 * 86400000), personen = [], fehler = [];
+  var gelesen = appDateienLesen_(td.dateien, 'Rechnungen!A2:D', 4);   // 0.9.55: alle Trainerdateien gleichzeitig
   Object.keys(td.dateien).forEach(function (k) {
     try {
+      if (gelesen[k]) {
+        personen.push({ name: td.namen[k], belege: gelesen[k].map(function (z) {
+          var d = appSerienDatum_(z[0].v), m = z[3].f.match(/HYPERLINK\("([^"]+)"/), url = m ? m[1] : z[3].f ? z[3].l : '';
+          return d && d >= grenze ? { datum: appIso_(d), betrag: Math.round(Number(z[1].v) * 100) / 100, text: String(z[2].v || ''), url: url, id: appDateiId_(url) } : null;
+        }).filter(Boolean).sort(function (x, y) { return y.datum.localeCompare(x.datum); }) });
+        return;
+      }
       var rs = SpreadsheetApp.openById(td.dateien[k]).getSheetByName('Rechnungen'), belege = [];
       if (rs && rs.getLastRow() >= 2) {
         var n = rs.getLastRow() - 1, w = rs.getRange(2, 1, n, 3).getValues(), f = rs.getRange(2, 4, n, 1).getFormulas();
@@ -282,15 +290,21 @@ function appKassaBeleg_(b, a) {
   return { ok: true, name: zip.getName(), zip: Utilities.base64Encode(zip.getBytes()), anzahl: blobs.length, fehler: fehler };
 }
 
-/** Bankdaten aus den Stammdaten der Trainerdateien (nur Kassier/Obmann, nicht gecacht). */
+/** Bankdaten aus den Stammdaten der Trainerdateien (nur Kassier/Obmann, nicht gecacht; 0.9.55: alle Dateien gleichzeitig gelesen). */
 function appKassaBank_(b) {
   if (!appKassaLesen_(b)) return appKassaRolleFehler_();
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o), liste = [], fehler = [];
+  var gelesen = appDateienLesen_(td.dateien, 'Stammdaten!A1:B30', 2);
   Object.keys(td.dateien).forEach(function (k) {
     try {
-      var ss = SpreadsheetApp.openById(td.dateien[k]);
-      liste.push({ name: td.namen[k], kontoinhaber: String(appStamm_(ss, APP_STAMM.name) || td.namen[k]).trim(),
-        iban: String(appStamm_(ss, 'IBAN') || '').replace(/\s+/g, '').toUpperCase(), bic: String(appStamm_(ss, 'BIC') || '').replace(/\s+/g, '').toUpperCase() });
+      var ss = gelesen[k] ? null : SpreadsheetApp.openById(td.dateien[k]);
+      var stamm = function (feld) {
+        if (ss) return appStamm_(ss, feld);
+        var z = gelesen[k].filter(function (x) { return String(x[0].v).trim() === feld; })[0];
+        return z ? z[1].v : '';
+      };
+      liste.push({ name: td.namen[k], kontoinhaber: String(stamm(APP_STAMM.name) || td.namen[k]).trim(),
+        iban: String(stamm('IBAN') || '').replace(/\s+/g, '').toUpperCase(), bic: String(stamm('BIC') || '').replace(/\s+/g, '').toUpperCase() });
     } catch (x) { fehler.push(td.namen[k]); }
   });
   liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
@@ -568,6 +582,7 @@ function appKassaBuchungLoeschen_(b, a) {
       if (typeof x.werte[i] === 'boolean') r.setValue(false); else r.clearContent();
     });
   } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('kassa');   // 0.9.55: Budget beim Kassier stimmt sofort
   return { ok: true, text: 'Eintrag gelöscht.' };
 }
 
@@ -604,6 +619,7 @@ function appKassaBuchungAendern_(b, a) {
       else ziel(c).setValue(typeof v === 'string' ? text(v) : v);
     });
   } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('kassa');
   return { ok: true, text: 'Eintrag geändert.' };
 }
 
@@ -620,6 +636,7 @@ function appKassaBuchung_(b, a) {
   var lock = LockService.getScriptLock(), zeile;
   lock.waitLock(30000);
   try { zeile = appFinEintragen_(o, t, d, notizText, beleg ? beleg.getUrl() : ''); } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('kassa');
   return { ok: true, text: (d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe') + ' ' + appEuro_(d.betrag) + ' bei ' + t.gruppe + ' erfasst (Finanzen, Zeile ' + zeile + ').' +
     (beleg && t.sp.notiz < 0 ? ' Beleg liegt im Vereins-Drive (' + APP_KASSA_BELEG_ORDNER + ').' : '') };
 }

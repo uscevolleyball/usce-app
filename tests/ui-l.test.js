@@ -79,7 +79,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('[data-tw=ersatz]'); await page.click('[data-tw=ersatz]');
     await page.click('.tw-person:has-text("Scherholz Leni")');
     await page.click('.tw-liste[data-rolle=ersatz] button[type=submit]');
-    await page.waitForFunction(() => /statt Ibertsberger/.test(document.querySelector('.tw-liste .meldung').textContent));
+    await page.waitForFunction(() => /statt Ibertsberger/.test(document.querySelector('.tt-meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'L1' && a.ersatz === 'Scherholz Leni'), name + ': Obmann trägt Vertretung ein');
     await page.screenshot({ path: `${OUT}/l-${name}-ersatz.png`, fullPage: true });
     ich = MARI;
