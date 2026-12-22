@@ -72,12 +72,12 @@ const THEMEN = [
   { id: 'instagram', kapitel: 'grund', titel: 'Instagram', seiten: ['instagram'],
     text: ['Reiter <strong>Instagram</strong>: die letzten Beiträge von @usc_eugendorf_volleyball. Ein Tipp auf das Bild öffnet den Beitrag auf Instagram.', 'Ganz neue Beiträge stehen eine Woche lang auch in den <strong>News</strong> auf der Startseite.'],
     tour: [{ seite: 'instagram', ziel: '#instaInhalt', text: 'Die neuesten Beiträge des Vereins – Tipp aufs Bild öffnet Instagram.' }] },
-  { id: 'fans', kapitel: 'grund', titel: 'Fans einladen', seiten: [],
-    text: ['Startseite, Karte <strong>Fans</strong> → <strong>Fan einladen</strong>: Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage.',
+  { id: 'fans', kapitel: 'grund', titel: 'Meine Fans', seiten: [],
+    text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
       'Fans sehen nur Spieltage, Livestreams, Instagram und den Fanshop – keine Namen, Bilder, Chats, Fahrgemeinschaften oder Zusagen.',
-      '<strong>Meine Fans</strong> zeigt, wen du eingeladen hast. Dort ziehst du offene Codes zurück oder sperrst einen Fan. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
-    tour: [{ seite: 'start', ziel: '#fanNeu', text: 'Hier entsteht der Fan-QR – gilt für eine Person, 7 Tage.' },
-      { seite: 'start', ziel: '#fanListeKnopf', text: 'Wen du eingeladen hast, und zum Sperren.' }] },
+      'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
+    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#fanNeu', text: 'Hier entsteht der Fan-QR – gilt für eine Person, 7 Tage.' },
+      { seite: 'profil', ansicht: 'spieler', ziel: '#fanListe', text: 'Deine Fans mit Foto und Namen – Tipp auf einen Fan zum Sperren.' }] },
   { id: 'fanshop', kapitel: 'grund', titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
     text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
@@ -493,8 +493,10 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.50', punkte: [
+    { kapitel: 'grund', text: 'Meine Fans: eigene Karte im Profil mit Foto und Namen deiner Fans. Einladen kannst du beliebig viele.', thema: 'fans' }] },
   { version: '0.9.49', punkte: [
-    { kapitel: 'grund', text: 'Fans einladen: QR-Code auf der Startseite erstellen – Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder.', thema: 'fans' },
+    { kapitel: 'grund', text: 'Fans einladen: QR-Code erstellen – Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder.', thema: 'fans' },
     { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' }] },
   { version: '0.9.48', punkte: [
     { kapitel: 'obmann', text: 'Finanzen neu: Gesamtübersicht und ein eigener Reiter für jede Gruppe aus dem Finanzen-Sheet – mit allen Einträgen und „Neuer Eintrag“.', thema: 'o-finanzen' },

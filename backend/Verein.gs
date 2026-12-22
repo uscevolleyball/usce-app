@@ -3340,14 +3340,20 @@ function appBildLesen_(key) {
   return url;
 }
 
+/** Foto einer Person löschen (Datei, Verweis, Zwischenspeicher); h = Schlüssel-Hash. */
+function appBildEntfernen_(h) {
+  var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('PB_' + h);
+  if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (x) { } }
+  if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
+  CacheService.getScriptCache().put('pb:' + h, '', 21600);
+}
+
 function appProfilBild_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
   var key = appPersonKey_(b.email, b.name), h = appKeyHash_(key), pr = PropertiesService.getScriptProperties();
   var altId = pr.getProperty('PB_' + h);
   if (a.entfernen) {
-    if (altId) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
-    if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
-    CacheService.getScriptCache().put('pb:' + h, '', 21600);
+    appBildEntfernen_(h);
     appCacheNachSchreiben_(b);
     return { ok: true, bild: '', text: 'Profilbild entfernt.' };
   }
@@ -4762,7 +4768,7 @@ function appSocialStart_(b, h) {
 // „App-Benutzer“ – damit tauchen sie in keiner Mitglieder-, Kader-, Mail- oder Push-Liste auf. Erlaubt sind nur APP_FAN_AKTIONEN (App.gs):
 // Spieltage und Livestreams auf Team-Ebene, Instagram, Fanshop. Nie: Namen, Bilder, Chat, Fahrgemeinschaft, Anwesenheit, Social Media.
 
-var APP_TAB_FANS = 'App-Fans', APP_FAN_DOMAIN = 'fan.usce.invalid', APP_FAN_TAGE = 7, APP_FAN_OFFEN_MAX = 10;
+var APP_TAB_FANS = 'App-Fans', APP_FAN_DOMAIN = 'fan.usce.invalid', APP_FAN_TAGE = 7;
 var APP_KOPF_FANS = ['Code (Hash)', 'Fan-ID', 'Name', 'Eingeladen von (E-Mail)', 'Eingeladen von', 'Erstellt', 'Gültig bis', 'Angemeldet am', 'Status', 'Lieblingskader', 'Gesperrt von'];
 var APP_FAN_ST = { OFFEN: 'Offen', AKTIV: 'Aktiv', GESPERRT: 'Gesperrt' };
 
@@ -4784,11 +4790,11 @@ function appFanBenutzer_(email) {
   var f = appFanZeilen_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) { return x.id === id && x.status === APP_FAN_ST.AKTIV; })[0];
   if (!f) return null;
   return { name: f.name, vorname: f.name, email: email, rollen: ['fan'], trainerDatei: '', kader: [], coTrainings: false, spielt: [], mitgliedsId: '',
-    sichtbar: APP_SICHTBAR_VORSTAND, unterschrift: '', zeile: 0, fan: { id: id, zeile: f.zeile, lieblinge: f.kader } };
+    sichtbar: APP_SICHTBAR_VORSTAND, unterschrift: '', zeile: 0, fan: { id: id, zeile: f.zeile, lieblinge: f.kader, von: appVorname_(f.von) } };
 }
 function appFanDarfEinladen_(b) { return !b.fan && !appIstNurGast_(b) && !(b.mitgliedsId && appGesperrtInaktiv_(b)); }
 
-/** Mitglied erstellt einen Fan-QR: gilt für eine Person und 7 Tage. */
+/** Mitglied erstellt einen Fan-QR: gilt für eine Person und 7 Tage. Beliebig viele Fans und Codes je Mitglied (Basti 22.12.). */
 function appFanQr_(b) {
   if (!appFanDarfEinladen_(b)) return appFehler_('ROLLE', 'Nur Vereinsmitglieder können Fans einladen.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), token = appZufallsToken_(), jetzt = new Date(), bis = new Date(jetzt.getTime() + APP_FAN_TAGE * 86400000);
@@ -4798,9 +4804,6 @@ function appFanQr_(b) {
     var s = appFanTab_(o), zeilen = appFanZeilen_(o);
     for (var i = zeilen.length - 1; i >= 0; i--) {   // abgelaufene, nie benutzte Codes aufräumen
       if (zeilen[i].status === APP_FAN_ST.OFFEN && !(zeilen[i].bis instanceof Date && zeilen[i].bis >= jetzt)) { s.deleteRow(zeilen[i].zeile); zeilen.splice(i, 1); }
-    }
-    if (zeilen.filter(function (x) { return x.status === APP_FAN_ST.OFFEN && x.mail === b.email; }).length >= APP_FAN_OFFEN_MAX) {
-      return appFehler_('ZUVIEL', 'Du hast schon ' + APP_FAN_OFFEN_MAX + ' offene Fan-Codes. Bitte zuerst einen zurückziehen.');
     }
     var z = Math.max(s.getLastRow() + 1, APP.R0);
     s.getRange(z, 1, 1, APP_KOPF_FANS.length).setValues([[appHash_(token), '', '', b.email, b.name, jetzt, bis, '', APP_FAN_ST.OFFEN, '', '']]);
@@ -4836,7 +4839,7 @@ function appFanEinloesen_(a) {
     appFanTab_(o).getRange(f.zeile, 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(name), f.mail, f.von, f.erstellt, f.bis, new Date(), APP_FAN_ST.AKTIV, kader.join(', '), '']]);
   } finally { lock.releaseLock(); }
   var mail = appFanMail_(id), sz = appSitzungAnlegen_(mail, a.geraet), b = appFanBenutzer_(mail);
-  appPushAn_([f.mail], { titel: 'Neuer Fan: ' + name, text: 'Hat deinen Fan-Code verwendet.', url: './#start', tag: 'fan-' + id });
+  appPushAn_([f.mail], { titel: 'Neuer Fan: ' + name, text: 'Hat deinen Fan-Code verwendet.', url: './#profil', tag: 'fan-' + id });
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b), text: 'Willkommen, ' + name + '!' };
 }
 /** Text im Sheet nie als Formel. */
@@ -4860,7 +4863,7 @@ function appFan_(b) {
     }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); }) };
     appCacheSchreiben_(key, d, 300);
   }
-  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: b.fan.lieblinge, stand: new Date().toISOString() };
+  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: b.fan.lieblinge, von: b.fan.von, bild: appBildLesen_(appPersonKey_(b.email, b.name)), stand: new Date().toISOString() };
 }
 function appFanKader_(b, a) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
@@ -4873,17 +4876,17 @@ function appFanKader_(b, a) {
   } finally { lock.releaseLock(); }
   return { ok: true, lieblinge: kader, text: 'Gespeichert.' };
 }
-/** Fan löscht den eigenen Zugang samt Namen. */
+/** Fan löscht den eigenen Zugang samt Namen und Foto. */
 function appFanAustreten_(b) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
   appFanEntfernen_(b.fan.id);
   return { ok: true, text: 'Dein Fan-Zugang ist gelöscht.' };
 }
 function appFanEntfernen_(id) {
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), mail = appFanMail_(id);
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), mail = appFanMail_(id), f;
   lock.waitLock(20000);
   try {
-    var f = appFanZeilen_(o).filter(function (x) { return x.id === id; })[0];
+    f = appFanZeilen_(o).filter(function (x) { return x.id === id; })[0];
     if (f) appFanTab_(o).deleteRow(f.zeile);
     var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1;
     if (n > 0) {
@@ -4891,6 +4894,7 @@ function appFanEntfernen_(id) {
       for (var i = w.length - 1; i >= 0; i--) if (w[i][0] === mail) s.deleteRow(APP.R0 + i);
     }
   } finally { lock.releaseLock(); }
+  if (f) appBildEntfernen_(appKeyHash_(appPersonKey_(mail, f.name)));
 }
 /** Eigene Fans und offene Codes; in der Ansicht Obmann alle (mit einladender Person). */
 function appFanListe_(b, a) {
@@ -4899,7 +4903,7 @@ function appFanListe_(b, a) {
   var liste = appFanZeilen_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) {
     return (alle || x.mail === b.email) && (x.status !== APP_FAN_ST.OFFEN || (x.bis instanceof Date && x.bis >= jetzt));
   }).map(function (x) {
-    return { id: x.id || x.hash.slice(0, 16), name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
+    return { id: x.id || x.hash.slice(0, 16), k: x.id ? appKeyHash_(appPersonKey_(appFanMail_(x.id), x.name)) : '', name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
   });
   return { ok: true, alle: alle, liste: liste, kannAendern: !b.nurLesen, stand: new Date().toISOString() };
 }

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.49',
+  VERSION: '0.9.50',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -94,7 +94,7 @@ function doPost(e) {
 // Schnupperer (nur Rolle „gast“) dürfen nur diese Aktionen – alles andere ist für sie gesperrt.
 var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest', 'feedback'];
 // 0.9.49: Fans (Fan-QR eines Mitglieds, Verein.gs) – ausschließlich diese Aktionen, alles nur auf Team-Ebene
-var APP_FAN_AKTIONEN = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild'];
+var APP_FAN_AKTIONEN = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild', 'profilBild'];   // 0.9.50: profilBild = nur das eigene Foto
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
