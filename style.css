@@ -1048,7 +1048,7 @@ details.extras > summary { font-weight: 700; cursor: pointer; }
 .tour-ring { position: fixed; z-index: 90; border: 2px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 18px var(--gold); pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; animation: tour-puls 1.6s ease-in-out infinite; }
 @keyframes tour-puls { 50% { box-shadow: 0 0 0 9999px rgba(0,0,0,.55), 0 0 4px var(--gold); } }
 @media (prefers-reduced-motion: reduce) { .tour-ring { animation: none; transition: none; } }
-.tour-blase { position: fixed; z-index: 91; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(92vw, 420px); box-sizing: border-box; background: var(--flaeche); color: var(--text); border: 1px solid var(--gold); border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.tour-blase { position: fixed; z-index: 91; left: 0; top: 0; margin: 0; width: min(92vw, 420px); box-sizing: border-box; background: var(--flaeche); color: var(--text); border: 1px solid var(--gold); border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
 .tour-blase p { margin: 0 0 8px; line-height: 1.4; }
 .tour-kopf { display: flex; justify-content: space-between; gap: 10px; color: var(--gold); font-size: .9rem; }
 .tour-tipp { color: var(--gold-hell); font-weight: 600; }
@@ -2020,3 +2020,15 @@ body.mit-navi .insta-knopf.insta-gross { position: static; }
 .kurz-meldung { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; width: max-content; max-width: min(92vw, 460px); padding: 11px 18px; border: 1px solid var(--gold); border-radius: 20px;
   background: rgba(16,26,18,.97); color: #fff; font: inherit; font-size: .92rem; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.35); cursor: pointer; }
 .kurz-meldung.fehler { border-color: #ff6b6b; }
+
+/* 0.9.56: Tour – kurzer Wegweiser unterwegs, Platz am Seitenende, damit auch die letzte Zeile über das Fenster rutscht */
+.tour-blase[hidden] { display: none; }
+.tour-blase.tour-wegweiser { display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(92vw, 360px); padding: 8px 8px 8px 14px; border-radius: 999px; }
+.tour-blase.tour-wegweiser[hidden] { display: none; }
+.tour-wegweiser p { margin: 0; font-weight: 600; }
+.tour-zu { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; color: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
+body.tour-laeuft #seite { padding-bottom: var(--tour-platz, 0px); }
+.tour-kopf { align-items: center; }
+.tour-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-kopf .tour-zu { width: 30px; height: 30px; font-size: .9rem; }
+.tour-knoepfe:empty { display: none; }
