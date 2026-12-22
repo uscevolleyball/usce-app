@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.56';
+const APP_VERSION = '0.9.57';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -393,13 +393,38 @@ async function apiDirekt(aktion, daten = {}, wartezeit = 25000) {
       signal: abbruch.signal,
       redirect: 'follow'
     });
-    return await antwort.json();
+    const text = await antwort.text();
+    offlineAnzeigen(false);
+    try { return JSON.parse(text); } catch (x) { return { ok: false, fehler: 'NETZ', text: `Der Server hat gerade nicht richtig geantwortet (${antwort.status}). Bitte nochmals versuchen.` }; }
   } catch (e) {
     if (abbruch.signal.aborted) return { ok: false, fehler: 'NETZ', zeit: true, text: 'Der Server hat zu lange gebraucht (über ' + Math.round(wartezeit / 1000) + ' s). Bitte kurz warten und nochmals versuchen.' };
-    return { ok: false, fehler: 'NETZ', text: 'Keine Verbindung. Bitte Internet prüfen und nochmals versuchen.' };
+    return { ok: false, fehler: 'NETZ', text: navigator.onLine === false ? 'Keine Verbindung. Bitte Internet prüfen und nochmals versuchen.' : 'Die Verbindung zum Server wurde unterbrochen. Bitte nochmals versuchen.' };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function offlineAnzeigen(an) { const h = $('offlineHinweis'); if (h) h.hidden = !an; }
+
+const warte = (ms) => new Promise((w) => setTimeout(w, ms));
+const sichtbarWarten = () => (!document.hidden ? Promise.resolve() : new Promise((w) => {
+  const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); w(); } };
+  document.addEventListener('visibilitychange', f);
+}));
+
+/**
+ * 0.9.57 (Basti 22.12., Bankdaten „Keine Verbindung“): Eine lesende Anfrage, die unterwegs abreißt, wird bis zu zweimal wiederholt.
+ * Das iPhone kappt laufende Anfragen, sobald die App in den Hintergrund geht – dann erst weiter, wenn sie wieder zu sehen ist.
+ * Nicht bei „zu lange gebraucht“ und nicht ohne Internet. Nur für Lesendes: Schreibendes könnte schon angekommen sein.
+ */
+async function apiLesen(aktion, daten, wartezeit) {
+  let r = await apiDirekt(aktion, daten, wartezeit);
+  for (const pause of [1000, 3000]) {
+    if (!r || r.fehler !== 'NETZ' || r.zeit || navigator.onLine === false) break;
+    await sichtbarWarten(); await warte(pause);
+    r = await apiDirekt(aktion, daten, wartezeit);
+  }
+  return r;
 }
 
 // ── 0.9.35 (Basti 19.12.): Reiter vorab laden – „Performance-Update“ ──
@@ -426,7 +451,7 @@ function vorratSchluessel(aktion, daten) {
 
 function vorratHolen(aktion, daten, wartezeit) {
   const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null };
-  e.antwort = apiDirekt(aktion, daten, wartezeit).then((r) => {
+  e.antwort = apiLesen(aktion, daten, wartezeit).then((r) => {
     if (!r || !r.ok) { if (VORRAT.get(k) === e) VORRAT.delete(k); }
     return r;
   });
@@ -1084,7 +1109,7 @@ function scrolltSeitlich(el, bis) {
 /** Leiste oben mit den Reitern des aktiven Stapels – zeigt, wo man ist, und dass man wischen kann. */
 function reiterLeiste() {
   let bar = $('reiterLeiste');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'reiterLeiste'; bar.className = 'reiter-leiste'; bar.setAttribute('role', 'tablist'); $('seite').before(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'reiterLeiste'; bar.className = 'reiter-leiste'; bar.setAttribute('role', 'tablist'); $('offlineHinweis').before(bar); }
   const a = benutzer && !benutzer.gesperrt && !istGast(benutzer) ? aktiverStapel() : null;
   if (!a) { bar.hidden = true; document.body.classList.remove('mit-reiterleiste'); return; }
   const seiten = a.dataset.mitglieder.split(','), akt = a.dataset.seite;
@@ -1114,8 +1139,10 @@ function seitenWischen() {
     const h = $('wischHinweis'); if (h) h.classList.remove('an');
     setTimeout(() => { s.style.transition = ''; }, 240);
   };
+  const abbrechen = () => { if (!zug) return; const w = zug.waag; zug = null; document.body.classList.remove('navi-druck'); if (w) zuruecksetzen(true); };
+  document.addEventListener('visibilitychange', abbrechen);
   flaeche.addEventListener('pointerdown', (e) => {
-    zug = null;
+    abbrechen();   // 0.9.57: zweiter Finger mitten im Wischen – sonst bliebe die Seite verschoben stehen
     // Überall im Inhaltsbereich – auch unter kurzem Inhalt –, nur nicht auf Elementen, die selbst seitlich wischen
     if ((e.pointerType === 'mouse' && e.button !== 0) || !benutzer || $('seite').hidden || !$('menue').hidden || e.target.closest('#navi, header, .kopf, .menue, #menue, .ansicht-leiste, #tourBlase, .tour-blase')) return;
     if (e.target.closest(EIGENES_WISCHEN) || scrolltSeitlich(e.target, seite())) return;
@@ -1335,7 +1362,7 @@ function kindAktiv(b) {
 
 function kindLeiste(b) {
   let bar = $('kindLeiste');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('seite').before(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'kindLeiste'; bar.className = 'ansicht-leiste kind-leiste'; $('offlineHinweis').before(bar); }
   const aktiv = kindAktiv(b);
   if (!aktiv) { bar.hidden = true; return; }
   bar.innerHTML = `<span>Für</span><div class="umschalter" role="group" aria-label="Für welches Kind">
@@ -1550,7 +1577,7 @@ async function datenLaden(schluessel, aktion, extra, zeichne) {
   } else if (r.fehler === 'SITZUNG') {
     sitzungBeenden(r.text);
   } else if (r.fehler === 'NETZ') {
-    $('offlineHinweis').hidden = false;
+    offlineAnzeigen(true);
     if (!alt) zeichne(null, false, r.text);
   } else {
     zeichne(null, false, r.text || 'Daten konnten nicht geladen werden.');
@@ -1558,8 +1585,12 @@ async function datenLaden(schluessel, aktion, extra, zeichne) {
 }
 
 function fehlerKarte(text) {
-  return `<section class="karte"><p class="meldung fehler">${esc(text)}</p></section>`;
+  const nochmal = /nochmals versuchen/.test(text) ? `<button type="button" class="pb-knopf" data-nochmal><span>Nochmal versuchen</span></button>` : '';   // 0.9.57
+  return `<section class="karte"><p class="meldung fehler">${esc(text)}</p>${nochmal}</section>`;
 }
+
+/** Steht gerade eine Fehlerkarte mit „Nochmal versuchen“ da, die Seite neu laden (Knopf, Internet wieder da, App wieder im Vordergrund). */
+function nochmalLaden() { if (document.querySelector('#seite [data-nochmal]')) seiteZeichnen(); }
 
 function standZeile(r, ausGeraet) {
   if (!r || !r.stand) return '';
@@ -1669,7 +1700,7 @@ function trainerWahlHtml(t) {
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
 }
 
-// ── 0.9.54 (Basti 22.12.): 2. Trainer und Assistenz über dieselbe Bilderleiste – mit der Glas-Linse wischen, antippen oder ins Feld ziehen ──
+// ── 0.9.57 (Basti 22.12.): 2. Trainer und Assistenz wie bei den Zu-/Absagen – antippen oder ziehen, das Bild wandert zwischen Feld (oben) und Auswahl (unten) ──
 const ASSISTENZ_MAX = 3;
 let kopfWahl = {};   // „Termin|Rolle“ → gewählte Namen, solange noch nicht gespeichert
 
@@ -1686,11 +1717,12 @@ function wahlNamen(t, rolle) {
 
 function wahlHtml(t, rolle) {
   const s = teamStand(t), zweit = rolle === 'zweit', belegt = t.belegt || {}, plan = zweit ? [s.planZweit] : s.planAssistenz;
-  return `<div class="kw" data-rolle="${rolle}"><div class="tt-zone" data-zone="${rolle}"><div class="koepfe"></div></div>
-      <div class="kw-leiste" role="group" aria-label="${zweit ? '2. Trainer wählen' : 'Assistenz wählen'}">${wahlNamen(t, rolle).map((n) => `<button type="button" class="tt-frei" data-name="${esc(n)}" aria-pressed="false" aria-label="${esc(n)}">${trainerKopf(t, n, belegt[n] ? 'zeitgleich' : plan.includes(n) ? 'geplant' : '', '', false)}</button>`).join('')}</div>
+  return `<div class="kw" data-rolle="${rolle}">
+      <div class="tt-zone kw-drin" data-zone="drin" role="group" aria-label="${zweit ? '2. Trainer' : 'Assistenz'}: ausgewählt"></div>
+      <div class="tt-zone kw-frei" data-zone="frei" role="group" aria-label="${zweit ? '2. Trainer wählen' : 'Assistenz wählen'}">${wahlNamen(t, rolle).map((n) => `<button type="button" class="tt-person" data-name="${esc(n)}" aria-pressed="false" aria-label="${esc(n)}">${trainerKopf(t, n, belegt[n] ? 'zeitgleich' : plan.includes(n) ? 'geplant' : '', '', false)}</button>`).join('')}</div>
       <p class="hinweis klein kw-achtung" hidden></p>
       <button type="button" class="pb-knopf kw-speichern" hidden>${ikon('haken', 16)}<span></span></button>
-      <p class="hinweis klein">Antippen, gedrückt halten und wischen oder das Bild ins Feld ziehen.${zweit ? '' : ' Mehrere sind möglich.'} Die Stunden kommen in die jeweilige Trainerdatei.</p></div>`;
+      <p class="hinweis klein">Bild antippen oder gedrückt halten und ins Feld ziehen, zurück genauso.${zweit ? '' : ' Mehrere sind möglich.'} Die Stunden kommen in die jeweilige Trainerdatei.</p></div>`;
 }
 
 function trainerTeamHtml(t, mitAktionen) {
@@ -1757,128 +1789,41 @@ function trainerTeamBinden(ziel, t) {
   tt.querySelectorAll('.kw').forEach((kw) => {
     const rolle = kw.dataset.rolle, zweit = rolle === 'zweit', key = t.id + '|' + rolle, max = zweit ? 1 : ASSISTENZ_MAX;
     const ist = zweit ? [s.zweit].filter(Boolean) : s.assistenz, wahl = () => kopfWahl[key] || ist;
-    const zone = kw.querySelector('.tt-zone'), leiste = kw.querySelector('.kw-leiste'), knopf = kw.querySelector('.kw-speichern'), achtung = kw.querySelector('.kw-achtung');
+    const drin = kw.querySelector('.kw-drin'), frei = kw.querySelector('.kw-frei'), knopf = kw.querySelector('.kw-speichern'), achtung = kw.querySelector('.kw-achtung');
+    const personen = [...frei.children];   // feste Reihenfolge der Auswahl
     const vorname = (n) => ((t.trainerKoepfe || {})[n] || trainerBilder[n] || { n: String(n).trim().split(/\s+/).pop() }).n;
     const malen = () => {
       const w = wahl(), neu = w.filter((n) => !ist.includes(n)), weg = ist.filter((n) => !w.includes(n)), belegt = neu.filter((n) => (t.belegt || {})[n]);
-      zone.firstElementChild.innerHTML = w.map((n) => `<span class="tt-mit${ist.includes(n) ? '' : ' tt-neu'}" data-name="${esc(n)}">${trainerKopf(t, n)}<button type="button" class="tt-weg" aria-label="${esc(n)} herausnehmen">✕</button></span>`).join('')
-        + (w.length < max && leiste.children.length > w.length ? '<span class="tt-hierher">Bild hierher ziehen</span>' : '');
-      zone.querySelectorAll('.tt-weg').forEach((k) => k.addEventListener('click', () => setzen(k.parentNode.dataset.name, false)));
-      leiste.querySelectorAll('.tt-frei').forEach((el) => el.setAttribute('aria-pressed', String(w.includes(el.dataset.name))));
+      drin.append(...w.map((n) => personen.find((p) => p.dataset.name === n)).filter(Boolean));
+      frei.append(...personen.filter((p) => !w.includes(p.dataset.name)));
+      personen.forEach((p) => { const n = p.dataset.name; p.setAttribute('aria-pressed', String(w.includes(n))); p.classList.toggle('tt-neu', neu.includes(n)); });
       knopf.hidden = !neu.length && !weg.length;
       knopf.querySelector('span').textContent = neu.length ? `${w.map(vorname).join(' + ')} eintragen` : `${weg.map(vorname).join(' + ')} entfernen`;
       achtung.hidden = !belegt.length;
-      leiste.classList.toggle('kw-kurz', leiste.scrollWidth <= leiste.clientWidth + 2);
       achtung.textContent = belegt.map((n) => `Achtung: ${vorname(n)} leitet zur selben Zeit ${t.belegt[n]}.`).join(' ');
     };
-    const setzen = (n, drin) => {
-      const w = wahl().filter((x) => x !== n);
-      kopfWahl[key] = !drin ? w : zweit ? [n] : w.concat(n).slice(-max);
-      m.textContent = ''; malen();
+    const wechseln = (el) => {
+      const n = el.dataset.name, w = wahl(), rest = w.filter((x) => x !== n);
+      kopfWahl[key] = w.includes(n) ? rest : zweit ? [n] : rest.concat(n).slice(-max);
+      m.textContent = ''; wandern(personen, malen);
     };
     kw.addEventListener('neu', malen);
     knopf.addEventListener('click', () => (zweit ? senden('zweitTrainer', { name: wahl()[0] || '' }) : senden('assistenz', { namen: wahl() })));
-    kopfGlas(leiste, zone, (el) => setzen(el.dataset.name, !wahl().includes(el.dataset.name)), (el) => setzen(el.dataset.name, true));
+    personen.forEach((p) => p.addEventListener('click', () => wechseln(p)));
+    koepfeZiehen([drin, frei], personen.map((el) => ({ el, von: () => el.parentNode.dataset.zone })), wechseln);
     malen();
   });
 }
 
-/**
- * 0.9.54 (Basti 22.12.): Bilderleiste mit Glas-Linse. Gedrückt halten (passt alles ins Bild: sofort) und seitlich wischen – die Linse folgt dem
- * Finger, loslassen wählt das Bild darunter. Zieht der Finger nach oben aus der Leiste, hängt das Bild am Finger und lässt sich im Feld ablegen.
- * Der touchmove-Lauscher sitzt fest an der Leiste (wie bei glasSchieben): erst beim Druck angemeldet, übernimmt das iPhone die Geste in einer
- * seitlich scrollbaren Leiste selbst, und das Ziehen bricht ab.
- */
-function kopfGlas(leiste, zone, waehlen, ablegen) {
-  const HALTEN = 240, RAND = 14;
-  let zug = null, zuletzt = 0;
-  const lang = () => leiste.scrollWidth > leiste.clientWidth + 2;
-  const messen = () => {
-    const r = leiste.getBoundingClientRect(), z = zone.getBoundingClientRect();
-    Object.assign(zug, { links: r.left, rechts: r.right, oben: r.top, unten: r.bottom, zone: z });
-  };
-  const start = () => {
-    if (!zug || zug.an) return;
-    clearTimeout(zug.uhr);
-    zug.an = true; zug.lang = lang(); zug.liste = [...leiste.querySelectorAll('.tt-frei')]; messen();
-    zug.mitten = zug.liste.map((a) => a.offsetLeft + a.offsetWidth / 2);
-    const l = document.createElement('span'), i = zug.liste.indexOf(zug.el), b = zug.el.offsetWidth; l.className = 'glas-linse'; l.setAttribute('aria-hidden', 'true'); l.innerHTML = '<span></span>';
-    l.style.top = zug.el.offsetTop + 'px'; l.style.height = zug.el.offsetHeight + 'px'; l.firstElementChild.style.cssText = `width:${b}px;margin-left:${-b / 2}px`;
-    zug.linse = l; zug.von = zug.mitten[i]; zug.seit = performance.now(); l.style.transform = `translate3d(${zug.von}px, 0, 0)`;
-    leiste.appendChild(l); leiste.classList.add('schiebt'); document.body.classList.add('navi-druck');
-    if (window.getSelection) window.getSelection().removeAllRanges();
-    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (x) { /* egal */ } }
-    planen();
-  };
-  const planen = () => { if (zug && zug.an && !zug.bild) { const z = zug; z.bild = requestAnimationFrame(() => { z.bild = 0; if (zug === z) zeichnen(); }); } };
-  const geistAn = () => {
-    const el = zug.liste[zug.ziel], g = el.cloneNode(true), b = el.offsetWidth;
-    g.classList.add('um-geist'); g.classList.remove('unter-linse'); g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1; g.style.width = b + 'px';
-    document.body.appendChild(g); zug.geist = g; zug.halb = b / 2; el.classList.add('um-quelle'); leiste.classList.add('abbruch');
-  };
-  const geistAus = () => { if (!zug.geist) return; zug.geist.remove(); zug.geist = null; zug.liste[zug.ziel].classList.remove('um-quelle'); leiste.classList.remove('abbruch'); zone.classList.remove('um-ziel'); };
-  const zeichnen = () => {
-    if (zug.y < zug.oben - RAND && zug.ziel !== undefined) {   // nach oben aus der Leiste: Bild hängt am Finger
-      if (!zug.geist) geistAn();
-      zug.geist.style.transform = `translate(${zug.x - zug.halb}px, ${zug.y - 38}px) scale(1.12)`;
-      zug.drin = zug.y > zug.zone.top - 24 && zug.x > zug.zone.left - 24 && zug.x < zug.zone.right + 24;
-      zone.classList.toggle('um-ziel', zug.drin);
-      return;
-    }
-    geistAus(); zug.drin = false;
-    zug.daneben = zug.y > zug.unten + 60;
-    leiste.classList.toggle('abbruch', zug.daneben);
-    const rand = !zug.lang ? 0 : zug.x < zug.links + 40 ? -1 : zug.x > zug.rechts - 40 ? 1 : 0;
-    if (rand && zug.bewegt) leiste.scrollLeft += rand * 6;
-    const mitten = zug.mitten, x = zug.x - zug.links + leiste.scrollLeft, mx = Math.max(mitten[0], Math.min(mitten[mitten.length - 1], x));
-    let i = 0; mitten.forEach((y, n) => { if (Math.abs(y - mx) < Math.abs(mitten[i] - mx)) i = n; });
-    if (!zug.bewegt) i = zug.liste.indexOf(zug.el);
-    if (zug.ziel !== i) {
-      if (zug.ziel !== undefined) zug.liste[zug.ziel].classList.remove('unter-linse');
-      zug.ziel = i; zug.liste[i].classList.add('unter-linse');
-      if (zug.bewegt && navigator.vibrate) { try { navigator.vibrate(5); } catch (e) { /* egal */ } }
-    }
-    const t = Math.min(1, (performance.now() - zug.seit) / 120), rest = (1 - t) * (1 - t);
-    zug.linse.style.transform = `translate3d(${((zug.bewegt ? mx : mitten[i]) * (1 - rest) + zug.von * rest).toFixed(1)}px, 0, 0)`;
-    if (t < 1 || (rand && zug.bewegt)) planen();
-  };
-  const ende = (abbrechen) => {
-    if (!zug) return;
-    lauschen(false); clearTimeout(zug.uhr);
-    if (!zug.an) { zug = null; return; }
-    cancelAnimationFrame(zug.bild); zug.bild = 0; if (!abbrechen) { zeichnen(); cancelAnimationFrame(zug.bild); }   // letzter Stand des Fingers zählt
-    zuletzt = Date.now();
-    const el = zug.liste[zug.ziel], hatGeist = !!zug.geist, drin = zug.drin, daneben = zug.daneben;
-    geistAus();
-    zug.linse.remove(); zug.liste.forEach((x) => x.classList.remove('unter-linse')); leiste.classList.remove('schiebt', 'abbruch'); document.body.classList.remove('navi-druck');
-    zug = null;
-    if (abbrechen || !el || daneben) return;
-    if (!hatGeist) waehlen(el); else if (drin) ablegen(el);
-  };
-  const bewegen = (e) => {
-    if (!zug || e.pointerId !== zug.id) return;
-    zug.x = e.clientX; zug.y = e.clientY;
-    const dx = Math.abs(zug.x - zug.x0), dy = Math.abs(zug.y - zug.y0);
-    if (dx > 6) zug.bewegt = true;
-    if (zug.an) { planen(); return; }
-    if (e.pointerType === 'mouse' ? dx + dy > 8 : !lang() && dx > 8 && dx > dy) start();
-    else if (dx + dy > 12) ende(true);   // bewegt, bevor gehalten: normal scrollen
-  };
-  const beiEnde = (e) => { if (zug && e.pointerId === zug.id) ende(e.type === 'pointercancel'); };
-  const lauschen = (an) => { const f = an ? 'addEventListener' : 'removeEventListener'; window[f]('pointermove', bewegen); window[f]('pointerup', beiEnde); window[f]('pointercancel', beiEnde); };
-  leiste.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('.tt-frei');
-    if (zug || !el || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    zug = { el, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, uhr: setTimeout(start, HALTEN) };
-    lauschen(true);
+/** Bilder, die durch aendern() ihren Platz wechseln, sichtbar dorthin gleiten lassen. */
+function wandern(els, aendern) {
+  const vorher = els.map((e) => e.getBoundingClientRect());
+  aendern();
+  if (!els[0] || !els[0].animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  els.forEach((e, i) => {
+    const r = e.getBoundingClientRect(), dx = vorher[i].left - r.left, dy = vorher[i].top - r.top;
+    if (dx || dy) e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)' });
   });
-  leiste.addEventListener('touchmove', (e) => { if (zug && zug.an && e.cancelable) e.preventDefault(); }, { passive: false });
-  leiste.addEventListener('click', (e) => {
-    const el = e.target.closest('.tt-frei');
-    if (el && !(Date.now() - zuletzt < 400 && e.detail)) waehlen(el);
-  });
-  leiste.addEventListener('contextmenu', (e) => e.preventDefault());
-  leiste.addEventListener('dragstart', (e) => e.preventDefault());
 }
 
 function zusagenZeile(t) {
@@ -5469,7 +5414,7 @@ async function starten() {
   startansichtAnwenden(gespeichert);
   appZeigen(gespeichert);
   const r = await api('ich', { token });
-  $('offlineHinweis').hidden = r.fehler !== 'NETZ';
+  offlineAnzeigen(r.fehler === 'NETZ');
   if (r.ok) {
     schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
     if (JSON.stringify(r.benutzer) !== JSON.stringify(gespeichert)) appZeigen(r.benutzer);
@@ -5478,7 +5423,9 @@ async function starten() {
   }
 }
 
-window.addEventListener('online', () => { $('offlineHinweis').hidden = true; });
+window.addEventListener('online', () => { offlineAnzeigen(false); nochmalLaden(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) nochmalLaden(); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-nochmal]')) nochmalLaden(); });
 starten();
 
 // ═════════════════════════════ 0.9.6 Trainergehalt (Obmann-Ansicht, Tab Finanzen) ═════════════════════════════
@@ -5967,9 +5914,9 @@ function umtragenBinden(ziel, t, fertig) {
     (el, z, von) => umtragenFragen(t, el.querySelector('[data-pk]').dataset.pk, von === 'zu' ? 'ab' : 'zu', fertig));
 }
 
-/** Köpfe zwischen Ablagezonen ziehen. griffe = [{ el, von }]; ablegen(el, zone | null, von) – null = gehalten, aber nicht gezogen. */
+/** Köpfe zwischen Ablagezonen ziehen. griffe = [{ el, von }], von auch als Funktion; ablegen(el, zone | null, von) – null = gehalten, aber nicht gezogen. */
 function koepfeZiehen(zonen, griffe, ablegen) {
-  let zug = null, zuletzt = 0;
+  let zug = null, zuletzt = 0, letztes = null;
   const zoneBei = (x, y) => zonen.find((z) => { const r = z.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 6 && y <= r.bottom + 6; });
   const haltTouch = (e) => { if (zug && zug.an) e.preventDefault(); };
   const setzen = () => {
@@ -6010,7 +5957,7 @@ function koepfeZiehen(zonen, griffe, ablegen) {
     ['pointermove', 'pointerup', 'pointercancel'].forEach((n) => window.removeEventListener(n, n === 'pointermove' ? bewegen : n === 'pointerup' ? hoch : aus));
     document.removeEventListener('touchmove', haltTouch);
     if (!z.an) return;
-    zuletzt = Date.now();
+    zuletzt = Date.now(); letztes = z.el;
     z.geist.remove(); z.el.classList.remove('um-quelle'); document.body.classList.remove('um-zieht'); zonen.forEach((q) => q.classList.remove('um-ziel'));
     if (!abbruch && (z.ziel || !z.bewegt)) ablegen(z.el, z.ziel, z.von);
   };
@@ -6019,14 +5966,15 @@ function koepfeZiehen(zonen, griffe, ablegen) {
     el.draggable = false; el.classList.add('um-kopf');
     el.addEventListener('pointerdown', (e) => {
       if (zug || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      zug = { el, id: e.pointerId, von, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, maus: e.pointerType === 'mouse' };
+      letztes = null;   // neue Berührung = echter Tipp, nicht mehr der Klick vom Loslassen
+      zug = { el, id: e.pointerId, von: typeof von === 'function' ? von() : von, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, maus: e.pointerType === 'mouse' };
       zug.uhr = setTimeout(an, 320);
       window.addEventListener('pointermove', bewegen); window.addEventListener('pointerup', hoch); window.addEventListener('pointercancel', aus);
       document.addEventListener('touchmove', haltTouch, { passive: false });
     });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('dragstart', (e) => e.preventDefault());
-    el.addEventListener('click', (e) => { if (Date.now() - zuletzt < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    el.addEventListener('click', (e) => { if (el === letztes && Date.now() - zuletzt < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   });
 }
 

@@ -57,6 +57,8 @@ async function seite(browser, opt, b, init) {
     await page.screenshot({ path: `${OUT}/${name}-eltern-hinweis.png` });
     await page.click('dialog.tut-eltern [value="tour"]');
     await page.waitForSelector('#tourBlase');
+    await page.waitForFunction(() => /Tipp unten auf „Profil“/.test(document.querySelector('#tourBlase').textContent), null, { timeout: 8000 });   // 0.9.56: der Finger führt hin, die App springt nicht selbst
+    await page.waitForTimeout(400); await page.click('#navi a[data-seite=profil]');
     await page.waitForFunction(() => /QR-Zugang/.test(document.querySelector('#tourBlase').textContent) && location.hash === '#profil', null, { timeout: 8000 });
     await page.waitForSelector('[data-kind-qr]');
     await page.waitForTimeout(500);
