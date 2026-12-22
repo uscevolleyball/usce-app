@@ -178,10 +178,11 @@ FIN.z.push(['Sponsoren'], ['Dauerhafte und einmalige Sponsoren.'], ['Datum', 'Sp
 FIN.z.push([], ['Trainingscamp 2027'], ['', 'Anzahlung pro Teilnehmer:in', '100 €'], ['', 'Restzahlung pro Teilnehmer:in', '250 €']);
 const ML = obmann['Memberlist Saison 26/27'];
 ML.z[4][15] = true;   // Anna Camp angemeldet
-const sheetsReq = [];
+const sheetsReq = [], FIN_ENDE = { n: 24 };
+FIN.insertRowBefore = function (z) { this.z.splice(z - 1, 0, []); FIN_ENDE.n++; };
 ctx.Sheets = { Spreadsheets: {
   get: () => ({ sheets: [{ properties: { sheetId: 5, title: 'Finanzen' }, tables: [
-    { tableId: 't1', name: 'Sponsoren_Buchungen', range: { startRowIndex: 21, endRowIndex: 24, startColumnIndex: 0 },
+    { tableId: 't1', name: 'Sponsoren_Buchungen', range: { startRowIndex: 21, get endRowIndex() { return FIN_ENDE.n; }, startColumnIndex: 0 },
       columnProperties: ['Datum', 'Sponsor / Firma', 'Art', 'Einnahmen €', 'Ausgaben €', 'Status', 'Notiz'].map((n, i) => ({ columnIndex: i, columnName: n })) },
     { tableId: 't0', name: 'Trainergehalt_x', range: { startRowIndex: 2, endRowIndex: 4, startColumnIndex: 0 },
       columnProperties: ['Datum', 'Text', 'Einnahmen €', 'Ausgaben €'].map((n, i) => ({ columnIndex: i, columnName: n })) }] }] }),
@@ -265,7 +266,8 @@ assert.strictEqual(r.liste.find(p => p.name === 'Bammer Philipp').iban, '');
 
 // Buchung
 r = call({ aktion: 'kassaGruppen', token: karl });
-assert.deepStrictEqual(r.gruppen, [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }], JSON.stringify(r));
+assert.deepStrictEqual(r.gruppen.map(({ gruppe, bezeichnung, einnahmen, ausgaben, ausTeile, felder }) => ({ gruppe, bezeichnung, einnahmen, ausgaben, ausTeile, felder: felder.map(f => f.name) })),
+  [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true, ausTeile: false, felder: ['Art', 'Status'] }], JSON.stringify(r));
 // 0.9.5: Buchung nur über Antrag (Obmann) + Bestätigung (Kassier); direkt buchen nur Admin
 assert.strictEqual(call({ aktion: 'kassaBuchung', token: karl, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE', 'Kassier bucht nicht direkt');
 assert.strictEqual(call({ aktion: 'kassaBuchung', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '50', art: 'einnahme', bezeichnung: 'X' }).fehler, 'ROLLE', 'Obmann bucht nicht direkt');
@@ -296,8 +298,9 @@ assert.strictEqual(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0001',
 r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-02', betrag: '20', art: 'ausgabe', bezeichnung: 'Blumen' });
 assert.strictEqual(r.id, 'A0002');
 r = call({ aktion: 'antragEntscheiden', token: karl, id: 'A0002', entscheidung: 'ja', kommentar: 'passt' });
-assert.ok(r.ok && /Zeile 25/.test(r.text) && sheetsReq.length === 1 && sheetsReq[0].requests[0].appendCells.tableId === 't1', 'Tabelle verlängert');
-assert.strictEqual(FIN.zelle(25, 5), 20);
+// 0.9.48: volle Tabelle → Zeile VOR der letzten einfügen, damit Summen und SOLL/IST-Formeln mitwachsen
+assert.ok(r.ok && /Zeile 24/.test(r.text) && FIN_ENDE.n === 25, 'Tabelle verlängert: ' + r.text);
+assert.strictEqual(FIN.zelle(24, 5), 20); assert.strictEqual(FIN.zelle(25, 2), 'Raiffeisen');
 r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-03', betrag: '900', art: 'ausgabe', bezeichnung: 'Bus Turnier' });
 assert.strictEqual(call({ aktion: 'antragEntscheiden', token: karl, id: 'A0003', entscheidung: 'nein' }).fehler, 'EINGABE', 'Ablehnung braucht Kommentar');
 pushes.length = 0;

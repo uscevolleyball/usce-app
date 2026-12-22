@@ -172,7 +172,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(aufrufe.some(a => a.aktion === 'kassaCampSetzen' && a.id === 'M0001' && a.feld === 'anzahlung' && a.wert === true), name + ': Obmann hakt Camp-Zahlung ab');
     // Basti: vier Ansichten, Obmann sieht offene Beiträge
     ich = BASTI;
-    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, BASTI);
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#finanzen'; }, BASTI);
     await page.reload();
     await page.waitForSelector('#ansichtLeiste button');
     const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
@@ -193,6 +193,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     const st = aufrufe.filter(a => a.aktion === 'antragStellen').pop();
     ok(st.gruppe === 'Hallenmiete' && st.art === 'ausgabe' && st.betrag === '20' && st.bezeichnung === 'Turnhalle Seekirchen', name + ': Antrag schickt die Felder');
     await page.screenshot({ path: `${OUT}/j-${name}-antrag.png`, fullPage: true });
+    await page.evaluate(() => { location.hash = '#fin-beitrag'; });   // 0.9.48: eigener Reiter
     await page.waitForSelector('#formBeitraege');
     await page.screenshot({ path: `${OUT}/j-${name}-obmann-navi.png` });
     ok(await page.$eval('#formBeitraege input[value="M0003"]', c => c.disabled && !c.checked), name + ': ohne E-Mail nicht wählbar');

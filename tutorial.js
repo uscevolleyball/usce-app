@@ -177,10 +177,17 @@ const THEMEN = [
       { ziel: '#formSpieltag', text: 'Datum, Kader, Bezeichnung und Ort ausfüllen, dann Speichern.' }] },
 
   // ── Obmann ──
-  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'Obmann-Seite: PRAE-Freigaben, Anträge', seiten: ['obmann'],
-    text: ['Reiter <strong>Obmann</strong>: PRAE prüfen und freigeben (geht dann an den Kassier), Anträge an den Kassier stellen.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
+  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'PRAE freigeben, News schreiben', seiten: ['obmann'],
+    text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#praeFreigaben, #obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' },
       { seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Auf der Startseite (Obmann-Ansicht) schreibst du News für alle oder einzelne Kader.' }] },
+  { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'],
+    text: ['<strong>Gesamtübersicht</strong>: Einnahmen, Ausgaben und Saldo aller Gruppen. Antippen öffnet die Gruppe. Unten stehen SOLL/IST, die Monate und deine Anträge an den Kassier.',
+      'Jede Gruppe aus dem Tab „Finanzen“ hat einen eigenen Reiter. <strong>„Neuer Eintrag“</strong> hat dieselben Felder wie das Sheet und geht als Antrag an den Kassier; nach seiner Bestätigung steht er im Sheet und in der App. Admins tragen direkt ein.',
+      'Umgekehrt genauso: Was du im Sheet einträgst, siehst du hier beim nächsten Öffnen. Korrigieren und löschen geht im Sheet („Im Sheet öffnen“).',
+      'Bei „Turniere & Fahrten“ trägst du Startgeld, Fahrt und Übernachtung einzeln ein – die Ausgaben rechnet das Sheet. „Trainingscamp“ zeigt zusätzlich, wer angezahlt und fertig bezahlt hat.'],
+    tour: [{ seite: 'finanzen', ansicht: 'obmann', ziel: '#finKopf', text: 'Alle Gruppen auf einen Blick – antippen öffnet die Gruppe.' },
+      { seite: 'fin-sponsoren', ansicht: 'obmann', ziel: '#finNeu, #finKopf', text: 'Mit „Neuer Eintrag“ landet eine Einnahme oder Ausgabe im Sheet.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
     text: ['Reiter <strong>Hallen</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
@@ -199,11 +206,12 @@ const THEMEN = [
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
       'Jeder Kader hat eine <strong>eigene Karte</strong>: antippen, dann „Trikot-Varianten“ oder „Nummernvergabe“. Teilen sich Kader ein Trikot, steht das dabei; „Trikot-Gruppe bearbeiten“ ist ganz unten in der Karte. Grüner Haken = Trikot aus Bestand. Die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
-  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
+  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: ['fin-beitrag'],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
-      'Offene Beiträge: Erinnerung als Vorschau, Versand erst nach „Wirklich senden?“.'] },
+      'Stapel Finanzen → <strong>Mitgliedsbeitrag</strong>: alle offenen Beiträge. „✓ bezahlt“ setzt den Haken in der Memberlist, Erinnerungen siehst du zuerst als Vorschau, Versand erst nach „Wirklich senden?“.'],
+    tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Offene Beiträge abhaken oder Erinnerungen vorbereiten.' }] },
   { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['gehalt'],
-    text: ['Reiter <strong>Gehalt</strong>: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen.'],
+    text: ['Reiter <strong>Trainergehalt</strong> (Stapel Finanzen): offene und ausbezahlte PRAE, Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen.'],
     tour: [{ seite: 'gehalt', ansicht: 'obmann', ziel: '#gehaltInhalt', text: 'Sätze und berechnete Kosten je Trainer:in.' }] },
   { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung und Buffet', seiten: ['spieltage', 'buffet'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
@@ -476,6 +484,9 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.48', punkte: [
+    { kapitel: 'obmann', text: 'Finanzen neu: Gesamtübersicht und ein eigener Reiter für jede Gruppe aus dem Finanzen-Sheet – mit allen Einträgen und „Neuer Eintrag“.', thema: 'o-finanzen' },
+    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge haben einen eigenen Reiter und lassen sich dort gleich abhaken.', thema: 'o-beitraege' }] },
   { version: '0.9.47', punkte: [
     { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
     { kapitel: 'spieler', text: 'Profil: Social-Media-Links eintragen – freiwillig, die App zeigt nur Symbol und Namen.', thema: 'profil' },
