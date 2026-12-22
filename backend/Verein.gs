@@ -4940,21 +4940,24 @@ function appFanStatus_(b, a) {
 }
 
 // ═════════════════════════════ 0.9.49 Instagram (Basti 19.12.) ═════════════════════════════
-// Offizielle „Instagram API with Instagram Login“: liest nur die eigenen Beiträge des Vereinskontos. Skripteigenschaft INSTAGRAM_TOKEN trägt
+// Offizielle Instagram API, zwei Arten von Token (am Anfang erkennbar): „Unified Login“ (neue Meta-Apps, graph.facebook.com, 0.9.51) und das
+// ältere „Instagram Login“ (IG…, graph.instagram.com). Liest nur die eigenen Beiträge des Vereinskontos. Skripteigenschaft INSTAGRAM_TOKEN trägt
 // Basti selbst ein (nie im Code oder Chat). Stündlich (AppViertelstunde) kommen die letzten 30 Beiträge in den Tab „App-Instagram“, die Bilder in den
 // Vereins-Drive „App Instagram“ (privat; Geräte der Mitglieder und Fans reden dadurch nicht mit Meta). Der Tab spiegelt Instagram: Was dort gelöscht
-// wird, verschwindet auch hier. Haken „Zeigen“ weg = in der App ausgeblendet. Das Token gilt 60 Tage und wird wöchentlich verlängert.
+// wird, verschwindet auch hier. Haken „Zeigen“ weg = in der App ausgeblendet. Das ältere Token gilt 60 Tage und wird wöchentlich verlängert.
+// Das neue läuft in der Regel nicht ab; hat es doch ein Ablaufdatum, bekommt der Obmann 10 Tage vorher eine Nachricht.
 
-var APP_TAB_INSTA = 'App-Instagram', APP_INSTA_ORDNER = 'App Instagram', APP_INSTA_API = 'https://graph.instagram.com/', APP_INSTA_VERSION = 'v26.0';
+var APP_TAB_INSTA = 'App-Instagram', APP_INSTA_ORDNER = 'App Instagram', APP_INSTA_API = 'https://graph.instagram.com/', APP_INSTA_API_NEU = 'https://graph.facebook.com/', APP_INSTA_KONTO = 'usc_eugendorf_volleyball', APP_INSTA_VERSION = 'v26.0';
 var APP_KOPF_INSTA = ['Zeigen', 'ID', 'Zeit', 'Art', 'Text', 'Link', 'Bild (Datei-ID)'];
-var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 7, NEWS_MAX: 3, ERNEUERN_TAGE: 7 };
+var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 7, NEWS_MAX: 3, ERNEUERN_TAGE: 7, WARNEN_TAGE: 10 };
 
 function appInstaToken_() { return String(PropertiesService.getScriptProperties().getProperty('INSTAGRAM_TOKEN') || '').trim(); }
+function appInstaUnified_() { return !/^IG/.test(appInstaToken_()); }
 /** Fehlertexte von UrlFetchApp enthalten die Adresse samt Token – vor jedem Protokollieren entfernen. */
 function appInstaOhneToken_(t) {
   var tok = appInstaToken_(); t = String(t);
   if (tok) t = t.split(tok).join('***');
-  return t.replace(/access_token=[^&\s"']+/g, 'access_token=***');
+  return t.replace(/(access|input)_token=[^&\s"']+/g, '$1_token=***');
 }
 function appInstaFaellig_() {
   if (!appInstaToken_()) return false;
@@ -4962,7 +4965,7 @@ function appInstaFaellig_() {
 }
 function appInstaHolen_(pfad, werte) {
   var q = Object.keys(werte).map(function (k) { return k + '=' + encodeURIComponent(werte[k]); }).concat('access_token=' + encodeURIComponent(appInstaToken_())).join('&');
-  var r = UrlFetchApp.fetch(APP_INSTA_API + pfad + '?' + q, { muteHttpExceptions: true }), d = null;
+  var r = UrlFetchApp.fetch((appInstaUnified_() ? APP_INSTA_API_NEU : APP_INSTA_API) + pfad + '?' + q, { muteHttpExceptions: true }), d = null;
   try { d = JSON.parse(r.getContentText()); } catch (x) { d = null; }
   if (r.getResponseCode() !== 200 || !d || d.error) {
     var e = new Error('Instagram meldet: ' + appInstaOhneToken_(d && d.error && d.error.message || 'HTTP ' + r.getResponseCode()).slice(0, 160));
@@ -4972,6 +4975,20 @@ function appInstaHolen_(pfad, werte) {
   return d;
 }
 
+/** Unified Login: Das Token kennt mehrere Konten – die ID des Vereinskontos suchen (wird gemerkt). */
+function appInstaKonto_() {
+  var pfad = APP_INSTA_VERSION + '/me/assigned_instagram_accounts', l = appInstaHolen_(pfad, { fields: 'id,username' }).data || [];
+  var k = l.filter(function (x) { return String(x.username || '').toLowerCase() === APP_INSTA_KONTO; })[0];
+  if (!k && l.length === 1 && !l[0].username) k = l[0];
+  if (!k || !/^\d+$/.test(String(k.id))) throw new Error(l.length ? 'Das Token gehört nicht zu @' + APP_INSTA_KONTO + '. Bitte bei Meta mit dem Vereinsaccount anmelden.' : 'Das Token hat keinen Zugriff auf ein Instagram-Konto. Bitte bei Meta neu erzeugen und dabei den Vereinsaccount freigeben.');
+  return String(k.id);
+}
+/** Unified Login: Ablaufdatum (0 = läuft nicht ab, null = Meta verrät es nicht). */
+function appInstaAblauf_() {
+  try { var e = appInstaHolen_('debug_token', { input_token: appInstaToken_() }).data; return e && e.expires_at !== undefined ? Number(e.expires_at) * 1000 : null; }
+  catch (x) { console.error('Instagram-Ablauf: ' + appInstaOhneToken_(x.message)); return null; }
+}
+
 /** Beiträge abholen. Fehler werden gemerkt; bei ungültigem Zugang bekommt der Obmann einmal eine Nachricht. */
 function appInstaAbholen_() {
   var st = appJsonProp_('INSTAGRAM_STAND'), kennung = appHash_(appInstaToken_()).slice(0, 12), jetzt = Date.now();
@@ -4979,7 +4996,14 @@ function appInstaAbholen_() {
   st.versuch = jetzt;
   appJsonPropSetzen_('INSTAGRAM_STAND', st);
   try {
-    if (jetzt - Number(st.erneuert || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) {
+    var neu = appInstaUnified_();
+    if (neu && jetzt - Number(st.geprueft || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) { st.geprueft = jetzt; st.bis = appInstaAblauf_(); }
+    if (neu && st.bis && !st.gewarnt && st.bis - jetzt < APP_INSTA.WARNEN_TAGE * 86400000) {
+      st.gewarnt = true;
+      appObmannInfo_({ art: 'info', titel: 'Instagram-Zugang läuft ab', text: 'Am ' + Utilities.formatDate(new Date(st.bis), 'Europe/Vienna', 'dd.MM.yyyy') + ' endet der Zugang. Bitte ein neues Token eintragen (Anleitung).', tag: 'insta-zugang' });
+    }
+    if (neu && !st.konto) st.konto = appInstaKonto_();
+    if (!neu && jetzt - Number(st.erneuert || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) {
       try {
         var t = appInstaHolen_('refresh_access_token', { grant_type: 'ig_refresh_token' });
         if (t.access_token) {
@@ -4989,7 +5013,7 @@ function appInstaAbholen_() {
         }
       } catch (x) { if (x.zugang) throw x; console.error('Instagram-Token verlängern: ' + appInstaOhneToken_(x.message)); }
     }
-    var d = appInstaHolen_(APP_INSTA_VERSION + '/me/media', { fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp', limit: APP_INSTA.ANZAHL });
+    var d = appInstaHolen_(APP_INSTA_VERSION + '/' + (neu ? st.konto : 'me') + '/media', { fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp', limit: APP_INSTA.ANZAHL });
     var n = appInstaSpeichern_(Array.isArray(d.data) ? d.data : []);
     st.am = jetzt; st.anzahl = n.gesamt; delete st.fehler; delete st.gemeldet;
     appJsonPropSetzen_('INSTAGRAM_STAND', st);
@@ -5093,7 +5117,8 @@ function AppInstagramJetzt() {
   var t;
   if (!appInstaToken_()) t = 'Es fehlt die Skripteigenschaft INSTAGRAM_TOKEN (Projekteinstellungen → Skripteigenschaften).';
   else {
-    try { var r = appInstaAbholen_(); t = 'Alles in Ordnung: ' + r.gesamt + ' Beiträge, davon ' + r.neu + ' neu. Ab jetzt läuft es stündlich von selbst.'; }
+    try { var r = appInstaAbholen_(), st = appJsonProp_('INSTAGRAM_STAND'); t = 'Alles in Ordnung: ' + r.gesamt + ' Beiträge, davon ' + r.neu + ' neu. Ab jetzt läuft es stündlich von selbst.'
+      + (st.bis ? ' Das Token gilt bis ' + Utilities.formatDate(new Date(st.bis), 'Europe/Vienna', 'dd.MM.yyyy') + '.' : st.bis === 0 ? ' Das Token läuft nicht ab.' : ''); }
     catch (x) { t = 'Fehler: ' + appInstaOhneToken_(x && x.message || x); }
   }
   Logger.log(t);

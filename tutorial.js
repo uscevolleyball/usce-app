@@ -493,7 +493,7 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  { version: '0.9.50', punkte: [
+  { version: '0.9.51', punkte: [
     { kapitel: 'grund', text: 'Meine Fans: eigene Karte im Profil mit Foto und Namen deiner Fans. Einladen kannst du beliebig viele.', thema: 'fans' }] },
   { version: '0.9.49', punkte: [
     { kapitel: 'grund', text: 'Fans einladen: QR-Code erstellen – Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder.', thema: 'fans' },
