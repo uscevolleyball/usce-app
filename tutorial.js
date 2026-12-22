@@ -148,8 +148,8 @@ const THEMEN = [
       'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.'] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht.',
-      'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu; wer zur selben Zeit ein anderes Training leitet, steht dort nicht zur Wahl.',
-      '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) das Bild gedrückt halten und in das Feld ziehen oder antippen, höchstens 2 Personen. ✕ entfernt sie wieder. Die Stunden landen jeweils in deren Trainerdatei.',
+      'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
+      '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) zur Wahl stehen die Assistent:innen, auch mehrere gleichzeitig. Bei 2. Trainer und Assistenz gleich: Bild antippen, gedrückt halten und mit dem Glas wischen oder ins Feld ziehen, dann mit dem Knopf <strong>„… eintragen“</strong> speichern. ✕ nimmt jemanden wieder heraus. Die Stunden landen jeweils in deren Trainerdatei.',
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
@@ -494,7 +494,7 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.53) auf einer einzigen Karte
+  // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.54) auf einer einzigen Karte
   { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
     { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
     { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' },

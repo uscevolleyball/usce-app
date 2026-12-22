@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.53';
+const APP_VERSION = '0.9.54';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1614,6 +1614,7 @@ function trainerKoepfeZeile(t) {
 
 // ── 0.9.53 (Basti 22.12.): Wer leitet das Training? Haupttrainer mit „Ersatz“, 2. Trainer, Assistenz zum Hineinziehen ──
 
+let assistentenListe = [], ohneTraining = [];   // 0.9.54: Trainer-Rolle „Assistent“ bzw. keine Trainer-Rolle (z. B. Kassier)
 let trainerBilder = {};   // Name → { k, n } für die Auswahl, kommt mit den Terminen
 
 function istTeamTermin(t) {
@@ -1624,8 +1625,8 @@ function istTeamTermin(t) {
 /** Mit wem ist der Termin besetzt? geplant… = laut Trainingsplan, sonst an diesem Tag wirklich. */
 function teamStand(t) {
   const von = (re) => (t.trainer || []).filter((x) => x.name && re.test(x.funktion)).map((x) => x.name);
-  const zweit = t.zweit !== undefined ? t.zweit : von(/^2\. trainer/i)[0] || '';
-  return { leitung: t.gefuehrtVon || t.haupt, zweit, assistenz: t.assistenz || [], planErsatz: von(/^ersatz/i), planAssistenz: von(/^(co|assist)/i) };
+  // 0.9.54 (Basti): 2. Trainer nie voreingestellt – der Plan ist nur ein Hinweis
+  return { leitung: t.gefuehrtVon || t.haupt, zweit: t.zweit || '', planZweit: t.zweitGeplant !== undefined ? t.zweitGeplant : von(/^2\. trainer/i)[0] || '', assistenz: t.assistenz || [], planErsatz: von(/^ersatz/i).flatMap((n) => n.split(/\s*,\s*/)), planAssistenz: von(/^(co|assist)/i) };
 }
 
 function trainerKopf(t, name, zusatz, klasse, link) {
@@ -1636,43 +1637,58 @@ function trainerKopf(t, name, zusatz, klasse, link) {
   return p.k && link !== false ? `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}">${fig}</a>` : fig;
 }
 
-/** Aufklappliste mit Bildern. rolle: 'ersatz' | 'zweit'; antippen wählt aus, der Knopf darunter trägt ein. */
-function trainerWahlHtml(t, rolle) {
-  const s = teamStand(t), belegt = t.belegt || {}, zweit = rolle === 'zweit';
-  const rang = (n) => (s.planErsatz.includes(n) ? 0 : n === s.zweit || s.planAssistenz.includes(n) ? 1 : 2);
-  const liste = trainerListe.filter((n) => n !== t.haupt && n !== s.leitung && (!zweit || (n !== s.zweit && !s.assistenz.includes(n) && !belegt[n] && n !== (benutzer || {}).name)))
-    .sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'de'));
-  const info = (n) => (belegt[n] ? `leitet gleichzeitig ${belegt[n]}` : s.planErsatz.includes(n) ? 'als Ersatz eingeplant' : n === s.zweit ? '2. Trainer' : s.planAssistenz.includes(n) ? 'Assistenz' : '');
-  return `<form class="tw-liste" data-rolle="${rolle}" data-id="${esc(t.id)}" hidden>
-      <div class="tw-personen" role="radiogroup" aria-label="${zweit ? '2. Trainer wählen' : 'Ersatz wählen'}">${liste.map((n) => `<label class="tw-person"><input type="radio" name="person" value="${esc(n)}">${trainerKopf(t, n, '', '', false)}<span><strong>${esc(n)}</strong>${info(n) ? `<small>${esc(info(n))}</small>` : ''}</span></label>`).join('') || '<p class="hinweis klein">Gerade ist niemand frei.</p>'}</div>
-      <p class="hinweis klein">${zweit ? 'Wer zur selben Zeit ein Training leitet, steht nicht in der Liste. Die Stunden kommen in die Trainerdatei der gewählten Person.'
-    : 'Die Stunden kommen in die Trainerdatei der Vertretung. Bei ' + (benutzer && t.haupt === benutzer.name ? 'dir' : esc(t.haupt)) + ' fällt nur dieses Training weg (nicht in einem schon übermittelten Monat).'}</p>
+/** Aufklappliste mit Bildern für den Ersatz: antippen wählt aus, der Knopf darunter trägt ein. */
+function trainerWahlHtml(t) {
+  const s = teamStand(t), belegt = t.belegt || {};
+  const rang = (n) => (s.planErsatz.includes(n) ? 0 : n === s.zweit || n === s.planZweit || s.planAssistenz.includes(n) ? 1 : 2);
+  const liste = trainerListe.filter((n) => n !== t.haupt && n !== s.leitung).sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'de'));
+  const info = (n) => (belegt[n] ? `leitet gleichzeitig ${belegt[n]}` : s.planErsatz.includes(n) ? 'als Ersatz eingeplant' : n === s.zweit || n === s.planZweit ? '2. Trainer' : s.planAssistenz.includes(n) ? 'Assistenz' : '');
+  return `<form class="tw-liste" data-rolle="ersatz" data-id="${esc(t.id)}" hidden>
+      <div class="tw-personen" role="radiogroup" aria-label="Ersatz wählen">${liste.map((n) => `<label class="tw-person"><input type="radio" name="person" value="${esc(n)}">${trainerKopf(t, n, '', '', false)}<span><strong>${esc(n)}</strong>${info(n) ? `<small>${esc(info(n))}</small>` : ''}</span></label>`).join('') || '<p class="hinweis klein">Gerade ist niemand frei.</p>'}</div>
+      <p class="hinweis klein">Die Stunden kommen in die Trainerdatei der Vertretung. Bei ${benutzer && t.haupt === benutzer.name ? 'dir' : esc(t.haupt)} fällt nur dieses Training weg (nicht in einem schon übermittelten Monat).</p>
       <button type="submit" class="pb-knopf" disabled>${ikon('haken', 16)}<span>Eintragen</span></button>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
 }
 
+// ── 0.9.54 (Basti 22.12.): 2. Trainer und Assistenz über dieselbe Bilderleiste – mit der Glas-Linse wischen, antippen oder ins Feld ziehen ──
+const ASSISTENZ_MAX = 3;
+let kopfWahl = {};   // „Termin|Rolle“ → gewählte Namen, solange noch nicht gespeichert
+
+/** Wer steht für die Rolle zur Wahl? Assistenz: nur die Assistent:innen. 2. Trainer: alle Trainer:innen (Geplante zuerst, Assistent:innen zuletzt). */
+function wahlNamen(t, rolle) {
+  const s = teamStand(t), alle = trainerListe.filter((n) => n !== s.leitung), abc = (a, b) => a.localeCompare(b, 'de');
+  if (rolle === 'zweit') {
+    const rang = (n) => (n === s.planZweit ? 0 : assistentenListe.includes(n) ? 2 : 1);
+    return alle.filter((n) => !s.assistenz.includes(n) && !(ohneTraining.includes(n) && n !== s.zweit)).sort((a, b) => rang(a) - rang(b) || abc(a, b));
+  }
+  const rang = (n) => (s.planAssistenz.includes(n) ? 0 : 1), nur = assistentenListe.length ? assistentenListe : trainerListe;
+  return s.assistenz.filter((n) => !nur.includes(n)).concat(alle.filter((n) => nur.includes(n) && n !== s.zweit).sort((a, b) => rang(a) - rang(b) || abc(a, b)));
+}
+
+function wahlHtml(t, rolle) {
+  const s = teamStand(t), zweit = rolle === 'zweit', belegt = t.belegt || {}, plan = zweit ? [s.planZweit] : s.planAssistenz;
+  return `<div class="kw" data-rolle="${rolle}"><div class="tt-zone" data-zone="${rolle}"><div class="koepfe"></div></div>
+      <div class="kw-leiste" role="group" aria-label="${zweit ? '2. Trainer wählen' : 'Assistenz wählen'}">${wahlNamen(t, rolle).map((n) => `<button type="button" class="tt-frei" data-name="${esc(n)}" aria-pressed="false" aria-label="${esc(n)}">${trainerKopf(t, n, belegt[n] ? 'zeitgleich' : plan.includes(n) ? 'geplant' : '', '', false)}</button>`).join('')}</div>
+      <p class="hinweis klein kw-achtung" hidden></p>
+      <button type="button" class="pb-knopf kw-speichern" hidden>${ikon('haken', 16)}<span></span></button>
+      <p class="hinweis klein">Antippen, gedrückt halten und wischen oder das Bild ins Feld ziehen.${zweit ? '' : ' Mehrere sind möglich.'} Die Stunden kommen in die jeweilige Trainerdatei.</p></div>`;
+}
+
 function trainerTeamHtml(t, mitAktionen) {
   const s = teamStand(t), darf = mitAktionen && trainerListe.length > 0, ersatz = darf && t.kannErsatz, zweit = darf && t.kannZweit, ass = darf && t.kannAssistenz;
-  const zeile = (klasse, kopf, inhalt) => `<div class="tt-zeile ${klasse}"><div class="tt-titel">${kopf}</div>${inhalt}</div>`;
+  const zeile = (klasse, kopf, inhalt, zu) => `<div class="tt-zeile ${klasse}"${zu ? ' hidden' : ''}><div class="tt-titel">${kopf}</div>${inhalt}</div>`;
   const leitung = (t.gefuehrtVon ? trainerKopf(t, t.gefuehrtVon, 'Ersatz', 'tkopf-ist') + (t.haupt && t.haupt !== t.gefuehrtVon ? trainerKopf(t, t.haupt, '', 'tkopf-vertreten') : '') : t.haupt ? trainerKopf(t, t.haupt) : '<span>–</span>');
-  const auf = zweit && zweitOffen === t.id;
-  const geplant = !s.assistenz.length ? s.planAssistenz : [];
-  const frei = ass ? s.planAssistenz.concat(trainerListe.slice().sort((a, b) => a.localeCompare(b, 'de')))
-    .filter((n, i, l) => l.indexOf(n) === i && n !== s.leitung && n !== s.zweit && !s.assistenz.includes(n) && !(t.belegt || {})[n]) : [];
+  const auf = zweit && zweitOffen === t.id, geplant = !s.assistenz.length ? s.planAssistenz : [];
+  const zweitZeile = zweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>', `<div class="tt-frage" hidden><p>${esc(s.zweit)} als 2. Trainer entfernen?</p><div class="knopf-reihe"><button type="button" class="pb-knopf" data-zweit-weg><span>Entfernen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-zweit-bleibt><span>Behalten</span></button></div></div>${wahlHtml(t, 'zweit')}`, !s.zweit && !auf)
+    : s.zweit || s.planZweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>', `<div class="koepfe">${s.zweit ? trainerKopf(t, s.zweit) : trainerKopf(t, s.planZweit, 'geplant')}</div>`) : '';
   return `<div class="td-zeile td-koepfe tt"><span class="td-icon" aria-hidden="true">🏐</span><div>
     ${zeile('tt-haupt', `<strong>Haupttrainer</strong>${zweit ? `<label class="tt-haken"><input type="checkbox" data-zweit${s.zweit || auf ? ' checked' : ''}> 2. Trainer</label>` : ''}`,
     `<div class="tt-reihe"><div class="koepfe">${leitung}</div>${ersatz ? `<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-tw="ersatz" aria-expanded="false">Ersatz</button>${t.kannErsatzEntfernen ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button>' : ''}</div>`
-      : darf && t.kannErsatzEntfernen ? '<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button></div>' : ''}</div>${ersatz ? trainerWahlHtml(t, 'ersatz') : ''}`)}
-    ${s.zweit || zweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>',
-    `<div class="tt-reihe"><div class="koepfe">${s.zweit ? trainerKopf(t, s.zweit) : '<span class="tt-platz" aria-hidden="true"></span>'}</div>${zweit ? `<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-tw="zweit" aria-expanded="false">${s.zweit ? 'Ändern' : 'Hinzufügen'}</button></div>` : ''}</div>
-      ${zweit ? `<div class="tt-frage" hidden><p>${esc(s.zweit)} als 2. Trainer entfernen?</p><div class="knopf-reihe"><button type="button" class="pb-knopf" data-zweit-weg><span>Entfernen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-zweit-bleibt><span>Behalten</span></button></div></div>${trainerWahlHtml(t, 'zweit')}` : ''}`).replace('class="tt-zeile tt-zweit"', `class="tt-zeile tt-zweit"${s.zweit || auf ? '' : ' hidden'}`) : ''}
-    ${ass || s.assistenz.length || geplant.length || zweit ? zeile('tt-assistenz', '<strong>Assistenz</strong>',
-    `<div class="tt-zone" data-zone="assistenz"><div class="koepfe">${s.assistenz.map((n) => `<span class="tt-mit" data-name="${esc(n)}">${trainerKopf(t, n)}${ass ? `<button type="button" class="tt-weg" data-ass-weg="${esc(n)}" aria-label="${esc(n)} entfernen">✕</button>` : ''}</span>`).join('')}
-        ${ass ? '' : geplant.map((n) => trainerKopf(t, n, t.vergangen ? 'geplant' : '')).join('') || (s.assistenz.length ? '' : '<span>–</span>')}
-        ${ass && s.assistenz.length < 2 ? '<span class="tt-hierher">Bild hierher ziehen</span>' : ''}</div></div>
-      ${ass && s.assistenz.length < 2 ? `<div class="tt-auswahl" aria-label="Verfügbare Trainer:innen">${frei.map((n) => `<button type="button" class="tt-frei" data-name="${esc(n)}" aria-label="${esc(n)} als Assistenz eintragen">${trainerKopf(t, n, s.planAssistenz.includes(n) ? 'geplant' : '', '', false)}</button>`).join('')}</div>
-        <p class="hinweis klein">Bild gedrückt halten und nach oben ziehen, oder einfach antippen. Höchstens 2. Die Stunden kommen in deren Trainerdatei.</p>`
-    : zweit && !ass && !t.vergangen ? '<p class="hinweis klein">Ab Trainingsbeginn trägt hier ein, wer das Training leitet, wer wirklich assistiert hat.</p>' : ''}`) : ''}
+      : darf && t.kannErsatzEntfernen ? '<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button></div>' : ''}</div>${ersatz ? trainerWahlHtml(t) : ''}`)}
+    ${zweitZeile}
+    ${ass ? zeile('tt-assistenz', '<strong>Assistenz</strong>', wahlHtml(t, 'assistenz'))
+    : s.assistenz.length || geplant.length || zweit ? zeile('tt-assistenz', '<strong>Assistenz</strong>', `<div class="koepfe">${s.assistenz.map((n) => trainerKopf(t, n)).join('') || geplant.map((n) => trainerKopf(t, n, t.vergangen ? 'geplant' : '')).join('') || '<span>–</span>'}</div>
+      ${zweit && !t.vergangen ? '<p class="hinweis klein">Ab Trainingsbeginn trägt hier ein, wer das Training leitet, wer wirklich assistiert hat.</p>' : ''}`) : ''}
     <p class="meldung tt-meldung" role="status" aria-live="polite"></p></div></div>`;
 }
 let zweitOffen = '';   // Termin, bei dem der Haken „2. Trainer“ gesetzt, aber noch niemand gewählt ist
@@ -1689,7 +1705,7 @@ function trainerTeamBinden(ziel, t, neuLaden) {
     delete tt.dataset.laeuft; tt.classList.remove('tt-laeuft');
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-    if (a.ok) { zweitOffen = ''; neuLaden(a); }
+    if (a.ok) { zweitOffen = ''; delete kopfWahl[t.id + '|' + (aktion === 'assistenz' ? 'assistenz' : 'zweit')]; neuLaden(a); }
   };
   const liste = (rolle, auf) => {
     const f = tt.querySelector(`.tw-liste[data-rolle="${rolle}"]`), k = tt.querySelector(`[data-tw="${rolle}"]`);
@@ -1702,7 +1718,7 @@ function trainerTeamBinden(ziel, t, neuLaden) {
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = f.elements.person.value;
-      if (name) schreibAnfrage(f, f.dataset.rolle === 'ersatz' ? 'terminErsatz' : 'zweitTrainer', f.dataset.rolle === 'ersatz' ? { id: t.id, ersatz: name } : { id: t.id, name }, (a) => { zweitOffen = ''; neuLaden(a); });
+      if (name) schreibAnfrage(f, 'terminErsatz', { id: t.id, ersatz: name }, (a) => { zweitOffen = ''; kopfWahl = {}; neuLaden(a); });
     });
   });
   const weg = tt.querySelector('[data-ersatz-weg]');
@@ -1712,18 +1728,136 @@ function trainerTeamBinden(ziel, t, neuLaden) {
     const zeile = tt.querySelector('.tt-zweit'), frage = zeile.querySelector('.tt-frage');
     haken.addEventListener('change', () => {
       if (s.zweit) { frage.hidden = haken.checked; return; }
-      zeile.hidden = !haken.checked; zweitOffen = haken.checked ? t.id : ''; liste('zweit', false);
+      zeile.hidden = !haken.checked; zweitOffen = haken.checked ? t.id : ''; delete kopfWahl[t.id + '|zweit']; zeile.querySelector('.kw').dispatchEvent(new Event('neu'));
     });
     frage.querySelector('[data-zweit-weg]').addEventListener('click', () => senden('zweitTrainer', { name: '' }));
     frage.querySelector('[data-zweit-bleibt]').addEventListener('click', () => { haken.checked = true; frage.hidden = true; });
   }
-  tt.querySelectorAll('[data-ass-weg]').forEach((k) => k.addEventListener('click', () => senden('assistenz', { namen: s.assistenz.filter((n) => n !== k.dataset.assWeg) })));
-  const dazu = (el) => senden('assistenz', { namen: s.assistenz.concat(el.dataset.name) });
-  const zone = tt.querySelector('.tt-zone'), freie = [...tt.querySelectorAll('.tt-frei')];
-  if (freie.length) {
-    freie.forEach((el) => el.addEventListener('click', () => dazu(el)));   // auch ohne Ziehen: antippen oder Tastatur
-    koepfeZiehen([zone], freie.map((el) => ({ el, von: '' })), (el, z) => { if (z) dazu(el); });
-  }
+  tt.querySelectorAll('.kw').forEach((kw) => {
+    const rolle = kw.dataset.rolle, zweit = rolle === 'zweit', key = t.id + '|' + rolle, max = zweit ? 1 : ASSISTENZ_MAX;
+    const ist = zweit ? [s.zweit].filter(Boolean) : s.assistenz, wahl = () => kopfWahl[key] || ist;
+    const zone = kw.querySelector('.tt-zone'), leiste = kw.querySelector('.kw-leiste'), knopf = kw.querySelector('.kw-speichern'), achtung = kw.querySelector('.kw-achtung');
+    const vorname = (n) => ((t.trainerKoepfe || {})[n] || trainerBilder[n] || { n: String(n).trim().split(/\s+/).pop() }).n;
+    const malen = () => {
+      const w = wahl(), neu = w.filter((n) => !ist.includes(n)), weg = ist.filter((n) => !w.includes(n)), belegt = neu.filter((n) => (t.belegt || {})[n]);
+      zone.firstElementChild.innerHTML = w.map((n) => `<span class="tt-mit${ist.includes(n) ? '' : ' tt-neu'}" data-name="${esc(n)}">${trainerKopf(t, n)}<button type="button" class="tt-weg" aria-label="${esc(n)} herausnehmen">✕</button></span>`).join('')
+        + (w.length < max && leiste.children.length > w.length ? '<span class="tt-hierher">Bild hierher ziehen</span>' : '');
+      zone.querySelectorAll('.tt-weg').forEach((k) => k.addEventListener('click', () => setzen(k.parentNode.dataset.name, false)));
+      leiste.querySelectorAll('.tt-frei').forEach((el) => el.setAttribute('aria-pressed', String(w.includes(el.dataset.name))));
+      knopf.hidden = !neu.length && !weg.length;
+      knopf.querySelector('span').textContent = neu.length ? `${w.map(vorname).join(' + ')} eintragen` : `${weg.map(vorname).join(' + ')} entfernen`;
+      achtung.hidden = !belegt.length;
+      leiste.classList.toggle('kw-kurz', leiste.scrollWidth <= leiste.clientWidth + 2);
+      achtung.textContent = belegt.map((n) => `Achtung: ${vorname(n)} leitet zur selben Zeit ${t.belegt[n]}.`).join(' ');
+    };
+    const setzen = (n, drin) => {
+      const w = wahl().filter((x) => x !== n);
+      kopfWahl[key] = !drin ? w : zweit ? [n] : w.concat(n).slice(-max);
+      m.textContent = ''; malen();
+    };
+    kw.addEventListener('neu', malen);
+    knopf.addEventListener('click', () => (zweit ? senden('zweitTrainer', { name: wahl()[0] || '' }) : senden('assistenz', { namen: wahl() })));
+    kopfGlas(leiste, zone, (el) => setzen(el.dataset.name, !wahl().includes(el.dataset.name)), (el) => setzen(el.dataset.name, true));
+    malen();
+  });
+}
+
+/**
+ * 0.9.54 (Basti 22.12.): Bilderleiste mit Glas-Linse. Gedrückt halten (passt alles ins Bild: sofort) und seitlich wischen – die Linse folgt dem
+ * Finger, loslassen wählt das Bild darunter. Zieht der Finger nach oben aus der Leiste, hängt das Bild am Finger und lässt sich im Feld ablegen.
+ * Der touchmove-Lauscher sitzt fest an der Leiste (wie bei glasSchieben): erst beim Druck angemeldet, übernimmt das iPhone die Geste in einer
+ * seitlich scrollbaren Leiste selbst, und das Ziehen bricht ab.
+ */
+function kopfGlas(leiste, zone, waehlen, ablegen) {
+  const HALTEN = 240, RAND = 14;
+  let zug = null, zuletzt = 0;
+  const lang = () => leiste.scrollWidth > leiste.clientWidth + 2;
+  const messen = () => {
+    const r = leiste.getBoundingClientRect(), z = zone.getBoundingClientRect();
+    Object.assign(zug, { links: r.left, rechts: r.right, oben: r.top, unten: r.bottom, zone: z });
+  };
+  const start = () => {
+    if (!zug || zug.an) return;
+    clearTimeout(zug.uhr);
+    zug.an = true; zug.lang = lang(); zug.liste = [...leiste.querySelectorAll('.tt-frei')]; messen();
+    zug.mitten = zug.liste.map((a) => a.offsetLeft + a.offsetWidth / 2);
+    const l = document.createElement('span'), i = zug.liste.indexOf(zug.el), b = zug.el.offsetWidth; l.className = 'glas-linse'; l.setAttribute('aria-hidden', 'true'); l.innerHTML = '<span></span>';
+    l.style.top = zug.el.offsetTop + 'px'; l.style.height = zug.el.offsetHeight + 'px'; l.firstElementChild.style.cssText = `width:${b}px;margin-left:${-b / 2}px`;
+    zug.linse = l; zug.von = zug.mitten[i]; zug.seit = performance.now(); l.style.transform = `translate3d(${zug.von}px, 0, 0)`;
+    leiste.appendChild(l); leiste.classList.add('schiebt'); document.body.classList.add('navi-druck');
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (x) { /* egal */ } }
+    planen();
+  };
+  const planen = () => { if (zug && zug.an && !zug.bild) { const z = zug; z.bild = requestAnimationFrame(() => { z.bild = 0; if (zug === z) zeichnen(); }); } };
+  const geistAn = () => {
+    const el = zug.liste[zug.ziel], g = el.cloneNode(true), b = el.offsetWidth;
+    g.classList.add('um-geist'); g.classList.remove('unter-linse'); g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1; g.style.width = b + 'px';
+    document.body.appendChild(g); zug.geist = g; zug.halb = b / 2; el.classList.add('um-quelle'); leiste.classList.add('abbruch');
+  };
+  const geistAus = () => { if (!zug.geist) return; zug.geist.remove(); zug.geist = null; zug.liste[zug.ziel].classList.remove('um-quelle'); leiste.classList.remove('abbruch'); zone.classList.remove('um-ziel'); };
+  const zeichnen = () => {
+    if (zug.y < zug.oben - RAND && zug.ziel !== undefined) {   // nach oben aus der Leiste: Bild hängt am Finger
+      if (!zug.geist) geistAn();
+      zug.geist.style.transform = `translate(${zug.x - zug.halb}px, ${zug.y - 38}px) scale(1.12)`;
+      zug.drin = zug.y > zug.zone.top - 24 && zug.x > zug.zone.left - 24 && zug.x < zug.zone.right + 24;
+      zone.classList.toggle('um-ziel', zug.drin);
+      return;
+    }
+    geistAus(); zug.drin = false;
+    zug.daneben = zug.y > zug.unten + 60;
+    leiste.classList.toggle('abbruch', zug.daneben);
+    const rand = !zug.lang ? 0 : zug.x < zug.links + 40 ? -1 : zug.x > zug.rechts - 40 ? 1 : 0;
+    if (rand && zug.bewegt) leiste.scrollLeft += rand * 6;
+    const mitten = zug.mitten, x = zug.x - zug.links + leiste.scrollLeft, mx = Math.max(mitten[0], Math.min(mitten[mitten.length - 1], x));
+    let i = 0; mitten.forEach((y, n) => { if (Math.abs(y - mx) < Math.abs(mitten[i] - mx)) i = n; });
+    if (!zug.bewegt) i = zug.liste.indexOf(zug.el);
+    if (zug.ziel !== i) {
+      if (zug.ziel !== undefined) zug.liste[zug.ziel].classList.remove('unter-linse');
+      zug.ziel = i; zug.liste[i].classList.add('unter-linse');
+      if (zug.bewegt && navigator.vibrate) { try { navigator.vibrate(5); } catch (e) { /* egal */ } }
+    }
+    const t = Math.min(1, (performance.now() - zug.seit) / 120), rest = (1 - t) * (1 - t);
+    zug.linse.style.transform = `translate3d(${((zug.bewegt ? mx : mitten[i]) * (1 - rest) + zug.von * rest).toFixed(1)}px, 0, 0)`;
+    if (t < 1 || (rand && zug.bewegt)) planen();
+  };
+  const ende = (abbrechen) => {
+    if (!zug) return;
+    lauschen(false); clearTimeout(zug.uhr);
+    if (!zug.an) { zug = null; return; }
+    cancelAnimationFrame(zug.bild); zug.bild = 0; if (!abbrechen) { zeichnen(); cancelAnimationFrame(zug.bild); }   // letzter Stand des Fingers zählt
+    zuletzt = Date.now();
+    const el = zug.liste[zug.ziel], hatGeist = !!zug.geist, drin = zug.drin, daneben = zug.daneben;
+    geistAus();
+    zug.linse.remove(); zug.liste.forEach((x) => x.classList.remove('unter-linse')); leiste.classList.remove('schiebt', 'abbruch'); document.body.classList.remove('navi-druck');
+    zug = null;
+    if (abbrechen || !el || daneben) return;
+    if (!hatGeist) waehlen(el); else if (drin) ablegen(el);
+  };
+  const bewegen = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    zug.x = e.clientX; zug.y = e.clientY;
+    const dx = Math.abs(zug.x - zug.x0), dy = Math.abs(zug.y - zug.y0);
+    if (dx > 6) zug.bewegt = true;
+    if (zug.an) { planen(); return; }
+    if (e.pointerType === 'mouse' ? dx + dy > 8 : !lang() && dx > 8 && dx > dy) start();
+    else if (dx + dy > 12) ende(true);   // bewegt, bevor gehalten: normal scrollen
+  };
+  const beiEnde = (e) => { if (zug && e.pointerId === zug.id) ende(e.type === 'pointercancel'); };
+  const lauschen = (an) => { const f = an ? 'addEventListener' : 'removeEventListener'; window[f]('pointermove', bewegen); window[f]('pointerup', beiEnde); window[f]('pointercancel', beiEnde); };
+  leiste.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.tt-frei');
+    if (zug || !el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    zug = { el, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, uhr: setTimeout(start, HALTEN) };
+    lauschen(true);
+  });
+  leiste.addEventListener('touchmove', (e) => { if (zug && zug.an && e.cancelable) e.preventDefault(); }, { passive: false });
+  leiste.addEventListener('click', (e) => {
+    const el = e.target.closest('.tt-frei');
+    if (el && !(Date.now() - zuletzt < 400 && e.detail)) waehlen(el);
+  });
+  leiste.addEventListener('contextmenu', (e) => e.preventDefault());
+  leiste.addEventListener('dragstart', (e) => e.preventDefault());
 }
 
 function zusagenZeile(t) {
@@ -2227,7 +2361,7 @@ function termineLaden(b) {
     const ziel = $('termineInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    trainerListe = r.trainerListe || []; trainerBilder = r.trainerKoepfe || {};
+    trainerListe = r.trainerListe || []; assistentenListe = r.assistentenListe || []; ohneTraining = r.ohneTraining || []; trainerBilder = r.trainerKoepfe || {};
     letzteTermine = { r, ausGeraet, zeichne };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
