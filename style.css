@@ -1891,3 +1891,35 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 .fin-monate, .fin-archiv { margin: 12px 0; }
 .fin-archiv h3 { margin: 12px 0 2px; font-size: 1rem; }
 #finZu { margin-top: 12px; }
+
+/* ── 0.9.49: Fan-Zugang und Instagram ── */
+.insta-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.insta-kopf h2 { margin: 0; }
+.insta-kopf p { margin: 2px 0 10px; overflow-wrap: anywhere; }
+body.mit-navi .insta-knopf.insta-gross { position: static; }
+.insta-gross { width: 64px; height: 64px; }
+.insta-gross svg { width: 32px; height: 32px; }
+#seite > div.insta-raster, .insta-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 700px) { #seite > div.insta-raster, .insta-raster { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; } }
+.insta-beitrag { padding: 0; margin: 0; overflow: hidden; }
+.insta-bild-link { position: relative; display: block; aspect-ratio: 1; background: var(--rand); }
+.insta-bild { display: block; width: 100%; height: 100%; object-fit: cover; }
+.insta-bild[hidden] { display: none; }
+.insta-platz { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4rem; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); pointer-events: none; }
+.insta-text { padding: 10px 14px 14px; }
+.insta-text p, .insta-text summary { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.insta-text summary { list-style: none; cursor: pointer; }
+.insta-text summary::-webkit-details-marker { display: none; }
+.insta-text details[open] summary { display: none; }
+.insta-mehr { color: var(--gold); font-weight: 600; }
+.news-instabild { display: block; width: 120px; margin-top: 6px; }
+.news-instabild .insta-bild { height: 120px; border-radius: 10px; }
+.fan-liste li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--rand); }
+.fan-liste li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.fan-konto summary { cursor: pointer; font-weight: 600; }
+.fan-filter { margin-bottom: 4px; }
+#fanNaechste .pb-knopf { margin-top: 10px; }
+.insta-text details { border: 0; padding: 0; }
+.insta-text summary { display: block; min-height: 0; padding: 0; font-weight: 400; }
+.fan-konto { border: 0; padding: 0; }
+.live-liste .live-knopf { flex: 0 0 auto; width: auto; }
