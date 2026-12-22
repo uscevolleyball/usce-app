@@ -21,6 +21,11 @@
     'Preis folgt': 'Price to follow', 'Vorschlag': 'Suggestion', 'Nur eine Idee – kein gültiger Shop': 'Just an idea – not a real shop',
     'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
     'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
+    // 0.9.47: PRAE-Vorschau, Umtragen, Social Media, Reaktivierung, Buffet am Spieltag
+    'Vorschau': 'Preview', 'Vorschau schließen': 'Close preview', 'Übermitteln': 'Submit', 'Erneut übermitteln': 'Submit again', 'Bisher gehalten': 'Held so far', 'Monat gesamt': 'Whole month',
+    'Umtragen': 'Move', 'Umtragen: Bild gedrückt halten und auf „Absagen“ bzw. „Zusagen“ ziehen.': 'To move someone: hold the picture and drag it to “Absagen” (declined) or “Zusagen” (accepted).',
+    'Social Media': 'Social media', 'Hinzufügen': 'Add', 'Link zum Profil': 'Link to the profile', 'Buffetdienst einteilen': 'Assign snack bar duty',
+    'Schon bestätigt? Neu laden': 'Already confirmed? Reload', 'Reaktivierung bestätigen': 'Confirm reactivation', 'Bestätigen': 'Confirm', 'Ablehnen': 'Decline', 'Noch nicht bestätigt.': 'Not confirmed yet.',
     'Trikot-Varianten': 'Jersey designs', 'Nummernvergabe': 'Number assignment',
     // Menü
     'Einstellungen': 'Settings', 'Darstellung': 'Appearance', 'Dunkel': 'Dark', 'Hell': 'Light', 'Wie Gerät': 'Like device',
