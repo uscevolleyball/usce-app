@@ -493,29 +493,24 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  { version: '0.9.51', punkte: [
-    { kapitel: 'grund', text: 'Meine Fans: eigene Karte im Profil mit Foto und Namen deiner Fans. Einladen kannst du beliebig viele.', thema: 'fans' }] },
-  { version: '0.9.49', punkte: [
-    { kapitel: 'grund', text: 'Fans einladen: QR-Code erstellen – Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder.', thema: 'fans' },
-    { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' }] },
-  { version: '0.9.48', punkte: [
-    { kapitel: 'obmann', text: 'Finanzen neu: Gesamtübersicht und ein eigener Reiter für jede Gruppe aus dem Finanzen-Sheet – mit allen Einträgen und „Neuer Eintrag“.', thema: 'o-finanzen' },
-    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge haben einen eigenen Reiter und lassen sich dort gleich abhaken.', thema: 'o-beitraege' }] },
-  { version: '0.9.47', punkte: [
-    { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
-    { kapitel: 'spieler', text: 'Profil: Social-Media-Links eintragen – freiwillig, die App zeigt nur Symbol und Namen.', thema: 'profil' },
-    { kapitel: 'trainer', text: 'PRAE: „Vorschau“ zeigt jederzeit alle Tage eines Monats, am 1. erinnert dich die App ans Übermitteln.', thema: 't-prae' },
-    { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
-    { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
-    { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' }] },
-  { version: '0.9.46', punkte: [
-    { kapitel: 'grund', text: 'Fanshop neu: eigener Stapel mit einem Reiter je Edition – Standard, alle Jahreszeiten, Sonder-Editionen, Maskottchen und Kollektionen (noch ohne Bestellung).', thema: 'fanshop' },
+  // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.51) auf einer einzigen Karte
+  { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
+    { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams, Instagram und den Fanshop, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
+    { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' },
+    { kapitel: 'grund', text: 'Fanshop neu: eigener Stapel mit einem Reiter je Edition (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Untere Leiste: gedrückt halten und ziehen dreht durch die Stapel – loslassen öffnet. Geht auch bei den Reitern oben.', thema: 'stapel' },
-    { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Stapel „Updates“.' },
     { kapitel: 'grund', text: 'Kalender: Training in der Woche oder Tag im Monat gedrückt halten – die Details erscheinen groß.', thema: 'zoom' },
-    { kapitel: 'trainer', text: 'PRAE zeigt jetzt auch, was du bisher geleistet hast. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
+    { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
+    { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Stapel „Updates“.' },
+    { kapitel: 'spieler', text: 'Profil: Social-Media-Links eintragen – freiwillig, die App zeigt nur Symbol und Namen.', thema: 'profil' },
+    { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
-    { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“. Deine Unterschrift findest du nur noch in der Trainer-Ansicht unter PRAE.', thema: 'o-trikot' },
+    { kapitel: 'obmann', text: 'Finanzen neu: Gesamtübersicht und ein eigener Reiter für jede Gruppe aus dem Finanzen-Sheet – mit allen Einträgen und „Neuer Eintrag“.', thema: 'o-finanzen' },
+    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge haben einen eigenen Reiter und lassen sich dort gleich abhaken.', thema: 'o-beitraege' },
+    { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
+    { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
+    { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader. Deine Unterschrift findest du nur noch in der Trainer-Ansicht unter PRAE.', thema: 'o-trikot' },
     { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' }] },
   { version: '0.9.43', punkte: [
     { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
@@ -582,6 +577,7 @@ const NEU_IN = [
 // dieser Zeit liegen als Stapel übereinander und lassen sich wie ein Karussell seitlich durchblättern (neueste zuerst).
 // Am Gerät gemerkt: usce.neu.erst = { Version: ISO-Zeit des ersten Anzeigens }, usce.neu.weg = [ausgeblendete Versionen].
 const NEU_TAGE = 3;
+const NEU_KAPITEL = { grund: 'Für alle', spieler: 'Mitglieder', trainer: 'Trainer:innen', obmann: 'Obmann', kassier: 'Kassier' };   // Zwischentitel auf langen Karten
 
 function neuJson(k, leer) { try { const v = JSON.parse(lesen(k) || ''); return v && typeof v === 'object' ? v : leer; } catch (e) { return leer; } }
 
@@ -630,7 +626,7 @@ function updateNewsZeigen(b) {
   const karte = (k, i) => `<section class="karte karte-news karte-update" data-neu-version="${esc(k.version)}"${i === 0 ? ' id="karteUpdate"' : ''} aria-roledescription="Karte" aria-label="Neu in Version ${esc(k.version)}">
       <h2>${k.titel ? `${esc(k.titel)} · Version ${esc(k.version)}` : `✨ Neu in Version ${esc(k.version)}`}</h2>
       <p class="hinweis klein">seit ${new Date(k.seit).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' })} · bleibt ${NEU_TAGE} Tage hier${karten.length > 1 ? ` · ${i + 1} von ${karten.length}` : ''}</p>
-      <ul class="news-liste neu-liste">${k.punkte.map((p) => `<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
+      <ul class="news-liste neu-liste">${k.punkte.map((p, j) => `${k.punkte.length > 6 && k.punkte.some((q) => q.kapitel !== k.punkte[0].kapitel) && (!j || k.punkte[j - 1].kapitel !== p.kapitel) ? `<li class="neu-kapitel">${esc(NEU_KAPITEL[p.kapitel])}</li>` : ''}<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
       <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
       <button type="button" class="knopf knopf-klein" data-neu-zu="${esc(k.version)}"${i === 0 ? ' id="knopfNeuZu"' : ''}>Ausblenden</button></div></section>`;
   // 0.9.34 (Basti 18.12.): Update-Karten schmäler als die übrigen Karten, Punkte OBEN – damit klar ist, dass hier
