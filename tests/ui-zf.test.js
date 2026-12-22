@@ -57,7 +57,7 @@ async function seite(browser, opt, ansicht, extra) {
   const page = await ctx.newPage(); page.fehler = [];
   page.on('pageerror', (e) => page.fehler.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' ')));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
-  await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: (() => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); return JSON.stringify(ANTW(a)); })() }));
+  await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: (() => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); if (a.aktion === 'zusageSetzen') KOEPFE.find((x) => x.k === a.k).a = a.antwort; return JSON.stringify(ANTW(a)); })() }));
   await page.goto(URL0 + '#start'); await page.waitForSelector(opt.b ? '#seite' : '#navi a');
   page.gehe = async (h, warte) => { await page.evaluate((x) => { location.hash = '#' + x; }, h); await page.waitForSelector(warte || '#seite'); await page.waitForTimeout(250); };
   page.bild = (n) => page.screenshot({ path: `${OUT}/zf-${n}.png` });
