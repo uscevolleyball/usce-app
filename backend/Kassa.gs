@@ -560,7 +560,7 @@ function appAntraegeTab_(o) {
     APP_KOPF_ANTRAEGE, [70, 100, 150, 80, 95, 220, 90, 220, 90, 150, 190, 130, 150, 130, 240, 100, 200]);
 }
 
-function appJson_(t) { try { return JSON.parse(String(t || '{}')) || {}; } catch (x) { return {}; } }
+function appExtrasLesen_(t) { try { return JSON.parse(String(t || '{}')) || {}; } catch (x) { return {}; } }
 
 function appAntraegeLesen_(o) {
   var s = appAntraegeTab_(o), n = s.getLastRow() - APP.R0 + 1;
@@ -571,7 +571,7 @@ function appAntraegeLesen_(o) {
     return { zeile: APP.R0 + i, id: String(z[0] || ''), status: String(z[1] || ''), gruppe: String(z[2] || ''), art: String(z[3] || '').toLowerCase(),
       datum: z[4] instanceof Date ? appIso_(z[4]) : String(z[4] || ''), bezeichnung: String(z[5] || ''), betrag: Number(z[6]) || 0, notiz: String(z[7] || ''),
       beleg: String(z[8] || ''), von: String(z[9] || ''), email: appEmail_(z[10]), am: dt(z[11]), entschiedenVon: String(z[12] || ''), entschiedenAm: dt(z[13]),
-      kommentar: String(z[14] || ''), finanzZeile: z[15] === '' ? '' : Number(z[15]), extras: appJson_(z[16]) };
+      kommentar: String(z[14] || ''), finanzZeile: z[15] === '' ? '' : Number(z[15]), extras: appExtrasLesen_(z[16]) };
   }).filter(function (x) { return x.id; }) };
 }
 
