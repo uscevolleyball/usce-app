@@ -121,10 +121,11 @@ async function seite(browser, opt, b, init) {
     await ctx.close();
     // 6) Update-Karten schmäler, Punkte oben
     ({ ctx, page, fehler } = await seite(browser, opt, SP, () => { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '0.9.30'); }));
-    await page.goto('http://localhost:8792/#start'); await page.reload();
-    await page.waitForSelector('.neu-stapel');
+    await page.goto('http://localhost:8792/#start'); await page.reload(); await page.waitForSelector('#seite .karte');
+    const normal = await page.evaluate(() => document.querySelector('#seite .karte').getBoundingClientRect().width);
+    await page.evaluate(() => { location.hash = '#updates'; }); await page.waitForSelector('.neu-stapel');
     const m = await page.evaluate(() => { const st = document.querySelector('.neu-stapel').getBoundingClientRect(), andere = [...document.querySelectorAll('#seite > .karte, #seite > section.karte')].find(k => !k.closest('#startUpdate')); const p = document.querySelector('.neu-punkte'), b = document.querySelector('.neu-bahn'); return { st: st.width, andere: andere ? andere.getBoundingClientRect().width : 0, oben: p && b ? p.getBoundingClientRect().top < b.getBoundingClientRect().top : false }; });
-    ok(m.andere && m.st < m.andere - 10, name + ': Update-Karte schmäler (' + Math.round(m.st) + ' < ' + Math.round(m.andere) + ')');
+    ok(m.st < normal - 10, name + ': Update-Karte schmäler (' + Math.round(m.st) + ' < ' + Math.round(normal) + ')');
     ok(m.oben, name + ': Punkte über den Update-Karten');
     await page.screenshot({ path: `${OUT}/${name}-update-schmal.png` });
     await ctx.close();

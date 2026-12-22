@@ -9,7 +9,7 @@ const srv = http.createServer((q, r) => {
   const f = path.join(ROOT, p);
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
-}).listen(8793);
+}).listen(8799);
 const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,9 +37,9 @@ async function seite(browser, b, ansicht, verzoegerung) {
       trainingsRegeln: { ok: true, trainings: [], offen: [], standard: {} } }[a.aktion];
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true, text: 'ok' }) });
   });
-  await page.goto('http://localhost:8793/');
+  await page.goto('http://localhost:8799/');
   await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, b);
-  await page.goto('http://localhost:8793/#start'); await page.reload();
+  await page.goto('http://localhost:8799/#start'); await page.reload();
   return { ctx, page, fehler, aufrufe };
 }
 // Die Attrappe antwortet meist nur { ok: true } – Zeichenfehler der Reiter sind hier egal, nur Fehler im Vorlade-Code zählen
@@ -99,7 +99,7 @@ const zahl = (aufrufe, aktion, ab) => aufrufe.filter((a) => a.aktion === aktion 
     ['obmann', 'trainergehalt', 'mitglieder', 'jkHallen', 'sperren', 'spieltage', 'praeFreigaben'].forEach((x) => ok(zahl(aufrufe, x) === 0, `Obmann: ${x} beim Start NICHT vorgeladen`));
     let ab = Date.now();
     await page.evaluate(() => { location.hash = '#termine'; }); await warte(3500);
-    ['spieltage', 'jkHallen', 'sperren'].forEach((x) => ok(zahl(aufrufe, x, ab) >= 1, `Obmann: Wechsel in Kalender lädt ${x}`));
+    ['spieltage', 'buffet', 'jkHallen', 'sperren'].forEach((x) => ok(zahl(aufrufe, x, ab) >= 1, `Obmann: Wechsel in Kalender lädt ${x}`));
     ok(zahl(aufrufe, 'obmann') === 0 && zahl(aufrufe, 'mitglieder') === 0, 'Obmann: andere Stapel bleiben ungeladen');
     ab = Date.now();
     await page.evaluate(() => { location.hash = '#spieltage'; }); await warte(300);
@@ -111,7 +111,7 @@ const zahl = (aufrufe, aktion, ab) => aufrufe.filter((a) => a.aktion === aktion 
     ok(zahl(aufrufe, 'mitglieder') === 0, 'Obmann: Mitglieder-Stapel weiterhin ungeladen');
     ab = Date.now();
     await page.evaluate(() => { location.hash = '#mitglieder'; }); await warte(3000);
-    ['anwesenheit', 'buffet', 'trikot'].forEach((x) => ok(zahl(aufrufe, x, ab) >= 1, `Obmann: Wechsel in Mitglieder lädt ${x}`));
+    ['anwesenheit', 'trikot'].forEach((x) => ok(zahl(aufrufe, x, ab) >= 1, `Obmann: Wechsel in Mitglieder lädt ${x}`));
     ok(aufrufe.filter((a) => a.aktion === 'mitglieder').every((a) => a.ansicht === 'obmann'), 'Obmann: Mitglieder mit Ansicht obmann');
     ok(eigene(fehler).length === 0, 'Obmann: keine JS-Fehler im Vorladen ' + eigene(fehler).join(' | '));
     await ctx.close();
@@ -138,10 +138,10 @@ const zahl = (aufrufe, aktion, ab) => aufrufe.filter((a) => a.aktion === aktion 
     const page = await ctx.newPage();
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, news: [], termine: [], events: [], live: [] }) }));
-    await page.goto('http://localhost:8793/');
+    await page.goto('http://localhost:8799/');
     await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, SP);
-    await page.goto('http://localhost:8793/#start'); await page.reload(); await warte(1500);
-    const t = await page.textContent('#startUpdate');
+    await page.goto('http://localhost:8799/#updates'); await page.reload(); await warte(1500);
+    const t = await page.textContent('#updatesInhalt');
     ok(t.includes('Performance-Update') && t.includes('0.9.35'), 'Update-Karte heißt „Performance-Update“');
     await page.screenshot({ path: path.join(OUT, 'performance-update.png') });
     await ctx.close();
