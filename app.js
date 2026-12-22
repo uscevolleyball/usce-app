@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.48';
+const APP_VERSION = '0.9.49';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -153,7 +153,9 @@ function startansichtAnwenden(b) {
 
 function menueBenutzer(b) {
   ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  ['feedbackKnopf', 'knopfAnleitung'].forEach((id) => { document.getElementById(id).hidden = istFan(b); });   // 0.9.49: Anleitung und Feedback sind für Mitglieder
   if (!b) return;
+  if (istFan(b)) { ['menueStart', 'menueKalender', 'menuePush'].forEach((id) => { document.getElementById(id).hidden = true; }); return; }   // 0.9.49
   if (istGast(b)) { ['menueStart', 'menueKalender'].forEach((id) => { document.getElementById(id).hidden = true; }); setTimeout(pushAuffrischen, 3000); return; }
   setTimeout(pushAuffrischen, 3000);
   const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
@@ -407,10 +409,11 @@ async function apiDirekt(aktion, daten = {}, wartezeit = 25000) {
 // Jede schreibende Anfrage leert den Vorrat (danach wird er verzögert neu befüllt), damit nichts Veraltetes erscheint.
 const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe',
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
-  'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank']);
+  'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
-  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau']);
+  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau',
+  'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
 const VORRAT_AUFFRISCHEN = 30000;         // älter = verwenden und dabei im Hintergrund frisch holen
@@ -460,11 +463,12 @@ function vorladeAnfragen(b, seite) {
   const a = ansicht(b), monat = jkMonat || (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0'); })();
   const termine = () => (TERMIN_ROLLEN.some((r) => hatRolle(b, r)) ? [['termine', termineAnfrage(b).daten, 60000]] : []);
   return ({
-    start: () => (a === 'kassier' ? [['kassa']] : [['news', { ansicht: a }]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
+    start: () => (a === 'fan' ? [['fan']] : a === 'kassier' ? [['kassa']] : [['news', { ansicht: a }]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
     termine,
-    spieltage: () => [['spieltage']],
+    spieltage: () => [[a === 'fan' ? 'fan' : 'spieltage']],
     events: () => [['events']],
-    live: () => [['events']],
+    live: () => [[a === 'fan' ? 'fan' : 'events']],
+    instagram: () => [['instagram']],
     prae: () => [['prae'], ['unterschrift']],
     eingaben: () => [['eingaben']],
     beleg: () => [['eingaben'], ['prae']],
@@ -721,8 +725,9 @@ const SEITEN = {
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier'), zeichnen: seiteBuffet },
   profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler', zeichnen: seiteProfil },
-  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
-  events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
+  spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)) || istFan(b), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
+  instagram: { titel: 'Instagram', sichtbar: () => true, zeichnen: seiteInstagram, laden: instagramLaden },   // 0.9.49 (fans.js)
+  events: { titel: 'Events', sichtbar: (b) => !istFan(b), zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
   // 0.9.46 (Basti 19.12.): jeder Kassa-Bereich ist ein eigener Reiter im Stapel „Kassa“ (vorher Pillen innerhalb der Seite)
   kassa: { titel: 'PRAE', startTitel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
@@ -732,7 +737,7 @@ const SEITEN = {
   'kassa-bank': { titel: 'Bankdaten', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-export': { titel: 'Export', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-camp': { titel: 'Camp', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
-  updates: { titel: 'Updates', nichtAlsStart: true, sichtbar: () => true, zeichnen: () => '<div id="updatesInhalt"></div>', laden: (b) => { if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b); } },   // 0.9.46: Neuheiten-Karten (tutorial.js)
+  updates: { titel: 'Updates', nichtAlsStart: true, sichtbar: (b) => !istFan(b), zeichnen: () => '<div id="updatesInhalt"></div>', laden: (b) => { if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b); } },   // 0.9.46: Neuheiten-Karten (tutorial.js)
   trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
 // 0.9.48 (Basti 19.12.): ein Reiter je Gruppe des Tabs „Finanzen“
@@ -751,6 +756,7 @@ const ANSICHT_NAME = ANSICHT_NAMEN;
 
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
+  if (istFan(b)) return 'fan';   // 0.9.49
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
   const gewaehlt = lesen('usce.ansicht');
   return moeglich.indexOf(gewaehlt) >= 0 ? gewaehlt : (moeglich[0] || 'trainer');
@@ -783,7 +789,7 @@ function ansichtLeiste(b) {
 /** Admin (App-Betreuung) hat jede Rolle; Obmann darf zusätzlich in die Kassier-Ansicht (lesen, Buchung/Camp). */
 function hatRolle(b, r) {
   const rl = (b && b.rollen) || [];
-  return rl.indexOf(r) >= 0 || (r !== 'gast' && rl.indexOf('admin') >= 0);
+  return rl.indexOf(r) >= 0 || (r !== 'gast' && r !== 'fan' && rl.indexOf('admin') >= 0);
 }
 /** Schnupperer (Gast per Kader-QR): eigene, schlanke App ohne Navigation. */
 function istGast(b) { const rl = (b && b.rollen) || []; return rl.length === 1 && rl[0] === 'gast'; }
@@ -839,14 +845,15 @@ function appZeigen(b) {
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
 // 0.9.46 (Basti 19.–22.12.): Fanshop und Kassa als eigene Stapel, „Updates“ als eigene Taste, Buffet bei den Spieltagen statt im Team.
 const SHOP_STAPEL = ['fanshop', 'Fanshop', SHOP_REITER.map((r) => r[0])];
-const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live']];
+const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live', 'instagram']];
 const STAPEL = {
   spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']], SHOP_STAPEL],
   trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
     ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'trikot']], SHOP_STAPEL],
   obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'gehalt'].concat(FIN_REITER.map((r) => r[0]))], SHOP_STAPEL],
-  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL]
+  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL],
+  fan: [VEREIN_STAPEL, SHOP_STAPEL]   // 0.9.49
 };
 
 // 0.9.46 (Basti 22.12.): Symbol je Stapel bzw. Einzeltaste – Lucide-Icons 1.95.0 (ISC-Lizenz, https://lucide.dev)
@@ -863,7 +870,7 @@ const STAPEL_IKON = {
   profil: '<path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/>'
 };
 STAPEL_IKON.mitglieder = STAPEL_IKON.team;
-const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
+const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', instagram: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
 function stapelIkon(k) {
   return `<svg class="st-ikon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${STAPEL_IKON[k] || STAPEL_IKON[REITER_IKON[k]] || STAPEL_IKON.verein}</svg>`;
 }
@@ -1308,6 +1315,7 @@ window.addEventListener('hashchange', seiteZeichnen);
 const ROLLEN_NAME = { spieler: 'Mitglied', trainer: 'Trainer:in', obmann: 'Obmann / Vorstand', vorstand: 'Vorstand (lesen)', kassier: 'Kassier', buffet: 'Buffet-Orga' };
 
 function seiteStart(b) {
+  if (istFan(b)) return fanStart(b);   // 0.9.49
   const rollen = ['spieler', 'trainer', 'obmann', 'kassier'].filter((r) => hatRolle(b, r)).concat(!hatRolle(b, 'obmann') && hatRolle(b, 'vorstand') ? ['vorstand'] : [])
     .concat((b.rollen || []).indexOf('buffet') >= 0 ? ['buffet'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
@@ -1328,12 +1336,13 @@ function seiteStart(b) {
       <form id="formSpielerRolle" class="formular knopf-reihe" data-wert="1">
         <button type="submit" class="knopf knopf-klein">Ja, Mitgliederansicht dazunehmen</button>
         <button type="button" class="knopf knopf-leise knopf-klein" id="knopfMitgliedNein">Nein, danke</button>
-        <p class="meldung" role="status" aria-live="polite"></p></form></section>` : ''}`;
+        <p class="meldung" role="status" aria-live="polite"></p></form></section>` : ''}
+    ${fanKarteHtml(b)}`;
 }
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', insta: '📸', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -1353,6 +1362,7 @@ function newsEintrag(n, darf) {
         <span class="news-zeit">${esc(newsZeit(n))}</span>
         ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
         ${n.text ? `<span class="news-text">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.text)} ↗</a>` : esc(n.text)}</span>` : ''}
+        ${n.insta ? `<a class="news-instabild" href="#instagram" aria-label="Reiter Instagram öffnen"><img class="insta-bild" data-insta="${esc(n.insta)}" alt="" hidden></a>` : ''}
         ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
         ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
       </div></li>`;
@@ -1395,6 +1405,7 @@ async function newsLaden(b) {
         ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
         ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
         ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
+    instaBilderLaden(ziel);   // 0.9.49
     if (!darf) return;
     const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
     const formOeffnen = (n) => {
@@ -2214,6 +2225,7 @@ async function campHinweisLaden() {
 }
 
 function startLaden(b) {
+  if (istFan(b)) { fanStartLaden(); return; }   // 0.9.49
   if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fs = $('formSpielerRolle');
   if (fs) fs.addEventListener('submit', (e) => {
@@ -2230,6 +2242,7 @@ function startLaden(b) {
     schreiben('usce.mitgliedFrage', 'nein');
     if ($('mitgliedFrage')) $('mitgliedFrage').remove();
   });
+  fanKarteLaden();   // 0.9.49
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
@@ -3176,7 +3189,7 @@ async function qrBoxZeigen(ziel, a, text) {
     <button type="button" class="knopf knopf-leise knopf-klein" data-qr="kopieren">Link kopieren</button></div>`;
   const kopieren = ziel.querySelector('[data-qr=kopieren]');
   ziel.querySelector('[data-qr=teilen]').addEventListener('click', () => {
-    if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: a.art === 'schnupper' ? 'Schnuppertraining beim USC Eugendorf:' : 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
+    if (navigator.share) navigator.share({ title: 'USC Eugendorf Volleyball', text: a.art === 'schnupper' ? 'Schnuppertraining beim USC Eugendorf:' : a.art === 'fan' ? 'Werde Fan des USC Eugendorf Volleyball:' : 'Deine Einladung in die Vereinsapp:', url: a.link }).catch(() => {});
     else kopieren.click();
   });
   kopieren.addEventListener('click', async () => {
@@ -4769,7 +4782,7 @@ function beitraegeOffenLaden() {
 }
 
 SEITEN.start.laden = startLaden;
-SEITEN.person = { titel: 'Person', versteckt: true, sichtbar: (b) => !!b && !istGast(b), zeichnen: seitePerson, laden: personLaden };   // 0.9.18
+SEITEN.person = { titel: 'Person', versteckt: true, sichtbar: (b) => !!b && !istGast(b) && !istFan(b), zeichnen: seitePerson, laden: personLaden };   // 0.9.18
 SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
@@ -4864,6 +4877,8 @@ async function starten() {
   if (einladung) { einladungZeigen(einladung); return; }
   const schnupper = schnupperCode();
   if (schnupper) { schnupperZeigen(schnupper); return; }
+  const fan = fanCode();   // 0.9.49
+  if (fan) { fanZeigen(fan); return; }
   const kind = /^#kind=([a-f0-9]{32,})$/i.exec(location.hash || '');
   if (kind) { kindQrEinloesen(kind[1]); return; }
   // 0.9.32: Startbildschirm-App übernimmt die Anmeldung aus dem Browser
@@ -5659,7 +5674,7 @@ function buffetAmSpieltag(x, orga, heute) {
 
 async function spieltageLaden() {
   const ziel = $('stInhalt');
-  const r = await api('spieltage', { token: lesen(SPEICHER.token) });
+  const r = istFan(benutzer) ? await fanDaten('spieltage') : await api('spieltage', { token: lesen(SPEICHER.token) });
   if (!$('stInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
@@ -5698,7 +5713,8 @@ async function spieltageLaden() {
   if ($('stNeu')) $('stNeu').addEventListener('click', () => formular(null));
   ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => { if ($('stFormular')) formular(r.spieltage.find((x) => x.id === k.dataset.st)); }));
   liveFormenBinden(ziel, spieltageLaden);
-  if ($('stHeute')) requestAnimationFrame(() => $('stHeute').scrollIntoView({ block: 'center' }));
+  fanFilterZeigen(ziel, spieltageLaden);   // 0.9.49
+  if ($('stHeute')) requestAnimationFrame(() => { if ($('stHeute')) $('stHeute').scrollIntoView({ block: 'center' }); });   // Reiter kann inzwischen gewechselt sein
 }
 
 function liveFormenBinden(ziel, danach) {
@@ -5710,7 +5726,7 @@ function liveFormenBinden(ziel, danach) {
 
 async function eventsLaden(art) {
   const ziel = $('evInhalt');
-  const r = await api('events', { token: lesen(SPEICHER.token) });
+  const r = istFan(benutzer) ? await fanDaten('live') : await api('events', { token: lesen(SPEICHER.token) });
   if (!$('evInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
@@ -5718,9 +5734,10 @@ async function eventsLaden(art) {
     const lv = r.live || []; const kommend = lv.filter((x) => x.datum >= r.heute).reverse(), vorbei = lv.filter((x) => x.datum < r.heute);
     const z = (x) => `<li><div><strong>${esc(x.kader)}</strong>${x.bezeichnung ? ' · ' + esc(x.bezeichnung) : ''}<span class="hinweis klein">${esc(datumText(x.datum))}${x.ort ? ' · ' + esc(x.ort) : ''}</span></div>
       <a class="knopf knopf-klein live-knopf" href="${esc(x.url)}" target="_blank" rel="noopener">${x.datum < r.heute ? '▶ Ansehen' : '🔴 Live'}</a></li>`;
-    ziel.innerHTML = `<section class="karte"><h2>🔴 Live</h2><p class="hinweis klein">Livestreams unserer Spiele auf YouTube. Den Link tragen Obmann oder Haupttrainer:in beim Spieltag ein.</p>
+    ziel.innerHTML = `<section class="karte"><h2>🔴 Live</h2><p class="hinweis klein">Livestreams unserer Spiele auf YouTube.${istFan(benutzer) ? '' : ' Den Link tragen Obmann oder Haupttrainer:in beim Spieltag ein.'}</p>
         ${kommend.length ? `<h3>Demnächst</h3><ul class="liste live-liste">${kommend.map(z).join('')}</ul>` : '<p class="hinweis">Gerade ist kein Livestream angekündigt.</p>'}</section>
       <section class="karte"><h2>Bibliothek</h2>${vorbei.length ? `<ul class="liste live-liste">${vorbei.map(z).join('')}</ul>` : '<p class="hinweis">Noch keine vergangenen Übertragungen.</p>'}</section>`;
+    fanFilterZeigen(ziel, () => eventsLaden('live'));   // 0.9.49
     return;
   }
   const ev = (x) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>

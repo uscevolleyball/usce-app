@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.48',
+  VERSION: '0.9.49',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -93,10 +93,12 @@ function doPost(e) {
 /** Verteilt eine Anfrage auf die Aktion. Getrennt von doPost, damit es ohne Web-App testbar ist. */
 // Schnupperer (nur Rolle „gast“) dürfen nur diese Aktionen – alles andere ist für sie gesperrt.
 var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 'anmeldungAnlegen', 'pushAnmelden', 'pushAbmelden', 'pushTest', 'feedback'];
+// 0.9.49: Fans (Fan-QR eines Mitglieds, Verein.gs) – ausschließlich diese Aktionen, alles nur auf Team-Ebene
+var APP_FAN_AKTIONEN = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild'];
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
@@ -106,7 +108,8 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
-  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
+  'fan', 'fanKader', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -165,6 +168,17 @@ function appVerarbeiten_(a) {
     case 'einladungEinloesen': return appEinladungEinloesen_(a);
     case 'schnupperPruefen': return appSchnupperPruefen_(a);
     case 'schnupperEinloesen': return appSchnupperEinloesen_(a);
+    // 0.9.49: Fan-Zugang und Instagram (Verein.gs)
+    case 'fanQr':         return appMitSitzung_(a.token, function (b) { return appFanQr_(b); });
+    case 'fanListe':      return appMitSitzung_(a.token, function (b) { return appFanListe_(b, a); });
+    case 'fanStatus':     return appMitSitzung_(a.token, function (b) { return appFanStatus_(b, a); });
+    case 'fanPruefen':    return appFanPruefen_(a);
+    case 'fanEinloesen':  return appFanEinloesen_(a);
+    case 'fan':           return appMitSitzung_(a.token, function (b) { return appFan_(b); });
+    case 'fanKader':      return appMitSitzung_(a.token, function (b) { return appFanKader_(b, a); });
+    case 'fanAustreten':  return appMitSitzung_(a.token, function (b) { return appFanAustreten_(b); });
+    case 'instagram':     return appMitSitzung_(a.token, function (b) { return appInstagram_(b, a); });
+    case 'instaBild':     return appMitSitzung_(a.token, function (b) { return appInstaBild_(b, a); });
     case 'gast':          return appMitSitzung_(a.token, function (b) { return appGast_(b); });
     case 'probeListe':    return appMitSitzung_(a.token, function (b) { return appProbeListe_(b); });
     case 'probeKader':    return appMitSitzung_(a.token, function (b) { return appProbeKader_(b, a); });
@@ -421,6 +435,7 @@ function appMitSitzung_(token, fn) {
   }
   var b = appBenutzer_(email);
   if (!b) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
+  if (b.fan && APP_FAN_AKTIONEN.indexOf(APP_AKTION) < 0) return appFehler_('ROLLE', 'Für Fans nicht verfügbar.');   // 0.9.49
   if (b.rollen.length === 1 && b.rollen[0] === 'gast' && APP_GAST_AKTIONEN.indexOf(APP_AKTION) < 0) return appFehler_('ROLLE', 'Als Schnupperer siehst du nur deine Trainings.');
   if (b.rollen.indexOf('vorstand') >= 0 && !appHatRolle_(b, 'obmann') && APP_ANSICHT === 'obmann' && APP_VORSTAND_LESEN.indexOf(APP_AKTION) >= 0) {
     b.rollen = b.rollen.concat(['obmann']); b.nurLesen = true;
@@ -434,6 +449,7 @@ function appMitSitzung_(token, fn) {
 
 /** Aktiver Benutzer zur E-Mail aus dem Tab "App-Benutzer" oder null. */
 function appBenutzer_(email) {
+  if (typeof appIstFan_ === 'function' && appIstFan_(email)) return appFanBenutzer_(email);   // 0.9.49: Fans stehen nur im Tab „App-Fans“, nie in App-Benutzer
   var s = appTab_(APP.TAB_BENUTZER), n = s.getLastRow() - APP.R0 + 1;
   if (n <= 0) return null;
   var z = s.getRange(APP.R0, 1, n, Math.min(APP_KOPF_BENUTZER.length, s.getMaxColumns())).getValues();
@@ -462,6 +478,7 @@ function appBenutzer_(email) {
 
 /** Was die App über den Benutzer erfährt (keine Datei-IDs). */
 function appProfil_(b) {
+  if (b.fan) return { name: b.name, vorname: b.vorname, email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: b.fan.lieblinge };   // 0.9.49
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
     hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
@@ -878,7 +895,7 @@ function appObmann_(b) {
 
 // ── Hilfen Phase B ──
 
-function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0 || (r !== 'gast' && b.rollen.indexOf('admin') >= 0); }
+function appHatRolle_(b, r) { return b.rollen.indexOf(r) >= 0 || (r !== 'gast' && r !== 'fan' && b.rollen.indexOf('admin') >= 0); }
 
 /** Datenzeilen ab Zeile 3 als Anzeigewerte (Vereinslayout). */
 function appZeilen_(o, name, spalten) {

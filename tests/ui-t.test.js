@@ -84,7 +84,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.48', '0.9.47', '0.9.46', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.49', '0.9.48', '0.9.47', '0.9.46', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#updates'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
@@ -137,7 +137,7 @@ async function seite(browser, opt, b, init) {
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
     // Reiter-Stapel (Obmann, 0.9.19): 4 Tasten mit Punkten; nach links wischen dreht zum nächsten Reiter und öffnet ihn, rechts zurück; kurzer Wisch federt zurück
     const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
-    ok(tasten.join('|') === 'verein:start events live|kalender:termine spieltage buffet hallen|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann gehalt fin-beitrag fin-sponsoren fin-buffet fin-events fin-foerderung fin-halle fin-verband fin-material fin-turniere fin-ausbildung fin-versicherung fin-spenden fin-ruecklagen fin-camp|fanshop:fanshop shop-fruehling shop-ostern shop-sommer shop-herbst shop-winter shop-weihnachten shop-sonder shop-maskottchen kollektionen|-:updates', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(tasten.join('|') === 'verein:start events live instagram|kalender:termine spieltage buffet hallen|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann gehalt fin-beitrag fin-sponsoren fin-buffet fin-events fin-foerderung fin-halle fin-verband fin-material fin-turniere fin-ausbildung fin-versicherung fin-spenden fin-ruecklagen fin-camp|fanshop:fanshop shop-fruehling shop-ostern shop-sommer shop-herbst shop-winter shop-weihnachten shop-sonder shop-maskottchen kollektionen|-:updates', name + ': Obmann-Stapel ' + tasten.join('|'));
     ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 4, name + ': Kalender-Stapel zeigt 4 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
     // 0.9.32: Taste unten wischt nicht mehr – gewischt wird in der Bildschirmmitte
