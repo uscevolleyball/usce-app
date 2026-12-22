@@ -55,12 +55,12 @@ const E = (zeile, bez, ein) => ({ zeile, pruef: 'p' + zeile, roh: {}, datum: '20
   // ── Trainer:in ──
   await page.goto(URL0 + '#termine/neu'); await page.waitForSelector('[data-zweit]'); await page.waitForSelector('#formChat'); await nieLeer();
   await page.fill('#formChat [name=text]', 'angefangen');
-  await page.click('[data-zweit]'); await page.click('.kw[data-rolle=zweit] .tt-frei[data-name="Lang Lisa"]');
-  let ms = await dauer(() => page.click('.kw[data-rolle=zweit] .kw-speichern'), () => { const k = document.querySelector('.tt-zweit .tt-mit'); return k && !k.classList.contains('tt-neu'); });
+  await page.click('[data-zweit]'); await page.click('.kw[data-rolle=zweit] .kw-frei .tt-person[data-name="Lang Lisa"]');
+  let ms = await dauer(() => page.click('.kw[data-rolle=zweit] .kw-speichern'), () => { const k = document.querySelector('.tt-zweit .kw-drin .tt-person'); return k && !k.classList.contains('tt-neu'); });
   ok(ms < 700, `2. Trainer steht nach ${ms} ms da (Server braucht ${SCHREIBEN + LESEN} ms)`);
   ok(/Wird gespeichert/.test(await page.textContent('.tt-meldung')), 'Hinweis „Wird gespeichert“');
   await page.waitForFunction(() => /Gespeichert: zweitTrainer/.test(document.querySelector('.tt-meldung').textContent)); await warte(LESEN + 500);
-  ok(await page.$eval('.tt-zweit .tt-mit', (e) => e.dataset.name) === 'Lang Lisa' && /Gespeichert/.test(await page.textContent('.tt-meldung')), 'nach dem Auffrischen unverändert, Meldung bleibt');
+  ok(await page.$eval('.tt-zweit .kw-drin .tt-person', (e) => e.dataset.name) === 'Lang Lisa' && /Gespeichert/.test(await page.textContent('.tt-meldung')), 'nach dem Auffrischen unverändert, Meldung bleibt');
   ok(await page.inputValue('#formChat [name=text]') === 'angefangen', 'angefangene Chat-Nachricht bleibt stehen');
   // zwei Änderungen direkt hintereinander: beide werden gespeichert, der Reihe nach
   await page.click('[data-tw=ersatz]'); await page.click('.tw-person:has-text("Aigner Alma")');
@@ -68,8 +68,8 @@ const E = (zeile, bez, ein) => ({ zeile, pruef: 'p' + zeile, roh: {}, datum: '20
   ms = await dauer(() => page.click('[data-ersatz-weg]'), () => !document.querySelector('.tkopf-vertreten')); ok(ms < 700, `Ersatz ist nach ${ms} ms weg`);
   await page.waitForFunction(() => /ersatzEntfernen/.test(document.querySelector('.tt-meldung').textContent)); ok(zahl('terminErsatz') === 1 && zahl('ersatzEntfernen') === 1 && gef === '', 'beide Änderungen nacheinander gespeichert');
   // Ablehnung: alter Stand kommt zurück
-  await warte(LESEN + 400); ablehnen = 'zweitTrainer'; await page.click('[data-zweit]'); await page.click('[data-zweit-weg]'); ok(!(await page.$('.tt-zweit .tt-mit')), 'Entfernen sofort sichtbar');
-  await page.waitForFunction(() => /Abgelehnt/.test(document.querySelector('.tt-meldung').textContent)); ok(await page.$eval('.tt-zweit .tt-mit', (e) => e.dataset.name) === 'Lang Lisa' && await page.$eval('.tt-meldung', (e) => e.classList.contains('fehler')), 'abgelehnt: vorheriger Stand und Fehlertext'); ablehnen = '';
+  await warte(LESEN + 400); ablehnen = 'zweitTrainer'; await page.click('[data-zweit]'); await page.click('[data-zweit-weg]'); ok(!(await page.$('.tt-zweit .kw-drin .tt-person')), 'Entfernen sofort sichtbar');
+  await page.waitForFunction(() => /Abgelehnt/.test(document.querySelector('.tt-meldung').textContent)); ok(await page.$eval('.tt-zweit .kw-drin .tt-person', (e) => e.dataset.name) === 'Lang Lisa' && await page.$eval('.tt-meldung', (e) => e.classList.contains('fehler')), 'abgelehnt: vorheriger Stand und Fehlertext'); ablehnen = '';
   await warte(LESEN + 400);
   // ── Zusage → Absage ──
   const umtragen = async (a) => { await page.evaluate((x) => { const t = alleTermine(letzteTermine.r)[0]; umtragenFragen(t, 'a'.repeat(24), x, (p, w, g) => terminSpeichern(t, 'um', () => { p.a = w; delete t.zusagen.abText; }, 'zusageSetzen', { k: p.k, antwort: w, grund: g })); }, a); await page.waitForSelector('.um-dialog[open]'); };

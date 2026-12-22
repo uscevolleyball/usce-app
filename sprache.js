@@ -72,6 +72,7 @@
     '‹ Zurück': '‹ Back', 'Zurück': 'Back', 'Öffnen': 'Open', 'Herunterladen': 'Download', 'Hochladen': 'Upload', 'Kopieren': 'Copy',
     'Das hat nicht geklappt.': 'That did not work.', 'Nicht geladen.': 'Not loaded.', 'Daten konnten nicht geladen werden.': 'Data could not be loaded.',
     'Keine Verbindung. Bitte Internet prüfen und nochmals versuchen.': 'No connection. Please check the internet and try again.',
+    'Die Verbindung zum Server wurde unterbrochen. Bitte nochmals versuchen.': 'The connection to the server was interrupted. Please try again.', 'Nochmal versuchen': 'Try again',
     'Offline · zeige zuletzt geladene Daten': 'Offline · showing last loaded data', '– bitte wählen –': '– please choose –', '(optional)': '(optional)',
     'Datum': 'Date', 'Ort': 'Place', 'Beginn': 'Start', 'Ende': 'End', 'Von': 'From', 'Bis': 'To', 'bis': 'until', 'Grund': 'Reason',
     'Beschreibung': 'Description', 'Gruppe': 'Group', 'Name': 'Name', 'Vorname': 'First name', 'Nachname': 'Last name', 'E-Mail': 'Email',
