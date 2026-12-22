@@ -282,5 +282,15 @@ pushes.length = 0; antwort = () => ({ code: 400, d: { error: { code: 190, messag
 for (let i = 0; i < 2; i++) pruef(/^Fehler/.test(ctx.AppInstagramJetzt()), 'Fehler gemeldet'); pruef(pushes.length === 1, 'nur eine Nachricht ' + pushes.length);
 pruef(call({ aktion: 'instagram', token: sepp }).beitraege.length === 2 && call({ aktion: 'instagram', token: philipp, ansicht: 'obmann' }).einrichtung.fehler, 'Beiträge bleiben, Obmann sieht den Fehler');
 antwort = null; const altF = ctx.UrlFetchApp.fetch; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); props.ML_ABGLEICH_AM = String(Date.now()); st = JSON.parse(props.INSTAGRAM_STAND); st.versuch = 0; props.INSTAGRAM_STAND = JSON.stringify(st); ctx.AppViertelstunde(); ctx.UrlFetchApp.fetch = altF;
+// 0.9.51: neue Meta-Apps (Unified Login) – anderer Server, Konto-ID suchen, Ablauf prüfen
+const T2 = 'EAAneu456'; let konten = [{ id: '999', username: 'basti_ib' }, { id: '17841400000000001', username: 'usc_eugendorf_volleyball' }], bis = 0;
+antwort = u => { const x = new URL(u); if (x.hostname !== 'graph.facebook.com') return null; if (x.searchParams.get('access_token') !== T2) return { code: 400, d: { error: { code: 190, message: 'x' } } };
+  if (/debug_token$/.test(x.pathname)) return { d: { data: { is_valid: true, expires_at: bis } } }; if (/me\/assigned_instagram_accounts$/.test(x.pathname)) return { d: { data: konten } };
+  return /^\/v[\d.]+\/17841400000000001\/media$/.test(x.pathname) ? { d: { data: POSTS } } : { code: 400, d: { error: { code: 100, message: 'falsch ' + x.pathname } } }; };
+props.INSTAGRAM_TOKEN = T2; web = []; pushes.length = 0; r = ctx.AppInstagramJetzt(); pruef(/Alles in Ordnung/.test(r) && /läuft nicht ab/.test(r) && !web.some(u => /graph\.instagram/.test(u)), 'Unified Login ' + r);
+web = []; ctx.AppInstagramJetzt(); pruef(web.filter(u => /graph\.facebook/.test(u)).length === 1 && !pushes.length, 'Konto und Ablauf gemerkt');
+bis = Math.floor((Date.now() + 5 * tag) / 1000); st = JSON.parse(props.INSTAGRAM_STAND); st.geprueft = 0; props.INSTAGRAM_STAND = JSON.stringify(st); r = ctx.AppInstagramJetzt(); ctx.AppInstagramJetzt(); pruef(/gilt bis \d/.test(r) && pushes.length === 1, 'Warnung vor Ablauf, einmal ' + r + pushes.length);
+konten = [{ id: '999', username: 'basti_ib' }]; delete props.INSTAGRAM_STAND; pruef(/gehört nicht zu @usc_eug/.test(ctx.AppInstagramJetzt()), 'falsches Konto erkannt'); konten = []; pruef(/keinen Zugriff/.test(ctx.AppInstagramJetzt()), 'kein Konto');
+antwort = null; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); ctx.UrlFetchApp.fetch = altF; pruef(!prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(T2), 'neues Token steht nirgends');
 pruef(prot.length > 3 && !prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(TOK), 'Token steht nirgends: ' + prot.join('|').slice(0, 300));
 console.log('backend-r: ' + ok + ' Prüfungen ok');
