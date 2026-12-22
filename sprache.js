@@ -123,6 +123,9 @@
   };
   // Muster für zusammengesetzte Texte
   const MUSTER = [
+    // 0.9.56: Wegweiser der Anleitungen
+    [/^👆 Wechsle in die Ansicht „(.+)“\.$/, (m, x) => `👆 Switch to the “${EN[x] || x}” view.`], [/^👆 Tipp (oben|unten) auf „(.+)“\.$/, (m, w, x) => `👆 Tap “${EN[x] || x}” ${w === 'oben' ? 'at the top' : 'at the bottom'}.`],
+    [/^👆 Stell oben auf „(.+)“ um\.$/, (m, x) => `👆 Switch to “${EN[x] || x}” at the top.`], [/^👆 Öffne das Menü\.$/, '👆 Open the menu.'], [/^👆 Schließ das Menü wieder\.$/, '👆 Close the menu again.'],
     [/^Hallo (.+)$/, 'Hello $1'], [/^Stand (.+)$/, 'As of $1'], [/^Gespeichert (\d.+)$/, 'Saved $1'], [/^(\d+) Zusagen$/, '$1 accepted'], [/^(\d+) Absagen$/, '$1 declined'],
     [/^Version (.+)$/, 'Version $1'], [/^‹ (.+)$/, (m, x) => '‹ ' + (EN[x] || x)], [/^(.+) ›$/, (m, x) => (EN[x] || x) + ' ›'],
     [/^Wirklich (.+) inaktiv setzen\?$/, 'Really set $1 inactive?'], [/^Tagesansicht (.+)$/, 'Day view $1']

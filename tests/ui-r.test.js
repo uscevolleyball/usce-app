@@ -60,16 +60,16 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       await page.click('details.tut-thema:has([data-tut=menue]) summary');
       await page.click('[data-tut=menue]');
       await page.waitForSelector('#tourRing:not([hidden])');
-      ok((await page.textContent('#tourBlase')).includes('Tipp selbst') && !(await page.$('#tourBlase [data-tour=weiter]')), tag + ': Tour wartet auf eigenen Klick');
+      ok((await page.textContent('#tourBlase')).includes('Öffne das Menü') && !(await page.isVisible('#menue')) && !(await page.$('#tourBlase [data-tour=weiter]')), tag + ': Finger führt zum Menü, statt es selbst zu öffnen');
       await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour1.png` });
       await page.click('#menueKnopf');
-      await page.waitForFunction(() => /2 \/ 4/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
-      ok(await page.isVisible('#menue'), tag + ': Klick wirkt (Menü offen) und Tour geht weiter');
+      await page.waitForFunction(() => /1 \/ 3/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
+      ok(await page.isVisible('#menue'), tag + ': erst im offenen Menü erscheint die Erklärung');
       await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour2.png` });
       await page.click('#tourBlase [data-tour=weiter]');
-      await page.waitForFunction(() => /3 \/ 4/.test(document.querySelector('#tourBlase').textContent));
+      await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('#tourBlase').textContent));
       await page.click('#tourBlase [data-tour=weiter]');
-      await page.waitForFunction(() => /4 \/ 4/.test(document.querySelector('#tourBlase').textContent));
+      await page.waitForFunction(() => /3 \/ 3/.test(document.querySelector('#tourBlase').textContent));
       await page.click('#tourBlase [data-tour=weiter]');
       await page.waitForTimeout(300);
       ok(!(await page.$('#tourBlase')) && page.url().endsWith('#hilfe'), tag + ': Tour fertig, zurück zur Anleitung');
@@ -77,17 +77,20 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       if (wer === B) {
         // Tour mit Reiterwechsel und Ansichtswechsel
         await page.evaluate(() => tourStarten('t-spieltage'));
-        await page.waitForSelector('#tourRing:not([hidden])');
-        ok(page.url().endsWith('#spieltage'), tag + ': Tour öffnet den Reiter Spieltage');
+        const weg = (t) => page.waitForFunction((x) => document.querySelector('#tourBlase').textContent.includes(x) && !document.querySelector('#tourRing').hidden, t);
+        await weg('Ansicht „Trainer:in“');
+        ok(page.url().endsWith('#hilfe') && await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'obmann', tag + ': Tour springt nicht von selbst');
+        await page.click('#ansichtLeiste [data-ansicht=trainer]'); await weg('Tipp unten auf „Termine“'); await page.click('#navi a[data-seite=termine]');
+        await weg('Tipp oben auf „Spieltage“'); await page.click('#reiterLeiste [data-reiter-sprung=spieltage]'); await weg('1 / 2');
+        ok(page.url().endsWith('#spieltage'), tag + ': Finger führt zum Reiter Spieltage, dort erscheint die Erklärung');
         await page.click('#stNeu');
         await page.waitForFunction(() => /2 \/ 2/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
         ok(await page.isVisible('#formSpieltag'), tag + ': Formular per eigenem Klick geöffnet');
         await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour3.png` });
         await page.keyboard.press('Escape');
         ok(!(await page.$('#tourBlase')), tag + ': Esc beendet die Tour');
-        await page.evaluate(() => tourStarten('k-kassa'));
-        await page.waitForTimeout(800);
-        ok(await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'kassier', tag + ': Tour schaltet Ansicht um (Kassier)');
+        await page.evaluate(() => { location.hash = '#hilfe'; tourStarten('k-kassa'); }); await weg('Ansicht „Kassier“');
+        await page.click('#ansichtLeiste [data-ansicht=kassier]'); await weg('Tipp unten auf „PRAE“'); ok(true, tag + ': Finger führt in die Ansicht Kassier und zum Stapel Kassa');
         await page.evaluate(() => tourEnde());
       }
       // Begrüßung kommt nur einmal
