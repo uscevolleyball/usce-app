@@ -59,37 +59,34 @@ const termine = (a) => {
     const offen = async (id) => { await page.goto('http://localhost:8768/#termine/' + id); await page.waitForSelector('.td'); };
     await page.waitForSelector('.tk');
     await offen('e1');
-    await page.waitForSelector('form.ersatz', { state: 'attached' });
+    await page.waitForSelector('.tw-liste[data-rolle=ersatz]', { state: 'attached' });
 
     // Umschalter mit drei Ansichten
     ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
 
     // Vertretung
-    const opts = await page.$$eval('form.ersatz option', os => os.map(o => o.textContent));
+    const opts = await page.$$eval('.tw-liste[data-rolle=ersatz] .tw-person strong', os => os.map(o => o.textContent));
     ok(opts.indexOf('Ibertsberger Sebastian') < 0 && opts.indexOf('Bammer Philipp') >= 0, name + ': Auswahl ohne mich selbst');
-    await page.click('details.aktion-neutral >> summary >> text=Vertretung');
-    await page.selectOption('form.ersatz select', 'Bammer Philipp');
-    await page.click('form.ersatz button[type=submit]');
-    await page.waitForFunction(() => document.querySelector('.trainer-vertreten s'), null, { timeout: 5000 });
+    await page.click('[data-tw=ersatz]');
+    await page.click('.tw-liste[data-rolle=ersatz] .tw-person:has-text("Bammer Philipp")');
+    await page.click('.tw-liste[data-rolle=ersatz] button[type=submit]');
+    await page.waitForFunction(() => document.querySelector('.tkopf-vertreten'), null, { timeout: 5000 });
     ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'e1' && a.ersatz === 'Bammer Philipp'), name + ': Vertretung gesendet');
-    ok(await page.$eval('#termineInhalt .td', li => li.querySelector('.trainer-ist').textContent.includes('Vertretung') && li.querySelector('.trainer-vertreten s').textContent === 'Ibertsberger Sebastian'),
+    ok(await page.$eval('#termineInhalt .td .tt-haupt', li => li.querySelector('.tkopf-ist').textContent.includes('Ersatz') && li.querySelector('.tkopf-vertreten').title === 'Ibertsberger Sebastian'),
       name + ': Vertretung hervorgehoben, Haupttrainer durchgestrichen');
-    ok(!(await page.$('.td form.absage')) && !!(await page.$('form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
+    ok(!(await page.$('.td form.absage')) && !!(await page.$('[data-ersatz-weg]')) && !(await page.$('form.ersatz, form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
 
     // Rückblick + Assistenz (max. 2)
     await page.goto('http://localhost:8768/#termine'); await page.waitForSelector('.tk[data-termin=e2]');
     ok(await page.$eval('.tk[data-termin=e2]', a => a.classList.contains('tk-alt')), name + ': vergangenes Training in der Liste');
     await offen('e2');
-    const boxen = await page.$$('form.assistenz input[name=assistenz]');
-    ok(boxen.length === 3, name + ': Assistenz-Auswahl ohne Leitung (' + boxen.length + ')');
-    ok(await page.$eval('form.assistenz input[value="Zöschg Jakob"]', i => i.checked), name + ': bisherige Assistenz angehakt');
-    await page.click('details:has(form.assistenz) > summary');
-    await page.check('form.assistenz input[value="Bammer Philipp"]');
-    ok(await page.$eval('form.assistenz input[value="Huber Sepp"]', i => i.disabled), name + ': dritter Haken gesperrt');
+    const frei = await page.$$eval('.tt-frei', l => l.map(x => x.dataset.name));
+    ok(frei.join() === 'Huber Sepp', name + ': Assistenz-Auswahl ohne Leitung, 2. Trainer und schon Eingetragene (' + frei + ')');
+    ok(await page.$eval('.tt-zone .tt-mit', i => i.dataset.name) === 'Zöschg Jakob', name + ': bisherige Assistenz eingetragen');
     await page.screenshot({ path: path.join(OUT, name + '-trainer.png'), fullPage: true });
-    await page.click('form.assistenz button[type=submit]');
-    await page.waitForFunction(() => /Assistenz:/.test(document.querySelector('form.assistenz .meldung').textContent));
-    ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Bammer Philipp,Zöschg Jakob'), name + ': Assistenz gesendet');
+    await page.click('.tt-frei');
+    await page.waitForFunction(() => /Assistenz:/.test(document.querySelector('.tt-meldung').textContent));
+    ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Zöschg Jakob,Huber Sepp'), name + ': Assistenz gesendet');
 
     // Obmann: Rückblick mit Hervorhebung, keine Aktionen
     await page.click('#ansichtLeiste button[data-ansicht=obmann]');
@@ -98,8 +95,7 @@ const termine = (a) => {
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
     await offen('e2');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Detail ohne Formulare');
-    ok(await page.$$eval('#termineInhalt .trainer-ist', s => s.some(x => x.textContent.includes('Assistenz') && x.textContent.includes('Zöschg Jakob'))), name + ': Assistenz hervorgehoben');
-    ok(await page.$$eval('#termineInhalt .trainer-plan', s => s.some(x => x.textContent.includes('Bammer Philipp'))), name + ': geplante Co-Trainer:in grau');
+    ok(await page.$eval('.tt-assistenz', s => /Jakob/.test(s.textContent)) && await page.$eval('.tt-zweit', s => /Philipp/.test(s.textContent)) && !(await page.$('.tt button, .tt input')), name + ': Haupttrainer, 2. Trainer, Assistenz nur zum Ansehen');
     await page.screenshot({ path: path.join(OUT, name + '-obmann.png'), fullPage: true });
 
     // Spieler:in

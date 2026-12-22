@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.52';
+const APP_VERSION = '0.9.53';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -505,6 +505,8 @@ async function vorladen(b, seiten) {
     while (liste.length) {
       if (benutzer !== b || lauf !== vorladenLauf || document.hidden) return;   // abgemeldet, neuer Lauf (z. B. Ansicht gewechselt) oder App im Hintergrund
       const [aktion, d, zeit] = liste.shift();
+      const da = VORRAT.get(vorratSchluessel(aktion, d));
+      if (da && Date.now() - da.zeit < VORRAT_AUFFRISCHEN * 2) continue;   // 0.9.53: inzwischen beim Öffnen des Reiters geladen – nicht doppelt anfragen
       await vorratHolen(aktion, d, zeit).antwort;
     }
   };
@@ -850,7 +852,7 @@ const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live', 'instagra
 const STAPEL = {
   spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']], SHOP_STAPEL],
   trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
-    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'trikot']], SHOP_STAPEL],
+    ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'beleg']], SHOP_STAPEL],
   obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'gehalt'].concat(FIN_REITER.map((r) => r[0]))], SHOP_STAPEL],
   kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL],
@@ -940,10 +942,10 @@ function naviEintraege(b) {
     liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
   });
   const rest = reiter.filter((k) => !genutzt.has(k));
-  // Buffet und Profil vor Fanshop und Updates – das Persönliche liegt näher beim Kalender
+  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet und Profil vor dem Fanshop
   const vorne = rest.filter((k) => k !== 'updates'), shop = liste.findIndex((e) => e.stapel === 'fanshop');
   liste.splice(shop < 0 ? liste.length : shop, 0, ...vorne.map((k) => ({ seite: k })));
-  if (rest.includes('updates')) liste.push({ seite: 'updates' });
+  if (rest.includes('updates')) liste.unshift({ seite: 'updates' });
   return liste;
 }
 
@@ -1167,13 +1169,18 @@ function karussellZeigen(tasten, leiste) {
       <span class="sk-liste">${seiten.length > 1 ? seiten.slice(0, 5).map((s) => `<i${s === a.dataset.seite ? ' class="an"' : ''}>${reiterName(s).replace(/\u00ad/g, '')}</i>`).join('') + (seiten.length > 5 ? `<i>+ ${seiten.length - 5}</i>` : '') : ''}</span></div>`;
   }).join('')}</div>`;
   document.body.appendChild(k);
-  const karten = Array.from(k.querySelectorAll('.sk-karte'));
-  /** stelle = Position des Fingers in Tasten (0 … n-1, auch Zwischenwerte): die Karte darunter steht vorne. */
-  const drehen = (stelle) => karten.forEach((el, i) => {
-    const x = i - stelle, w = Math.max(-1.35, Math.min(1.35, x * 0.62));
-    el.style.transform = `translateX(${Math.sin(w) * 178}px) translateZ(${-Math.min(1, Math.abs(x)) * 90 - Math.abs(w) * 70}px) rotateY(${w * 38}deg)`;
-    el.style.opacity = String(Math.max(0, 1 - Math.max(0, Math.abs(x) - 0.4) * 0.42)); el.style.zIndex = String(100 - Math.round(Math.abs(x) * 10));
-    el.classList.toggle('vorne', Math.abs(x) < 0.5);
+  const karten = Array.from(k.querySelectorAll('.sk-karte')).map((el) => ({ el, da: true, ebene: null, vorne: false }));
+  /** stelle = Position des Fingers in Tasten (0 … n-1, auch Zwischenwerte): die Karte darunter steht vorne.
+      0.9.53: nur schreiben, was sich ändert, und weit entfernte Karten gar nicht zeichnen – sonst ruckelt es bei schnellem Schieben. */
+  const drehen = (stelle) => karten.forEach((t, i) => {
+    const x = i - stelle, weit = Math.abs(x), da = weit < 2.9, st = t.el.style;
+    if (da !== t.da) { t.da = da; st.visibility = da ? '' : 'hidden'; }
+    if (!da) return;
+    const w = Math.max(-1.35, Math.min(1.35, x * 0.62)), ebene = 100 - Math.round(weit * 10), vorne = weit < 0.5;
+    st.transform = `translate3d(${(Math.sin(w) * 178).toFixed(1)}px, 0, ${(-Math.min(1, weit) * 90 - Math.abs(w) * 70).toFixed(1)}px) rotateY(${(w * 38).toFixed(1)}deg)`;
+    st.opacity = Math.max(0, 1 - Math.max(0, weit - 0.4) * 0.42).toFixed(2);
+    if (ebene !== t.ebene) { t.ebene = ebene; st.zIndex = String(ebene); }
+    if (vorne !== t.vorne) { t.vorne = vorne; t.el.classList.toggle('vorne', vorne); }
   });
   requestAnimationFrame(() => k.classList.add('an'));
   return { drehen, weg: () => { k.classList.remove('an'); setTimeout(() => k.remove(), 240); } };
@@ -1187,65 +1194,69 @@ function glasSchieben(leiste, opt = {}) {
   const tasten = () => Array.from(leiste.querySelectorAll('a[href]'));
   const passt = () => leiste.scrollWidth <= leiste.clientWidth + 2;
   const lage = (a) => ({ l: a.offsetLeft, b: a.offsetWidth, o: a.offsetTop, h: a.offsetHeight });
-  const linseSetzen = (m, breite) => { zug.linse.style.width = breite + 'px'; zug.linse.style.transform = `translateX(${m - breite / 2}px) scale(var(--gross, 1))`; };
+  // 0.9.53 (Basti 22.12. „hängt hinterher“): Tastenlagen nur einmal messen, höchstens einmal je Bild zeichnen, keine Übergangszeit beim Folgen.
+  const messen = () => {
+    const r = leiste.getBoundingClientRect();
+    zug.links = r.left + leiste.clientLeft; zug.rechts = r.right; zug.mitteY = r.top + r.height / 2; zug.lang = !passt();
+    zug.lagen = zug.liste.map(lage); zug.mitten = zug.lagen.map((p) => p.l + p.b / 2);
+  };
+  const linseBreite = (breite) => { const g = zug.linse.firstElementChild.style; g.width = breite + 'px'; g.marginLeft = -breite / 2 + 'px'; };
   const start = () => {
     if (!zug || zug.an) return;
     clearTimeout(zug.uhr);
     const liste = tasten();
     if (liste.length < 2) { zug = null; lauschen(false); document.body.classList.remove('navi-druck'); return; }
-    zug.an = true; zug.liste = liste;
-    const l = document.createElement('span'); l.className = 'glas-linse'; l.setAttribute('aria-hidden', 'true');
-    const erste = lage(liste.find((a) => a.classList.contains('aktiv')) || liste[0]);
-    l.style.top = erste.o + 'px'; l.style.height = erste.h + 'px';
-    leiste.appendChild(l); zug.linse = l;
-    linseSetzen(erste.l + erste.b / 2, erste.b); l.getBoundingClientRect();
+    zug.an = true; zug.liste = liste; messen();
+    const l = document.createElement('span'); l.className = 'glas-linse'; l.setAttribute('aria-hidden', 'true'); l.innerHTML = '<span></span>';
+    const i = Math.max(0, liste.findIndex((a) => a.classList.contains('aktiv'))), erste = zug.lagen[i];
+    l.style.top = erste.o + 'px'; l.style.height = erste.h + 'px'; l.style.transform = `translate3d(${zug.mitten[i]}px, 0, 0)`;
+    zug.linse = l; linseBreite(erste.b); leiste.appendChild(l);
+    zug.von = zug.mitten[i]; zug.seit = performance.now();
     leiste.classList.add('schiebt'); document.body.classList.add('navi-druck');
-    if (opt.karussell) zug.karussell = karussellZeigen(liste, opt.innen ? leiste : null);
     if (navigator.vibrate) { try { navigator.vibrate(10); } catch (x) { /* egal */ } }
-    folgen();
+    const z = zug;
+    // Das Karussell erst im nächsten Bild aufbauen, damit die Linse sofort loslegt
+    if (opt.karussell) requestAnimationFrame(() => { if (zug === z) { z.karussell = karussellZeigen(liste, opt.innen ? leiste : null); planen(); } });
+    planen();
   };
-  const folgen = () => {
-    if (!zug || !zug.an) return;
-    const r = leiste.getBoundingClientRect(), liste = zug.liste;
+  const planen = () => { if (zug && zug.an && !zug.bild) { const z = zug; z.bild = requestAnimationFrame(() => { z.bild = 0; if (zug === z) zeichnen(); }); } };
+  const zeichnen = () => {
     // Am Rand einer langen Pillenleiste weiterrollen
-    if (!passt()) {
-      const rand = zug.x < r.left + 44 ? -1 : zug.x > r.right - 44 ? 1 : 0;
-      if (rand && !zug.roll) zug.roll = setInterval(() => { if (zug) { leiste.scrollLeft += zug.rand * 7; ziel(); } }, 16);
-      if (!rand && zug.roll) { clearInterval(zug.roll); zug.roll = null; }
-      zug.rand = rand;
-    }
-    ziel();
-  };
-  const ziel = () => {
-    const r = leiste.getBoundingClientRect(), liste = zug.liste, x = zug.x - r.left - leiste.clientLeft + leiste.scrollLeft;
-    const mitten = liste.map((a) => { const p = lage(a); return p.l + p.b / 2; });
+    const rand = !zug.lang ? 0 : zug.x < zug.links + 44 ? -1 : zug.x > zug.rechts - 44 ? 1 : 0;
+    if (rand) leiste.scrollLeft += rand * 7;
+    const mitten = zug.mitten, x = zug.x - zug.links + (zug.lang ? leiste.scrollLeft : 0);
     const m = Math.max(mitten[0], Math.min(mitten[mitten.length - 1], x));
     let i = 0; mitten.forEach((y, n) => { if (Math.abs(y - m) < Math.abs(mitten[i] - m)) i = n; });
-    const abbruch = Math.abs(zug.y - (r.top + r.height / 2)) > 170;
-    leiste.classList.toggle('abbruch', abbruch); zug.abbruch = abbruch;
+    const abbruch = Math.abs(zug.y - zug.mitteY) > 170;
+    if (abbruch !== zug.abbruch) { zug.abbruch = abbruch; leiste.classList.toggle('abbruch', abbruch); }
     if (zug.ziel !== i) {
-      zug.ziel = i;
-      liste.forEach((a, n) => a.classList.toggle('unter-linse', n === i));
+      if (zug.ziel !== undefined) zug.liste[zug.ziel].classList.remove('unter-linse');
+      zug.ziel = i; zug.liste[i].classList.add('unter-linse');
+      linseBreite(zug.lagen[i].b);
       if (zug.bewegt && navigator.vibrate) { try { navigator.vibrate(5); } catch (e) { /* egal */ } }
     }
-    linseSetzen(m, lage(liste[i]).b);
+    // Nur zu Beginn holt die Linse den Finger weich ein (0,12 s), danach klebt sie an ihm
+    const t = Math.min(1, (performance.now() - zug.seit) / 120), rest = (1 - t) * (1 - t);
+    zug.linse.style.transform = `translate3d(${(m + (zug.von - m) * rest).toFixed(1)}px, 0, 0)`;
     if (zug.karussell) {   // Zwischenwert für ein weiches Drehen
       let k = mitten.findIndex((y) => y >= m); if (k <= 0) k = k < 0 ? mitten.length - 1 : 0;
       zug.karussell.drehen(k ? k - 1 + (m - mitten[k - 1]) / (mitten[k] - mitten[k - 1]) : 0);
     }
+    if (t < 1 || rand) planen();
   };
   const ende = (abbrechen) => {
     if (!zug) return;
     lauschen(false);
-    clearTimeout(zug.uhr); clearInterval(zug.roll);
+    clearTimeout(zug.uhr);
+    if (zug.an) { cancelAnimationFrame(zug.bild); zug.bild = 0; zeichnen(); cancelAnimationFrame(zug.bild); }   // letzter Stand des Fingers zählt
     const z = zug; zug = null;
     document.body.classList.remove('navi-druck');
     if (!z.an) return;
     gezogen = Date.now();
     if (z.karussell) z.karussell.weg();
-    const a = z.liste[z.ziel], p = a && lage(a);
+    const a = z.liste[z.ziel];
     leiste.classList.add('rastet');
-    if (p && !z.abbruch) z.linse.style.transform = `translateX(${p.l}px) scale(1)`;
+    if (a && !z.abbruch) z.linse.style.transform = `translate3d(${z.mitten[z.ziel]}px, 0, 0)`;
     setTimeout(() => {
       z.linse.remove(); z.liste.forEach((x) => x.classList.remove('unter-linse')); leiste.classList.remove('schiebt', 'rastet', 'abbruch');
       if (!abbrechen && !z.abbruch && a && location.hash !== a.getAttribute('href')) location.hash = a.getAttribute('href');
@@ -1262,7 +1273,7 @@ function glasSchieben(leiste, opt = {}) {
     zug.x = e.clientX; zug.y = e.clientY;
     const dx = Math.abs(e.clientX - zug.x0), dy = Math.abs(e.clientY - zug.y0);
     if (dx > 6) zug.bewegt = true;
-    if (zug.an) { folgen(); return; }
+    if (zug.an) { planen(); return; }
     if (passt()) { if (dx > 10 && dx > dy) start(); else if (dy > 14) ende(true); }
     else if (e.pointerType !== 'mouse' && dx + dy > 10) ende(true);   // lange Leiste: normal weiterscrollen
     else if (e.pointerType === 'mouse' && dx > 10) start();
@@ -1601,6 +1612,120 @@ function trainerKoepfeZeile(t) {
   return `<div class="td-zeile td-koepfe"><span class="td-icon" aria-hidden="true">🏐</span><div><strong>Trainer:innen</strong><div class="koepfe">${teile.join('')}</div></div></div>`;
 }
 
+// ── 0.9.53 (Basti 22.12.): Wer leitet das Training? Haupttrainer mit „Ersatz“, 2. Trainer, Assistenz zum Hineinziehen ──
+
+let trainerBilder = {};   // Name → { k, n } für die Auswahl, kommt mit den Terminen
+
+function istTeamTermin(t) {
+  const l = t.trainer || [];
+  return !t.spielerTraining && !t.typ && !l.some((x) => /verantwortlich/i.test(x.funktion)) && !!(t.haupt || t.gefuehrtVon || l.length);
+}
+
+/** Mit wem ist der Termin besetzt? geplant… = laut Trainingsplan, sonst an diesem Tag wirklich. */
+function teamStand(t) {
+  const von = (re) => (t.trainer || []).filter((x) => x.name && re.test(x.funktion)).map((x) => x.name);
+  const zweit = t.zweit !== undefined ? t.zweit : von(/^2\. trainer/i)[0] || '';
+  return { leitung: t.gefuehrtVon || t.haupt, zweit, assistenz: t.assistenz || [], planErsatz: von(/^ersatz/i), planAssistenz: von(/^(co|assist)/i) };
+}
+
+function trainerKopf(t, name, zusatz, klasse, link) {
+  const p = (t.trainerKoepfe || {})[name] || trainerBilder[name] || { n: String(name).trim().split(/\s+/).pop() || '?' };
+  const init = esc((p.n || '?').charAt(0).toUpperCase());
+  const fig = `<figure class="pkopf tkopf${klasse ? ' ' + klasse : ''}" title="${esc(name)}"><span class="ava"${p.k ? ` data-pk="${esc(p.k)}"` : ''}>${p.k && bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span>
+      <figcaption>${esc(p.n)}${zusatz ? `<small class="tk-funktion">${esc(zusatz)}</small>` : ''}</figcaption></figure>`;
+  return p.k && link !== false ? `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}">${fig}</a>` : fig;
+}
+
+/** Aufklappliste mit Bildern. rolle: 'ersatz' | 'zweit'; antippen wählt aus, der Knopf darunter trägt ein. */
+function trainerWahlHtml(t, rolle) {
+  const s = teamStand(t), belegt = t.belegt || {}, zweit = rolle === 'zweit';
+  const rang = (n) => (s.planErsatz.includes(n) ? 0 : n === s.zweit || s.planAssistenz.includes(n) ? 1 : 2);
+  const liste = trainerListe.filter((n) => n !== t.haupt && n !== s.leitung && (!zweit || (n !== s.zweit && !s.assistenz.includes(n) && !belegt[n] && n !== (benutzer || {}).name)))
+    .sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'de'));
+  const info = (n) => (belegt[n] ? `leitet gleichzeitig ${belegt[n]}` : s.planErsatz.includes(n) ? 'als Ersatz eingeplant' : n === s.zweit ? '2. Trainer' : s.planAssistenz.includes(n) ? 'Assistenz' : '');
+  return `<form class="tw-liste" data-rolle="${rolle}" data-id="${esc(t.id)}" hidden>
+      <div class="tw-personen" role="radiogroup" aria-label="${zweit ? '2. Trainer wählen' : 'Ersatz wählen'}">${liste.map((n) => `<label class="tw-person"><input type="radio" name="person" value="${esc(n)}">${trainerKopf(t, n, '', '', false)}<span><strong>${esc(n)}</strong>${info(n) ? `<small>${esc(info(n))}</small>` : ''}</span></label>`).join('') || '<p class="hinweis klein">Gerade ist niemand frei.</p>'}</div>
+      <p class="hinweis klein">${zweit ? 'Wer zur selben Zeit ein Training leitet, steht nicht in der Liste. Die Stunden kommen in die Trainerdatei der gewählten Person.'
+    : 'Die Stunden kommen in die Trainerdatei der Vertretung. Bei ' + (benutzer && t.haupt === benutzer.name ? 'dir' : esc(t.haupt)) + ' fällt nur dieses Training weg (nicht in einem schon übermittelten Monat).'}</p>
+      <button type="submit" class="pb-knopf" disabled>${ikon('haken', 16)}<span>Eintragen</span></button>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+}
+
+function trainerTeamHtml(t, mitAktionen) {
+  const s = teamStand(t), darf = mitAktionen && trainerListe.length > 0, ersatz = darf && t.kannErsatz, zweit = darf && t.kannZweit, ass = darf && t.kannAssistenz;
+  const zeile = (klasse, kopf, inhalt) => `<div class="tt-zeile ${klasse}"><div class="tt-titel">${kopf}</div>${inhalt}</div>`;
+  const leitung = (t.gefuehrtVon ? trainerKopf(t, t.gefuehrtVon, 'Ersatz', 'tkopf-ist') + (t.haupt && t.haupt !== t.gefuehrtVon ? trainerKopf(t, t.haupt, '', 'tkopf-vertreten') : '') : t.haupt ? trainerKopf(t, t.haupt) : '<span>–</span>');
+  const auf = zweit && zweitOffen === t.id;
+  const geplant = !s.assistenz.length ? s.planAssistenz : [];
+  const frei = ass ? s.planAssistenz.concat(trainerListe.slice().sort((a, b) => a.localeCompare(b, 'de')))
+    .filter((n, i, l) => l.indexOf(n) === i && n !== s.leitung && n !== s.zweit && !s.assistenz.includes(n) && !(t.belegt || {})[n]) : [];
+  return `<div class="td-zeile td-koepfe tt"><span class="td-icon" aria-hidden="true">🏐</span><div>
+    ${zeile('tt-haupt', `<strong>Haupttrainer</strong>${zweit ? `<label class="tt-haken"><input type="checkbox" data-zweit${s.zweit || auf ? ' checked' : ''}> 2. Trainer</label>` : ''}`,
+    `<div class="tt-reihe"><div class="koepfe">${leitung}</div>${ersatz ? `<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-tw="ersatz" aria-expanded="false">Ersatz</button>${t.kannErsatzEntfernen ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button>' : ''}</div>`
+      : darf && t.kannErsatzEntfernen ? '<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button></div>' : ''}</div>${ersatz ? trainerWahlHtml(t, 'ersatz') : ''}`)}
+    ${s.zweit || zweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>',
+    `<div class="tt-reihe"><div class="koepfe">${s.zweit ? trainerKopf(t, s.zweit) : '<span class="tt-platz" aria-hidden="true"></span>'}</div>${zweit ? `<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-tw="zweit" aria-expanded="false">${s.zweit ? 'Ändern' : 'Hinzufügen'}</button></div>` : ''}</div>
+      ${zweit ? `<div class="tt-frage" hidden><p>${esc(s.zweit)} als 2. Trainer entfernen?</p><div class="knopf-reihe"><button type="button" class="pb-knopf" data-zweit-weg><span>Entfernen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-zweit-bleibt><span>Behalten</span></button></div></div>${trainerWahlHtml(t, 'zweit')}` : ''}`).replace('class="tt-zeile tt-zweit"', `class="tt-zeile tt-zweit"${s.zweit || auf ? '' : ' hidden'}`) : ''}
+    ${ass || s.assistenz.length || geplant.length || zweit ? zeile('tt-assistenz', '<strong>Assistenz</strong>',
+    `<div class="tt-zone" data-zone="assistenz"><div class="koepfe">${s.assistenz.map((n) => `<span class="tt-mit" data-name="${esc(n)}">${trainerKopf(t, n)}${ass ? `<button type="button" class="tt-weg" data-ass-weg="${esc(n)}" aria-label="${esc(n)} entfernen">✕</button>` : ''}</span>`).join('')}
+        ${ass ? '' : geplant.map((n) => trainerKopf(t, n, t.vergangen ? 'geplant' : '')).join('') || (s.assistenz.length ? '' : '<span>–</span>')}
+        ${ass && s.assistenz.length < 2 ? '<span class="tt-hierher">Bild hierher ziehen</span>' : ''}</div></div>
+      ${ass && s.assistenz.length < 2 ? `<div class="tt-auswahl" aria-label="Verfügbare Trainer:innen">${frei.map((n) => `<button type="button" class="tt-frei" data-name="${esc(n)}" aria-label="${esc(n)} als Assistenz eintragen">${trainerKopf(t, n, s.planAssistenz.includes(n) ? 'geplant' : '', '', false)}</button>`).join('')}</div>
+        <p class="hinweis klein">Bild gedrückt halten und nach oben ziehen, oder einfach antippen. Höchstens 2. Die Stunden kommen in deren Trainerdatei.</p>`
+    : zweit && !ass && !t.vergangen ? '<p class="hinweis klein">Ab Trainingsbeginn trägt hier ein, wer das Training leitet, wer wirklich assistiert hat.</p>' : ''}`) : ''}
+    <p class="meldung tt-meldung" role="status" aria-live="polite"></p></div></div>`;
+}
+let zweitOffen = '';   // Termin, bei dem der Haken „2. Trainer“ gesetzt, aber noch niemand gewählt ist
+
+function trainerTeamBinden(ziel, t, neuLaden) {
+  const tt = ziel.querySelector('.tt');
+  if (!tt) return;
+  const s = teamStand(t), m = tt.querySelector('.tt-meldung');
+  const senden = async (aktion, daten) => {
+    if (tt.dataset.laeuft) return;
+    tt.dataset.laeuft = '1'; tt.classList.add('tt-laeuft');
+    m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token), id: t.id }, daten), 60000);
+    delete tt.dataset.laeuft; tt.classList.remove('tt-laeuft');
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (a.ok) { zweitOffen = ''; neuLaden(a); }
+  };
+  const liste = (rolle, auf) => {
+    const f = tt.querySelector(`.tw-liste[data-rolle="${rolle}"]`), k = tt.querySelector(`[data-tw="${rolle}"]`);
+    if (f) { f.hidden = !auf; k.setAttribute('aria-expanded', String(auf)); }
+  };
+  tt.querySelectorAll('[data-tw]').forEach((k) => k.addEventListener('click', () => liste(k.dataset.tw, k.getAttribute('aria-expanded') !== 'true')));
+  tt.querySelectorAll('.tw-liste').forEach((f) => {
+    const knopf = f.querySelector('button[type=submit]');
+    f.addEventListener('change', () => { knopf.disabled = !f.elements.person || !f.elements.person.value; knopf.querySelector('span').textContent = `${f.elements.person.value} eintragen`; });
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = f.elements.person.value;
+      if (name) schreibAnfrage(f, f.dataset.rolle === 'ersatz' ? 'terminErsatz' : 'zweitTrainer', f.dataset.rolle === 'ersatz' ? { id: t.id, ersatz: name } : { id: t.id, name }, (a) => { zweitOffen = ''; neuLaden(a); });
+    });
+  });
+  const weg = tt.querySelector('[data-ersatz-weg]');
+  if (weg) weg.addEventListener('click', () => senden('ersatzEntfernen', {}));
+  const haken = tt.querySelector('[data-zweit]');
+  if (haken) {
+    const zeile = tt.querySelector('.tt-zweit'), frage = zeile.querySelector('.tt-frage');
+    haken.addEventListener('change', () => {
+      if (s.zweit) { frage.hidden = haken.checked; return; }
+      zeile.hidden = !haken.checked; zweitOffen = haken.checked ? t.id : ''; liste('zweit', false);
+    });
+    frage.querySelector('[data-zweit-weg]').addEventListener('click', () => senden('zweitTrainer', { name: '' }));
+    frage.querySelector('[data-zweit-bleibt]').addEventListener('click', () => { haken.checked = true; frage.hidden = true; });
+  }
+  tt.querySelectorAll('[data-ass-weg]').forEach((k) => k.addEventListener('click', () => senden('assistenz', { namen: s.assistenz.filter((n) => n !== k.dataset.assWeg) })));
+  const dazu = (el) => senden('assistenz', { namen: s.assistenz.concat(el.dataset.name) });
+  const zone = tt.querySelector('.tt-zone'), freie = [...tt.querySelectorAll('.tt-frei')];
+  if (freie.length) {
+    freie.forEach((el) => el.addEventListener('click', () => dazu(el)));   // auch ohne Ziehen: antippen oder Tastatur
+    koepfeZiehen([zone], freie.map((el) => ({ el, von: '' })), (el, z) => { if (z) dazu(el); });
+  }
+}
+
 function zusagenZeile(t) {
   const z = t.zusagen;
   if (!z || (!z.zu.length && !z.ab.length)) return '';
@@ -1686,7 +1811,8 @@ function terminAktionen(t) {
         <p class="hinweis klein">Deine Entscheidung: setzt bzw. entfernt den Haken „Training trotzdem“ in deiner Trainerdatei.</p>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
   }
-  if (t.kannErsatz && trainerListe.length) {
+  const team = istTeamTermin(t);   // 0.9.53: Ersatz, 2. Trainer und Assistenz stehen dann oben beim Haupttrainer
+  if (!team && t.kannErsatz && trainerListe.length) {
     const optionen = trainerListe.filter((n) => n !== t.haupt)
       .map((n) => `<option${n === t.gefuehrtVon ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const selbst = benutzer && t.haupt === benutzer.name;
@@ -1698,7 +1824,7 @@ function terminAktionen(t) {
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
   }
-  if (t.kannErsatzEntfernen) {
+  if (!team && t.kannErsatzEntfernen) {
     teile.push(`<form class="ersatz-weg" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Vertretung entfernen</button>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
   }
@@ -1714,7 +1840,7 @@ function terminAktionen(t) {
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
   }
-  if (t.kannAssistenz && trainerListe.length) {
+  if (!team && t.kannAssistenz && trainerListe.length) {
     const boxen = trainerListe.filter((n) => n !== (t.gefuehrtVon || t.haupt))
       .map((n) => `<label class="auswahl"><input type="checkbox" name="assistenz" value="${esc(n)}"${(t.assistenz || []).indexOf(n) >= 0 ? ' checked' : ''}> ${esc(n)}</label>`).join('');
     teile.push(`<details class="aktion aktion-neutral"${(t.assistenz || []).length ? '' : ' open'}><summary>Wer hat assistiert? ${(t.assistenz || []).length ? '(' + t.assistenz.length + ')' : ''}</summary>
@@ -2083,7 +2209,7 @@ function terminDetail(t, mitAktionen) {
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
-      ${t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
+      ${istTeamTermin(t) ? trainerTeamHtml(t, mitAktionen) : t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z, mitAktionen && t.kannUmtragen) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
@@ -2101,7 +2227,7 @@ function termineLaden(b) {
     const ziel = $('termineInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    trainerListe = r.trainerListe || [];
+    trainerListe = r.trainerListe || []; trainerBilder = r.trainerKoepfe || {};
     letzteTermine = { r, ausGeraet, zeichne };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
@@ -2181,6 +2307,7 @@ function termineLaden(b) {
       setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
       return antwort;
     };
+    if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t, neuLaden); }
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
@@ -4413,7 +4540,7 @@ function antragFormHtml(gruppen, opt = {}) {
         <label id="antragBetrag">Betrag € <input name="betrag" inputmode="decimal" required placeholder="0,00"></label></div>
       <div id="antragTeile" class="fin-felder" hidden></div>
       <label><span id="antragBez">Bezeichnung</span> <input name="bezeichnung" maxlength="120" required placeholder="z. B. Turnier Linz, Busmiete"></label>
-      <details id="antragMehr" hidden><summary>Weitere Angaben (wie im Sheet)</summary><div class="fin-felder"></div></details>
+      <details id="antragMehr" hidden><summary>Weitere Angaben</summary><div class="fin-felder"></div></details>
       <label>${opt.direkt ? 'Notiz' : 'Begründung / Notiz für den Kassier'} <input name="notiz" maxlength="300"></label>
       <div><span class="label-text">Angebot oder Beleg (Foto oder PDF, optional)</span>${einfuegenHtml()}</div>
       <button type="submit" class="pb-knopf">${ikon(opt.direkt ? 'haken' : 'senden', 16)}<span>${opt.direkt ? 'Eintragen' : 'Antrag an den Kassier senden'}</span></button>
@@ -4434,8 +4561,8 @@ function antragFormVerbinden(f, gruppen, danach, opt = {}) {
   const teileAn = () => f.art.value === 'ausgabe' && !!gr().ausTeile;
   const artZeigen = () => {
     const t = teileAn();
-    $('antragBetrag').hidden = t; f.betrag.required = !t; f.betrag.disabled = t;
-    $('antragTeile').hidden = !t;
+    f.querySelector('#antragBetrag').hidden = t; f.betrag.required = !t; f.betrag.disabled = t;
+    f.querySelector('#antragTeile').hidden = !t;
   };
   const artSetzen = (art) => {
     f.art.value = art;
@@ -4444,10 +4571,10 @@ function antragFormVerbinden(f, gruppen, danach, opt = {}) {
   };
   const gruppeZeigen = () => {
     const g = gr(), felder = g.felder || [], mehr = felder.filter((x) => !x.teil);
-    $('antragBez').textContent = g.bezeichnung || 'Bezeichnung';
-    $('antragTeile').innerHTML = felder.filter((x) => x.teil).map(finFeldHtml).join('');
-    $('antragMehr').hidden = !mehr.length;
-    $('antragMehr').querySelector('.fin-felder').innerHTML = mehr.map(finFeldHtml).join('');
+    f.querySelector('#antragBez').textContent = g.bezeichnung || 'Bezeichnung';
+    f.querySelector('#antragTeile').innerHTML = felder.filter((x) => x.teil).map(finFeldHtml).join('');
+    f.querySelector('#antragMehr').hidden = !mehr.length;
+    f.querySelector('#antragMehr').querySelector('.fin-felder').innerHTML = mehr.map(finFeldHtml).join('');
     f.querySelector('[data-art=einnahme]').hidden = g.einnahmen === false;
     f.querySelector('[data-art=ausgabe]').hidden = g.ausgaben === false;
     artSetzen(g.ausgaben === false ? 'einnahme' : g.einnahmen === false ? 'ausgabe' : f.art.value);
@@ -4488,7 +4615,7 @@ async function antragFormOeffnen(fz, opt, danach) {
   }
   if (!fz.isConnected) return false;
   fz.innerHTML = antragFormHtml(finGruppenVorrat.gruppen, opt);
-  antragFormVerbinden($('formAntrag'), finGruppenVorrat.gruppen, danach, opt);
+  antragFormVerbinden(fz.querySelector('#formAntrag'), finGruppenVorrat.gruppen, danach, opt);
   return true;
 }
 
@@ -4666,9 +4793,10 @@ function beitraegeEntwuerfeZeigen(mails) {
 // ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns – ein Reiter je Gruppe ──
 // Quelle ist der Tab „Finanzen“ der Obmann-Datei (Aktion „finanzen“, eine Antwort für alle Reiter). Einträge aus der App landen dort,
 // Einträge aus dem Sheet erscheinen hier. Admin trägt direkt ein, der Obmann stellt einen Antrag an den Kassier (Regel vom 15.12.).
+// 0.9.53 (Basti 22.12.): kein Verweis mehr auf das Sheet; jede Zeile ist eine Karte, ändern und löschen (nur Admin) geht hier.
 
 function seiteFinanzen(k) {
-  return `<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div><div id="finForm"></div><div id="finRest"></div>`
+  return `<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div><div id="finRest"></div>`
     + (k === 'finanzen' ? '<div id="antraegeObmann"></div>' : k === 'fin-beitrag' ? '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>'
       : k === 'fin-camp' ? '<div id="finCamp"></div>' : '');
 }
@@ -4698,25 +4826,146 @@ function finKacheln(s) {
   return `<div class="fin-kacheln">${eine('Einnahmen', s.istEin, s.sollEin)}${eine('Ausgaben', s.istAus, s.sollAus)}${eine('Saldo', s.istEin - s.istAus, s.sollEin - s.sollAus)}</div>`;
 }
 
+/** 0.9.53 (Basti 22.12.): Alles steht in der App – jede Gruppe ist eine eigene Karte, die nach unten aufklappt (wie die Kader bei „Trikot“). */
 function finUebersicht(r, ausGeraet) {
   const mit = r.gruppen.filter((g) => g.summe), alle = { istEin: 0, istAus: 0, sollEin: 0, sollAus: 0 };
   mit.forEach((g) => Object.keys(alle).forEach((f) => { alle[f] += g.summe[f]; }));
   $('finKopf').innerHTML = `<section class="karte"><h2>Gesamtübersicht</h2>
       ${r.hinweis ? `<p class="meldung fehler">${esc(r.hinweis)}</p>` : ''}${finKacheln(alle)}
-      <p class="hinweis klein">Laut Tab „Finanzen“. Plan = SOLL für die ganze Saison.</p>
-      <ul class="fin-gruppen">${r.gruppen.map((g) => {
-        const k = finReiterZu(g.gruppe), ist = g.summe ? g.summe.istEin - g.summe.istAus : null, soll = g.summe ? g.summe.sollEin - g.summe.sollAus : 0;
-        const innen = `<span class="fin-name">${esc(g.gruppe)}${g.buchungen.length ? ` <small>${g.buchungen.length} ${g.buchungen.length === 1 ? 'Eintrag' : 'Einträge'}</small>` : ''}</span>
-          <span class="fin-werte">${ist === null ? '' : `<strong>${finBetrag(ist)}</strong><small>Plan ${finBetrag(soll)}</small>`}</span>`;
-        return `<li>${k ? `<a href="#${k}">${innen}<i aria-hidden="true">›</i></a>` : `<div>${innen}</div>`}</li>`;
-      }).join('')}</ul>
-      ${standZeile(r, ausGeraet)}</section>`;
+      <p class="hinweis klein">Plan = SOLL für die ganze Saison. Tippe auf eine Gruppe, um sie aufzuklappen.</p>${standZeile(r, ausGeraet)}</section>
+    <div class="fin-gruppen">${r.gruppen.map((g) => finGruppeKarte(g, r)).join('')}</div>`;
   const bg = r.budget || {};
-  $('finRest').innerHTML = kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe') + kassaTabelle(bg.monate, 'Budget je Monat (IST)') + finSheetLink(r);
+  $('finRest').innerHTML = kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe') + kassaTabelle(bg.monate, 'Budget je Monat (IST)');
+  finBinden($('finKopf'), r, 'finanzen');
 }
 
-function finSheetLink(r) { return r.sheet ? `<section class="karte"><p class="hinweis klein">Quelle: Tab „Finanzen“ der Obmann-Datei. Was dort steht oder geändert wird, erscheint hier beim nächsten Öffnen. Korrigieren und löschen geht im Sheet.</p>
-  <a class="pb-knopf pb-knopf-umriss" href="${esc(r.sheet)}" target="_blank" rel="noopener">${ikon('oeffnen', 16)}<span>Im Sheet öffnen</span></a></section>` : ''; }
+function finGruppeKarte(g, r) {
+  const k = finReiterZu(g.gruppe), ist = g.summe ? g.summe.istEin - g.summe.istAus : null, soll = g.summe ? g.summe.sollEin - g.summe.sollAus : 0;
+  const prae = k === 'gehalt' ? r.prae.filter((x) => x.status !== 'überwiesen') : [], n = g.buchungen.length;
+  const zahl = k === 'gehalt' ? `${prae.length} offene PRAE` : k === 'fin-beitrag' ? 'Beiträge der Mitglieder' : n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : 'noch kein Eintrag';
+  return `<details class="karte tr-knoten tr-karte fin-gruppe" data-auf="g:${esc(g.gruppe)}"${finOffen.has('g:' + g.gruppe) ? ' open' : ''}>
+    <summary><span class="fin-name">${esc(g.gruppe)}<small>${zahl}</small></span><span class="fin-werte">${ist === null ? '' : `<strong>${finBetrag(ist)}</strong><small>Plan ${finBetrag(soll)}</small>`}</span></summary>
+    ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
+    ${k === 'gehalt' ? `<h3>Offene PRAE (${prae.length})</h3>${finPraeKarten(prae)}` : k === 'fin-beitrag' ? '' : finEintraege(g, r)}
+    ${finMonate(g)}
+    ${k ? `<a class="pb-knopf pb-knopf-umriss fin-zum" href="#${k}"><span>${k === 'gehalt' ? 'Sätze und Archiv' : k === 'fin-beitrag' ? 'Offene Beiträge ansehen und abhaken' : 'Reiter öffnen'}</span></a>` : ''}</details>`;
+}
+
+const finOffen = new Set();   // aufgeklappte Karten bleiben beim Auffrischen offen
+
+function finStand(g) {
+  return g.stand ? `<ul class="liste-zahlen">${g.stand.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(typeof x.wert === 'number' && !/Anzahl|Teilnehmer/i.test(x.name) ? euro(x.wert) : x.wert)}</strong></li>`).join('')}</ul>` : '';
+}
+
+/** Überschrift mit rundem „+“ und darunter jede Zeile der Liste als eigene Karte. */
+function finEintraege(g, r) {
+  const darf = g.eintragen && (r.kannDirekt || r.kannBeantragen);
+  const liste = g.buchungen.slice().sort((a, b) => (b.datum || '9').localeCompare(a.datum || '9') || b.zeile - a.zeile);
+  return `<div class="fin-kopfzeile"><h3>Einträge (${liste.length})</h3>${darf ? `<button type="button" class="pb-knopf fin-plusknopf" data-fin-neu="${esc(g.gruppe)}" aria-label="Neuer Eintrag" title="Neuer Eintrag">${ikon('plus', 22)}</button>` : ''}</div>
+    ${liste.length ? `<div class="fin-buchungen">${liste.map((x) => finEintragKarte(g, x, r)).join('')}</div>` : `<p class="hinweis">Noch keine Einträge in dieser Saison.</p>`}
+    ${darf && !r.kannDirekt ? '<p class="hinweis klein">Dein Eintrag geht als Antrag an den Kassier. Nach seiner Bestätigung steht er hier. Ändern und löschen kann der Admin.</p>' : ''}`;
+}
+
+function finDatum(d) { return /^\d{4}-\d\d-\d\d$/.test(d) ? kurzDatum(d) + d.slice(0, 4) : d; }
+
+/** Eine Zeile der Liste: zugeklappt Bezeichnung, Datum und Betrag, aufgeklappt alle Spalten; ganz unten „Löschen“. */
+function finEintragKarte(g, x, r) {
+  const f = g.form || { bezeichnung: 'Bezeichnung', ein: true, aus: true, notiz: true, felder: [] }, auf = `e:${g.gruppe}:${x.zeile}`;
+  const zeile = (n, w) => `<div><dt>${esc(n)}</dt><dd>${w || '<span class="fin-leer">–</span>'}</dd></div>`;
+  const da = new Set(x.extras.map((e) => e.name));
+  const aendern = r.kannDirekt && x.pruef;
+  return `<details class="fin-eintrag" data-auf="${esc(auf)}"${finOffen.has(auf) ? ' open' : ''}>
+    <summary><span class="fin-name">${esc(x.bez || 'ohne Bezeichnung')}<small>${esc(finDatum(x.datum) || 'ohne Datum')}</small></span>
+      <span class="fin-werte">${x.ein ? `<strong class="fin-plus">+ ${esc(euro(x.ein))}</strong>` : ''}${x.aus ? `<strong class="minus">− ${esc(euro(x.aus))}</strong>` : ''}</span></summary>
+    <dl>${zeile('Datum', esc(finDatum(x.datum)))}${zeile(f.bezeichnung, esc(x.bez))}
+      ${x.extras.map((e) => zeile(e.name, esc(finDatum(String(e.wert))))).join('')}${f.felder.filter((y) => !da.has(y.name)).map((y) => zeile(y.name, y.typ === 'haken' ? 'nein' : '')).join('')}
+      ${f.ein || x.ein ? zeile('Einnahmen', x.ein ? esc(euro(x.ein)) : '') : ''}${f.aus || x.aus ? zeile('Ausgaben', x.aus ? esc(euro(x.aus)) : '') : ''}
+      ${f.notiz || x.notiz || x.beleg ? zeile('Notiz', esc(x.notiz) + (x.beleg ? `${x.notiz ? ' · ' : ''}<a href="${esc(x.beleg)}" target="_blank" rel="noopener">Beleg öffnen</a>` : '')) : ''}</dl>
+    ${aendern ? `<div class="fin-aktionen" data-gruppe="${esc(g.gruppe)}" data-zeile="${x.zeile}"><button type="button" class="pb-knopf pb-knopf-umriss" data-fin-aendern>${ikon('stift', 16)}<span>Bearbeiten</span></button>
+      <button type="button" class="pb-knopf pb-knopf-umriss knopf-warnung" data-fin-weg>${ikon('weg', 16)}<span>Löschen</span></button><p class="meldung" role="status" aria-live="polite"></p></div>` : ''}</details>`;
+}
+
+/** Offene PRAE als Karten (Trainergehalt): kommen aus den Abrechnungen, daher ohne „+“ und „Löschen“. */
+function finPraeKarten(liste) {
+  if (!liste.length) return '<p class="hinweis">Alles ausbezahlt.</p>';
+  return `<div class="fin-buchungen">${liste.map((x) => { const auf = `p:${x.name}:${x.jahr}-${x.monat}`; return `<details class="fin-eintrag" data-auf="${esc(auf)}"${finOffen.has(auf) ? ' open' : ''}>
+    <summary><span class="fin-name">${esc(x.name)}<small>${esc(MON[x.monat - 1])} ${x.jahr}</small></span><span class="fin-werte"><strong>${esc(euro(x.summe))}</strong><small>${esc(x.status)}</small></span></summary>
+    <dl><div><dt>Trainer:in</dt><dd>${esc(x.name)}</dd></div><div><dt>Monat</dt><dd>${esc(MON[x.monat - 1])} ${x.jahr}</dd></div><div><dt>Status</dt><dd>${esc(x.status)}</dd></div><div><dt>Summe</dt><dd>${esc(euro(x.summe))}</dd></div></dl>
+    <a class="pb-knopf pb-knopf-umriss fin-zum" href="#obmann"><span>Zur PRAE-Freigabe</span></a></details>`; }).join('')}</div>`;
+}
+
+/** „+“, „Bearbeiten“, „Löschen“ und das Merken der offenen Karten. k = Reiter, der danach neu lädt. */
+function finBinden(wurzel, r, k) {
+  const neuLaden = () => { cacheVerwerfen('antraege', 'finanzen', 'kassa'); if ($('seite').dataset.seite === k) finanzenLaden(k); };
+  const finden = (el) => { const d = el.closest('.fin-aktionen').dataset, g = r.gruppen.find((x) => x.gruppe === d.gruppe); return { g, x: g.buchungen.find((y) => y.zeile === Number(d.zeile)) }; };
+  wurzel.querySelectorAll('details[data-auf]').forEach((d) => d.addEventListener('toggle', () => { if (d.isConnected) finOffen[d.open ? 'add' : 'delete'](d.dataset.auf); }));
+  wurzel.querySelectorAll('[data-fin-neu]').forEach((b) => b.addEventListener('click', () => {
+    const d = finDialog(`Neuer Eintrag: ${b.dataset.finNeu}`);
+    antragFormOeffnen(d.querySelector('.fin-dialog-inhalt'), { gruppe: b.dataset.finNeu, direkt: r.kannDirekt }, () => setTimeout(() => { d.zu(); neuLaden(); }, 1200));
+  }));
+  wurzel.querySelectorAll('[data-fin-aendern]').forEach((b) => b.addEventListener('click', () => { const e = finden(b); finAendern(e.g, e.x, neuLaden); }));
+  wurzel.querySelectorAll('[data-fin-weg]').forEach((b) => b.addEventListener('click', async () => {
+    const e = finden(b), kasten = b.closest('.fin-aktionen'), m = kasten.querySelector('.meldung'), text = b.querySelector('span');
+    if (!b.dataset.sicher) {   // zweiter Tipp innerhalb von 5 Sekunden löscht
+      b.dataset.sicher = '1'; text.textContent = 'Wirklich löschen?'; b.classList.add('knopf-warn');
+      setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sicher; text.textContent = 'Löschen'; b.classList.remove('knopf-warn'); } }, 5000);
+      return;
+    }
+    kasten.querySelectorAll('button').forEach((y) => { y.disabled = true; });
+    m.textContent = 'Wird gelöscht …'; m.classList.remove('fehler');
+    const a = await api('kassaBuchungLoeschen', { token: lesen(SPEICHER.token), gruppe: e.g.gruppe, zeile: e.x.zeile, pruef: e.x.pruef }, 60000);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    m.textContent = a.text || (a.ok ? 'Eintrag gelöscht.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (a.ok) { finOffen.delete(`e:${e.g.gruppe}:${e.x.zeile}`); setTimeout(neuLaden, 900); return; }
+    kasten.querySelectorAll('button').forEach((y) => { y.disabled = false; });
+    delete b.dataset.sicher; text.textContent = 'Löschen'; b.classList.remove('knopf-warn');
+    if (a.fehler === 'STATUS') setTimeout(neuLaden, 2500);
+  }));
+}
+
+function finDialog(titel) {
+  const d = document.createElement('dialog');
+  d.className = 'kz-dialog fin-dialog'; d.setAttribute('aria-label', titel);
+  d.innerHTML = `<div class="kz-kopf"><h2>${esc(titel)}</h2><button type="button" class="knopf-mini" data-zu aria-label="Schließen">✕</button></div><div class="fin-dialog-inhalt"></div>`;
+  document.body.appendChild(d);
+  d.zu = () => { if (d.open) d.close(); d.remove(); };
+  d.addEventListener('close', () => d.remove());
+  window.addEventListener('hashchange', d.zu, { once: true });   // Zurück-Taste
+  d.querySelector('[data-zu]').addEventListener('click', d.zu);
+  d.showModal();
+  return d;
+}
+
+/** Bearbeiten: dieselben Spalten wie in der Liste, vorausgefüllt. Ein angehängter Beleg bleibt. */
+function finAendern(g, x, danach) {
+  const fo = g.form, d = finDialog('Eintrag bearbeiten'), z = (v) => (v ? String(v).replace('.', ',') : '');
+  d.querySelector('.fin-dialog-inhalt').innerHTML = `<form class="formular" id="formFinAendern">
+      <label>Datum <input type="date" name="datum" required></label>
+      <label>${esc(fo.bezeichnung)} <input name="bezeichnung" maxlength="120" required></label>
+      <div class="fin-felder">${fo.felder.map(finFeldHtml).join('')}
+        ${fo.ein ? '<label>Einnahmen € <input name="ein" inputmode="decimal" placeholder="0,00"></label>' : ''}
+        ${fo.aus && !fo.ausTeile ? '<label>Ausgaben € <input name="aus" inputmode="decimal" placeholder="0,00"></label>' : ''}</div>
+      ${fo.ausTeile ? '<p class="hinweis klein">Die Ausgaben ergeben sich aus den Teilbeträgen.</p>' : ''}
+      ${fo.notiz ? '<label>Notiz <input name="notiz" maxlength="300"></label>' : ''}
+      <button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Speichern</span></button>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  const f = d.querySelector('form'), feld = (n, w) => { if (f.elements[n]) f.elements[n].value = w; };
+  feld('datum', /^\d{4}-/.test(x.datum) ? x.datum : ''); feld('bezeichnung', x.bez); feld('ein', z(x.ein)); feld('aus', z(x.aus)); feld('notiz', x.notiz);
+  f.querySelectorAll('[data-extra]').forEach((el) => {
+    const w = (x.roh || {})[el.dataset.extra];
+    if (el.type === 'checkbox') { el.checked = w === true; return; }
+    if (w === undefined) return;
+    if (el.tagName === 'SELECT' && !Array.from(el.options).some((o) => o.value === String(w))) el.add(new Option(String(w)));
+    el.value = String(w);
+  });
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const extras = {}, wert = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+    f.querySelectorAll('[data-extra]').forEach((el) => { const w = el.type === 'checkbox' ? el.checked : el.value.trim(); if (w) extras[el.dataset.extra] = w; });
+    schreibAnfrage(f, 'kassaBuchungAendern', { gruppe: g.gruppe, zeile: x.zeile, pruef: x.pruef, datum: wert('datum'), bezeichnung: wert('bezeichnung'), ein: wert('ein'), aus: wert('aus'), notiz: wert('notiz'), extras },
+      () => setTimeout(() => { d.zu(); danach(); }, 900));
+  });
+}
 
 /** Monate mit Werten als Tabelle (zugeklappt). */
 function finMonate(g) {
@@ -4724,14 +4973,6 @@ function finMonate(g) {
   if (!zeilen.length) return '';
   return `<details class="fin-monate"><summary>Monate: Plan und IST</summary><div class="tabelle-scroll"><table class="tabelle"><thead><tr><th>Monat</th><th>Plan Einn.</th><th>Plan Ausg.</th><th>IST Einn.</th><th>IST Ausg.</th></tr></thead>
     <tbody>${zeilen.map((m) => `<tr><th scope="row">${esc(m.name)}</th>${[m.sollEin, m.sollAus, m.istEin, m.istAus].map((x) => `<td>${x ? esc(euro(x)) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-}
-
-function finBuchungZeile(x) {
-  const datum = /^\d{4}-/.test(x.datum) ? kurzDatum(x.datum) + x.datum.slice(0, 4) : x.datum || 'ohne Datum';
-  const ein = x.ein ? `<strong class="fin-plus">+ ${esc(euro(x.ein))}</strong>` : '', aus = x.aus ? `<strong class="minus">− ${esc(euro(x.aus))}</strong>` : '';
-  const extras = x.extras.map((e) => esc(e.name) + ': ' + esc(/^\d{4}-\d\d-\d\d$/.test(e.wert) ? kurzDatum(e.wert) + e.wert.slice(0, 4) : e.wert)).join(' · ');
-  return `<li><div class="fin-zeile"><span><strong>${esc(x.bez || 'ohne Bezeichnung')}</strong><small>${esc(datum)}</small></span><span class="fin-werte">${ein}${aus}</span></div>
-    ${extras ? `<p class="klein">${extras}</p>` : ''}${x.notiz || x.beleg ? `<p class="klein">${esc(x.notiz)}${x.beleg ? `${x.notiz ? ' · ' : ''}<a href="${esc(x.beleg)}" target="_blank" rel="noopener">Beleg öffnen</a>` : ''}</p>` : ''}</li>`;
 }
 
 /** Ausbezahlte PRAE (Status „überwiesen“) – nur diese kommen ins Archiv. */
@@ -4747,39 +4988,25 @@ function finPraeArchiv(liste) {
 
 function finGruppe(k, r, ausGeraet) {
   const g = r.gruppen.find((x) => finRegel(k).test(x.gruppe)), titel = SEITEN[k].titel;
-  if (!g) { $('finKopf').innerHTML = `<section class="karte"><h2>${esc(titel)}</h2><p class="hinweis">Diese Gruppe gibt es im Tab „Finanzen“ nicht (mehr).</p></section>`; $('finRest').innerHTML = finSheetLink(r); return; }
-  const darf = g.eintragen && (r.kannDirekt || r.kannBeantragen);
+  if (!g) { $('finKopf').innerHTML = `<section class="karte"><h2>${esc(titel)}</h2><p class="hinweis">Diese Gruppe gibt es im Tab „Finanzen“ nicht (mehr).</p></section>`; $('finRest').innerHTML = ''; return; }
   $('finKopf').innerHTML = `<section class="karte"><h2>${esc(g.gruppe)}</h2>
       ${r.hinweis && k !== 'gehalt' && k !== 'fin-beitrag' ? `<p class="meldung fehler">${esc(r.hinweis)}</p>` : ''}
-      ${g.summe ? finKacheln(g.summe) : ''}
-      ${g.stand ? `<ul class="liste-zahlen">${g.stand.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(typeof x.wert === 'number' && !/Anzahl|Teilnehmer/i.test(x.name) ? euro(x.wert) : x.wert)}</strong></li>`).join('')}</ul>` : ''}
+      ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
       ${g.text ? `<p class="hinweis klein">${esc(g.text)}</p>` : ''}
-      ${k === 'fin-beitrag' ? '<p class="hinweis klein">Einträge entstehen hier durch Abhaken: „bezahlt“ setzt den Haken in der Memberlist, die Summen rechnet das Sheet.</p>' : ''}
-      ${k === 'gehalt' ? '<p class="hinweis klein">Einträge sind hier die PRAE der Trainer:innen – prüfen und freigeben unter „PRAE-Freigabe“.</p>' : ''}
-      ${darf ? `<button type="button" class="pb-knopf" id="finNeu"${$('formAntrag') ? ' hidden' : ''}>${ikon('plus', 16)}<span>Neuer Eintrag</span></button>
-        ${r.kannDirekt ? '' : '<p class="hinweis klein">Dein Eintrag geht als Antrag an den Kassier. Nach seiner Bestätigung steht er im Sheet und hier.</p>'}` : ''}
+      ${k === 'fin-beitrag' ? '<p class="hinweis klein">Hier entsteht jeder Eintrag durch Abhaken: „bezahlt“ setzt den Haken beim Mitglied, noch einmal tippen nimmt ihn zurück.</p>' : ''}
+      ${k === 'gehalt' ? '<p class="hinweis klein">Einträge sind hier die PRAE der Trainer:innen. Sie kommen aus den Abrechnungen – prüfen und freigeben unter „PRAE-Freigabe“.</p>' : ''}
       ${finMonate(g)}${standZeile(r, ausGeraet)}</section>`;
-  if (darf) $('finNeu').addEventListener('click', async () => {
-    const opt = { gruppe: g.gruppe, direkt: r.kannDirekt }, form = $('finForm');
-    $('finNeu').hidden = true;
-    form.innerHTML = '<section class="karte"><h2>Neuer Eintrag</h2><div id="finFormZiel"></div><button type="button" class="pb-knopf pb-knopf-umriss" id="finZu"><span>Schließen</span></button></section>';
-    const zu = () => { form.innerHTML = ''; if ($('finNeu')) $('finNeu').hidden = false; };
-    $('finZu').addEventListener('click', zu);
-    await antragFormOeffnen($('finFormZiel'), opt, () => setTimeout(() => { if ($('seite').dataset.seite === k) finanzenLaden(k); }, 1200));
-  });
   if (k === 'gehalt') {
     const offen = r.prae.filter((x) => x.status !== 'überwiesen');
-    $('finRest').innerHTML = `<section class="karte"><h2>Offene PRAE (${offen.length})</h2>${offen.length ? `<ul class="liste-zahlen">${offen.map((x) => `<li><span>${esc(x.name)}</span><span>${esc(MON[x.monat - 1])} ${x.jahr} · ${esc(x.status)}</span><strong>${esc(euro(x.summe))}</strong></li>`).join('')}</ul>` : '<p class="hinweis">Alles ausbezahlt.</p>'}
-      <a class="pb-knopf pb-knopf-umriss" href="#obmann"><span>Zur PRAE-Freigabe</span></a></section>${finPraeArchiv(r.prae)}`;
-    return;
+    $('finRest').innerHTML = `<section class="karte"><h2>Offene PRAE (${offen.length})</h2>${finPraeKarten(offen)}</section>${finPraeArchiv(r.prae)}`;
+  } else {
+    $('finRest').innerHTML = `<div id="finAntraege"></div>${k === 'fin-beitrag' ? '' : `<section class="karte">${finEintraege(g, r)}</section>`}`;
+    if (finAntraegeStand) finAntraegeZeigen(k, finAntraegeStand);
   }
-  const liste = g.buchungen.slice().sort((a, b) => (b.datum || '9').localeCompare(a.datum || '9') || b.zeile - a.zeile);
-  $('finRest').innerHTML = `<div id="finAntraege"></div>${k === 'fin-beitrag' ? '' : `<section class="karte"><h2>Einträge (${liste.length})</h2>
-      ${liste.length ? `<ul class="fin-buchungen">${liste.map(finBuchungZeile).join('')}</ul>` : '<p class="hinweis">Noch keine Einträge in dieser Saison.</p>'}</section>`}${finSheetLink(r)}`;
-  if (finAntraegeStand) finAntraegeZeigen(k, finAntraegeStand);
+  finBinden($('finRest'), r, k);
 }
 
-/** Eigene und fremde offene Anträge dieser Gruppe – sie stehen noch nicht im Sheet. */
+/** Eigene und fremde offene Anträge dieser Gruppe – sie sind noch nicht gebucht. */
 function finAntraegeZeigen(k, r) {
   finAntraegeStand = r;
   const ziel = $('finAntraege'), offen = (r.liste || []).filter((x) => x.status === 'Offen' && finRegel(k).test(x.gruppe));
@@ -5438,6 +5665,12 @@ function koepfeZeilen(z, umtragen) {
 function umtragenBinden(ziel, t, fertig) {
   const zonen = [...ziel.querySelectorAll('.td-koepfe[data-zone]')];
   if (zonen.length < 2) return;
+  koepfeZiehen(zonen, zonen.flatMap((zone) => [...zone.querySelectorAll('.pkopf-link')].map((el) => ({ el, von: zone.dataset.zone }))),
+    (el, z, von) => umtragenFragen(t, el.querySelector('[data-pk]').dataset.pk, von === 'zu' ? 'ab' : 'zu', fertig));
+}
+
+/** Köpfe zwischen Ablagezonen ziehen. griffe = [{ el, von }]; ablegen(el, zone | null, von) – null = gehalten, aber nicht gezogen. */
+function koepfeZiehen(zonen, griffe, ablegen) {
   let zug = null, zuletzt = 0;
   const zoneBei = (x, y) => zonen.find((z) => { const r = z.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 6 && y <= r.bottom + 6; });
   const haltTouch = (e) => { if (zug && zug.an) e.preventDefault(); };
@@ -5481,14 +5714,14 @@ function umtragenBinden(ziel, t, fertig) {
     if (!z.an) return;
     zuletzt = Date.now();
     z.geist.remove(); z.el.classList.remove('um-quelle'); document.body.classList.remove('um-zieht'); zonen.forEach((q) => q.classList.remove('um-ziel'));
-    if (!abbruch && (z.ziel || !z.bewegt)) umtragenFragen(t, z.k, z.von === 'zu' ? 'ab' : 'zu', fertig);
+    if (!abbruch && (z.ziel || !z.bewegt)) ablegen(z.el, z.ziel, z.von);
   };
   const hoch = () => ende(false), aus = () => ende(true);
-  zonen.forEach((zone) => zone.querySelectorAll('.pkopf-link').forEach((el) => {
+  griffe.forEach(({ el, von }) => {
     el.draggable = false; el.classList.add('um-kopf');
     el.addEventListener('pointerdown', (e) => {
       if (zug || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      zug = { el, id: e.pointerId, k: el.querySelector('[data-pk]').dataset.pk, von: zone.dataset.zone, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, maus: e.pointerType === 'mouse' };
+      zug = { el, id: e.pointerId, von, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, maus: e.pointerType === 'mouse' };
       zug.uhr = setTimeout(an, 320);
       window.addEventListener('pointermove', bewegen); window.addEventListener('pointerup', hoch); window.addEventListener('pointercancel', aus);
       document.addEventListener('touchmove', haltTouch, { passive: false });
@@ -5496,7 +5729,7 @@ function umtragenBinden(ziel, t, fertig) {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('dragstart', (e) => e.preventDefault());
     el.addEventListener('click', (e) => { if (Date.now() - zuletzt < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  }));
+  });
 }
 
 /** Rückfrage beim Umtragen: bei „Absagen“ mit Grund. */
@@ -5861,6 +6094,7 @@ const IKON = {
   datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
   bild: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
   pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  stift: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 19 4 20ZM14 6.5l3.5 3.5"/>',
   weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
