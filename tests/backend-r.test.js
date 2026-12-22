@@ -224,12 +224,18 @@ pruef(!EMB.some(e => tx.includes(e)), 'keine Namen/Adressen');
 pruef(Object.keys(r.spieltage[0]).sort().join() === 'beginn,bezeichnung,datum,heim,kader,live,ort', 'nur Team-Felder ' + Object.keys(r.spieltage[0]));
 // alles andere ist gesperrt – jede Aktion aus dem Verteiler
 const alle = [...new Set([...src.matchAll(/case '(\w+)':\s*return appMitSitzung_/g)].map(m => m[1]))];
-const darf = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild'];
+const darf = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild', 'profilBild'];
 const offen = alle.filter(a => !darf.includes(a)).filter(a => ['spieler', 'trainer', 'obmann', 'kassier', ''].some(an => call({ aktion: a, token: fan, ansicht: an }).fehler !== 'ROLLE'));
 pruef(alle.length > 100 && !offen.length, alle.length + ' Aktionen, offen: ' + offen);
 pruef(call({ aktion: 'gast', token: sepp }).fehler === 'ROLLE' && call({ aktion: 'fan', token: basti }).fehler === 'ROLLE', 'Mitglieder sind keine Fans');
 pruef(call({ aktion: 'ich', token: fan }).benutzer.fan === true, 'ich');
 r = call({ aktion: 'fanKader', token: fan, kader: ['Kleinfeld'] }); pruef(r.ok && FT.z[2][9] === 'Kleinfeld', 'Lieblingskader');
+// Foto des Fans: nur mit Zustimmung, sichtbar über die Fan-Liste des einladenden Mitglieds, beim Austritt gelöscht
+const FOTO = 'data:image/jpeg;base64,' + Buffer.from('fanfoto').toString('base64');
+pruef(!call({ aktion: 'profilBild', token: fan, bild: FOTO }).ok, 'Foto nur mit Zustimmung');
+r = call({ aktion: 'profilBild', token: fan, bild: FOTO, zustimmung: true }); pruef(r.ok && call({ aktion: 'fan', token: fan }).bild === FOTO && call({ aktion: 'fan', token: fan }).von === 'Sepp', 'Foto gespeichert ' + JSON.stringify(r));
+const fk = call({ aktion: 'fanListe', token: sepp }).liste[0].k; pruef(/^[0-9a-f]{24}$/.test(fk) && call({ aktion: 'bilder', token: sepp, keys: [fk] }).bilder[fk] === FOTO, 'Mitglied sieht das Foto');
+pruef(call({ aktion: 'bilder', token: fan, keys: [fk] }).fehler === 'ROLLE', 'Fans fragen keine Bilder ab');
 r = call({ aktion: 'uebergabe', token: fan }); const ue = call({ aktion: 'uebergabeEinloesen', code: r.code }); pruef(ue.ok && ue.benutzer.fan, 'Startbildschirm-Übergabe ' + JSON.stringify(ue));
 // Listen und Sperren
 pruef(call({ aktion: 'fanListe', token: sepp }).liste.length === 1 && call({ aktion: 'fanListe', token: toni }).liste.length === 0 && call({ aktion: 'fanListe', token: basti, ansicht: 'trainer' }).liste.length === 0, 'nur eigene');
@@ -239,11 +245,12 @@ pruef(!call({ aktion: 'fanStatus', token: toni, id: 'F0001', art: 'sperren' }).o
 pruef(call({ aktion: 'fanStatus', token: sepp, id: 'F0001', art: 'sperren' }).ok && call({ aktion: 'fan', token: fan }).fehler === 'SITZUNG', 'gesperrt = sofort draußen');
 pruef(!call({ aktion: 'fanStatus', token: sepp, id: 'F0001', art: 'entsperren' }).ok && call({ aktion: 'fanStatus', token: philipp, id: 'F0001', art: 'entsperren' }).ok && call({ aktion: 'fan', token: fan }).ok, 'nur Obmann gibt frei');
 pruef(!call({ aktion: 'fanStatus', token: sepp, id: 'F0001', art: 'loeschen' }).ok && call({ aktion: 'fanAustreten', token: fan }).ok && call({ aktion: 'fan', token: fan }).fehler === 'SITZUNG' && !FT.z[2], 'Austritt löscht alles');
+pruef(!call({ aktion: 'bilder', token: sepp, keys: [fk] }).bilder[fk], 'Austritt löscht auch das Foto');
 r = call({ aktion: 'fanQr', token: basti }); r = call({ aktion: 'fanEinloesen', code: r.link.split('=')[1], name: 'Opa' });
 pruef(FT.z[2][1] === 'F0002' && call({ aktion: 'fan', token: fan }).fehler === 'SITZUNG', 'Nummer wird nie neu vergeben');
 pruef(call({ aktion: 'fanStatus', token: philipp, id: 'F0002', art: 'loeschen' }).ok, 'Obmann löscht');
-for (let i = 0; i < 10; i++) pruef(call({ aktion: 'fanQr', token: toni }).ok, 'Code ' + i);
-pruef(call({ aktion: 'fanQr', token: toni }).fehler === 'ZUVIEL', 'höchstens 10 offene');
+for (let i = 0; i < 25; i++) pruef(call({ aktion: 'fanQr', token: toni }).ok, 'Code ' + i);
+pruef(call({ aktion: 'fanListe', token: toni }).liste.length === 25, 'kein Limit (Basti 22.12.)');
 r = call({ aktion: 'fanListe', token: toni }).liste[0]; pruef(r.status === 'Offen' && call({ aktion: 'fanStatus', token: toni, id: r.id, art: 'zurueckziehen' }).ok && call({ aktion: 'fanQr', token: toni }).ok, 'zurückziehen');
 FT.z.slice(2).forEach(z => { z[6] = plus(-1); }); pruef(call({ aktion: 'fanQr', token: toni }).ok && FT.z.slice(2).filter(z => z[8]).length === 1, 'abgelaufene aufgeräumt');
 // ── Instagram ──
@@ -275,5 +282,15 @@ pushes.length = 0; antwort = () => ({ code: 400, d: { error: { code: 190, messag
 for (let i = 0; i < 2; i++) pruef(/^Fehler/.test(ctx.AppInstagramJetzt()), 'Fehler gemeldet'); pruef(pushes.length === 1, 'nur eine Nachricht ' + pushes.length);
 pruef(call({ aktion: 'instagram', token: sepp }).beitraege.length === 2 && call({ aktion: 'instagram', token: philipp, ansicht: 'obmann' }).einrichtung.fehler, 'Beiträge bleiben, Obmann sieht den Fehler');
 antwort = null; const altF = ctx.UrlFetchApp.fetch; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); props.ML_ABGLEICH_AM = String(Date.now()); st = JSON.parse(props.INSTAGRAM_STAND); st.versuch = 0; props.INSTAGRAM_STAND = JSON.stringify(st); ctx.AppViertelstunde(); ctx.UrlFetchApp.fetch = altF;
+// 0.9.51: neue Meta-Apps (Unified Login) – anderer Server, Konto-ID suchen, Ablauf prüfen
+const T2 = 'EAAneu456'; let konten = [{ id: '999', username: 'basti_ib' }, { id: '17841400000000001', username: 'usc_eugendorf_volleyball' }], bis = 0;
+antwort = u => { const x = new URL(u); if (x.hostname !== 'graph.facebook.com') return null; if (x.searchParams.get('access_token') !== T2) return { code: 400, d: { error: { code: 190, message: 'x' } } };
+  if (/debug_token$/.test(x.pathname)) return { d: { data: { is_valid: true, expires_at: bis } } }; if (/me\/assigned_instagram_accounts$/.test(x.pathname)) return { d: { data: konten } };
+  return /^\/v[\d.]+\/17841400000000001\/media$/.test(x.pathname) ? { d: { data: POSTS } } : { code: 400, d: { error: { code: 100, message: 'falsch ' + x.pathname } } }; };
+props.INSTAGRAM_TOKEN = T2; web = []; pushes.length = 0; r = ctx.AppInstagramJetzt(); pruef(/Alles in Ordnung/.test(r) && /läuft nicht ab/.test(r) && !web.some(u => /graph\.instagram/.test(u)), 'Unified Login ' + r);
+web = []; ctx.AppInstagramJetzt(); pruef(web.filter(u => /graph\.facebook/.test(u)).length === 1 && !pushes.length, 'Konto und Ablauf gemerkt');
+bis = Math.floor((Date.now() + 5 * tag) / 1000); st = JSON.parse(props.INSTAGRAM_STAND); st.geprueft = 0; props.INSTAGRAM_STAND = JSON.stringify(st); r = ctx.AppInstagramJetzt(); ctx.AppInstagramJetzt(); pruef(/gilt bis \d/.test(r) && pushes.length === 1, 'Warnung vor Ablauf, einmal ' + r + pushes.length);
+konten = [{ id: '999', username: 'basti_ib' }]; delete props.INSTAGRAM_STAND; pruef(/gehört nicht zu @usc_eug/.test(ctx.AppInstagramJetzt()), 'falsches Konto erkannt'); konten = []; pruef(/keinen Zugriff/.test(ctx.AppInstagramJetzt()), 'kein Konto');
+antwort = null; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); ctx.UrlFetchApp.fetch = altF; pruef(!prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(T2), 'neues Token steht nirgends');
 pruef(prot.length > 3 && !prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(TOK), 'Token steht nirgends: ' + prot.join('|').slice(0, 300));
 console.log('backend-r: ' + ok + ' Prüfungen ok');

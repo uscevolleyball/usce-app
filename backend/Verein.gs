@@ -3340,14 +3340,20 @@ function appBildLesen_(key) {
   return url;
 }
 
+/** Foto einer Person löschen (Datei, Verweis, Zwischenspeicher); h = Schlüssel-Hash. */
+function appBildEntfernen_(h) {
+  var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('PB_' + h);
+  if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (x) { } }
+  if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
+  CacheService.getScriptCache().put('pb:' + h, '', 21600);
+}
+
 function appProfilBild_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
   var key = appPersonKey_(b.email, b.name), h = appKeyHash_(key), pr = PropertiesService.getScriptProperties();
   var altId = pr.getProperty('PB_' + h);
   if (a.entfernen) {
-    if (altId) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
-    if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PB_' + h); else pr.setProperty('PB_' + h, '');
-    CacheService.getScriptCache().put('pb:' + h, '', 21600);
+    appBildEntfernen_(h);
     appCacheNachSchreiben_(b);
     return { ok: true, bild: '', text: 'Profilbild entfernt.' };
   }
@@ -4762,7 +4768,7 @@ function appSocialStart_(b, h) {
 // „App-Benutzer“ – damit tauchen sie in keiner Mitglieder-, Kader-, Mail- oder Push-Liste auf. Erlaubt sind nur APP_FAN_AKTIONEN (App.gs):
 // Spieltage und Livestreams auf Team-Ebene, Instagram, Fanshop. Nie: Namen, Bilder, Chat, Fahrgemeinschaft, Anwesenheit, Social Media.
 
-var APP_TAB_FANS = 'App-Fans', APP_FAN_DOMAIN = 'fan.usce.invalid', APP_FAN_TAGE = 7, APP_FAN_OFFEN_MAX = 10;
+var APP_TAB_FANS = 'App-Fans', APP_FAN_DOMAIN = 'fan.usce.invalid', APP_FAN_TAGE = 7;
 var APP_KOPF_FANS = ['Code (Hash)', 'Fan-ID', 'Name', 'Eingeladen von (E-Mail)', 'Eingeladen von', 'Erstellt', 'Gültig bis', 'Angemeldet am', 'Status', 'Lieblingskader', 'Gesperrt von'];
 var APP_FAN_ST = { OFFEN: 'Offen', AKTIV: 'Aktiv', GESPERRT: 'Gesperrt' };
 
@@ -4784,11 +4790,11 @@ function appFanBenutzer_(email) {
   var f = appFanZeilen_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) { return x.id === id && x.status === APP_FAN_ST.AKTIV; })[0];
   if (!f) return null;
   return { name: f.name, vorname: f.name, email: email, rollen: ['fan'], trainerDatei: '', kader: [], coTrainings: false, spielt: [], mitgliedsId: '',
-    sichtbar: APP_SICHTBAR_VORSTAND, unterschrift: '', zeile: 0, fan: { id: id, zeile: f.zeile, lieblinge: f.kader } };
+    sichtbar: APP_SICHTBAR_VORSTAND, unterschrift: '', zeile: 0, fan: { id: id, zeile: f.zeile, lieblinge: f.kader, von: appVorname_(f.von) } };
 }
 function appFanDarfEinladen_(b) { return !b.fan && !appIstNurGast_(b) && !(b.mitgliedsId && appGesperrtInaktiv_(b)); }
 
-/** Mitglied erstellt einen Fan-QR: gilt für eine Person und 7 Tage. */
+/** Mitglied erstellt einen Fan-QR: gilt für eine Person und 7 Tage. Beliebig viele Fans und Codes je Mitglied (Basti 22.12.). */
 function appFanQr_(b) {
   if (!appFanDarfEinladen_(b)) return appFehler_('ROLLE', 'Nur Vereinsmitglieder können Fans einladen.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), token = appZufallsToken_(), jetzt = new Date(), bis = new Date(jetzt.getTime() + APP_FAN_TAGE * 86400000);
@@ -4798,9 +4804,6 @@ function appFanQr_(b) {
     var s = appFanTab_(o), zeilen = appFanZeilen_(o);
     for (var i = zeilen.length - 1; i >= 0; i--) {   // abgelaufene, nie benutzte Codes aufräumen
       if (zeilen[i].status === APP_FAN_ST.OFFEN && !(zeilen[i].bis instanceof Date && zeilen[i].bis >= jetzt)) { s.deleteRow(zeilen[i].zeile); zeilen.splice(i, 1); }
-    }
-    if (zeilen.filter(function (x) { return x.status === APP_FAN_ST.OFFEN && x.mail === b.email; }).length >= APP_FAN_OFFEN_MAX) {
-      return appFehler_('ZUVIEL', 'Du hast schon ' + APP_FAN_OFFEN_MAX + ' offene Fan-Codes. Bitte zuerst einen zurückziehen.');
     }
     var z = Math.max(s.getLastRow() + 1, APP.R0);
     s.getRange(z, 1, 1, APP_KOPF_FANS.length).setValues([[appHash_(token), '', '', b.email, b.name, jetzt, bis, '', APP_FAN_ST.OFFEN, '', '']]);
@@ -4836,7 +4839,7 @@ function appFanEinloesen_(a) {
     appFanTab_(o).getRange(f.zeile, 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(name), f.mail, f.von, f.erstellt, f.bis, new Date(), APP_FAN_ST.AKTIV, kader.join(', '), '']]);
   } finally { lock.releaseLock(); }
   var mail = appFanMail_(id), sz = appSitzungAnlegen_(mail, a.geraet), b = appFanBenutzer_(mail);
-  appPushAn_([f.mail], { titel: 'Neuer Fan: ' + name, text: 'Hat deinen Fan-Code verwendet.', url: './#start', tag: 'fan-' + id });
+  appPushAn_([f.mail], { titel: 'Neuer Fan: ' + name, text: 'Hat deinen Fan-Code verwendet.', url: './#profil', tag: 'fan-' + id });
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b), text: 'Willkommen, ' + name + '!' };
 }
 /** Text im Sheet nie als Formel. */
@@ -4860,7 +4863,7 @@ function appFan_(b) {
     }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); }) };
     appCacheSchreiben_(key, d, 300);
   }
-  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: b.fan.lieblinge, stand: new Date().toISOString() };
+  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: b.fan.lieblinge, von: b.fan.von, bild: appBildLesen_(appPersonKey_(b.email, b.name)), stand: new Date().toISOString() };
 }
 function appFanKader_(b, a) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
@@ -4873,17 +4876,17 @@ function appFanKader_(b, a) {
   } finally { lock.releaseLock(); }
   return { ok: true, lieblinge: kader, text: 'Gespeichert.' };
 }
-/** Fan löscht den eigenen Zugang samt Namen. */
+/** Fan löscht den eigenen Zugang samt Namen und Foto. */
 function appFanAustreten_(b) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
   appFanEntfernen_(b.fan.id);
   return { ok: true, text: 'Dein Fan-Zugang ist gelöscht.' };
 }
 function appFanEntfernen_(id) {
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), mail = appFanMail_(id);
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), mail = appFanMail_(id), f;
   lock.waitLock(20000);
   try {
-    var f = appFanZeilen_(o).filter(function (x) { return x.id === id; })[0];
+    f = appFanZeilen_(o).filter(function (x) { return x.id === id; })[0];
     if (f) appFanTab_(o).deleteRow(f.zeile);
     var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1;
     if (n > 0) {
@@ -4891,6 +4894,7 @@ function appFanEntfernen_(id) {
       for (var i = w.length - 1; i >= 0; i--) if (w[i][0] === mail) s.deleteRow(APP.R0 + i);
     }
   } finally { lock.releaseLock(); }
+  if (f) appBildEntfernen_(appKeyHash_(appPersonKey_(mail, f.name)));
 }
 /** Eigene Fans und offene Codes; in der Ansicht Obmann alle (mit einladender Person). */
 function appFanListe_(b, a) {
@@ -4899,7 +4903,7 @@ function appFanListe_(b, a) {
   var liste = appFanZeilen_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) {
     return (alle || x.mail === b.email) && (x.status !== APP_FAN_ST.OFFEN || (x.bis instanceof Date && x.bis >= jetzt));
   }).map(function (x) {
-    return { id: x.id || x.hash.slice(0, 16), name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
+    return { id: x.id || x.hash.slice(0, 16), k: x.id ? appKeyHash_(appPersonKey_(appFanMail_(x.id), x.name)) : '', name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
   });
   return { ok: true, alle: alle, liste: liste, kannAendern: !b.nurLesen, stand: new Date().toISOString() };
 }
@@ -4936,21 +4940,24 @@ function appFanStatus_(b, a) {
 }
 
 // ═════════════════════════════ 0.9.49 Instagram (Basti 19.12.) ═════════════════════════════
-// Offizielle „Instagram API with Instagram Login“: liest nur die eigenen Beiträge des Vereinskontos. Skripteigenschaft INSTAGRAM_TOKEN trägt
+// Offizielle Instagram API, zwei Arten von Token (am Anfang erkennbar): „Unified Login“ (neue Meta-Apps, graph.facebook.com, 0.9.51) und das
+// ältere „Instagram Login“ (IG…, graph.instagram.com). Liest nur die eigenen Beiträge des Vereinskontos. Skripteigenschaft INSTAGRAM_TOKEN trägt
 // Basti selbst ein (nie im Code oder Chat). Stündlich (AppViertelstunde) kommen die letzten 30 Beiträge in den Tab „App-Instagram“, die Bilder in den
 // Vereins-Drive „App Instagram“ (privat; Geräte der Mitglieder und Fans reden dadurch nicht mit Meta). Der Tab spiegelt Instagram: Was dort gelöscht
-// wird, verschwindet auch hier. Haken „Zeigen“ weg = in der App ausgeblendet. Das Token gilt 60 Tage und wird wöchentlich verlängert.
+// wird, verschwindet auch hier. Haken „Zeigen“ weg = in der App ausgeblendet. Das ältere Token gilt 60 Tage und wird wöchentlich verlängert.
+// Das neue läuft in der Regel nicht ab; hat es doch ein Ablaufdatum, bekommt der Obmann 10 Tage vorher eine Nachricht.
 
-var APP_TAB_INSTA = 'App-Instagram', APP_INSTA_ORDNER = 'App Instagram', APP_INSTA_API = 'https://graph.instagram.com/', APP_INSTA_VERSION = 'v26.0';
+var APP_TAB_INSTA = 'App-Instagram', APP_INSTA_ORDNER = 'App Instagram', APP_INSTA_API = 'https://graph.instagram.com/', APP_INSTA_API_NEU = 'https://graph.facebook.com/', APP_INSTA_KONTO = 'usc_eugendorf_volleyball', APP_INSTA_VERSION = 'v26.0';
 var APP_KOPF_INSTA = ['Zeigen', 'ID', 'Zeit', 'Art', 'Text', 'Link', 'Bild (Datei-ID)'];
-var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 7, NEWS_MAX: 3, ERNEUERN_TAGE: 7 };
+var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 7, NEWS_MAX: 3, ERNEUERN_TAGE: 7, WARNEN_TAGE: 10 };
 
 function appInstaToken_() { return String(PropertiesService.getScriptProperties().getProperty('INSTAGRAM_TOKEN') || '').trim(); }
+function appInstaUnified_() { return !/^IG/.test(appInstaToken_()); }
 /** Fehlertexte von UrlFetchApp enthalten die Adresse samt Token – vor jedem Protokollieren entfernen. */
 function appInstaOhneToken_(t) {
   var tok = appInstaToken_(); t = String(t);
   if (tok) t = t.split(tok).join('***');
-  return t.replace(/access_token=[^&\s"']+/g, 'access_token=***');
+  return t.replace(/(access|input)_token=[^&\s"']+/g, '$1_token=***');
 }
 function appInstaFaellig_() {
   if (!appInstaToken_()) return false;
@@ -4958,7 +4965,7 @@ function appInstaFaellig_() {
 }
 function appInstaHolen_(pfad, werte) {
   var q = Object.keys(werte).map(function (k) { return k + '=' + encodeURIComponent(werte[k]); }).concat('access_token=' + encodeURIComponent(appInstaToken_())).join('&');
-  var r = UrlFetchApp.fetch(APP_INSTA_API + pfad + '?' + q, { muteHttpExceptions: true }), d = null;
+  var r = UrlFetchApp.fetch((appInstaUnified_() ? APP_INSTA_API_NEU : APP_INSTA_API) + pfad + '?' + q, { muteHttpExceptions: true }), d = null;
   try { d = JSON.parse(r.getContentText()); } catch (x) { d = null; }
   if (r.getResponseCode() !== 200 || !d || d.error) {
     var e = new Error('Instagram meldet: ' + appInstaOhneToken_(d && d.error && d.error.message || 'HTTP ' + r.getResponseCode()).slice(0, 160));
@@ -4968,6 +4975,20 @@ function appInstaHolen_(pfad, werte) {
   return d;
 }
 
+/** Unified Login: Das Token kennt mehrere Konten – die ID des Vereinskontos suchen (wird gemerkt). */
+function appInstaKonto_() {
+  var pfad = APP_INSTA_VERSION + '/me/assigned_instagram_accounts', l = appInstaHolen_(pfad, { fields: 'id,username' }).data || [];
+  var k = l.filter(function (x) { return String(x.username || '').toLowerCase() === APP_INSTA_KONTO; })[0];
+  if (!k && l.length === 1 && !l[0].username) k = l[0];
+  if (!k || !/^\d+$/.test(String(k.id))) throw new Error(l.length ? 'Das Token gehört nicht zu @' + APP_INSTA_KONTO + '. Bitte bei Meta mit dem Vereinsaccount anmelden.' : 'Das Token hat keinen Zugriff auf ein Instagram-Konto. Bitte bei Meta neu erzeugen und dabei den Vereinsaccount freigeben.');
+  return String(k.id);
+}
+/** Unified Login: Ablaufdatum (0 = läuft nicht ab, null = Meta verrät es nicht). */
+function appInstaAblauf_() {
+  try { var e = appInstaHolen_('debug_token', { input_token: appInstaToken_() }).data; return e && e.expires_at !== undefined ? Number(e.expires_at) * 1000 : null; }
+  catch (x) { console.error('Instagram-Ablauf: ' + appInstaOhneToken_(x.message)); return null; }
+}
+
 /** Beiträge abholen. Fehler werden gemerkt; bei ungültigem Zugang bekommt der Obmann einmal eine Nachricht. */
 function appInstaAbholen_() {
   var st = appJsonProp_('INSTAGRAM_STAND'), kennung = appHash_(appInstaToken_()).slice(0, 12), jetzt = Date.now();
@@ -4975,7 +4996,14 @@ function appInstaAbholen_() {
   st.versuch = jetzt;
   appJsonPropSetzen_('INSTAGRAM_STAND', st);
   try {
-    if (jetzt - Number(st.erneuert || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) {
+    var neu = appInstaUnified_();
+    if (neu && jetzt - Number(st.geprueft || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) { st.geprueft = jetzt; st.bis = appInstaAblauf_(); }
+    if (neu && st.bis && !st.gewarnt && st.bis - jetzt < APP_INSTA.WARNEN_TAGE * 86400000) {
+      st.gewarnt = true;
+      appObmannInfo_({ art: 'info', titel: 'Instagram-Zugang läuft ab', text: 'Am ' + Utilities.formatDate(new Date(st.bis), 'Europe/Vienna', 'dd.MM.yyyy') + ' endet der Zugang. Bitte ein neues Token eintragen (Anleitung).', tag: 'insta-zugang' });
+    }
+    if (neu && !st.konto) st.konto = appInstaKonto_();
+    if (!neu && jetzt - Number(st.erneuert || 0) > APP_INSTA.ERNEUERN_TAGE * 86400000) {
       try {
         var t = appInstaHolen_('refresh_access_token', { grant_type: 'ig_refresh_token' });
         if (t.access_token) {
@@ -4985,7 +5013,7 @@ function appInstaAbholen_() {
         }
       } catch (x) { if (x.zugang) throw x; console.error('Instagram-Token verlängern: ' + appInstaOhneToken_(x.message)); }
     }
-    var d = appInstaHolen_(APP_INSTA_VERSION + '/me/media', { fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp', limit: APP_INSTA.ANZAHL });
+    var d = appInstaHolen_(APP_INSTA_VERSION + '/' + (neu ? st.konto : 'me') + '/media', { fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp', limit: APP_INSTA.ANZAHL });
     var n = appInstaSpeichern_(Array.isArray(d.data) ? d.data : []);
     st.am = jetzt; st.anzahl = n.gesamt; delete st.fehler; delete st.gemeldet;
     appJsonPropSetzen_('INSTAGRAM_STAND', st);
@@ -5089,7 +5117,8 @@ function AppInstagramJetzt() {
   var t;
   if (!appInstaToken_()) t = 'Es fehlt die Skripteigenschaft INSTAGRAM_TOKEN (Projekteinstellungen → Skripteigenschaften).';
   else {
-    try { var r = appInstaAbholen_(); t = 'Alles in Ordnung: ' + r.gesamt + ' Beiträge, davon ' + r.neu + ' neu. Ab jetzt läuft es stündlich von selbst.'; }
+    try { var r = appInstaAbholen_(), st = appJsonProp_('INSTAGRAM_STAND'); t = 'Alles in Ordnung: ' + r.gesamt + ' Beiträge, davon ' + r.neu + ' neu. Ab jetzt läuft es stündlich von selbst.'
+      + (st.bis ? ' Das Token gilt bis ' + Utilities.formatDate(new Date(st.bis), 'Europe/Vienna', 'dd.MM.yyyy') + '.' : st.bis === 0 ? ' Das Token läuft nicht ab.' : ''); }
     catch (x) { t = 'Fehler: ' + appInstaOhneToken_(x && x.message || x); }
   }
   Logger.log(t);

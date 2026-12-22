@@ -1923,3 +1923,19 @@ body.mit-navi .insta-knopf.insta-gross { position: static; }
 .insta-text summary { display: block; min-height: 0; padding: 0; font-weight: 400; }
 .fan-konto { border: 0; padding: 0; }
 .live-liste .live-knopf { flex: 0 0 auto; width: auto; }
+
+/* ── 0.9.50: Meine Fans im Profil ── */
+.fan-koepfe { gap: 14px 10px; margin-top: 12px; }
+.fan-kopf { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.fan-kopf .pkopf { width: 76px; }
+.fan-kopf .ava { width: 60px; height: 60px; font-size: 1.4rem; }
+.fan-kopf[aria-expanded=true] .ava, .fan-kopf:focus-visible .ava { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fan-name { max-width: 76px; font-size: .82rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fan-liste li > .fan-kopfzeile { display: flex; align-items: center; gap: 10px; }
+.fan-kopfzeile > .ava { flex: none; }
+.fan-kopfzeile > div { display: grid; min-width: 0; }
+.fan-offen { border: 0; padding: 0; margin-top: 10px; }
+.fan-offen summary { cursor: pointer; font-weight: 600; }
+#fanKarte .fan-liste { padding-left: 0; list-style: none; }
+#fanDetail:not(:empty) { margin-top: 14px; }
+.neu-liste > li.neu-kapitel { display: block; margin-top: 12px; padding-bottom: 0; border: 0; color: var(--gold); font-weight: 700; }
