@@ -6,11 +6,17 @@
  * Aufbau: THEMEN = Liste von Themen. Jedes Thema gehört zu einem Kapitel (Grundlagen, Mitglied, Trainer:in,
  * Obmann, Kassier), hat einen kurzen Text (Schritte) und optional eine Tour („Zeig's mir“).
  * Eine Tour ist eine Folge von Schritten { seite, ansicht, ziel, text, klick }:
- *   seite   – Reiter, der vorher geöffnet wird (z. B. 'termine')
- *   ansicht – Ansicht, die vorher eingeschaltet wird ('spieler' | 'trainer' | 'obmann' | 'kassier')
- *   ziel    – CSS-Selektor(en), durch Komma getrennt; der erste sichtbare wird hervorgehoben
- *   text    – Erklärung in der Sprechblase
+ *   seite   – Reiter, zu dem der Finger hinführt (z. B. 'termine'; Liste = der erste, den es für die Person gibt)
+ *   ansicht – nur angeben, wenn der Schritt in genau dieser Ansicht gilt ('spieler' | 'trainer' | 'obmann' | 'kassier');
+ *             sonst nimmt die Tour die jetzige Ansicht oder die nächste, in der es den Reiter gibt
+ *   ziel    – CSS-Selektor(en), durch Komma getrennt; der erste, der etwas Sichtbares trifft, wird hervorgehoben
+ *   text    – Erklärung im Fenster (auch als Funktion (benutzer) => Text)
  *   klick   – true = Learning by doing: weiter geht es erst, wenn man selbst auf das Hervorgehobene tippt
+ *   bis     – weiter geht es, sobald dieses Element da ist (z. B. nach dem Gedrückthalten)
+ *   sicht / sichtSonst – Terminansicht, die der Schritt braucht (liste, tag, woche, monat) / nur falls das Ziel sonst fehlt
+ *   wennDa  – Schritt auslassen, wenn es gerade nichts zu zeigen gibt
+ * Den Weg (Menü, Ansicht, Stapel, Reiter) nie als eigenen Schritt schreiben: dorthin führt der Finger von selbst.
+ * tests/ui-zp.test.js geht jede Tour durch.
  */
 
 const TUT_KAPITEL = [
@@ -21,21 +27,23 @@ const TUT_KAPITEL = [
   { id: 'kassier', titel: 'Als Kassier', fuer: (b) => ansichtMoeglich(b, 'kassier') }
 ];
 
+// Training zum Antippen: zuerst ein kommendes, das stattfindet (Liste, dann Tag/Woche), sonst irgendeines
+const TOUR_TRAINING = '.tk[data-termin]:not(.tk-alt):not(.tk-aus), .wr-block:not(.tk-aus), .tk[data-termin], .wr-block';
+
 const THEMEN = [
   // ── Grundlagen ──
   { id: 'startbildschirm', kapitel: 'grund', titel: 'App auf den Startbildschirm legen', seiten: [],
     text: ['iPhone/iPad: Seite in <strong>Safari</strong> öffnen → Teilen-Symbol (Quadrat mit Pfeil) → <strong>„Zum Home-Bildschirm“</strong>.',
       'Android: Seite in <strong>Chrome</strong> öffnen → Menü <strong>⋮</strong> oben rechts → <strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“.',
       'Danach startet die App wie jede andere – und nur so kommen Benachrichtigungen aufs iPhone.'],
-    tour: [{ ziel: '#menueKnopf', text: 'Hier öffnest du das Menü. Tipp drauf!', klick: true },
-      { ziel: '#installieren summary', text: 'Unter „Auf den Startbildschirm legen“ steht die Anleitung für iPhone und Android.' }] },
+    tour: [{ ziel: '#installieren', text: 'Tipp drauf: Hier steht die Anleitung für iPhone und Android.' }] },
   { id: 'start', kapitel: 'grund', titel: 'Die Startseite', seiten: ['start'],
     text: ['Oben stehen die News: neue Termine, Absagen, Erinnerungen, Livestreams.', 'Darunter siehst du deine nächsten Trainings.'],
-    tour: [{ seite: 'start', ziel: '#startNews', text: 'Die News: alles Neue für dich, mit Link direkt zum Termin.' },
-      { seite: 'start', ziel: '#startNaechste, #startKassa', text: 'Deine nächsten Trainings auf einen Blick.' }] },
+    tour: [{ seite: 'start', ziel: '#startNews > *', wennDa: true, text: 'Die News: alles Neue für dich, mit Link direkt zum Termin.' },
+      { seite: 'start', ziel: '#startNaechste, #startKassa', text: (b) => (ansicht(b) === 'kassier' ? 'Was in der Kassa gerade offen ist.' : 'Deine nächsten Trainings auf einen Blick.') }] },
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
     text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
-    tour: [{ ziel: '#ansichtLeiste', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
+    tour: [{ ziel: '#ansichtLeiste .umschalter', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
@@ -45,14 +53,13 @@ const THEMEN = [
       'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet · Profil. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
-    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
+    tour: [{ ziel: '#navi a.stapel', klick: true, text: 'Ein Stapel: Tipp drauf, dann öffnet er sich. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
       { ziel: '#reiterLeiste', text: 'Die Reiter des aktiven Stapels – antippen springt direkt hin.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
     text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten und Hintergrund – die Schrift passt sich automatisch an), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, <strong>Kontakt per E-Mail</strong> an den Verein, Abmelden.', 'Ganz unten links führt der runde Knopf zum <strong>Instagram</strong>-Profil des Vereins.'],
-    tour: [{ ziel: '#menueKnopf', text: 'Menü öffnen – tipp drauf!', klick: true },
-      { ziel: '#menueKalender summary', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
-      { ziel: '#menuePush summary', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
-      { ziel: '#menueLayout summary', text: 'Layout: Farben nach deinem Geschmack, mit Vorlagen und „Zurücksetzen“.' }] },
+    tour: [{ ziel: '#menueKalender', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
+      { ziel: '#menuePush', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
+      { ziel: '#menueLayout', text: 'Layout: Farben nach deinem Geschmack, mit Vorlagen und „Zurücksetzen“.' }] },
   { id: 'feedback', kapitel: 'grund', titel: 'Feedback an den Verein (Fehler, Wünsche, Ideen)', seiten: [],
     text: ['Ganz unten, unter den Stapeln: <strong>Feedback</strong> antippen.',
       '<strong>Absender</strong>: dein Profil (der Verein kann dir antworten) oder <strong>Anonym</strong> (die Mail enthält weder Namen noch E-Mail-Adresse).',
@@ -76,27 +83,26 @@ const THEMEN = [
     text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
       'Fans sehen nur Spieltage, Livestreams und Instagram – keine Namen, Bilder, Chats, Fahrgemeinschaften oder Zusagen.',
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
-    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#fanNeu', text: 'Hier entsteht der Fan-QR – gilt für eine Person, 7 Tage.' },
-      { seite: 'profil', ansicht: 'spieler', ziel: '#fanListe', text: 'Deine Fans mit Foto und Namen – Tipp auf einen Fan zum Sperren.' }] },
+    tour: [{ seite: ['profil', 'start'], ziel: '#fanNeu', text: 'Fan-QR für eine Person, 7 Tage gültig. Darunter stehen deine Fans.' }] },
   { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
     text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
       'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition – der Umfang folgt.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
     tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
-      { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition – tippen, wischen oder gedrückt halten und ziehen.' },
+      { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition: antippen oder wischen.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
   { id: 'zoom', kapitel: 'grund', titel: 'Kalender vergrößern (gedrückt halten)', seiten: [],
     text: ['In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
       'In der <strong>Monatsansicht</strong> einen Tag gedrückt halten: alle Trainings dieses Tages im Detail.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
-    tour: [{ seite: 'termine', ziel: '[data-sicht="woche"]', text: 'Wechsle in die Woche – tipp drauf!', klick: true },
-      { ziel: '.wr-block, .wr-raster', text: 'Halte ein Training kurz gedrückt, dann erscheint es groß.' }] },
+    tour: [{ seite: 'termine', sicht: 'woche', ziel: '.wr-block', bis: '.kz-dialog[open]', text: 'Halte dieses Training kurz gedrückt, dann erscheint es groß.' },
+      { ziel: '.kz-dialog .kz-liste', text: 'Hier stehen Zeit, Ort, Trainer:innen und Zusagen. Ein Tipp daneben schließt es wieder.' }] },
   { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
     text: ['Im Termin auf einen runden Kopf bei Trainer:innen, Zusagen oder Absagen tippen → das Profil dieser Person öffnet sich. Hat die Person Social-Media-Profile eingetragen, stehen sie dort als Knöpfe. Haupttrainer, 2. Trainer und Assistenz stehen im Termin je in einer eigenen Zeile (🔑 = Verantwortliche bei Hobby Kraiwiesen).',
       'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
       '<strong>‹ Zurück</strong> oben links bringt dich immer genau dorthin, woher du gekommen bist.'],
-    tour: [{ seite: 'termine', ziel: '.tk[data-termin]', text: 'Tipp auf ein Training.', klick: true },
+    tour: [{ seite: 'termine', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training.', klick: true },
       { ziel: '.pkopf-link', text: 'Tipp auf eine Person – ihr Profil öffnet sich.', klick: true },
       { ziel: '.person-karte [data-zurueck]', text: '‹ Zurück bringt dich wieder in den Termin.' }] },
 
@@ -105,12 +111,13 @@ const THEMEN = [
     text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
-    tour: [{ seite: 'termine', ansicht: 'spieler', ziel: '.tk[data-termin], #termineInhalt', text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
-      { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' },
-      { ziel: '#terminExtras', text: 'Darunter: Fahrgemeinschaft und Chat für diesen Termin.' }] },
+    tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+      { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
     text: ['Im Termin unten: <strong>🚗 Fahrgemeinschaft</strong> → „+ Ich fahre“ (Abfahrt, Hin/Rück, freie Plätze, Treffpunkt) oder bei einer bestehenden Fahrt „Mitfahren“.',
-      '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin.'] },
+      '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin.'],
+    tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+      { ziel: '#terminExtras', text: 'Fahrgemeinschaft und Chat für genau diesen Termin.' }] },
   { id: 'profil', kapitel: 'spieler', titel: 'Profil, Profilbild, Spitzname', seiten: ['profil'],
     text: ['Reiter <strong>Profil</strong>: Mitgliedskarte, deine Daten ändern, Profilbild (nur mit Zustimmung, bei Kindern durch die Eltern) und Spitzname.',
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.',
@@ -128,13 +135,13 @@ const THEMEN = [
       'Der Code gilt einmal und 30 Tage. Danach ist dein Kind auf seinem Handy angemeldet und sagt selbst zu oder ab – du bleibst auf deinem angemeldet.',
       'Siehst du den Knopf nicht? Dann bist du noch nicht als Elternteil eingetragen (unten „Abfrage Elternteil/Kind erneut“) oder dein Kind ist noch nicht mit deinem Zugang verknüpft – bitte beim Obmann melden.'],
     tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
-      { seite: 'profil', ansicht: 'spieler', ziel: '.kind-qr-ziel .qr-box', text: 'Diesen QR-Code scannt dein Kind mit der Kamera seines Handys. Einmal gültig, 30 Tage lang.' }] },
+      { ziel: '.kind-qr-ziel .qr-box', text: 'Diesen QR-Code scannt dein Kind mit der Kamera seines Handys. Einmal gültig, 30 Tage lang.' }] },
   { id: 'zahlen', kapitel: 'spieler', titel: 'Mitgliedsbeitrag zahlen', seiten: [],
     text: ['Im Profil zeigt jede Karte ✓ (bezahlt) oder ✗ mit Fälligkeit.', '„Zahlen“ öffnet einen QR-Code für deine Banking-App (IBAN, Betrag, Verwendungszweck schon drin).',
       'Danach „Ich habe bezahlt“ anhaken – der Obmann bestätigt nach dem Kontoauszug.'] },
   { id: 'buffet', kapitel: 'spieler', titel: 'Buffet bei Heimspielen', seiten: ['buffet'],
     text: ['Reiter <strong>Buffet</strong>: in einen Dienst eintragen oder etwas zum Mitbringen (Kuchen, Salat) übernehmen.'],
-    tour: [{ seite: 'buffet', ziel: '#buffetInhalt', text: 'Hier trägst du dich für einen Buffet-Dienst ein.' }] },
+    tour: [{ seite: 'buffet', ansicht: 'spieler', ziel: '#buffetInhalt', text: 'Hier trägst du dich für einen Buffet-Dienst ein.' }] },
   { id: 'inaktiv', kapitel: 'spieler', titel: 'Pause vom Verein', seiten: [],
     text: ['Profil → <strong>„Inaktiv setzen“</strong>: die App ruht bis auf die Startseite.', 'Zurück mit <strong>„Reaktivieren“</strong> – der Obmann bestätigt und teilt dich wieder einem Kader zu. Bis dahin siehst du nur die Startseite.'] },
 
@@ -142,15 +149,19 @@ const THEMEN = [
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
       'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '[data-sicht]', text: 'Liste, Woche oder Monat – wie du magst.' }] },
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Tag, Woche oder Monat – wie du magst.' }] },
   { id: 't-umtragen', kapitel: 'trainer', titel: 'Zusagen umtragen (ziehen)', seiten: [],
     text: ['Termin öffnen → Bild einer Person <strong>gedrückt halten</strong> und von „Zusagen“ auf <strong>„Absagen“</strong> ziehen (oder zurück). Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
-      'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.'] },
+      'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.'],
+    tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+      { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Absagen“ ziehen – oder von dort zurück.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht.',
       'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
       '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) zur Wahl stehen die Assistent:innen, auch mehrere gleichzeitig. Bei 2. Trainer und Assistenz gleich: Bild antippen, gedrückt halten und mit dem Glas wischen oder ins Feld ziehen, dann mit dem Knopf <strong>„… eintragen“</strong> speichern. ✕ nimmt jemanden wieder heraus. Die Stunden landen jeweils in deren Trainerdatei.',
-      'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'] },
+      'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
+    tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
+      { ziel: '.tt-haupt', text: 'Haupttrainer: „Ersatz“ wählt, wer übernimmt. Der Haken „2. Trainer“ holt eine zweite Person dazu.' }] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
@@ -179,18 +190,17 @@ const THEMEN = [
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
     text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt alle Trainings bzw. Turniere mit Antwort und Absagegrund.'],
-    tour: [{ seite: 'anwesenheit', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
+    tour: [{ seite: 'anwesenheit', ansicht: 'trainer', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',
       'Beim Spieltag den <strong>YouTube-Link</strong> eintragen – er erscheint automatisch im Newsfeed und im Reiter Live.'],
-    tour: [{ seite: 'spieltage', ziel: '#stNeu', text: 'Neuen Spieltag eintragen – probier es aus!', klick: true },
+    tour: [{ seite: 'spieltage', ansicht: 'trainer', ziel: '#stNeu', text: 'Neuen Spieltag eintragen – probier es aus!', klick: true },
       { ziel: '#formSpieltag', text: 'Datum, Kader, Bezeichnung und Ort ausfüllen, dann Speichern.' }] },
 
   // ── Obmann ──
   { id: 'o-uebersicht', kapitel: 'obmann', titel: 'PRAE freigeben, News schreiben', seiten: ['obmann'],
     text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
-    tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#praeFreigaben, #obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' },
-      { seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Auf der Startseite (Obmann-Ansicht) schreibst du News für alle oder einzelne Kader.' }] },
+    tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' }] },
   { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'],
     text: ['<strong>Gesamtübersicht</strong>: Einnahmen, Ausgaben und Saldo aller Gruppen. Antippen öffnet die Gruppe. Unten stehen SOLL/IST, die Monate und deine Anträge an den Kassier.',
       'Jede Gruppe aus dem Tab „Finanzen“ hat einen eigenen Reiter. Jeder Eintrag ist eine Karte: antippen zeigt alle Angaben. Der runde <strong>„+“-Knopf</strong> legt einen neuen Eintrag an. Er geht als Antrag an den Kassier und steht nach seiner Bestätigung in der App. Admins tragen direkt ein.',
@@ -225,9 +235,12 @@ const THEMEN = [
     tour: [{ seite: 'gehalt', ansicht: 'obmann', ziel: '#gehaltInhalt', text: 'Sätze und berechnete Kosten je Trainer:in.' }] },
   { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung und Buffet', seiten: ['spieltage', 'buffet'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
-      'Reiter <strong>Buffet</strong>: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen.'] },
+      'Reiter <strong>Buffet</strong>: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen.'],
+    tour: [{ seite: 'spieltage', ansicht: 'obmann', ziel: '#stNeu, .st-kopf', text: 'Alle Spieltage. Bei Heimspielen steht darunter „Buffetdienst einteilen“.' },
+      { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
   { id: 'o-news', kapitel: 'obmann', titel: 'News schreiben und Vereinsfeste', seiten: [],
-    text: ['Startseite (Obmann-Ansicht) → <strong>+ News / Veranstaltung</strong>: Titel, Datum, Ort, für alle oder einzelne Kader. Mit Datum wird daraus ein Termin mit Zusage (z. B. Weihnachtsfeier) – er erscheint auch unter Events.'] },
+    text: ['Startseite (Obmann-Ansicht) → <strong>+ News / Veranstaltung</strong>: Titel, Datum, Ort, für alle oder einzelne Kader. Mit Datum wird daraus ein Termin mit Zusage (z. B. Weihnachtsfeier) – er erscheint auch unter Events.'],
+    tour: [{ seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Hier schreibst du News für alle oder einzelne Kader. Mit Datum wird ein Termin daraus.' }] },
   { id: 'o-einladen', kapitel: 'obmann', titel: 'Einladen, Schnupperer, Anmeldungen', seiten: [],
     text: ['<strong>Spieler:in einladen</strong>: QR-Code zeigen – wer ihn scannt, ist angemeldet; du ordnest den Kader zu.',
       '<strong>Schnupperer</strong>: Kader-QR für 4 Probetrainings; danach füllen sie das Anmeldeformular in der App aus (mit Fingerunterschrift) → Mitglieds-ID und Memberlist-Zeile entstehen automatisch.',
@@ -242,7 +255,7 @@ const THEMEN = [
       'Ort (Auswahl: VS Eugendorf, MS Eugendorf, VS Kraiwiesen), Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
       'Auch <strong>vergangene</strong> Termine lassen sich bearbeiten (nur dieser Termin).',
       'Alles zieht mit: Beginn/Ende in den Trainerdateien aller Trainer:innen des Termins (bei neuer Haupttrainer:in wandern die Stunden in deren Datei), bei „künftige“ auch der Tab Trainings. Schon übermittelte PRAE-Monate bleiben unangetastet – die Vorschau sagt dir vorher, was betroffen ist.'],
-    tour: [{ seite: 'termine', ansicht: 'obmann', ziel: 'a[data-termin], .termin, #termineInhalt', text: 'Öffne einen Termin – tipp drauf!', klick: true },
+    tour: [{ seite: 'termine', ansicht: 'obmann', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne einen Termin – tipp drauf!', klick: true },
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
   { id: 'o-trainings', kapitel: 'obmann', titel: 'Trainings aller Kader: absagen, Vertretung, Regeln', seiten: [],
     text: ['In der Obmann-Ansicht darfst du bei jedem Training die Haupttrainer:in ändern, absagen oder zurücknehmen.',
@@ -264,7 +277,8 @@ const THEMEN = [
     text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.'],
     tour: [{ seite: 'kassa', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Alles, was zur Überweisung offen ist.' }] },
   { id: 'k-antraege', kapitel: 'kassier', titel: 'Anträge bestätigen', seiten: [],
-    text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'] }
+    text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'],
+    tour: [{ seite: 'kassa-antraege', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Offene Anträge: bestätigen oder mit Begründung ablehnen.' }] }
 ];
 
 // ── Anleitung-Seite ──
@@ -305,27 +319,39 @@ function hilfeBinden() {
 SEITEN.hilfe = { titel: 'Anleitung', versteckt: true, sichtbar: (b) => !!b && !istFan(b), zeichnen: seiteHilfe, laden: hilfeBinden };
 
 // ── Tour (Learning by doing) ──
+//
+// 0.9.56 (Basti 22.12.): Die App springt nicht mehr von selbst an die richtige Stelle. Der Finger führt vom aktuellen
+// Bildschirm hin (Ansicht → Stapel → Reiter), erst dort erscheint das Fenster mit der Erklärung. Es liegt nie über der
+// Stelle, die man antippen soll, und nie über der unteren Leiste.
 
 let tour = null;
+const TOUR_TAKT = 200;       // ms: so oft schaut die Tour nach, wo man gerade ist
+const TOUR_GEDULD = 6000;    // ms: so lange darf eine Seite laden, bevor „gerade nicht zu sehen“ kommt
 
 function tourStarten(id) {
   const t = THEMEN.find((x) => x.id === id);
   if (!t || !t.tour) return;
   tourEnde();
-  tour = { thema: t, i: 0, ruecksprung: location.hash || '#hilfe' };
+  tour = { thema: t, i: 0, lage: '', seit: Date.now(), da: 0, el: null, art: '' };
   document.body.classList.add('tour-laeuft');
   const ring = document.createElement('div'); ring.id = 'tourRing'; ring.className = 'tour-ring'; ring.hidden = true;
-  const blase = document.createElement('div'); blase.id = 'tourBlase'; blase.className = 'tour-blase'; blase.setAttribute('role', 'dialog'); blase.setAttribute('aria-live', 'polite');
+  const blase = document.createElement('div'); blase.id = 'tourBlase'; blase.className = 'tour-blase'; blase.setAttribute('role', 'dialog'); blase.setAttribute('aria-live', 'polite'); blase.hidden = true;
   const hand = document.createElement('div'); hand.id = 'tourHand'; hand.className = 'tour-hand'; hand.hidden = true; hand.setAttribute('aria-hidden', 'true');   // 0.9.46: tippende Zeigehand
   hand.innerHTML = '<i></i><svg viewBox="0 0 24 24" width="46" height="46"><path d="M9 11.2V4.6a1.6 1.6 0 0 1 3.2 0v5.1l.2-.1a1.5 1.5 0 0 1 2.7.7 1.5 1.5 0 0 1 2.6.9 1.4 1.4 0 0 1 2.3 1.1v3.4c0 3.5-2.2 6.3-5.9 6.3-2.9 0-4.5-1.2-5.9-3.400l-3-4.7a1.5 1.5 0 0 1 2.4-1.800Z" fill="#fff" stroke="#1a1a1a" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.4 12.200V10M15.2 12.500v-1.900M17.8 13v-1.2" fill="none" stroke="#1a1a1a" stroke-width="1.1" stroke-linecap="round"/></svg>';
   document.body.append(ring, blase, hand);
   document.addEventListener('scroll', tourLage, { passive: true, capture: true });   // capture: auch Scrollen in Fenstern
   window.addEventListener('resize', tourLage);
   document.addEventListener('keydown', tourTaste);
+  document.addEventListener('click', tourKlick, true);
+  ['wheel', 'touchmove'].forEach((x) => document.addEventListener(x, tourSelbst, { passive: true, capture: true }));
+  if (typeof menueOeffnen === 'function') menueOeffnen(false);
+  tour.uhr = setInterval(tourTakt, TOUR_TAKT);
   tourSchritt();
 }
 
 function tourTaste(e) { if (e.key === 'Escape') tourEnde(); }
+/** Wer selbst scrollt, dem scrollt die Tour nicht dazwischen. */
+function tourSelbst() { if (tour) tour.selbst = true; }
 
 function tourEnde() {
   if (!tour) return;
@@ -334,52 +360,116 @@ function tourEnde() {
   window.removeEventListener('resize', tourLage);
   document.removeEventListener('keydown', tourTaste);
   document.removeEventListener('click', tourKlick, true);
+  ['wheel', 'touchmove'].forEach((x) => document.removeEventListener(x, tourSelbst, { capture: true }));
   document.body.classList.remove('tour-laeuft');
-  clearTimeout(tour.warten);
+  document.body.style.removeProperty('--tour-platz');
+  clearInterval(tour.uhr);
   tour = null;
 }
 
+/** Erstes sichtbares Element. Mehrere Selektoren (durch Komma getrennt) gelten der Reihe nach: der erste Treffer gewinnt. */
 function tourZiel(sel) {
-  if (!sel) return null;
-  return [...document.querySelectorAll(sel)].find((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null;
+  for (const s of String(sel || '').split(/,\s*/)) {
+    const el = s && [...document.querySelectorAll(s)].find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(x).visibility !== 'hidden'; });
+    if (el) return el;
+  }
+  return null;
 }
 
-async function tourSchritt() {
+/** Wohin gehört der Schritt? Erste Seite, die in einer der eigenen Ansichten vorkommt – am liebsten in der jetzigen. */
+function tourOrt(s) {
+  if (!s.seite) return null;
+  const jetzt = ansicht(benutzer), eigene = ANSICHTEN.filter((v) => ansichtMoeglich(benutzer, v));
+  const erlaubt = s.ansicht ? eigene.filter((v) => v === s.ansicht) : [jetzt].concat(eigene.filter((v) => v !== jetzt));
+  for (const seite of [].concat(s.seite)) {
+    const v = SEITEN[seite] && erlaubt.find((x) => seiteSichtbarIn(benutzer, seite, x));
+    if (v) return { seite, ansicht: v };
+  }
+  return { fehlt: true };
+}
+
+const tourWort = (el) => (el ? el.textContent : '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
+
+/** Nächster Handgriff auf dem Weg zum Ziel – { el, text } – oder null, wenn man schon richtig ist. */
+function tourWeg(s) {
+  const menueOffen = !$('menue').hidden, imMenue = !!s.ziel.split(/,\s*/).some((x) => { const e = document.querySelector(x); return e && e.closest('#menue'); });
+  if (imMenue !== menueOffen) return { el: $('menueKnopf'), text: imMenue ? 'Öffne das Menü.' : 'Schließ das Menü wieder.' };
+  const ort = tourOrt(s);
+  if (ort && ort.fehlt) return null;
+  if (ort) {
+    if (ansicht(benutzer) !== ort.ansicht) return { el: tourZiel(`#ansichtLeiste [data-ansicht="${ort.ansicht}"]`), text: `Wechsle in die Ansicht „${esc(ANSICHT_NAME[ort.ansicht])}“.` };
+    if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
+      const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${ort.seite}"]`);
+      if (oben) return { el: oben, text: `Tipp oben auf „${esc(tourWort(oben))}“.` };
+      const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(ort.seite));
+      if (unten) return { el: unten, text: `Tipp unten auf „${esc(tourWort(unten.querySelector('.st-sub')))}“.` };
+      if (!tour.gesprungen) { tour.gesprungen = true; location.hash = '#' + ort.seite; }   // Reiter ohne Taste
+      return { el: null, text: '' };
+    }
+  }
+  // Liste/Tag/Woche/Monat: nur umstellen lassen, wenn der Schritt es braucht (sicht) bzw. dort nichts zum Tippen ist (sichtSonst)
+  const sicht = s.sicht || (s.sichtSonst && !tourZiel(s.ziel) ? s.sichtSonst : '');
+  if (sicht && terminSicht() !== sicht) {
+    const k = tourZiel(`[data-sicht="${sicht}"]`);
+    if (k) return { el: k, text: `Stell oben auf „${esc(SICHTEN[sicht])}“ um.` };
+  }
+  return null;
+}
+
+function tourSchritt() {
   if (!tour) return;
+  Object.assign(tour, { lage: '', art: '', el: null, da: 0, gesprungen: false, selbst: false });
+  tourTakt();
+}
+
+/** Läuft ständig: erkennt, wo man gerade ist, und zeigt den nächsten Handgriff oder die Erklärung. */
+function tourTakt() {
+  if (!tour || tour.pause) return;
   const s = tour.thema.tour[tour.i];
-  document.removeEventListener('click', tourKlick, true);
-  if (s.ansicht && ansichtMoeglich(benutzer, s.ansicht) && ansicht(benutzer) !== s.ansicht) {
-    schreiben('usce.ansicht', s.ansicht); appZeigen(benutzer);
+  if (tour.art === 'ziel' && s.bis && document.querySelector(s.bis)) { tourWeiter(1); return; }
+  const offen = document.querySelector('dialog[open]');
+  const weg = offen ? null : tourWeg(s);
+  const el = weg ? weg.el : tourZiel(s.ziel);
+  if (offen && !(el && offen.contains(el))) {   // ein anderes Fenster liegt darüber: warten, bis es zu ist
+    tourZeigen('', null, null); return;
   }
-  if (s.seite && SEITEN[s.seite] && SEITEN[s.seite].sichtbar(benutzer) && ($('seite').dataset.seite !== s.seite || seitenZusatz || s.seite === 'live' || s.seite === 'events')) {
-    if (location.hash === '#' + s.seite) seiteZeichnen(); else location.hash = '#' + s.seite;
-    await new Promise((r) => setTimeout(r, 80));
-  }
-  $('tourRing').hidden = true; $('tourHand').hidden = true;
-  tourBlase(s, null, true);
-  const aktuell = tour;
-  const bis = Date.now() + 5000;
-  let el = null;
-  while (tour === aktuell && Date.now() < bis && !(el = tourZiel(s.ziel))) await new Promise((r) => { aktuell.warten = setTimeout(r, 150); });
-  if (tour !== aktuell) return;
-  tour.el = el;
-  // 0.9.43: Ziel in einem offenen Fenster (z. B. Feedback) → Ring und Sprechblase dorthin, sonst lägen sie hinter dem Fenster
+  if (weg) { tour.da = 0; tourZeigen('weg', el, weg.text); return; }
+  if (el) { tour.da = 0; tourZeigen('ziel', el, tourText(s)); return; }
+  if (!tour.da) tour.da = Date.now();
+  const ort = tourOrt(s);
+  if (!(ort && ort.fehlt) && Date.now() - tour.da < (s.wennDa ? 2500 : TOUR_GEDULD)) { if (Date.now() - tour.da > 600) tourZeigen('laedt', null, 'Einen Moment …'); else tourZeigen('', null, null); return; }
+  if (s.wennDa) { tourWeiter(1); return; }   // z. B. gerade keine News: Schritt auslassen
+  tourZeigen('fehlt', null, tourText(s));
+}
+
+function tourText(s) { return typeof s.text === 'function' ? s.text(benutzer) : s.text; }
+
+function tourZeigen(art, el, text) {
+  const b = $('tourBlase'), neu = art + '|' + text, anders = neu !== tour.lage;
+  const gewechselt = el !== tour.el;
+  tour.el = el; tour.art = art;
+  if (!art || (art === 'weg' && !el)) { tour.lage = ''; b.hidden = true; $('tourRing').hidden = true; $('tourHand').hidden = true; return; }
+  // 0.9.43: Ziel in einem offenen Fenster (z. B. Feedback) → alles dorthin, sonst läge es hinter dem Fenster
   const wirt = (el && el.closest('dialog[open]')) || document.body;
-  if ($('tourBlase') && $('tourBlase').parentNode !== wirt) wirt.append($('tourRing'), $('tourBlase'), $('tourHand'));
-  if (el) {
-    el.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    if (s.klick) setTimeout(() => document.addEventListener('click', tourKlick, true), 0);
+  if (b.parentNode !== wirt) wirt.append($('tourRing'), b, $('tourHand'));
+  b.hidden = false;
+  if (anders) {
+    tour.lage = neu; tour.selbst = false; tour.ruck = 0;
+    tourBlase(art, text);
   }
-  tourBlase(s, el, false);
-  setTimeout(tourLage, 350);
+  if (el && (anders || gewechselt)) tourHinscrollen(el);
+  else if (el && !tour.selbst && tour.ruck < 4 && !tourFrei(el)) { tour.ruck++; tourHinscrollen(el); }   // Seite hat sich beim Laden verschoben
+  tourLage();
 }
 
 function tourKlick(e) {
-  if (!tour || !tour.el) return;
-  if ($('tourBlase') && $('tourBlase').contains(e.target)) return;
-  if (!tour.el.contains(e.target)) return;
-  document.removeEventListener('click', tourKlick, true);
-  setTimeout(() => tourWeiter(1), 350);   // erst die echte Aktion wirken lassen (Seite öffnen, Menü aufklappen …)
+  if (!tour || tour.art !== 'ziel' || !tour.el) return;
+  const s = tour.thema.tour[tour.i];
+  if (!s.klick || $('tourBlase').contains(e.target)) return;
+  if (!tour.el.contains(e.target) && !s.ziel.split(/,\s*/).some((x) => e.target.closest && e.target.closest(x))) return;
+  tour.pause = true;
+  const t = tour;
+  setTimeout(() => { if (tour !== t) return; tour.pause = false; tourWeiter(1); }, 350);   // erst die echte Aktion wirken lassen (Seite öffnen, Menü aufklappen …)
 }
 
 function tourWeiter(d) {
@@ -397,47 +487,116 @@ function tourFertig() {
     const erledigt = lesenJson('usce.tutorial.erledigt') || [];
     if (erledigt.indexOf(t.id) < 0) { erledigt.push(t.id); schreiben('usce.tutorial.erledigt', JSON.stringify(erledigt)); }
   }
+  const d = document.querySelector('dialog[open]');
+  if (d) { const zu = d.querySelector('.fb-zu'); if (zu) zu.click(); else d.close(); }
   if (typeof menueOeffnen === 'function') menueOeffnen(false);
   location.hash = '#hilfe';
 }
 
-function tourBlase(s, el, laedt) {
-  const b = $('tourBlase'); if (!b || !tour) return;
-  const n = tour.thema.tour.length, i = tour.i;
-  const fehlt = !laedt && !el;
-  b.innerHTML = `<p class="tour-kopf"><strong>${esc(tour.thema.titel)}</strong><span>${i + 1} / ${n}</span></p>
-    <p>${laedt ? 'Einen Moment …' : s.text}</p>
-    ${fehlt ? '<p class="hinweis klein">Das ist gerade nicht zu sehen (z. B. noch keine Daten oder keine Berechtigung).</p>' : ''}
-    ${!laedt && el && s.klick ? '<p class="tour-tipp">👆 Tipp selbst auf das Hervorgehobene.</p>' : ''}
-    <div class="tour-knoepfe">
-      <button type="button" class="knopf knopf-klein knopf-leise" data-tour="ende">Beenden</button>
-      ${i > 0 ? '<button type="button" class="knopf knopf-klein knopf-leise" data-tour="zurueck">Zurück</button>' : ''}
-      ${laedt || (el && s.klick) ? '' : `<button type="button" class="knopf knopf-klein" data-tour="weiter">${i + 1 < n ? 'Weiter' : 'Fertig'}</button>`}
-    </div>`;
+/** art: weg = kurzer Wegweiser, ziel = Erklärung, laedt, fehlt = hier gibt es gerade nichts zu zeigen. */
+function tourBlase(art, text) {
+  const b = $('tourBlase'), s = tour.thema.tour[tour.i], n = tour.thema.tour.length, i = tour.i;
+  b.classList.toggle('tour-wegweiser', art === 'weg' || art === 'laedt');
+  if (art === 'weg' || art === 'laedt') {
+    b.innerHTML = `<p>${art === 'weg' ? '👆 ' : ''}${text}</p><button type="button" class="tour-zu" data-tour="ende" aria-label="Anleitung beenden">✕</button>`;
+  } else {
+    // Fehlt ein Ziel, das man antippen müsste, hat alles, was darauf aufbaut, keinen Sinn → gleich zum nächsten eigenständigen Schritt
+    let naechster = i + 1;
+    if (art === 'fehlt') while (naechster < n && !tour.thema.tour[naechster].seite) naechster++;
+    const selbst = art === 'ziel' && (s.klick || s.bis);
+    b.innerHTML = `<p class="tour-kopf"><strong>${esc(tour.thema.titel)}</strong><span>${i + 1} / ${n}</span><button type="button" class="tour-zu" data-tour="ende" aria-label="Anleitung beenden">✕</button></p>
+      <p>${text}</p>
+      ${art === 'fehlt' ? '<p class="hinweis klein">Dafür gibt es bei dir gerade nichts zu sehen, z. B. weil noch nichts eingetragen ist oder dir die Berechtigung fehlt.</p>' : ''}
+      <div class="tour-knoepfe">
+        ${i > 0 ? '<button type="button" class="knopf knopf-klein knopf-leise" data-tour="zurueck">Zurück</button>' : ''}
+        ${selbst ? '' : `<button type="button" class="knopf knopf-klein" data-tour="weiter">${naechster < n ? 'Weiter' : 'Fertig'}</button>`}
+      </div>`;
+    const w = b.querySelector('[data-tour="weiter"]'); if (w) w.addEventListener('click', () => tourWeiter(naechster - i));
+  }
   b.querySelector('[data-tour="ende"]').addEventListener('click', tourEnde);
   const z = b.querySelector('[data-tour="zurueck"]'); if (z) z.addEventListener('click', () => tourWeiter(-1));
-  const w = b.querySelector('[data-tour="weiter"]'); if (w) w.addEventListener('click', () => tourWeiter(1));
-  tourLage();
+}
+
+/** Freie Fläche zwischen Kopfzeile und unterer Leiste. */
+function tourFlaeche(el) {
+  const h = window.innerHeight, f = { oben: 8, unten: h - 8 };
+  const fenster = el && el.closest('dialog, #menue');
+  if (fenster) { f.oben = Math.max(8, fenster.getBoundingClientRect().top + 8); return f; }
+  const kopf = document.querySelector('.kopf'), n = $('navi'), e = el && el.getBoundingClientRect();
+  // Auch Emblem und Ansicht-Schalter ragen unter die Kopfzeile – sie zählen dort, wo das Ziel darunter läge
+  if (kopf && !kopf.contains(el)) [kopf, ...kopf.querySelectorAll('.ansicht-leiste button, [class*="emblem"]')].forEach((k) => {
+    const r = k.getBoundingClientRect(); if (!r.height || r.bottom <= 0) return;
+    if (!e || (r.left < e.right + 8 && r.right > e.left - 8)) f.oben = Math.max(f.oben, r.bottom + 8);
+  });
+  if (n && !n.hidden) { const r = n.getBoundingClientRect(); if (r.height && r.top > h / 2) f.unten = Math.min(f.unten, r.top - 8); }
+  return f;
+}
+
+/** Punkt, auf den der Finger zeigt: Mitte des Ziels, bei großen Flächen und aufklappbaren Zeilen der obere Teil. */
+function tourTipp(el) {
+  const z = el.matches('details') ? el.querySelector('summary') : el, r = z.getBoundingClientRect();
+  const y = r.top + Math.min(r.height / 2, 70);
+  // Liegt in der Mitte etwas darüber (z. B. überlappende Trainings in der Woche), dann dorthin zeigen, wo das Ziel frei liegt
+  const x = [0.5, 0.12, 0.88].map((a) => r.left + r.width * a).find((px) => { const o = document.elementFromPoint(px, y); return !o || el.contains(o) || o.contains(el) || o.closest('#tourBlase'); });
+  return { x: x === undefined ? r.left + r.width / 2 : x, y };
+}
+
+const tourFest = (el) => !!el.closest('#navi, .kopf, .fuss');
+
+function tourFrei(el) {
+  if (tourFest(el)) return true;
+  const t = tourTipp(el), f = tourFlaeche(el), r = el.getBoundingClientRect();
+  return t.y > f.oben && t.y < f.unten && (r.width > window.innerWidth || (r.left >= 0 && r.right <= window.innerWidth)) && tourPlatz(el, r).frei;
+}
+
+/** Ziel ins Bild holen – so, dass darunter (oder darüber) noch Platz für das Fenster bleibt. */
+function tourHinscrollen(el) {
+  document.body.style.setProperty('--tour-platz', ($('tourBlase').offsetHeight + 40) + 'px');
+  if (tourFest(el) || tourFrei(el)) return;
+  const f = tourFlaeche(el), alt = el.style.scrollMarginTop;
+  el.style.scrollMarginTop = (el.closest('dialog, #menue') ? 16 : f.oben + 12) + 'px';
+  el.scrollIntoView({ block: 'start', inline: 'center', behavior: 'auto' });
+  el.style.scrollMarginTop = alt;
+}
+
+/** Bester Platz für das Fenster: unter, über, neben dem Ziel; sonst am Rand gegenüber dem Finger. */
+function tourPlatz(el, r) {
+  const b = $('tourBlase'), bw = b.offsetWidth, bh = b.offsetHeight, w = window.innerWidth, f = tourFlaeche(el);
+  const t = tourTipp(el), mitte = Math.max(8, Math.min(w - bw - 8, r.left + r.width / 2 - bw / 2));
+  const unter = Math.max(r.bottom + 14, t.y + 54), ueber = r.top - 14 - bh;
+  if (unter + bh <= f.unten) return { x: mitte, y: unter, frei: true };
+  if (ueber >= 8) return { x: mitte, y: Math.min(ueber, f.unten - bh), frei: true };
+  const hoehe = Math.max(8, Math.min(f.unten - bh, r.top));
+  if (r.right + 14 + bw <= w - 8) return { x: r.right + 14, y: hoehe, frei: true };
+  if (r.left - 14 - bw >= 8) return { x: r.left - 14 - bw, y: hoehe, frei: true };
+  const y = f.unten - bh;   // großes Ziel: unten andocken, solange der Finger darüber bleibt
+  if (t.y + 54 <= y) return { x: mitte, y, frei: r.top < f.oben + 40 };
+  if (t.y - 20 >= 8 + bh) return { x: mitte, y: 8, frei: false };
+  return { x: mitte, y: Math.max(8, Math.min(window.innerHeight - bh - 8, t.y + 54)), frei: false };   // sehr kleiner Bildschirm: lieber über der Leiste als über dem Ziel
 }
 
 function tourLage() {
   if (!tour) return;
-  const ring = $('tourRing'), b = $('tourBlase');
-  if (!ring || !b) return;
+  const ring = $('tourRing'), b = $('tourBlase'), hand = $('tourHand');
+  if (!ring || !b || b.hidden) return;
+  // In einem Fenster mit eigenem Bezugsrahmen (Glas-Effekt) zählen Positionen ab dessen Ecke → Versatz messen
+  b.style.left = '0px'; b.style.top = '0px';
+  const null0 = b.getBoundingClientRect(), dx = null0.left, dy = null0.top;
+  const setzen = (x, left, top) => { x.style.left = (left - dx) + 'px'; x.style.top = (top - dy) + 'px'; };
   const el = tour.el && document.contains(tour.el) ? tour.el : null;
-  const h = window.innerHeight;
-  const hand = $('tourHand');
-  if (!el) { ring.hidden = true; if (hand) hand.hidden = true; b.style.top = 'auto'; b.style.bottom = '16px'; return; }
-  const r = el.getBoundingClientRect(), p = 6;
+  if (!el) {
+    ring.hidden = true; hand.hidden = true;
+    setzen(b, (window.innerWidth - b.offsetWidth) / 2, tourFlaeche(null).unten - b.offsetHeight);
+    return;
+  }
+  const r = el.getBoundingClientRect(), p = 6, t = tourTipp(el), f = tourFlaeche(el);
   ring.hidden = false;
-  Object.assign(ring.style, { top: (r.top - p) + 'px', left: (r.left - p) + 'px', width: (r.width + 2 * p) + 'px', height: (r.height + 2 * p) + 'px' });
-  // Fingerspitze auf die Mitte des Ziels; bei großen Flächen auf den oberen Teil, damit sie im Bild bleibt
-  if (hand) { hand.hidden = false; hand.style.left = Math.min(window.innerWidth - 40, r.left + r.width / 2) + 'px'; hand.style.top = Math.max(8, Math.min(h - 60, r.top + Math.min(r.height / 2, 70))) + 'px'; }
-  // Sprechblase dorthin, wo mehr Platz ist
-  b.style.bottom = 'auto';
-  const bh = b.offsetHeight;
-  if (r.top + r.height / 2 > h / 2) b.style.top = Math.max(8, r.top - bh - 14) + 'px';
-  else b.style.top = Math.max(8, Math.min(h - bh - 8, r.bottom + 14)) + 'px';
+  setzen(ring, r.left - p, r.top - p);
+  ring.style.width = (r.width + 2 * p) + 'px'; ring.style.height = (r.height + 2 * p) + 'px';
+  hand.hidden = !tourFest(el) && (t.y < f.oben || t.y > f.unten);   // weggescrollt: kein Finger ins Leere
+  setzen(hand, Math.min(window.innerWidth - 30, Math.max(22, t.x)), t.y);
+  const platz = tourPlatz(el, r);
+  setzen(b, platz.x, platz.y);
 }
 
 // ── Begrüßung beim ersten Start ──

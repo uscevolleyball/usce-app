@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.55';
+const APP_VERSION = '0.9.56';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -770,11 +770,17 @@ const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge 
 const TERMIN_ROLLEN = ['spieler', 'trainer', 'obmann'];   // wer Termine sieht (Kassier allein nicht)
 const ANSICHT_NAME = ANSICHT_NAMEN;
 
+let ansichtProbe = '';   // 0.9.56: „Gibt es den Reiter in dieser Ansicht?“ fragen, ohne umzuschalten
+function seiteSichtbarIn(b, seite, v) {
+  ansichtProbe = v;
+  try { return SEITEN[seite].sichtbar(b); } finally { ansichtProbe = ''; }
+}
+
 /** Aktuelle Ansicht: wer mehrere Rollen hat, wählt; die Wahl bleibt am Gerät gespeichert. */
 function ansicht(b) {
   if (istFan(b)) return 'fan';   // 0.9.49
   const moeglich = ANSICHTEN.filter((r) => ansichtMoeglich(b, r));
-  const gewaehlt = lesen('usce.ansicht');
+  const gewaehlt = ansichtProbe || lesen('usce.ansicht');
   return moeglich.indexOf(gewaehlt) >= 0 ? gewaehlt : (moeglich[0] || 'trainer');
 }
 
