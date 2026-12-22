@@ -3936,7 +3936,7 @@ function appStundenPlan_(td, zeilen, aend, einsaetze) {
     var datum = z[1], iso = appIso_(datum), ob = appZeitText_(z[3]), oe = appZeitText_(z[4]);
     var nb = aend.beginn || ob, ne = aend.ende || oe;
     var e = einsaetze[String(z[0])] || {};
-    var personen = [z[9]].concat(appListe_(z[10]), e.gefuehrtVon ? [e.gefuehrtVon] : [], e.assistenz || []).filter(String);
+    var personen = [z[9]].concat(appListe_(z[10]), e.gefuehrtVon ? [e.gefuehrtVon] : [], e.assistenz || [], e.zweit && e.zweit !== APP_ZWEIT_OHNE ? [e.zweit] : []).filter(String);
     var gesehen = {}, gruppeHaupt = '';
     personen.forEach(function (p) {
       if (gesehen[appNorm_(p)]) return; gesehen[appNorm_(p)] = true;
@@ -4662,7 +4662,7 @@ function appDarfUmtragen_(o, w, b) {
   if (appHatRolle_(b, 'obmann') && !b.nurLesen) return true;
   if (!appHatRolle_(b, 'trainer') && !appHatRolle_(b, 'spieler')) return false;
   var e = appEinsaetze_(o)[String(w[0]).trim()] || {}, name = appNorm_(b.name);
-  var namen = [w[9], e.gefuehrtVon].concat(appListe_(w[10]), e.assistenz || [],
+  var namen = [w[9], e.gefuehrtVon, e.zweit].concat(appListe_(w[10]), e.assistenz || [],
     (appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], String(w[2] || '').trim(), appZeitText_(w[3]))] || []).map(function (x) { return x.name; }));
   return namen.some(function (n) { return n && appNorm_(n) === name; });
 }

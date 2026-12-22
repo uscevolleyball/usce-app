@@ -64,8 +64,8 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
     await page.screenshot({ path: path.join(OUT, name + '-profilbild.png'), fullPage: true });
     await page.goto('http://localhost:8776/#termine/a1'); await page.waitForSelector('.td .koepfe');
     await page.waitForSelector('.td .ava[data-pk="' + 'a'.repeat(24) + '"] img', { timeout: 6000 });
-    ok(await page.$$eval('.td .pkopf', l => l.length) === 4 && await page.$$eval('.td .pkopf-ab', l => l.length) === 1, name + ': 3 Zusagen + 1 Absage als Köpfe');
-    ok(/Seppi/.test(await page.textContent('.td .koepfe')), name + ': Spitzname unter dem Bild');
+    ok(await page.$$eval('.td [data-zone] .pkopf', l => l.length) === 4 && await page.$$eval('.td .pkopf-ab', l => l.length) === 1, name + ': 3 Zusagen + 1 Absage als Köpfe');
+    ok(/Seppi/.test(await page.textContent('.td [data-zone=zu] .koepfe')), name + ': Spitzname unter dem Bild');
     ok(await page.$eval('.td .koepfe', d => d.scrollWidth <= d.clientWidth + 1), name + ': lange Namen laufen nicht über');
     await page.screenshot({ path: path.join(OUT, name + '-koepfe.png'), fullPage: true });
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein seitliches Scrollen');

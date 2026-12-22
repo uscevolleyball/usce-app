@@ -522,6 +522,91 @@ function appFinEintragen_(o, t, d, notizText, belegUrl) {
   return zeile;
 }
 
+// ── 0.9.53 (Basti 22.12.): Einträge in der App ändern und löschen (nur Admin, wie das direkte Eintragen) ──
+
+var APP_TAB_FINPROT = 'App-Finanzprotokoll';
+var APP_KOPF_FINPROT = ['Zeit', 'Gruppe', 'Zeile', 'Aktion', 'Vorher', 'Nachher', 'Geändert von'];
+
+/** Prüfsumme einer Buchungszeile (ohne berechnete Spalten) – schützt davor, eine inzwischen verschobene oder geänderte Zeile zu treffen. */
+function appFinPruef_(t, zeile) {
+  return appHash_(JSON.stringify(t.spalten.map(function (c, i) { return t.formel[i] ? '' : zeile[i] === undefined || zeile[i] === null ? '' : zeile[i]; }))).slice(0, 16);
+}
+
+/** Zeile zu a.gruppe/a.zeile/a.pruef → { t, s, werte } oder Fehlerobjekt. Aufrufer hält das Lock. */
+function appFinZeileHolen_(o, a) {
+  var tabellen;
+  try { tabellen = appFinBuchungstabellen_(o); } catch (e) {
+    if (String(e.message) === 'DIENST') return appFehler_('DIENST', 'Im Skript „USCE App API“ fehlt der Dienst „Google Sheets API“.');
+    throw e;
+  }
+  var t = tabellen.filter(function (x) { return x.gruppe === String(a.gruppe || ''); })[0], z = Number(a.zeile);
+  if (!t) return appFehler_('EINGABE', 'Gruppe nicht gefunden.');
+  if (!(z > t.kopfZeile && z <= t.ende) || z !== Math.floor(z)) return appFehler_('STATUS', 'Der Eintrag wurde verschoben – bitte neu laden.');
+  var s = o.getSheetByName(APP_FIN_TAB), werte = s.getRange(z, t.spalte0, 1, t.spalten.length).getValues()[0];
+  if (appFinPruef_(t, werte) !== String(a.pruef || '')) return appFehler_('STATUS', 'Der Eintrag wurde inzwischen geändert – bitte neu laden.');
+  return { t: t, s: s, zeile: z, werte: werte };
+}
+
+function appFinProtokoll_(o, x, aktion, nachher, von) {
+  var p = o.getSheetByName(APP_TAB_FINPROT) || appBlatt_(o, APP_TAB_FINPROT, 'In der App geänderte und gelöschte Einträge des Tabs „Finanzen“', APP_KOPF_FINPROT, [130, 180, 60, 90, 360, 360, 180]);
+  var text = function (werte) { return x.t.spalten.map(function (c, i) { var v = werte[i]; return v === '' || v === null || v === undefined || v === false ? '' : c.name + ': ' + (v instanceof Date ? appIso_(v) : v === true ? 'ja' : v); }).filter(String).join(' · '); };
+  p.getRange(Math.max(p.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FINPROT.length).setValues([[new Date(), x.t.gruppe, x.zeile, aktion, text(x.werte), nachher ? text(nachher) : '', von]]);
+}
+
+/** Inhalt einer Buchungszeile leeren. Die Zeile bleibt stehen (Summen- und SOLL/IST-Bereiche bleiben gleich) und wird beim nächsten Eintrag wieder verwendet. */
+function appKassaBuchungLoeschen_(b, a) {
+  if (!appHatRolle_(b, 'admin') || b.nurLesen) return appFehler_('ROLLE', 'Löschen darf nur der Admin.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), x;
+  lock.waitLock(30000);
+  try {
+    x = appFinZeileHolen_(o, a);
+    if (x.fehler) return x;
+    appFinProtokoll_(o, x, 'gelöscht', null, b.name);   // zuerst protokollieren, dann leeren
+    x.t.spalten.forEach(function (c, i) {
+      if (x.t.formel[i] || x.werte[i] === '') return;
+      var r = x.s.getRange(x.zeile, x.t.spalte0 + i);
+      if (typeof x.werte[i] === 'boolean') r.setValue(false); else r.clearContent();
+    });
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Eintrag gelöscht.' };
+}
+
+/** a = { gruppe, zeile, pruef, datum, bezeichnung, ein, aus, extras, notiz }: alle Felder der Zeile wie im Sheet, leer = leeren. */
+function appKassaBuchungAendern_(b, a) {
+  if (!appHatRolle_(b, 'admin') || b.nurLesen) return appFehler_('ROLLE', 'Ändern darf nur der Admin.');
+  var zahl = function (v) { return String(v == null ? '' : v).trim() === '' ? '' : Math.round(Number(String(v).replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100) / 100; };
+  var datum = appIsoDatum_(a.datum), bez = appText_(a.bezeichnung, 120), notiz = appText_(a.notiz, 300), ein = zahl(a.ein), aus = zahl(a.aus);
+  if (!datum || !bez) return appFehler_('EINGABE', 'Bitte Datum und Bezeichnung angeben.');
+  if ((ein !== '' && !(ein >= 0)) || (aus !== '' && !(aus >= 0))) return appFehler_('EINGABE', 'Bitte gültige Beträge eingeben.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), x;
+  lock.waitLock(30000);
+  try {
+    x = appFinZeileHolen_(o, a);
+    if (x.fehler) return x;
+    var t = x.t, ex = appFinExtras_(t, a.extras);
+    if (ex.fehler) return ex;
+    if (t.sp.ein < 0) ein = '';
+    if (t.sp.aus < 0 || t.formel[t.sp.aus]) aus = '';
+    if (!(ein > 0) && !(aus > 0) && !(ex.teile > 0)) return appFehler_('EINGABE', 'Bitte einen Betrag angeben.');
+    var text = function (v) { return /^[=+@-]/.test(v) ? "'" + v : v; };
+    var neu = x.werte.slice(), setzen = function (c, v) { if (c === undefined || c < 0 || t.formel[c]) return; neu[c] = v; };
+    setzen(t.sp.datum, datum); setzen(t.sp.bez, bez); setzen(t.sp.ein, ein); setzen(t.sp.aus, aus);
+    appFinFelder_(t).forEach(function (f) { setzen(f.i, f.i in ex.werte ? ex.werte[f.i] : f.typ === 'haken' ? false : ''); });
+    var gleich = function (p, q) { return p instanceof Date && q instanceof Date ? appIso_(p) === appIso_(q) : p === q || (p === '' && q === false) || (p === false && q === ''); };
+    var ziel = function (c) { return x.s.getRange(x.zeile, t.spalte0 + c); }, notizAlt = t.sp.notiz >= 0 ? String(x.werte[t.sp.notiz] || '') : '', link = '';
+    if (/Beleg$/.test(notizAlt)) try { (ziel(t.sp.notiz).getRichTextValue().getRuns() || []).forEach(function (q) { link = q.getLinkUrl() || link; }); } catch (e) { /* ohne Link */ }
+    if (t.sp.notiz >= 0) neu[t.sp.notiz] = link ? [notiz, 'Beleg'].filter(String).join(' · ') : notiz;
+    appFinProtokoll_(o, x, 'geändert', neu, b.name);
+    neu.forEach(function (v, c) {
+      if (t.formel[c] || gleich(v, x.werte[c])) return;
+      if (c === t.sp.notiz && link) ziel(c).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setLinkUrl(v.length - 5, v.length, link).build());
+      else if (v === '') ziel(c).clearContent();
+      else ziel(c).setValue(typeof v === 'string' ? text(v) : v);
+    });
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Eintrag geändert.' };
+}
+
 /** Direkt buchen: nur Admin (Basti 15.12.: Obmann stellt Anträge, Kassier bestätigt). */
 function appKassaBuchung_(b, a) {
   if (!appHatRolle_(b, 'admin')) return appFehler_('ROLLE', 'Buchungen laufen über einen Antrag des Obmanns, den der Kassier bestätigt.');
@@ -950,9 +1035,13 @@ function appFinanzen_(b) {
     g.summe = g.monate.reduce(function (x, m) { ['sollEin', 'sollAus', 'istEin', 'istAus'].forEach(function (f) { x[f] = Math.round((x[f] + m[f]) * 100) / 100; }); return x; }, { sollEin: 0, sollAus: 0, istEin: 0, istAus: 0 });
   });
 
+  var admin = appHatRolle_(b, 'admin') && !b.nurLesen;
+  if (admin) appFinOptionen_(o, tabellen);
   tabellen.forEach(function (t) {
     var g = gruppe(t.gruppe), links = null;
     g.eintragen = true;
+    // 0.9.53: Spalten der Liste – die App zeigt damit jede Zeile als Karte mit allen Angaben
+    g.form = { bezeichnung: t.bezName || 'Bezeichnung', ein: t.sp.ein >= 0, aus: t.sp.aus >= 0, ausTeile: !!t.formel[t.sp.aus], notiz: t.sp.notiz >= 0, felder: appFinFelder_(t) };
     for (var z = t.kopfZeile; z < Math.min(t.ende, w.length); z++) {
       var r = w[z].slice(t.spalte0 - 1), v = function (c) { return c === undefined || c < 0 ? '' : r[c]; };
       var d = v(t.sp.datum), ein = v(t.sp.ein), aus = v(t.sp.aus), bez = text(v(t.sp.bez));
@@ -962,7 +1051,13 @@ function appFinanzen_(b) {
         if (!links) { try { links = s.getRange(t.kopfZeile + 1, t.spalte0 + t.sp.notiz, t.ende - t.kopfZeile, 1).getRichTextValues(); } catch (x) { links = []; } }
         try { (links[z - t.kopfZeile][0].getRuns() || []).forEach(function (q) { link = q.getLinkUrl() || link; }); } catch (x) { /* ohne Link */ }
       }
-      g.buchungen.push({ zeile: z + 1, datum: d instanceof Date ? appIso_(d) : text(d), bez: bez, ein: zahl(ein), aus: zahl(aus), notiz: notiz.replace(/( · )?Beleg$/, link ? '' : '$&'), beleg: /^https:\/\//.test(link) ? link : '',
+      var roh = {};
+      if (admin) appFinFelder_(t).forEach(function (f) {   // 0.9.53: Werte zum Bearbeiten
+        var x = r[f.i];
+        if (x === '' || x === null || x === undefined || x === false) return;
+        roh[f.name] = x instanceof Date ? appIso_(x) : typeof x === 'number' ? String(x).replace('.', ',') : x;
+      });
+      g.buchungen.push({ pruef: admin ? appFinPruef_(t, r) : '', roh: roh, zeile: z + 1, datum: d instanceof Date ? appIso_(d) : text(d), bez: bez, ein: zahl(ein), aus: zahl(aus), notiz: notiz.replace(/( · )?Beleg$/, link ? '' : '$&'), beleg: /^https:\/\//.test(link) ? link : '',
         extras: t.spalten.filter(function (c) { return [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus, t.sp.notiz].indexOf(c.i) < 0; }).map(function (c) {
           var x = r[c.i];
           if (x === '' || x === false || x === null || x === undefined) return null;
