@@ -27,6 +27,9 @@
     'Ausflüge/Events': 'Trips/events', 'Aus\u00adflüge': 'Trips', 'Spon\u00adsoren': 'Sponsors', 'Verband': 'Federation', 'Material': 'Gear', 'Turniere': 'Tournaments', 'Fort\u00adbildung': 'Courses', 'Versiche\u00adrung': 'Insurance', 'Rück\u00adlagen': 'Reserves', 'Förderungen': 'Grants', 'Förde\u00adrungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Hallen\u00admiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
     'Material & Dressen': 'Gear & jerseys', 'Turniere & Fahrten': 'Tournaments & travel', 'Aus- & Fortbildung': 'Training courses',
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
+    // 0.9.49: Fans, Instagram
+    'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
+    'Sperren': 'Block', 'Freigeben': 'Unblock', 'Zurückziehen': 'Withdraw', 'Auf Instagram folgen': 'Follow on Instagram', 'Mein Fan-Zugang': 'My fan access', 'Zugang löschen': 'Delete access', 'Welche Teams interessieren dich?': 'Which teams are you interested in?', 'Dein Name': 'Your name',
     'Einnahmen': 'Income', 'Ausgaben': 'Expenses', 'Saldo': 'Balance', 'Neuer Eintrag': 'New entry', 'Eintragen': 'Save entry', 'Schließen': 'Close', 'Im Sheet öffnen': 'Open in the sheet', 'Monate: Plan und IST': 'Months: planned and actual',
     'Weitere Angaben (wie im Sheet)': 'More details (as in the sheet)', 'Antrag an den Kassier senden': 'Send request to the treasurer', 'Noch keine Einträge in dieser Saison.': 'No entries this season yet.', 'Zur PRAE-Freigabe': 'Go to PRAE approval',
     // 0.9.47: PRAE-Vorschau, Umtragen, Social Media, Reaktivierung, Buffet am Spieltag

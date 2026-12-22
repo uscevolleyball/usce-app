@@ -2,13 +2,14 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v64';
+const CACHE_NAME = 'usce-app-v65';
 const APP_DATEIEN = [
   './',
   './index.html',
   './style.css',
   './config.js',
   './fanshop.js',
+  './fans.js',
   './app.js',
   './tutorial.js',
   './layout.js',
@@ -34,7 +35,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((namen) => Promise.all(namen.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))))
+      .then((namen) => Promise.all(namen.filter((n) => n !== CACHE_NAME && n !== 'usce-insta').map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
