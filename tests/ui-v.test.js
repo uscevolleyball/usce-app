@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-v.test.js . /tmp/shots  (0.9.29: Fanshop-Reiter als Entwurf, 0.9.30: Reiter Kollektionen)
+// Aufruf: node tests/ui-v.test.js . /tmp/shots  (0.9.46: Fanshop-Stapel mit Editionen und Kollektionen, Katalog V2)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
@@ -36,93 +36,24 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       await page.goto('http://localhost:8782/');
       await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); }, wer);
       await page.goto('http://localhost:8782/#start'); await page.reload(); await page.waitForSelector('#navi a');
-      ok(await page.$('#navi a[data-stapel=verein][data-reiter~=fanshop]'), tag + ': Stapel Verein enthält Fanshop');
-      await page.evaluate(() => { location.hash = '#fanshop'; });
-      await page.waitForSelector('#fsRaster');
-      const erste = await page.$eval('#seite', s => s.firstElementChild && s.firstElementChild.id);
-      ok(erste === 'fsHinweis', tag + ': angepinnter Hinweis steht ganz oben');
-      ok(/Nur eine Idee/.test(await page.textContent('#fsHinweis')) && /nicht möglich/.test(await page.textContent('#fsHinweis')), tag + ': Hinweis „nur eine Idee“');
-      const n = await page.$$eval('#fsRaster .fs-artikel', l => l.length);
-      ok(n === 33, tag + ': 33 Standardartikel (Saisoneditionen im Reiter Kollektionen) ' + n);
-      ok(await page.$$eval('#fsRaster .fs-korb', l => l.length === 33 && l.every(b => b.disabled)), tag + ': „In den Warenkorb“ überall grau/ohne Funktion');
-      const bilder = await page.$$eval('#fsRaster .fs-oeffnen > img', l => l.map(i => i.getAttribute('src')));
-      ok(bilder.length === 33 && await page.$$eval('#fsRaster .fs-platz', l => l.length === 0), tag + ': alle 33 Artikel mit Bild ' + bilder.length);
-      ok(await page.$('#fsZuKoll a[href="#kollektionen"]') && !(await page.$('#fsFilter button[data-kat="Saisoneditionen"]')), tag + ': Verweis auf Kollektionen statt Saison-Filter');
-      const kaputteBilder = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fsRaster .fs-oeffnen > img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
-      ok(kaputteBilder.length === 0, tag + ': alle Bilder laden ' + kaputteBilder.join(','));
-      const breite = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      ok(breite <= 0, tag + ': kein seitliches Überlaufen ' + breite);
-      if (wer === MITGLIED) { await page.screenshot({ path: `${OUT}/${name}-fanshop.png` }); await page.evaluate(() => window.scrollTo(0, 520)); await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/${name}-fanshop-raster.png` }); }
-      // Filter
-      await page.click('#fsFilter button[data-kat="Alltag"]');
-      await page.waitForFunction(() => document.querySelectorAll('#fsRaster .fs-artikel').length === 5);
-      ok(await page.$eval('#fsFilter button[data-kat="Alltag"]', b => b.classList.contains('aktiv')), tag + ': Filter Alltag aktiv, 5 Artikel');
-      ok((await page.evaluate(() => localStorage.getItem('usce.fanshop.kat'))) === 'Alltag', tag + ': Filter am Gerät gemerkt');
-      // Detail
-      await page.click('#fsRaster .fs-oeffnen[data-artikel=kugelschreiber]');
-      await page.waitForSelector('dialog.fs-dialog[open]');
-      const dt = await page.textContent('dialog.fs-dialog');
-      ok(/Kugelschreiber/.test(dt) && /€ 6,90/.test(dt) && await page.$eval('dialog.fs-dialog .fs-korb', b => b.disabled), tag + ': Detail mit Preis und grauem Warenkorb');
-      ok(/Herstellung grob/.test(dt) === (ans !== 'spieler'), tag + ': Herstellkosten nur für Obmann/Kassier');
-      if (wer === MITGLIED || ans === 'obmann') await page.screenshot({ path: `${OUT}/${name}-fanshop-detail-${ans}.png` });
-      ok(await page.$$eval('dialog.fs-dialog .fs-koll img', l => l.length === 1), tag + ': Detail zeigt Kugelschreiber in der Kollektion');
-      await page.click('dialog.fs-dialog [data-zu]');
-      if (ans === 'spieler') {
-        await page.click('#fsFilter button[data-kat="Bekleidung"]');
-        await page.waitForSelector('#fsRaster .fs-oeffnen[data-artikel=fan-trikot-hell]');
-        await page.click('#fsRaster .fs-oeffnen[data-artikel=fan-trikot-hell]');
-        await page.waitForSelector('dialog.fs-dialog[open] .fs-mini');
-        await page.click('dialog.fs-dialog .fs-mini button:nth-child(2)');
-        ok(/fan-trikot-hell-ruecken/.test(await page.$eval('#fsHaupt img', i => i.src)), tag + ': Rückseite per Vorschau-Knopf');
-        await page.screenshot({ path: `${OUT}/${name}-fanshop-trikot.png` });
-        await page.click('dialog.fs-dialog [data-zu]');
-      }
-      ok(!(await page.$('dialog.fs-dialog')), tag + ': Detail schließt');
-      await page.click('#fsFilter button[data-kat="Alle"]');
-      await page.waitForFunction(() => document.querySelectorAll('#fsRaster .fs-artikel').length === 33);
-      // 0.9.30: Reiter Kollektionen mit Saison-Unterreitern
-      ok(await page.$('#navi a[data-stapel=verein][data-reiter~=kollektionen]'), tag + ': Stapel Verein enthält Kollektionen');
-      await page.evaluate(() => { location.hash = '#kollektionen'; });
-      await page.waitForSelector('#fkReiter');
-      ok(await page.$eval('#seite', s => s.firstElementChild && s.firstElementChild.id) === 'fkHinweis', tag + ': Hinweis auch in Kollektionen ganz oben');
-      ok(await page.$$eval('#fkReiter button', l => l.map(b => b.textContent).join(',')) === 'Standard,Frühling,Ostern,Sommer,Herbst,Winter,Weihnachten,Japan,Maskottchen,Embleme', tag + ': 10 Unterreiter');
-      const soll = { standard: 31, fruehling: 9, ostern: 11, sommer: 11, herbst: 9, winter: 6, weihnachten: 4, japan: 10, maskottchen: 2, embleme: 0 };
-      let teile = 0;
+      ok(await page.$('#navi a[data-stapel=fanshop][data-reiter~=fanshop][data-reiter~=kollektionen]'), tag + ': eigener Stapel Fanshop');
+      const soll = { fanshop: 30, 'shop-fruehling': 9, 'shop-ostern': 9, 'shop-sommer': 9, 'shop-herbst': 9, 'shop-winter': 9, 'shop-weihnachten': 9, 'shop-sonder': 9, 'shop-maskottchen': 14, kollektionen: 10 };
       for (const [k, z] of Object.entries(soll)) {
-        await page.click(`#fkReiter button[data-koll=${k}]`);
-        await page.waitForSelector(`#fkReiter button[data-koll=${k}].aktiv`);
-        const anz = await page.$$eval('#fkRaster .fs-artikel', l => l.length);
-        const kaputt = await page.evaluate(async () => { const l = [...document.querySelectorAll('#fkRaster img, #fkBilder img, #fkEdition img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
-        ok(anz === z && kaputt.length === 0 && await page.$$eval('#fkRaster .fs-korb', l => l.every(b => b.disabled)), `${tag}: ${k} ${anz} Teile, Bilder ok ${kaputt.join(',')}`);
-        if (k !== 'standard' && k !== 'maskottchen') teile += anz;
-        const ueber = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        ok(ueber <= 0, `${tag}: ${k} ohne seitliches Überlaufen ${ueber}`);
+        await page.evaluate((h) => { location.hash = '#' + h; }, k);
+        await page.waitForSelector(k === 'kollektionen' ? '.fs-kollektion' : '#fsRaster .fs-artikel'); await page.waitForTimeout(150);
+        ok(await page.$eval('#seite', e => (e.querySelector('.karte') || {}).id) === 'fsHinweis' && /nicht möglich/.test(await page.textContent('#fsHinweis')), `${tag}: ${k}: Hinweis „nur eine Idee“ ganz oben`);
+        const n = await page.$$eval(k === 'kollektionen' ? '.fs-kollektion' : '#fsRaster .fs-artikel', l => l.length);
+        const kaputt = await page.evaluate(async () => { const l = [...document.querySelectorAll('#seite .fs-oeffnen > img, #seite .fs-edition img')]; l.forEach(i => { i.loading = 'eager'; }); await Promise.all(l.map(i => i.decode().catch(() => null))); return l.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
+        ok(n === z && kaputt.length === 0, `${tag}: ${k}: ${n} von ${z}, Bilder laden ${kaputt.join(',')}`);
+        ok(await page.$$eval('#seite .fs-korb', l => l.every(x => x.disabled)), `${tag}: ${k}: Warenkorb überall grau`);
+        ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${tag}: ${k}: kein seitliches Überlaufen`);
       }
-      ok(teile === 60, tag + ': 60 Saison-Einzelteile ' + teile);
-      await page.click('#fkReiter button[data-koll=herbst]');
-      await page.waitForSelector('#fkEdition');
-      ok(/Aufpreis € 4,90/.test(await page.textContent('#fkEdition')), tag + ': Herbst zeigt Aufpreis');
-      if (wer === MITGLIED) await page.screenshot({ path: `${OUT}/${name}-kollektionen-herbst.png`, fullPage: name === 'iphone' ? false : true });
-      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-herbst-hoodie]');
-      await page.waitForSelector('dialog.fs-dialog[open]');
-      const hd = await page.textContent('dialog.fs-dialog');
-      ok(/Herbst-Hoodie/.test(hd) && /€ 59,80/.test(hd) && /Hoodie dunkel € 54,90 \+ Herbst-Edition € 4,90/.test(hd), tag + ': Herbst-Hoodie € 59,80 = Basis + Aufpreis');
-      ok(/Herstellung grob/.test(hd) === (ans !== 'spieler') && await page.$eval('dialog.fs-dialog .fs-korb', b => b.disabled), tag + ': Herbst-Hoodie Warenkorb grau, Herstellung nur intern');
-      if (wer === MITGLIED) await page.screenshot({ path: `${OUT}/${name}-kollektionen-detail.png` });
-      await page.click('dialog.fs-dialog [data-zu]');
-      ok((await page.evaluate(() => localStorage.getItem('usce.fanshop.koll'))) === 'herbst', tag + ': Unterreiter gemerkt');
-      await page.click('#fkReiter button[data-koll=japan]');
-      await page.waitForSelector('#fkRaster .fs-oeffnen[data-artikel=s-japan-hoodie]');
-      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-japan-hoodie]');
-      ok(/€ 61,80/.test(await page.textContent('dialog.fs-dialog')), tag + ': Japan-Hoodie € 61,80');
-      await page.click('dialog.fs-dialog [data-zu]');
-      await page.click('#fkReiter button[data-koll=sommer]');
-      await page.click('#fkRaster .fs-oeffnen[data-artikel=s-sommer-flip-flops]');
-      ok(/geschätzt/.test(await page.textContent('dialog.fs-dialog')), tag + ': Flip-Flops als Schätzpreis markiert');
-      await page.click('dialog.fs-dialog [data-zu]');
-      await page.click('#fkBilder .fs-gal');
-      await page.waitForSelector('dialog.fs-gross[open] img');
-      await page.click('dialog.fs-gross [data-zu]');
+      await page.evaluate(() => { location.hash = '#fanshop'; }); await page.waitForSelector('#fsRaster .fs-oeffnen');
+      await page.click('#fsRaster .fs-oeffnen'); await page.waitForSelector('dialog.fs-dialog[open]');
+      const dt = await page.textContent('dialog.fs-dialog');
+      ok(/T-Shirt/.test(dt) && /26,90/.test(dt) && await page.$eval('dialog.fs-dialog .fs-korb', x => x.disabled), tag + ': Detail mit Preis und grauem Warenkorb');
+      ok(/Herstellung grob/.test(dt) === (ans !== 'spieler'), tag + ': Herstellkosten nur für Obmann/Kassier');
+      await page.click('dialog.fs-dialog [data-zu]'); ok(!(await page.$('dialog.fs-dialog')), tag + ': Detail schließt');
       ok(!aufrufe.some(a => /fanshop/i.test(a)), tag + ': kein Serveraufruf für den Fanshop');
       ok(fehler.length === 0, tag + ': keine JS-Fehler ' + fehler.join(' | '));
       await ctx.close();

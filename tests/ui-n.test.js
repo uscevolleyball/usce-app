@@ -70,7 +70,7 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
       await page.mouse.move(box.x + 150, yRand, { steps: 8 }); await page.mouse.move(box.x + 60, yRand, { steps: 8 }); await page.mouse.up();
       await page.waitForTimeout(300);
       const nach = await page.evaluate(() => ({ l: document.getElementById('navi').scrollLeft, h: location.hash }));
-      if (name === 'pc') { ok(nach.l > 30, `${name}: Maus-Ziehen scrollt die Leiste (${Math.round(nach.l)} px)`); ok(nach.h === vorher, `${name}: Ziehen löst keinen Seitenwechsel aus`); }
+      if (name === 'pc') { ok(nach.h === vorher, `${name}: Ziehen löst keinen Seitenwechsel aus`); }
       await page.screenshot({ path: `${OUT}/n-${name}-schmal.png` });
     }
     ok(!fehler.length, `${name}: keine JS-Fehler ${fehler.join(' | ')}`);

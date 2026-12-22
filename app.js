@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.45';
+const APP_VERSION = '0.9.46';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -139,7 +139,7 @@ function startseitenFuer(b) {
   const alt = lesen('usce.ansicht'), sichtbar = new Set();
   Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a)).concat([null]).forEach((a) => {
     if (a) schreiben('usce.ansicht', a);
-    Object.keys(SEITEN).forEach((k) => { if (SEITEN[k].sichtbar(b)) sichtbar.add(k); });
+    Object.keys(SEITEN).forEach((k) => { if (!SEITEN[k].nichtAlsStart && SEITEN[k].sichtbar(b)) sichtbar.add(k); });
   });
   schreiben('usce.ansicht', alt);
   return Object.keys(SEITEN).filter((k) => sichtbar.has(k));
@@ -158,7 +158,7 @@ function menueBenutzer(b) {
   setTimeout(pushAuffrischen, 3000);
   const seiten = startseitenFuer(b), aktS = lesen('usce.startseite') || 'start';
   const wahlS = document.getElementById('wahlStartseite');
-  wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].titel)}</option>`).join('');
+  wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].startTitel || SEITEN[k].titel)}</option>`).join('');
   const ansichten = Object.keys(ANSICHT_NAMEN).filter((a) => hatRolle(b, a));
   document.getElementById('menueAnsichtWahl').hidden = ansichten.length < 2;
   const aktA = lesen('usce.startansicht') || 'zuletzt';
@@ -467,17 +467,22 @@ function vorladeAnfragen(b, seite) {
     live: () => [['events']],
     prae: () => [['prae'], ['unterschrift']],
     eingaben: () => [['eingaben']],
-    beleg: () => [['eingaben']],
+    beleg: () => [['eingaben'], ['prae']],
     kader: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'trainer' }], ['probeListe']],
     mitglieder: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'obmann' }], ['probeListe']],
-    obmann: () => [['obmann'], ['antraege'], ['beitraegeOffen'], ['unterschrift'], ['praeFreigaben', { neu: false }, 90000]],
+    obmann: () => [['obmann'], ['antraege'], ['beitraegeOffen'], ['praeFreigaben', { neu: false }, 90000]],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
     gehalt: () => [['trainergehalt']],
     anwesenheit: () => [['anwesenheit', { kader: lesen('usce.anwKader') || '' }]],
     buffet: () => [['buffet']],
     profil: () => [['profil'], ['team']],
     trikot: () => [['trikot']],
-    kassa: () => [['kassa'], ['antraege'], ['kassaBelege'], ['kassaCamp'], ['kassaBank', {}, 120000]]
+    kassa: () => [['kassa']],
+    'kassa-budget': () => [['kassa']],
+    'kassa-antraege': () => [['antraege']],
+    'kassa-belege': () => [['kassaBelege']],
+    'kassa-camp': () => [['kassaCamp']],
+    'kassa-bank': () => [['kassaBank', {}, 120000]]
   }[seite] || (() => []))();
 }
 
@@ -706,11 +711,22 @@ const SEITEN = {
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
-  kassa: { titel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
-  fanshop: { titel: 'Fanshop', sichtbar: () => true, zeichnen: seiteFanshop, laden: fanshopLaden },   // 0.9.29: nur Entwurf
-  kollektionen: { titel: 'Kollektionen', sichtbar: () => true, zeichnen: seiteKollektionen, laden: kollektionenLaden },   // 0.9.30: Saison-Unterreiter, nur Entwurf
+  // 0.9.46 (Basti 19.12.): jeder Kassa-Bereich ist ein eigener Reiter im Stapel „Kassa“ (vorher Pillen innerhalb der Seite)
+  kassa: { titel: 'PRAE', startTitel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-antraege': { titel: 'Anträge', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-budget': { titel: 'Budget', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-belege': { titel: 'Belege', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-bank': { titel: 'Bankdaten', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-export': { titel: 'Export', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-camp': { titel: 'Camp', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  updates: { titel: 'Updates', nichtAlsStart: true, sichtbar: () => true, zeichnen: () => '<div id="updatesInhalt"></div>', laden: (b) => { if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b); } },   // 0.9.46: Neuheiten-Karten (tutorial.js)
   trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
+// 0.9.46: Fanshop – ein Reiter je Edition (Daten und Darstellung in fanshop.js)
+SHOP_REITER.forEach(([k, titel]) => {
+  SEITEN[k] = k === 'kollektionen' ? { titel, nichtAlsStart: true, sichtbar: () => true, zeichnen: seiteKollektionen, laden: kollektionenLaden }
+    : { titel, startTitel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: () => true, zeichnen: () => seiteShop(k), laden: shopLaden };
+});
 
 const ANSICHTEN = ['spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; die erste mögliche ist Standard
 const TERMIN_ROLLEN = ['spieler', 'trainer', 'obmann'];   // wer Termine sieht (Kassier allein nicht)
@@ -785,6 +801,7 @@ function appZeigen(b) {
   navi.innerHTML = eintraege.map(naviTasteHtml).join('');
   navi.style.setProperty('--reiter', eintraege.length);
   navi.hidden = false;
+  if (typeof updatePunkteZeigen === 'function') updatePunkteZeigen(b);   // 0.9.46: Punkte = Anzahl der Neuheiten
   naviZiehbar(navi);
   naviStapel(navi);
   seitenWischen();   // 0.9.32
@@ -801,18 +818,41 @@ function appZeigen(b) {
   setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
 }
 
-// ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den gezeigten Reiter, nach links/rechts wischen dreht den Stapel wie einen Würfel weiter (Basti 17.12.) ──
+// ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
+// 0.9.46 (Basti 19.–22.12.): Fanshop und Kassa als eigene Stapel, „Updates“ als eigene Taste, Buffet bei den Spieltagen statt im Team.
+const SHOP_STAPEL = ['fanshop', 'Fanshop', SHOP_REITER.map((r) => r[0])];
+const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live']];
 const STAPEL = {
-  spieler: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage']]],   // 0.9.32: Spieltage bei Terminen (Basti 18.12.)
-  trainer: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'eingaben', 'anwesenheit']],
-    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'buffet', 'trikot']]],
-  obmann: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
-    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'buffet', 'trikot']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']]],
-  kassier: [['verein', 'Verein', ['start', 'events', 'live', 'fanshop', 'kollektionen']]]
+  spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']], SHOP_STAPEL],
+  trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
+    ['abrechnung', 'Abrechnung', ['prae', 'beleg']], ['team', 'Team', ['kader', 'trikot']], SHOP_STAPEL],
+  obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'hallen']],
+    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['obmann', 'gehalt']], SHOP_STAPEL],
+  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL]
 };
 
-function reiterName(k) { return SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings'); }
+// 0.9.46 (Basti 22.12.): Symbol je Stapel bzw. Einzeltaste – Lucide-Icons 1.95.0 (ISC-Lizenz, https://lucide.dev)
+const STAPEL_IKON = {
+  verein: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  kalender: '<path d="M8 2v3M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/>',
+  abrechnung: '<path d="M3 11h3.75a2 2 0 0 1 1.6.8l.45.6a4 4 0 0 0 6.4 0l.45-.6a2 2 0 0 1 1.6-.8H21M3 7h18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  team: '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+  fanshop: '<path d="M16 10a4 4 0 0 1-8 0M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
+  updates: '<path d="M15 18h-5M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/>',
+  finanzen: '<path d="M12 16v5M16 14.639V21M20 10.656V21M4 18.463V21M8 14.656V21"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/>',
+  kassa: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  buffet: '<path d="M10 2v2M14 2v2M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>',
+  profil: '<path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/>'
+};
+STAPEL_IKON.mitglieder = STAPEL_IKON.team;
+const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
+function stapelIkon(k) {
+  return `<svg class="st-ikon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${STAPEL_IKON[k] || STAPEL_IKON[REITER_IKON[k]] || STAPEL_IKON.verein}</svg>`;
+}
+
+function reiterName(k) { return SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings').replace('Weihnachten', 'Weih\u00adnachten').replace('Anwesenheit', 'Anwesen\u00adheit')
+  .replace('Maskottchen', 'Maskott\u00adchen').replace('Kollektionen', 'Kollek\u00adtionen'); }
 
 /** Tasten der unteren Leiste: zuerst die Stapel (in ihrer Reihenfolge), dann die übrigen Reiter. */
 function naviEintraege(b) {
@@ -825,7 +865,11 @@ function naviEintraege(b) {
     const zuletzt = lesen(`usce.stapel.${a}.${id}`);
     liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
   });
-  reiter.filter((k) => !genutzt.has(k)).forEach((k) => liste.push({ seite: k }));
+  const rest = reiter.filter((k) => !genutzt.has(k));
+  // Buffet und Profil vor Fanshop und Updates – das Persönliche liegt näher beim Kalender
+  const vorne = rest.filter((k) => k !== 'updates'), shop = liste.findIndex((e) => e.stapel === 'fanshop');
+  liste.splice(shop < 0 ? liste.length : shop, 0, ...vorne.map((k) => ({ seite: k })));
+  if (rest.includes('updates')) liste.push({ seite: 'updates' });
   return liste;
 }
 
@@ -833,10 +877,14 @@ function stapelPunkte(seiten, seite) {
   return `<span class="st-punkte" aria-hidden="true">${seiten.map((k) => `<i class="${k === seite ? 'an' : ''}"></i>`).join('')}</span>`;
 }
 
+/** 0.9.46 (Basti 22.12.): Symbol als Überschrift, darunter der Name der Karte, darunter die Punkte (Anzahl Karten im Stapel). */
 function naviTasteHtml(e) {
-  if (!e.stapel) return `<a href="#${e.seite}" data-seite="${e.seite}" data-reiter="${e.seite}"><span>${reiterName(e.seite)}</span></a>`;
+  if (!e.stapel) {
+    const punkte = e.seite === 'updates' ? '<span class="st-punkte" id="updatesPunkte" aria-hidden="true"></span>' : '';
+    return `<a href="#${e.seite}" data-seite="${e.seite}" data-reiter="${e.seite}" class="einzel"><span class="st-titel">${stapelIkon(e.seite)}</span><span class="st-sub">${reiterName(e.seite)}</span>${punkte}</a>`;
+  }
   return `<a href="#${e.seite}" data-seite="${e.seite}" data-stapel="${e.stapel}" data-mitglieder="${e.seiten.join(',')}" data-reiter="${e.seiten.join(' ')}" class="stapel"
-      title="${esc(e.titel)} – nach links/rechts wischen für ${e.seiten.map(reiterName).join(', ').replace(/\u00ad/g, '')}"><span class="st-titel">${esc(e.titel)}</span><span class="st-sub">${reiterName(e.seite)}</span>${stapelPunkte(e.seiten, e.seite)}</a>`;
+      title="${esc(e.titel)}: ${e.seiten.map(reiterName).join(', ').replace(/\u00ad/g, '')}"><span class="st-titel">${stapelIkon(e.stapel)}<span class="nur-vorlesen">${esc(e.titel)}</span></span><span class="st-sub">${reiterName(e.seite)}</span>${stapelPunkte(e.seiten, e.seite)}</a>`;
 }
 
 /** Stapel-Taste auf einen Reiter stellen (Beschriftung, Ziel, Punkte). */
@@ -865,7 +913,7 @@ function stapelNachbar(a, richtung) {
 }
 
 function stapelWuerfelFlaeche(a, seite, extra) {
-  return `<span class="st-flaeche${a.classList.contains('aktiv') ? ' aktiv' : ''}" style="${extra}"><span class="st-titel">${esc(a.querySelector('.st-titel').textContent)}</span>`
+  return `<span class="st-flaeche${a.classList.contains('aktiv') ? ' aktiv' : ''}" style="${extra}"><span class="st-titel">${a.querySelector('.st-titel').innerHTML}</span>`
     + `<span class="st-sub">${reiterName(seite)}</span>${stapelPunkte(a.dataset.mitglieder.split(','), seite)}</span>`;
 }
 
@@ -904,17 +952,14 @@ function stapelWeiter(a, richtung, w) {
 }
 
 /**
- * 0.9.32 (Basti 18.12.): Die Stapel-Taste unten wählt nur noch den Stapel (kurz tippen = zuletzt genutzter Reiter).
- * Gewischt wird in der Bildschirmmitte (seitenWischen). Pfeiltasten am PC drehen weiter.
+ * 0.9.32 (Basti 18.12.): Die Stapel-Taste unten wählt den Stapel (kurz tippen = zuletzt genutzter Reiter).
+ * 0.9.46 (Basti 21.12.): Gedrückt halten und ziehen schiebt die Glas-Linse über die Stapel (glasSchieben).
+ * Die Reiter im Stapel wischt man in der Bildschirmmitte (seitenWischen). Pfeiltasten am PC drehen weiter.
  */
 function naviStapel(n) {
   if (n.dataset.stapelBereit) return;
   n.dataset.stapelBereit = '1';
-  let start = null;
-  n.addEventListener('pointerdown', (e) => { start = [e.clientX, e.clientY]; document.body.classList.add('navi-druck'); });   // iOS: langes Drücken soll nicht die Seite markieren
-  // Gezogen statt getippt (Finger/Maus über die Taste gewischt) → kein Reiterwechsel; gewischt wird in der Bildschirmmitte
-  n.addEventListener('click', (e) => { if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 12 && e.detail) { e.preventDefault(); e.stopPropagation(); } start = null; }, true);
-  ['pointerup', 'pointercancel'].forEach((t) => n.addEventListener(t, () => document.body.classList.remove('navi-druck')));
+  glasSchieben(n, { karussell: true });   // 0.9.46
   n.addEventListener('contextmenu', (e) => e.preventDefault());
   n.addEventListener('selectstart', (e) => e.preventDefault());
   n.addEventListener('keydown', (e) => {
@@ -950,6 +995,7 @@ function reiterLeiste() {
   const seiten = a.dataset.mitglieder.split(','), akt = a.dataset.seite;
   bar.innerHTML = seiten.map((k) => `<a href="#${k}" role="tab" data-reiter-sprung="${k}" class="${k === akt ? 'aktiv' : ''}" aria-selected="${k === akt}">${reiterName(k)}</a>`).join('');
   bar.hidden = false; document.body.classList.add('mit-reiterleiste');
+  glasSchieben(bar);   // 0.9.46
   const aktiv = bar.querySelector('a.aktiv');
   if (aktiv && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = aktiv.offsetLeft - (bar.clientWidth - aktiv.offsetWidth) / 2;
 }
@@ -989,7 +1035,7 @@ function seitenWischen() {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       zug.waag = Math.abs(dx) > Math.abs(dy) * 1.4;
       if (!zug.waag) { zug = null; return; }
-      document.body.classList.add('navi-druck');
+      document.body.classList.add('navi-druck'); const sel = getSelection(); if (sel) sel.removeAllRanges();   // auf den ersten Pixeln schon Markiertes lösen
       try { flaeche.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
     }
     zug.dx = dx;
@@ -1028,7 +1074,130 @@ function seitenWischen() {
   flaeche.addEventListener('click', (e) => { if (main.dataset.gewischt) { e.preventDefault(); e.stopPropagation(); delete main.dataset.gewischt; } }, true);
 }
 
-// ── 0.9.9: Tab-Leiste unten wie Tastatur-Tasten, mit dem Finger (und am PC mit der Maus) seitlich ziehbar ──
+// ── 0.9.46 (Basti 21./22.12., Vorbild Tableiste iOS 26): Glas-Linse über Fußleiste und Pillen-Unterreiter schieben ──
+// Gedrückt halten (oder in der Fußleiste gleich seitlich ziehen): Die Linse wächst, folgt dem Finger und hebt hervor, was darunter liegt.
+// Loslassen öffnet das Ziel, weit nach oben/unten wegziehen bricht ab. In der Fußleiste zeigt darüber ein 3D-Karussell die Stapel.
+// Passt eine Pillenleiste nicht auf den Schirm, scrollt kurzes Wischen sie weiterhin normal; erst nach dem Halten schiebt man die Linse.
+
+function karussellZeigen(tasten) {
+  const k = document.createElement('div');
+  k.className = 'stapel-karussell'; k.setAttribute('aria-hidden', 'true');
+  k.innerHTML = `<div class="sk-ring">${tasten.map((a) => {
+    const seiten = (a.dataset.mitglieder || a.dataset.seite).split(','), titel = a.querySelector('.nur-vorlesen');
+    return `<div class="sk-karte"><span class="sk-ikon">${a.querySelector('.st-ikon').outerHTML}</span><strong>${titel ? titel.innerHTML : reiterName(a.dataset.seite)}</strong>
+      <span class="sk-liste">${seiten.length > 1 ? seiten.slice(0, 5).map((s) => `<i${s === a.dataset.seite ? ' class="an"' : ''}>${reiterName(s).replace(/\u00ad/g, '')}</i>`).join('') + (seiten.length > 5 ? `<i>+ ${seiten.length - 5}</i>` : '') : ''}</span></div>`;
+  }).join('')}</div>`;
+  document.body.appendChild(k);
+  const karten = Array.from(k.querySelectorAll('.sk-karte'));
+  /** stelle = Position des Fingers in Tasten (0 … n-1, auch Zwischenwerte): die Karte darunter steht vorne. */
+  const drehen = (stelle) => karten.forEach((el, i) => {
+    const x = i - stelle, w = Math.max(-1.35, Math.min(1.35, x * 0.62));
+    el.style.transform = `translateX(${Math.sin(w) * 178}px) translateZ(${-Math.min(1, Math.abs(x)) * 90 - Math.abs(w) * 70}px) rotateY(${w * 38}deg)`;
+    el.style.opacity = String(Math.max(0, 1 - Math.max(0, Math.abs(x) - 0.4) * 0.42)); el.style.zIndex = String(100 - Math.round(Math.abs(x) * 10));
+    el.classList.toggle('vorne', Math.abs(x) < 0.5);
+  });
+  requestAnimationFrame(() => k.classList.add('an'));
+  return { drehen, weg: () => { k.classList.remove('an'); setTimeout(() => k.remove(), 240); } };
+}
+
+function glasSchieben(leiste, opt = {}) {
+  if (leiste.dataset.glas) return;
+  leiste.dataset.glas = '1';
+  const HALTEN = 260;
+  let zug = null, gezogen = 0;
+  const tasten = () => Array.from(leiste.querySelectorAll('a[href]'));
+  const passt = () => leiste.scrollWidth <= leiste.clientWidth + 2;
+  const lage = (a) => ({ l: a.offsetLeft, b: a.offsetWidth, o: a.offsetTop, h: a.offsetHeight });
+  const linseSetzen = (m, breite) => { zug.linse.style.width = breite + 'px'; zug.linse.style.transform = `translateX(${m - breite / 2}px) scale(var(--gross, 1))`; };
+  const start = () => {
+    if (!zug || zug.an) return;
+    clearTimeout(zug.uhr);
+    const liste = tasten();
+    if (liste.length < 2) { zug = null; lauschen(false); document.body.classList.remove('navi-druck'); return; }
+    zug.an = true; zug.liste = liste;
+    const l = document.createElement('span'); l.className = 'glas-linse'; l.setAttribute('aria-hidden', 'true');
+    const erste = lage(liste.find((a) => a.classList.contains('aktiv')) || liste[0]);
+    l.style.top = erste.o + 'px'; l.style.height = erste.h + 'px';
+    leiste.appendChild(l); zug.linse = l;
+    linseSetzen(erste.l + erste.b / 2, erste.b); l.getBoundingClientRect();
+    leiste.classList.add('schiebt'); document.body.classList.add('navi-druck');
+    if (opt.karussell) zug.karussell = karussellZeigen(liste);
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (x) { /* egal */ } }
+    folgen();
+  };
+  const folgen = () => {
+    if (!zug || !zug.an) return;
+    const r = leiste.getBoundingClientRect(), liste = zug.liste;
+    // Am Rand einer langen Pillenleiste weiterrollen
+    if (!passt()) {
+      const rand = zug.x < r.left + 44 ? -1 : zug.x > r.right - 44 ? 1 : 0;
+      if (rand && !zug.roll) zug.roll = setInterval(() => { if (zug) { leiste.scrollLeft += zug.rand * 7; ziel(); } }, 16);
+      if (!rand && zug.roll) { clearInterval(zug.roll); zug.roll = null; }
+      zug.rand = rand;
+    }
+    ziel();
+  };
+  const ziel = () => {
+    const r = leiste.getBoundingClientRect(), liste = zug.liste, x = zug.x - r.left - leiste.clientLeft + leiste.scrollLeft;
+    const mitten = liste.map((a) => { const p = lage(a); return p.l + p.b / 2; });
+    const m = Math.max(mitten[0], Math.min(mitten[mitten.length - 1], x));
+    let i = 0; mitten.forEach((y, n) => { if (Math.abs(y - m) < Math.abs(mitten[i] - m)) i = n; });
+    const abbruch = Math.abs(zug.y - (r.top + r.height / 2)) > 170;
+    leiste.classList.toggle('abbruch', abbruch); zug.abbruch = abbruch;
+    if (zug.ziel !== i) {
+      zug.ziel = i;
+      liste.forEach((a, n) => a.classList.toggle('unter-linse', n === i));
+      if (zug.bewegt && navigator.vibrate) { try { navigator.vibrate(5); } catch (e) { /* egal */ } }
+    }
+    linseSetzen(m, lage(liste[i]).b);
+    if (zug.karussell) {   // Zwischenwert für ein weiches Drehen
+      let k = mitten.findIndex((y) => y >= m); if (k <= 0) k = k < 0 ? mitten.length - 1 : 0;
+      zug.karussell.drehen(k ? k - 1 + (m - mitten[k - 1]) / (mitten[k] - mitten[k - 1]) : 0);
+    }
+  };
+  const ende = (abbrechen) => {
+    if (!zug) return;
+    lauschen(false);
+    clearTimeout(zug.uhr); clearInterval(zug.roll);
+    const z = zug; zug = null;
+    document.body.classList.remove('navi-druck');
+    if (!z.an) return;
+    gezogen = Date.now();
+    if (z.karussell) z.karussell.weg();
+    const a = z.liste[z.ziel], p = a && lage(a);
+    leiste.classList.add('rastet');
+    if (p && !z.abbruch) z.linse.style.transform = `translateX(${p.l}px) scale(1)`;
+    setTimeout(() => {
+      z.linse.remove(); z.liste.forEach((x) => x.classList.remove('unter-linse')); leiste.classList.remove('schiebt', 'rastet', 'abbruch');
+      if (!abbrechen && !z.abbruch && a && location.hash !== a.getAttribute('href')) location.hash = a.getAttribute('href');
+    }, 170);
+  };
+  leiste.addEventListener('pointerdown', (e) => {
+    if (zug || (e.pointerType === 'mouse' && e.button !== 0) || !e.target.closest('a[href]')) return;
+    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, uhr: setTimeout(start, HALTEN) };
+    document.body.classList.add('navi-druck');   // iOS: langes Drücken soll nichts markieren
+    lauschen(true);
+  });
+  const beiZug = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    zug.x = e.clientX; zug.y = e.clientY;
+    const dx = Math.abs(e.clientX - zug.x0), dy = Math.abs(e.clientY - zug.y0);
+    if (dx > 6) zug.bewegt = true;
+    if (zug.an) { folgen(); return; }
+    if (passt()) { if (dx > 10 && dx > dy) start(); else if (dy > 14) ende(true); }
+    else if (e.pointerType !== 'mouse' && dx + dy > 10) ende(true);   // lange Leiste: normal weiterscrollen
+    else if (e.pointerType === 'mouse' && dx > 10) start();
+  };
+  const beiEnde = (e) => { if (zug && e.pointerId === zug.id) ende(e.type === 'pointercancel'); };
+  // Nur während eines Drucks am Fenster lauschen – die Pillenleiste entsteht bei jedem Reiter neu.
+  const lauschen = (an) => { const f = an ? 'addEventListener' : 'removeEventListener'; window[f]('pointermove', beiZug); window[f]('pointerup', beiEnde); window[f]('pointercancel', beiEnde); };
+  leiste.addEventListener('touchmove', (e) => { if (zug && zug.an && e.cancelable) e.preventDefault(); }, { passive: false });   // während des Schiebens nicht scrollen
+  leiste.addEventListener('click', (e) => { if (Date.now() - gezogen < 400 && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
+  leiste.addEventListener('contextmenu', (e) => e.preventDefault());
+  leiste.addEventListener('dragstart', (e) => e.preventDefault());
+}
+
+// ── 0.9.9: Tab-Leiste unten ──
 
 function naviRaender() {
   const n = $('navi');
@@ -1043,17 +1212,6 @@ function naviZiehbar(n) {
   n.dataset.ziehbar = '1';
   n.addEventListener('scroll', naviRaender, { passive: true });
   window.addEventListener('resize', naviRaender);
-  // Touch scrollt nativ; Maus: gedrückt halten und ziehen
-  let start = null, gezogen = false;
-  n.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.target.closest('a.stapel')) return; start = { x: e.clientX, l: n.scrollLeft }; gezogen = false; });
-  window.addEventListener('pointermove', (e) => {
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    if (Math.abs(dx) > 5) { gezogen = true; n.classList.add('zieht'); }
-    if (gezogen) n.scrollLeft = start.l - dx;
-  });
-  window.addEventListener('pointerup', () => { start = null; setTimeout(() => n.classList.remove('zieht'), 0); });
-  n.addEventListener('click', (e) => { if (gezogen) { e.preventDefault(); e.stopPropagation(); gezogen = false; } }, true);
   n.addEventListener('dragstart', (e) => e.preventDefault());
 }
 
@@ -1099,6 +1257,10 @@ function seiteZeichnen() {
   const schraeg = name.indexOf('/');
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
   if (schraeg >= 0) name = name.slice(0, schraeg);
+  if (name === 'kassa' && seitenZusatz) {   // Links aus älteren Benachrichtigungen: #kassa/antraege → Reiter „Anträge“
+    name = seitenZusatz !== 'prae' && KASSA_TABS[seitenZusatz] ? 'kassa-' + seitenZusatz : 'kassa'; seitenZusatz = '';
+    history.replaceState(null, '', '#' + name);
+  }
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
   reiterLeiste();   // 0.9.32
@@ -1133,7 +1295,6 @@ function seiteStart(b) {
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
     </section>
-    <div id="startUpdate"></div>
     <div id="startNews"></div>
     <div id="startCamp"></div>
     <div id="startLaeuft"></div>
@@ -1724,7 +1885,7 @@ function wochenAnsicht(r) {
   for (let i = 0; i < 7; i++) { const d = new Date(mo); d.setDate(d.getDate() + i); woche.push({ d, iso: isoVon(d), liste: tage[isoVon(d)] || [] }); }
   return `${blaetterLeiste(titel, isoVon(mo) > (erstes || ''), isoVon(bis) < (r.bis || ''))}
     <div class="wr-scroll wr-wisch" data-eigenes-wischen><div class="wr-raster">${stundenRaster(woche, true)}</div></div>
-    <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht</p>`;
+    <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht · Training gedrückt halten zum Vergrößern</p>`;
 }
 
 /** 0.9.32: Tagesansicht – Stundenraster eines Tages. 0.9.39: ohne Kartenliste darunter (dafür gibt es die Liste). */
@@ -1758,7 +1919,71 @@ function monatsAnsicht(r) {
   const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
   return `${blaetterLeiste(name + ' ' + erster.getFullYear(), isoVon(erster) > (erstes || r.von || ''), isoVon(letzter) < (r.bis || ''))}
     <div class="monat-gitter mb-gitter">${zellen.join('')}</div>
-    <p class="hinweis klein">Tag antippen für die Tagesansicht${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
+    <p class="hinweis klein">Tag antippen für die Tagesansicht, gedrückt halten zum Vergrößern${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
+}
+
+// ── 0.9.46 (Basti 21.12.): langer Druck vergrößert ein Training (Woche/Tag) bzw. einen Tag (Monat) ──
+
+function zoomKarte(t) {
+  const z = t.zusagen || {}, zu = (z.zu || []).length, ab = (z.ab || []).length;
+  const trainer = trainerZeilen(t);
+  return `<article class="kz-karte${terminAus(t) ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}">
+      <h3>${esc(t.training)}</h3>${t.kader && t.kader !== t.training ? `<p class="kz-kader">${esc(t.kader)}</p>` : ''}
+      <p class="kz-zeit">${esc(zeitText(t))}</p>
+      ${t.ort ? `<p>📍 ${esc([t.ort, t.adresse].filter(Boolean).join(', '))}</p>` : ''}
+      ${trainer ? `<div class="kz-trainer">🏐 <span>${trainer}</span></div>` : ''}
+      ${zu || ab ? `<p class="kz-zahlen"><b>✓ ${zu}</b> <b>✗ ${ab}</b></p>` : ''}
+      ${t.meineAntwort ? `<p>${t.meineAntwort === 'zu' ? '✓ Du hast zugesagt' : '✗ Du hast abgesagt'}</p>` : ''}
+      ${terminAus(t) || t.grund ? `<p><strong>${esc(t.status !== 'geplant' ? t.status : 'Hinweis')}</strong>${t.grund ? ': ' + esc(t.grund) : ''}</p>` : ''}
+      <a class="pb-knopf kz-oeffnen" href="${terminLink(t)}">Öffnen</a></article>`;
+}
+
+function zoomZeigen(titel, liste, von) {
+  const alt = document.querySelector('.kz-dialog'); if (alt) alt.remove();
+  const d = document.createElement('dialog');
+  d.className = 'kz-dialog'; d.setAttribute('aria-label', titel);
+  d.innerHTML = `<div class="kz-kopf"><h2>${esc(titel)}</h2><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+    <div class="kz-liste">${liste.map(zoomKarte).join('') || '<p class="hinweis">Keine Termine an diesem Tag.</p>'}</div>`;
+  document.body.appendChild(d);
+  const zu = () => { if (d.open) d.close(); d.remove(); };
+  d.querySelector('.fb-zu').addEventListener('click', zu);
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('a')) zu(); });
+  d.addEventListener('cancel', () => d.remove());
+  window.addEventListener('hashchange', zu, { once: true });
+  d.showModal();
+  if (von && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && d.animate) {   // wächst aus dem gedrückten Feld heraus
+    const r = d.getBoundingClientRect();
+    d.animate([{ transform: `translate(${von.left + von.width / 2 - r.left - r.width / 2}px, ${von.top + von.height / 2 - r.top - r.height / 2}px) scale(${Math.max(0.15, von.width / r.width)}, ${Math.max(0.1, von.height / r.height)})`, opacity: 0.4 },
+      { transform: 'none', opacity: 1 }], { duration: 230, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+  }
+  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (x) { /* egal */ } }
+}
+
+function langerDruck(el, fn) {
+  let uhr = null, x = 0, y = 0, ausgeloest = 0;
+  const weg = () => { clearTimeout(uhr); uhr = null; el.classList.remove('kz-druck'); };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    x = e.clientX; y = e.clientY; el.classList.add('kz-druck');
+    uhr = setTimeout(() => { weg(); ausgeloest = Date.now(); fn(); }, 480);
+  });
+  el.addEventListener('pointermove', (e) => { if (uhr && Math.hypot(e.clientX - x, e.clientY - y) > 10) weg(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, weg));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('dragstart', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => { if (ausgeloest && Date.now() - ausgeloest < 1500) { e.preventDefault(); e.stopImmediatePropagation(); ausgeloest = 0; } }, true);
+}
+
+function kalenderZoomBinden(ziel, r) {
+  const alle = alleTermine(r);
+  ziel.querySelectorAll('a.wr-block, a.wr-ganztag').forEach((el) => langerDruck(el, () => {
+    const t = alle.find((x) => terminLink(x) === el.getAttribute('href'));
+    if (t) zoomZeigen(datumText(t.datum), [t], el.getBoundingClientRect());
+  }));
+  ziel.querySelectorAll('.mb-zelle[data-tag-oeffnen]').forEach((el) => langerDruck(el, () => {
+    const iso = el.dataset.tagOeffnen;
+    zoomZeigen(datumText(iso), termineNachTag(r)[iso] || [], el.getBoundingClientRect());
+  }));
 }
 
 /** Eigene Ansicht je Termin: alle Infos, Zu-/Absage und (für Trainer:innen) die Aktionen. */
@@ -1851,6 +2076,7 @@ function termineLaden(b) {
       if (z === 'woche') { const mo = (x) => { const y = new Date(x); y.setDate(y.getDate() - ((y.getDay() + 6) % 7)); return y; }; kalenderVersatz.woche = Math.round((mo(d) - mo(h)) / 6048e5); }
       schreiben('usce.terminsicht', z); termineNeuZeichnen();
     }));
+    kalenderZoomBinden(ziel, r);   // 0.9.46: langer Druck
     // 0.9.32: Wochenraster an den heutigen (bzw. gewählten) Tag scrollen
     const wisch = ziel.querySelector('.wr-wisch');
     if (wisch) {
@@ -1975,7 +2201,6 @@ function startLaden(b) {
     schreiben('usce.mitgliedFrage', 'nein');
     if ($('mitgliedFrage')) $('mitgliedFrage').remove();
   });
-  if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b);   // 0.9.18: „Neu in Version …“
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
@@ -2000,6 +2225,23 @@ const PRAE_KLASSE = { übermittelt: 'warn', freigegeben: 'ok', überwiesen: 'ok'
 
 function seitePrae() {
   return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + unterschriftKarte();
+}
+
+/** Zahl aus Texten wie „1.234,50 €“ oder „12,5“. */
+/** Stunden kommen aus dem Sheet als „38:30“ (Trainerdatei) oder als Zahl. */
+function stundenAus(t) { const m = String(t == null ? '' : t).trim().match(/^(\d+):(\d{2})/); return m ? Number(m[1]) + Number(m[2]) / 60 : zahlAus(t); }
+function stundenText(h) { const min = Math.round(h * 60); return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
+function zahlAus(t) { return typeof t === 'number' ? t : Number(String(t == null ? '' : t).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) || 0; }
+
+/** 0.9.46 (Basti 19.12.): bisher geleistete Stunden und Ertrag. Genau bis heute, sobald das Backend „bisher“ mitschickt, sonst alle abgeschlossenen Monate. */
+function praeStandKarte(r, jetzt) {
+  const fertig = r.monate.filter((m) => jetzt >= new Date(m.jahr, m.nr, 1));
+  const b = r.bisher || { stunden: fertig.reduce((s, m) => s + stundenAus(m.stunden), 0), lohn: fertig.reduce((s, m) => s + zahlAus(m.lohn), 0) };
+  const letzter = fertig[fertig.length - 1];
+  const bis = r.bisher ? 'Alle gehaltenen Trainings und Turniertage bis heute.' : letzter ? `Alle abgeschlossenen Monate bis Ende ${esc(letzter.name)} – der laufende Monat kommt nach Monatsende dazu.` : 'Noch kein Monat abgeschlossen.';
+  return `<section class="karte" id="praeStand"><h2>Bisher geleistet</h2>
+        <div class="kennzahlen"><div><span>Stunden</span><strong>${stundenText(stundenAus(b.stunden))}</strong></div><div><span>Ertrag</span><strong>${euro(zahlAus(b.lohn))}</strong></div></div>
+        <p class="hinweis">${bis}</p></section>`;
 }
 
 function praeLaden() {
@@ -2030,10 +2272,11 @@ function praeLaden() {
         </li>`;
     }).join('');
     ziel.innerHTML = `<section class="karte">
-        <h2>Saison ${esc(r.saison)}</h2>
+        <h2>Saison-Vorausschau ${esc(r.saison)}</h2>
         <div class="kennzahlen"><div><span>Stunden</span><strong>${esc(r.summe.stunden)}</strong></div><div><span>Summe lt. Kalender</span><strong>${esc(r.summe.lohn)}</strong></div></div>
-        <p class="hinweis">Künftige Monate sind eine Vorschau aus dem Trainingsplan.</p>
+        <p class="hinweis">Ganze Saison inklusive der künftigen Monate aus dem Trainingsplan.</p>
       </section>
+      ${praeStandKarte(r, jetzt)}
       <section class="karte"><h2>Monate</h2><ul class="monate">${zeilen}</ul>${standZeile(r, ausGeraet)}</section>`;
     ziel.querySelectorAll('form.uebermitteln').forEach(praeFormular);
     ziel.querySelectorAll('form.prae-eigen').forEach((f) => f.addEventListener('submit', async (e) => {
@@ -2135,6 +2378,7 @@ function eingabenLaden() {
       return;
     }
     eingabenFormulare(ziel, r);
+    if (nurBeleg) belegStatusLaden(r);
   });
 }
 
@@ -2153,9 +2397,31 @@ function belegKarte(r, ausGeraet, heute) {
           <button type="submit" class="knopf">Hochladen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form>
-        ${(r.belege || []).length ? `<details><summary>Meine Belege (${r.belege.length})</summary><ul class="eintraege">${r.belege.map((b) => `<li><span class="eintrag-datum">${esc(kurzDatum(b.datum))}</span><span class="eintrag-text">${esc(b.text || 'Beleg')}</span><strong>${euro(b.betrag)}</strong></li>`).join('')}</ul></details>` : ''}
         ${standZeile(r, ausGeraet)}
-      </section>`;
+      </section>
+      <div id="belegListen">${belegListen(r, null)}</div>`;
+}
+
+/** 0.9.46 (Basti 19.12.): unter dem Hochladen die eingereichten Belege, darunter das Archiv (PRAE des Monats überwiesen). */
+function belegListen(r, status) {
+  const alle = (r.belege || []).slice().sort((x, y) => String(y.datum).localeCompare(String(x.datum)));
+  const st = (b) => (status && status[String(b.datum).slice(0, 7)]) || (monatGesperrt(r, b.datum) ? 'eingereicht' : '');
+  const zeile = (b) => { const s = st(b); return `<li><span class="eintrag-datum">${esc(kurzDatum(b.datum))}</span><span class="eintrag-text">${esc(b.text || 'Beleg')} <span class="status status-${PRAE_KLASSE[s] || (s ? 'warn' : 'leise')}">${esc(s || 'kommt mit der nächsten PRAE')}</span></span><strong>${euro(b.betrag)}</strong></li>`; };
+  const archiv = alle.filter((b) => st(b) === 'überwiesen'), aktuell = alle.filter((b) => st(b) !== 'überwiesen');
+  return `<section class="karte" id="belegeAktuell"><h2>Aktuell eingereichte Belege</h2>
+      ${aktuell.length ? `<ul class="eintraege">${aktuell.map(zeile).join('')}</ul>` : '<p class="hinweis">Keine offenen Belege.</p>'}</section>
+    <section class="karte" id="belegeArchiv"><h2>Archiv</h2>
+      ${archiv.length ? `<details><summary>Erledigte Belege (${archiv.length})</summary><ul class="eintraege">${archiv.map(zeile).join('')}</ul></details>` : '<p class="hinweis">Noch nichts erledigt. Belege landen hier, sobald die PRAE des Monats überwiesen ist.</p>'}</section>`;
+}
+
+/** Status je Monat kommt aus der PRAE-Übersicht (steht meist schon im Vorrat). */
+async function belegStatusLaden(r) {
+  if (!(r.belege || []).length) return;
+  const p = await api('prae', { token: lesen(SPEICHER.token) }, 60000), ziel = $('belegListen');
+  if (!ziel || !p.ok || !p.monate) return;
+  const status = {};
+  p.monate.forEach((m) => { if (m.status) status[m.jahr + '-' + String(m.nr).padStart(2, '0')] = m.status; });
+  ziel.innerHTML = belegListen(r, status);
 }
 
 /** Trainings an Urlaubs- und Feiertagen: Haken "findet trotzdem statt" = Spalte J im Gruppenblatt. */
@@ -2614,7 +2880,7 @@ function seiteObmann() {
   return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
     + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
     + '<div id="antraegeObmann"><section class="karte"><h2>Anträge an den Kassier</h2><p class="hinweis">Wird geladen …</p></section></div>'
-    + '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>' + unterschriftKarte();
+    + '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>';   // 0.9.46: „Meine Unterschrift“ nur noch in der Trainer-Ansicht (Abrechnung → PRAE)
 }
 
 function obmannLaden() {
@@ -3503,7 +3769,7 @@ async function praeFreigabenLaden(neu) {
             <button type="submit" class="knopf knopf-warn knopf-klein">Zurückweisen</button><p class="meldung" role="status"></p></form></details>` : ''}
       </div></li>`;
   ziel.innerHTML = `<h2>PRAE-Freigaben${offen.length ? ` · <span class="rot">${offen.length} offen</span>` : ''}</h2>
-    ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular (unten anlegen).</p>'}
+    ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular. Anlegen: Trainer-Ansicht → Abrechnung → PRAE → „Meine Unterschrift“.</p>'}
     ${r.kassier ? '' : '<p class="meldung fehler">Im Tab „Trainer“ ist kein Kassier mit E-Mail eingetragen – freigegebene Formulare werden nur im Vereins-Drive abgelegt.</p>'}
     ${offen.length ? `<ul class="monate">${offen.map(eintrag).join('')}</ul>` : '<p class="hinweis">Nichts zu prüfen.</p>'}
     ${rest.length ? `<details><summary>Letzte 3 Monate (${rest.length})</summary><ul class="monate">${rest.map(eintrag).join('')}</ul></details>` : ''}
@@ -3547,19 +3813,12 @@ function dateiSpeichern(name, inhalt, mime, istText) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-function kassaTab() { return KASSA_TABS[seitenZusatz] ? seitenZusatz : 'prae'; }
-
 function seiteKassa() {
-  const t = kassaTab();
-  return `<div class="umschalter umschalter-klein kassa-tabs" role="tablist" aria-label="Kassa">
-      ${Object.keys(KASSA_TABS).map((k) => `<button type="button" role="tab" data-tab="${k}" class="${k === t ? 'aktiv' : ''}" aria-selected="${k === t}">${KASSA_TABS[k]}</button>`).join('')}
-    </div>
-    <div id="kassaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
+  return '<div id="kassaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
 }
 
-function kassaLaden(b) {
-  document.querySelectorAll('.kassa-tabs button').forEach((k) => k.addEventListener('click', () => { location.hash = '#kassa/' + k.dataset.tab; }));
-  const t = kassaTab();
+/** 0.9.46: t = Bereich (KASSA_TABS), je Bereich ein eigener Reiter. */
+function kassaLaden(t) {
   if (t === 'prae' || t === 'budget') kassaUebersichtLaden(t);
   else if (t === 'belege') kassaBelegeLaden();
   else if (t === 'bank') kassaBankLaden();
@@ -4000,7 +4259,7 @@ function appVornameText(name) { const t = String(name).trim().split(/\s+/); retu
 async function kassaBankLaden() {
   const ziel = $('kassaInhalt');
   const r = await kassaBankHolen();
-  if (!ziel || $('seite').dataset.seite !== 'kassa') return;
+  if (!ziel || $('seite').dataset.seite !== 'kassa-bank') return;
   if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
       <p class="hinweis klein">Aus den Stammdaten der Trainerdateien. Wird nicht am Gerät gespeichert.</p>
@@ -4278,8 +4537,8 @@ SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
 SEITEN.eingaben.laden = eingabenLaden;
 SEITEN.beleg.laden = eingabenLaden;
-SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); antraegeLaden($('antraegeObmann'), 'obmann'); beitraegeOffenLaden(); unterschriftLaden(); };
-SEITEN.kassa.laden = kassaLaden;
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); antraegeLaden($('antraegeObmann'), 'obmann'); beitraegeOffenLaden(); };
+Object.keys(KASSA_TABS).forEach((t) => { SEITEN[t === 'prae' ? 'kassa' : 'kassa-' + t].laden = () => kassaLaden(t); });
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
 SEITEN.mitglieder.laden = (b) => { mitgliederLaden(b); probeLaden(); };
@@ -4449,7 +4708,7 @@ function laufendZeigen(termine) {
 
 // ═════════════════════════════ 0.9.8 Anwesenheit (Trainer:in / Obmann) ═════════════════════════════
 
-const ANW_FARBEN = [['Teilgenommen', 'anw-teil'], ['Krank', 'anw-krank'], ['Abwesend (abgesagt)', 'anw-ab'], ['Ohne Rückmeldung', 'anw-offen']];
+const ANW_FARBEN = [['Teilgenommen', 'anw-teil'], ['Krank', 'anw-krank'], ['Abwesend (abgesagt)', 'anw-ab'], ['Abwesend – ohne Grund', 'anw-offen']]   // 0.9.46 (Basti 19.12.): keine Antwort zählt als abwesend;
 
 function seiteAnwesenheit() {
   return '<div id="anwInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
@@ -4481,7 +4740,7 @@ function anwVerlauf(p, feld) {
   if (!liste.length) return '<div class="anw-verlauf" hidden><p class="hinweis klein">Keine Termine.</p></div>';
   return `<div class="anw-verlauf" hidden><ul>${liste.map((v) => {
     const dt = new Date(v.d + 'T12:00:00');
-    const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'ohne Rückmeldung' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, ohne Grund'));
+    const text = v.a === 0 ? 'zugesagt' : v.a === 3 ? 'Abwesend – ohne Grund' : (v.g || (v.a === 1 ? 'Krank' : 'abgesagt, kein Grund angegeben'));
     return `<li class="${ANW_FARBEN[v.a][1]}-z"><span class="anw-v-datum">${WT[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</span><span class="anw-v-name">${esc(v.n)}</span><span class="anw-v-a"><b>${ANW_SYMBOL[v.a]}</b> ${esc(text)}${v.s ? ' <span class="hinweis klein">(spät)</span>' : ''}</span></li>`;
   }).join('')}</ul></div>`;
 }
@@ -4497,7 +4756,7 @@ function anwesenheitLaden(kader) {
     }
     const auswahl = `<section class="karte"><h2>Anwesenheit</h2>
         <div class="chip-reihe" role="group" aria-label="Kader wählen">${(r.kaderListe || []).map((k) => `<button type="button" class="chip${k.name === r.kader ? ' aktiv' : ''}" data-anw-kader="${esc(k.name)}" aria-pressed="${k.name === r.kader}">${esc(k.name)}${k.pflicht ? ' 📝' : ''}</button>`).join('') || '<span class="hinweis">Keine Kader mit Mitgliedern gefunden.</span>'}</div>
-        <p class="hinweis klein">Gezählt aus den Zu- und Absagen in der App: zugesagt = teilgenommen, abgesagt mit Grund „Krank“ = krank, keine Antwort = ohne Rückmeldung. Die Auswertung ist nach jedem Training sofort aktuell.${r.kader && r.pflicht ? ' 📝 An-/Abmeldepflicht mit Begründung.' : ''}</p></section>`;
+        <p class="hinweis klein">Gezählt aus den Zu- und Absagen in der App: zugesagt = teilgenommen, abgesagt mit Grund „Krank“ = krank, keine Antwort = abwesend ohne Grund. Die Auswertung ist nach jedem Training sofort aktuell.${r.kader && r.pflicht ? ' 📝 An-/Abmeldepflicht mit Begründung.' : ''}</p></section>`;
     ziel.innerHTML = auswahl + (r.kader ? anwKarte('Trainings', r, 'tr', r.trainings, r.letztesTraining, 'Seit Saisonbeginn noch kein Training vorbei.')
       + anwKarte('Turniere', r, 'tu', r.turniere, r.letztesTurnier, 'Noch kein Turnier im Jahreskalender vorbei.') : '<section class="karte"><p class="hinweis">Bitte einen Kader wählen.</p></section>')
       + `<section class="karte">${standZeile(r, ausGeraet)}</section>`;
@@ -5116,6 +5375,10 @@ function alertMeldung(ziel, text) {
 
 // 0.9.36 (Basti 19.12.): Knöpfe im Stil des Profilbild-Knopfs, schlanke Linien-Symbole statt Emojis
 const IKON = {
+  hemd: '<path d="M20.4 5.5 16 3a4 4 0 0 1-8 0L3.6 5.5a1 1 0 0 0-.5 1.2l1 3.3H7v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V10h2.9l1-3.3a1 1 0 0 0-.5-1.2Z"/>',
+  raute: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  pfeil: '<path d="m9 6 6 6-6 6"/>',
+  haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
   datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
   bild: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
@@ -5573,7 +5836,7 @@ function trikotGruppeFormular(r, g) {
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
 }
 
-/** 0.9.21 (Basti 17.12.): Trikot-Gruppen und alle Kader als aufklappbarer Baum (wie ein Modellbaum); Zustand am Gerät gemerkt. */
+/** Was aufgeklappt ist, merkt sich das Gerät (Kader-Karten, Varianten, Nummern, Sponsoren). */
 function trikotOffen() { try { return new Set(JSON.parse(lesen('usce.trikot.offen') || '[]')); } catch (e) { return new Set(); } }
 function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
   return `<details class="tr-knoten${klasse ? ' ' + klasse : ''}"${htmlId ? ` id="${esc(htmlId)}"` : ''} data-knoten="${esc(id)}"${trikotOffen().has(id) ? ' open' : ''}>
@@ -5582,20 +5845,24 @@ function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
 
 /** 0.9.32: Trikot bezahlt? Bestand = Nummer eines bisherigen Mitglieds; neue Mitglieder (ab 1.1.2027) zahlen, Obmann hakt ab. */
 function trikotBezahltMarke(r, g, m) {
-  if (g.ohneNummern || (!m.nummer && !m.neu && !m.bezahlt)) return '';
-  const text = m.bezahlt === 'bestand' ? '✓ Bestand' : m.bezahlt === 'ja' ? '✓ bezahlt' : '€ offen';
+  if (g.ohneNummern || m.bezahlt === 'bestand' || (!m.nummer && !m.neu && !m.bezahlt)) return '';   // 0.9.46: Bestand = grüner Haken statt Pille
+  const text = m.bezahlt === 'ja' ? '✓ bezahlt' : '€ offen';
   const klasse = m.bezahlt ? 'tr-bez tr-bez-ok' : 'tr-bez tr-bez-offen';
   return r.darfVerwalten
     ? `<button type="button" class="${klasse}" data-tr-bezahlt="${m.bezahlt ? '' : '1'}" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}" title="${m.bezahlt ? 'Als offen markieren' : 'Als bezahlt abhaken'}">${text}${m.neu ? ' · neu' : ''}</button>`
     : `<span class="${klasse}">${text}${m.neu ? ' · neu' : ''}</span>`;
 }
 
+/** 0.9.46 (Basti 21.12.): Kopf mit Vor- UND Nachname darunter, kein Name und keine Kaderliste mehr daneben. Grüner Haken = Trikot aus Bestand. */
 function trikotNummernListe(r, g, mitglieder) {
   return `<ul class="tr-nummern">${mitglieder.map((m) => {
-    const v = g.varianten.find((x) => x.id === m.stimme);
-    return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname || m.name)}<span class="tr-name">${esc(m.name)}<span class="hinweis klein">${m.kader.length > 1 ? esc(m.kader.join(', ')) + ' · ' : ''}${m.groesse ? 'Größe ' + esc(m.groesse) : ''}${v ? (m.groesse ? ' · ' : '') + '👍 ' + esc(v.name) : ''}</span></span>
-      ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini" aria-label="Speichern">✓</button><p class="meldung" role="status"></p></form>`
-        : `<strong class="tr-nr">${m.nummer || '–'}</strong>`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`;
+    const v = g.varianten.find((x) => x.id === m.stimme), bestand = m.bezahlt === 'bestand';
+    const vor = m.vorname || '', nach = vor && m.name.endsWith(' ' + vor) ? m.name.slice(0, -vor.length - 1) : vor ? '' : m.name;
+    const info = [m.groesse ? 'Größe ' + esc(m.groesse) : '', v ? '👍 ' + esc(v.name) : ''].filter(Boolean).join(' · ');
+    return `<li class="mit-kopf tr-mitglied"><div class="tr-person">${mitgliedKopf(m.kopf, vor || m.name)}<span class="tr-nachname">${esc(nach)}</span></div>
+      <span class="hinweis klein tr-info">${info}</span>
+      ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" placeholder="Nr." aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini tr-ok${bestand ? ' tr-bestand' : ''}" aria-label="Nummer speichern${bestand ? ' (Trikot aus Bestand)' : ''}"${bestand ? ' title="Trikot aus Bestand"' : ''}>${ikon('haken', 18)}</button><p class="meldung" role="status"></p></form>`
+        : `<strong class="tr-nr">${m.nummer || '–'}</strong>${bestand ? `<span class="tr-ok tr-bestand" title="Trikot aus Bestand" role="img" aria-label="Trikot aus Bestand">${ikon('haken', 18)}</span>` : ''}`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`;
   }).join('') || '<li class="hinweis">Keine aktiven Mitglieder.</li>'}</ul>`;
 }
 
@@ -5609,23 +5876,29 @@ function trikotGruppeKarte(r, g) {
   };
   const hochladen = obm ? (frei < 4) : g.darfDesign;
   const pflicht = r.pflicht || [];
-  const vergeben = g.mitglieder.filter((m) => m.nummer).length;
-  const kopf = `<span class="tr-k-titel">👕 ${esc(g.name)}</span><span class="tr-k-info">${g.kader.length} Kader · ${frei} Variante${frei === 1 ? '' : 'n'}${antr ? ` · 📝 ${antr}` : ''}${g.ohneNummern ? ' · ohne Nummern' : ` · ${vergeben}/${g.mitglieder.length} Nummern`}</span>`;
   const varianten = `<h3 class="tag">Varianten (${frei} von höchstens 4) – die Mehrheit im Kader entscheidet</h3>
       <div class="tr-varianten">${g.varianten.map((v) => trikotVarianteHtml(v, g, variantKnopf(v))).join('') || '<p class="hinweis">Noch keine Varianten.</p>'}</div>
       ${hochladen ? `<form class="formular tr-hoch tr-var-form" data-gruppe="${esc(g.id)}"><label>${obm ? 'Neue Variante' : 'Eigenes Design einreichen'}<input name="name" maxlength="40" required placeholder="z. B. Heim schwarz-gold"></label>
         <label class="knopf knopf-klein knopf-leise pb-wahl">🖼️ Bild wählen<input type="file" name="datei" accept="image/*" hidden></label>
         ${!obm && pflicht.length ? `<label class="auswahl"><input type="checkbox" name="sponsorenOk"> Alle Pflicht-Sponsoren sind drauf: ${esc(pflicht.join(', '))}</label>` : ''}
         <button type="submit" class="knopf knopf-klein">${obm ? 'Hochladen' : 'Als Antrag an den Obmann'}</button><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}`;
-  const kader = g.kader.map((k) => {
-    const ms = g.mitglieder.filter((m) => m.kader.includes(k));
-    return trikotKnoten(g.id + '|' + k, `<span class="tr-k-titel">${esc(k)}</span><span class="tr-k-info">${ms.length} Mitglied${ms.length === 1 ? '' : 'er'}${g.ohneNummern ? '' : ` · ${ms.filter((m) => m.nummer).length} Nummern`}</span>`,
-      trikotNummernListe(r, g, ms), 'tr-kader');
+  // 0.9.46 (Basti 19.12.): eine Karte je Kader – Team-Knopf über die ganze Breite, darin zwei Knöpfe, die direkt darunter aufklappen
+  const offen = trikotOffen();
+  const klapp = (id, symbol, titel, info, inhalt) => `<button type="button" class="tr-klapp" data-tr-klapp="${esc(id)}" aria-expanded="${offen.has(id)}">${ikon(symbol, 20)}<span>${titel}<small>${info}</small></span><span class="tr-pfeil">${ikon('pfeil', 18)}</span></button>
+      <div class="tr-klapp-inhalt" data-tr-inhalt="${esc(id)}"${offen.has(id) ? '' : ' hidden'}>${inhalt}</div>`;
+  const teams = g.kader.map((k, i) => {
+    const id = g.id + '|' + k, ms = g.mitglieder.filter((m) => m.kader.includes(k)), mit = ms.filter((m) => m.nummer).length;
+    return `<section class="karte tr-team" data-kader="${esc(k)}"${i === 0 ? ` id="tr-${esc(g.id)}"` : ''}>
+      <button type="button" class="tr-team-knopf" data-tr-klapp="${esc(id)}" aria-expanded="${offen.has(id)}">${ikon('hemd', 24)}<span>${esc(k)}<small>${ms.length} Mitglied${ms.length === 1 ? '' : 'er'}${g.ohneNummern ? '' : ` · ${mit}/${ms.length} Nummern`}${antr ? ` · 📝 ${antr}` : ''}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></button>
+      <div class="tr-unterkarte" data-tr-inhalt="${esc(id)}"${offen.has(id) ? '' : ' hidden'}>
+        <p class="hinweis klein">${g.kader.length > 1 || g.name !== k ? `Trikot <strong>${esc(g.name)}</strong>${g.kader.length > 1 ? ' gemeinsam mit ' + esc(g.kader.filter((x) => x !== k).join(', ')) : ''} · ` : ''}${esc(trikotBereich(g))}</p>
+        ${klapp(id + '|varianten', 'bild', 'Trikot-Varianten', `${frei} zur Wahl${antr ? ` · ${antr} Antrag${antr === 1 ? '' : 'e'}` : ''}`, varianten)}
+        ${klapp(id + '|nummern', g.ohneNummern ? 'person' : 'raute', g.ohneNummern ? 'Mitglieder' : 'Nummernvergabe', g.ohneNummern ? `${ms.length} Mitglieder` : `${mit} von ${ms.length} vergeben`, trikotNummernListe(r, g, ms))}
+        ${obm ? `<div class="tr-gruppe-knopf"><button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Trikot-Gruppe bearbeiten</button><div class="tr-bearbeiten"></div></div>` : ''}
+      </div></section>`;
   }).join('');
-  return trikotKnoten(g.id, kopf, `<p class="hinweis klein">${esc(trikotBereich(g))}</p>
-      ${obm ? `<button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Gruppe bearbeiten</button><div class="tr-bearbeiten"></div>` : ''}
-      ${trikotKnoten(g.id + '|varianten', `<span class="tr-k-titel">🖼️ Varianten</span><span class="tr-k-info">${frei} frei${antr ? ` · ${antr} Antrag` : ''}</span>`, varianten, 'tr-kader')}
-      ${kader}`, 'tr-gruppe', 'tr-' + g.id);
+  // Gruppe ohne Kader: für den Obmann trotzdem erreichbar lassen
+  return teams || (obm ? `<section class="karte tr-team" id="tr-${esc(g.id)}"><h2>${esc(g.name)}</h2><p class="hinweis">Noch kein Kader zugeordnet.</p><button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Trikot-Gruppe bearbeiten</button><div class="tr-bearbeiten"></div></section>` : '');
 }
 
 function trikotOhneGruppe(r) {
@@ -5634,9 +5907,9 @@ function trikotOhneGruppe(r) {
   const rest = (r.kaderAlle || []).filter((k) => !drin.has(k));
   const weg = r.kaderAusgeblendet || [];
   if (!rest.length && !weg.length) return '';
-  return trikotKnoten('ohne', `<span class="tr-k-titel">Ohne Trikot-Gruppe</span><span class="tr-k-info">${rest.length} Kader</span>`,
+  return '<section class="karte">' + trikotKnoten('ohne', `<span class="tr-k-titel">Ohne Trikot-Gruppe</span><span class="tr-k-info">${rest.length} Kader</span>`,
     `<ul class="tr-nummern">${rest.map((k) => `<li><span class="tr-name">${esc(k)}</span><span class="tr-knoepfe"><button type="button" class="knopf-mini" data-tr-neu-kader="${esc(k)}">+ Gruppe</button><button type="button" class="knopf-mini knopf-leise" data-tr-aus="${esc(k)}" title="Kader ohne eigenes Trikot ausblenden">ausblenden</button></span></li>`).join('')}</ul>
-    ${weg.length ? `<p class="hinweis klein tr-ausgeblendet">Ausgeblendet (kein eigenes Trikot): ${weg.map((k) => `<button type="button" class="knopf-mini knopf-leise" data-tr-ein="${esc(k)}" title="wieder einblenden">${esc(k)} ↺</button>`).join(' ')}</p>` : ''}`, 'tr-gruppe');
+    ${weg.length ? `<p class="hinweis klein tr-ausgeblendet">Ausgeblendet (kein eigenes Trikot): ${weg.map((k) => `<button type="button" class="knopf-mini knopf-leise" data-tr-ein="${esc(k)}" title="wieder einblenden">${esc(k)} ↺</button>`).join(' ')}</p>` : ''}`, 'tr-gruppe') + '</section>';
 }
 
 async function trikotLaden() {
@@ -5653,23 +5926,21 @@ async function trikotLaden() {
       ${r.darfVerwalten ? '<button type="button" class="knopf knopf-klein" id="trNeueGruppe">+ Trikot-Gruppe anlegen</button><div id="trNeuFormular"></div>' : ''}
       <p class="meldung" id="trMeldung" role="status" aria-live="polite"></p></section>
     ${trikotSponsorenKarte(r)}
-    <section class="karte tr-baum"><div class="tr-baum-kopf"><h2>Kader &amp; Trikots</h2><div class="knopf-reihe"><button type="button" class="knopf-mini" data-tr-alle="auf">Alle auf</button><button type="button" class="knopf-mini" data-tr-alle="zu">Alle zu</button></div></div>
-      ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p>'}
-      ${trikotOhneGruppe(r)}</section>`;
+    ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}
+    ${trikotOhneGruppe(r)}`;
   trikotBilderLaden(ziel);
-  const merken = () => { try { localStorage.setItem('usce.trikot.offen', JSON.stringify(Array.from(ziel.querySelectorAll('details.tr-knoten[open]')).map((d) => d.dataset.knoten))); } catch (x) { /* privat */ } };
+  const merken = () => { try { localStorage.setItem('usce.trikot.offen', JSON.stringify(Array.from(ziel.querySelectorAll('details.tr-knoten[open]')).map((d) => d.dataset.knoten)
+    .concat(Array.from(ziel.querySelectorAll('[data-tr-klapp][aria-expanded="true"]')).map((k) => k.dataset.trKlapp)))); } catch (x) { /* privat */ } };
   bilderLaden(ziel);   // 0.9.34: Profilbilder in den Trikot-Listen
   ziel.querySelectorAll('details.tr-knoten').forEach((d) => d.addEventListener('toggle', merken));
-  ziel.querySelectorAll('[data-tr-alle]').forEach((k) => k.addEventListener('click', () => {
-    const auf = k.dataset.trAlle === 'auf';
-    ziel.querySelectorAll('.tr-baum details.tr-knoten').forEach((d) => { d.open = auf; });
-    merken();
-  }));
+  const klappen = (k, auf) => { k.setAttribute('aria-expanded', String(auf)); const i = k.parentElement.querySelector(`[data-tr-inhalt="${CSS.escape(k.dataset.trKlapp)}"]`); if (i) i.hidden = !auf; };
+  ziel.querySelectorAll('[data-tr-klapp]').forEach((k) => k.addEventListener('click', () => { klappen(k, k.getAttribute('aria-expanded') !== 'true'); merken(); }));
   ziel.querySelectorAll('[data-tr-gehe]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     const g = $('tr-' + a.dataset.trGehe); if (!g) return;
-    g.open = true;
-    const v = g.querySelector('details[data-knoten$="|varianten"]'); if (v) v.open = true;
+    const team = g.querySelector('.tr-team-knopf'), v = g.querySelector('[data-tr-klapp$="|varianten"]');
+    if (team) klappen(team, true);
+    if (v) klappen(v, true);
     merken();
     (v || g).scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
@@ -5781,334 +6052,4 @@ async function trikotProfilLaden() {
     schreibAnfrage(f, 'trikotWahl', { ansicht: 'spieler', id: f.dataset.id, gruppe: f.dataset.gruppe, nummer: f.nummer ? f.nummer.value : '', groesse: f.groesse ? f.groesse.value : '', stimme: st ? st.value : '' },
       () => setTimeout(trikotProfilLaden, 700));
   }));
-}
-
-
-// ── 0.9.29: Fanshop (Basti 18.12.) – Katalog als Entwurf, noch ohne Bestellung ──
-// Artikel und Richtpreise aus Bastis Preisliste (Preisliste_Richtpreise.csv, 18.12.2026). Bilder: FANSHOP_BILDER
-// (bilder/fanshop/<id>.jpg); Artikel ohne Eintrag zeigen den Platzhalter „Bild folgt“.
-// „In den Warenkorb“ ist bewusst grau und ohne Funktion (Basti 18.12.).
-const FANSHOP_KATEGORIEN = ['Bekleidung', 'Fan-Zubehör', 'Taschen', 'Alltag', 'Kleine Fanartikel', 'Spiel & Flaggen', 'Nachwuchs', 'Maskottchen', 'Saisoneditionen'];
-const FANSHOP = [
-  { id: 'fan-trikot-dunkel', name: 'Fan-Trikot dunkel', kat: 'Bekleidung', preis: '49,90', herst: '28–42', notiz: 'Funktionsmaterial; ohne individuelle Nummer.' },
-  { id: 'fan-trikot-hell', name: 'Fan-Trikot hell', kat: 'Bekleidung', preis: '49,90', herst: '28–42', notiz: 'Helle Fan-Variante; Bedruckung prüfen.' },
-  { id: 'trainingsjacke', name: 'Trainingsjacke', kat: 'Bekleidung', preis: '59,90', herst: '35–48', notiz: 'Sportliche Jacke mit Vereinsmotiv.' },
-  { id: 'hoodie-dunkel', name: 'Hoodie dunkel', kat: 'Bekleidung', preis: '54,90', herst: '30–43', notiz: 'Kapuzenpullover, hochwertiger Druck.' },
-  { id: 'hoodie-hell', name: 'Hoodie hell', kat: 'Bekleidung', preis: '54,90', herst: '30–43', notiz: 'Weißer Hoodie im Hellmodus.' },
-  { id: 'fan-t-shirt', name: 'Fan-T-Shirt', kat: 'Bekleidung', preis: '26,90', herst: '14–21', notiz: 'Baumwolle / Jersey, Motivdruck.' },
-  { id: 'polo-shirt', name: 'Polo-Shirt', kat: 'Bekleidung', preis: '39,90', herst: '22–32', notiz: 'Motivbild vor Produktion noch gesondert erstellen.' },
-  { id: 'shorts', name: 'Shorts', kat: 'Bekleidung', preis: '29,90', herst: '17–24', notiz: 'Leichte Sportshorts mit kleinem Logo.' },
-  { id: 'cap-dunkel', name: 'Cap dunkel', kat: 'Bekleidung', preis: '24,90', herst: '12–19', notiz: 'Gesticktes Logo, verstellbarer Verschluss.' },
-  { id: 'cap-hell', name: 'Cap hell', kat: 'Bekleidung', preis: '24,90', herst: '12–19', notiz: 'Weiß mit Vereinsgrün und Gold.' },
-  { id: 'winterhaube', name: 'Winterhaube', kat: 'Bekleidung', preis: '26,90', herst: '14–21', notiz: 'Strickmütze mit Bommel und Stick.' },
-  { id: 'fanschal', name: 'Fanschal', kat: 'Fan-Zubehör', preis: '24,90', herst: '12–19', notiz: 'Jacquard- oder Druckschal.' },
-  { id: 'socken', name: 'Socken', kat: 'Fan-Zubehör', preis: '14,90', herst: '7–11', notiz: 'Sportsocken, Vereinsfarben.' },
-  { id: 'handtuch-quer', name: 'Handtuch quer', kat: 'Fan-Zubehör', preis: '24,90', herst: '13–19', notiz: '50 × 100 cm, quer stehendes Wappen.' },
-  { id: 'handtuch-hochkant', name: 'Handtuch hochkant', kat: 'Fan-Zubehör', preis: '24,90', herst: '13–19', notiz: '50 × 100 cm, Wappen stehend.' },
-  { id: 'sporttasche', name: 'Sporttasche', kat: 'Taschen', preis: '49,90', herst: '28–39', notiz: 'Trainingsduffel mit Vereinsdruck.' },
-  { id: 'turnbeutel', name: 'Turnbeutel', kat: 'Taschen', preis: '16,90', herst: '7–12', notiz: 'Leichter Kordelbeutel mit großem Logo.' },
-  { id: 'taschenschirm', name: 'Taschenschirm', kat: 'Taschen', preis: '29,90', herst: '15–23', notiz: 'Kompakter Regenschirm mit Hülle.' },
-  { id: 'trinkflasche', name: 'Trinkflasche', kat: 'Alltag', preis: '24,90', herst: '12–19', notiz: 'Isolierflasche ca. 750 ml.' },
-  { id: 'kaffeetasse', name: 'Kaffeetasse', kat: 'Alltag', preis: '14,90', herst: '6–10', notiz: 'Keramik, Motivdruck.' },
-  { id: 'kugelschreiber', name: 'Kugelschreiber', kat: 'Alltag', preis: '6,90', herst: '2–4', notiz: 'Metalllook, Vereinsgravur.' },
-  { id: 'untersetzer-set', name: 'Untersetzer-Set', kat: 'Alltag', preis: '18,90', herst: '8–13', notiz: 'Set mit vier Stück; Schieferlook.' },
-  { id: 'schluesselanhaenger', name: 'Schlüsselanhänger', kat: 'Alltag', preis: '9,90', herst: '3–7', notiz: 'Metall / Emaille als Sonderform.' },
-  { id: 'aufnaeher', name: 'Aufnäher', kat: 'Kleine Fanartikel', preis: '8,90', herst: '3–6', notiz: 'Stickpatch zum Aufnähen.' },
-  { id: 'stickerbogen', name: 'Stickerbogen', kat: 'Kleine Fanartikel', preis: '6,90', herst: '2–4', notiz: 'Bogen mit Clubmotiven.' },
-  { id: 'klatschpappen', name: 'Klatschpappen', kat: 'Kleine Fanartikel', preis: '3,90', herst: '0,7–2,1', notiz: 'Faltfächer bzw. Klatschpappe; Chargenartikel.' },
-  { id: 'fan-ratsche', name: 'Fan-Ratsche', kat: 'Kleine Fanartikel', preis: '15,90', herst: '7–12', notiz: 'Holzratsche, bedruckt; Hallenregeln beachten.' },
-  { id: 'kleine-plueschhoerner-haarreif', name: 'Kleine Plüschhörner (Haarreif)', kat: 'Kleine Fanartikel', preis: '19,90', herst: '8–14', notiz: 'Kleine weiche Stoffhörner, grün-weißer Volleyball.' },
-  { id: 'mini-volleyball', name: 'Mini-Volleyball', kat: 'Spiel & Flaggen', preis: '19,90', herst: '9–15', notiz: 'Kleiner Deko-/Trainingsball mit Motiv.' },
-  { id: 'vereinsfahne', name: 'Vereinsfahne', kat: 'Spiel & Flaggen', preis: '29,90', herst: '14–22', notiz: 'Ca. 90 × 150 cm, Polyester, ohne Mast.' },
-  { id: 'nachwuchs-widder-shirt', name: 'Nachwuchs-Widder-Shirt', kat: 'Nachwuchs', preis: '24,90', herst: '12–19', notiz: 'Kids-Shirt mit freundlichem Widdermotiv.' },
-  { id: 'widder-plueschtier-maennlich', name: 'Widder-Plüschtier (männlich)', kat: 'Maskottchen', preis: '39,90', herst: '18–30*', notiz: 'Ca. 25 cm, Vereinstrikot, Sonderanfertigung.' },
-  { id: 'widder-plueschtier-weiblich', name: 'Widder-Plüschtier (weiblich)', kat: 'Maskottchen', preis: '39,90', herst: '18–30*', notiz: 'Ca. 25 cm, grüne Schleife, Vereinstrikot.' },
-  { id: 'fruehlings-edition', name: 'Frühlings-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; pro Produkt statt Einzelartikel.' },
-  { id: 'sommerferien-edition', name: 'Sommerferien-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Strand-/Beach-Look.' },
-  { id: 'herbst-edition', name: 'Herbst-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; herbstliche Motive.' },
-  { id: 'winter-edition', name: 'Winter-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Wintermotiv.' },
-  { id: 'weihnachts-edition', name: 'Weihnachts-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Christbaummotiv.' },
-  { id: 'oster-edition', name: 'Oster-Edition', kat: 'Saisoneditionen', preis: '4,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Osterhase und Blüten.' },
-  { id: 'japan-edition', name: 'Japan Edition', kat: 'Saisoneditionen', preis: '6,90', herst: 'variable', notiz: 'Aufpreis beispielhaft; Sakura-Blüten.' },
-];
-
-// 0.9.29: Bilder (Basti 18.12., Einzelbilder + Kollektionen) in bilder/fanshop/<name>.jpg.
-// Je Artikel: [Einzelbilder (erstes = Hauptbild, weitere = Varianten/Rückseite/Detail), Kollektionsbilder].
-const FS_STD_D = ['k-std-dunkel', 'k-raster-dunkel'], FS_STD_HD = ['k-std-hell-dunkel', 'k-vergleich'], FS_SAISON = ['k-saison-uebersicht', 'k-saison-sondereditionen'];
-const FS_JAPAN = ['k-japan-kleidung', 'k-japan-fanartikel', 'k-japan-fahne-tasche'];
-const FANSHOP_BILDER = {
-  'fan-trikot-dunkel': [['fan-trikot-dunkel'], FS_STD_D.concat(FS_STD_HD)],
-  'fan-trikot-hell': [['fan-trikot-hell', 'fan-trikot-hell-ruecken', 'fan-trikot-hell-detail'], FS_STD_HD],
-  'trainingsjacke': [['trainingsjacke'], FS_STD_HD],
-  'hoodie-dunkel': [['hoodie-dunkel'], FS_STD_D.concat(FS_STD_HD)],
-  'hoodie-hell': [['hoodie-hell', 'hoodie-hell-detail'], FS_STD_HD],
-  'fan-t-shirt': [['fan-t-shirt'], ['k-vergleich']],
-  'polo-shirt': [['polo-shirt'], []],
-  'shorts': [['shorts'], ['k-vergleich']],
-  'cap-dunkel': [['cap-dunkel'], FS_STD_D.concat(FS_STD_HD)],
-  'cap-hell': [['cap-hell'], FS_STD_HD],
-  'winterhaube': [['winterhaube', 'winterhaube-hell'], ['k-raster-dunkel', 'k-vergleich', 'k-winter-weihnachten']],
-  'fanschal': [['fanschal'], FS_STD_D.concat(['k-std-hell-dunkel'])],
-  'socken': [['socken'], ['k-raster-dunkel']],
-  'handtuch-quer': [['handtuch-quer', 'handtuch-quer-hell'], FS_STD_D.concat(FS_STD_HD)],
-  'handtuch-hochkant': [['handtuch-hochkant', 'handtuch-hochkant-hell'], ['k-raster-dunkel', 'k-vergleich']],
-  'sporttasche': [['sporttasche'], FS_STD_D.concat(['k-std-hell-dunkel'])],
-  'turnbeutel': [['turnbeutel-dunkel', 'turnbeutel-hell'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-vergleich']],
-  'taschenschirm': [['taschenschirm'], ['k-std-dunkel', 'k-std-hell-dunkel']],
-  'trinkflasche': [['trinkflasche', 'trinkflasche-hell'], FS_STD_D.concat(FS_STD_HD)],
-  'kaffeetasse': [['kaffeetasse', 'kaffeetasse-hell'], FS_STD_D.concat(FS_STD_HD)],
-  'kugelschreiber': [['kugelschreiber'], ['k-raster-dunkel']],
-  'untersetzer-set': [['untersetzer-set'], ['k-raster-dunkel']],
-  'schluesselanhaenger': [['schluesselanhaenger'], ['k-std-dunkel', 'k-raster-dunkel']],
-  'aufnaeher': [['aufnaeher'], ['k-std-dunkel']],
-  'stickerbogen': [['stickerbogen'], ['k-std-dunkel', 'k-std-hell-dunkel']],
-  'klatschpappen': [['klatschpappen'], ['k-std-dunkel', 'k-std-hell-dunkel']],
-  'fan-ratsche': [['fan-ratsche'], ['k-std-dunkel', 'k-std-hell-dunkel']],
-  'kleine-plueschhoerner-haarreif': [['haarreif-flauschig', 'kleine-plueschhoerner-haarreif'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-raster-dunkel']],
-  'mini-volleyball': [['mini-volleyball'], ['k-std-dunkel', 'k-std-hell-dunkel']],
-  'vereinsfahne': [['vereinsfahne'], ['k-std-dunkel', 'k-std-hell-dunkel', 'k-japan-fahne-tasche']],
-  'nachwuchs-widder-shirt': [['nachwuchs-widder-shirt'], []],
-  'widder-plueschtier-maennlich': [['widder-maennchen'], ['k-maskottchen-paar', 'k-maskottchen-konzept']],
-  'widder-plueschtier-weiblich': [['widder-weibchen'], ['k-maskottchen-paar', 'k-maskottchen-konzept']],
-  'fruehlings-edition': [['emblem-fruehling'], ['k-fruehling-ostern'].concat(FS_SAISON)],
-  'sommerferien-edition': [['emblem-sommerferien'], ['k-sommerferien'].concat(FS_SAISON)],
-  'herbst-edition': [['emblem-herbst'], ['k-herbst'].concat(FS_SAISON)],
-  'winter-edition': [['emblem-winter'], ['k-winter-weihnachten'].concat(FS_SAISON)],
-  'weihnachts-edition': [['emblem-weihnachten'], ['k-winter-weihnachten'].concat(FS_SAISON)],
-  'oster-edition': [['emblem-ostern'], ['k-fruehling-ostern'].concat(FS_SAISON)],
-  'japan-edition': [['emblem-japan'], FS_JAPAN]
-};
-const fsPfad = (n) => 'bilder/fanshop/' + n + '.jpg';
-FANSHOP.forEach((a) => {
-  const b = FANSHOP_BILDER[a.id];
-  if (!b) return;
-  a.bilder = b[0].map(fsPfad);
-  a.bild = a.bilder[0];
-  a.kollektionen = b[1].map(fsPfad);
-});
-
-function fanshopPreis(a) { return a.kat === 'Saisoneditionen' ? 'Aufpreis + € ' + a.preis : '€ ' + a.preis; }   // Saison-Einzelteile: preis = Gesamtpreis
-const fsZahl = (t) => Number(String(t).replace(',', '.')) || 0;
-const fsBetrag = (n) => n.toFixed(2).replace('.', ',');
-function fanshopIntern(b) { const a = ansicht(b); return a === 'obmann' || a === 'kassier'; }
-
-function fanshopBildHtml(a, gross) {
-  return a.bild
-    ? `<img src="${esc(a.bild)}" alt="${esc(a.name)}" loading="lazy">`
-    : `<span class="fs-platz${gross ? ' gross' : ''}"><img src="icons/icon-192.png" alt="" aria-hidden="true"><span>Bild folgt</span></span>`;
-}
-
-function fanshopKarteHtml(a) {
-  return `<article class="fs-artikel" data-artikel="${esc(a.id)}">
-        <button type="button" class="fs-oeffnen" data-artikel="${esc(a.id)}" aria-label="${esc(a.name)} ansehen">${fanshopBildHtml(a)}</button>
-        <div class="fs-text">
-          <h3>${esc(a.name)}</h3>
-          <p class="fs-preis">${esc(fanshopPreis(a))}</p>
-          <p class="fs-kat">${esc(a.kat)}</p>
-          <button type="button" class="pb-knopf fs-korb" disabled aria-disabled="true" title="Noch ohne Funktion">In den Warenkorb</button>
-        </div>
-      </article>`;
-}
-
-function fanshopHinweis(id) {
-  return `<section class="karte fs-pin" id="${id}" role="note">
-      <p class="fs-pin-kopf"><span aria-hidden="true">📌</span> <strong>Nur eine Idee – kein gültiger Shop</strong></p>
-      <p>Der Fanshop ist ein Entwurf. Bestellen ist nicht möglich, alle Preise sind unverbindliche Richtpreise und die Bilder sind Konzeptbilder.</p>
-    </section>`;
-}
-
-// 0.9.30: Saisoneditionen stehen im Reiter Kollektionen (Basti 18.12.), der Fanshop zeigt nur die Standardartikel.
-const FANSHOP_SHOP_KAT = FANSHOP_KATEGORIEN.filter((k) => k !== 'Saisoneditionen');
-function seiteFanshop(b) {
-  let kat = lesen('usce.fanshop.kat') || 'Alle';
-  if (kat !== 'Alle' && !FANSHOP_SHOP_KAT.includes(kat)) kat = 'Alle';
-  const liste = FANSHOP.filter((a) => a.kat !== 'Saisoneditionen' && (kat === 'Alle' || a.kat === kat));
-  return `${fanshopHinweis('fsHinweis')}
-    <section class="karte">
-      <h2>Fanshop</h2>
-      <div class="fs-filter" id="fsFilter" role="group" aria-label="Kategorie wählen">
-        ${['Alle'].concat(FANSHOP_SHOP_KAT).map((k) => `<button type="button" data-kat="${esc(k)}" class="${k === kat ? 'aktiv' : ''}" aria-pressed="${k === kat}">${esc(k)}</button>`).join('')}
-      </div>
-      <p class="hinweis klein">${liste.length} ${liste.length === 1 ? 'Artikel' : 'Artikel'}${kat === 'Alle' ? '' : ' in ' + esc(kat)}</p>
-    </section>
-    <div class="fs-raster" id="fsRaster">
-      ${liste.map(fanshopKarteHtml).join('')}
-    </div>
-    <section class="karte" id="fsZuKoll">
-      <h2>Saison- und Sondereditionen</h2>
-      <p class="hinweis klein">Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten und Japan – jede Kollektion mit allen Einzelteilen.</p>
-      <a class="pb-knopf fs-weiter" href="#kollektionen" data-reiter="kollektionen">Zu den Kollektionen</a>
-    </section>`;
-}
-
-function fanshopGross(src, titel) {
-  const d = document.createElement('dialog');
-  d.className = 'fs-dialog fs-gross';
-  d.innerHTML = `<h2>${esc(titel)}</h2>${src.split('|').map((u) => `<img src="${esc(u)}" alt="${esc(titel)}">`).join('')}<button type="button" class="pb-knopf pb-knopf-leise fs-zu" data-zu>Schließen</button>`;
-  document.body.appendChild(d);
-  const zu = () => { d.close(); d.remove(); };
-  d.querySelector('[data-zu]').addEventListener('click', zu);
-  d.addEventListener('click', (e) => { if (e.target === d) zu(); });
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
-}
-
-function fanshopDetail(id) {
-  const a = FANSHOP.find((x) => x.id === id) || FANSHOP_TEILE_LISTE.find((x) => x.id === id);
-  if (!a) return;
-  const d = document.createElement('dialog');
-  d.className = 'fs-dialog';
-  const viele = (a.bilder || []).length > 1;
-  d.innerHTML = `<div class="fs-dialog-bild" id="fsHaupt">${fanshopBildHtml(a, true)}</div>
-    ${viele ? `<div class="fs-mini" role="group" aria-label="Weitere Ansichten">${a.bilder.map((u, i) => `<button type="button" data-bild="${esc(u)}" class="${i ? '' : 'aktiv'}" aria-label="Ansicht ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
-    <h2>${esc(a.name)}</h2>
-    <p class="fs-preis">${esc(fanshopPreis(a))} <span class="hinweis klein">unverbindlich, inkl. USt</span></p>
-    <p class="fs-kat">${esc(a.kat)}${a.koll ? ' · ' + esc(a.koll) : ''}</p>
-    ${a.aufbau ? `<p class="hinweis klein">${esc(a.aufbau)}</p>` : ''}
-    <p>${esc(a.notiz)}</p>
-    ${fanshopIntern(benutzer) ? `<p class="hinweis klein">Nur Obmann/Kassier: Herstellung grob ${esc(a.herst)}${/\d/.test(a.herst) ? ' € je Stück' : ''}</p>` : ''}
-    <button type="button" class="pb-knopf fs-korb fs-korb-gross" disabled aria-disabled="true">In den Warenkorb</button>
-    <p class="hinweis klein">Bestellen ist noch nicht möglich – der Fanshop ist aktuell nur eine Idee.</p>
-    ${(a.kollektionen || []).length ? `<h3 class="fs-koll-titel">In der Kollektion</h3>${a.kollektionen.map((u) => `<div class="fs-koll"><img src="${esc(u)}" alt="${esc(a.name)} in der Kollektion" loading="lazy"></div>`).join('')}` : ''}
-    <button type="button" class="pb-knopf pb-knopf-leise fs-zu" data-zu>Schließen</button>`;
-  document.body.appendChild(d);
-  d.querySelectorAll('.fs-mini button').forEach((k) => k.addEventListener('click', () => {
-    d.querySelector('#fsHaupt img').src = k.dataset.bild;
-    d.querySelectorAll('.fs-mini button').forEach((x) => x.classList.toggle('aktiv', x === k));
-  }));
-  const zu = () => { d.close(); d.remove(); };
-  d.querySelector('[data-zu]').addEventListener('click', zu);
-  d.addEventListener('click', (e) => { if (e.target === d) zu(); });
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
-}
-
-function fanshopLaden() {
-  const f = $('fsFilter');
-  if (f) f.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => {
-    schreiben('usce.fanshop.kat', k.dataset.kat === 'Alle' ? null : k.dataset.kat);
-    seiteZeichnen();
-  }));
-  document.querySelectorAll('#fsRaster .fs-oeffnen').forEach((k) => k.addEventListener('click', () => fanshopDetail(k.dataset.artikel)));
-}
-
-// 0.9.30 (Basti 18.12.): Einzelteile der Saison- und Japan-Kollektionen, je Teil eine Karte im Reiter Kollektionen.
-// [Kollektion, id, Name, Kategorie, Basisartikel-id ODER [Richtpreis, Herstellung] (geschätzt), Quellbild]
-const FANSHOP_TEILE = [
-  ['fruehling', 's-fruehling-trikot-hell', 'Frühlings-Trikot hell', 'Bekleidung', 'fan-trikot-hell', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-t-shirt', 'Frühlings-T-Shirt dunkel', 'Bekleidung', 'fan-t-shirt', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-zip-hoodie', 'Frühlings-Zip-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-cap', 'Frühlings-Cap', 'Bekleidung', 'cap-dunkel', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-fanschal', 'Frühlings-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-trinkflasche', 'Frühlings-Trinkflasche', 'Alltag', 'trinkflasche', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-kaffeetasse', 'Frühlings-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-mini-volleyball', 'Frühlings-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-saison-uebersicht'],
-  ['fruehling', 's-fruehling-stickerbogen', 'Frühlings-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-saison-uebersicht'],
-  ['ostern', 's-ostern-hoodie-dunkel', 'Oster-Hoodie dunkel', 'Bekleidung', 'hoodie-dunkel', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-t-shirt-hell', 'Oster-T-Shirt hell', 'Bekleidung', 'fan-t-shirt', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-hoodie-hell', 'Oster-Hoodie hell', 'Bekleidung', 'hoodie-hell', 'k-saison-sondereditionen'],
-  ['ostern', 's-ostern-cap', 'Oster-Cap', 'Bekleidung', 'cap-dunkel', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-fanschal', 'Oster-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-handtuch', 'Oster-Handtuch', 'Fan-Zubehör', 'handtuch-quer', 'k-saison-sondereditionen'],
-  ['ostern', 's-ostern-turnbeutel', 'Oster-Turnbeutel', 'Taschen', 'turnbeutel', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-trinkflasche', 'Oster-Trinkflasche', 'Alltag', 'trinkflasche', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-kaffeetasse', 'Oster-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-mini-volleyball', 'Oster-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-fruehling-ostern'],
-  ['ostern', 's-ostern-widder', 'Oster-Widder mit Halstuch', 'Maskottchen', 'widder-plueschtier-maennlich', 'k-fruehling-ostern'],
-  ['sommer', 's-sommer-tank-top', 'Sommer-Tank-Top', 'Bekleidung', ['24,90', '11–17'], 'k-saison-uebersicht'],
-  ['sommer', 's-sommer-t-shirt', 'Sommer-T-Shirt dunkel', 'Bekleidung', 'fan-t-shirt', 'k-saison-uebersicht'],
-  ['sommer', 's-sommer-fischerhut', 'Sommer-Fischerhut', 'Bekleidung', ['22,90', '10–16'], 'k-saison-uebersicht'],
-  ['sommer', 's-sommer-strohhut', 'Sommer-Strohhut', 'Bekleidung', ['24,90', '11–17'], 'k-sommerferien'],
-  ['sommer', 's-sommer-flip-flops', 'Sommer-Flip-Flops', 'Bekleidung', ['19,90', '8–13'], 'k-sommerferien'],
-  ['sommer', 's-sommer-strandtuch', 'Sommer-Strandtuch', 'Fan-Zubehör', 'handtuch-quer', 'k-sommerferien'],
-  ['sommer', 's-sommer-sonnenbrille', 'Sommer-Sonnenbrille', 'Fan-Zubehör', ['14,90', '5–9'], 'k-sommerferien'],
-  ['sommer', 's-sommer-turnbeutel', 'Sommer-Turnbeutel', 'Taschen', 'turnbeutel', 'k-sommerferien'],
-  ['sommer', 's-sommer-trinkflasche', 'Sommer-Trinkflasche', 'Alltag', 'trinkflasche', 'k-sommerferien'],
-  ['sommer', 's-sommer-kaffeetasse', 'Sommer-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-saison-uebersicht'],
-  ['sommer', 's-sommer-mini-volleyball', 'Sommer-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-sommerferien'],
-  ['herbst', 's-herbst-hoodie', 'Herbst-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-herbst'],
-  ['herbst', 's-herbst-softshelljacke', 'Herbst-Softshelljacke', 'Bekleidung', 'trainingsjacke', 'k-saison-sondereditionen'],
-  ['herbst', 's-herbst-sweatshirt', 'Herbst-Sweatshirt', 'Bekleidung', ['44,90', '24–33'], 'k-saison-sondereditionen'],
-  ['herbst', 's-herbst-haube', 'Herbst-Haube', 'Bekleidung', 'winterhaube', 'k-herbst'],
-  ['herbst', 's-herbst-cap', 'Herbst-Cap', 'Bekleidung', 'cap-dunkel', 'k-saison-uebersicht'],
-  ['herbst', 's-herbst-fanschal', 'Herbst-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-herbst'],
-  ['herbst', 's-herbst-kaffeetasse', 'Herbst-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-herbst'],
-  ['herbst', 's-herbst-fahne', 'Herbst-Fahne', 'Spiel & Flaggen', 'vereinsfahne', 'k-saison-uebersicht'],
-  ['herbst', 's-herbst-stickerbogen', 'Herbst-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-saison-uebersicht'],
-  ['winter', 's-winter-hoodie-hell', 'Winter-Hoodie hell', 'Bekleidung', 'hoodie-hell', 'k-winter-weihnachten'],
-  ['winter', 's-winter-strick-hoodie', 'Winter-Strick-Hoodie', 'Bekleidung', ['64,90', '36–50'], 'k-saison-uebersicht'],
-  ['winter', 's-winter-haube', 'Winter-Haube', 'Bekleidung', 'winterhaube', 'k-winter-weihnachten'],
-  ['winter', 's-winter-fanschal', 'Winter-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-winter-weihnachten'],
-  ['winter', 's-winter-trinkflasche', 'Winter-Trinkflasche', 'Alltag', 'trinkflasche', 'k-winter-weihnachten'],
-  ['winter', 's-winter-kaffeetasse', 'Winter-Kaffeetasse hell', 'Alltag', 'kaffeetasse', 'k-winter-weihnachten'],
-  ['weihnachten', 's-weihnachten-hoodie-dunkel', 'Weihnachts-Hoodie dunkel', 'Bekleidung', 'hoodie-dunkel', 'k-winter-weihnachten'],
-  ['weihnachten', 's-weihnachten-kaffeetasse', 'Weihnachts-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-winter-weihnachten'],
-  ['weihnachten', 's-weihnachten-mini-volleyball', 'Weihnachts-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-winter-weihnachten'],
-  ['weihnachten', 's-weihnachten-widder', 'Weihnachts-Widder mit Mütze', 'Maskottchen', 'widder-plueschtier-maennlich', 'k-winter-weihnachten'],
-  ['japan', 's-japan-trikot', 'Japan-Trikot', 'Bekleidung', 'fan-trikot-dunkel', 'k-japan-kleidung'],
-  ['japan', 's-japan-hoodie', 'Japan-Hoodie', 'Bekleidung', 'hoodie-dunkel', 'k-japan-kleidung'],
-  ['japan', 's-japan-fanschal', 'Japan-Fanschal', 'Fan-Zubehör', 'fanschal', 'k-japan-fanartikel'],
-  ['japan', 's-japan-turnbeutel', 'Japan-Turnbeutel', 'Taschen', 'turnbeutel', 'k-japan-fahne-tasche'],
-  ['japan', 's-japan-schirm', 'Japan-Taschenschirm', 'Taschen', 'taschenschirm', 'k-japan-fahne-tasche'],
-  ['japan', 's-japan-kaffeetasse', 'Japan-Kaffeetasse', 'Alltag', 'kaffeetasse', 'k-japan-fanartikel'],
-  ['japan', 's-japan-aufnaeher', 'Japan-Aufnäher', 'Kleine Fanartikel', 'aufnaeher', 'k-japan-kleidung'],
-  ['japan', 's-japan-stickerbogen', 'Japan-Stickerbogen', 'Kleine Fanartikel', 'stickerbogen', 'k-japan-kleidung'],
-  ['japan', 's-japan-mini-volleyball', 'Japan-Mini-Volleyball', 'Spiel & Flaggen', 'mini-volleyball', 'k-japan-fanartikel'],
-  ['japan', 's-japan-fahne', 'Japan-Fahne', 'Spiel & Flaggen', 'vereinsfahne', 'k-japan-fanartikel'],
-];
-
-// Unterreiter des Reiters Kollektionen: [Schlüssel, Titel, Editions-Artikel (Aufpreis) oder null, Kollektionsbilder]
-const FANSHOP_KOLL_REITER = [
-  ['standard', 'Standard', null, ['k-std-dunkel', 'k-std-hell-dunkel', 'k-raster-dunkel', 'k-vergleich']],
-  ['fruehling', 'Frühling', 'fruehlings-edition', ['k-saison-uebersicht']],
-  ['ostern', 'Ostern', 'oster-edition', ['k-fruehling-ostern', 'k-saison-sondereditionen']],
-  ['sommer', 'Sommer', 'sommerferien-edition', ['k-sommerferien', 'k-saison-uebersicht', 'k-saison-sondereditionen']],
-  ['herbst', 'Herbst', 'herbst-edition', ['k-herbst', 'k-saison-uebersicht', 'k-saison-sondereditionen']],
-  ['winter', 'Winter', 'winter-edition', ['k-winter-weihnachten', 'k-saison-uebersicht']],
-  ['weihnachten', 'Weihnachten', 'weihnachts-edition', ['k-winter-weihnachten', 'k-saison-sondereditionen']],
-  ['japan', 'Japan', 'japan-edition', ['k-japan-kleidung', 'k-japan-fanartikel', 'k-japan-fahne-tasche']],
-  ['maskottchen', 'Maskottchen', null, ['k-maskottchen-paar', 'k-maskottchen-konzept']],
-  ['embleme', 'Embleme', null, ['sprung-dame-gross', 'sprung-dame-hell', 'sprung-dame', 'sprung-emblem', 'sprung-hell', 'emblem-original-dunkel', 'emblem-original-hell',
-    'emblem-fruehling', 'emblem-ostern', 'emblem-sommerferien', 'emblem-herbst', 'emblem-winter', 'emblem-weihnachten', 'emblem-japan']]
-];
-const FANSHOP_TEILE_LISTE = FANSHOP_TEILE.map(([k, id, name, kat, basis, quelle]) => {
-  const r = FANSHOP_KOLL_REITER.find((x) => x[0] === k), ed = FANSHOP.find((x) => x.id === r[2]);
-  const b = typeof basis === 'string' ? FANSHOP.find((x) => x.id === basis) : null;
-  const auf = fsZahl(ed.preis), grund = b ? fsZahl(b.preis) : fsZahl(basis[0]);
-  return { id, name, kat, koll: r[1], preis: fsBetrag(grund + auf), herst: b ? b.herst : basis[1],
-    aufbau: b ? `${b.name} € ${b.preis} + ${ed.name} € ${ed.preis}` : `Richtpreis geschätzt € ${basis[0]} + ${ed.name} € ${ed.preis}`,
-    notiz: b ? b.notiz + ' Mit Motiv der ' + ed.name + '.' : 'Gibt es nur in der ' + ed.name + '; Richtpreis geschätzt, noch ohne Preisliste.',
-    bilder: [fsPfad(id)], bild: fsPfad(id), kollektionen: [quelle].concat(r[3].filter((x) => x !== quelle)).map(fsPfad), schl: k };
-});
-function kollektionenArtikel(k) {
-  if (k === 'standard') return FANSHOP.filter((a) => a.kat !== 'Saisoneditionen' && a.kat !== 'Maskottchen');
-  if (k === 'maskottchen') return FANSHOP.filter((a) => a.kat === 'Maskottchen');
-  return FANSHOP_TEILE_LISTE.filter((a) => a.schl === k);
-}
-
-function seiteKollektionen(b) {
-  let k = lesen('usce.fanshop.koll') || 'standard';
-  if (!FANSHOP_KOLL_REITER.some((r) => r[0] === k)) k = 'standard';
-  const r = FANSHOP_KOLL_REITER.find((x) => x[0] === k), ed = r[2] ? FANSHOP.find((x) => x.id === r[2]) : null;
-  const liste = kollektionenArtikel(k);
-  return `${fanshopHinweis('fkHinweis')}
-    <section class="karte">
-      <h2>Kollektionen</h2>
-      <div class="fs-filter" id="fkReiter" role="tablist" aria-label="Kollektion wählen">
-        ${FANSHOP_KOLL_REITER.map(([s, t]) => `<button type="button" role="tab" data-koll="${s}" class="${s === k ? 'aktiv' : ''}" aria-selected="${s === k}">${esc(t)}</button>`).join('')}
-      </div>
-      ${ed ? `<div class="fk-edition" id="fkEdition"><img src="${esc(ed.bild || '')}" alt="Emblem ${esc(ed.name)}" loading="lazy"><p><strong>${esc(ed.name)}</strong><br>Saison-Aufpreis € ${esc(ed.preis)} je Artikel, im Preis unten schon enthalten.</p></div>` : ''}
-      <p class="hinweis klein">${liste.length ? liste.length + ' Einzelteile' : 'Nur Motive, keine eigenen Artikel'} · Bilder zum Vergrößern antippen</p>
-    </section>
-    <div class="fs-galerie" id="fkBilder">${r[3].map(fsPfad).map((u, i) => `<button type="button" class="fs-gal" data-gross="${esc(u)}" data-titel="${esc(r[1])}"><img src="${esc(u)}" alt="${esc(r[1])} Bild ${i + 1}" loading="lazy"><span>${esc(r[1])}${r[3].length > 1 ? ' · ' + (i + 1) + '/' + r[3].length : ''}</span></button>`).join('')}</div>
-    ${liste.length ? `<div class="fs-raster" id="fkRaster">${liste.map(fanshopKarteHtml).join('')}</div>` : ''}`;
-}
-
-function kollektionenLaden() {
-  document.querySelectorAll('#fkReiter button').forEach((k) => k.addEventListener('click', () => {
-    schreiben('usce.fanshop.koll', k.dataset.koll === 'standard' ? null : k.dataset.koll);
-    seiteZeichnen();
-  }));
-  document.querySelectorAll('#fkRaster .fs-oeffnen').forEach((k) => k.addEventListener('click', () => fanshopDetail(k.dataset.artikel)));
-  document.querySelectorAll('#fkBilder .fs-gal').forEach((k) => k.addEventListener('click', () => fanshopGross(k.dataset.gross, k.dataset.titel)));
 }
