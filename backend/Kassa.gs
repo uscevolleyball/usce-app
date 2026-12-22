@@ -300,36 +300,131 @@ function appKassaBank_(b) {
 // ── Finanzen: Buchungstabellen (Sheets-Tabellen, gelesen über den erweiterten Dienst „Google Sheets API“) ──
 
 /** Buchungstabellen im Tab Finanzen: Gruppe, Zeilen, Spalten (Datum, Bezeichnung, Einnahmen, Ausgaben, Notiz). */
-function appFinBuchungstabellen_(o) {
+function appFinBuchungstabellen_(o, budget) {
   if (typeof Sheets === 'undefined' || !Sheets.Spreadsheets) throw new Error('DIENST');
-  var meta = Sheets.Spreadsheets.get(APP.OBMANN_ID, { fields: 'sheets(properties(sheetId,title),tables(tableId,name,range,columnProperties(columnIndex,columnName)))' });
+  var meta = Sheets.Spreadsheets.get(APP.OBMANN_ID, { fields: 'sheets(properties(sheetId,title),tables(tableId,name,range,columnProperties(columnIndex,columnName,dataValidationRule)))' });
   var sh = (meta.sheets || []).filter(function (x) { return x.properties.title === APP_FIN_TAB; })[0];
   if (!sh) return [];
-  var s = o.getSheetByName(APP_FIN_TAB), spA = s.getRange(1, 1, s.getLastRow(), 1).getValues();
+  var s = o.getSheetByName(APP_FIN_TAB), spA = s.getRange(1, 1, s.getLastRow(), Math.min(s.getLastColumn(), 16)).getValues();
+  var fA = s.getRange(1, 1, s.getLastRow(), Math.min(s.getLastColumn(), 16)).getFormulas();   // 0.9.48: berechnete Spalten (z. B. Ausgaben = Startgeld + Fahrt + Übernachtung)
   var gruppen = {};
-  try { appKassaBudget_(o).gruppen.zeilen.forEach(function (z) { gruppen[z[0]] = true; }); } catch (x) { /* ohne Liste */ }
+  try { (budget || appKassaBudget_(o)).gruppen.zeilen.forEach(function (z) { gruppen[z[0]] = true; }); } catch (x) { /* ohne Liste */ }
   var out = [];
   (sh.tables || []).forEach(function (t) {
-    var cols = (t.columnProperties || []).map(function (c) { return { i: c.columnIndex || 0, name: String(c.columnName || '').trim() }; });
+    var cols = (t.columnProperties || []).map(function (c) { return { i: c.columnIndex || 0, name: String(c.columnName || '').trim(), optionen: appFinRegelWerte_(c.dataValidationRule) }; });
     var find = function (re) { var c = cols.filter(function (x) { return re.test(x.name); })[0]; return c ? c.i : -1; };
-    var sp = { datum: find(/^datum$/i), ein: find(/^einnahme/i), aus: find(/^ausgabe/i), notiz: find(/^notiz|^bemerkung|^beleg/i) };
+    var sp = { datum: find(/^datum/i), ein: find(/^einnahme/i), aus: find(/^ausgabe/i), notiz: find(/^notiz|^bemerkung|^beleg/i) };
     if (sp.datum < 0 || (sp.ein < 0 && sp.aus < 0)) return;
     sp.bez = cols.filter(function (x) { return x.i !== sp.datum && x.i !== sp.ein && x.i !== sp.aus; }).map(function (x) { return x.i; })[0];
     var r = t.range, kopfZeile = (r.startRowIndex || 0) + 1, gruppe = '';
     for (var z = kopfZeile - 1; z >= 1 && !gruppe; z--) { var v = String(spA[z - 1][0] || '').trim(); if (gruppen[v]) gruppe = v; }
     gruppe = gruppe || t.name;
     if (APP_FIN_OHNE.test(gruppe)) return;
-    out.push({ gruppe: gruppe, tableId: t.tableId, sheetId: sh.properties.sheetId, spalte0: (r.startColumnIndex || 0) + 1,
+    var spalte0 = (r.startColumnIndex || 0) + 1, formel = {};
+    (fA[kopfZeile] || []).forEach(function (x, i) { if (x && i >= spalte0 - 1 && i < spalte0 - 1 + cols.length) formel[i - spalte0 + 1] = true; });
+    out.push({ gruppe: gruppe, formel: formel, tableId: t.tableId, sheetId: sh.properties.sheetId, spalte0: (r.startColumnIndex || 0) + 1,
       kopfZeile: kopfZeile, ende: r.endRowIndex || kopfZeile, spalten: cols, sp: sp, bezName: sp.bez !== undefined ? (cols.filter(function (x) { return x.i === sp.bez; })[0] || {}).name : '' });
   });
+  var camp = appFinCampTabelle_(s, spA, fA, sh.properties.sheetId);
+  if (camp) out.push(camp);
   return out;
+}
+
+/** Auswahlwerte aus einer Tabellen-Spaltenregel der Sheets API (nur feste Listen). */
+function appFinRegelWerte_(regel) {
+  var w = regel && regel.condition && regel.condition.type === 'ONE_OF_LIST' ? regel.condition.values || [] : [];
+  return w.map(function (x) { return String(x.userEnteredValue || ''); }).filter(String);
+}
+
+/** „Ausgaben Camp“ (0.9.48) ist keine Sheets-Tabelle: Kopf Datum/Posten/Ausgaben/Notiz unter der Überschrift Trainingscamp, Ende laut Summenformel. */
+function appFinCampTabelle_(s, w, f, sheetId) {
+  var titel = '', kopf = 0, ende = 0;
+  for (var i = 0; i < w.length; i++) {
+    var a = String(w[i][0] || '').trim();
+    if (/^Trainingscamp/i.test(a)) titel = a;
+    if (!titel) continue;
+    for (var c = 0; c + 1 < w[i].length; c++) if (/^Ausgaben Camp$/i.test(String(w[i][c]).trim())) { var m = /:\$?[A-Z]+\$?(\d+)/.exec(f[i][c + 1] || ''); if (m) ende = Number(m[1]); }
+    if (/^Datum/i.test(a) && w[i].some(function (x) { return /^Ausgaben/i.test(String(x).trim()); })) { kopf = i + 1; break; }
+  }
+  if (!kopf) return null;
+  var cols = [];
+  for (var k = 0; k < w[kopf - 1].length && String(w[kopf - 1][k]).trim(); k++) cols.push({ i: k, name: String(w[kopf - 1][k]).trim(), optionen: [] });
+  var find = function (re) { var x = cols.filter(function (y) { return re.test(y.name); })[0]; return x ? x.i : -1; };
+  var sp = { datum: 0, ein: find(/^einnahme/i), aus: find(/^ausgabe/i), notiz: find(/^notiz|^bemerkung/i) };
+  sp.bez = cols.filter(function (x) { return x.i !== sp.datum && x.i !== sp.ein && x.i !== sp.aus; }).map(function (x) { return x.i; })[0];
+  if (!(ende > kopf)) ende = kopf + 12;
+  return { gruppe: titel, formel: {}, tableId: '', sheetId: sheetId, spalte0: 1, kopfZeile: kopf, ende: ende, spalten: cols, sp: sp, bezName: sp.bez !== undefined ? cols[sp.bez].name : '', camp: true };
+}
+
+/** Zusätzliche Felder einer Buchungstabelle (alles außer Datum, Bezeichnung, Einnahmen, Ausgaben, Notiz und berechneten Spalten). */
+function appFinFelder_(t) {
+  return t.spalten.filter(function (c) { return [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus, t.sp.notiz].indexOf(c.i) < 0 && !t.formel[c.i]; }).map(function (c) {
+    var typ = c.optionen && c.optionen.length ? 'wahl' : /€/.test(c.name) ? 'zahl' : /^bezahlt$/i.test(c.name) ? 'haken' : /(^| )am$/i.test(c.name) ? 'datum' : 'text';
+    return { i: c.i, name: c.name, typ: typ, optionen: c.optionen || [], teil: !!t.formel[t.sp.aus] && /€/.test(c.name) };   // teil = daraus rechnet das Sheet die Ausgaben
+  });
+}
+
+/** Auswahllisten der Zellen (Datenüberprüfung) in die Spalten übernehmen – eine Abfrage für alle Tabellen. */
+function appFinOptionen_(o, tabellen) {
+  if (!tabellen.length) return tabellen;
+  try {
+    var s = o.getSheetByName(APP_FIN_TAB), v = s.getRange(1, 1, s.getLastRow(), Math.min(s.getLastColumn(), 16)).getDataValidations();
+    tabellen.forEach(function (t) {
+      t.spalten.forEach(function (c) {
+        var r = (v[t.kopfZeile] || [])[t.spalte0 - 1 + c.i];
+        if (!r || (c.optionen && c.optionen.length)) return;
+        var art = String(r.getCriteriaType()), w = r.getCriteriaValues();
+        if (/VALUE_IN_LIST/.test(art)) c.optionen = (w[0] || []).map(String);
+        else if (/VALUE_IN_RANGE/.test(art)) { try { w[0].getDisplayValues().forEach(function (z) { z.forEach(function (x) { if (String(x).trim()) c.optionen.push(String(x).trim()); }); }); } catch (x) { /* Bezug kaputt → freies Feld */ } }
+      });
+    });
+  } catch (e) { /* ohne Auswahllisten */ }
+  return tabellen;
+}
+
+/** a.extras = {Spaltenname: Wert} prüfen → {werte: {Spaltenindex: Wert}, klar: {Name: Wert}, teile: Summe der Teilbeträge} oder Fehlerobjekt. */
+function appFinExtras_(t, extras) {
+  var r = { werte: {}, klar: {}, teile: 0 }, e = extras && typeof extras === 'object' ? extras : {}, felder = appFinFelder_(t);
+  for (var j = 0; j < felder.length; j++) {
+    var f = felder[j], x = Object.prototype.hasOwnProperty.call(e, f.name) ? e[f.name] : '', wert;
+    if (x === '' || x === null || x === undefined || x === false) continue;
+    if (f.typ === 'zahl') {
+      wert = Number(String(x).replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+      if (!(wert >= 0)) return appFehler_('EINGABE', 'Bitte bei „' + f.name + '“ einen Betrag eingeben.');
+      wert = Math.round(wert * 100) / 100;
+      if (f.teil) r.teile += wert;
+    } else if (f.typ === 'datum') {
+      wert = appIsoDatum_(x);
+      if (!wert) return appFehler_('EINGABE', 'Bitte bei „' + f.name + '“ ein Datum eingeben.');
+    } else if (f.typ === 'haken') wert = true;
+    else {
+      wert = appText_(x, 120);
+      if (/^[=+@-]/.test(wert)) wert = "'" + wert;   // nie als Formel eintragen
+      if (/^\d+([.,]\d+)?$/.test(wert)) wert = Number(wert.replace(',', '.'));
+    }
+    r.werte[f.i] = wert; r.klar[f.name] = f.typ === 'datum' ? appIso_(wert) : wert;
+  }
+  r.teile = Math.round(r.teile * 100) / 100;
+  return r;
+}
+
+/** Angaben + Zusatzfelder für Tabelle t; rechnet das Sheet die Ausgaben selbst, zählt die Summe der Teilbeträge. */
+function appBuchungMitExtras_(t, a) {
+  var x = appFinExtras_(t, a.extras);
+  if (x.fehler) return x;
+  var teile = a.art === 'ausgabe' && t.formel[t.sp.aus];
+  if (teile && !(x.teile > 0)) return appFehler_('EINGABE', 'Bitte ' + appFinFelder_(t).filter(function (f) { return f.teil; }).map(function (f) { return f.name.replace(/\s*€/, ''); }).join(', ') + ' ausfüllen – daraus rechnet das Sheet die Ausgaben.');
+  var d = appBuchungDaten_(teile ? Object.assign({}, a, { betrag: String(x.teile).replace('.', ',') }) : a);
+  if (!d.fehler) { d.extras = x.werte; d.klar = x.klar; }
+  return d;
 }
 
 function appKassaGruppen_(b) {
   if (!appKassaLesen_(b)) return appKassaRolleFehler_();
   try {
-    var t = appFinBuchungstabellen_(SpreadsheetApp.openById(APP.OBMANN_ID));
-    return { ok: true, gruppen: t.map(function (x) { return { gruppe: x.gruppe, bezeichnung: x.bezName || 'Bezeichnung', einnahmen: x.sp.ein >= 0, ausgaben: x.sp.aus >= 0 }; }) };
+    var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appFinOptionen_(o, appFinBuchungstabellen_(o));
+    return { ok: true, gruppen: t.map(function (x) { return { gruppe: x.gruppe, bezeichnung: x.bezName || 'Bezeichnung', einnahmen: x.sp.ein >= 0, ausgaben: x.sp.aus >= 0,
+      ausTeile: !!x.formel[x.sp.aus], felder: appFinFelder_(x) }; }) };
   } catch (e) {
     if (String(e.message) === 'DIENST') return appFehler_('DIENST', 'Im Skript „USCE App API“ fehlt der Dienst „Google Sheets API“ (Editor → Dienste + → Google Sheets API).');
     throw e;
@@ -372,13 +467,25 @@ function appBuchungBeleg_(a, d, gruppe) {
   return ordner.createFile(Utilities.newBlob(bytes, mime, dname));
 }
 
-/** Zeile in die Buchungstabelle t schreiben (erste leere Zeile, sonst Tabelle verlängern) → Zeilennummer. Aufrufer hält das Lock. */
+/**
+ * Zeile in die Buchungstabelle t schreiben → Zeilennummer. Aufrufer hält das Lock.
+ * Erste leere Zeile; ist die Tabelle voll, wird VOR der letzten Zeile eingefügt (0.9.48) – nur so wachsen die Summen und SOLL/IST-Formeln mit.
+ * Berechnete Spalten bleiben unangetastet. d.extras = {Spaltenindex: Wert}.
+ */
 function appFinEintragen_(o, t, d, notizText, belegUrl) {
-  var s = o.getSheetByName(APP_FIN_TAB), werte = {}, zeile;
+  var s = o.getSheetByName(APP_FIN_TAB), werte = {}, zeile, betragSp = d.art === 'einnahme' ? t.sp.ein : t.sp.aus;
+  var extras = d.extras || {}, formel = t.formel || {};
   werte[t.sp.datum] = d.datum;
-  if (t.sp.bez !== undefined) werte[t.sp.bez] = d.bez;
-  werte[d.art === 'einnahme' ? t.sp.ein : t.sp.aus] = d.betrag;
-  if (t.sp.notiz >= 0) werte[t.sp.notiz] = notizText;
+  if (t.sp.bez !== undefined) werte[t.sp.bez] = /^[=+@-]/.test(d.bez) ? "'" + d.bez : d.bez;
+  if (!formel[betragSp]) werte[betragSp] = d.betrag;
+  else {
+    var teile = appFinFelder_(t).filter(function (f) { return f.teil; });
+    if (!teile.some(function (f) { return extras[f.i] > 0; }) && teile.length) {   // älterer Antrag ohne Aufteilung
+      extras = Object.assign({}, extras); extras[teile[0].i] = d.betrag;
+      notizText = [notizText, 'ohne Aufteilung beantragt'].filter(String).join(' · ');
+    }
+  }
+  if (/^[=+@-]/.test(notizText)) notizText = "'" + notizText;
   var n = t.ende - t.kopfZeile;
   if (n > 0) {
     var w = s.getRange(t.kopfZeile + 1, t.spalte0, n, t.spalten.length).getValues();
@@ -386,16 +493,31 @@ function appFinEintragen_(o, t, d, notizText, belegUrl) {
       var leer = [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus].every(function (c) { return c === undefined || c < 0 || w[i][c] === '' || w[i][c] === null; });
       if (leer) zeile = t.kopfZeile + 1 + i;
     }
-  }
-  if (!zeile) {
+    if (!zeile) {
+      s.insertRowBefore(t.ende);
+      zeile = t.ende;
+      Object.keys(formel).forEach(function (c) { s.getRange(zeile + 1, t.spalte0 + Number(c)).copyTo(s.getRange(zeile, t.spalte0 + Number(c)), { formulasOnly: true }); });
+    }
+  } else {
     Sheets.Spreadsheets.batchUpdate({ requests: [{ appendCells: { sheetId: t.sheetId, tableId: t.tableId, rows: [{ values: [{}] }], fields: 'userEnteredValue' } }] }, APP.OBMANN_ID);
     zeile = t.ende + 1;
   }
   Object.keys(werte).forEach(function (c) { s.getRange(zeile, t.spalte0 + Number(c)).setValue(werte[c]); });
-  if (belegUrl && t.sp.notiz >= 0) {
-    var txt = notizText + ' · Beleg';
-    s.getRange(zeile, t.spalte0 + t.sp.notiz).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(txt)
-      .setLinkUrl(txt.length - 5, txt.length, belegUrl).build());
+  var nicht = [];
+  Object.keys(extras).forEach(function (c) {
+    if (formel[c]) return;
+    try { s.getRange(zeile, t.spalte0 + Number(c)).setValue(extras[c]); } catch (x) {   // Auswahlliste im Sheet lässt den Wert nicht zu → in die Notiz
+      var sp = t.spalten.filter(function (y) { return y.i === Number(c); })[0];
+      nicht.push((sp ? sp.name + ': ' : '') + extras[c]);
+    }
+  });
+  notizText = [notizText].concat(nicht).filter(String).join(' · ');
+  if (t.sp.notiz >= 0) {
+    var ziel = s.getRange(zeile, t.spalte0 + t.sp.notiz);
+    if (belegUrl) {
+      var txt = notizText + ' · Beleg';
+      ziel.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(txt).setLinkUrl(txt.length - 5, txt.length, belegUrl).build());
+    } else ziel.setValue(notizText);
   }
   return zeile;
 }
@@ -403,10 +525,10 @@ function appFinEintragen_(o, t, d, notizText, belegUrl) {
 /** Direkt buchen: nur Admin (Basti 15.12.: Obmann stellt Anträge, Kassier bestätigt). */
 function appKassaBuchung_(b, a) {
   if (!appHatRolle_(b, 'admin')) return appFehler_('ROLLE', 'Buchungen laufen über einen Antrag des Obmanns, den der Kassier bestätigt.');
-  var d = appBuchungDaten_(a);
-  if (d.fehler) return d;
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, d.art);
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, a.art);
   if (t.fehler) return t;
+  var d = appBuchungMitExtras_(t, a);
+  if (d.fehler) return d;
   var beleg = appBuchungBeleg_(a, d, t.gruppe);
   if (beleg && beleg.fehler) return beleg;
   var notizText = [d.notiz, 'erfasst von ' + b.name].filter(String).join(' · ');
@@ -421,14 +543,24 @@ function appKassaBuchung_(b, a) {
 
 var APP_TAB_ANTRAEGE = 'App-Anträge';
 var APP_KOPF_ANTRAEGE = ['ID', 'Status', 'Gruppe', 'Art', 'Datum', 'Bezeichnung', 'Betrag €', 'Notiz', 'Beleg',
-  'Beantragt von', 'E-Mail', 'Beantragt am', 'Entschieden von', 'Entschieden am', 'Kommentar Kassier', 'Finanzen-Zeile'];
+  'Beantragt von', 'E-Mail', 'Beantragt am', 'Entschieden von', 'Entschieden am', 'Kommentar Kassier', 'Finanzen-Zeile', 'Zusatzfelder'];
 var APP_ANTRAG_ST = { OFFEN: 'Offen', JA: 'Bestätigt', NEIN: 'Abgelehnt', ZURUECK: 'Zurückgezogen' };
 var APP_ANTRAG_TAGE = 90;   // erledigte Anträge so lange in der App zeigen
 
 function appAntraegeTab_(o) {
-  return o.getSheetByName(APP_TAB_ANTRAEGE) || appBlatt_(o, APP_TAB_ANTRAEGE, 'Buchungsanträge des Obmanns · gebucht wird erst nach Bestätigung durch den Kassier',
-    APP_KOPF_ANTRAEGE, [70, 100, 150, 80, 95, 220, 90, 220, 90, 150, 190, 130, 150, 130, 240, 100]);
+  var s = o.getSheetByName(APP_TAB_ANTRAEGE);
+  if (s) {   // 0.9.48: Spalte „Zusatzfelder“ nachrüsten
+    var n = APP_KOPF_ANTRAEGE.length;
+    if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
+    var k = s.getRange(APP.R0 - 1, n);
+    if (!String(k.getValue() || '')) k.setValue(APP_KOPF_ANTRAEGE[n - 1]);
+    return s;
+  }
+  return appBlatt_(o, APP_TAB_ANTRAEGE, 'Buchungsanträge des Obmanns · gebucht wird erst nach Bestätigung durch den Kassier',
+    APP_KOPF_ANTRAEGE, [70, 100, 150, 80, 95, 220, 90, 220, 90, 150, 190, 130, 150, 130, 240, 100, 200]);
 }
+
+function appJson_(t) { try { return JSON.parse(String(t || '{}')) || {}; } catch (x) { return {}; } }
 
 function appAntraegeLesen_(o) {
   var s = appAntraegeTab_(o), n = s.getLastRow() - APP.R0 + 1;
@@ -439,7 +571,7 @@ function appAntraegeLesen_(o) {
     return { zeile: APP.R0 + i, id: String(z[0] || ''), status: String(z[1] || ''), gruppe: String(z[2] || ''), art: String(z[3] || '').toLowerCase(),
       datum: z[4] instanceof Date ? appIso_(z[4]) : String(z[4] || ''), bezeichnung: String(z[5] || ''), betrag: Number(z[6]) || 0, notiz: String(z[7] || ''),
       beleg: String(z[8] || ''), von: String(z[9] || ''), email: appEmail_(z[10]), am: dt(z[11]), entschiedenVon: String(z[12] || ''), entschiedenAm: dt(z[13]),
-      kommentar: String(z[14] || ''), finanzZeile: z[15] === '' ? '' : Number(z[15]) };
+      kommentar: String(z[14] || ''), finanzZeile: z[15] === '' ? '' : Number(z[15]), extras: appJson_(z[16]) };
   }).filter(function (x) { return x.id; }) };
 }
 
@@ -450,10 +582,10 @@ function appKassierMails_() {
 /** Obmann (oder Admin): Antrag stellen. Beleg wird gleich abgelegt, die Buchung erst nach Bestätigung. */
 function appAntragStellen_(b, a) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Anträge stellt der Obmann.');
-  var d = appBuchungDaten_(a);
-  if (d.fehler) return d;
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, d.art);
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), t = appBuchungTabelle_(o, a.gruppe, a.art);
   if (t.fehler) return t;
+  var d = appBuchungMitExtras_(t, a);
+  if (d.fehler) return d;
   var beleg = appBuchungBeleg_(a, d, t.gruppe);
   if (beleg && beleg.fehler) return beleg;
   var lock = LockService.getScriptLock(), id;
@@ -464,7 +596,7 @@ function appAntragStellen_(b, a) {
     id = 'A' + ('000' + (max + 1)).slice(-4);
     var z = al.s.getLastRow() < APP.R0 ? APP.R0 : al.s.getLastRow() + 1;
     al.s.getRange(z, 1, 1, APP_KOPF_ANTRAEGE.length).setValues([[id, APP_ANTRAG_ST.OFFEN, t.gruppe, d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe', d.datum, d.bez,
-      d.betrag, d.notiz, beleg ? beleg.getUrl() : '', b.name, b.email, new Date(), '', '', '', '']]);
+      d.betrag, d.notiz, beleg ? beleg.getUrl() : '', b.name, b.email, new Date(), '', '', '', '', Object.keys(d.klar).length ? JSON.stringify(d.klar) : '']]);
     al.s.getRange(z, 5).setNumberFormat('dd.MM.yyyy');
     al.s.getRange(z, 7).setNumberFormat('#,##0.00 €');
     al.s.getRange(z, 12).setNumberFormat('dd.MM.yyyy HH:mm');
@@ -502,6 +634,8 @@ function appAntragEntscheiden_(b, a) {
       if (!d.datum || !(d.betrag > 0)) return appFehler_('DATEI', 'Antrag ' + x.id + ' hat kein gültiges Datum oder keinen Betrag (Tab ' + APP_TAB_ANTRAEGE + ').');
       t = appBuchungTabelle_(o, x.gruppe, d.art);
       if (t.fehler) return t;
+      var ex = appFinExtras_(t, x.extras);
+      if (!ex.fehler) d.extras = ex.werte;
       var notizText = [x.notiz, 'Antrag ' + x.id + ' von ' + x.von, 'bestätigt von ' + b.name, kommentar].filter(String).join(' · ');
       zeile = appFinEintragen_(o, t, d, notizText, x.beleg);
     }
@@ -512,11 +646,11 @@ function appAntragEntscheiden_(b, a) {
   } finally { lock.releaseLock(); }
   var kurz = x.id + ' · ' + appEuro_(x.betrag) + ' · ' + x.bezeichnung;
   if (ent === 'ja') {
-    appPushAn_([x.email], { titel: 'Antrag bestätigt', text: kurz + ' ist gebucht (' + x.gruppe + ').', url: './#obmann', tag: 'antrag' });
+    appPushAn_([x.email], { titel: 'Antrag bestätigt', text: kurz + ' ist gebucht (' + x.gruppe + ').', url: './#finanzen', tag: 'antrag' });
     return { ok: true, text: 'Antrag ' + x.id + ' bestätigt und in Finanzen gebucht (' + x.gruppe + ', Zeile ' + zeile + ').' };
   }
   if (ent === 'nein') {
-    appPushAn_([x.email], { titel: 'Antrag abgelehnt', text: kurz + ' – ' + kommentar, url: './#obmann', tag: 'antrag' });
+    appPushAn_([x.email], { titel: 'Antrag abgelehnt', text: kurz + ' – ' + kommentar, url: './#finanzen', tag: 'antrag' });
     return { ok: true, text: 'Antrag ' + x.id + ' abgelehnt. ' + x.von + ' bekommt eine Benachrichtigung.' };
   }
   appPushAn_(appKassierMails_(), { titel: 'Antrag zurückgezogen', text: kurz, url: './#kassa/antraege', tag: 'antrag' });
@@ -625,7 +759,7 @@ function appKassaCamp_(b) {
 }
 
 /** Obmann: Camp-Anzahlung / -Rest je Kind abhaken (Memberlist-Spalten). */
-function appKassaCampDarf_(b) { return appHatRolle_(b, 'obmann'); }   // Basti 15.12.: Camp-Zahlungen hakt der Obmann ab, Kassier sieht nur
+function appKassaCampDarf_(b) { return appHatRolle_(b, 'obmann') && !b.nurLesen; }   // Basti 15.12.: Camp-Zahlungen hakt der Obmann ab, Kassier sieht nur
 
 function appKassaCampSetzen_(b, a) {
   if (!appKassaCampDarf_(b)) return appFehler_('ROLLE', 'Camp-Zahlungen hakt der Obmann ab.');
@@ -650,9 +784,9 @@ function appBeitraegeOffenListe_(o) {
     var k = appBeitragKarte_(o, x, tarife);
     if (k.sonder) return null;
     var posten = k.zeilen.filter(function (z) { return z.bezahlt === false && z.betrag > 0 && (z.feld !== 'sem2' || sem2Faellig); })
-      .map(function (z) { return { text: k.art === 'saison' && z.text === 'Ganze Saison' ? k.tarif : z.text, betrag: z.betrag }; });
+      .map(function (z) { return { text: k.art === 'saison' && z.text === 'Ganze Saison' ? k.tarif : z.text, betrag: z.betrag, feld: z.feld }; });
     if (!posten.length) return null;
-    return { id: x.id, name: x.vorname + ' ' + x.nachname, vorname: x.vorname, kader: x.kader.join(', '), email: appEmail_(x.email),
+    return { id: x.id, zeile: x.zeile, name: x.vorname + ' ' + x.nachname, vorname: x.vorname, nachname: x.nachname, kader: x.kader.join(', '), email: appEmail_(x.email),
       posten: posten, offen: Math.round(posten.reduce(function (s, p) { return s + p.betrag; }, 0) * 100) / 100 };
   }).filter(Boolean).sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
 }
@@ -660,7 +794,7 @@ function appBeitraegeOffenListe_(o) {
 function appBeitraegeOffen_(b) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
   var liste = appBeitraegeOffenListe_(SpreadsheetApp.openById(APP.OBMANN_ID));
-  return { ok: true, liste: liste.map(function (x) { var y = Object.assign({}, x); y.hatEmail = !!x.email; delete y.email; return y; }),
+  return { ok: true, kannAbhaken: !b.nurLesen, liste: liste.map(function (x) { var y = Object.assign({}, x); y.hatEmail = !!x.email; delete y.email; return y; }),
     summe: Math.round(liste.reduce(function (s, x) { return s + x.offen; }, 0) * 100) / 100, stand: new Date().toISOString() };
 }
 
@@ -775,4 +909,70 @@ function appTrainergehaltSpeichern_(b, a) {
   r.setValue(wert);
   var feldName = { stundensatz: 'Stundensatz', turniertag: 'Turniertag', bonus: 'Bonus / h', bezahlt: 'bezahlt' }[a.feld];
   return { ok: true, text: ort.w[z - 1][0].trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. Die Trainerdateien übernehmen das automatisch.' };
+}
+
+// ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns – ein Reiter je Gruppe, Einträge in beide Richtungen ──
+// Quelle ist immer der Tab „Finanzen“: Was dort steht, zeigt die App; was die App einträgt, landet dort (Admin direkt, Obmann als Antrag an den Kassier).
+
+/** Alles für die Finanz-Reiter in einer Antwort: SOLL/IST je Gruppe und Monat, Buchungen, PRAE-Posten, Camp-Stand. */
+function appFinanzen_(b) {
+  if (!appKassaLesen_(b)) return appKassaRolleFehler_();
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName(APP_FIN_TAB);
+  if (!s) return appFehler_('DATEI', 'Tab „Finanzen“ nicht gefunden.');
+  var budget = appKassaBudget_(o), hinweis = '', tabellen = [];
+  try { tabellen = appFinBuchungstabellen_(o, budget); } catch (e) {
+    if (String(e.message) !== 'DIENST') throw e;
+    hinweis = 'Im Skript „USCE App API“ fehlt der Dienst „Google Sheets API“ – Buchungen können nicht gelesen werden.';
+  }
+  var w = s.getRange(1, 1, s.getLastRow(), Math.min(s.getLastColumn(), 16)).getValues(), je = {}, liste = [];
+  var text = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  var zahl = function (v) { return typeof v === 'number' ? Math.round(v * 100) / 100 : 0; };
+  var gruppe = function (name) { if (!je[name]) { je[name] = { gruppe: name, text: '', monate: [], summe: null, buchungen: [], eintragen: false }; liste.push(je[name]); } return je[name]; };
+  ((budget.gruppen || {}).zeilen || []).forEach(function (z) { gruppe(z[0]); });
+
+  var aktuell = null, felder = { 'SOLL Einnahmen': 'sollEin', 'SOLL Ausgaben': 'sollAus', 'IST Einnahmen': 'istEin', 'IST Ausgaben': 'istAus' };
+  w.forEach(function (z, i) {
+    var a = text(z[0]);
+    if (je[a]) { aktuell = je[a]; var unten = text((w[i + 1] || [])[0]); if (/\s.*\s|\.$/.test(unten) && !text((w[i + 1] || [])[1])) aktuell.text = unten; return; }
+    if (/^Trainingscamp/i.test(a)) { aktuell = gruppe(a); aktuell.camp = true; return; }
+    if (!aktuell) return;
+    if (a === 'Position' && !aktuell.monate.length) {
+      for (var c = 1; c < z.length && text(z[c]) && !/^Summe/i.test(text(z[c])); c++) aktuell.monate.push({ name: z[c] instanceof Date ? APP_MONATE[z[c].getMonth()].slice(0, 3) + ' ' + String(z[c].getFullYear()).slice(2) : text(z[c]), sollEin: 0, sollAus: 0, istEin: 0, istAus: 0 });
+      return;
+    }
+    if (felder[a] && aktuell.monate.length) aktuell.monate.forEach(function (m, n) { m[felder[a]] = zahl(z[n + 1]); });
+    if (aktuell.camp) for (var k = 4; k + 1 < z.length; k++) if (/^(Teilnehmer:innen|Anzahlung bezahlt|Restzahlung bezahlt|Einnahmen erhalten|noch offen|Ausgaben Camp)/i.test(text(z[k])) && text(z[k + 1]) !== '') {
+      (aktuell.stand = aktuell.stand || []).push({ name: text(z[k]), wert: z[k + 1] });
+    }
+  });
+  liste.forEach(function (g) {
+    if (!g.monate.length) return;
+    g.summe = g.monate.reduce(function (x, m) { ['sollEin', 'sollAus', 'istEin', 'istAus'].forEach(function (f) { x[f] = Math.round((x[f] + m[f]) * 100) / 100; }); return x; }, { sollEin: 0, sollAus: 0, istEin: 0, istAus: 0 });
+  });
+
+  tabellen.forEach(function (t) {
+    var g = gruppe(t.gruppe), links = null;
+    g.eintragen = true;
+    for (var z = t.kopfZeile; z < Math.min(t.ende, w.length); z++) {
+      var r = w[z].slice(t.spalte0 - 1), v = function (c) { return c === undefined || c < 0 ? '' : r[c]; };
+      var d = v(t.sp.datum), ein = v(t.sp.ein), aus = v(t.sp.aus), bez = text(v(t.sp.bez));
+      if (d === '' && !bez && ein === '' && aus === '') continue;
+      var notiz = text(v(t.sp.notiz)), link = '';
+      if (/Beleg$/.test(notiz)) {
+        if (!links) { try { links = s.getRange(t.kopfZeile + 1, t.spalte0 + t.sp.notiz, t.ende - t.kopfZeile, 1).getRichTextValues(); } catch (x) { links = []; } }
+        try { (links[z - t.kopfZeile][0].getRuns() || []).forEach(function (q) { link = q.getLinkUrl() || link; }); } catch (x) { /* ohne Link */ }
+      }
+      g.buchungen.push({ zeile: z + 1, datum: d instanceof Date ? appIso_(d) : text(d), bez: bez, ein: zahl(ein), aus: zahl(aus), notiz: notiz.replace(/( · )?Beleg$/, link ? '' : '$&'), beleg: /^https:\/\//.test(link) ? link : '',
+        extras: t.spalten.filter(function (c) { return [t.sp.datum, t.sp.bez, t.sp.ein, t.sp.aus, t.sp.notiz].indexOf(c.i) < 0; }).map(function (c) {
+          var x = r[c.i];
+          if (x === '' || x === false || x === null || x === undefined) return null;
+          return { name: c.name.replace(/\s*€$/, ''), wert: x === true ? 'ja' : x instanceof Date ? appIso_(x) : typeof x === 'number' && /€/.test(c.name) ? appEuro_(x) : text(x) };
+        }).filter(Boolean) });
+    }
+  });
+
+  var ein = appKassaEingang_(o), prae = Object.keys(ein).map(function (k) { var x = ein[k]; return { name: x.name, jahr: x.jahr, monat: x.monat, status: x.status, summe: x.summe }; })
+    .filter(function (x) { return x.status; }).sort(function (x, y) { return y.jahr - x.jahr || y.monat - x.monat || x.name.localeCompare(y.name, 'de'); });
+  return { ok: true, gruppen: liste, budget: budget, prae: prae, hinweis: hinweis, kannDirekt: appHatRolle_(b, 'admin') && !b.nurLesen, kannBeantragen: appHatRolle_(b, 'obmann') && !b.nurLesen,
+    sheet: 'https://docs.google.com/spreadsheets/d/' + APP.OBMANN_ID + '/edit#gid=' + s.getSheetId(), stand: new Date().toISOString() };
 }

@@ -21,6 +21,14 @@
     'Preis folgt': 'Price to follow', 'Vorschlag': 'Suggestion', 'Nur eine Idee – kein gültiger Shop': 'Just an idea – not a real shop',
     'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
     'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
+    // 0.9.48: Finanzen je Gruppe
+    'Gesamtübersicht': 'Overview', 'Gesamt\u00adübersicht': 'Overview', 'PRAE-Freigabe': 'PRAE approval', 'PRAE-Frei\u00adgabe': 'PRAE approval', 'Trainergehalt': 'Coach pay', 'Trainer\u00adgehalt': 'Coach pay',
+    'Mitgliedsbeitrag': 'Membership fee', 'Mitglieds\u00adbeitrag': 'Membership fee', 'Sponsoren': 'Sponsors', 'Buffet-Heimspiele': 'Snack bar, home games',
+    'Ausflüge/Events': 'Trips/events', 'Aus\u00adflüge': 'Trips', 'Spon\u00adsoren': 'Sponsors', 'Verband': 'Federation', 'Material': 'Gear', 'Turniere': 'Tournaments', 'Fort\u00adbildung': 'Courses', 'Versiche\u00adrung': 'Insurance', 'Rück\u00adlagen': 'Reserves', 'Förderungen': 'Grants', 'Förde\u00adrungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Hallen\u00admiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
+    'Material & Dressen': 'Gear & jerseys', 'Turniere & Fahrten': 'Tournaments & travel', 'Aus- & Fortbildung': 'Training courses',
+    'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
+    'Einnahmen': 'Income', 'Ausgaben': 'Expenses', 'Saldo': 'Balance', 'Neuer Eintrag': 'New entry', 'Eintragen': 'Save entry', 'Schließen': 'Close', 'Im Sheet öffnen': 'Open in the sheet', 'Monate: Plan und IST': 'Months: planned and actual',
+    'Weitere Angaben (wie im Sheet)': 'More details (as in the sheet)', 'Antrag an den Kassier senden': 'Send request to the treasurer', 'Noch keine Einträge in dieser Saison.': 'No entries this season yet.', 'Zur PRAE-Freigabe': 'Go to PRAE approval',
     // 0.9.47: PRAE-Vorschau, Umtragen, Social Media, Reaktivierung, Buffet am Spieltag
     'Vorschau': 'Preview', 'Vorschau schließen': 'Close preview', 'Übermitteln': 'Submit', 'Erneut übermitteln': 'Submit again', 'Bisher gehalten': 'Held so far', 'Monat gesamt': 'Whole month',
     'Umtragen': 'Move', 'Umtragen: Bild gedrückt halten und auf „Absagen“ bzw. „Zusagen“ ziehen.': 'To move someone: hold the picture and drag it to “Absagen” (declined) or “Zusagen” (accepted).',
