@@ -1,4 +1,4 @@
-/* USCE Vereinsapp – 0.9.49: Fan-Zugang und Instagram (lädt vor app.js, braucht dessen Hilfsfunktionen erst beim Aufruf)
+/* USCE Vereinsapp – Fan-Zugang und Instagram (lädt vor app.js, braucht dessen Hilfsfunktionen erst beim Aufruf)
    Fans (Rolle „fan“) sehen nur die Team-Ebene: Spieltage, Livestreams, Instagram, Fanshop. Die Daten dafür kommen aus der
    eigenen Aktion „fan“ – das Backend lehnt alles andere ab, die Oberfläche blendet es zusätzlich aus. */
 'use strict';
@@ -38,8 +38,9 @@ function fanStart(b) {
   return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt! Hier findest du Spieltage, Livestreams, Instagram und den Fanshop.</p></section>
     <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>
     <section class="karte" id="fanTeams"><h2>Meine Teams</h2><p class="hinweis">Wird geladen …</p></section>
+    <section class="karte" id="fanBild" hidden></section>
     <section class="karte"><details class="fan-konto"><summary>Mein Fan-Zugang</summary>
-      <p class="hinweis klein">Der Verein speichert deinen Namen, deine Lieblingsteams und wer dich eingeladen hat – sonst nichts. Du kannst den Zugang jederzeit selbst löschen.</p>
+      <p class="hinweis klein">Der Verein speichert deinen Namen, deine Lieblingsteams, wer dich eingeladen hat und dein Foto, falls du eines hochlädst – sonst nichts. Du kannst den Zugang jederzeit selbst löschen.</p>
       <form id="formFanWeg" class="formular"><button type="submit" class="pb-knopf pb-knopf-umriss">Zugang löschen</button><p class="meldung" role="status" aria-live="polite"></p></form></details></section>`;
 }
 
@@ -63,6 +64,7 @@ async function fanStartLaden() {
     <a class="pb-knopf pb-knopf-umriss" href="#spieltage">Alle Spieltage</a>`;
   $('fanTeams').innerHTML = `<h2>Meine Teams</h2><form id="formFanTeams" class="formular">${fanKaderWahl(r.kaderListe, lieb)}
     <button type="submit" class="pb-knopf">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
+  fanBildZeigen(r);
   $('formFanTeams').addEventListener('submit', async (e) => {
     e.preventDefault();
     const g = e.target, a = await schreibAnfrage(g, 'fanKader', { kader: fanGewaehlt(g) });
@@ -71,6 +73,36 @@ async function fanStartLaden() {
     schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
     setTimeout(() => { if ($('fanTeams')) fanStartNeu(); }, 700);
   });
+}
+/** 0.9.50: Freiwilliges Foto des Fans – sehen nur das einladende Mitglied und der Vorstand. */
+function fanBildZeigen(r) {
+  const k = $('fanBild');
+  if (!k) return;
+  k.hidden = false;
+  k.innerHTML = `<h2>Mein Foto</h2><div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Foto">` : esc((benutzer.name || '?').charAt(0).toUpperCase())}</span>
+      <div class="pb-knoepfe"><label class="pb-knopf" for="fanBildDatei"><span>${r.bild ? 'Foto ändern' : 'Foto hochladen'}</span></label><input type="file" accept="image/*" id="fanBildDatei" class="nur-vorlesen">
+        ${r.bild ? '<button type="button" class="pb-knopf pb-knopf-umriss" id="fanBildWeg">Entfernen</button>' : ''}</div></div>
+    <label class="auswahl"><input type="checkbox" id="fanBildJa"> <span>${esc(r.von || 'Wer mich eingeladen hat')} und der Vorstand dürfen mein Foto sehen (bei Kindern: Zustimmung eines Elternteils).</span></label>
+    <p class="hinweis klein">Freiwillig. Andere Mitglieder und Fans sehen es nicht.</p><p class="meldung" role="status" aria-live="polite"></p>`;
+  const m = k.querySelector('.meldung'), zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
+  const senden = async (d) => {
+    zeig('Wird gespeichert …');
+    const a = await api('profilBild', Object.assign({ token: lesen(SPEICHER.token) }, d), 60000);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) { zeig(a.text || 'Nicht gespeichert.', true); return; }
+    if (!$('fanBild')) return;
+    fanBildZeigen(Object.assign({}, r, { bild: a.bild }));
+    $('fanBild').querySelector('.meldung').textContent = a.bild ? 'Foto gespeichert.' : 'Foto entfernt.';
+  };
+  $('fanBildDatei').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!$('fanBildJa').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
+    let bild;
+    try { bild = await bildVerkleinern(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    senden({ bild, zustimmung: true });
+  });
+  if ($('fanBildWeg')) $('fanBildWeg').addEventListener('click', () => senden({ entfernen: true }));
 }
 function fanStartNeu() { if ($('seite').dataset.seite === 'start') seiteZeichnen(); }
 function fanKaderWahl(liste, gewaehlt) {
@@ -99,7 +131,7 @@ async function fanZeigen(code) {
     <p>${esc(p.von)} lädt dich ein. Du siehst alle Spieltage, Livestreams, unser Instagram und den Fanshop – ohne E-Mail und ohne Passwort.</p>
     <form id="formFanEin" class="formular" novalidate><label>Dein Name<input name="name" autocomplete="nickname" required maxlength="40" placeholder="Vorname genügt"></label>
       ${fanKaderWahl(p.kaderListe, [])}
-      <p class="hinweis klein">Gespeichert werden nur dein Name, deine Teams und wer dich eingeladen hat. Der Code gilt einmal.</p>
+      <p class="hinweis klein">Gespeichert werden nur dein Name, deine Teams und wer dich eingeladen hat, später auf Wunsch auch ein Foto. Der Code gilt einmal.</p>
       <button type="submit" class="pb-knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
   const f = $('formFanEin');
   f.addEventListener('submit', async (e) => {
@@ -118,14 +150,14 @@ async function fanZeigen(code) {
   });
 }
 
-// ── Mitglieder: Fan einladen, eigene Fans verwalten (Startseite, alle Ansichten) ──
+// ── Mitglieder: Fan einladen, eigene Fans verwalten (Ansicht Mitglied: im Profil, sonst auf der Startseite) ──
 
 function fanKarteHtml(b) {
-  const alle = ansicht(b) === 'obmann';
-  return `<section class="karte" id="fanKarte"><h2>Fans</h2>
-      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen Spieltage, Livestreams, Instagram und den Fanshop – keine Namen, Bilder oder Chats. Ein Code gilt für eine Person, 7 Tage.</p>
+  const alle = ansicht(b) === 'obmann', profil = ansicht(b) === 'spieler';
+  return `<section class="karte" id="fanKarte"${profil ? ' data-koepfe="1"' : ''}><h2>${profil ? 'Meine Fans' : 'Fans'}</h2>
+      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen Spieltage, Livestreams, Instagram und den Fanshop – keine Namen, Bilder oder Chats. Du kannst beliebig viele einladen. Ein Code gilt für eine Person, 7 Tage.</p>
       <div class="knopf-reihe"><button type="button" class="pb-knopf" id="fanNeu">Fan einladen</button>
-        <button type="button" class="pb-knopf pb-knopf-umriss" id="fanListeKnopf">${alle ? 'Alle Fans' : 'Meine Fans'}</button></div>
+        ${profil ? '' : `<button type="button" class="pb-knopf pb-knopf-umriss" id="fanListeKnopf">${alle ? 'Alle Fans' : 'Meine Fans'}</button>`}</div>
       <p class="meldung" id="fanMeldung" role="status" aria-live="polite"></p><div id="fanQr"></div><div id="fanListe"></div></section>`;
 }
 function fanKarteLaden() {
@@ -142,21 +174,40 @@ function fanKarteLaden() {
     qrBoxZeigen($('fanQr'), a, `Gilt für eine Person, bis ${new Date(a.gueltigBis).toLocaleDateString('de-AT')}. Für weitere Fans einfach nochmals „Fan einladen“ tippen.`);
     if ($('fanListe').childElementCount) fanListeLaden();
   });
+  if ($('fanKarte').dataset.koepfe) { fanListeLaden(); return; }
   $('fanListeKnopf').addEventListener('click', () => { if ($('fanListe').childElementCount) $('fanListe').innerHTML = ''; else fanListeLaden(); });
 }
 async function fanListeLaden() {
   const ziel = $('fanListe');
-  ziel.innerHTML = '<p class="hinweis">Wird geladen …</p>';
+  if (!ziel.childElementCount) ziel.innerHTML = '<p class="hinweis">Wird geladen …</p>';
   const r = await api('fanListe', { token: lesen(SPEICHER.token) });
   if (!$('fanListe')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  r.liste = r.liste || [];
   const tag = (x) => new Date(x).toLocaleDateString('de-AT'), obmann = r.alle && r.kannAendern;
   const knopf = (x, art, text) => `<button type="button" class="pb-knopf pb-knopf-umriss" data-fan="${esc(x.id)}" data-art="${art}" data-name="${esc(x.name)}">${text}</button>`;
-  ziel.innerHTML = r.liste.length ? `<ul class="liste fan-liste">${r.liste.map((x) => `<li><div><strong>${esc(x.name || 'Offener Code')}</strong>
-      <span class="hinweis klein">${[x.status === 'Offen' ? 'gültig bis ' + tag(x.bis) : x.status === 'Gesperrt' ? 'gesperrt' : 'Fan seit ' + tag(x.seit), x.von ? 'eingeladen von ' + x.von : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
-      <span class="knopf-reihe">${!r.kannAendern ? '' : x.status === 'Offen' ? knopf(x, 'zurueckziehen', 'Zurückziehen') : x.status === 'Aktiv' ? knopf(x, 'sperren', 'Sperren') : obmann ? knopf(x, 'entsperren', 'Freigeben') : ''}${obmann && x.status !== 'Offen' ? knopf(x, 'loeschen', 'Löschen') : ''}</span></li>`).join('')}</ul>`
+  const ava = (x) => { if (x.k && !bildSpeicher[x.k]) delete bildSpeicher[x.k]; return `<span class="ava"${x.k ? ` data-pk="${esc(x.k)}"` : ''}>${esc((x.name || '?').charAt(0).toUpperCase())}</span>`; };   // fehlende Fotos neu fragen
+  const zeile = (x) => `<li data-fan-zeile="${esc(x.id)}"><div class="fan-kopfzeile">${x.status === 'Offen' ? '' : ava(x)}<div><strong>${esc(x.name || 'Offener Code')}</strong>
+      <span class="hinweis klein">${[x.status === 'Offen' ? 'gültig bis ' + tag(x.bis) : x.status === 'Gesperrt' ? 'gesperrt' : 'Fan seit ' + tag(x.seit), x.von ? 'eingeladen von ' + x.von : ''].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+      <span class="knopf-reihe">${!r.kannAendern ? '' : x.status === 'Offen' ? knopf(x, 'zurueckziehen', 'Zurückziehen') : x.status === 'Aktiv' ? knopf(x, 'sperren', 'Sperren') : obmann ? knopf(x, 'entsperren', 'Freigeben') : ''}${obmann && x.status !== 'Offen' ? knopf(x, 'loeschen', 'Löschen') : ''}</span></li>`;
+  const fans = r.liste.filter((x) => x.status !== 'Offen'), offen = r.liste.filter((x) => x.status === 'Offen');
+  // Eigene Fans: Köpfe mit Foto und Name (Basti 22.12.), Tipp zeigt Details und „Sperren“. Obmann: Liste mit einladender Person.
+  ziel.innerHTML = !r.alle && r.liste.length ? `${fans.length ? `<div class="koepfe fan-koepfe">${fans.map((x) => `<button type="button" class="fan-kopf" data-fan-kopf="${esc(x.id)}" aria-expanded="false"><span class="pkopf${x.status === 'Gesperrt' ? ' pkopf-ab' : ''}">${ava(x)}<span class="fan-name">${esc(x.name)}</span></span></button>`).join('')}</div>` : '<p class="hinweis">Noch keine Fans von dir eingeladen.</p>'}
+      <ul class="liste fan-liste" id="fanDetail"></ul>${offen.length ? `<details class="fan-offen"><summary>Offene Codes (${offen.length})</summary><ul class="liste fan-liste">${offen.map(zeile).join('')}</ul></details>` : ''}`
+    : r.liste.length ? `<ul class="liste fan-liste">${r.liste.map(zeile).join('')}</ul>`
     : `<p class="hinweis">Noch keine Fans${r.alle ? '' : ' von dir eingeladen'}.</p>`;
+  bilderLaden(ziel);
+  const koepfe = Array.from(ziel.querySelectorAll('[data-fan-kopf]'));
+  koepfe.forEach((k) => k.addEventListener('click', () => {
+    const auf = k.getAttribute('aria-expanded') !== 'true';
+    koepfe.forEach((x) => x.setAttribute('aria-expanded', String(auf && x === k)));
+    $('fanDetail').innerHTML = auf ? zeile(fans.find((x) => x.id === k.dataset.fanKopf)) : '';
+    if (auf) { bilderLaden($('fanDetail')); fanKnoepfe($('fanDetail')); }
+  }));
+  fanKnoepfe(ziel);
+}
+function fanKnoepfe(ziel) {
   ziel.querySelectorAll('[data-fan]').forEach((k) => k.addEventListener('click', async () => {
     const m = $('fanMeldung');
     if (k.dataset.art === 'loeschen' && !window.confirm(`Fan-Zugang von „${k.dataset.name}“ löschen?`)) return;
