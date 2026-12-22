@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.47',
+  VERSION: '0.9.48',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -96,14 +96,14 @@ var APP_GAST_AKTIONEN = ['ich', 'abmelden', 'gast', 'zusage', 'anmeldeVorlage', 
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
   'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'unterschrift', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
-  'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
+  'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
   'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
@@ -198,6 +198,7 @@ function appVerarbeiten_(a) {
     case 'kassaBelege':   return appMitSitzung_(a.token, function (b) { return appKassaBelege_(b, a); });
     case 'kassaBeleg':    return appMitSitzung_(a.token, function (b) { return appKassaBeleg_(b, a); });
     case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b); });
+    case 'finanzen':      return appMitSitzung_(a.token, function (b) { return appFinanzen_(b); });   // 0.9.48
     case 'kassaGruppen':  return appMitSitzung_(a.token, function (b) { return appKassaGruppen_(b); });
     case 'kassaBuchung':  return appMitSitzung_(a.token, function (b) { return appKassaBuchung_(b, a); });
     case 'antraege':      return appMitSitzung_(a.token, function (b) { return appAntraege_(b); });
