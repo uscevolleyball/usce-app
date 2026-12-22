@@ -36,18 +36,19 @@ const THEMEN = [
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
     text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
     tour: [{ ziel: '#ansichtLeiste', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
-  { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: [],
-    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live, Fanshop, Kollektionen.',
-      '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – er steht klein unter dem Übertitel.',
-      '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Die untere Leiste wird nur noch angetippt (am PC: Pfeiltasten).',
+  { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
+    text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
+      '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
+      '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber dreht sich ein Karussell mit ihrem Inhalt. Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso.',
+      '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
-      'Trainer:in: Verein · Kalender (Termine, Spieltage, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Buffet). Obmann: Verein · Kalender (Termine, Spieltage, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Buffet) · Finanzen (Obmann, Gehalt).',
+      'Trainer:in: Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Abrechnung (PRAE, Beleg) · Team (Kader, Trikot). Obmann: Verein · Kalender (Termine, Spieltage, Buffet, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen (Obmann, Gehalt). Kassier: Verein · Kassa. Alle: Fanshop und Updates.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
-      'Die <strong>Update-Karten</strong> auf der Startseite: auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
-    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Zum nächsten Reiter wischst du in der Mitte des Bildschirms.' },
+      '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
+    tour: [{ ziel: '#navi a.stapel', text: 'Ein Stapel: kurz tippen öffnet ihn. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
       { ziel: '#reiterLeiste', text: 'Die Reiter des aktiven Stapels – antippen springt direkt hin.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
-    text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten und Hintergrund – die Schrift passt sich automatisch an), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, Abmelden.'],
+    text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten und Hintergrund – die Schrift passt sich automatisch an), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, <strong>Kontakt per E-Mail</strong> an den Verein, Abmelden.', 'Ganz unten links führt der runde Knopf zum <strong>Instagram</strong>-Profil des Vereins.'],
     tour: [{ ziel: '#menueKnopf', text: 'Menü öffnen – tipp drauf!', klick: true },
       { ziel: '#menueKalender summary', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
       { ziel: '#menuePush summary', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
@@ -68,16 +69,20 @@ const THEMEN = [
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
-  { id: 'fanshop', kapitel: 'grund', titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'kollektionen'],
-    text: ['Reiter <strong>Fanshop</strong> im Stapel <strong>Verein</strong>: alle geplanten Fanartikel mit unverbindlichem Richtpreis, oben nach Kategorie filtern.',
-      'Tipp auf ein Bild öffnet den Artikel mit Beschreibung.',
-      'Daneben der Reiter <strong>Kollektionen</strong>: oben die Saison wählen (Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Japan, Maskottchen, Embleme), darunter Kollektionsbilder und alle Einzelteile mit Preis inkl. Saison-Aufpreis.',
-      'Der Shop ist <strong>nur eine Idee</strong>: „In den Warenkorb“ ist grau und ohne Funktion, bestellen geht noch nicht.'],
-    tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: der Fanshop ist noch nicht gültig, nur ein Entwurf.' },
-      { seite: 'fanshop', ziel: '#fsFilter', text: 'Hier filterst du nach Kategorie, z. B. Bekleidung oder Alltag.' },
+  { id: 'fanshop', kapitel: 'grund', titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
+    text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
+      'Tipp auf ein Bild öffnet den Artikel groß.',
+      'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition zum Sonderpreis – Umfang und Preis folgen.',
+      'Der Shop ist <strong>nur eine Idee</strong>: bestellen geht noch nicht. „Preis folgt“ heißt, der Preis steht noch nicht fest.'],
+    tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch nicht gültig, nur ein Entwurf.' },
+      { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition – tippen, wischen oder gedrückt halten und ziehen.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
-      { seite: 'kollektionen', ziel: '#fkReiter', text: 'Im Reiter Kollektionen wählst du oben die Saison: Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Japan und mehr.' },
-      { seite: 'kollektionen', ziel: '#fkRaster .fs-oeffnen', text: 'Jedes Einzelteil der Kollektion hat eine eigene Karte – der Preis enthält den Saison-Aufpreis.' }] },
+      { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
+  { id: 'zoom', kapitel: 'grund', titel: 'Kalender vergrößern (gedrückt halten)', seiten: [],
+    text: ['In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
+      'In der <strong>Monatsansicht</strong> einen Tag gedrückt halten: alle Trainings dieses Tages im Detail.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
+    tour: [{ seite: 'termine', ziel: '[data-sicht="woche"]', text: 'Wechsle in die Woche – tipp drauf!', klick: true },
+      { ziel: '.wr-block, .wr-raster', text: 'Halte ein Training kurz gedrückt, dann erscheint es groß.' }] },
   { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
     text: ['Im Termin auf einen runden Kopf bei Trainer:innen, Zusagen oder Absagen tippen → das Profil dieser Person öffnet sich. Unter den Trainer:innen steht kurz die Funktion (Haupt, Co, Vertretung, Assistenz; 🔑 = Verantwortliche bei Hobby Kraiwiesen).',
       'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
@@ -143,22 +148,23 @@ const THEMEN = [
     tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
   { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
     text: ['Reiter <strong>Beleg</strong>: <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF) oder eine <strong>Datei</strong> bzw. ein <strong>Foto</strong> wählen, dann Datum, Betrag, Beschreibung – hochladen.',
-      'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).'],
+      'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).',
+      'Darunter stehen die <strong>aktuell eingereichten Belege</strong> mit Status und das <strong>Archiv</strong> – dorthin wandert ein Beleg, sobald die PRAE des Monats überwiesen ist.'],
     tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
   { id: 't-trikot', kapitel: 'trainer', titel: 'Trikotnummern und eigene Designs', seiten: ['trikot'],
     text: ['Reiter <strong>Trikot</strong> (Stapel Team): Nummern deiner Kader sehen und vergeben – auch Ersatznummern (z. B. 40–59, Trikot ohne Namen). Jede Nummer gibt es je Trikot-Gruppe nur einmal.',
-      'Gruppen und Kader sind aufklappbar (Baum) – antippen öffnet den Kader mit seinen Mitgliedern und Nummern.',
+      'Jeder Kader hat eine eigene Karte. Antippen öffnet zwei Knöpfe: <strong>Trikot-Varianten</strong> (Bilder mit Abstimmung) und <strong>Nummernvergabe</strong> (Mitglieder mit Nummernfeld). Grüner Haken = Trikot aus Bestand.',
       'Hat dich der Obmann freigeschaltet, kannst du ein <strong>eigenes Design</strong> hochladen. Es muss alle Pflicht-Sponsoren enthalten (Häkchen bestätigen) und geht als Antrag an den Obmann. Nach seiner Freigabe steht es zur Wahl.'],
     tour: [{ seite: 'trikot', ansicht: 'trainer', ziel: '#trInhalt', text: 'Nummern vergeben und – wenn freigeschaltet – eigenes Design einreichen.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
-    text: ['Reiter <strong>PRAE</strong>: Monat prüfen und übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal im Reiter PRAE anlegen).',
+    text: ['Reiter <strong>PRAE</strong>: oben die <strong>Saison-Vorausschau</strong>, darunter <strong>Bisher geleistet</strong> (Stunden und Ertrag), dann die Monate zum Prüfen und Übermitteln. Deine Unterschrift wird automatisch gesetzt (einmal ganz unten anlegen; als Obmann kommt sie auch auf freigegebene Formulare).',
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
     text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
-    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt alle Trainings bzw. Turniere mit Antwort und Absagegrund.'],
+    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt alle Trainings bzw. Turniere mit Antwort und Absagegrund.'],
     tour: [{ seite: 'anwesenheit', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',
@@ -186,7 +192,7 @@ const THEMEN = [
       '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
       'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
-      'Alles steht als <strong>Baum</strong> untereinander: Trikot-Gruppe antippen klappt sie auf, darin „Varianten“ und jeder Kader einzeln. „Alle auf/zu“ oben, die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
+      'Jeder Kader hat eine <strong>eigene Karte</strong>: antippen, dann „Trikot-Varianten“ oder „Nummernvergabe“. Teilen sich Kader ein Trikot, steht das dabei; „Trikot-Gruppe bearbeiten“ ist ganz unten in der Karte. Grüner Haken = Trikot aus Bestand. Die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: [],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
@@ -231,8 +237,8 @@ const THEMEN = [
     text: ['Reiter <strong>Anwesenheit</strong>: wie bei Trainer:innen, aber für alle Kader.'] },
 
   // ── Kassier ──
-  { id: 'k-kassa', kapitel: 'kassier', titel: 'Überweisen, Belege, Budget', seiten: ['kassa'],
-    text: ['Reiter <strong>Kassa</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR, Belege je Person, Budget SOLL/IST, Export.'],
+  { id: 'k-kassa', kapitel: 'kassier', titel: 'Überweisen, Belege, Budget', seiten: ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp'],
+    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.'],
     tour: [{ seite: 'kassa', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Alles, was zur Überweisung offen ist.' }] },
   { id: 'k-antraege', kapitel: 'kassier', titel: 'Anträge bestätigen', seiten: [],
     text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'] }
@@ -269,7 +275,7 @@ function hilfeBinden() {
   const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => {
     localStorage.removeItem('usce.neu.weg');
     const e = neuJson('usce.neu.erst', {}); e[APP_VERSION] = new Date().toISOString(); schreiben('usce.neu.erst', JSON.stringify(e));
-    location.hash = '#start';
+    location.hash = '#updates';
   });
 }
 
@@ -287,7 +293,9 @@ function tourStarten(id) {
   document.body.classList.add('tour-laeuft');
   const ring = document.createElement('div'); ring.id = 'tourRing'; ring.className = 'tour-ring'; ring.hidden = true;
   const blase = document.createElement('div'); blase.id = 'tourBlase'; blase.className = 'tour-blase'; blase.setAttribute('role', 'dialog'); blase.setAttribute('aria-live', 'polite');
-  document.body.append(ring, blase);
+  const hand = document.createElement('div'); hand.id = 'tourHand'; hand.className = 'tour-hand'; hand.hidden = true; hand.setAttribute('aria-hidden', 'true');   // 0.9.46: tippende Zeigehand
+  hand.innerHTML = '<i></i><svg viewBox="0 0 24 24" width="46" height="46"><path d="M9 11.2V4.6a1.6 1.6 0 0 1 3.2 0v5.1l.2-.1a1.5 1.5 0 0 1 2.7.7 1.5 1.5 0 0 1 2.6.9 1.4 1.4 0 0 1 2.3 1.1v3.4c0 3.5-2.2 6.3-5.9 6.3-2.9 0-4.5-1.2-5.9-3.400l-3-4.7a1.5 1.5 0 0 1 2.4-1.800Z" fill="#fff" stroke="#1a1a1a" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.4 12.200V10M15.2 12.500v-1.900M17.8 13v-1.2" fill="none" stroke="#1a1a1a" stroke-width="1.1" stroke-linecap="round"/></svg>';
+  document.body.append(ring, blase, hand);
   document.addEventListener('scroll', tourLage, { passive: true, capture: true });   // capture: auch Scrollen in Fenstern
   window.addEventListener('resize', tourLage);
   document.addEventListener('keydown', tourTaste);
@@ -298,7 +306,7 @@ function tourTaste(e) { if (e.key === 'Escape') tourEnde(); }
 
 function tourEnde() {
   if (!tour) return;
-  ['tourRing', 'tourBlase'].forEach((x) => { const el = $(x); if (el) el.remove(); });
+  ['tourRing', 'tourBlase', 'tourHand'].forEach((x) => { const el = $(x); if (el) el.remove(); });
   document.removeEventListener('scroll', tourLage, { capture: true });
   window.removeEventListener('resize', tourLage);
   document.removeEventListener('keydown', tourTaste);
@@ -324,7 +332,7 @@ async function tourSchritt() {
     if (location.hash === '#' + s.seite) seiteZeichnen(); else location.hash = '#' + s.seite;
     await new Promise((r) => setTimeout(r, 80));
   }
-  $('tourRing').hidden = true;
+  $('tourRing').hidden = true; $('tourHand').hidden = true;
   tourBlase(s, null, true);
   const aktuell = tour;
   const bis = Date.now() + 5000;
@@ -334,7 +342,7 @@ async function tourSchritt() {
   tour.el = el;
   // 0.9.43: Ziel in einem offenen Fenster (z. B. Feedback) → Ring und Sprechblase dorthin, sonst lägen sie hinter dem Fenster
   const wirt = (el && el.closest('dialog[open]')) || document.body;
-  if ($('tourBlase') && $('tourBlase').parentNode !== wirt) wirt.append($('tourRing'), $('tourBlase'));
+  if ($('tourBlase') && $('tourBlase').parentNode !== wirt) wirt.append($('tourRing'), $('tourBlase'), $('tourHand'));
   if (el) {
     el.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     if (s.klick) setTimeout(() => document.addEventListener('click', tourKlick, true), 0);
@@ -395,10 +403,13 @@ function tourLage() {
   if (!ring || !b) return;
   const el = tour.el && document.contains(tour.el) ? tour.el : null;
   const h = window.innerHeight;
-  if (!el) { ring.hidden = true; b.style.top = 'auto'; b.style.bottom = '16px'; return; }
+  const hand = $('tourHand');
+  if (!el) { ring.hidden = true; if (hand) hand.hidden = true; b.style.top = 'auto'; b.style.bottom = '16px'; return; }
   const r = el.getBoundingClientRect(), p = 6;
   ring.hidden = false;
   Object.assign(ring.style, { top: (r.top - p) + 'px', left: (r.left - p) + 'px', width: (r.width + 2 * p) + 'px', height: (r.height + 2 * p) + 'px' });
+  // Fingerspitze auf die Mitte des Ziels; bei großen Flächen auf den oberen Teil, damit sie im Bild bleibt
+  if (hand) { hand.hidden = false; hand.style.left = Math.min(window.innerWidth - 40, r.left + r.width / 2) + 'px'; hand.style.top = Math.max(8, Math.min(h - 60, r.top + Math.min(r.height / 2, 70))) + 'px'; }
   // Sprechblase dorthin, wo mehr Platz ist
   b.style.bottom = 'auto';
   const bh = b.offsetHeight;
@@ -456,10 +467,19 @@ function willkommenZeigen(b, erneut) {
   d.showModal();
 }
 
-// ── 0.9.18: „Neu in Version …“ als Karte oben im Newsfeed der Startseite ──
+// ── 0.9.18: „Neu in Version …“ als Karte (seit 0.9.46 im Stapel „Updates“) ──
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.46', punkte: [
+    { kapitel: 'grund', text: 'Fanshop neu: eigener Stapel mit einem Reiter je Edition – Standard, alle Jahreszeiten, Sonder-Editionen, Maskottchen und Kollektionen (noch ohne Bestellung).', thema: 'fanshop' },
+    { kapitel: 'grund', text: 'Untere Leiste: gedrückt halten und ziehen dreht durch die Stapel – loslassen öffnet. Geht auch bei den Reitern oben.', thema: 'stapel' },
+    { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Stapel „Updates“.' },
+    { kapitel: 'grund', text: 'Kalender: Training in der Woche oder Tag im Monat gedrückt halten – die Details erscheinen groß.', thema: 'zoom' },
+    { kapitel: 'trainer', text: 'PRAE zeigt jetzt auch, was du bisher geleistet hast. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
+    { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“. Deine Unterschrift findest du nur noch in der Trainer-Ansicht unter PRAE.', thema: 'o-trikot' },
+    { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' }] },
   { version: '0.9.43', punkte: [
     { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
   { version: '0.9.40', punkte: [
@@ -528,11 +548,11 @@ const NEU_TAGE = 3;
 
 function neuJson(k, leer) { try { const v = JSON.parse(lesen(k) || ''); return v && typeof v === 'object' ? v : leer; } catch (e) { return leer; } }
 
-function updateNewsZeigen(b) {
-  const ziel = $('startUpdate');
-  if (!ziel || !b || istGast(b) || b.gesperrt) return;
+/** Welche Neuheiten-Karten gerade gelten (3 Tage ab dem ersten Start mit dieser Version, ohne ausgeblendete). */
+function updateKarten(b) {
+  if (!b || istGast(b) || b.gesperrt) return [];
   const gesehen = lesen('usce.neu.gesehen');
-  if (!gesehen && !lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return; }   // neu installiert: nichts zeigen
+  if (!gesehen && !lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return []; }   // neu installiert: nichts zeigen
   const kap = TUT_KAPITEL.filter((k) => k.fuer(b)).map((k) => k.id);
   const erst = neuJson('usce.neu.erst', {}), weg = neuJson('usce.neu.weg', []), jetzt = Date.now();
   const karten = [];
@@ -549,7 +569,27 @@ function updateNewsZeigen(b) {
   });
   schreiben('usce.neu.erst', JSON.stringify(erst));
   schreiben('usce.neu.gesehen', APP_VERSION);
-  if (!karten.length) { ziel.innerHTML = ''; return; }
+  return karten;
+}
+
+/** 0.9.46: Punkte auf der Taste „Updates“ = Anzahl der Karten darin. */
+function updatePunkteZeigen(b) {
+  const p = $('updatesPunkte'), n = updateKarten(b).length;
+  if (!p) return;
+  p.innerHTML = '<i class="an"></i>'.repeat(Math.min(n, 8));
+  p.parentElement.setAttribute('aria-label', n ? `Updates, ${n} ${n === 1 ? 'Neuheit' : 'Neuheiten'}` : 'Updates, keine Neuheiten');
+}
+
+/** 0.9.46 (Basti 22.12.): Neuheiten liegen im eigenen Stapel „Updates“ statt auf der Startseite. */
+function updateNewsZeigen(b) {
+  const ziel = $('updatesInhalt');
+  if (!ziel) return;
+  const karten = updateKarten(b);
+  updatePunkteZeigen(b);
+  if (!karten.length) {
+    ziel.innerHTML = `<section class="karte" id="keineNeuheiten"><h2>Updates</h2><p class="hinweis">Keine Neuheiten</p><p class="hinweis klein">Neue Funktionen stehen hier ${NEU_TAGE} Tage lang. Wie alles geht, steht jederzeit in der <a href="#hilfe">Anleitung</a>.</p></section>`;
+    return;
+  }
   const karte = (k, i) => `<section class="karte karte-news karte-update" data-neu-version="${esc(k.version)}"${i === 0 ? ' id="karteUpdate"' : ''} aria-roledescription="Karte" aria-label="Neu in Version ${esc(k.version)}">
       <h2>${k.titel ? `${esc(k.titel)} · Version ${esc(k.version)}` : `✨ Neu in Version ${esc(k.version)}`}</h2>
       <p class="hinweis klein">seit ${new Date(k.seit).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' })} · bleibt ${NEU_TAGE} Tage hier${karten.length > 1 ? ` · ${i + 1} von ${karten.length}` : ''}</p>
@@ -737,7 +777,7 @@ if (typeof benutzer !== 'undefined' && benutzer && /^#hilfe/.test(location.hash)
   if (k) k.addEventListener('click', () => { if (typeof menueOeffnen === 'function') menueOeffnen(false); location.hash = '#hilfe'; });
 })();
 
-// 0.9.20: app.js zeichnet die Startseite beim Kaltstart, bevor diese Datei geladen ist – Update-Karten dann hier nachholen.
+// 0.9.20: app.js zeichnet beim Kaltstart, bevor diese Datei geladen ist – Update-Karten und Punkte dann hier nachholen.
 (function updateNachholen() {
-  try { if (typeof benutzer !== 'undefined' && benutzer && $('startUpdate') && !$('startUpdate').innerHTML.trim()) updateNewsZeigen(benutzer); } catch (e) { /* egal */ }
+  try { if (typeof benutzer !== 'undefined' && benutzer) { if ($('updatesInhalt')) updateNewsZeigen(benutzer); else updatePunkteZeigen(benutzer); } } catch (e) { /* egal */ }
 })();

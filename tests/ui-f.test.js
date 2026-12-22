@@ -159,14 +159,17 @@ async function testPdf() {
 
     // 5) Obmann: Unterschrift + PRAE-Freigabe
     await page.goto('http://localhost:8770/#obmann'); await page.reload();
+    await page.waitForSelector('text=noch keine Unterschrift hinterlegt');
+    ok(/Trainer-Ansicht/.test(await page.textContent('#seite')) && !(await page.$('#unterschriftFeld')), name + ': Warnung ohne Unterschrift verweist auf die Trainer-Ansicht (0.9.46)');
+    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); location.hash = '#prae'; }); await page.reload();
     await page.waitForSelector('#unterschriftFeld');
-    ok(await page.isVisible('text=noch keine Unterschrift hinterlegt'), name + ': Warnung ohne Unterschrift');
     await page.$eval('#unterschriftFeld', e => e.scrollIntoView({ block: 'center' }));
     const ub = await (await page.$('#unterschriftFeld')).boundingBox();
     await page.mouse.move(ub.x + 30, ub.y + 60); await page.mouse.down(); await page.mouse.move(ub.x + 150, ub.y + 100, { steps: 10 }); await page.mouse.up();
     await page.click('#formUnterschrift button[type=submit]');
     await page.waitForSelector('.unterschrift-bild', { timeout: 6000 });
     ok(/^iVBOR/.test(unterschrift || ''), name + ': Unterschrift als PNG gespeichert');
+    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }); await page.reload();
     await page.click('form.prae-ansehen button');
     await page.waitForSelector('.pdf-ziel a');
     ok(aufrufe.some(a => a.aktion === 'praePdf' && a.name === 'Bammer Philipp' && a.monat === 11), name + ': Formular angesehen');
