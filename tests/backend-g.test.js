@@ -264,6 +264,36 @@ const bs = r.liste.find(p => p.name === 'Ibertsberger Sebastian');
 assert.strictEqual(bs.iban, 'AT611904300234573201'); assert.strictEqual(bs.bic, 'BKAUATWW');
 assert.strictEqual(r.liste.find(p => p.name === 'Bammer Philipp').iban, '');
 
+// 0.9.55: Sheets-API-Attrappe – liest die Trainerdateien „gleichzeitig“; openById auf Trainerdateien wird gezählt
+function sheetsApi(ctx, nurFehler) {
+  const o = ctx.SpreadsheetApp.openById.bind(ctx.SpreadsheetApp), z = { einzeln: 0, aufrufe: 0, zurueck: () => { ctx.SpreadsheetApp.openById = o; delete ctx.UrlFetchApp.fetchAll; } };
+  ctx.SpreadsheetApp.openById = (id) => { if (id !== '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc') z.einzeln++; return o(id); };
+  ctx.UrlFetchApp.fetchAll = (l) => l.map((q) => {
+    z.aufrufe++;
+    const antw = (code, d) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(d) });
+    if (nurFehler) return antw(429, {});
+    const id = decodeURIComponent(/spreadsheets\/([^?]+)/.exec(q.url)[1]), [blatt, von] = decodeURIComponent(/ranges=([^&]+)/.exec(q.url)[1]).split('!'), ab = Number(/\d+/.exec(von)[0]);
+    let s; try { s = o(id).getSheetByName(blatt); } catch (x) { return antw(404, {}); }
+    if (!s) return antw(400, { error: { message: 'Unable to parse range: ' + blatt } });
+    const n = s.getLastRow() - ab + 1; if (n < 1) return antw(200, { sheets: [{ data: [{}] }] });
+    const w = s.getRange(ab, 1, n, Math.min(s.getLastColumn(), 10)).getValues(), f = s.getRange(ab, 1, n, Math.min(s.getLastColumn(), 10)).getFormulas ? s.getRange(ab, 1, n, Math.min(s.getLastColumn(), 10)).getFormulas() : [];
+    const zelle = (v, fo) => { const c = {}; if (v && typeof v.getTime === 'function') c.effectiveValue = { numberValue: Math.round((Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds()) - Date.UTC(1899, 11, 30)) / 1000) / 86400 }; else if (typeof v === 'number') c.effectiveValue = { numberValue: v }; else if (typeof v === 'boolean') c.effectiveValue = { boolValue: v }; else if (v !== '' && v != null) c.effectiveValue = { stringValue: String(v) }; if (fo) c.userEnteredValue = { formulaValue: fo }; return c; };
+    return antw(200, { sheets: [{ data: [{ rowData: w.map((r, i) => ({ values: r.map((v, j) => zelle(v, (f[i] || [])[j])) })) }] }] });
+  });
+  return z;
+}
+const ohneStand = (r) => JSON.stringify(Object.assign({}, r, { stand: '' })).replace(/(T\d\d:\d\d:\d\d)\.\d{3}Z/g, '$1Z');
+{
+  const bankAlt = ohneStand(call({ aktion: 'kassaBank', token: karl })), belegeAlt = ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true }));
+  let z = sheetsApi(ctx);
+  assert.strictEqual(ohneStand(call({ aktion: 'kassaBank', token: karl })), bankAlt, 'Bankdaten gleich wie beim Einzellesen');
+  assert.strictEqual(ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true })), belegeAlt, 'Belege gleich wie beim Einzellesen');
+  assert.ok(z.aufrufe >= 2 && z.einzeln === 0, 'keine Trainerdatei einzeln geöffnet: ' + z.einzeln); z.zurueck();
+  z = sheetsApi(ctx, true);
+  assert.strictEqual(ohneStand(call({ aktion: 'kassaBank', token: karl })), bankAlt, 'Sheets API überlastet → wie früher');
+  assert.ok(z.einzeln > 0); z.zurueck();
+}
+
 // Buchung
 r = call({ aktion: 'kassaGruppen', token: karl });
 assert.deepStrictEqual(r.gruppen.map(({ gruppe, bezeichnung, einnahmen, ausgaben, ausTeile, felder }) => ({ gruppe, bezeichnung, einnahmen, ausgaben, ausTeile, felder: felder.map(f => f.name) })),

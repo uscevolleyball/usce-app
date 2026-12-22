@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.54';
+const APP_VERSION = '0.9.55';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -425,7 +425,7 @@ function vorratSchluessel(aktion, daten) {
 }
 
 function vorratHolen(aktion, daten, wartezeit) {
-  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), antwort: null };
+  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null };
   e.antwort = apiDirekt(aktion, daten, wartezeit).then((r) => {
     if (!r || !r.ok) { if (VORRAT.get(k) === e) VORRAT.delete(k); }
     return r;
@@ -434,17 +434,29 @@ function vorratHolen(aktion, daten, wartezeit) {
   return e;
 }
 
-function vorratLeeren() {
-  VORRAT.clear();
-  vorladenStand = { zeit: 0, stapel: '' };
+// 0.9.55 (Basti 22.12., Ladezeiten): Diese Änderungen betreffen nur einige Reiter – alles andere bleibt im Vorrat, statt nach
+// jedem Tipp komplett neu geladen zu werden. Aktionen, die hier fehlen, leeren weiterhin den ganzen Vorrat.
+const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil', 'team', 'news', 'mitglieder', 'probeListe'];
+const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news'];
+const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
+const FOLGEN = { zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+  kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ };
+
+function vorratLeeren(aktion) {
+  const nur = FOLGEN[aktion];
   clearTimeout(vorratNeuTimer);
-  vorratNeuTimer = setTimeout(() => vorladenStarten(benutzer), 15000);   // nach Änderungen gesammelt neu befüllen
+  if (nur) VORRAT.forEach((e, k) => { if (nur.includes(e.aktion)) VORRAT.delete(k); });
+  else { VORRAT.clear(); vorladenStand = { zeit: 0, stapel: '' }; }
+  vorratNeuTimer = setTimeout(() => vorladenStarten(benutzer, true), 15000);   // nach Änderungen gesammelt neu befüllen, nur was fehlt
 }
 
 async function api(aktion, daten = {}, wartezeit = 25000) {
   if (!VORRAT_AKTIONEN.has(aktion)) {
-    if (!OHNE_FOLGEN.has(aktion)) vorratLeeren();
-    return apiDirekt(aktion, daten, wartezeit);
+    if (OHNE_FOLGEN.has(aktion)) return apiDirekt(aktion, daten, wartezeit);
+    vorratLeeren(aktion);
+    const r = await apiDirekt(aktion, daten, wartezeit);
+    vorratLeeren(aktion);   // 0.9.55: was während des Speicherns geladen wurde, kann noch den alten Stand haben
+    return r;
   }
   const k = vorratSchluessel(aktion, daten), e = VORRAT.get(k);
   if (e && Date.now() - e.zeit < VORRAT_GUELTIG) {
@@ -494,11 +506,12 @@ function vorladeAnfragen(b, seite) {
 }
 
 /** Reiter nacheinander (höchstens 2 gleichzeitig) im Hintergrund laden; was frisch im Vorrat liegt, wird übersprungen. */
-async function vorladen(b, seiten) {
+async function vorladen(b, seiten, nurFehlende) {
+  const frisch = nurFehlende ? VORRAT_GUELTIG : VORRAT_AUFFRISCHEN * 2;
   const lauf = ++vorladenLauf, token = lesen(SPEICHER.token), gesehen = new Set(), liste = [];
   seiten.forEach((s) => vorladeAnfragen(b, s).forEach(([aktion, daten, zeit]) => {
     const d = Object.assign({ token }, daten || {}), k = vorratSchluessel(aktion, d), e = VORRAT.get(k);
-    if (gesehen.has(k) || (e && Date.now() - e.zeit < VORRAT_AUFFRISCHEN * 2)) return;
+    if (gesehen.has(k) || (e && Date.now() - e.zeit < frisch)) return;
     gesehen.add(k); liste.push([aktion, d, zeit || 60000]);
   }));
   const arbeiter = async () => {
@@ -506,7 +519,7 @@ async function vorladen(b, seiten) {
       if (benutzer !== b || lauf !== vorladenLauf || document.hidden) return;   // abgemeldet, neuer Lauf (z. B. Ansicht gewechselt) oder App im Hintergrund
       const [aktion, d, zeit] = liste.shift();
       const da = VORRAT.get(vorratSchluessel(aktion, d));
-      if (da && Date.now() - da.zeit < VORRAT_AUFFRISCHEN * 2) continue;   // 0.9.53: inzwischen beim Öffnen des Reiters geladen – nicht doppelt anfragen
+      if (da && Date.now() - da.zeit < frisch) continue;   // 0.9.53: inzwischen beim Öffnen des Reiters geladen – nicht doppelt anfragen
       await vorratHolen(aktion, d, zeit).antwort;
     }
   };
@@ -520,24 +533,24 @@ function stapelVon(name) {
 }
 
 /** Nach dem Start, nach Änderungen und wenn die App wieder in den Vordergrund kommt. */
-function vorladenStarten(b) {
+function vorladenStarten(b, nurFehlende) {
   if (!b || b !== benutzer || b.gesperrt || istGast(b) || document.hidden) return;
   const jetzt = $('seite').dataset.seite || 'start';
-  if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, Date.now() - vorladenStand.zeit > VORRAT_GUELTIG); return; }
+  if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, nurFehlende || Date.now() - vorladenStand.zeit > VORRAT_GUELTIG, nurFehlende); return; }
   const st = stapelVon(jetzt), eintraege = naviEintraege(b);
   // 0.9.36: Reihenfolge – aktueller Stapel, dann einzelne Tasten (z. B. Profil, Buffet: ein Tipp entfernt), dann die übrigen Stapel
   const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
   vorladenStand = { zeit: Date.now(), stapel: st.id };
-  vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt));
+  vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt), nurFehlende);
 }
 
 /** Obmann: beim Wechsel in einen anderen Stapel dessen übrige Reiter vorladen. */
-function obmannStapelVorladen(name, immer) {
+function obmannStapelVorladen(name, immer, nurFehlende) {
   if (!benutzer || ansicht(benutzer) !== 'obmann') return;
   const st = stapelVon(name);
   if (!immer && st.id === vorladenStand.stapel && Date.now() - vorladenStand.zeit < VORRAT_GUELTIG) return;
   vorladenStand = { zeit: Date.now(), stapel: st.id };
-  vorladen(benutzer, st.seiten.filter((s) => s !== name));
+  vorladen(benutzer, st.seiten.filter((s) => s !== name), nurFehlende);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -1514,7 +1527,7 @@ async function datenLaden(schluessel, aktion, extra, zeichne) {
   const seite = $('seite').dataset.seite;
   const alt = lesen(DATEN_PREFIX + schluessel);
   if (alt) { try { zeichne(JSON.parse(alt), true); } catch (e) { /* kaputt */ } }
-  const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, extra || {}));
+  const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, extra || {}), 60000);   // 0.9.55: 60 statt 25 s
   if ($('seite').dataset.seite !== seite) return;        // inzwischen weitergeblättert
   if (r.ok) {
     const alter = r.vorratAlter;
@@ -1693,19 +1706,21 @@ function trainerTeamHtml(t, mitAktionen) {
 }
 let zweitOffen = '';   // Termin, bei dem der Haken „2. Trainer“ gesetzt, aber noch niemand gewählt ist
 
-function trainerTeamBinden(ziel, t, neuLaden) {
+function trainerTeamBinden(ziel, t) {
   const tt = ziel.querySelector('.tt');
   if (!tt) return;
   const s = teamStand(t), m = tt.querySelector('.tt-meldung');
-  const senden = async (aktion, daten) => {
-    if (tt.dataset.laeuft) return;
-    tt.dataset.laeuft = '1'; tt.classList.add('tt-laeuft');
-    m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
-    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token), id: t.id }, daten), 60000);
-    delete tt.dataset.laeuft; tt.classList.remove('tt-laeuft');
-    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
-    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-    if (a.ok) { zweitOffen = ''; delete kopfWahl[t.id + '|' + (aktion === 'assistenz' ? 'assistenz' : 'zweit')]; neuLaden(a); }
+  // 0.9.55: sofort anzeigen, dahinter speichern (terminSpeichern)
+  const ANWENDEN = {
+    zweitTrainer: (d) => { t.zweit = d.name; t.trainer = (t.trainer || []).filter((x) => x.funktion !== '2. Trainer:in').concat(d.name ? [{ funktion: '2. Trainer:in', name: d.name }] : []); },
+    assistenz: (d) => { t.assistenz = d.namen.slice(); },
+    terminErsatz: (d) => { t.gefuehrtVon = t.leitung = d.ersatz; t.assistenz = (t.assistenz || []).filter((n) => n !== d.ersatz); if (t.zweit === d.ersatz) t.zweit = ''; t.kannErsatzEntfernen = true; t.kannAssistenz = false; },
+    ersatzEntfernen: () => { t.gefuehrtVon = ''; t.leitung = t.haupt; t.kannErsatzEntfernen = false; t.kannAssistenz = false; }
+  };
+  const senden = (aktion, daten) => {
+    zweitOffen = '';
+    if (aktion === 'terminErsatz') kopfWahl = {}; else delete kopfWahl[t.id + '|' + (aktion === 'assistenz' ? 'assistenz' : 'zweit')];
+    terminSpeichern(t, 'tt', () => ANWENDEN[aktion](daten), aktion, daten);
   };
   const liste = (rolle, auf) => {
     const f = tt.querySelector(`.tw-liste[data-rolle="${rolle}"]`), k = tt.querySelector(`[data-tw="${rolle}"]`);
@@ -1718,7 +1733,7 @@ function trainerTeamBinden(ziel, t, neuLaden) {
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = f.elements.person.value;
-      if (name) schreibAnfrage(f, 'terminErsatz', { id: t.id, ersatz: name }, (a) => { zweitOffen = ''; kopfWahl = {}; neuLaden(a); });
+      if (name) senden('terminErsatz', { ersatz: name });
     });
   });
   const weg = tt.querySelector('[data-ersatz-weg]');
@@ -2022,6 +2037,18 @@ async function schreibAnfrage(form, aktion, daten, danach, wartezeit = 60000) {
   return r;
 }
 
+// ── 0.9.55 (Basti 22.12.): Änderungen sofort zeigen, im Hintergrund speichern ──
+
+/** Kurze Meldung unten am Bildschirm – für Antworten, die erst kommen, wenn man schon weitergeblättert hat. Antippen schließt sie. */
+function kurzMeldung(text, fehler) {
+  document.querySelectorAll('.kurz-meldung').forEach((x) => x.remove());
+  const m = document.createElement('button');
+  m.type = 'button'; m.className = 'kurz-meldung' + (fehler ? ' fehler' : ''); m.setAttribute('role', fehler ? 'alert' : 'status'); m.textContent = text;
+  m.addEventListener('click', () => m.remove());
+  document.body.appendChild(m);
+  setTimeout(() => m.remove(), fehler ? 12000 : 5000);
+}
+
 function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => { schreiben(DATEN_PREFIX + k, null); schreiben(DATEN_PREFIX + k + '-saison', null); }); }
 
 function hinweiseSperrenFerien(r) {
@@ -2093,6 +2120,67 @@ function sichtUmschalter(sicht) {
 }
 
 /** Neu zeichnen aus den zuletzt geladenen Daten (Blättern, Ansicht wechseln) – ohne Server. */
+let termineUnterwegs = 0, termineLauf = 0, terminMeldung = null;   // Änderungen, die gerade gespeichert werden; { id, art, text, fehler }
+
+/** Zieht, tippt oder wählt die Person gerade etwas? Dann nicht dazwischen neu zeichnen. */
+function terminBeschaeftigt() {
+  const f = document.activeElement;
+  return !!document.querySelector('.um-geist, .glas-linse, dialog[open], #seite .tw-liste:not([hidden]), #seite .tt-frage:not([hidden])')
+    || !!(f && f.closest && f.closest('#termineInhalt') && f.matches('textarea, select, input:not([type=checkbox]):not([type=radio])'));
+}
+function termineZeichnenWennFrei() {
+  if ($('seite').dataset.seite !== 'termine') return;
+  if (terminBeschaeftigt()) { clearTimeout(termineZeichnenWennFrei.uhr); termineZeichnenWennFrei.uhr = setTimeout(termineZeichnenWennFrei, 400); return; }
+  termineNeuZeichnen();
+}
+
+/** Termine leise nachladen: Die Seite bleibt stehen und wird erst ersetzt, wenn der neue Stand da ist. */
+async function termineStill(frueh = 0) {   // frueh = Zeitpunkt, bis zu dem die Meldung im Formular stehen bleibt
+  const b = benutzer, { schluessel, daten } = termineAnfrage(b), lauf = ++termineLauf;
+  const r = await api('termine', Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000);
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (frueh > Date.now()) await new Promise((w) => setTimeout(w, frueh - Date.now()));
+  if (!r.ok || lauf !== termineLauf || termineUnterwegs || benutzer !== b || termineAnfrage(b).schluessel !== schluessel) return;
+  const neu = Object.assign({}, r); delete neu.vorratAlter;
+  schreiben(DATEN_PREFIX + schluessel, JSON.stringify(neu));
+  if (letzteTermine) { letzteTermine.r = neu; letzteTermine.ausGeraet = false; }
+  termineZeichnenWennFrei();
+}
+
+/**
+ * Änderung an einem Termin: anwenden(t) zeigt sie sofort, gespeichert wird dahinter. Mehrere Änderungen laufen nacheinander.
+ * Klappt es nicht, kommt der vorherige Stand zurück. art = Stelle der Meldung ('tt' Trainer, 'um' Zu-/Absagen).
+ */
+let terminKette = Promise.resolve();
+function terminSpeichern(t, art, anwenden, aktion, daten) {
+  const id = t.id, vorher = JSON.stringify(t), b = benutzer;
+  const suchen = () => letzteTermine && alleTermine(letzteTermine.r).find((x) => x.id === id);
+  const merken = () => {
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
+    if (letzteTermine && benutzer) schreiben(DATEN_PREFIX + termineAnfrage(benutzer).schluessel, JSON.stringify(letzteTermine.r));
+  };
+  termineUnterwegs++;
+  anwenden(t); merken();
+  terminMeldung = { id, art, text: 'Wird gespeichert …' };
+  termineNeuZeichnen();
+  terminKette = terminKette.then(async () => {
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token), id }, daten), 60000);
+    termineUnterwegs--;
+    if (benutzer !== b) return;
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    const text = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.');
+    if (!a.ok) {
+      const jetzt = suchen();
+      if (jetzt) { Object.keys(jetzt).forEach((k) => delete jetzt[k]); Object.assign(jetzt, JSON.parse(vorher)); }
+      merken();
+    }
+    terminMeldung = { id, art, text, fehler: !a.ok };
+    if ($('seite').dataset.seite !== 'termine' || seitenZusatz !== id) { terminMeldung = null; kurzMeldung(text, !a.ok); }
+    termineZeichnenWennFrei();
+    if (!termineUnterwegs) termineStill();
+  });
+}
+
 function termineNeuZeichnen() {
   if ($('seite').dataset.seite === 'termine' && letzteTermine) letzteTermine.zeichne(letzteTermine.r, letzteTermine.ausGeraet);
 }
@@ -2373,16 +2461,18 @@ function termineLaden(b) {
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
-      setTimeout(() => { bilderLaden(ziel); if ($('terminExtras')) extrasLaden($('terminExtras').dataset.id); }, 0);
+      if (terminMeldung && terminMeldung.id !== detailId) terminMeldung = null;
+      const extrasAlt = $('terminExtras');   // 0.9.55: Chat und Fahrten beim Neuzeichnen behalten (samt angefangener Nachricht)
+      setTimeout(() => {
+        const e = $('terminExtras');
+        bilderLaden(ziel); if (e && e !== extrasAlt) extrasLaden(e.dataset.id);
+      }, 0);
       ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
-      if (t && mitAktionen && t.kannUmtragen && t.zusagen && t.zusagen.koepfe) umtragenBinden(ziel, t, (p, antwort, grund, text) => {
+      if (t && mitAktionen && t.kannUmtragen && t.zusagen && t.zusagen.koepfe) umtragenBinden(ziel, t, (p, antwort, grund) => terminSpeichern(t, 'um', () => {
         p.a = antwort;
-        // Namen und Gründe kommen frisch vom Server; bis dahin die Köpfe schon richtig zeigen
-        delete t.zusagen.abText;
-        cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
-        zeichne(r, ausGeraet);
-        const m = document.querySelector('.um-meldung'); if (m) m.textContent = text || 'Umgetragen.';
-      });
+        delete t.zusagen.abText;   // Namen und Gründe kommen frisch vom Server
+      }, 'zusageSetzen', { k: p.k, antwort, grund }));
+      if (extrasAlt && $('terminExtras') && extrasAlt.dataset.id === detailId && extrasAlt.querySelector('#formChat')) $('terminExtras').replaceWith(extrasAlt);
     } else {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
@@ -2438,10 +2528,17 @@ function termineLaden(b) {
     if ($('regelnDetails')) $('regelnDetails').addEventListener('toggle', () => { if ($('regelnDetails').open) regelnLaden(); });
     const neuLaden = (antwort) => {
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben');
-      setTimeout(() => { if ($('seite').dataset.seite === 'termine') seiteZeichnen(); }, 1500);
+      termineStill(Date.now() + 1200);   // 0.9.55: Seite bleibt stehen, bis der neue Stand da ist
       return antwort;
     };
-    if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t, neuLaden); }
+    const geantwortet = (f, antwort, grund) => (r2) => {   // 0.9.55: eigene Zu-/Absage gleich anzeigen, samt Meldung
+      const t = letzteTermine && alleTermine(letzteTermine.r).find((x) => x.id === f.dataset.id);
+      if (t) { t.meineAntwort = antwort; t.meinGrund = grund || ''; }
+      terminMeldung = { id: f.dataset.id, art: 'zu', text: r2.text || 'Gespeichert.' };
+      termineNeuZeichnen(); neuLaden(r2);
+    };
+    if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t); }
+    if (terminMeldung) { const m = ziel.querySelector({ um: '.um-meldung', zu: 'form.zusage .meldung', tt: '.tt-meldung' }[terminMeldung.art]); if (m) { m.textContent = terminMeldung.text; m.classList.toggle('fehler', !!terminMeldung.fehler); } }
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
@@ -2485,18 +2582,17 @@ function termineLaden(b) {
         const pflicht = f.abgrund.dataset.pflicht === '1';
         if (pflicht && !grund) { m.textContent = 'Bitte einen Grund wählen.'; m.classList.add('fehler'); f.abgrund.focus(); return; }
         if (pflicht && grund === 'sonstiges' && !kommentar) { m.textContent = 'Bitte kurz schreiben, warum.'; m.classList.add('fehler'); f.abtext.focus(); return; }
-        schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, neuLaden);
+        schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, geantwortet(f, 'ab', grund));
         return;
       }
       if (wahl === 'krank') {   // 0.9.14: ein Tipp = Absage mit Grund „Krank“; nochmal tippen = zurücknehmen
         const weg = bisher && bisher.value === 'krank';
-        schreibAnfrage(f, 'zusage', weg ? { id: f.dataset.id, antwort: '' } : { id: f.dataset.id, antwort: 'ab', grund: 'krank' }, neuLaden);
+        schreibAnfrage(f, 'zusage', weg ? { id: f.dataset.id, antwort: '' } : { id: f.dataset.id, antwort: 'ab', grund: 'krank' }, geantwortet(f, weg ? '' : 'ab', weg ? '' : 'krank'));
         return;
       }
       if (wahl === 'ab' && !(bisher && bisher.value === 'ab') && panel) { panel.hidden = !panel.hidden; if (!panel.hidden) f.abgrund.focus(); return; }
       const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
-      // Spätmeldung: Hinweis (x von y) etwas länger stehen lassen
-      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, (r) => (r && r.spaet && /Spätmeldung/.test(r.text || '') ? setTimeout(() => neuLaden(r), 3500) : neuLaden(r)));
+      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, geantwortet(f, antwort));
     });
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
@@ -4729,6 +4825,8 @@ function antragFormVerbinden(f, gruppen, danach, opt = {}) {
       if (teil.groesse > 10 * 1024 * 1024) { m.textContent = 'Der Beleg ist größer als 10 MB.'; m.classList.add('fehler'); return; }
       Object.assign(d, { name: teil.name, mime: teil.mime, daten: teil.daten });
     }
+    m.textContent = ''; m.classList.remove('fehler');
+    if (opt.sofort) { opt.sofort(d); return; }
     schreibAnfrage(f, opt.direkt ? 'kassaBuchung' : 'antragStellen', d, () => {
       f.betrag.value = ''; f.bezeichnung.value = ''; f.notiz.value = ''; einfuegenLeeren(f);
       f.querySelectorAll('[data-extra]').forEach((x) => { if (x.type === 'checkbox') x.checked = false; else x.value = ''; });
@@ -4740,6 +4838,12 @@ function antragFormVerbinden(f, gruppen, danach, opt = {}) {
 /** Knopf „Neuer Eintrag“: Felder der Gruppen einmal holen, dann das Formular zeigen. */
 let finGruppenVorrat = null;
 async function antragFormOeffnen(fz, opt, danach) {
+  if (opt.form) {   // 0.9.55: Felder stehen schon in der Finanz-Antwort – ohne eigene Anfrage
+    const fo = opt.form, gruppen = [{ gruppe: opt.gruppe, bezeichnung: fo.bezeichnung, einnahmen: fo.ein, ausgaben: fo.aus, ausTeile: fo.ausTeile, felder: fo.felder }];
+    fz.innerHTML = antragFormHtml(gruppen, opt);
+    antragFormVerbinden(fz.querySelector('#formAntrag'), gruppen, danach, opt);
+    return true;
+  }
   fz.innerHTML = '<p class="hinweis">Felder werden geladen …</p>';
   if (!finGruppenVorrat || Date.now() - finGruppenVorrat.zeit > 5 * 60000) {
     const g = await api('kassaGruppen', { token: lesen(SPEICHER.token) }, 60000);
@@ -5009,7 +5113,7 @@ function finEintragKarte(g, x, r) {
   const da = new Set(x.extras.map((e) => e.name));
   const aendern = r.kannDirekt && x.pruef;
   return `<details class="fin-eintrag" data-auf="${esc(auf)}"${finOffen.has(auf) ? ' open' : ''}>
-    <summary><span class="fin-name">${esc(x.bez || 'ohne Bezeichnung')}<small>${esc(finDatum(x.datum) || 'ohne Datum')}</small></span>
+    <summary><span class="fin-name">${esc(x.bez || 'ohne Bezeichnung')}<small>${esc(finDatum(x.datum) || 'ohne Datum')}${x.wartet ? ' · wird gespeichert …' : ''}</small></span>
       <span class="fin-werte">${x.ein ? `<strong class="fin-plus">+ ${esc(euro(x.ein))}</strong>` : ''}${x.aus ? `<strong class="minus">− ${esc(euro(x.aus))}</strong>` : ''}</span></summary>
     <dl>${zeile('Datum', esc(finDatum(x.datum)))}${zeile(f.bezeichnung, esc(x.bez))}
       ${x.extras.map((e) => zeile(e.name, esc(finDatum(String(e.wert))))).join('')}${f.felder.filter((y) => !da.has(y.name)).map((y) => zeile(y.name, y.typ === 'haken' ? 'nein' : '')).join('')}
@@ -5035,26 +5139,75 @@ function finBinden(wurzel, r, k) {
   wurzel.querySelectorAll('details[data-auf]').forEach((d) => d.addEventListener('toggle', () => { if (d.isConnected) finOffen[d.open ? 'add' : 'delete'](d.dataset.auf); }));
   wurzel.querySelectorAll('[data-fin-neu]').forEach((b) => b.addEventListener('click', () => {
     const d = finDialog(`Neuer Eintrag: ${b.dataset.finNeu}`);
-    antragFormOeffnen(d.querySelector('.fin-dialog-inhalt'), { gruppe: b.dataset.finNeu, direkt: r.kannDirekt }, () => setTimeout(() => { d.zu(); neuLaden(); }, 1200));
+    const g = r.gruppen.find((x) => x.gruppe === b.dataset.finNeu);
+    // 0.9.55: Der Admin trägt direkt ein – der Eintrag steht sofort in der Liste, die Felder sind schon da
+    const sofort = r.kannDirekt ? (daten) => {
+      const x = finVorlaeufig(g, Object.assign({}, daten, daten.art === 'einnahme' ? { ein: daten.betrag } : { aus: daten.betrag }), -Date.now());
+      d.verstecken();
+      finSpeichern(r, k, () => finTausch(g, null, x), () => finTausch(g, x, null), 'kassaBuchung', daten, d);
+    } : null;
+    antragFormOeffnen(d.querySelector('.fin-dialog-inhalt'), { gruppe: b.dataset.finNeu, direkt: r.kannDirekt, form: r.kannDirekt && g ? g.form : null, sofort }, () => setTimeout(() => { d.zu(); neuLaden(); }, 1200));
   }));
-  wurzel.querySelectorAll('[data-fin-aendern]').forEach((b) => b.addEventListener('click', () => { const e = finden(b); finAendern(e.g, e.x, neuLaden); }));
-  wurzel.querySelectorAll('[data-fin-weg]').forEach((b) => b.addEventListener('click', async () => {
-    const e = finden(b), kasten = b.closest('.fin-aktionen'), m = kasten.querySelector('.meldung'), text = b.querySelector('span');
+  wurzel.querySelectorAll('[data-fin-aendern]').forEach((b) => b.addEventListener('click', () => {
+    const e = finden(b);
+    finAendern(e.g, e.x, (d, daten) => {
+      const neu = Object.assign(finVorlaeufig(e.g, daten, e.x.zeile), { beleg: e.x.beleg });
+      d.verstecken();
+      finSpeichern(r, k, () => finTausch(e.g, e.x, neu), () => finTausch(e.g, neu, e.x), 'kassaBuchungAendern', daten, d);
+    });
+  }));
+  wurzel.querySelectorAll('[data-fin-weg]').forEach((b) => b.addEventListener('click', () => {
+    const e = finden(b), text = b.querySelector('span');
     if (!b.dataset.sicher) {   // zweiter Tipp innerhalb von 5 Sekunden löscht
       b.dataset.sicher = '1'; text.textContent = 'Wirklich löschen?'; b.classList.add('knopf-warn');
       setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sicher; text.textContent = 'Löschen'; b.classList.remove('knopf-warn'); } }, 5000);
       return;
     }
-    kasten.querySelectorAll('button').forEach((y) => { y.disabled = true; });
-    m.textContent = 'Wird gelöscht …'; m.classList.remove('fehler');
-    const a = await api('kassaBuchungLoeschen', { token: lesen(SPEICHER.token), gruppe: e.g.gruppe, zeile: e.x.zeile, pruef: e.x.pruef }, 60000);
-    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
-    m.textContent = a.text || (a.ok ? 'Eintrag gelöscht.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-    if (a.ok) { finOffen.delete(`e:${e.g.gruppe}:${e.x.zeile}`); setTimeout(neuLaden, 900); return; }
-    kasten.querySelectorAll('button').forEach((y) => { y.disabled = false; });
-    delete b.dataset.sicher; text.textContent = 'Löschen'; b.classList.remove('knopf-warn');
-    if (a.fehler === 'STATUS') setTimeout(neuLaden, 2500);
+    finOffen.delete(`e:${e.g.gruppe}:${e.x.zeile}`);
+    finSpeichern(r, k, () => finTausch(e.g, e.x, null), () => finTausch(e.g, null, e.x), 'kassaBuchungLoeschen', { gruppe: e.g.gruppe, zeile: e.x.zeile, pruef: e.x.pruef });
   }));
+}
+
+// 0.9.55 (Basti 22.12., Ladezeiten): Finanz-Einträge stehen sofort da bzw. sind sofort weg; gespeichert wird dahinter.
+let finUnterwegs = 0, finKette = Promise.resolve();
+
+/** Zeile alt durch neu ersetzen (null = keine) und die Summe der Gruppe mitrechnen; die genauen Zahlen kommen danach aus dem Sheet. */
+function finTausch(g, alt, neu) {
+  g.buchungen = g.buchungen.filter((x) => x !== alt).concat(neu ? [neu] : []);
+  if (!g.summe) return;
+  g.summe = Object.assign({}, g.summe, { istEin: g.summe.istEin - (alt ? alt.ein : 0) + (neu ? neu.ein : 0), istAus: g.summe.istAus - (alt ? alt.aus : 0) + (neu ? neu.aus : 0) });
+}
+
+function finZahl(t) { return Math.round((Number(String(t == null ? '' : t).replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) || 0) * 100) / 100; }
+
+/** Formulardaten → Karte, solange die Bestätigung vom Server fehlt (ohne Bearbeiten/Löschen). */
+function finVorlaeufig(g, d, zeile) {
+  const fo = g.form || { felder: [] }, teile = fo.ausTeile ? fo.felder.filter((f) => f.teil).reduce((s, f) => s + finZahl(d.extras[f.name]), 0) : 0;
+  const extras = fo.felder.filter((f) => d.extras[f.name]).map((f) => ({ name: f.name, wert: f.typ === 'haken' ? 'ja' : f.typ === 'zahl' ? euro(finZahl(d.extras[f.name])) : d.extras[f.name] }));
+  return { wartet: true, pruef: '', roh: {}, zeile, datum: d.datum, bez: d.bezeichnung, ein: finZahl(d.ein), aus: finZahl(d.aus) || teile, notiz: d.notiz || '', beleg: '', extras };
+}
+
+function finSpeichern(r, k, anwenden, zurueck, aktion, daten, dialog) {
+  const b = benutzer;
+  const zeigen = () => {
+    cacheVerwerfen('antraege', 'kassa'); schreiben(DATEN_PREFIX + 'finanzen', JSON.stringify(r));
+    if ($('seite').dataset.seite === k && $('finKopf')) { if (k === 'finanzen') finUebersicht(r, false); else finGruppe(k, r, false); }
+  };
+  finUnterwegs++; anwenden(); zeigen();
+  finKette = finKette.then(async () => {
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 120000);
+    finUnterwegs--;
+    if (benutzer !== b) return;
+    if (a.fehler === 'SITZUNG') { if (dialog) dialog.remove(); sitzungBeenden(a.text); return; }
+    const text = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.');
+    if (!a.ok) { zurueck(); zeigen(); }
+    else if (!finUnterwegs) { r.gruppen.forEach((g) => g.buchungen.forEach((x) => { delete x.wartet; })); schreiben(DATEN_PREFIX + 'finanzen', JSON.stringify(r)); }
+    if (dialog) { if (a.ok) dialog.remove(); else dialog.zeigen(text + (a.zeit ? ' Prüfe vorher in der Liste, ob der Eintrag schon da ist.' : '')); }
+    if (a.ok || !dialog) kurzMeldung(text, !a.ok);
+    if (finUnterwegs) return;
+    const jetzt = $('seite').dataset.seite;   // genauer Stand aus dem Sheet, die Seite bleibt dabei stehen
+    if ($('finKopf') && SEITEN[jetzt]) finanzenLaden(jetzt); else cacheVerwerfen('finanzen');
+  });
 }
 
 function finDialog(titel) {
@@ -5063,15 +5216,21 @@ function finDialog(titel) {
   d.innerHTML = `<div class="kz-kopf"><h2>${esc(titel)}</h2><button type="button" class="knopf-mini" data-zu aria-label="Schließen">✕</button></div><div class="fin-dialog-inhalt"></div>`;
   document.body.appendChild(d);
   d.zu = () => { if (d.open) d.close(); d.remove(); };
-  d.addEventListener('close', () => d.remove());
-  window.addEventListener('hashchange', d.zu, { once: true });   // Zurück-Taste
+  // 0.9.55: beim Speichern nur verstecken – klappt es nicht, kommt das Fenster samt Eingaben zurück
+  d.verstecken = () => { d.haelt = true; d.close(); };
+  d.zeigen = (text) => {
+    d.haelt = false; if (!d.open) d.showModal();
+    const m = d.querySelector('form .meldung'); if (m) { m.textContent = text; m.classList.add('fehler'); }
+  };
+  d.addEventListener('close', () => { if (!d.haelt && !d.open) d.remove(); });
+  window.addEventListener('hashchange', () => { if (!d.haelt) d.zu(); });   // Zurück-Taste
   d.querySelector('[data-zu]').addEventListener('click', d.zu);
   d.showModal();
   return d;
 }
 
 /** Bearbeiten: dieselben Spalten wie in der Liste, vorausgefüllt. Ein angehängter Beleg bleibt. */
-function finAendern(g, x, danach) {
+function finAendern(g, x, speichern) {
   const fo = g.form, d = finDialog('Eintrag bearbeiten'), z = (v) => (v ? String(v).replace('.', ',') : '');
   d.querySelector('.fin-dialog-inhalt').innerHTML = `<form class="formular" id="formFinAendern">
       <label>Datum <input type="date" name="datum" required></label>
@@ -5096,8 +5255,7 @@ function finAendern(g, x, danach) {
     e.preventDefault();
     const extras = {}, wert = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
     f.querySelectorAll('[data-extra]').forEach((el) => { const w = el.type === 'checkbox' ? el.checked : el.value.trim(); if (w) extras[el.dataset.extra] = w; });
-    schreibAnfrage(f, 'kassaBuchungAendern', { gruppe: g.gruppe, zeile: x.zeile, pruef: x.pruef, datum: wert('datum'), bezeichnung: wert('bezeichnung'), ein: wert('ein'), aus: wert('aus'), notiz: wert('notiz'), extras },
-      () => setTimeout(() => { d.zu(); danach(); }, 900));
+    speichern(d, { gruppe: g.gruppe, zeile: x.zeile, pruef: x.pruef, datum: wert('datum'), bezeichnung: wert('bezeichnung'), ein: wert('ein'), aus: wert('aus'), notiz: wert('notiz'), extras });
   });
 }
 
@@ -5885,7 +6043,7 @@ function umtragenFragen(t, k, antwort, fertig) {
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const grund = f.grund ? f.grund.value : '';
-    schreibAnfrage(f, 'zusageSetzen', { id: t.id, k, antwort, grund }, (r) => { zu(); fertig(p, antwort, grund, r.text); });
+    zu(); fertig(p, antwort, grund);   // 0.9.55: Bild wechselt sofort, gespeichert wird dahinter
   });
   d.showModal();
 }

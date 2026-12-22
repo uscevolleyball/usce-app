@@ -106,6 +106,7 @@ const NUR = process.argv[4];   // optional nur eine Variante, z. B. iphone-hell
     await page.selectOption('.um-dialog select', 'krank'); await page.bild('grund-' + n); await page.click('.um-dialog [type=submit]'); await page.waitForSelector('.um-dialog', { state: 'detached' });
     const z = aufrufe.find((a) => a.aktion === 'zusageSetzen');
     ok(z && z.id === 't0' && z.k === 'b'.repeat(24) && z.antwort === 'ab' && z.grund === 'krank', `${n}: Absage mit Grund gesendet`);
+    await page.waitForFunction(() => /Protokoll/.test((document.querySelector('.um-meldung') || {}).textContent));   // 0.9.55: Kopf wechselt sofort, die Antwort kommt danach
     ok(await page.$eval('[data-zone=ab]', (e) => /Anni/.test(e.textContent) && /2 Absagen/.test(e.textContent)) && /Protokoll/.test(await page.textContent('.um-meldung')), `${n}: Kopf steht jetzt bei den Absagen`);
     if (gn !== 'pc') {   // kurzer Wisch über die Köpfe scrollt, statt zu ziehen; Tipp öffnet das Profil
       const y0 = await page.evaluate(() => { window.scrollTo(0, 60); return window.scrollY; }); await page.waitForTimeout(100);

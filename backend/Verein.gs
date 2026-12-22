@@ -1250,13 +1250,18 @@ function appPraeFreigaben_(b, a) {
   if (c) return c;
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o), app = appPraeZeilen_(o);
   var grenze = new Date(); grenze.setMonth(grenze.getMonth() - 3);
-  var liste = [], fehler = [];
+  var liste = [], fehler = [], gelesen = appDateienLesen_(td.dateien, 'Übermittlungen!A2:J', 10);   // 0.9.55: alle Trainerdateien gleichzeitig
   Object.keys(td.dateien).forEach(function (k) {
     var name = td.namen[k];
     try {
-      var s = SpreadsheetApp.openById(td.dateien[k]).getSheetByName('Übermittlungen');
-      if (!s || s.getLastRow() < 2) return;
-      s.getRange(2, 1, s.getLastRow() - 1, 10).getValues().forEach(function (z) {
+      var zeilen;
+      if (gelesen[k]) zeilen = gelesen[k].map(function (z) { return z.map(function (c, i) { return i === 3 || i === 9 ? appSerienDatum_(c.v) || c.v : c.v; }); });
+      else {
+        var s = SpreadsheetApp.openById(td.dateien[k]).getSheetByName('Übermittlungen');
+        if (!s || s.getLastRow() < 2) return;
+        zeilen = s.getRange(2, 1, s.getLastRow() - 1, 10).getValues();
+      }
+      zeilen.forEach(function (z) {
         var st = String(z[2] || ''), jahr = Number(z[0]), monat = Number(z[1]);
         if (!st || !jahr) return;
         if (st !== APP_ST.UEB && !(new Date(jahr, monat, 1) >= grenze)) return;

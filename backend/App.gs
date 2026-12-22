@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.54',
+  VERSION: '0.9.55',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -109,7 +109,8 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
   'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
-  'fan', 'fanKader', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild'];   // zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'fan', 'fanKader', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild',
+  'terminErsatz', 'ersatzEntfernen', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -1063,13 +1064,60 @@ var APP_MEMO = {};
 var APP_BASIS_UNBERUEHRT = ['zusage', 'zusageSetzen', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
   'pushAnmelden', 'pushAbmelden', 'zahlungMelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild', 'newsSpeichern', 'newsLoeschen',
   'buffetSpeichern', 'buffetLoeschen', 'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'unterschriftSpeichern', 'campAnmelden', 'werSetzen'];
-function appBasisGen_() { return CacheService.getScriptCache().get('bgen') || '0'; }
+// 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
+var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'] };
+function appBasisGen_(name) {
+  var c = CacheService.getScriptCache(), eigen = name === 'es' || name === 'tm';   // nur diese beiden haben einen eigenen Zähler (APP_BASIS_NUR)
+  if (!APP_MEMO['#gen']) APP_MEMO['#gen'] = c.get('bgen') || '0';
+  return APP_MEMO['#gen'] + (eigen ? '|' + (c.get('bgen:' + name) || '0') : '');
+}
 function appBasis_(name, fn) {
   if (APP_MEMO.hasOwnProperty(name)) return APP_MEMO[name];
-  var key = 'b:' + name + ':' + appBasisGen_(), c = appCacheLesen_(key);
+  var key = 'b:' + name + ':' + appBasisGen_(name), c = appCacheLesen_(key);
   if (!c) { c = { v: fn() }; appCacheSchreiben_(key, c); }
   APP_MEMO[name] = c.v;
   return c.v;
+}
+
+/**
+ * 0.9.55 (Basti 22.12.): denselben Bereich aus vielen Trainerdateien GLEICHZEITIG lesen (Google Sheets API) statt jede Datei
+ * nacheinander zu öffnen – das hat bei Bankdaten, Belegen und PRAE-Freigaben 22 bis 29 Sekunden gedauert.
+ * dateien = { Schlüssel: Datei-ID }, bereich z. B. "Stammdaten!A1:B30" → { Schlüssel: Zeilen }, jede Zeile = [{ v: Wert, f: Formel, l: Link }].
+ * Fehlt das Blatt, sind es 0 Zeilen. Nicht gelesene Dateien fehlen im Ergebnis – der Aufrufer öffnet sie dann wie früher.
+ */
+function appDateienLesen_(dateien, bereich, spalten) {
+  var out = {}, ks = Object.keys(dateien);
+  if (!ks.length) return out;
+  try {
+    var kopf = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    var teil = '?ranges=' + encodeURIComponent(bereich) + '&fields=' + encodeURIComponent('sheets(data(rowData(values(effectiveValue,userEnteredValue(formulaValue),hyperlink))))');
+    UrlFetchApp.fetchAll(ks.map(function (k) {
+      return { url: 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(dateien[k]) + teil, headers: kopf, muteHttpExceptions: true };
+    })).forEach(function (r, i) {
+      try {
+        var code = r.getResponseCode(), text = r.getContentText();
+        if (code === 400 && /Unable to parse range/i.test(text)) { out[ks[i]] = []; return; }
+        if (code !== 200) { console.log('Sheets API ' + code); return; }
+        var blatt = (JSON.parse(text).sheets || [])[0], daten = ((blatt || {}).data || [])[0] || {};
+        out[ks[i]] = (daten.rowData || []).map(function (z) {
+          var zellen = (z.values || []).map(function (c) {
+            var e = c.effectiveValue || {};
+            return { v: 'numberValue' in e ? e.numberValue : 'stringValue' in e ? e.stringValue : 'boolValue' in e ? e.boolValue : '', f: (c.userEnteredValue || {}).formulaValue || '', l: c.hyperlink || '' };
+          });
+          while (zellen.length < spalten) zellen.push({ v: '', f: '', l: '' });
+          return zellen;
+        });
+      } catch (x) { console.log('Sheets API: ' + x); }
+    });
+  } catch (x) { console.log('Sheets API nicht erreichbar: ' + x); }
+  return out;
+}
+
+/** Datumszahl der Sheets API (Tage seit 30.12.1899) → Date, sonst null. */
+function appSerienDatum_(v) {
+  if (typeof v !== 'number' || v < 30000 || v > 80000) return null;
+  var tage = Math.floor(v);
+  return new Date(1899, 11, 30 + tage, 0, 0, Math.round((v - tage) * 86400));
 }
 
 /** Messung je Anfrage (ms) – die langsamsten landen in der Skripteigenschaft LANGSAM (exec?langsam=1 zeigt sie). */
@@ -1821,8 +1869,10 @@ function appEuro_(x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; }
 function appCacheNachSchreiben_(b) {
   var c = CacheService.getScriptCache();
   c.removeAll(['pr:' + appHash_(b.email), 'prb:' + appHash_(b.email), 'obm']);
-  c.put('gen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
-  if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) c.put('bgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);   // 0.9.32
+  var neu = function (k) { c.put(k, Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); };   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
+  neu('gen');
+  if (APP_BASIS_NUR[APP_AKTION]) APP_BASIS_NUR[APP_AKTION].forEach(function (n) { neu('bgen:' + n); });   // 0.9.55
+  else if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) neu('bgen');   // 0.9.32
   APP_MEMO = {};
 }
 
