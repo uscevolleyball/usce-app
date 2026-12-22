@@ -1,0 +1,49 @@
+// Aufruf: node tests/ui-zq.test.js . /tmp/shots  (0.9.57: abgerissene Anfragen wiederholen, „Nochmal versuchen“, Offline-Leiste sichtbar)
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp', PORT = Number(process.env.PORT) || 8862;
+const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+}).listen(PORT);
+const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
+const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
+const ICH = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind' };
+const BANK = { ok: true, stand: new Date().toISOString(), fehler: [], liste: [{ name: 'Bammer Philipp', kontoinhaber: 'Philipp Bammer', iban: 'AT611904300234573201', bic: 'XXXXATWW' }] };
+(async () => {
+  const browser = await chromium.launch(), ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
+    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'kassier', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de' });
+  const fehler = [];
+  /** art(n) sagt, was mit der n-ten Bank-Anfrage passiert: 'ab' = Verbindung reißt ab, 'html' = Fehlerseite statt Daten, sonst Antwort. */
+  const oeffnen = async (art, ichAb) => {
+    const page = await ctx.newPage(), z = { bank: 0, schreiben: 0 }; page.on('pageerror', (e) => fehler.push(e.message));
+    await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+    await page.route(API, (r) => {
+      const a = JSON.parse(r.request().postData()), json = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
+      if (a.aktion === 'feedback') { z.schreiben++; return r.abort(); }
+      if (a.aktion === 'ich') return ichAb ? r.abort() : json({ ok: true, benutzer: ICH });
+      if (a.aktion !== 'kassaBank') return ichAb ? r.abort() : json({ ok: true, news: [], liste: [], personen: [], bilder: {}, termine: [], rueckblick: [] });
+      const x = art(++z.bank);
+      return x === 'ab' ? r.abort('connectionreset') : x === 'html' ? r.fulfill({ status: 500, contentType: 'text/html', body: '<html>Fehler</html>' }) : json(BANK);
+    });
+    await page.goto(URL0 + '#kassa-bank');
+    return { page, z };
+  };
+  let { page, z } = await oeffnen((n) => (n < 3 ? 'ab' : ''));
+  await page.waitForSelector('.kassa-bank', { timeout: 9000 }); ok(z.bank === 3 && !(await page.$('.meldung.fehler')), 'zweimal abgerissen: von selbst wiederholt, Bankdaten da');
+  const w = await page.evaluate(async () => { const r = await api('feedback', {}); return r.fehler; }); ok(w === 'NETZ' && z.schreiben === 1, 'Schreibendes wird nicht wiederholt');
+  await page.close();
+  let heil = false; ({ page, z } = await oeffnen(() => (heil ? '' : 'html')));
+  await page.waitForSelector('[data-nochmal]', { timeout: 9000 }); ok(/nicht richtig geantwortet \(500\)/.test(await page.textContent('#kassaInhalt')) && z.bank === 3, 'Fehlerseite: ehrlicher Text und Knopf nach drei Versuchen'); await page.screenshot({ path: `${OUT}/zq-nochmal.png` });
+  heil = true; await page.click('[data-nochmal]'); await page.waitForSelector('.kassa-bank'); ok(true, '„Nochmal versuchen“ lädt neu'); await page.close();
+  heil = false; ({ page, z } = await oeffnen(() => (heil ? '' : 'ab'), true));
+  await page.waitForSelector('[data-nochmal]', { timeout: 9000 }); ok(await page.isVisible('#offlineHinweis'), 'Offline-Leiste da');
+  await page.waitForTimeout(300); ok(await page.evaluate(() => { const r = document.getElementById('offlineHinweis').getBoundingClientRect(); return [r.left + 5, r.left + r.width / 2, r.right - 5].every((x) => document.elementFromPoint(x, r.top + r.height / 2).id === 'offlineHinweis'); }), 'Offline-Leiste nicht verdeckt'); await page.screenshot({ path: `${OUT}/zq-offline.png` });
+  heil = true; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForSelector('.kassa-bank'); ok(!(await page.isVisible('#offlineHinweis')), 'App wieder im Vordergrund: lädt von selbst, Leiste weg');
+  ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+  await browser.close(); srv.close();
+})().catch((e) => { console.error(e); process.exit(1); });
