@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
 const URL0 = 'http://localhost:8801/', API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'kind' };
+const OB = { shop: true, name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'kind' };
 const T = (id, n, extra) => Object.assign({ id, datum: iso(n), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'U13, U14', ort: 'VS Eugendorf', halle: 'VSE', haupt: OB.name, status: 'geplant', grund: '', hinweis: '', meins: true,
   grundAnzeige: 'haupt', trainer: [{ funktion: 'Haupttrainer:in', name: OB.name }], assistenz: [], zusagen: { zu: ['A', 'B', 'C'], ab: ['D'] } }, extra || {});
 const TERMINE = () => ({ ok: true, stand: new Date().toISOString(), von: iso(0), bis: iso(42), ferien: [], sperren: [], kaderListe: ['U13', 'U14'], auswahl: { kader: [], coTrainings: false }, trainerListe: [OB.name], rueckblick: [],
@@ -89,9 +89,16 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
   // ── Pillenleiste schieben ──
   { const page = await seite(browser, IP, 'spieler'); const p = await page.$$('.reiter-leiste a'), a = await p[0].boundingBox(), z = await p[1].boundingBox();
     await page.mouse.move(a.x + a.width / 2, a.y + 12); await page.mouse.down(); await page.waitForTimeout(330); await page.mouse.move(z.x + z.width / 2, z.y + 12, { steps: 6 }); await page.waitForTimeout(200);
-    ok(await page.$('.reiter-leiste .glas-linse') && !(await page.$('.stapel-karussell')), 'Pillen: Glaslinse ohne Karussell'); await page.bild('pillen');
+    ok(await page.$('.reiter-leiste .glas-linse') && await page.$('.stapel-karussell.sk-innen'), 'Pillen: Glaslinse mit Karussell der Reiter'); await page.waitForTimeout(250); await page.bild('pillen');
+    ok(await page.$$eval('.sk-karte', (l) => l.length === document.querySelectorAll('.reiter-leiste a').length && l.findIndex((x) => x.classList.contains('vorne')) === 1), 'Pillen: eine Karte je Reiter, die unter dem Finger vorne');
+    ok(await page.evaluate(() => document.querySelector('.sk-innen .vorne').getBoundingClientRect().top >= document.querySelector('.reiter-leiste').getBoundingClientRect().bottom), 'Pillen: Karussell liegt unter der Leiste');
+    ok(await page.evaluate(() => Object.values(STAPEL).flat().flatMap((s) => s[2]).every((k) => SHOP_EDITIONEN.some((e) => e[3] === k) || REITER_BILD[REITER_BILD_VON[k]])), 'Pillen: jeder Stapel-Reiter hat ein Symbol');
     const h = await p[1].getAttribute('href'); await page.mouse.up(); await page.waitForTimeout(550);
-    ok(await page.evaluate((x) => location.hash === x, h), 'Pillen: Loslassen öffnet ' + h);
+    ok(await page.evaluate((x) => location.hash === x, h) && !(await page.$('.stapel-karussell')), 'Pillen: Loslassen öffnet ' + h);
+    await page.gehe('kollektionen', '.fs-arbeit'); await page.click('.fs-arbeit [data-zu]'); await page.gehe('fanshop', '#fsRaster'); await page.waitForTimeout(200);
+    { const q = await page.$$('.reiter-leiste a'), s = await q[0].boundingBox(), e = await q[2].boundingBox();   // Embleme, lange rollende Leiste
+      await page.mouse.move(s.x + 20, s.y + 12); await page.mouse.down(); await page.waitForTimeout(330); await page.mouse.move(e.x + e.width / 2, e.y + 12, { steps: 6 }); await page.waitForTimeout(450);
+      ok(await page.$('.sk-innen .vorne img'), 'Karussell im Fanshop zeigt die Embleme'); await page.bild('karussell-fanshop'); await page.mouse.up(); await page.waitForTimeout(500); }
 
     // ── Kopf, Fuß, Menü ──
     ok(!(await page.$eval('.kopf', (k) => /Vereinsapp/.test(k.innerText))), 'Kopfzeile ohne sichtbaren Text');

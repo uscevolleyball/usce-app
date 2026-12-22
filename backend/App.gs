@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.51',
+  VERSION: '0.9.52',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -480,12 +480,58 @@ function appBenutzer_(email) {
 function appProfil_(b) {
   if (b.fan) return { name: b.name, vorname: b.vorname, email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: b.fan.lieblinge };   // 0.9.49
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
-    hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
+    shop: appShopFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
     wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
     gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false,
     reaktivWartet: typeof appReaktivWartet_ === 'function' && b.mitgliedsId ? appReaktivWartet_(b) : false };   // 0.9.47
+}
+
+// 0.9.52 (Basti 22.12.): Der Fanshop ist nur für einzelne Personen freigeschaltet. Die Namen stehen in der Skripteigenschaft
+// SHOP_FREI (mit Beistrich getrennt) und nicht im Code, weil das Repo öffentlich ist. Admins sehen den Shop immer, Fans nie.
+/** Name als Wortliste: Reihenfolge, Groß-/Kleinschreibung und Umlaut-Schreibweise sind egal. */
+function appShopWorte_(n) {
+  return appNorm_(n).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').split(/[^a-z0-9\u00c0-\u024f]+/).filter(Boolean);
+}
+
+function appShopListe_() {
+  return String(PropertiesService.getScriptProperties().getProperty('SHOP_FREI') || '').split(/[,;\n]+/)
+    .map(function (n) { return n.trim(); }).filter(function (n) { return appShopWorte_(n).length >= 2; });   // nur Vor- UND Nachname zählt
+}
+
+/** Passt ein Eintrag der Liste zu einem Namen? Weitere Vornamen im Namen stören nicht. */
+function appShopPasst_(eintrag, name) {
+  var worte = appShopWorte_(name);
+  return appShopWorte_(eintrag).every(function (w) { return worte.indexOf(w) >= 0; });
+}
+
+/** Alle Namen, für die ein Zugang steht: Konto, gewähltes Kind, verknüpfte Kinder. */
+function appShopNamen_(b) {
+  return [b.kontoName, b.name].concat((typeof appKinderVon_ === 'function' ? appKinderVon_(b) : []).map(function (k) { return k.name; })).filter(Boolean);
+}
+
+function appShopFrei_(b) {
+  if (b.fan) return false;
+  if (b.rollen.indexOf('admin') >= 0) return true;
+  var liste = appShopListe_();
+  if (!liste.length) return false;
+  var namen = appShopNamen_(b);
+  return liste.some(function (e) { return namen.some(function (n) { return appShopPasst_(e, n); }); });
+}
+
+/** Im Editor ausführen, nachdem SHOP_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer den Shop sieht, und übernimmt es sofort. */
+function AppShopPruefen() {
+  var liste = appShopListe_(), konten = appAlleBenutzer_().filter(function (u) { return u.aktiv; }), text = [];
+  if (!liste.length) text.push('SHOP_FREI ist leer – den Shop sehen nur Admins.');
+  liste.forEach(function (e) {
+    var treffer = konten.filter(function (u) { return appShopNamen_(u).some(function (n) { return appShopPasst_(e, n); }); });
+    text.push((treffer.length ? '✓ ' : '✗ ') + e + ': ' + (treffer.length ? treffer.map(function (u) { return u.name; }).join(' · ') : 'kein aktiver App-Zugang mit diesem Namen'));
+  });
+  appProfilCacheVerwerfen_();
+  text.push('Übernommen. Wer die App offen hat, sieht die Änderung beim nächsten Start.');
+  Logger.log(text.join('\n'));
+  return text.join('\n');
 }
 
 /** Tab "Trainer" führt Namen als "Nachname Vorname" → Vorname = letztes Wort. */

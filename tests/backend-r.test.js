@@ -293,4 +293,17 @@ bis = Math.floor((Date.now() + 5 * tag) / 1000); st = JSON.parse(props.INSTAGRAM
 konten = [{ id: '999', username: 'basti_ib' }]; delete props.INSTAGRAM_STAND; pruef(/gehört nicht zu @usc_eug/.test(ctx.AppInstagramJetzt()), 'falsches Konto erkannt'); konten = []; pruef(/keinen Zugriff/.test(ctx.AppInstagramJetzt()), 'kein Konto');
 antwort = null; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); ctx.UrlFetchApp.fetch = altF; pruef(!prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(T2), 'neues Token steht nirgends');
 pruef(prot.length > 3 && !prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(TOK), 'Token steht nirgends: ' + prot.join('|').slice(0, 300));
+// 0.9.52: Fanshop nur für Personen aus SHOP_FREI (Fantasienamen)
+{ const P = (n, x) => Object.assign({ name: n, rollen: ['spieler'], mitgliedsId: '' }, x), frei = b => ctx.appShopFrei_(b);
+  delete props.SHOP_FREI; pruef(!frei(P('Müller Eva')) && !frei(P('Obfrau Olga', { rollen: ['obmann', 'trainer'] })) && frei(P('X Y', { rollen: ['admin'] })), 'leer: nur Admin');
+  props.SHOP_FREI = 'Eva Müller, Gößl Tom;\nAnna Berger, Huber';
+  pruef(frei(P('Müller Eva')) && frei(P('MUELLER  eva Maria')) && frei(P('Tom Goessl')) && frei(P('Berger Anna')), 'Reihenfolge, Umlaute, Zweitname egal');
+  pruef(!frei(P('Müller Evamaria')) && !frei(P('Müller Tom')) && !frei(P('Huber Sepp')) && !frei(P('Berger')) && !frei(P('')), 'nur ganze Namen, Nachname allein zählt nicht');
+  pruef(!frei({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }) && ctx.appProfil_({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }).shop === undefined, 'Fans nie');
+  pruef(frei(P('Müller Kind', { kontoName: 'Müller Eva' })), 'Elternteil in der Kind-Ansicht');
+  const altK = ctx.appKinderVon_, altB = ctx.appAlleBenutzer_; ctx.appKinderVon_ = b => b.zwei ? [{ name: 'Berger Anna' }, { name: 'Berger Leo' }] : [];
+  pruef(frei(P('Berger Ute', { zwei: true })) && !frei(P('Berger Ute')), 'Zugang eines Elternteils zählt über verknüpfte Kinder');
+  ctx.appAlleBenutzer_ = () => [P('Müller Eva', { aktiv: true }), P('Gößl Tom', { aktiv: false })]; const t = ctx.AppShopPruefen();
+  pruef(/✓ Eva Müller: Müller Eva/.test(t) && /✗ Gößl Tom: kein/.test(t) && /✗ Anna Berger/.test(t), 'Prüffunktion ' + t);
+  ctx.appKinderVon_ = altK; ctx.appAlleBenutzer_ = altB; delete props.SHOP_FREI; }
 console.log('backend-r: ' + ok + ' Prüfungen ok');

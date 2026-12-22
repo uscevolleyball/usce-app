@@ -1306,7 +1306,6 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .fs-platz.gross img { max-width: 140px; }
 .fs-text { display: flex; flex-direction: column; flex: 1; padding: 10px 12px 4px; min-width: 0; }
 .fs-text h3 { margin: 0 0 2px; font-size: .98rem; line-height: 1.25; overflow-wrap: anywhere; }
-.fs-preis { color: var(--gold); font-weight: 700; margin: 0 0 2px; }
 .fs-kat { color: var(--text-leise); font-size: .8rem; margin: 0 0 6px; }
 .fs-text .fs-korb { margin-top: auto; }
 .knopf.fs-korb:disabled, .knopf.fs-korb[disabled] { background: #8a8a8a; color: #f2f2f2; opacity: .55; cursor: not-allowed; box-shadow: none; }
@@ -1740,6 +1739,14 @@ body .reiter-leiste.schiebt.schiebt a.unter-linse { transform: scale(1.12); colo
 .sk-liste { display: grid; gap: 1px; font-size: .74rem; line-height: 1.28; opacity: .85; }
 .sk-liste i { font-style: normal; }
 .sk-liste i.an { color: #e6c15a; font-weight: 700; }
+/* 0.9.52: Karussell innerhalb eines Stapels – unter der oberen Reiterleiste */
+.stapel-karussell.sk-innen { bottom: auto; height: 186px; transform: translateY(-40px) scale(.8); transform-origin: 50% 0; }
+.stapel-karussell.sk-innen.an { transform: none; }
+.sk-innen::before { inset: -12px 0 -90px; background: linear-gradient(rgba(0,0,0,.72) 66%, transparent); }
+.sk-innen .sk-karte { height: 176px; justify-content: center; gap: 9px; }
+.sk-innen .sk-ikon svg { width: 54px; height: 54px; }
+.sk-innen .sk-ikon img { width: 76px; height: 76px; object-fit: contain; border-radius: 14px; display: block; }
+.sk-nr { font-size: .76rem; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .stapel-karussell, .glas-linse, .navi a { transition: none; } }
 
 /* Fußzeile: Instagram links im Eck, Feedback mit Schriftzug darunter, Version rechts */
@@ -1768,8 +1775,6 @@ a.menue-eintrag { display: flex; align-items: center; box-sizing: border-box; te
 .fs-edition .fs-weiter { margin: 0; min-height: 36px; padding: 0 14px; font-size: .84rem; }
 .fs-oeffnen > img { height: auto; aspect-ratio: 1 / 1; }
 .fs-text { padding-bottom: 10px; }
-.fs-preis-offen { color: var(--text-leise); font-weight: 600; }
-.fs-vorschlag { font-size: .7rem; font-weight: 600; color: var(--text-leise); border: 1px solid var(--rand); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
 #seite > div.fs-kollektionen, .fs-kollektionen { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .fs-kollektion .fs-oeffnen { aspect-ratio: 3 / 2; }
 .fs-kollektion .fs-oeffnen > img { aspect-ratio: 3 / 2; }
