@@ -2014,5 +2014,9 @@ body.mit-navi .insta-knopf.insta-gross { position: static; }
 .kw-achtung { font-weight: 700; color: var(--gold); }
 .tt-frage { margin-top: 10px; }
 .tt-frage p { margin: 0 0 8px; }
-.tt-laeuft { opacity: .6; pointer-events: none; }
 .tt-meldung:empty { display: none; }
+
+/* 0.9.55: kurze Meldung unten (gespeichert bzw. Fehler nach dem Weiterblättern) */
+.kurz-meldung { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; width: max-content; max-width: min(92vw, 460px); padding: 11px 18px; border: 1px solid var(--gold); border-radius: 20px;
+  background: rgba(16,26,18,.97); color: #fff; font: inherit; font-size: .92rem; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.35); cursor: pointer; }
+.kurz-meldung.fehler { border-color: #ff6b6b; }
