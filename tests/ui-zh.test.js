@@ -15,16 +15,17 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
 const M = { name: 'Huber Sepp', vorname: 'Sepp', email: 's@x.at', rollen: ['spieler'], kader: [], spielt: ['U18'], mitgliedsId: 'M1', sichtbar: 'alle', kinder: [], wer: 'kind' };
 const OB = Object.assign({}, M, { name: 'Bammer Philipp', vorname: 'Philipp', rollen: ['obmann', 'trainer', 'spieler'], hatTrainerdatei: true });
 const FAN = { name: 'Oma <b>', vorname: 'Oma <b>', email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: ['U18'] };
-const CODE = 'a'.repeat(64), BILD = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'icons/icon-192.png')).toString('base64');
+const K1 = 'c'.repeat(24), CODE = 'a'.repeat(64), BILD = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'icons/icon-192.png')).toString('base64');
 const SP = [{ datum: iso(-20), beginn: '10:00', kader: ['U18'], bezeichnung: 'Hinrunde', ort: 'Linz', heim: false, live: { U18: 'https://youtube.com/live/a' } },
   { datum: iso(3), beginn: '14:00', kader: ['U18', 'Kleinfeld'], bezeichnung: 'Heimturnier', ort: 'MS Eugendorf', heim: true, live: { U18: 'https://youtube.com/live/b' } },
   { datum: iso(9), beginn: '', kader: ['2LLD'], bezeichnung: 'Auswärts', ort: 'Salzburg', heim: false, live: {} }];
 const LANG = 'Was für ein Spieltag! 🏐 '.repeat(20);
 const POSTS = [1, 2, 3, 4, 5].map((n) => ({ id: '1790000000000000' + n, zeit: iso(-n) + 'T10:00:00.000Z', art: n === 2 ? 'Video' : 'Bild', text: n === 1 ? LANG : 'Beitrag <i>' + n, link: 'https://www.instagram.com/p/' + n + '/', bild: n !== 5 }));
 let ich, aufrufe, fans, einr;
-const ANTW = (a) => ({ ich: { ok: true, benutzer: ich }, fan: { ok: true, heute: iso(0), kaderListe: ['2LLD', 'Kleinfeld', 'U18'], spieltage: SP, lieblinge: FAN.lieblinge, stand: new Date().toISOString() },
+const ANTW = (a) => ({ ich: { ok: true, benutzer: ich }, fan: { ok: true, heute: iso(0), kaderListe: ['2LLD', 'Kleinfeld', 'U18'], spieltage: SP, lieblinge: FAN.lieblinge, von: 'Sepp', bild: '', stand: new Date().toISOString() },
   fanPruefen: { ok: true, von: 'Sepp', kaderListe: ['2LLD', 'Kleinfeld', 'U18'] }, fanEinloesen: { ok: true, token: 'F', benutzer: FAN }, fanKader: { ok: true, lieblinge: a.kader, text: 'Gespeichert.' }, fanAustreten: { ok: true, text: 'Dein Fan-Zugang ist gelöscht.' },
-  fanQr: { ok: true, art: 'fan', link: 'https://x.at/#fan=' + CODE, gueltigBis: new Date(Date.now() + 7 * 864e5).toISOString() }, fanStatus: { ok: true, text: 'Oma gesperrt.' },
+  fanQr: { ok: true, art: 'fan', link: 'https://x.at/#fan=' + CODE, gueltigBis: new Date(Date.now() + 7 * 864e5).toISOString() }, fanStatus: { ok: true, text: 'Oma gesperrt.' }, profilBild: { ok: true, bild: a.entfernen ? '' : a.bild }, bilder: { ok: true, bilder: { [K1]: BILD } },
+  profil: { ok: true, vorname: 'Sepp', nachname: 'Huber', id: 'M1', mitglied: true, kader: ['U18'], personKey: 'b'.repeat(24), bild: '', social: [], sichtbar: 'alle' }, team: { ok: true, gruppen: [] },
   fanListe: { ok: true, alle: a.ansicht === 'obmann', kannAendern: true, liste: fans }, instaBild: { ok: true, id: a.id, bild: BILD },
   instagram: Object.assign({ ok: true, beitraege: POSTS }, a.ansicht === 'obmann' ? { einrichtung: einr } : {}),
   news: { ok: true, news: [{ id: 'IG|1', art: 'insta', titel: 'Neu auf Instagram', datum: iso(-1), text: 'Sieg!', url: 'https://www.instagram.com/p/1/', link: '#instagram', insta: POSTS[0].id }], darfBearbeiten: a.ansicht === 'obmann' }
@@ -43,7 +44,7 @@ async function seite(browser, opt, dunkel, b, start) {
   return { page, ctx, fehler, gehe: async (h, w) => { await page.evaluate((x) => { location.hash = '#' + x; }, h); await page.waitForSelector(w); await page.waitForTimeout(150); } };
 }
 async function variante(browser, t, opt, dunkel) {
-  fans = [{ id: 'F0001', name: 'Oma', status: 'Aktiv', von: '', seit: new Date().toISOString(), bis: '' }, { id: 'abc', name: '', status: 'Offen', von: '', bis: new Date().toISOString(), seit: '' }, { id: 'F0002', name: 'Opa <u>', status: 'Gesperrt', von: 'Huber Sepp', seit: '', bis: '' }];
+  fans = [{ id: 'F0001', k: K1, name: 'Oma', status: 'Aktiv', von: '', seit: new Date().toISOString(), bis: '' }, { id: 'abc', name: '', status: 'Offen', von: '', bis: new Date().toISOString(), seit: '' }, { id: 'F0002', k: 'd'.repeat(24), name: 'Opa <u>', status: 'Gesperrt', von: 'Huber Sepp', seit: '', bis: '' }];
   einr = { token: false, am: '', fehler: '' };
   // Fan-QR einlösen
   let s = await seite(browser, opt, dunkel, null, '#fan=' + CODE), p = s.page; const bild = (n) => p.screenshot({ path: `${OUT}/zh-${t}-${n}.png` });
@@ -62,14 +63,18 @@ async function variante(browser, t, opt, dunkel) {
   await p.click('.insta-text summary'); ok(await p.isVisible('.insta-text details p'), t + ': Text aufklappen');
   const vorher = aufrufe.filter((x) => x.aktion === 'instaBild').length; await p.reload(); await p.waitForSelector('.insta-bild:not([hidden])'); ok(aufrufe.filter((x) => x.aktion === 'instaBild' && x.id === POSTS[0].id).length === 1, t + ': Bilder bleiben am Gerät gespeichert ' + vorher);
   await s.gehe('fanshop', '#fsRaster'); await s.gehe('start', '#formFanTeams'); await p.check('#formFanTeams [value="2LLD"]'); await p.click('#formFanTeams button'); await p.waitForTimeout(100); a = aufrufe.find((x) => x.aktion === 'fanKader'); ok(a.kader.join() === '2LLD,U18', t + ': Teams gespeichert');
-  await p.waitForTimeout(900); const fremd = aufrufe.filter((x) => !/^(ich|fan|fanPruefen|fanEinloesen|fanKader|instagram|instaBild|uebergabe)$/.test(x.aktion)).map((x) => x.aktion); ok(!fremd.length, t + ': keine fremden Anfragen ' + fremd);
+  await p.waitForTimeout(900); const fremd = aufrufe.filter((x) => !/^(ich|fan|fanPruefen|fanEinloesen|fanKader|instagram|instaBild|uebergabe|profilBild)$/.test(x.aktion)).map((x) => x.aktion); ok(!fremd.length, t + ': keine fremden Anfragen ' + fremd);
+  const foto = path.join(ROOT, 'icons/icon-192.png'); await p.setInputFiles('#fanBildDatei', foto); ok(/Zustimmung/.test(await p.textContent('#fanBild .meldung')) && !aufrufe.some((x) => x.aktion === 'profilBild'), t + ': Foto nur mit Zustimmung');
+  await p.check('#fanBildJa'); await p.setInputFiles('#fanBildDatei', foto); await p.waitForSelector('#fanBild .ava img'); a = aufrufe.find((x) => x.aktion === 'profilBild'); ok(a.zustimmung === true && /^data:image\/jpeg/.test(a.bild) && await passt(p), t + ': Fan-Foto gesendet'); await p.$eval('#fanBild', (x) => x.scrollIntoView({ block: 'center' })); await bild('9-fanfoto');
+  await p.click('#fanBildWeg'); await p.waitForFunction(() => !document.querySelector('#fanBild .ava img')); ok(aufrufe.some((x) => x.aktion === 'profilBild' && x.entfernen), t + ': Fan-Foto entfernt');
   await p.click('.fan-konto summary'); await p.click('#formFanWeg button'); await p.waitForSelector('#ansichtLogin:not([hidden])'); ok(!(await p.evaluate(() => localStorage.getItem('usce.token'))), t + ': Austritt meldet ab');
   ok(!s.fehler.length, t + ': keine Skriptfehler (Fan) ' + s.fehler.join('|')); await s.ctx.close();
   // Mitglied
-  s = await seite(browser, opt, dunkel, M, '#start'); p = s.page; await p.waitForSelector('.news-instabild img:not([hidden])'); ok(await p.$eval('.news-instabild img', (i) => i.clientHeight) === 120, t + ': Beitrag in den News'); await bild('6-news');
-  await p.click('#fanNeu'); await p.waitForSelector('#fanQr svg'); await p.click('#fanListeKnopf'); await p.waitForSelector('.fan-liste li'); await p.$eval('#fanKarte', (x) => x.scrollIntoView()); ok(await passt(p), t + ': Fan-Karte passt'); await bild('7-qr'); await p.$eval('.fan-liste', (x) => x.scrollIntoView({ block: 'center' })); await bild('8-liste');
+  s = await seite(browser, opt, dunkel, M, '#start'); p = s.page; await p.waitForSelector('.news-instabild img:not([hidden])'); ok(await p.$eval('.news-instabild img', (i) => i.clientHeight) === 120, t + ': Beitrag in den News'); await bild('6-news'); ok(!(await p.$('#fanKarte')), t + ': Fan-Karte nicht mehr auf der Startseite');
+  await s.gehe('profil', '.fan-kopf .ava img'); ok((await p.$$('.fan-kopf')).length === 2 && (await p.$$eval('.fan-name', (l) => l.map((x) => x.textContent).join())) === 'Oma,Opa <u>' && !(await p.$('#fanListeKnopf')), t + ': Fans mit Bild und Name im Profil');
+  await p.click('#fanNeu'); await p.waitForSelector('#fanQr svg'); await p.click('.fan-offen summary'); await p.click('[data-fan-kopf=F0001]'); await p.$eval('#fanKarte', (x) => x.scrollIntoView()); ok(await passt(p), t + ': Fan-Karte passt'); await bild('7-qr'); await p.$eval('.fan-koepfe', (x) => x.scrollIntoView({ block: 'center' })); await bild('8-liste');
   ok((await p.$$eval('.fan-liste button', (l) => l.map((x) => x.dataset.art).join())) === 'sperren,zurueckziehen', t + ': Mitglied sperrt und zieht zurück'); await p.click('[data-art=sperren]'); await p.waitForFunction(() => /gesperrt/.test(document.querySelector('#fanMeldung').textContent)); a = aufrufe.find((x) => x.aktion === 'fanStatus'); ok(a.id === 'F0001' && a.art === 'sperren', t + ': Sperren gesendet');
-  await p.evaluate((c) => { location.href = './?x=1#fan=' + c; }, CODE); await p.waitForSelector('#knopfFanZurueck'); await p.click('#knopfFanZurueck'); await p.waitForSelector('#fanKarte'); ok(true, t + ': angemeldet → zurück zur App');
+  await p.evaluate((c) => { location.href = './?x=1#fan=' + c; }, CODE); await p.waitForSelector('#knopfFanZurueck'); await p.click('#knopfFanZurueck'); await p.waitForSelector('#startNews'); ok(true, t + ': angemeldet → zurück zur App');
   ok(!s.fehler.length, t + ': keine Skriptfehler (Mitglied) ' + s.fehler.join('|')); await s.ctx.close();
   // Obmann
   s = await seite(browser, opt, dunkel, OB, '#instagram'); p = s.page; await p.waitForSelector('#instaEinrichtung .karte'); ok(/noch nicht eingerichtet/.test(await p.textContent('#instaEinrichtung')), t + ': Hinweis auf Einrichtung');

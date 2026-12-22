@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.49';
+const APP_VERSION = '0.9.51';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -1337,7 +1337,7 @@ function seiteStart(b) {
         <button type="submit" class="knopf knopf-klein">Ja, Mitgliederansicht dazunehmen</button>
         <button type="button" class="knopf knopf-leise knopf-klein" id="knopfMitgliedNein">Nein, danke</button>
         <p class="meldung" role="status" aria-live="polite"></p></form></section>` : ''}
-    ${fanKarteHtml(b)}`;
+    ${ansicht(b) === 'spieler' ? '' : fanKarteHtml(b)}`;   // 0.9.50: Mitglieder haben ihre Fans im Profil
 }
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
@@ -3467,6 +3467,7 @@ async function profilLaden(b) {
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
   profilBildBinden(r);
   if (r.social && $('profilBildKarte')) { $('profilBildKarte').insertAdjacentHTML('afterend', '<section class="karte" id="socialKarte"></section>'); socialKarte(r.social); }   // 0.9.47
+  if (!istGast(benutzer) && $('profilBildKarte')) { ($('socialKarte') || $('profilBildKarte')).insertAdjacentHTML('afterend', fanKarteHtml(benutzer)); fanKarteLaden(); }   // 0.9.50
   if ($('profilTrikot')) trikotProfilLaden();   // 0.9.20
   kindQrVerbinden(ziel);
   zahlungVerbinden(ziel);
