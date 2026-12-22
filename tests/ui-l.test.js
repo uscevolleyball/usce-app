@@ -76,12 +76,10 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.screenshot({ path: `${OUT}/l-${name}-laeuft.png` });
     // 0.9.7: Obmann ändert Haupttrainer:in im Termin (Ansicht Obmann)
     await page.evaluate(() => { location.hash = '#termine/L1'; });
-    await page.waitForSelector('form.ersatz', { state: 'attached' });
-    ok((await page.$$('.td-aktionen .trainer-zeile, .trainer-zeile')).length >= 2, name + ': Trainer:innen untereinander');
-    await page.evaluate(() => { document.querySelector('form.ersatz').closest('details').open = true; });
-    await page.selectOption('form.ersatz select', 'Scherholz Leni');
-    await page.click('form.ersatz button[type=submit]');
-    await page.waitForFunction(() => /statt Ibertsberger/.test(document.querySelector('form.ersatz .meldung').textContent));
+    await page.waitForSelector('[data-tw=ersatz]'); await page.click('[data-tw=ersatz]');
+    await page.click('.tw-person:has-text("Scherholz Leni")');
+    await page.click('.tw-liste[data-rolle=ersatz] button[type=submit]');
+    await page.waitForFunction(() => /statt Ibertsberger/.test(document.querySelector('.tw-liste .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'L1' && a.ersatz === 'Scherholz Leni'), name + ': Obmann trägt Vertretung ein');
     await page.screenshot({ path: `${OUT}/l-${name}-ersatz.png`, fullPage: true });
     ich = MARI;

@@ -1,4 +1,4 @@
-// Aufruf: node tests/backend-d.test.js backend/App.gs
+// Aufruf: node tests/backend-d.test.js backend/App.gs backend/Verein.gs
 // 0.6.0: Vertretung, Assistenz (Stunden in fremder Trainerdatei), Spieler:innen mit Zu-/Absage, Kraiwiesen-Verantwortliche
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
@@ -68,13 +68,14 @@ const obmann = {
     ['e2', plus(-1), 'So', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['e3', plus(3), 'Do', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['k1', plus(2), 'Di', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', 'Huber Sepp', '', 'geplant', '', '', 'Regel', '', ''],
-    ['alt', plus(-30), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', '']]),
-  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in']]),
+    ['alt', plus(-30), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
+    ['p3', plus(3), 'Do', '19:00', '21:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Bammer Philipp', '', 'geplant', '', '', 'Regel', '', '']]),
+  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in', '2.Trainer:in'], ['Do', 'Kleinfeld', '18:00', 'Ibertsberger Sebastian', 'Zöschg Jakob']]),
   'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
   'App-Einsätze': blatt([T, K]), 'App-Zusagen': blatt([T, K]),
 };
 const dateien = { 'DATEI-S': S, 'DATEI-P': P, 'DATEI-J': J };
-const cache = new Map();
+const cache = new Map(), props = {};
 const ctx = {
   console, JSON, Date, Math, String, Number, parseInt, isNaN, Object, Array,
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
@@ -83,6 +84,7 @@ const ctx = {
     computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
     getUuid: () => crypto.randomUUID(),
     formatDate: (d, tz, f) => f === 'HH:mm' ? '12:00' : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty(k, v) { props[k] = v; }, deleteProperty(k) { delete props[k]; } }) }, Logger: { log() {} },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
 };
@@ -214,5 +216,30 @@ assert.ok(String(S['Personal Calender'].zelle(pcZeile(plus(-1)), 4)).startsWith(
 assert.strictEqual(termin(call({ aktion: 'termine', token: philipp, alle: true }), 'e2').gefuehrtVon, 'Zöschg Jakob');
 assert.ok(call({ aktion: 'ersatzEntfernen', token: philipp, id: 'e2' }).ok, 'Obmann nimmt Vertretung zurück');
 assert.strictEqual(call({ aktion: 'terminErsatz', token: sepp, id: 'e2', ersatz: 'Zöschg Jakob' }).fehler, 'ROLLE');
+
+// ── 0.9.53: 2. Trainer:in ──
+const zt = (token, id, name) => call({ aktion: 'zweitTrainer', token, id, name }), z3 = grZeile(plus(3)), pc3 = pcZeile(plus(3));
+const e3 = () => termin(call({ aktion: 'termine', token: basti }), 'e3');
+let t3 = e3(); if (t3.gefuehrtVon) { assert.ok(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e3' }).ok); t3 = e3(); }
+assert.strictEqual(t3.zweit, 'Zöschg Jakob', 'laut Plan'); assert.ok(t3.kannZweit); assert.deepStrictEqual(t3.belegt, { 'Bammer Philipp': 'U18' }, 'leitet gleichzeitig');
+r = call({ aktion: 'termine', token: basti }); assert.ok(/^[0-9a-f]{24}$/.test(r.trainerKoepfe['Bammer Philipp'].k), 'Köpfe für die Auswahl');
+assert.strictEqual(zt(sepp, 'e3', 'Ohne Datei').fehler, 'ROLLE'); assert.strictEqual(zt(basti, 'e3', 'Erfunden').fehler, 'EINGABE');
+assert.ok(/zur selben Zeit U18/.test(zt(basti, 'e3', 'Bammer Philipp').text), 'Belegte abgelehnt'); assert.ok(/leitet dieses Training/.test(zt(basti, 'e3', 'Ibertsberger Sebastian').text));
+assert.ok(!zt(basti, 'k1', 'Zöschg Jakob').ok, 'Kraiwiesen nicht');
+J['Kleinfeld'].setze(z3, 2, 18 / 24); J['Kleinfeld'].setze(z3, 3, 20 / 24); J['Kleinfeld'].setze(z3, 4, 2 / 24);   // steht laut Plan schon in seiner Datei
+r = zt(basti, 'e3', ''); assert.ok(r.ok && /entfernt/.test(r.text), JSON.stringify(r)); t3 = e3(); assert.strictEqual(t3.zweit, ''); assert.strictEqual(t3.zweitGeplant, 'Zöschg Jakob');
+assert.ok(!t3.trainer.some(x => x.funktion === '2. Trainer:in')); assert.ok(/2\. Trainer:in: Kleinfeld/.test(J['Personal Calender'].zelle(pc3, 4)), 'Ausfall beim geplanten 2. Trainer');
+r = zt(basti, 'e3', 'zöschg jakob'); assert.ok(r.ok); assert.strictEqual(J['Personal Calender'].zelle(pc3, 4), '', 'zurück = Ausfall weg'); assert.strictEqual(e3().zweit, 'Zöschg Jakob'); assert.strictEqual(E.zelle(eZ('e3'), 11), '');
+// Anderer 2. Trainer bekommt die Stunden, beim Entfernen sind sie wieder weg (e1: laut Plan niemand)
+const z1b = grZeile(plus(1)); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), '');
+assert.ok(zt(basti, 'e1', 'Bammer Philipp').ok); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), 18 / 24); assert.strictEqual(termin(call({ aktion: 'termine', token: basti }), 'e1').zweit, 'Bammer Philipp');
+assert.ok(zt(philipp, 'e1', 'Zöschg Jakob').ok, 'Obmann darf auch'); assert.strictEqual(P['Kleinfeld'].zelle(z1b, 2), ''); assert.strictEqual(J['Kleinfeld'].zelle(z1b, 2), 18 / 24);
+assert.ok(zt(basti, 'e1', '').ok); assert.strictEqual(J['Kleinfeld'].zelle(z1b, 2), '');
+// 2. Trainer übernimmt als Ersatz → seine Stelle ist frei; Ersatz weg → Plan gilt wieder
+assert.ok(call({ aktion: 'terminErsatz', token: basti, id: 'e3', ersatz: 'Zöschg Jakob' }).ok); t3 = e3(); assert.strictEqual(t3.gefuehrtVon, 'Zöschg Jakob'); assert.strictEqual(t3.zweit, '');
+assert.ok(call({ aktion: 'ersatzEntfernen', token: basti, id: 'e3' }).ok); t3 = e3(); assert.strictEqual(t3.zweit, 'Zöschg Jakob'); assert.strictEqual(t3.gefuehrtVon || '', '');
+// Assistenz: wer 2. Trainer ist, geht nicht zusätzlich
+assert.ok(zt(basti, 'e2', 'Ohne Datei').ok); assert.ok(/schon 2\. Trainer/.test(call({ aktion: 'assistenz', token: basti, id: 'e2', namen: ['Ohne Datei'] }).text));
+assert.strictEqual(E.zelle(2, 11), '2. Trainer:in', 'Spalte nachgerüstet');
 
 console.log('Backend 0.6.0 (Vertretung, Assistenz, Spieler:innen): alle Prüfungen bestanden');

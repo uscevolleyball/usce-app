@@ -309,4 +309,20 @@ const sp = ctx.Sheets; ctx.Sheets = undefined; r = fin(); pruef(r.ok && /Google 
 r = call({ aktion: 'beitraegeOffen', token: philipp }); pruef(r.kannAbhaken && r.liste[0].zeile > 0 && r.liste[0].posten[0].feld === 'sem1', JSON.stringify(r.liste[0]));
 const o0 = r.liste.length; pruef(call(Object.assign({ aktion: 'mitgliedBezahlt', token: philipp, feld: 'sem1', wert: true }, r.liste[0])).ok, 'abhaken'); cache.clear();
 pruef(call({ aktion: 'beitraegeOffen', token: philipp }).liste.length === o0 - 1, 'danach nicht mehr offen');
+// ── 0.9.53: Einträge ändern und löschen ──
+const ein = (g, bez) => G(fin(), g).buchungen.find(x => x.bez === bez);
+let e = ein('Turniere & Fahrten', 'Linz'); const zl = e.zeile;
+pruef(e.pruef.length === 16 && e.roh['Fahrt €'] === '120,5' && G(fin(), 'Turniere & Fahrten').form.ausTeile, JSON.stringify(e));
+const kp = call({ aktion: 'finanzen', token: karl, ansicht: 'obmann' }); if (kp.ok) pruef(!G(kp, 'Turniere & Fahrten').buchungen.some(x => x.pruef), 'Prüfsumme nur für Admin');
+const aend = (tk, d) => call(Object.assign({ aktion: 'kassaBuchungAendern', token: tk, gruppe: 'Turniere & Fahrten', zeile: e.zeile, pruef: e.pruef, datum: '2026-12-02', bezeichnung: 'Linz 2', ein: '', aus: '', notiz: 'neu', extras: { 'Startgeld €': '50', Mannschaft: 'U16' } }, d));
+pruef(aend(philipp).fehler === 'ROLLE' && aend(karl).fehler === 'ROLLE', 'nur Admin ändert'); pruef(aend(basti, { pruef: 'x' }).fehler === 'STATUS', 'veraltete Karte'); pruef(aend(basti, { bezeichnung: '' }).fehler === 'EINGABE', 'Bezeichnung Pflicht'); pruef(aend(basti, { zeile: 1 }).fehler === 'STATUS', 'Zeile außerhalb');
+r = aend(basti); pruef(r.ok, JSON.stringify(r)); pruef(FIN.zelle(zl, 8) === FO && FIN.zelle(zl, 4) === 50 && FIN.zelle(zl, 5) === '' && FIN.zelle(zl, 3) === 'U16' && FIN.zelle(zl, 2) === 'Linz 2', 'Zeile geändert, Formel bleibt');
+pruef(aend(basti).fehler === 'STATUS', 'alte Prüfsumme gilt nicht mehr');
+e = ein('Turniere & Fahrten', 'Linz 2'); pruef(e.aus === 50 && e.datum === '2026-12-02' && e.notiz === 'neu', JSON.stringify(e));
+const weg = (tk, d) => call(Object.assign({ aktion: 'kassaBuchungLoeschen', token: tk, gruppe: 'Turniere & Fahrten', zeile: e.zeile, pruef: e.pruef }, d));
+pruef(weg(philipp).fehler === 'ROLLE' && weg(karl).fehler === 'ROLLE', 'nur Admin löscht'); pruef(weg(basti, { pruef: '' }).fehler === 'STATUS', 'ohne Prüfsumme nicht'); pruef(!!ein('Turniere & Fahrten', 'Linz 2'), 'noch da');
+const n0 = G(fin(), 'Turniere & Fahrten').buchungen.length; r = weg(basti); pruef(r.ok, JSON.stringify(r));
+pruef(!ein('Turniere & Fahrten', 'Linz 2') && G(fin(), 'Turniere & Fahrten').buchungen.length === n0 - 1 && FIN.zelle(zl, 8) === FO && FIN.zelle(zl, 2) === '', 'gelöscht, Zeile und Formel bleiben');
+const pr = obmann['App-Finanzprotokoll']; pruef(pr && pr.zelle(3, 4) === 'geändert' && pr.zelle(4, 4) === 'gelöscht' && /Linz 2/.test(pr.zelle(4, 5)) && pr.zelle(4, 7) === 'Ibertsberger Sebastian', 'Protokoll');
+r = buche({ gruppe: 'Turniere & Fahrten', art: 'ausgabe', bezeichnung: 'Neu', extras: { 'Fahrt €': '5' } }); pruef(r.ok && FIN.zelle(zl, 2) === 'Neu', 'freie Zeile wird wieder verwendet');
 console.log('backend-q: ' + ok + ' Prüfungen ok');

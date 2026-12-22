@@ -65,11 +65,14 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     ok(t.every((x) => x.n < 2 || x.punkte === x.n), `${tag}: ein Punkt je Karte ` + t.map((x) => x.punkte + '/' + x.n));
     ok(t.every((x) => x.l >= 0 && x.r <= g.viewport.width + 0.5), `${tag}: alle Stapel ohne Wischen sichtbar`);
     ok(t.every((x) => x.breit <= 1), `${tag}: Kartennamen nicht abgeschnitten ` + t.filter((x) => x.breit > 1).map((x) => x.titel));
-    ok(await page.$eval('#navi', (n) => /updates/.test(n.lastElementChild.dataset.reiter || n.lastElementChild.dataset.seite)), `${tag}: Updates ganz rechts`);
+    ok(await page.$eval('#navi', (n) => /updates/.test(n.firstElementChild.dataset.reiter || n.firstElementChild.dataset.seite)), `${tag}: Updates ganz links`);
     ok(await page.$$eval('#navi .st-punkte', (l) => l.every((p) => { const i = p.querySelectorAll('i'), r = p.closest('a').getBoundingClientRect(); return !i.length || (i[0].getBoundingClientRect().left > r.left + 2 && i[i.length - 1].getBoundingClientRect().right < r.right - 2); })), `${tag}: Punkte innerhalb der Taste`);
     if (gn !== 'pc') await page.bild(`navi-${gn}-${ans}-${thema}`);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${tag}: kein seitliches Überlaufen`);
     ok(!page.fehler.length, `${tag}: keine Skriptfehler ` + page.fehler.join(' | '));
+    const soll = { spieler: 'updates verein kalender buffet profil fanshop', trainer: 'updates verein kalender team abrechnung fanshop', obmann: 'updates verein kalender mitglieder finanzen fanshop', kassier: 'updates verein kassa fanshop' }[ans];
+    const ist = await page.$$eval('#navi a', (l) => l.map((a) => a.dataset.stapel || a.dataset.seite).join(' '));
+    ok(ist === soll, `${tag}: Reihenfolge der Stapel ${ist}`);
     if (gn === 'gross') {
       const tasten = await page.$$('#navi a'), a = await tasten[0].boundingBox(), z = await tasten[2].boundingBox();
       await page.mouse.move(a.x + a.width / 2, a.y + 25); await page.mouse.down(); await page.waitForTimeout(330);

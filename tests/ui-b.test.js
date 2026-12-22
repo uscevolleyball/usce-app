@@ -65,7 +65,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     for (const h of mitZweitem) {
       await page.goto('http://localhost:' + new URL(page.url()).port + '/' + h); await page.waitForSelector('.td');
       const d = await page.textContent('.td');
-      if (d.includes('2. Trainer:in') && d.includes('Zöschg Jakob')) { gefunden = true; break; }
+      if (d.includes('Haupttrainer') && /2\. Trainer/.test(d) && await page.$('.tt-zweit [title="Zöschg Jakob"]')) { gefunden = true; break; }
     }
     ok(gefunden, name + ': Trainer:innen mit Funktion in der Detailseite');
     await page.click('.td-zurueck'); await page.waitForSelector('#auswahlDetails');
