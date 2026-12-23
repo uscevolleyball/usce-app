@@ -1933,7 +1933,7 @@ body.mit-navi .insta-knopf.insta-gross { position: static; }
 .insta-bild { display: block; width: 100%; height: auto; max-height: 130vw; object-fit: cover; }
 .insta-bild[hidden] { display: none; }
 .insta-platz { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4rem; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); pointer-events: none; }
-/* 0.9.59: eine Blase um Bild und Text, Instagram-Zeichen sitzt auf der oberen linken Ecke */
+/* 0.9.61: eine Blase um Bild und Text, Instagram-Zeichen sitzt auf der oberen linken Ecke */
 .insta-blase { position: relative; padding: 12px 0 0 10px; }
 .insta-rahmen { overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--gold) 13%, var(--flaeche)); border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent); box-shadow: 0 3px 12px rgba(0, 0, 0, .18); }
 body .insta-knopf.insta-klein, body.mit-navi .insta-knopf.insta-klein { position: absolute; left: 0; top: 0; z-index: 1; width: 38px; height: 38px; }

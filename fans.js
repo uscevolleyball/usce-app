@@ -238,7 +238,7 @@ function instaText(roh) {
   return { kopf, absaetze, tags: Array.from(new Set(tags)) };
 }
 const instaFarbig = (t) => esc(t).replace(/(^|[\s(])([#@][\p{L}\p{N}_.]*[\p{L}\p{N}_])/gu, '$1<span class="insta-tag">$2</span>');
-/** 0.9.59 (Basti 23.12.): je Beitrag eine Nachrichtenblase, die Bild und Text umschließt, Instagram-Zeichen oben im Eck. Für den Reiter und die News. */
+/** 0.9.61 (Basti 23.12.): je Beitrag eine Nachrichtenblase, die Bild und Text umschließt, Instagram-Zeichen oben im Eck. Für den Reiter und die News. */
 function instaBeitrag(x) {
   const zeichen = `<span class="insta-knopf insta-klein" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>`;
   const t = instaText(x.text), p = (l) => l.map((a) => `<p>${instaFarbig(a)}</p>`).join('');
