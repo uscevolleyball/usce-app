@@ -295,7 +295,7 @@ pruef(zM1[11] === 'abgesagt' && /1 von mindestens 3/.test(zM1[12]) && zM1[15] ==
 pruef(pushes.length === 1 && pushes[0].an.join() === 'philipp@example.org,vera@example.org' && /fällt aus/.test(pushes[0].titel), 'Push an Zusage + Haupttrainer: ' + JSON.stringify(pushes));
 r = ctx.AppViertelstunde();
 pruef(r.geprueft === 0 && pushes.length === 1, 'kein zweites Mal');
-call({ aktion: 'trainingsRegelSpeichern', token: philipp, training: 'Mixed Hobby', min: 9, frist: 0, spaet: 3, auto: false });
+call({ aktion: 'trainingsRegelSpeichern', token: philipp, training: 'Mixed Hobby', min: 9, frist: 0, spaet: 3, auto: false, grund: false, erinnerung: true });
 TM.find(z => z[0] === 'n2')[3] = '12:40';
 r = ctx.AppViertelstunde();
 pruef(r.geprueft === 0, 'auto aus: keine Absage');

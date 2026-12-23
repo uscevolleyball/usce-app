@@ -3,6 +3,7 @@
 'use strict';
 
 const CACHE_NAME = 'usce-app-v80';
+const EMBLEM_CACHE = 'usce-emblem';   // bleibt bei einem App-Update erhalten
 const APP_DATEIEN = [
   './',
   './index.html',
@@ -37,7 +38,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((namen) => Promise.all(namen.filter((n) => n !== CACHE_NAME && n !== 'usce-insta').map((n) => caches.delete(n))))
+      .then((namen) => Promise.all(namen.filter((n) => n !== CACHE_NAME && n !== EMBLEM_CACHE && n !== 'usce-insta').map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
@@ -48,42 +49,52 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // später: Apps-Script-Aufrufe nie cachen
 
-  // Emblem: immer frisch vom Server (ohne HTTP-Cache), offline die letzte Version
+  // Emblem (0.9.62): sofort aus dem Gerät. Die App fragt danach mit ?pruefen=1 nach, ob es ein neues gibt (siehe emblemPruefen)
   if (url.pathname.endsWith('/emblem/aktuell.png')) {
-    const schluessel = new Request(url.origin + url.pathname);
-    event.respondWith(
-      fetch(schluessel, { cache: 'no-store' })
-        .then((antwort) => {
-          if (antwort.ok) {
-            const kopie = antwort.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(schluessel, kopie));
-          }
-          return antwort;
-        })
-        .catch(() => caches.match(schluessel))
-    );
+    event.respondWith(url.searchParams.has('pruefen') ? emblemPruefen(url) : emblemAntwort(url));
     return;
   }
 
-  // Seite: zuerst Netz (mit Rückfrage beim Server), offline aus dem Cache
+  // Seite (0.9.62): sofort aus dem Gerät, ohne auf das Netz zu warten. index.html wird NICHT einzeln nachgeladen:
+  // Alle App-Dateien kommen gemeinsam mit der neuen CACHE_NAME, sonst passt die Seite nicht zum Programm.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then((antwort) => {
-          if (antwort.ok) {
-            const kopie = antwort.clone();
-            caches.open(CACHE_NAME).then((c) => c.put('./index.html', kopie));
-          }
-          return antwort;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
+    const start = new URL('./', self.registration.scope).pathname;
+    if (url.pathname !== start && url.pathname !== start + 'index.html') return;   // andere Dateien normal öffnen
+    event.respondWith(ausDemGeraet('./index.html').then((r) => r || fetch(req)));
     return;
   }
 
   // Übrige App-Dateien: zuerst Cache (neue Versionen kommen über CACHE_NAME)
-  event.respondWith(caches.match(req).then((r) => r || fetch(req)));
+  event.respondWith(ausDemGeraet(req).then((r) => r || fetch(req)));
 });
+
+/** Datei aus dem Speicher dieser Version; sonst aus einem der übrigen Speicher. */
+const ausDemGeraet = (was) => caches.match(was, { cacheName: CACHE_NAME }).then((r) => r || caches.match(was));
+
+let emblemLaedt = null;   // gleichzeitige Anfragen teilen sich einen Abruf
+const emblemSchluessel = (url) => url.origin + url.pathname;
+
+async function emblemAntwort(url) {
+  const da = await caches.match(emblemSchluessel(url), { cacheName: EMBLEM_CACHE });
+  if (da) return da;
+  if (!emblemLaedt) emblemLaedt = emblemHolen(url, null).finally(() => { emblemLaedt = null; });
+  return (await emblemLaedt).clone();
+}
+
+/** Nur fragen, ob sich das Emblem geändert hat: 204 = unverändert (ein paar Byte), 200 = neues Bild. */
+async function emblemPruefen(url) {
+  const da = await caches.match(emblemSchluessel(url), { cacheName: EMBLEM_CACHE });
+  try {
+    const r = await emblemHolen(url, da && da.headers.get('ETag'));
+    return r.ok ? r : new Response(null, { status: 204 });
+  } catch (e) { return new Response(null, { status: 204 }); }   // offline: das bisherige bleibt
+}
+
+async function emblemHolen(url, etag) {
+  const r = await fetch(emblemSchluessel(url), { cache: 'no-store', headers: etag ? { 'If-None-Match': etag } : {} });
+  if (r.ok) await (await caches.open(EMBLEM_CACHE)).put(emblemSchluessel(url), r.clone());
+  return r;
+}
 
 // ── Push-Nachrichten (Firebase Cloud Messaging, nur Datennachrichten) ──
 // Jede Push-Nachricht muss sichtbar angezeigt werden (iOS entzieht sonst die Erlaubnis).

@@ -263,6 +263,8 @@ assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9', '
 call({ aktion: 'termine', token: uwe }); call({ aktion: 'team', token: uwe });
 assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9', 'Lesen macht den Cache nicht ungültig');
 call({ aktion: 'spitzname', token: basti, wert: 'Basti' });
+assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9', '0.9.62: Mitgliederliste bleibt bei fremden Änderungen im Cache');
+assert.ok(call({ aktion: 'neuLesen', token: basti }).ok);
 assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Direktgasse 1', 'nach einer Änderung frisch gelesen');
 assert.ok(call({ aktion: 'profilSpeichern', token: uwe, mobil: '0660 5555555', strasse: 'Neuweg 9', plz: '5301', ort: 'Eugendorf' }).ok);
 assert.strictEqual(call({ aktion: 'profil', token: uwe }).strasse, 'Neuweg 9');
@@ -614,6 +616,7 @@ const infoId = r.id;
 obmann['Sperren'].appendRow([de(plus(2)), 'VSE', '17:00', '19:00', 'Sperre VSE 17:00–19:00: Gemeinderat', 'Mail', '']);
 obmann['Sperren'].appendRow([de(plus(2)), 'VSE', '19:00', '21:00', 'zweite Zeile gleicher Tag', 'Mail', '']);
 obmann['Ferien'].appendRow(['Weihnachtsferien', de(plus(6)), de(plus(20))]);
+assert.ok(call({ aktion: 'neuLesen', token: basti }).ok);   // 0.9.62: direkt im Sheet geändert
 r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' });
 assert.ok(r.ok && !r.darfBearbeiten, JSON.stringify(r));
 const arten = r.news.map(n => n.art);
