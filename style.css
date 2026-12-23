@@ -1203,10 +1203,8 @@ body.mit-ansicht .kopf .emblem { align-self: flex-end; margin-bottom: -30px; }
 body.ansicht-zwei .kopf .emblem { width: 100px; height: 100px; margin-bottom: -64px; }
 body.mit-ansicht .kopf > .ansicht-leiste { padding-left: 112px; padding-right: 12px; }
 body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 124px; }
-.kopf > .ansicht-leiste.zwei-reihen { transform: translateY(59px); }
-.kopf > .ansicht-leiste.zwei-reihen .umschalter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; column-gap: 10px; flex: 0 1 380px; }
-.kopf > .ansicht-leiste.zwei-reihen .umschalter button { max-width: none; height: 34px; }
-.kopf > .ansicht-leiste.zwei-reihen::before { content: ''; position: absolute; left: 0; right: 0; top: 58px; height: 2px; background: var(--gold); z-index: -1; }
+.kopf > .ansicht-leiste.mit-stapel { transform: translateY(59px); }
+.kopf > .ansicht-leiste.mit-stapel::before { content: ''; position: absolute; left: 0; right: 0; top: 58px; height: 2px; background: var(--gold); z-index: -1; }
 body.ansicht-zwei #ansichtApp { padding-top: 66px; }
 @media (min-width: 700px) {
   .kopf .emblem { width: 104px; height: 104px; }
@@ -1308,8 +1306,8 @@ details.tr-karte[open] > summary { margin-bottom: .6rem; }
 .fs-kat { color: var(--text-leise); font-size: .8rem; margin: 0 0 6px; }
 .fs-text .fs-korb { margin-top: auto; }
 .knopf.fs-korb:disabled, .knopf.fs-korb[disabled] { background: #8a8a8a; color: #f2f2f2; opacity: .55; cursor: not-allowed; box-shadow: none; }
-.fs-dialog { width: min(92vw, 460px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 16px; }
-.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
+.fs-dialog, .fan-dialog { width: min(92vw, 460px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 16px; }
+.fs-dialog::backdrop, .fan-dialog::backdrop { background: rgba(0,0,0,.6); }
 .fs-dialog-bild { aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: var(--grund-2, #111); margin-bottom: 12px; }
 .fs-dialog-bild > img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fs-text .fs-korb { font-size: .82rem; padding: 0 6px; min-height: 40px; }
@@ -2075,3 +2073,41 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fe-karte .blaettern strong { white-space: nowrap; font-size: min(1em, 4.3vw); }
 @media (min-width: 700px) { .wr-wisch .fe-raster { grid-template-columns: 44px repeat(var(--tage), minmax(0, 1fr)); width: auto; } .fe-raster .wr-block { font-size: .8rem; } }
 @media (prefers-reduced-motion: reduce) { .fe-wartet { animation: none; opacity: .7; } }
+
+/* ── 0.9.63 (Basti 23.12.): Ansichten als Knopf-Stapel zwischen den beiden Goldstrichen, wischen wie bei den Karten ── */
+.kopf > .ansicht-leiste.mit-stapel { height: 58px; bottom: -2px; transform: translateY(100%); align-items: center; background: linear-gradient(180deg, #000, #0b0f0b); }
+.kopf > .ansicht-leiste.mit-stapel::before { top: auto; bottom: 0; z-index: 0; }
+/* links 34 px Zugabe zum Ausblenden: Der herausgezogene Knopf verschwindet weich, bevor er unter das (teils durchsichtige) Emblem gerät */
+.as-stapel { position: relative; flex: 0 1 264px; min-width: 0; height: 100%; margin-left: -34px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px); mask-image: linear-gradient(90deg, transparent, #000 34px); }
+.as-taste { position: absolute; left: 34px; right: 22px; pointer-events: auto; top: 14px; height: 38px; padding: 0; margin: 0; min-height: 0; border: 0; background: none; box-shadow: none; border-radius: 999px; font: inherit; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.as-taste:focus-visible { outline: 2px solid #f0d27a; outline-offset: 4px; }
+.as-karte { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 999px; overflow: hidden; will-change: transform; color: #d5ae49; border: 1px solid rgba(213,174,73,.7);
+  background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.03) 50%, rgba(255,255,255,.12)), #17201a;
+  box-shadow: inset 0 1.5px 1px -.5px rgba(255,255,255,.6), inset 0 -1.5px 1.5px -.5px rgba(255,255,255,.2), 0 3px 9px rgba(0,0,0,.55); }
+.as-karte::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: var(--dunkel, 0); }
+.as-karte.vorne { color: #1a1a1a; border-color: rgba(255,255,255,.5); background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.05) 48%, rgba(255,255,255,.2)), linear-gradient(135deg, #f0d27a, #d5ae49); }
+.as-karte b { font-size: .95rem; line-height: 1.15; white-space: nowrap; }
+.as-karte .st-punkte { margin-top: 3px; }
+.as-liste { position: absolute; right: 12px; top: calc(100% + 6px); width: min(230px, calc(100vw - 24px)); display: grid; gap: 6px; padding: 10px; box-sizing: border-box; border-radius: 22px; pointer-events: auto; z-index: 4; background: rgba(8,11,8,.94); border: 1px solid rgba(213,174,73,.6); box-shadow: 0 14px 34px rgba(0,0,0,.6); }
+.as-liste[hidden] { display: none; }
+.as-liste button { min-height: 44px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; color: #d5ae49; border: 1px solid rgba(213,174,73,.55); background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.03) 50%, rgba(255,255,255,.1)), #17201a;
+  box-shadow: inset 0 1.5px 1px -.5px rgba(255,255,255,.55), 0 3px 8px rgba(0,0,0,.4); animation: as-auf .2s ease both; animation-delay: calc(var(--i) * 25ms); }
+.as-liste button.aktiv { color: #1a1a1a; border-color: rgba(255,255,255,.45); background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.05) 48%, rgba(255,255,255,.2)), linear-gradient(135deg, #f0d27a, #d5ae49); }
+@keyframes as-auf { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .as-liste button { animation: none; } }
+/* Fan-Ansicht */
+.fan-folge { list-style: none; padding: 0; margin: 0 0 14px; }
+.fan-folge li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rand); }
+.fan-folge li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.fan-news { display: grid; gap: 18px; }
+.fan-abo { border: 0; padding: 0; margin: 10px 0; }
+.fan-abo[open] > summary { margin-bottom: 10px; }
+#fanScan { margin-bottom: 8px; }
+.fan-abo > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.fan-abo > summary::-webkit-details-marker { display: none; }
+.fan-vorbei { margin-top: 16px; }
+.fan-kamera { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 1 / 1; margin-bottom: 10px; }
+.fan-kamera[hidden] { display: none; }
+.fan-kamera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fan-kamera i { position: absolute; inset: 17%; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+.fan-scan form { margin-top: 14px; }

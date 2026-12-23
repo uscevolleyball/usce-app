@@ -22,7 +22,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
     for (const [wer, ans] of [[MITGLIED, 'spieler'], [OBMANN, 'obmann'], [OBMANN, 'kassier']]) {
       const tag = name + '/' + wer.vorname + '/' + ans;
       const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-      await ctx.addInitScript((a) => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.ansicht', a); localStorage.setItem('usce.mitgliedFrage', 'nein'); } catch (e) { /* leer */ } }, ans);
+      await ctx.addInitScript((a) => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', a); localStorage.setItem('usce.mitgliedFrage', 'nein'); } catch (e) { /* leer */ } }, ans);
       const page = await ctx.newPage();
       const fehler = []; page.on('pageerror', e => fehler.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
       const aufrufe = [], wer2 = Object.assign({}, wer);

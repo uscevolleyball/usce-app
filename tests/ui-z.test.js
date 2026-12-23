@@ -61,7 +61,7 @@ async function seite(browser, opt, b, init) {
   for (const [name, opt, hell] of [['iphone', devices['iPhone 13'], false], ['iphone-hell', devices['iPhone 13'], true]]) {
     regelnOffen = true;
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
-    await page.evaluate((h) => { localStorage.setItem('usce.ansicht', 'trainer'); if (h) localStorage.setItem('usce.thema', 'hell'); }, hell);
+    await page.evaluate((h) => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); if (h) localStorage.setItem('usce.thema', 'hell'); }, hell);
     await page.goto('http://localhost:8795/#termine'); await page.reload();
     await page.waitForSelector('dialog.regel-dialog[open]', { timeout: 10000 });
     const te = await page.$$eval('.te-punkt .pb-knopf', (l) => l.map((k) => ({ t: k.textContent.trim(), svg: !!k.querySelector('svg'), h: k.getBoundingClientRect().height, deko: getComputedStyle(k).textDecorationLine })));

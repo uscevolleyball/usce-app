@@ -28,7 +28,7 @@ const E = (zeile, bez, ein) => ({ zeile, pruef: 'p' + zeile, roh: {}, datum: '20
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': 'dunkel' });
+    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': 'dunkel' });
   const page = await ctx.newPage(), fehler = []; page.on('pageerror', (e) => fehler.push(e.message));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
   await page.route(API, async (r) => {
@@ -80,7 +80,7 @@ const E = (zeile, bez, ein) => ({ zeile, pruef: 'p' + zeile, roh: {}, datum: '20
   await page.evaluate(() => { location.hash = '#termine/neu'; }); await page.waitForFunction(() => /2 Absagen/.test((document.querySelector('[data-zone=ab]') || {}).textContent)); ok(true, 'neuer Stand beim Zurückkommen');
 
   // ── Finanzen ──
-  await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#fin-sponsoren'; }); await page.reload(); await page.waitForSelector('.fin-eintrag'); await nieLeer();
+  await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#fin-sponsoren'; }); await page.reload(); await page.waitForSelector('.fin-eintrag'); await nieLeer();
   const gruppenVorher = zahl('kassaGruppen');
   ms = await dauer(() => page.click('[data-fin-neu]'), () => !!document.querySelector('#formAntrag')); ok(ms < 500 && zahl('kassaGruppen') === gruppenVorher, `Formular nach ${ms} ms offen, ohne Anfrage`);
   await page.click('[data-art=einnahme]'); await page.fill('[name=betrag]', '200'); await page.fill('#formAntrag [name=bezeichnung]', 'Neue Firma');

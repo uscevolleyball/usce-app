@@ -1,0 +1,1 @@
+jsQR 1.4.0 (npm: jsqr), Apache License 2.0 (siehe LICENSE), © Cozmo. Unverändert. Wird nur geladen, wenn das Gerät QR-Codes nicht selbst lesen kann.

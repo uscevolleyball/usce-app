@@ -14,7 +14,7 @@ const srv = http.createServer((q, r) => {
 const URL0 = 'http://localhost:' + (process.env.PORT || 8811) + '/', API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'eltern', shop: true };
+const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler', 'admin'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'eltern', shop: true };
 const T = (id, n, extra) => Object.assign({ id, datum: iso(n), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'U13, U14', ort: 'VS Eugendorf', halle: 'VSE', haupt: OB.name, status: 'geplant', grund: '', hinweis: '', meins: true,
   grundAnzeige: 'haupt', trainer: [{ funktion: 'Haupttrainer:in', name: OB.name }], assistenz: [], zusagen: { zu: ['A', 'B', 'C'], ab: ['D'] } }, extra || {});
 const TERMINE = () => ({ ok: true, stand: new Date().toISOString(), von: iso(0), bis: iso(42), ferien: [], sperren: [], kaderListe: ['U13', 'U14'], auswahl: { kader: [], coTrainings: false }, trainerListe: [OB.name], rueckblick: [],
@@ -78,6 +78,7 @@ const ANTW1 = (() => {
 const K1 = 'f'.repeat(24);
 const ANTW = (a) => {
   const mehr = {
+    fan: { ok: true, selbst: true, heute: iso(0), kaderListe: ['U13'], lieblinge: ['U13'], name: 'Sebastian', von: 'Sebastian', folgt: [{ id: 'x', name: 'Sebastian', kader: ['U13'], erste: true }], spieltage: [{ datum: iso(3), beginn: '10:00', kader: ['U13'], bezeichnung: 'Turnier', ort: 'VS Eugendorf', heim: true, live: {} }] },   // 0.9.63
     termine: Object.assign(TM(), { kannAlles: true }),
     profil: Object.assign({}, ANTW0({ aktion: 'profil' }), { weitere: [], kindQrIds: ['M0001'] }),
     fanListe: { ok: true, kannAendern: true, liste: [{ n: 'f0001', name: 'Oma', k: K1, von: OB.name, status: 'aktiv' }] }, fanStatus: { ok: true },
@@ -143,11 +144,11 @@ async function durchgehen(page, id, handy, bild) {
 
 (async () => {
   const browser = await chromium.launch(), nurGeraet = process.argv[4], nurAnsicht = process.argv[5], nurTour = process.argv[6];
-  for (const geraet of Object.keys(GERAETE).filter((g) => !nurGeraet || g === nurGeraet)) for (const start of ['spieler', 'trainer', 'obmann', 'kassier'].filter((v) => !nurAnsicht || v === nurAnsicht)) {
+  for (const geraet of Object.keys(GERAETE).filter((g) => !nurGeraet || g === nurGeraet)) for (const start of ['fan', 'spieler', 'trainer', 'obmann', 'kassier'].filter((v) => !nurAnsicht || v === nurAnsicht)) {
     KOEPFE = [K('b', 'Anni', 'zu'), K('c', 'Ben', 'zu'), K('d', 'Cleo', 'zu'), K('e', 'Dora', 'ab')]; WARTET = false; SOZ = [];
     const ctx = await browser.newContext({ ...GERAETE[geraet], serviceWorkers: 'block' });
     await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-      { 'usce.tutorial.start': 'test', 'usce.wer': 'eltern', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': start, 'usce.token': 'T', 'usce.benutzer': JSON.stringify(OB), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de' });
+      { 'usce.tutorial.start': 'test', 'usce.wer': 'eltern', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': start, 'usce.token': 'T', 'usce.benutzer': JSON.stringify(OB), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de' });
     const page = await ctx.newPage(), fehler = [], offen = [];
     page.on('pageerror', (e) => fehler.push(e.message + ' @ ' + String(e.stack || '').split('\n')[1]));
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
@@ -155,7 +156,7 @@ async function durchgehen(page, id, handy, bild) {
     await page.goto(URL0 + '#hilfe'); await page.waitForSelector('.tut-kapitel');
     const touren = (await page.evaluate(() => THEMEN.filter((t) => t.tour).map((t) => t.id))).filter((x) => !nurTour || x === nurTour);
     for (const id of touren) {
-      await page.evaluate((v) => { localStorage.setItem('usce.ansicht', v); localStorage.removeItem('usce.terminsicht'); appZeigen(benutzer); }, start);
+      await page.evaluate((v) => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', v); localStorage.removeItem('usce.terminsicht'); appZeigen(benutzer); }, start);
       const r = await durchgehen(page, id, geraet !== 'pc', nurTour ? (n) => page.screenshot({ path: `${OUT}/zp-${geraet}-${start}-${id}-${n}.png` }) : null);
       ok(!r.probleme.length, `${geraet}/${start}: ${id} (${r.tipps} Tipps) ${r.probleme.join(' | ')}`);
       if (nurTour || process.env.WEG) console.log('    ' + r.weg.join('\n    '));

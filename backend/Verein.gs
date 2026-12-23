@@ -5215,7 +5215,7 @@ function appSocialStart_(b, h) {
 
 var APP_TAB_FANS = 'App-Fans', APP_FAN_DOMAIN = 'fan.usce.invalid', APP_FAN_TAGE = 7;
 var APP_KOPF_FANS = ['Code (Hash)', 'Fan-ID', 'Name', 'Eingeladen von (E-Mail)', 'Eingeladen von', 'Erstellt', 'Gültig bis', 'Angemeldet am', 'Status', 'Lieblingskader', 'Gesperrt von'];
-var APP_FAN_ST = { OFFEN: 'Offen', AKTIV: 'Aktiv', GESPERRT: 'Gesperrt' };
+var APP_FAN_ST = { OFFEN: 'Offen', AKTIV: 'Aktiv', GESPERRT: 'Gesperrt', FOLGT: 'Folgt' };   // 0.9.63: Folgt = weiterer eingelöster Code desselben Fans (gleiche Fan-ID)
 
 function appIstFan_(email) { return new RegExp('@' + APP_FAN_DOMAIN.replace(/\./g, '\\.') + '$').test(String(email || '')); }
 function appFanMail_(id) { return String(id).toLowerCase() + '@' + APP_FAN_DOMAIN; }
@@ -5236,6 +5236,87 @@ function appFanBenutzer_(email) {
   if (!f) return null;
   return { name: f.name, vorname: f.name, email: email, rollen: ['fan'], trainerDatei: '', kader: [], coTrainings: false, spielt: [], mitgliedsId: '',
     sichtbar: APP_SICHTBAR_VORSTAND, unterschrift: '', zeile: 0, fan: { id: id, zeile: f.zeile, lieblinge: f.kader, von: appVorname_(f.von) } };
+}
+// ── 0.9.63 (Basti 23.12.): Ein Fan folgt Personen – jeder eingelöste Code ist eine davon. Im Kalender stehen die Spiele ihrer Kader. ──
+/** Eindeutiger Schlüssel einer Zeile für die App: Fan-ID, bei weiteren Codes mit Zusatz, bei offenen der Anfang des Hashs. */
+function appFanSchluessel_(x) {
+  return x.status === APP_FAN_ST.FOLGT ? x.id + '-' + appFanFolgeId_(x) : x.id || x.hash.slice(0, 16);
+}
+function appFanFolgeId_(x) { return appHash_(x.mail + '|' + x.von).slice(0, 12); }
+/** Kader der Person, die eingeladen hat (Eltern-Zugang: das Kind, für das der Code erstellt wurde; Trainer:innen: auch ihre Trainerkader). */
+function appFanKaderVon_(x) {
+  var b = x.mail && !appIstFan_(x.mail) ? appBenutzer_(x.mail) : null;
+  if (!b) return [];
+  var kind = appNorm_(b.name) === appNorm_(x.von) ? null : appKinderVon_(b).filter(function (k) { return appNorm_(k.name) === appNorm_(x.von); })[0];
+  var l = kind ? kind.kader : b.spielt.concat(appHatRolle_(b, 'trainer') ? b.kader : []);
+  return l.filter(function (k, i) { return k && l.indexOf(k) === i; });
+}
+/** Wem folgt der Fan? Nur Vorname und Kader; „erste“ = damit kam er in die App. */
+function appFanFolgt_(o, id) {
+  return appFanZeilen_(o).filter(function (x) { return x.id === id && (x.status === APP_FAN_ST.AKTIV || x.status === APP_FAN_ST.FOLGT); }).map(function (x) {
+    return { id: appFanFolgeId_(x), name: appVorname_(x.von), kader: appFanKaderVon_(x), erste: x.status === APP_FAN_ST.AKTIV };
+  });
+}
+function appFanAlleKader_(folgt) {
+  var l = [];
+  folgt.forEach(function (f) { f.kader.forEach(function (k) { if (l.indexOf(k) < 0) l.push(k); }); });
+  return l.sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); });
+}
+/** Neue Fan-ID: fortlaufend und nie doppelt vergeben – sonst würde eine alte Anmeldung nach dem Löschen zu einem anderen Fan passen. Nur unter Sperre aufrufen. */
+function appFanNeueId_() {
+  var p = PropertiesService.getScriptProperties(), nr = Number(p.getProperty('FAN_NR') || 0) + 1;
+  p.setProperty('FAN_NR', String(nr));
+  return 'F' + ('000' + nr).slice(-Math.max(4, String(nr).length));
+}
+/** Ansicht „Fan“ der App-Betreuung (Admin): eigener Fan-Zugang, der mit dem eigenen Profil verknüpft ist. Entsteht beim ersten Öffnen. null = gesperrt. */
+function appFanSelbst_(b) {
+  var key = appHash_(b.email).slice(0, 16), o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var finde = function () { var id = appJsonProp_('FAN_SELBST')[key]; return id ? appFanZeilen_(o).filter(function (x) { return x.id === id && x.status !== APP_FAN_ST.FOLGT; })[0] : null; };
+  var f = finde();
+  if (!f) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      f = finde();
+      if (!f) {
+        var s = appFanTab_(o), id = appFanNeueId_(), jetzt = new Date(), alle = appJsonProp_('FAN_SELBST');
+        s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(b.vorname || b.name), b.email, b.name, jetzt, jetzt, jetzt, APP_FAN_ST.AKTIV, '', '']]);
+        alle[key] = id; appJsonPropSetzen_('FAN_SELBST', alle);
+        f = finde();
+      }
+    } finally { lock.releaseLock(); }
+  }
+  var fan = f ? appFanBenutzer_(appFanMail_(f.id)) : null;
+  if (fan) fan.fan.selbst = true;
+  return fan;
+}
+/** Weiteren Fan-Code einlösen: Der Fan folgt damit noch jemandem. */
+function appFanFolgen_(b, a) {
+  if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
+  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), f;
+  lock.waitLock(20000);
+  try {
+    f = appFanCode_(o, a.code);
+    if (!f) return appFehler_('EINLADUNG', 'Dieser Fan-Code ist ungültig, abgelaufen oder schon verwendet. Bitte um einen neuen.');
+    if (appFanZeilen_(o).some(function (x) { return x.id === b.fan.id && x.mail === f.mail && x.von === f.von; })) return appFehler_('EINGABE', appVorname_(f.von) + ' folgst du schon.');
+    appFanTab_(o).getRange(f.zeile, 1, 1, APP_KOPF_FANS.length).setValues([['', b.fan.id, appFanText_(b.name), f.mail, f.von, f.erstellt, f.bis, new Date(), APP_FAN_ST.FOLGT, '', '']]);
+  } finally { lock.releaseLock(); }
+  if (!b.fan.selbst) appPushAn_([f.mail], { titel: 'Neuer Fan: ' + b.name, text: 'Hat deinen Fan-Code verwendet.', url: './#profil', tag: 'fan-' + b.fan.id });
+  var kader = appFanKaderVon_(f);
+  return { ok: true, text: 'Du folgst jetzt ' + appVorname_(f.von) + (kader.length ? ' (' + kader.join(', ') + ')' : '') + '.' };
+}
+/** Einer Person nicht mehr folgen. Die erste bleibt: Mit ihrem Code kam der Fan in die App. */
+function appFanEntfolgen_(b, a) {
+  if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var f = appFanZeilen_(o).filter(function (x) { return x.id === b.fan.id && x.status === APP_FAN_ST.FOLGT && appFanFolgeId_(x) === String(a.id || ''); })[0];
+    if (!f) return appFehler_('EINGABE', 'Nicht gefunden – bitte neu laden.');
+    appFanTab_(o).deleteRow(f.zeile);
+    return { ok: true, text: 'Du folgst ' + appVorname_(f.von) + ' nicht mehr.' };
+  } finally { lock.releaseLock(); }
 }
 function appFanDarfEinladen_(b) { return !b.fan && !appIstNurGast_(b) && !(b.mitgliedsId && appGesperrtInaktiv_(b)); }
 
@@ -5265,7 +5346,7 @@ function appFanPruefen_(a) {
   if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), f = appFanCode_(o, a.code);
   if (!f) return appFehler_('EINLADUNG', 'Dieser Fan-Code ist ungültig, abgelaufen oder schon verwendet. Bitte um einen neuen.');
-  return { ok: true, von: appVorname_(f.von), kaderListe: appFanKaderListe_(o) };
+  return { ok: true, von: appVorname_(f.von), kader: appFanKaderVon_(f), kaderListe: appFanKaderListe_(o) };
 }
 function appFanEinloesen_(a) {
   if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
@@ -5277,10 +5358,7 @@ function appFanEinloesen_(a) {
   try {
     f = appFanCode_(o, a.code);
     if (!f) return appFehler_('EINLADUNG', 'Dieser Fan-Code ist ungültig, abgelaufen oder schon verwendet. Bitte um einen neuen.');
-    // fortlaufend und nie doppelt vergeben – sonst würde eine alte Anmeldung nach dem Löschen zu einem anderen Fan passen
-    var p = PropertiesService.getScriptProperties(), nr = Number(p.getProperty('FAN_NR') || 0) + 1;
-    p.setProperty('FAN_NR', String(nr));
-    id = 'F' + ('000' + nr).slice(-Math.max(4, String(nr).length));
+    id = appFanNeueId_();
     appFanTab_(o).getRange(f.zeile, 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(name), f.mail, f.von, f.erstellt, f.bis, new Date(), APP_FAN_ST.AKTIV, kader.join(', '), '']]);
   } finally { lock.releaseLock(); }
   var mail = appFanMail_(id), sz = appSitzungAnlegen_(mail, a.geraet), b = appFanBenutzer_(mail);
@@ -5308,14 +5386,16 @@ function appFan_(b) {
     }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); }) };
     appCacheSchreiben_(key, d, 300);
   }
-  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: b.fan.lieblinge, von: b.fan.von, bild: appBildLesen_(appPersonKey_(b.email, b.name)), stand: new Date().toISOString() };
+  // 0.9.63: Lieblingskader = Kader der Personen, denen der Fan folgt; nur wenn dort nichts steht, gilt die frühere eigene Auswahl
+  var folgt = appFanFolgt_(SpreadsheetApp.openById(APP.OBMANN_ID), b.fan.id), kader = appFanAlleKader_(folgt);
+  return { ok: true, heute: hIso, kaderListe: d.kaderListe, spieltage: d.spieltage, lieblinge: kader.length ? kader : b.fan.lieblinge, folgt: folgt, selbst: !!b.fan.selbst, name: b.name, von: b.fan.von, bild: appBildLesen_(appPersonKey_(b.email, b.name)), stand: new Date().toISOString() };
 }
 function appFanKader_(b, a) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), kader = appFanKaderPruefen_(o, a.kader), lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var f = appFanZeilen_(o).filter(function (x) { return x.id === b.fan.id; })[0];
+    var f = appFanZeilen_(o).filter(function (x) { return x.id === b.fan.id && x.status !== APP_FAN_ST.FOLGT; })[0];
     if (!f) return appFehler_('SITZUNG', 'Kein Zugang mehr.');
     appFanTab_(o).getRange(f.zeile, 10).setValue(kader.join(', '));
   } finally { lock.releaseLock(); }
@@ -5331,8 +5411,11 @@ function appFanEntfernen_(id) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), mail = appFanMail_(id), f;
   lock.waitLock(20000);
   try {
-    f = appFanZeilen_(o).filter(function (x) { return x.id === id; })[0];
-    if (f) appFanTab_(o).deleteRow(f.zeile);
+    var weg = appFanZeilen_(o).filter(function (x) { return x.id === id; });   // 0.9.63: samt allen weiteren Codes, von unten nach oben
+    f = weg[0];
+    weg.reverse().forEach(function (x) { appFanTab_(o).deleteRow(x.zeile); });
+    var p = PropertiesService.getScriptProperties(), tok = p.getProperty('icsTok:' + mail);
+    if (tok) { p.deleteProperty('ics:' + appHash_(tok)); p.deleteProperty('icsTok:' + mail); }
     var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1;
     if (n > 0) {
       var w = s.getRange(APP.R0, 2, n, 1).getValues();
@@ -5348,7 +5431,7 @@ function appFanListe_(b, a) {
   var liste = appFanZeilen_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) {
     return (alle || x.mail === b.email) && (x.status !== APP_FAN_ST.OFFEN || (x.bis instanceof Date && x.bis >= jetzt));
   }).map(function (x) {
-    return { id: x.id || x.hash.slice(0, 16), k: x.id ? appKeyHash_(appPersonKey_(appFanMail_(x.id), x.name)) : '', name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
+    return { id: appFanSchluessel_(x), k: x.id ? appKeyHash_(appPersonKey_(appFanMail_(x.id), x.name)) : '', name: x.name, status: x.status, von: alle ? x.von : '', bis: x.bis instanceof Date ? x.bis.toISOString() : '', seit: x.seit instanceof Date ? x.seit.toISOString() : '' };
   });
   return { ok: true, alle: alle, liste: liste, kannAendern: !b.nurLesen, stand: new Date().toISOString() };
 }
@@ -5357,9 +5440,9 @@ function appFanStatus_(b, a) {
   if (!appFanDarfEinladen_(b)) return appFehler_('ROLLE', 'Nur für Vereinsmitglieder.');
   var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen, id = String(a.id || ''), art = String(a.art || '');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var f = appFanZeilen_(o).filter(function (x) { return id && (x.id || x.hash.slice(0, 16)) === id && (obmann || x.mail === b.email); })[0];
+  var f = appFanZeilen_(o).filter(function (x) { return id && appFanSchluessel_(x) === id && (obmann || x.mail === b.email); })[0];
   if (!f) return appFehler_('EINGABE', 'Nicht gefunden – bitte neu laden.');
-  if (art === 'loeschen' && f.id) {
+  if (art === 'loeschen' && f.id && f.status !== APP_FAN_ST.FOLGT) {
     if (!obmann) return appFehler_('ROLLE', 'Löschen kann nur der Obmann.');
     appFanEntfernen_(f.id);
     return { ok: true, text: f.name + ' gelöscht.' };
@@ -5368,9 +5451,10 @@ function appFanStatus_(b, a) {
   lock.waitLock(20000);
   try {
     var s = appFanTab_(o);
-    f = appFanZeilen_(o).filter(function (x) { return (x.id || x.hash.slice(0, 16)) === id; })[0];
+    f = appFanZeilen_(o).filter(function (x) { return appFanSchluessel_(x) === id; })[0];
     if (!f) return appFehler_('EINGABE', 'Nicht gefunden – bitte neu laden.');
     if (art === 'zurueckziehen' && f.status === APP_FAN_ST.OFFEN) { s.deleteRow(f.zeile); return { ok: true, text: 'Fan-Code zurückgezogen.' }; }
+    if (art === 'entfernen' && f.status === APP_FAN_ST.FOLGT) { s.deleteRow(f.zeile); return { ok: true, text: f.name + ' folgt ' + (f.mail === b.email ? 'dir' : appVorname_(f.von)) + ' nicht mehr.' }; }   // 0.9.63
     if (art === 'sperren' && f.status === APP_FAN_ST.AKTIV) {
       s.getRange(f.zeile, 9).setValue(APP_FAN_ST.GESPERRT); s.getRange(f.zeile, 11).setValue(b.name);
       return { ok: true, text: f.name + ' gesperrt.' };

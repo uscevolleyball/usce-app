@@ -62,7 +62,7 @@ async function seite(browser, opt, b, init) {
     regelnOffen = true;
     // 1) Trainer: Einrichtung mit Pflichtfrage „Absage nur mit Begründung?“
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
     await page.goto('http://localhost:8792/#termine'); await page.reload();
     await page.waitForSelector('dialog.regel-dialog[open]', { timeout: 10000 });
     ok(/Einrichtung/.test(await page.textContent('dialog.regel-dialog h2')) && await page.$$eval('.te-punkt', l => l.length) === 4, name + ': Ersteinrichtung mit 4 freiwilligen Punkten');

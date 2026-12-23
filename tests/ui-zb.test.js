@@ -63,7 +63,7 @@ async function seite(browser, opt, b, init) {
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const { ctx, page, fehler } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.anwKader', 'U18 T1'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.anwKader', 'U18 T1'); });
     await page.goto('http://localhost:8794/#anwesenheit'); await page.reload();
     await page.waitForSelector('.anw-zeile');
     ok(await page.$eval('.anw-zeile .anw-verlauf', (v) => v.hidden), name + ': Verlauf zunächst zu');

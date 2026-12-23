@@ -56,7 +56,7 @@ async function seite(browser, opt, b, init) {
     durchgefuehrt = false;
     // 1) Trainer: Woche mit 3 Tagen, Tagesansicht per Tipp, Monat → Tag
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
     await page.goto('http://localhost:8791/#termine'); await page.reload();
     await page.waitForSelector('.wr-wisch .wr-spalte');
     const w = await page.evaluate(() => { const s = document.querySelector('.wr-wisch'), sp = s.querySelector('.wr-spalte'); return { sicht: s.clientWidth, spalte: sp.getBoundingClientRect().width, breit: s.scrollWidth }; });

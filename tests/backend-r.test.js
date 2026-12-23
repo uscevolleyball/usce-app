@@ -219,12 +219,12 @@ pruef(!obmann['App-Benutzer'].z.some(z => /fan\.usce/.test(String(z[2]))), 'steh
 pruef(!call({ aktion: 'fanEinloesen', code, name: 'Zweiter' }).ok, 'nur einmal gültig');
 pruef(pushes.length === 1 && pushes[0].an.join() === 'sepp@example.org', 'nur die einladende Person wird informiert');
 r = call({ aktion: 'fan', token: fan }); const tx = JSON.stringify(r);
-pruef(r.ok && r.spieltage.some(x => x.kader.join() === 'U18,Kleinfeld' && x.heim) && r.lieblinge.join() === 'U18', tx);
+pruef(r.ok && r.spieltage.some(x => x.kader.join() === 'U18,Kleinfeld' && x.heim) && r.lieblinge.join() === 'Hobby Kraiwiesn' && r.folgt.length === 1, tx);   // 0.9.63: Kader der Person, der man folgt
 pruef(!EMB.some(e => tx.includes(e)), 'keine Namen/Adressen');
 pruef(Object.keys(r.spieltage[0]).sort().join() === 'beginn,bezeichnung,datum,heim,kader,live,ort', 'nur Team-Felder ' + Object.keys(r.spieltage[0]));
 // alles andere ist gesperrt – jede Aktion aus dem Verteiler
 const alle = [...new Set([...src.matchAll(/case '(\w+)':\s*return appMitSitzung_/g)].map(m => m[1]))];
-const darf = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanAustreten', 'instagram', 'instaBild', 'profilBild'];
+const darf = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'kalenderAbo', 'instagram', 'instaBild', 'profilBild'];
 const offen = alle.filter(a => !darf.includes(a)).filter(a => ['spieler', 'trainer', 'obmann', 'kassier', ''].some(an => call({ aktion: a, token: fan, ansicht: an }).fehler !== 'ROLLE'));
 pruef(alle.length > 100 && !offen.length, alle.length + ' Aktionen, offen: ' + offen);
 pruef(call({ aktion: 'gast', token: sepp }).fehler === 'ROLLE' && call({ aktion: 'fan', token: basti }).fehler === 'ROLLE', 'Mitglieder sind keine Fans');
@@ -253,6 +253,41 @@ for (let i = 0; i < 25; i++) pruef(call({ aktion: 'fanQr', token: toni }).ok, 'C
 pruef(call({ aktion: 'fanListe', token: toni }).liste.length === 25, 'kein Limit (Basti 22.12.)');
 r = call({ aktion: 'fanListe', token: toni }).liste[0]; pruef(r.status === 'Offen' && call({ aktion: 'fanStatus', token: toni, id: r.id, art: 'zurueckziehen' }).ok && call({ aktion: 'fanQr', token: toni }).ok, 'zurückziehen');
 FT.z.slice(2).forEach(z => { z[6] = plus(-1); }); pruef(call({ aktion: 'fanQr', token: toni }).ok && FT.z.slice(2).filter(z => z[8]).length === 1, 'abgelaufene aufgeräumt');
+// ── 0.9.63: mehreren Personen folgen, eigener Fan-Zugang des Admins, Kalender-Abo nur mit Spielen ──
+FT.z.splice(2); B.z.find(z => z[2] === 'sepp@example.org')[8] = 'Hobby Kraiwiesn, U18'; B.z.find(z => z[2] === 'toni@example.org')[8] = 'Kleinfeld'; neu();
+const qr = tk => call({ aktion: 'fanQr', token: tk }).link.split('=')[1];
+const kaderVon = m => call({ aktion: 'ich', token: m }).benutzer;
+r = call({ aktion: 'fanEinloesen', code: qr(sepp), name: 'Tante' }); const f3 = r.token; pruef(r.ok && r.benutzer.shop === false, 'Zugang, Shop zu ' + JSON.stringify(r));
+r = call({ aktion: 'fan', token: f3 }); pruef(r.folgt.length === 1 && r.folgt[0].name === 'Sepp' && r.folgt[0].erste && r.folgt[0].kader.join() === kaderVon(sepp).spielt.join() && r.lieblinge.join() === r.folgt[0].kader.join(), JSON.stringify(r.folgt));
+pushes.length = 0; const c2 = qr(toni); r = call({ aktion: 'fanFolgen', token: f3, code: c2 }); pruef(r.ok && /Toni/.test(r.text) && pushes.length === 1 && pushes[0].an.join() === 'toni@example.org', JSON.stringify(r));
+pruef(!call({ aktion: 'fanFolgen', token: f3, code: c2 }).ok, 'Code nur einmal gültig');
+const c3 = qr(sepp); r = call({ aktion: 'fanFolgen', token: f3, code: c3 }); pruef(!r.ok && /folgst du schon/.test(r.text), 'nicht doppelt folgen ' + JSON.stringify(r)); pruef(call({ aktion: 'fanPruefen', code: c3 }).ok, 'Code dabei nicht verbraucht');
+r = call({ aktion: 'fan', token: f3 }); pruef(r.folgt.length === 2 && r.folgt[1].name === 'Toni' && !r.folgt[1].erste && kaderVon(toni).spielt.every(k => r.lieblinge.includes(k)), 'zwei Personen ' + JSON.stringify(r.folgt));
+pruef(!EMB.concat('toni@example.org').some(e => JSON.stringify(r).includes(e)), 'keine Nachnamen und Adressen');
+pruef(call({ aktion: 'fanFolgen', token: sepp, code: c3 }).fehler === 'ROLLE' && call({ aktion: 'fanFolgen', token: sepp, code: c3, ansicht: 'fan' }).fehler === 'ROLLE' && call({ aktion: 'fan', token: philipp, ansicht: 'fan' }).fehler === 'ROLLE', 'Fan-Ansicht nur für Fans und Admin');
+// Fan-Liste der zweiten Person: sieht den Fan, entfernt nur die eigene Verknüpfung
+r = call({ aktion: 'fanListe', token: toni }).liste.filter(x => x.status === 'Folgt'); pruef(r.length === 1 && r[0].name === 'Tante' && /^F\d{4,}-[0-9a-f]{12}$/.test(r[0].id), JSON.stringify(r));
+pruef(!call({ aktion: 'fanStatus', token: sepp, id: r[0].id, art: 'entfernen' }).ok && !call({ aktion: 'fanStatus', token: toni, id: r[0].id, art: 'sperren' }).ok && call({ aktion: 'fanStatus', token: toni, id: r[0].id, art: 'entfernen' }).ok && call({ aktion: 'fan', token: f3 }).folgt.length === 1, 'nur die eigene Verknüpfung');
+pruef(call({ aktion: 'fanFolgen', token: f3, code: qr(toni) }).ok, 'wieder folgen'); r = call({ aktion: 'fan', token: f3 }).folgt;
+pruef(!call({ aktion: 'fanEntfolgen', token: f3, id: r[0].id }).ok && call({ aktion: 'fanEntfolgen', token: f3, id: r[1].id }).ok && call({ aktion: 'fan', token: f3 }).folgt.length === 1, 'entfolgen, die erste Person bleibt');
+// Kalender-Abo
+r = call({ aktion: 'kalenderAbo', token: f3 }); const abo = [0, r.abo]; pruef(r.ok && abo[1].length >= 32, JSON.stringify(r)); pruef(!(r.kaderListe || []).length, 'keine Kaderliste');
+for (const p of [{}, { art: 'meine' }, { art: 'kader', k: '2LLD' }, { art: 'spieltage', k: '2LLD' }]) {
+  neu(); const ics = String(ctx.appIcsText_(abo[1], p)), n = (ics.match(/BEGIN:VEVENT/g) || []).length;
+  pruef(n >= 1 && (ics.match(/#spieltage/g) || []).length >= n && !/#termine/.test(ics) && !/Training/i.test(ics.replace(/X-WR[^\n]*/g, '')), JSON.stringify(p) + ' nur Spiele, ' + n + '\n' + ics.slice(0, 900));
+}
+// eigener Fan-Zugang des Admins
+B.z.find(z => z[2] === 'basti@example.org')[3] += ', Admin'; neu();
+const vorZ = FT.z.length; r = call({ aktion: 'fan', token: basti, ansicht: 'fan' }); pruef(r.ok && r.selbst && r.folgt.length === 1 && FT.z.length === vorZ + 1, JSON.stringify(r).slice(0, 300));
+call({ aktion: 'fan', token: basti, ansicht: 'fan' }); pruef(FT.z.length === vorZ + 1, 'nur einmal angelegt');
+pushes.length = 0; pruef(call({ aktion: 'fanFolgen', token: basti, ansicht: 'fan', code: qr(sepp) }).ok && !pushes.length && call({ aktion: 'fan', token: basti, ansicht: 'fan' }).folgt.length === 2, 'Admin folgt weiteren');
+pruef(call({ aktion: 'ich', token: basti, ansicht: 'fan' }).benutzer.rollen.includes('admin') && call({ aktion: 'fan', token: basti, ansicht: 'spieler' }).fehler === 'ROLLE', 'sonst bleibt alles beim Mitglied');
+r = call({ aktion: 'kalenderAbo', token: basti, ansicht: 'fan' }); const n2 = call({ aktion: 'kalenderAbo', token: basti, ansicht: 'spieler' }); pruef(r.ok && n2.ok && JSON.stringify(r) !== JSON.stringify(n2), 'eigenes Abo neben dem Mitglieds-Abo');
+// Freigabe „Alle Fans“ und Austritt
+const shopAlt = props.SHOP_FREI; props.SHOP_FREI = 'Alle Fans'; neu(); delete ctx.APP_MEMO._shop; pruef(call({ aktion: 'ich', token: f3 }).benutzer.shop === true && call({ aktion: 'ich', token: sepp }).benutzer.shop !== true, 'Fanshop nur mit Freigabe „Alle Fans“');
+if (shopAlt === undefined) delete props.SHOP_FREI; else props.SHOP_FREI = shopAlt; neu();
+pruef(call({ aktion: 'fanFolgen', token: f3, code: qr(toni) }).ok, 'folgt'); const idF = FT.z.find(z => z[2] === 'Tante')[1]; pruef(call({ aktion: 'fanAustreten', token: f3 }).ok && !FT.z.some(z => z[1] === idF) && !/BEGIN:VEVENT/.test(String(ctx.appIcsText_(abo[1], {}) || '')), 'Austritt löscht alle Verknüpfungen und das Abo');
+FT.z.splice(2);
 // ── Instagram ──
 const TOK = 'IGAAgeheim123', prot = []; ctx.console = { error: t => prot.push(String(t)), log: t => prot.push(String(t)) }; ctx.Logger.log = t => prot.push(String(t));
 let web = [], antwort; const tag = 864e5, post = (id, tage, x) => Object.assign({ id, caption: 'Text ' + id, media_type: 'IMAGE', media_url: 'https://cdn/' + id, permalink: 'https://www.instagram.com/p/' + id + '/', timestamp: new Date(Date.now() - tage * tag).toISOString().replace(/\.\d+Z/, '+0000') }, x);
@@ -299,7 +334,7 @@ pruef(prot.length > 3 && !prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obma
   props.SHOP_FREI = 'Eva Müller, Gößl Tom;\nAnna Berger, Huber';
   pruef(frei(P('Müller Eva')) && frei(P('MUELLER  eva Maria')) && frei(P('Tom Goessl')) && frei(P('Berger Anna')), 'Reihenfolge, Umlaute, Zweitname egal');
   pruef(!frei(P('Müller Evamaria')) && !frei(P('Müller Tom')) && !frei(P('Huber Sepp')) && !frei(P('Berger')) && !frei(P('')), 'nur ganze Namen, Nachname allein zählt nicht');
-  pruef(!frei({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }) && ctx.appProfil_({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }).shop === undefined, 'Fans nie');
+  pruef(!frei({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }) && ctx.appProfil_({ fan: {}, name: 'Müller Eva', rollen: ['fan'] }).shop === false, 'Fans nie über den Namen');
   pruef(frei(P('Müller Kind', { kontoName: 'Müller Eva' })), 'Elternteil in der Kind-Ansicht');
   const altK = ctx.appKinderVon_, altB = ctx.appAlleBenutzer_; ctx.appKinderVon_ = b => b.zwei ? [{ name: 'Berger Anna' }, { name: 'Berger Leo' }] : [];
   pruef(frei(P('Berger Ute', { zwei: true })) && !frei(P('Berger Ute')), 'Zugang eines Elternteils zählt über verknüpfte Kinder');

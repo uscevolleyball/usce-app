@@ -44,7 +44,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8776/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'spieler'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); }, B);
     await page.goto('http://localhost:8776/#profil'); await page.reload();
     await page.waitForSelector('#profilBildKarte');
     await page.setInputFiles('#pbDatei', path.join(ROOT, 'icons/icon-192.png'));
