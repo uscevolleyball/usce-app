@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.63';
+const APP_VERSION = '0.9.64';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -865,6 +865,8 @@ function ansichtStapel(bar, liste, jetzt) {
       ${liste.map((v) => `<span class="as-karte" data-karte="${v}" aria-hidden="true"><b>${ANSICHT_NAME[v]}</b><span class="st-punkte">${liste.map((x) => `<i${x === v ? ' class="an"' : ''}></i>`).join('')}</span></span>`).join('')}</button></div>
     <div class="as-liste" id="ansichtListe" role="group" aria-label="Ansicht wählen" hidden>
       ${liste.map((v, i) => `<button type="button" data-ansicht="${v}" class="${v === jetzt ? 'aktiv' : ''}" aria-pressed="${v === jetzt}" style="--i:${i}">${ANSICHT_NAME[v]}</button>`).join('')}</div>`;
+  // 0.9.64 (Basti 23.12.): Pfeile links und rechts zeigen, dass man seitlich wischt
+  bar.querySelectorAll('.as-karte').forEach((k) => ['M15 5l-7 7 7 7', 'M9 5l7 7-7 7'].forEach((d, i) => k.insertAdjacentHTML('beforeend', `<svg class="as-pfeil ${i ? 'rechts' : 'links'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`)));
   const taste = $('ansichtStapel'), auswahl = $('ansichtListe'), karten = Array.from(taste.querySelectorAll('.as-karte'));
   const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let stelle = liste.indexOf(jetzt), zug = null, bild = 0, uhr = 0, gezogen = 0;
