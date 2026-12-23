@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.68',
+  VERSION: '0.9.69',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -160,6 +160,7 @@ function appZaehlerNeu_(namen) {
 /** 0.9.62: Menü „Daten neu laden“ (Obmann) – direkt im Sheet Geändertes sofort zeigen statt nach spätestens etwa 10 Minuten. */
 function appNeuLesen_(b) {
   if (!appHatRolle_(b, 'obmann') && b.rollen.indexOf('vorstand') < 0) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  try { appFerienKaderAbgleich_(); } catch (x) { console.error('Ferien-Kader: ' + (x && x.message || x)); }   // 0.9.69
   CacheService.getScriptCache().removeAll(['obm', 'praefrei', 'kassa', 'kassabelege', 'insta:liste', 'pr:' + appHash_(b.email), 'prb:' + appHash_(b.email)]);
   appZaehlerNeu_(['gen', 'bgen', 'pfgen']);
   return { ok: true };

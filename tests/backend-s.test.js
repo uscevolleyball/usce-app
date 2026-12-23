@@ -369,4 +369,17 @@ ML.z.push(['Aktiv', true, 'Mia', 'Mix', 2000, '', '1LL Mixed', '', 'mia@example.
 const alt = (id, d, tr, k, q) => TM.z.push([id, d, 'Mi', '19:00', '21:00', tr, k, 'VS Eugendorf', 'VSE', 'Trainer Toni', '', 'geplant', '', '', q, 'x', '']);
 alt('q1', new Date(2026, 9, 28), 'Hobby Mixed', '1LL Mixed', 'Mixed-Training (App)'); alt('q2', new Date(2026, 9, 29), 'Hobby Mixed', '1LL Mixed', 'Ferientraining (Herbstferien)'); alt('q3', new Date(2026, 10, 11), 'Hobby Mixed', '1LL Mixed', 'Mixed-Training (App)'); alt('q4', new Date(2026, 10, 12), 'Hobby Mixed', '1LL Mixed', 'Regel');
 cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obmann', kader: '1LL Mixed' }); const roh = JSON.stringify(r); pruef(r.ok && !/2026-10-2[89]/.test(roh) && /2026-11-11/.test(roh) && /2026-11-12/.test(roh), roh.slice(0, 900));
+// 0.9.69: Kader eines Ferientrainings im Tab Trainings geändert → kommende Termine ziehen nach, Vergangenes, Regeltraining und mehrdeutige Namen nicht
+{
+  const w = obmann['Trainings'].z.find((x) => x[2] === 'Ferientraining KF'), vorher = w[3]; w[3] = 'Kleinfeld';
+  const f = (id, d, tr, k, q) => TM.z.push([id, d, 'Mo', '08:00', '09:00', tr, k, 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', q, 'x', '']);
+  f('fk1', new Date(2026, 11, 28), 'Ferientraining KF', 'U13, U14', 'Ferientraining (Weihnachtsferien)'); f('fk2', new Date(2026, 9, 28), 'Ferientraining KF', 'U13, U14', 'Ferientraining (Herbstferien)');
+  f('fk3', new Date(2026, 11, 29), 'Ferientraining KF', 'U13, U14', 'Regel'); f('fk4', new Date(2026, 11, 29), 'Ferientraining X', 'U18', 'Ferientraining (Weihnachtsferien)');
+  pruef(call({ aktion: 'neuLesen', token: philipp, ansicht: 'obmann' }).ok, 'neuLesen');
+  const k = (id) => zeile(id)[6];
+  pruef(k('fk1') === 'Kleinfeld', 'kommendes Ferientraining: ' + k('fk1')); pruef(k('fk2') === 'U13, U14' && k('fk3') === 'U13, U14' && k('fk4') === 'U18', 'andere Zeilen bleiben');
+  w[3] = ''; ctx.appFerienKaderAbgleich_(); pruef(k('fk1') === 'Kleinfeld', 'leere Kader-Zelle löscht nichts');
+  w[3] = 'Kleinfeld, U13'; ctx.AppMitgliederAbgleich(); pruef(k('fk1') === 'Kleinfeld, U13', 'stündlicher Abgleich');
+  w[3] = vorher;
+}
 console.log('backend-s: ' + ok + ' Prüfungen ok');
