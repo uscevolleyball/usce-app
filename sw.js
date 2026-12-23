@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v91';
+const CACHE_NAME = 'usce-app-v92';
 const EMBLEM_CACHE = 'usce-emblem';   // bleibt bei einem App-Update erhalten
 const APP_DATEIEN = [
   './',
@@ -55,7 +55,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Visitenkarte (0.9.75, iPhone): von der App kurz im Gerät abgelegt, siehe kontaktDialog in app.js
+  // Visitenkarte (0.9.75, iPhone): von der App kurz im Gerät abgelegt, siehe kontaktSpeichern in app.js
   if (url.pathname.endsWith('/kontakt.vcf')) {
     event.respondWith(caches.match(url.origin + url.pathname, { cacheName: 'usce-kontakt' }).then((r) => r || Response.redirect('./', 302)));
     return;
