@@ -119,7 +119,7 @@ const NUR = process.argv[4];   // optional nur eine Variante, z. B. iphone-hell
     // Social Media
     SOZ = [{ p: 'Instagram', url: 'https://www.instagram.com/basti_ib' }, { p: 'TikTok', url: 'https://www.tiktok.com/@x' }];
     page = await seite(browser, g, 'spieler', { 'usce.thema': thema }); await page.gehe('profil', '#socialKarte form');
-    ok(await page.$eval('#socialKarte', (e) => e.querySelector('a').href === 'https://www.instagram.com/basti_ib' && e.querySelector('a').textContent.trim() === 'Instagram' && !/instagram\.com/.test(e.innerText)), `${n}: nur Symbol und Name, keine URL`);
+    ok(await page.$eval('#socialKarte', (e) => e.querySelector('a').href === 'https://www.instagram.com/basti_ib' && e.querySelector('a').textContent.trim() === '@basti_ib' && !!e.querySelector('.social-insta svg') && !/instagram\.com/.test(e.innerText)), `${n}: Instagram-Logo und Kontoname, keine URL`);
     await page.fill('#socialKarte input', 'instagram.com/neu?igsh=1'); await page.click('#socialKarte [type=submit]'); await page.waitForFunction(() => document.querySelectorAll('.social-liste li').length === 3);
     ok(aufrufe.find((a) => a.aktion === 'social').links[2] === 'https://instagram.com/neu?igsh=1', `${n}: Link ohne https ergänzt und gesendet`);
     await page.evaluate(() => document.querySelector('#socialKarte').scrollIntoView({ block: 'center' })); await page.bild('social-' + n);

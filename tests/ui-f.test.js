@@ -97,7 +97,7 @@ async function testPdf() {
     await page.fill('#formEinladen [name=email]', 'Lena@Example.org'); await page.fill('#formEinladen [name=mobil]', '0660 1234567');
     await page.screenshot({ path: `${OUT}/f-${name}-einladung.png` });
     await page.click('#formEinladen button[type=submit]');
-    await page.waitForSelector('#navi a[data-reiter~=profil]');
+    await page.waitForSelector('#profilKnopf');
     const e1 = aufrufe.find(a => a.aktion === 'einladungEinloesen');
     ok(e1 && e1.email === 'lena@example.org' && e1.code.length === 48, name + ': Einladung eingelöst (E-Mail klein)');
     ok(await page.evaluate(() => localStorage.getItem('usce.token') === 'NEU' && !location.hash.includes('einladung')), name + ': Token gespeichert, Einladungslink aus der Adresse');
