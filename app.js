@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.65';
+const APP_VERSION = '0.9.68';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -163,6 +163,8 @@ function startansichtAnwenden(b) {
 }
 
 function menueBenutzer(b) {
+  if (!b) { zusageStandard = null; regelGeprueft = false; }
+  standardMenue();   // 0.9.67
   ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
   ['feedbackKnopf', 'knopfAnleitung'].forEach((id) => { document.getElementById(id).hidden = istFanKonto(b); });   // 0.9.49: Anleitung und Feedback sind für Mitglieder
   if (!b) return;
@@ -457,6 +459,9 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
+let regelGeprueft = false;
+let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
+const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
 const VORRAT_AUFFRISCHEN = 30000;         // älter = verwenden und dabei im Hintergrund frisch holen
@@ -468,9 +473,10 @@ function vorratSchluessel(aktion, daten) {
 }
 
 function vorratHolen(aktion, daten, wartezeit) {
-  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null };
+  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null }, kopfPlatz = kopfBildPlatz(benutzer);
   e.antwort = apiLesen(aktion, daten, wartezeit).then((r) => {
     if (!r || !r.ok) { if (VORRAT.get(k) === e) VORRAT.delete(k); }
+    else if (kopfPlatz !== null && (aktion === 'profil' || (aktion === 'fan' && istFanKonto(benutzer)))) kopfBildSetzen(kopfPlatz, r.bild);   // 0.9.66
     return r;
   });
   VORRAT.set(k, e);
@@ -483,7 +489,7 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -498,7 +504,8 @@ async function api(aktion, daten = {}, wartezeit = 25000) {
   if (!VORRAT_AKTIONEN.has(aktion)) {
     if (OHNE_FOLGEN.has(aktion)) return apiDirekt(aktion, daten, wartezeit);
     vorratLeeren(aktion);
-    const r = await apiDirekt(aktion, daten, wartezeit);
+    const kopfPlatz = kopfBildPlatz(benutzer), r = await apiDirekt(aktion, daten, wartezeit);
+    if (aktion === 'profilBild' && r && r.ok && kopfPlatz !== null) kopfBildSetzen(kopfPlatz, r.bild);   // 0.9.66
     vorratLeeren(aktion);   // 0.9.55: was während des Speicherns geladen wurde, kann noch den alten Stand haben
     return r;
   }
@@ -584,7 +591,8 @@ function vorladenStarten(b, nurFehlende) {
   if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, nurFehlende || Date.now() - vorladenStand.zeit > VORRAT_GUELTIG, nurFehlende); return; }
   const st = stapelVon(jetzt), eintraege = naviEintraege(b);
   // 0.9.36: Reihenfolge – aktueller Stapel, dann einzelne Tasten (z. B. Profil, Buffet: ein Tipp entfernt), dann die übrigen Stapel
-  const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
+  const oben = ansicht(b) === 'spieler' || !ansichtMoeglich(b, 'spieler') ? ['profil'] : [];   // 0.9.66: Profilbild in der Kopfzeile
+  const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(oben, eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
   vorladenStand = { zeit: Date.now(), stapel: st.id };
   vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt), nurFehlende);
 }
@@ -785,8 +793,9 @@ const SEITEN = {
   gehalt: { titel: 'Trainergehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier' && !istFan(b)), zeichnen: seiteBuffet },
-  // 0.9.65: Trainer:innen ohne Mitgliedschaft haben keine Ansicht „Mitglied“ – ihr Profil (Bankdaten, Unterschrift) steht in der Trainer-Ansicht
-  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler' || istFan(b) || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && !ansichtMoeglich(b, 'spieler')), zeichnen: seiteProfil },
+  // 0.9.66 (Basti 23.12.): keine Taste unten, sondern das Profilbild oben – aus jeder Ansicht. Eltern mit mehreren Kindern brauchen
+  // den Umschalter „Für …“ der Ansicht Mitglied, dort wechselt das Antippen in diese Ansicht (profilKnopf).
+  profil: { titel: 'Profil', versteckt: true, sichtbar: (b) => !istGast(b) && (istFan(b) || ansicht(b) === 'spieler' || !ansichtMoeglich(b, 'spieler') || (b.kinder || []).length < 2), zeichnen: seiteProfil },
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)) || istFan(b), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   instagram: { titel: 'Instagram', sichtbar: () => true, zeichnen: seiteInstagram, laden: instagramLaden },   // 0.9.49 (fans.js)
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
@@ -848,6 +857,51 @@ function ansichtLeiste(b) {
     </div>`;
   bar.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => ansichtWaehlen(k.dataset.ansicht)));
 }
+
+// ── 0.9.66 (Basti 23.12.): Profilbild in der Kopfzeile statt Reiter „Profil“ ──
+// Neben den Ansicht-Knöpfen; wer nur eine Ansicht hat, sieht es links neben dem Menü. Das eigene Bild bleibt am Gerät, damit es
+// beim Öffnen sofort da ist, und verschwindet beim Abmelden (datenLoeschen).
+
+/** Zu wem das Bild gehört: '' = eigener Zugang, sonst Mitglieds-ID des gewählten Kindes. null = hier nicht eindeutig. */
+function kopfBildPlatz(b) {
+  if (!b || istGast(b)) return null;
+  if (istFanKonto(b) || (b.kinder || []).length < 2) return '';
+  return kindAktiv(b) || null;
+}
+
+function kopfBildLesen(b) {
+  const kinder = (b.kinder || []).map((k) => k.id), wahl = lesen('usce.kind');
+  const platz = kinder.length < 2 || istFanKonto(b) ? '' : (kinder.includes(wahl) ? wahl : kinder[0]);
+  return { platz, bild: lesen(KOPFBILD + platz) };   // null = noch nie geladen, '' = kein Bild
+}
+
+function kopfBildSetzen(platz, bild) {
+  schreiben(KOPFBILD + platz, /^data:image\//.test(bild || '') ? bild : '');
+  if (benutzer) kopfBildZeigen(benutzer);
+}
+
+function kopfBildZeigen(b) {
+  const a = $('profilKnopf');
+  if (!a) return;
+  const { bild } = kopfBildLesen(b);
+  if (bild) a.innerHTML = `<img src="${esc(bild)}" alt="">`;
+  else a.textContent = (kindVorname(b) || b.vorname || b.name || '?').charAt(0).toUpperCase();
+}
+
+function profilKnopf(b) {
+  const alt = $('profilKnopf'); if (alt) alt.remove();
+  const bar = $('ansichtLeiste'), a = document.createElement('a');
+  a.id = 'profilKnopf'; a.className = 'ava profil-knopf'; a.href = '#profil'; a.title = 'Mein Profil'; a.setAttribute('aria-label', 'Mein Profil');
+  if (bar.hidden) $('menueKnopf').before(a); else bar.appendChild(a);
+  a.addEventListener('click', (e) => {
+    if (SEITEN.profil.sichtbar(benutzer)) { if ($('seite').dataset.seite === 'profil') window.scrollTo(0, 0); return; }
+    e.preventDefault();
+    schreiben('usce.ansicht', 'spieler'); history.pushState(null, '', '#profil'); appZeigen(benutzer);
+  });
+  kopfBildZeigen(b);
+  if (kopfBildLesen(b).bild === null) setTimeout(() => { if (benutzer === b && kopfBildPlatz(b) !== null && kopfBildLesen(b).bild === null) api(istFanKonto(b) ? 'fan' : 'profil', { token: lesen(SPEICHER.token) }, 60000); }, 4000);
+}
+
 function ansichtWaehlen(v) {
   if (v === ansicht(benutzer)) return;
   schreiben('usce.ansicht', v);
@@ -1009,6 +1063,7 @@ function appZeigen(b) {
   menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
+  profilKnopf(b);   // 0.9.66
   kindLeiste(b);
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
@@ -1119,8 +1174,8 @@ function naviEintraege(b) {
     liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
   });
   const rest = reiter.filter((k) => !genutzt.has(k));
-  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet und Profil vor dem Fanshop
-  const vorne = rest.filter((k) => k !== 'updates').sort((x, y) => (a === 'fan' ? ['spieltage', 'profil'].indexOf(x) - ['spieltage', 'profil'].indexOf(y) : 0)), shop = liste.findIndex((e) => e.stapel === 'fanshop');
+  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet vor dem Fanshop
+  const vorne = rest.filter((k) => k !== 'updates'), shop = liste.findIndex((e) => e.stapel === 'fanshop');
   liste.splice(shop < 0 ? liste.length : shop, 0, ...vorne.map((k) => ({ seite: k })));
   if (rest.includes('updates')) liste.unshift({ seite: 'updates' });
   return liste;
@@ -1546,6 +1601,7 @@ function seiteZeichnen() {
   }
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
+  if ($('profilKnopf')) { $('profilKnopf').classList.toggle('aktiv', name === 'profil'); if (name === 'profil') $('profilKnopf').setAttribute('aria-current', 'page'); else $('profilKnopf').removeAttribute('aria-current'); }
   reiterLeiste();   // 0.9.32
   if (ansicht(benutzer) === 'obmann') setTimeout(() => obmannStapelVorladen(name), 1500);   // 0.9.35: Stapelwechsel → neuen Stapel vorladen
   $('navi').querySelectorAll('a').forEach((a) => {
@@ -1557,7 +1613,7 @@ function seiteZeichnen() {
     }
   });
   naviRaender();
-  $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine'
+  $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine' && name !== 'profil'
     ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
     + SEITEN[name].zeichnen(benutzer);
   $('seite').dataset.seite = name;
@@ -1696,6 +1752,7 @@ async function newsLaden(b) {
   if (!r.ok) { if (!alt && darf) zeichne({ news: [] }); return; }
   schreiben(DATEN_PREFIX + 'news-' + a, JSON.stringify(r));
   if ($('newsBearbeiten') && $('formNews')) { newsDaten = r; return; }   // Formular offen: nicht überschreiben
+  if (!ziel.isConnected) return;   // 0.9.66: inzwischen eine andere Seite geöffnet
   zeichne(r);
 }
 
@@ -2036,13 +2093,14 @@ function terminAktionen(t) {
     // 0.9.14: Krank-Knopf, Anmeldefrist/Ampel, Maximum
     const zuGesperrt = t.meineAntwort !== 'zu' && (t.spaetGesperrt || t.voll);
     const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank';
-    teile.push(`<form class="zusage" data-id="${esc(t.id)}">
+    teile.push(`<form class="zusage" data-id="${esc(t.id)}"${t.meineAuto ? ' data-auto="1"' : ''}>
         ${regelZeile(t)}
         <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
           <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}"${zuGesperrt ? ' disabled' : ''}>${t.voll && zuGesperrt ? 'Voll' : 'Zusagen'}</button>
           <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' && !krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab' && !krank}">Absagen</button>
           <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
         </div>
+        ${t.meineAuto ? `<p class="hinweis klein auto-hinweis">Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.</p>` : ''}
         ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
         <div class="absage-grund" hidden>
           <label>Grund${t.pflicht ? ' (Pflicht in diesem Kader)' : ''} <select name="abgrund" data-pflicht="${t.pflicht ? '1' : ''}">
@@ -2531,7 +2589,8 @@ function terminDetail(t, mitAktionen) {
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
       ${istTeamTermin(t) ? trainerTeamHtml(t, mitAktionen) : t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
-      ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
+      ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
+      ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'bleibt uneingetragen') : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z, mitAktionen && t.kannUmtragen) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
@@ -2634,7 +2693,7 @@ function termineLaden(b) {
     };
     const geantwortet = (f, antwort, grund) => (r2) => {   // 0.9.55: eigene Zu-/Absage gleich anzeigen, samt Meldung
       const t = letzteTermine && alleTermine(letzteTermine.r).find((x) => x.id === f.dataset.id);
-      if (t) { t.meineAntwort = antwort; t.meinGrund = grund || ''; }
+      if (t) { t.meineAntwort = r2.antwort == null ? antwort : r2.antwort; t.meineAuto = !!r2.auto; t.meinGrund = grund || ''; }
       terminMeldung = { id: f.dataset.id, art: 'zu', text: r2.text || 'Gespeichert.' };
       termineNeuZeichnen(); neuLaden(r2);
     };
@@ -2677,7 +2736,7 @@ function termineLaden(b) {
     ziel.querySelectorAll('form.assistenz-grenze').forEach((f) => f.dispatchEvent(new Event('change')));
     binden('zusage', (f, e) => {
       const wahl = e.submitter && e.submitter.value;
-      const bisher = f.querySelector('.gewaehlt');
+      const bisher = f.dataset.auto ? null : f.querySelector('.gewaehlt');   // 0.9.67: automatische Antwort ist keine eigene
       const panel = f.querySelector('.absage-grund'), m = f.querySelector('.meldung');
       if (wahl === 'absenden') {
         // 0.9.8: Absage mit Grund (Pflicht in Leistungskader / U18 T1 / U20 / 2LLD)
@@ -5535,6 +5594,7 @@ function sitzungBeenden(text) {
 }
 
 function datenLoeschen() {
+  if ($('profilKnopf')) $('profilKnopf').remove();   // 0.9.66
   try {
     Object.keys(localStorage).filter((k) => k.indexOf(DATEN_PREFIX) === 0).forEach((k) => localStorage.removeItem(k));
   } catch (e) { /* privat */ }
@@ -6004,13 +6064,55 @@ async function regelnLaden() {
   }));
 }
 
-let regelGeprueft = false;
 async function regelPflichtPruefen() {
   if (regelGeprueft || !benutzer || !hatRolle(benutzer, 'trainer')) return;
   regelGeprueft = true;
   const r = await api('trainingsRegeln', { token: lesen(SPEICHER.token) });
-  if (!r.ok || !(r.offen || []).length) return;
-  regelDialog(r.trainings.filter((x) => r.offen.indexOf(x.training) >= 0), r.standard, true, () => { if ($('regelnInhalt')) regelnLaden(); });
+  if (!r.ok) return;
+  zusageStandard = r.haupttrainer ? { m: r.zusageStandard || '' } : null; standardMenue();   // 0.9.67
+  const frage = !!zusageStandard && !zusageStandard.m;
+  if (!(r.offen || []).length && !frage) return;
+  regelDialog((r.trainings || []).filter((x) => (r.offen || []).indexOf(x.training) >= 0), r.standard, true, () => { if ($('regelnInhalt')) regelnLaden(); }, frage);
+}
+
+// ── 0.9.67 (Basti 23.12.): „Zusagen“ oder „Absagen“ – was gilt, wenn ein Mitglied nicht antwortet ──
+
+const STANDARD_TEXT = {
+  offen: 'Dein Kader muss aktiv <strong>zusagen</strong>. Wer nicht antwortet, bleibt uneingetragen.',
+  zu: 'Dein Kader muss aktiv <strong>absagen</strong>. Wer nicht antwortet, gilt als zugesagt.',
+  '': 'Noch nicht gewählt: Wer nicht antwortet, steht in keiner Liste.'
+};
+
+/** Schalter im Menü ☰, nur für Haupttrainer:innen. */
+function standardMenue() {
+  const ziel = $('menueStandard');
+  if (!ziel) return;
+  ziel.hidden = !benutzer || !hatRolle(benutzer, 'trainer') || !zusageStandard;
+  if (ziel.hidden) return;
+  const m = zusageStandard.m;
+  ziel.querySelectorAll('[data-standard]').forEach((k) => { k.classList.toggle('an', k.dataset.standard === m); k.setAttribute('aria-checked', String(k.dataset.standard === m)); });
+  $('standardSchalter').dataset.m = m;
+  $('standardText').innerHTML = STANDARD_TEXT[m];
+}
+
+async function standardSpeichern(m) {
+  const vorher = zusageStandard, meldung = $('standardMeldung');
+  if (!vorher || vorher.m === m || vorher.laeuft) return;
+  zusageStandard = { m, laeuft: true }; standardMenue();   // sofort umlegen, bei einem Fehler zurück
+  meldung.classList.remove('fehler'); meldung.textContent = 'Wird gespeichert …';
+  const r = await api('zusageStandard', { token: lesen(SPEICHER.token), m }, 60000);
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  zusageStandard = r.ok ? { m } : vorher; standardMenue();
+  meldung.textContent = r.ok ? 'Gespeichert. Gilt für alle kommenden Termine.' : r.text || 'Das hat nicht geklappt.'; meldung.classList.toggle('fehler', !r.ok);
+  if (r.ok) standardGeaendert();
+}
+document.querySelectorAll('#menueStandard [data-standard]').forEach((k) => k.addEventListener('click', () => standardSpeichern(k.dataset.standard)));
+$('standardSchalter').addEventListener('click', () => { if (zusageStandard) standardSpeichern(zusageStandard.m === 'zu' ? 'offen' : 'zu'); });
+
+/** Neue Wahl gilt: Termine frisch holen, auch wenn sie gerade offen sind. */
+function standardGeaendert() {
+  cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+  if ($('termineInhalt')) termineStill();
 }
 
 /**
@@ -6032,7 +6134,7 @@ function trainerEinrichtungHtml() {
 }
 
 /** Dialog: Regeln für ein oder mehrere Trainings. pflicht = beim ersten Öffnen nach dem Update, nicht wegklickbar. */
-function regelDialog(liste, standard, pflicht, fertig) {
+function regelDialog(liste, standard, pflicht, fertig, frage) {
   const d = document.createElement('dialog');
   d.className = 'qr-dialog regel-dialog';
   const feld = (x, i) => {
@@ -6054,14 +6156,33 @@ function regelDialog(liste, standard, pflicht, fertig) {
       <button type="submit" class="knopf knopf-klein">Speichern</button>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
   };
-  d.innerHTML = `<h2>${pflicht ? 'Einrichtung für Trainer:innen' : 'Trainingsregeln'}</h2>
+  const nurFrage = frage && !liste.length;
+  const frageHtml = !frage ? '' : `<form class="regel-form standard-form">
+      <h3>${nurFrage ? 'Muss dein Kader zusagen oder absagen?' : 'Zusagen oder absagen?'}</h3>
+      <p class="hinweis klein">Gilt für alle kommenden Termine, bei denen du Haupttrainer:in bist, auch für neue. Antworten, die schon da sind, bleiben.</p>
+      <label class="standard-wahl"><input type="radio" name="m" value="offen" required><span><strong>Zusagen</strong><span class="hinweis klein">Alle bleiben uneingetragen, bis sie selbst zu- oder absagen.</span></span></label>
+      <label class="standard-wahl"><input type="radio" name="m" value="zu"><span><strong>Absagen</strong><span class="hinweis klein">Alle gelten als zugesagt, bis sie auf „Absagen“ tippen.</span></span></label>
+      <button type="submit" class="knopf knopf-klein">Speichern</button>
+      <p class="hinweis klein">Umschalten geht jederzeit im Menü ☰.</p>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  d.innerHTML = nurFrage ? `<h2>Neu für Haupttrainer:innen</h2>${frageHtml}` : `<h2>${pflicht ? 'Einrichtung für Trainer:innen' : 'Trainingsregeln'}</h2>
     ${pflicht ? `${trainerEinrichtungHtml()}
       <h3 class="tag">Deine Trainings</h3>
       <p class="hinweis">Für jedes Training, das du als Haupttrainer:in leitest: <strong>Mindestteilnehmerzahl</strong> und ob eine <strong>Absage begründet</strong> werden muss. Maximum, Anmeldefrist und Spätmeldungen kannst du anpassen (Standard 24 h und 3 je Semester). Später änderbar unter Termine → Trainingsregeln.</p>` : ''}
-    ${liste.map(feld).join('')}
+    ${frageHtml}${liste.map(feld).join('')}
     ${pflicht ? '' : '<button type="button" class="knopf knopf-klein knopf-leise zu">Schließen</button>'}`;
-  let offen = liste.length;
-  d.querySelectorAll('form.regel-form').forEach((f) => f.addEventListener('submit', (e) => {
+  let offen = liste.length + (frage ? 1 : 0);
+  if (frage) d.querySelector('.standard-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target, m = f.m.value;
+    schreibAnfrage(f, 'zusageStandard', { m }, () => {
+      zusageStandard = { m }; standardMenue(); standardGeaendert();
+      if (!f.dataset.fertig) { f.dataset.fertig = '1'; offen--; }
+      f.classList.add('erledigt');
+      if (offen <= 0) setTimeout(() => d.close(), 900);
+    });
+  });
+  d.querySelectorAll('form.regel-form:not(.standard-form)').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
     const gr = f.querySelector('input[name=grund]:checked');
     if (!gr) { const m = f.querySelector('.meldung'); m.textContent = 'Bitte wählen, ob eine Absage begründet werden muss.'; m.classList.add('fehler'); return; }
@@ -6270,16 +6391,33 @@ const SOCIAL_IKON = {
 function socialBild(p) {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SOCIAL_IKON[p] || SOCIAL_IKON.andere}</svg>`;
 }
+/** Kontoname aus dem Link (0.9.66, Basti 23.12.): „@name“, bei Facebook und LinkedIn ohne @. Leer, wenn der Link keinen Namen enthält. */
+function socialName(x) {
+  let t;
+  try { t = decodeURIComponent(new URL(x.url).pathname).split('/').filter(Boolean); } catch (e) { return ''; }
+  if (/^https:\/\/(vm\.|fb\.me|youtu\.be)/.test(x.url) || !t.length) return '';
+  const mitAt = ['Instagram', 'TikTok', 'YouTube', 'Snapchat', 'X', 'Threads', 'Twitch'].includes(x.p);
+  let n = t[0];
+  if (x.p === 'Snapchat') n = t[0] === 'add' ? t[1] : t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'LinkedIn') n = t[0] === 'in' ? t[1] : '';
+  else if (x.p === 'YouTube') n = t[0] === 'c' || t[0] === 'user' ? t[1] : t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'TikTok' || x.p === 'Threads') n = t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'Instagram' && t[0] === 'stories') n = t[1];
+  else if (/^(p|reel|reels|tv|explore|share|s|profile\.php|people|groups|pages|watch|i|videos|events)$/i.test(t[0])) n = '';
+  n = (n || '').replace(/^@/, '');
+  return n ? (mitAt ? '@' : '') + n : '';
+}
 function socialLink(x) {
   if (!/^https:\/\//.test(x.url || '')) return '';
-  return `<a class="pb-knopf pb-knopf-umriss social-knopf" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${socialBild(x.p)}<span>${esc(x.p)}</span></a>`;
+  const name = socialName(x), logo = x.p === 'Instagram' ? `<span class="social-insta">${socialBild(x.p)}</span>` : socialBild(x.p);
+  return `<a class="pb-knopf pb-knopf-umriss social-knopf" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.p + (name ? ' ' + name : ''))}">${logo}<span class="social-name">${esc(name || x.p)}</span></a>`;
 }
 
 function socialKarte(liste) {
   const k = $('socialKarte');
   if (!k) return;
   k.innerHTML = `<h2>Social Media</h2>
-      ${liste.length ? `<ul class="social-liste">${liste.map((x, i) => `<li>${socialLink(x)}<button type="button" class="knopf-mini" data-social-weg="${i}" aria-label="${esc(x.p)} entfernen">Entfernen</button></li>`).join('')}</ul>` : ''}
+      ${liste.length ? `<ul class="social-liste">${liste.map((x, i) => `<li>${socialLink(x)}<button type="button" class="knopf-mini" data-social-weg="${i}" aria-label="${esc(x.p + ' ' + socialName(x))} entfernen">Entfernen</button></li>`).join('')}</ul>` : ''}
       <form class="formular social-form"><label>Link zum Profil<input name="link" type="text" inputmode="url" autocomplete="off" maxlength="300" placeholder="Link hier einfügen"></label>
         <button type="submit" class="pb-knopf">${socialBild('andere')}<span>Hinzufügen</span></button><p class="meldung" role="status" aria-live="polite"></p></form>
       <p class="hinweis klein">Freiwillig. Instagram, TikTok, Facebook, YouTube, Snapchat, X, Threads, Twitch oder LinkedIn. Andere Mitglieder sehen es nur, wenn du unten bei „Wer sieht mich?“ auch andere Mitglieder erlaubst.</p>`;

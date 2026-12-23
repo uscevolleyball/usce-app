@@ -49,7 +49,7 @@ const ANTW0 = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TM(), prae: Ob
   spieltage: { ok: true, spieltage: heim, darfEintragen: false, buffetOrga: true, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
   buffet: { ok: true, orga: true, buffets: [], meinName: 'X', namen: ['X'], stand: new Date().toISOString(), kaderListe: ['Kleinfeld', 'U16 LK'], turniere: {}, vorlage: { dienste: '4x Aufbau', bring: '2x Kuchen' }, heimspiele: [{ datum: iso(9), anlass: 'Heimspiel U16 LK: Meisterschaft', halle: 'VSE' }] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } }, verteiler: { ok: true, verteiler: [{ kader: 'Kleinfeld', mitMail: 1, mitglieder: 1 }] }, terminExtras: { ok: true, chat: [], fahrten: [] },
-  trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
+  trainingsRegeln: { ok: true, trainings: [], offen: [], haupttrainer: true, zusageStandard: 'zu', standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
 // Finanzen wie in ui-zg
 const ANTW1 = (() => {
   const FNAMEN = ['Trainergehalt', 'Mitgliedsbeitrag', 'Sponsoren', 'Buffet-Heimspiele', 'Ausflüge / Events', 'Förderungen', 'Hallenmiete', 'Verband & Spielbetrieb', 'Material & Dressen', 'Turniere & Fahrten', 'Aus- & Fortbildung', 'Versicherung & Verwaltung', 'Spenden & Merch', 'Rücklagen'];

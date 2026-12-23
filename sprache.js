@@ -27,6 +27,9 @@
     'Ausflüge/Events': 'Trips/events', 'Aus\u00adflüge': 'Trips', 'Spon\u00adsoren': 'Sponsors', 'Verband': 'Federation', 'Material': 'Gear', 'Turniere': 'Tournaments', 'Fort\u00adbildung': 'Courses', 'Versiche\u00adrung': 'Insurance', 'Rück\u00adlagen': 'Reserves', 'Förderungen': 'Grants', 'Förde\u00adrungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Hallen\u00admiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
     'Material & Dressen': 'Gear & jerseys', 'Turniere & Fahrten': 'Tournaments & travel', 'Aus- & Fortbildung': 'Training courses',
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
+    // 0.9.67: Zusagen oder Absagen
+    'Mein Kader muss aktiv …': 'My squad has to actively …', 'Umschalten': 'Switch', 'Ohne eigene Antwort': 'Without an answer', 'gilt automatisch als zugesagt': 'counts as accepted', 'bleibt uneingetragen': 'stays unanswered',
+    'Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.': 'You are accepted automatically. Only if you are not coming, tap decline or sick.',
     // 0.9.49: Fans, Instagram
     'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
     'Mein Foto': 'My photo',

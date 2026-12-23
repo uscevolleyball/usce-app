@@ -57,8 +57,8 @@ async function seite(browser, opt, b, init) {
     await page.screenshot({ path: `${OUT}/${name}-eltern-hinweis.png` });
     await page.click('dialog.tut-eltern [value="tour"]');
     await page.waitForSelector('#tourBlase');
-    await page.waitForFunction(() => /Tipp unten auf „Profil“/.test(document.querySelector('#tourBlase').textContent), null, { timeout: 8000 });   // 0.9.56: der Finger führt hin, die App springt nicht selbst
-    await page.waitForTimeout(400); await page.click('#navi a[data-seite=profil]');
+    await page.waitForFunction(() => /Tipp oben auf dein Profilbild/.test(document.querySelector('#tourBlase').textContent), null, { timeout: 8000 });   // 0.9.56: der Finger führt hin, die App springt nicht selbst
+    await page.waitForTimeout(400); await page.click('#profilKnopf');
     await page.waitForFunction(() => /QR-Zugang/.test(document.querySelector('#tourBlase').textContent) && location.hash === '#profil', null, { timeout: 8000 });
     await page.waitForSelector('[data-kind-qr]');
     await page.waitForTimeout(500);
@@ -86,7 +86,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.65', '0.9.51', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.68', '0.9.51', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#updates'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
