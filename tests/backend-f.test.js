@@ -466,6 +466,8 @@ assert.ok(entwuerfe.length >= 0 && !mails.some(m => m.to === 'sommer@example.org
 r = call({ aktion: 'termine', token: basti, saison: true, tage: 70 });
 const sb = heute.getMonth() >= 8 ? heute.getFullYear() : heute.getFullYear() - 1;
 assert.ok(r.ok && r.saison && r.rueckblickAb === sb + '-09-01', JSON.stringify({ ok: r.ok, ab: r.rueckblickAb, t: r.text }));
+r = call({ aktion: 'termine', token: basti, tage: 70, bisEnde: true });   // 0.9.70: Zeitstrahl bis 31. August
+assert.ok(r.ok && (r.bis === (sb + 1) + '-08-31' || r.bis > (sb + 1) + '-08-31'), 'bis Saisonende: ' + r.bis);
 assert.ok(call({ aktion: 'termine', token: basti, tage: 70 }).rueckblickAb > sb + '-09-01' || heute.getMonth() === 8);
 
 // 0.9.0: Spieler-Ansicht selbst einschalten

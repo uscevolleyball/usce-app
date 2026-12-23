@@ -204,9 +204,9 @@ async function testPdf() {
     // 6c) Termine ab 1. September
     await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8770/#termine'); await page.reload();
-    await page.waitForSelector('#knopfSaison');
-    await page.click('#knopfSaison');
-    await page.waitForSelector('text=Nur die letzten 14 Tage zeigen');
+    await page.waitForSelector('#zeitstrahl');
+    await page.click('[data-anfang]');
+    await page.waitForFunction(() => localStorage.getItem('usce.termineSaison') === '1' && document.getElementById('zeitstrahl'));
     ok(aufrufe.some(a => a.aktion === 'termine' && a.saison === true), name + ': Termine ab 1. September angefragt');
 
     // 7) PRAE-Seite: eigenes Formular ansehen

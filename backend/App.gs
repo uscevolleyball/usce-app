@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.69',
+  VERSION: '0.9.70',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -629,6 +629,7 @@ var APP_CACHE_SEK = 300;   // gelesene Daten 5 Minuten zwischenspeichern
  */
 function appTermine_(b, a) {
   var tage = Math.min(Math.max(Number(a.tage) || 42, 1), 120);
+  if (a.bisEnde) { var sb = appSaisonBeginn_(appHeute_()); tage = Math.max(tage, Math.round((new Date(sb.getFullYear() + 1, 7, 31) - appHeute_()) / 86400000)); }   // 0.9.70: Zeitstrahl, bis 31. August
   var alle = !!a.alle && appHatRolle_(b, 'obmann');
   var spieler = !alle && !!a.spieler && appHatRolle_(b, 'spieler');
   var saison = !!a.saison;   // Rückblick ab 1. September statt 14 Tage
