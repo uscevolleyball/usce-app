@@ -4426,8 +4426,33 @@ function appFerienMarke_(td, person, datum, name) {
   } catch (x) { console.log('Ferientag: ' + x); }
 }
 
-/** a: id (leer = neu), training, kader (Vorlage), datum, beginn, ende, halle, haupt. */
-function appFerienSpeichern_(b, a) {
+var APP_SERIE_MAX = 10;   // Tage je Anfrage, damit die Antwort sicher vor dem Zeitlimit kommt; die App schickt längere Serien in Teilen
+
+/**
+ * 0.9.73 (Basti 23.12.): dasselbe Ferientraining an mehreren Tagen. a wie bei appFerienSpeichern_, statt datum aber tage: ['2026-12-28', …].
+ * Jeder Tag wird einzeln geprüft; geht einer nicht (Feiertag, Halle gesperrt …), bleibt der Rest trotzdem. → eintraege: [{ datum, ok, id, text }]
+ */
+function appFerienSerie_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Ferientrainings plant nur der Obmann.');
+  var tage = (Array.isArray(a.tage) ? a.tage : []).map(String).filter(function (t, i, l) { return l.indexOf(t) === i; }).sort();
+  if (!tage.length || a.id) return appFehler_('EINGABE', 'Bitte mindestens einen Tag wählen.');
+  if (tage.length > APP_SERIE_MAX) return appFehler_('EINGABE', 'Höchstens ' + APP_SERIE_MAX + ' Tage auf einmal.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var g = { o: o, ferien: appFerienListe_(o), vorlagen: appFerienVorlagen_(o), td: appTrainerDateien_(o), sperren: appSperrenZeilen_(o), jk: appJkDaten_(o) }, hinweise = [];
+  var eintraege = tage.map(function (tag) {
+    var r;
+    try { r = appFerienSpeichern_(b, { training: a.training, kader: a.kader, datum: tag, beginn: a.beginn, ende: a.ende, halle: a.halle, haupt: a.haupt }, g); }
+    catch (x) { console.error('Ferienserie ' + tag + ': ' + (x && x.message || x)); r = { ok: false, text: 'Das hat nicht geklappt.' }; }
+    (r.hinweise || []).forEach(function (h) { hinweise.push(tag.slice(8) + '.' + tag.slice(5, 7) + '.: ' + h); });
+    return { datum: tag, ok: !!r.ok, id: r.id || '', text: r.ok ? '' : r.text };
+  });
+  appCacheNachSchreiben_(b);
+  var n = eintraege.filter(function (e) { return e.ok; }).length;
+  return { ok: true, eintraege: eintraege, hinweise: hinweise, text: n + (n === 1 ? ' Ferientraining' : ' Ferientrainings') + ' eingetragen.' };
+}
+
+/** a: id (leer = neu), training, kader (Vorlage), datum, beginn, ende, halle, haupt. g = schon gelesene Daten einer Serie. */
+function appFerienSpeichern_(b, a, g) {
   if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Ferientrainings plant nur der Obmann.');
   var datum = appIsoDatum_(a.datum), iso = String(a.datum || ''), halle = String(a.halle || '').toUpperCase();
   if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
@@ -4440,14 +4465,14 @@ function appFerienSpeichern_(b, a) {
   if (bis <= von) return appFehler_('EINGABE', 'Das Ende muss nach dem Beginn liegen.');
   var text = function (m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }, beginn = text(von), ende = text(bis);
   if (APP_HALLEN.indexOf(halle) < 0) return appFehler_('EINGABE', 'Bitte eine Halle wählen.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
+  var o = g ? g.o : SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
   if (!tm) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
-  var ferien = appFerienListe_(o).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
+  var ferien = (g ? g.ferien : appFerienListe_(o)).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
   if (!ferien) return appFehler_('EINGABE', 'An diesem Tag sind keine Ferien.');
-  var vorlage = appFerienVorlagen_(o).filter(function (v) { return appNorm_(v.training) === appNorm_(a.training) && appNorm_(v.kader) === appNorm_(a.kader); })[0];
-  var td = appTrainerDateien_(o), haupt = td.namen[appNorm_(a.haupt)];
+  var vorlage = (g ? g.vorlagen : appFerienVorlagen_(o)).filter(function (v) { return appNorm_(v.training) === appNorm_(a.training) && appNorm_(v.kader) === appNorm_(a.kader); })[0];
+  var td = g ? g.td : appTrainerDateien_(o), haupt = td.namen[appNorm_(a.haupt)];
   if (!haupt) return appFehler_('EINGABE', 'Bitte die Haupttrainerin oder den Haupttrainer aus der Liste wählen.');
-  var zu = appHalleGesperrt_(appSperrenZeilen_(o), appJkDaten_(o), iso, halle, von, bis);
+  var zu = appHalleGesperrt_(g ? g.sperren : appSperrenZeilen_(o), g ? g.jk : appJkDaten_(o), iso, halle, von, bis);
   if (zu) return appFehler_('EINGABE', (APP_HALLEN_NAME[halle] || halle) + ' ist an diesem Tag ' + zu + '. Bitte andere Halle oder Zeit wählen.');
   var hinweise = [], id = '', lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -4503,7 +4528,7 @@ function appFerienSpeichern_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  appCacheNachSchreiben_(b);
+  if (!g) appCacheNachSchreiben_(b);
   return { ok: true, id: id, text: (a.id ? 'Ferientraining geändert.' : 'Ferientraining eingetragen.') + (hinweise.length ? ' ' + hinweise.join(' ') : ''), hinweise: hinweise };
 }
 
