@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.59c',
+  VERSION: '0.9.59d',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1382,10 +1382,8 @@ function appTerminZuruecknehmen_(b, a) {
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     t = r.werte;
     if (t[11] !== 'abgesagt' || appNorm_(t[15]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
-    if (appTerminFerien_(t) && t[1] instanceof Date) {
-      var belegt = appFerienBelegt_(s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 17).getValues(), appIso_(t[1]), t[3], t[4], String(t[0]).trim());
-      if (belegt) return appFehler_('BELEGT', 'Zu dieser Zeit ist inzwischen ' + belegt + ' eingetragen.');
-    }
+    var belegt = appFerienKonflikt_(o, t, appFerienPersonen_(t[9], appEinsaetze_(o)[String(t[0]).trim()]));
+    if (belegt) return appFehler_('BELEGT', belegt);
     s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', '']]);
     if (!appTerminFerien_(t)) s.getRange(r.zeile, 16, 1, 2).clearContent();   // 0.9.59: Ferientraining braucht „geändert von“, sonst löscht es TermineErzeugen
   } finally {
@@ -1832,14 +1830,31 @@ function appFerienGruppe_(kader, gruppen) {
   return beste;
 }
 
-/** Basti 23.12.: Beliebig viele Ferientrainings am Tag, aber nie zwei zur selben Zeit → das andere als Text, sonst ''. zeilen = Tab Termine. */
-function appFerienBelegt_(zeilen, iso, beginn, ende, ohneId) {
-  var von = appZeitText_(beginn), bis = appZeitText_(ende);
-  var z = zeilen.filter(function (x) {
-    return appTerminFerien_(x) && String(x[0]).trim() !== ohneId && x[1] instanceof Date && appIso_(x[1]) === iso && String(x[11] || 'geplant') === 'geplant' &&
-      appZeitText_(x[3]) < bis && von < appZeitText_(x[4]);
-  })[0];
-  return z ? z[5] + ' (' + appZeitText_(z[3]) + '–' + appZeitText_(z[4]) + ')' : '';
+/** Wer bei diesem Termin im Einsatz ist: Leitung (Vertretung oder Haupttrainer:in), 2. Trainer:in, Assistenz. e = Eintrag aus App-Einsätze. */
+function appFerienPersonen_(haupt, e) {
+  return [(e && e.gefuehrtVon) || String(haupt || '').trim()].concat(e && e.zweit && e.zweit !== APP_ZWEIT_OHNE ? [e.zweit] : [], (e && e.assistenz) || []).filter(String);
+}
+
+/**
+ * Basti 23.12.: Beliebig viele Ferientrainings, auch gleichzeitig – aber eine Trainer:in nie in zwei, eine Halle nie für zwei, und
+ * derselbe Ferienkader nur einmal (weitere Trainer:innen kommen dort als 2. Trainer:in/Assistenz dazu). → Text, sonst ''.
+ * w = Termin-Zeile (geplant), personen = zu prüfende Namen, nurPersonen = Halle und Kader nicht prüfen.
+ */
+function appFerienKonflikt_(o, w, personen, nurPersonen) {
+  if (!appTerminFerien_(w) || !(w[1] instanceof Date)) return '';
+  var s = o.getSheetByName('Termine'), iso = appIso_(w[1]), von = appZeitText_(w[3]), bis = appZeitText_(w[4]), einsaetze = appEinsaetze_(o), text = '';
+  if (!s || s.getLastRow() < APP.R0) return '';
+  s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 17).getValues().some(function (x) {
+    if (!appTerminFerien_(x) || String(x[0]).trim() === String(w[0]).trim() || !(x[1] instanceof Date) || appIso_(x[1]) !== iso || String(x[11] || 'geplant') !== 'geplant') return false;
+    if (!(appZeitText_(x[3]) < bis && von < appZeitText_(x[4]))) return false;
+    var was = x[5] + ' (' + appZeitText_(x[3]) + '–' + appZeitText_(x[4]) + ')', dort = appFerienPersonen_(x[9], einsaetze[String(x[0]).trim()]).map(appNorm_);
+    var wer = personen.filter(function (n) { return dort.indexOf(appNorm_(n)) >= 0; })[0];
+    if (!nurPersonen && appNorm_(x[5]) === appNorm_(w[5]) && appNorm_(x[6]) === appNorm_(w[6])) text = was + ' ist zu dieser Zeit schon eingetragen. Weitere Trainer:innen gibt dort die Haupttrainerin bzw. der Haupttrainer im Termin an.';
+    else if (wer) text = wer + ' ist zu dieser Zeit schon bei ' + was + ' eingeteilt.';
+    else if (!nurPersonen && String(x[8]).trim() && String(x[8]).trim() === String(w[8]).trim()) text = 'In dieser Halle ist zu dieser Zeit schon ' + was + '.';
+    return !!text;
+  });
+  return text;
 }
 
 function appTerminZeile_(s, id) {
@@ -2244,6 +2259,8 @@ function appTerminErsatz_(b, a) {
     if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das ist die geplante Haupttrainerin bzw. der geplante Haupttrainer.');
     alt = appEinsaetze_(o)[t.id] || { assistenz: [], stunden: [] };
     if (appNorm_(alt.gefuehrtVon) === appNorm_(ersatz)) return { ok: true, text: ersatz + ' ist bereits als Vertretung eingetragen.' };
+    var belegt = appFerienKonflikt_(o, w, [ersatz], true);
+    if (belegt) return appFehler_('BELEGT', belegt);
     var stunden = alt.gefuehrtVon ? appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise) : (alt.stunden || []);
     var neu = appStundenFuer_(td, ersatz, w, w[1], t.beginn, t.ende);
     if (neu.eintrag) stunden.push(neu.eintrag);
@@ -2281,6 +2298,8 @@ function appErsatzEntfernen_(b, a) {
     if (!alt || !alt.gefuehrtVon) return appFehler_('STATUS', 'Keine Vertretung eingetragen.');
     if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen))
       return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
+    var belegt = appFerienKonflikt_(o, w, [String(w[9])], true);
+    if (belegt) return appFehler_('BELEGT', belegt);
     var stunden = appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise);
     appEinsatzSchreiben_(o, t.id, w, { gefuehrtVon: '', assistenz: alt.assistenz, stunden: stunden }, b.name);
     if (!appTerminFerien_(w) && String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && (appNorm_(w[15]) === appNorm_(b.name) || appHatRolle_(b, 'obmann'))) tm.getRange(r.zeile, 16, 1, 2).clearContent();
@@ -2326,6 +2345,8 @@ function appZweitTrainer_(b, a) {
     if (appNorm_(bisher) === appNorm_(neu)) return { ok: true, text: neu ? neu + ' ist bereits als 2. Trainer:in eingetragen.' : 'Keine 2. Trainer:in eingetragen.' };
     if (neu) {
       if (appNorm_(neu) === appNorm_(alt.gefuehrtVon || w[9])) return appFehler_('EINGABE', neu + ' leitet dieses Training schon.');
+      var belegt = appFerienKonflikt_(o, w, [neu], true);
+      if (belegt) return appFehler_('BELEGT', belegt);
       if (alt.assistenz.some(function (n) { return appNorm_(n) === appNorm_(neu); })) return appFehler_('EINGABE', neu + ' ist hier schon als Assistenz eingetragen.');
       var belegt = appBelegtFunktion_(appZeilen_(o, 'Termine', 17), appTrainingsFunktionen_(o), einsaetze)(t), wo = Object.keys(belegt).filter(function (n) { return appNorm_(n) === appNorm_(neu); })[0];
       if (wo) hinweise.push('Achtung: ' + neu + ' leitet zur selben Zeit ' + belegt[wo] + '.');
@@ -2386,6 +2407,8 @@ function appAssistenz_(b, a) {
     var dazu = namen.filter(function (n) { return alt.assistenz.indexOf(n) < 0; });
     var erlaubt = appTrainerGruppen_(o).assistenten, falsch = erlaubt.length ? dazu.filter(function (n) { return erlaubt.indexOf(n) < 0; }) : [];
     if (falsch.length) return appFehler_('EINGABE', falsch.join(', ') + ' hat im Tab „Trainer“ nicht die Rolle Assistent.');
+    var belegt = dazu.length ? appFerienKonflikt_(o, w, dazu, true) : '';
+    if (belegt) return appFehler_('BELEGT', belegt);
     var stunden = appStundenZurueck_(td, alt.stunden, weg, w[1], hinweise);
     dazu.forEach(function (n) {
       var e = appStundenFuer_(td, n, w, w[1], t.beginn, t.ende);

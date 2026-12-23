@@ -20,7 +20,7 @@ const plan = (darf) => ({ ok: true, darf, stand: '2026-12-23T08:00:00Z',
   termine: [{ id: 'a1', datum: '2026-12-28', beginn: '18:00', ende: '20:00', training: 'Ferientraining 2LLD', kader: '2LLD, U20', ort: 'MS Eugendorf', halle: 'MSE', haupt: 'Lea Leiter', status: 'geplant', grund: '', farbe: '#3949AB', fest: false }],
   andere: [], sperren: [{ datum: '2026-12-29', halle: 'VSE', von: '08:00', bis: '14:00', grund: 'Reinigung' }],
   hallen: [{ halle: 'VSE', name: 'VS Eugendorf' }, { halle: 'MSE', name: 'MS Eugendorf' }, { halle: 'VSK', name: 'VS Kraiwiesen' }], trainer: ['Lea Leiter', 'Toni Trainer'] });
-const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '20:00', training: 'Ferientraining KF', kader: 'U13, U14', ort: 'VS Eugendorf', halle: 'VSE', haupt: 'Bergmann Bea', trainer: [{ funktion: 'Haupttrainer:in', name: 'Bergmann Bea' }], status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', ferientraining: true, farbe: '#7CB342', assistenz: [] };
+const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '20:00', training: 'Ferientraining KF', kader: 'U13, U14', ort: 'VS Eugendorf', halle: 'VSE', haupt: 'Bergmann Bea', trainer: [{ funktion: 'Haupttrainer:in', name: 'Bergmann Bea' }], status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', kannErsatz: true, kannZweit: true, kannAssistenz: true, belegt: [], ferientraining: true, farbe: '#7CB342', assistenz: [] };
 (async () => {
   const browser = await chromium.launch();
   await Promise.all([['promax', { ...devices['iPhone 14 Pro Max'] }, 'dunkel'], ['klein', { ...devices['iPhone SE'] }, 'hell'], ['pc', { viewport: { width: 1280, height: 900 } }, 'dunkel']].map(async ([name, opt, thema]) => {
@@ -33,7 +33,7 @@ const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '2
       await s.page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
       await s.page.route(API, async (r) => {
         const a = JSON.parse(r.request().postData()); s.aufrufe.push(a);
-        const antw = { ich: { ok: true, benutzer: wer }, ferienplan: plan(wer === OBM), termine: { ok: true, termine: [TT], rueckblick: [], von: '2026-12-23', bis: '2027-02-20', sperren: [], ferien: [], kaderListe: [], trainerListe: ['Bergmann Bea'], auswahl: { kader: [], spielt: [] }, stand: '2026-12-23T08:00:00Z' },
+        const antw = { ich: { ok: true, benutzer: wer }, ferienplan: plan(wer === OBM), termine: { ok: true, termine: [TT], rueckblick: [], von: '2026-12-23', bis: '2027-02-20', sperren: [], ferien: [], kaderListe: [], trainerListe: ['Bergmann Bea', 'Lea Leiter', 'Toni Trainer'], assistentenListe: ['Lea Leiter'], auswahl: { kader: [], spielt: [] }, stand: '2026-12-23T08:00:00Z' },
           ferienSpeichern: s.ablehnen ? { ok: false, fehler: 'EINGABE', text: s.ablehnen } : { ok: true, id: a.datum + '_X_' + String(a.beginn).replace(':', ''), text: a.id ? 'Ferientraining geändert.' : 'Ferientraining eingetragen.' }, terminExtras: { ok: true, chat: [], fahrten: [] }, ferienLoeschen: { ok: true, text: 'Ferientraining gelöscht.' } };
         if (/^ferien[SL]/.test(a.aktion)) await new Promise((w) => setTimeout(w, 900));
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(Object.assign({}, antw[a.aktion] || { ok: true, news: [], liste: [], personen: [], bilder: {}, termine: [], rueckblick: [], events: [], live: [], kaderListe: [] }, extra[a.aktion])) }).catch(() => {});
@@ -57,8 +57,10 @@ const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '2
     await p.click('.fe-speichern'); ok(/Ferientraining wählen/.test(await p.textContent('.fe-dialog .meldung')) && !s.aufrufe.some((a) => a.aktion === 'ferienSpeichern'), `${name}: ohne Auswahl kein Speichern`);
     await p.selectOption('[name=training]', { label: 'Ferientraining KF' });
     ok(await p.$eval('#formFerien', (f) => f.halle.value + f.haupt.value) === 'VSEToni Trainer' && /U13, U14/.test(await p.textContent('.fe-kader')), `${name}: Halle und Haupttrainer:in vorgeschlagen`);
-    await p.selectOption('[name=beginn]', '19:00'); ok(/Zu dieser Zeit ist schon Ferientraining 2LLD \(18:00–20:00\)/.test(await p.textContent('.fe-hinweise')), `${name}: gleiche Uhrzeit gemeldet`);
-    await p.click('.fe-speichern'); ok(/andere Uhrzeit/.test(await p.textContent('.fe-dialog .meldung')) && !s.aufrufe.some((a) => a.aktion === 'ferienSpeichern'), `${name}: zwei gleichzeitig nicht speicherbar`);
+    await p.selectOption('[name=beginn]', '19:00'); ok(!(await p.textContent('.fe-hinweise')), `${name}: gleichzeitig mit anderer Halle und Trainer:in erlaubt`);
+    await p.selectOption('[name=haupt]', 'Lea Leiter'); ok(/Lea Leiter ist zu dieser Zeit schon bei Ferientraining 2LLD \(18:00–20:00\)/.test(await p.textContent('.fe-hinweise')), `${name}: gleiche Trainer:in gemeldet`);
+    await p.selectOption('[name=haupt]', 'Toni Trainer'); await p.selectOption('[name=halle]', 'MSE');
+    await p.click('.fe-speichern'); ok(/In dieser Halle ist/.test(await p.textContent('.fe-dialog .meldung')) && !s.aufrufe.some((a) => a.aktion === 'ferienSpeichern'), `${name}: gleiche Halle nicht speicherbar`);
     await p.selectOption('[name=halle]', 'VSE'); await p.selectOption('[name=datum]', '2026-12-29'); await p.selectOption('[name=beginn]', '10:00');
     ok(await p.$eval('[name=ende]', (x) => x.value) === '12:00' && /gesperrt \(08:00–14:00\): Reinigung/.test(await p.textContent('.fe-hinweise')), `${name}: Ende zieht mit, Sperre gemeldet`);
     await p.click('.fe-speichern'); ok(/gesperrt/.test(await p.textContent('.fe-dialog .meldung')) && await p.isVisible('.fe-dialog'), `${name}: gesperrte Halle nicht speicherbar`);
@@ -97,7 +99,10 @@ const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '2
     s = await auf(OBM, 'trainer'); p = s.page; await p.goto(URL0 + '#termine'); await p.waitForSelector('.tk[data-termin="f1"], .wr-block[data-termin="f1"]', { timeout: 8000 }).catch(() => {});
     const k = await p.$eval('[data-termin="f1"]', (x) => [x.textContent, getComputedStyle(x).getPropertyValue('--farbe').trim()]).catch(() => ['', '']);
     ok(/Ferientraining KF/.test(k[0]) && k[1] === '#7CB342' && !(await p.$('.reiter-leiste a[href="#ferien"]')), `${name}: im Trainerkalender in der Sheet-Farbe ${k}`);
-    await p.screenshot({ path: `${OUT}/zs-${name}-trainer.png` }); ok(!s.fehler.length, `${name}: Trainer ohne JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
+    await p.screenshot({ path: `${OUT}/zs-${name}-trainer.png` });
+    await p.goto(URL0 + '#termine/f1'); await p.waitForSelector('[data-tw="ersatz"]');
+    ok(/2\. Trainer/.test(await p.textContent('#seite')) && /Assistenz/.test(await p.textContent('#seite')), `${name}: 2. Trainer:in und Assistenz im Ferientermin`);
+    await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/zs-${name}-termin.png`, fullPage: true }); ok(!s.fehler.length, `${name}: Trainer ohne JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
   }));
   await browser.close(); srv.close();
 })().catch((e) => { console.error(e); process.exit(1); });

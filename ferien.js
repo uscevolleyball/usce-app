@@ -53,21 +53,27 @@ function ferienSperre(v) {
   const h = feDaten.hallen.find((x) => x.halle === v.halle);
   return s ? `${h ? h.name : v.halle} ist gesperrt${s.von ? ` (${s.von}–${s.bis})` : ''}${s.grund ? ': ' + s.grund : ''}` : '';
 }
-/** Zwei Ferientrainings zur selben Zeit gehen nicht (Basti 23.12.) → Text, sonst ''. */
+/** Gleichzeitige Ferientrainings gehen nur mit anderem Kader, anderer Halle und anderen Trainer:innen (Basti 23.12.; wie appFerienKonflikt_) → Text, sonst ''. */
 function ferienBelegt(v, id) {
-  const t = feDaten.termine.find((x) => x.id !== id && x.datum === v.datum && !terminAus(x) && minuten(x.beginn) < minuten(v.ende) && minuten(v.beginn) < minuten(x.ende));
-  return t ? `Zu dieser Zeit ist schon ${t.training} (${t.beginn}–${t.ende}) eingetragen` : '';
+  for (const t of ferienGleichzeitig(v, id)) {
+    const was = `${t.training} (${t.beginn}–${t.ende})`;
+    if (v.training && t.training === v.training && t.kader === v.kader) return `${was} ist zu dieser Zeit schon eingetragen. Weitere Trainer:innen gibt dort die Haupttrainerin bzw. der Haupttrainer im Termin an.`;
+    if (v.haupt && (t.personen || [t.haupt]).includes(v.haupt)) return `${v.haupt} ist zu dieser Zeit schon bei ${was} eingeteilt.`;
+    if (v.halle && t.halle === v.halle) return `In dieser Halle ist zu dieser Zeit schon ${was}.`;
+  }
+  return '';
 }
+const ferienGleichzeitig = (v, id) => feDaten.termine.filter((x) => x.id !== id && x.datum === v.datum && !terminAus(x) && minuten(x.beginn) < minuten(v.ende) && minuten(v.beginn) < minuten(x.ende));
 /** Freier 2-Stunden-Platz am Tag, möglichst nah an 18 Uhr. */
 function ferienPlatz(datum) {
   const l = []; for (let m = FE_VON; m <= FE_BIS - 120; m += 30) l.push(m);
   l.sort((x, y) => Math.abs(x - 1080) - Math.abs(y - 1080) || y - x);
-  const m = l.find((x) => !ferienBelegt({ datum, beginn: feText(x), ende: feText(x + 120) }));
+  const m = l.find((x) => !ferienGleichzeitig({ datum, beginn: feText(x), ende: feText(x + 120) }).length);
   return m === undefined ? 1080 : m;
 }
-/** Gleichzeitig mit einem anderen Training dieselbe Halle oder dieselbe Haupttrainerin? Nur Hinweis, kein Verbot. */
+/** Gleichzeitig mit einem normalen Training dieselbe Halle oder dieselbe Haupttrainerin? Nur Hinweis, kein Verbot. */
 function ferienUeberschneidung(v, id) {
-  return feDaten.termine.concat(feDaten.andere).filter((t) => t.id !== id && t.status === 'geplant' && t.datum === v.datum && minuten(t.beginn) < minuten(v.ende) && minuten(v.beginn) < minuten(t.ende))
+  return feDaten.andere.filter((t) => t.id !== id && t.status === 'geplant' && t.datum === v.datum && minuten(t.beginn) < minuten(v.ende) && minuten(v.beginn) < minuten(t.ende))
     .flatMap((t) => [t.halle === v.halle ? `Gleiche Halle wie ${t.training} (${t.beginn}–${t.ende})` : '', v.haupt && t.haupt === v.haupt ? `${v.haupt} leitet gleichzeitig ${t.training}` : '']).filter(Boolean);
 }
 
@@ -205,7 +211,7 @@ function ferienDialog(t, von, fehler) {
     name.textContent = v.training || 'Neues Ferientraining'; wann.textContent = `${v.datum ? feTag(v.datum) + ' · ' : ''}${v.beginn}–${v.ende}`;
     wo.textContent = [(feDaten.hallen.find((h) => h.halle === v.halle) || {}).name, v.haupt].filter(Boolean).join(' · ');
     fo.querySelector('.fe-kader').textContent = v.kader ? 'Kader: ' + v.kader : '';
-    fo.querySelector('.fe-hinweise').innerHTML = (belegt ? [belegt + ' – bitte andere Uhrzeit wählen.'] : zu ? [zu + ' – bitte andere Halle oder Zeit wählen.'] : v.halle || v.haupt ? ferienUeberschneidung(v, t.id) : []).map((x) => `<li>${esc(x)}</li>`).join('');
+    fo.querySelector('.fe-hinweise').innerHTML = (belegt ? [belegt] : zu ? [zu + ' – bitte andere Halle oder Zeit wählen.'] : v.halle || v.haupt ? ferienUeberschneidung(v, t.id) : []).map((x) => `<li>${esc(x)}</li>`).join('');
   };
   fo.training.addEventListener('change', () => {   // Halle und Haupttrainer:in aus dem Tab Trainings vorschlagen
     const v = vorlage(); if (!v) return;
@@ -224,7 +230,7 @@ function ferienDialog(t, von, fehler) {
     const v = werte(), fehlt = [[v.training, 'ein Ferientraining', 'training'], [v.datum, 'einen Tag', 'datum'], [v.halle, 'eine Halle', 'halle'], [v.haupt, 'Haupttrainerin oder Haupttrainer', 'haupt']].find((x) => !x[0]);
     if (fehlt) { meld.textContent = `Bitte ${fehlt[1]} wählen.`; meld.classList.add('fehler'); fo[fehlt[2]].focus(); return; }
     const belegt = ferienBelegt(v, t.id);
-    if (belegt) { meld.textContent = belegt + '. Bitte eine andere Uhrzeit wählen.'; meld.classList.add('fehler'); return; }
+    if (belegt) { meld.textContent = belegt; meld.classList.add('fehler'); return; }
     if (ferienSperre(v)) { meld.textContent = 'Die Halle ist zu dieser Zeit gesperrt.'; meld.classList.add('fehler'); return; }
     const start = kopf.getBoundingClientRect();
     zu();
