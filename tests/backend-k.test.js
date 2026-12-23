@@ -237,6 +237,14 @@ r = call({ aktion: 'profilBild', token: sepp, entfernen: true });
 pruef(r.ok && Object.values(drive).filter(f => /App Profilbilder$/.test(f.ordner) && !f.trashed).length === 0, 'Bild entfernt');
 r = call({ aktion: 'bilder', token: basti, keys: [kSepp.k] });
 pruef(r.ok && !r.bilder[kSepp.k], 'nach Entfernen kein Bild');
+// 0.9.74: Zustimmung bleibt gespeichert
+pruef(call({ aktion: 'profil', token: sepp }).bildZustimmung === true, 'Zustimmung bleibt auch nach dem Entfernen des Bildes');
+pruef(call({ aktion: 'profil', token: basti }).bildZustimmung === false, 'ohne Zustimmung: leer');
+r = call({ aktion: 'bildZustimmung', token: basti, wert: true });
+pruef(r.ok && call({ aktion: 'profil', token: basti }).bildZustimmung === true, 'Haken ohne Bild gespeichert');
+call({ aktion: 'profilBild', token: sepp, bild: BILD, zustimmung: true });
+r = call({ aktion: 'bildZustimmung', token: sepp, wert: false });
+pruef(r.ok && !call({ aktion: 'profil', token: sepp }).bild && call({ aktion: 'profil', token: sepp }).bildZustimmung === false && !call({ aktion: 'bilder', token: basti, keys: [kSepp.k] }).bilder[kSepp.k], 'Zurückziehen entfernt das Bild');
 r = call({ aktion: 'spitzname', token: sepp, spitzname: '' });
 r = call({ aktion: 'termine', token: basti, spieler: true });
 pruef(r.termine.find(t => t.id === 'k6').zusagen.koepfe.find(k => k.a === 'zu').n === 'Sepp', 'ohne Spitzname wieder Vorname');

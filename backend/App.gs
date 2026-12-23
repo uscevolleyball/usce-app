@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.73',
+  VERSION: '0.9.74',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -295,6 +295,7 @@ function appAusfuehren_(a) {
     case 'zahlungAbgleich': return appMitSitzung_(a.token, function (b) { return appZahlungAbgleich_(b, a); });
     case 'zugaengePruefen': return appMitSitzung_(a.token, function (b) { return appZugaengePruefen_(b); });
     case 'profilBild':    return appMitSitzung_(a.token, function (b) { return appProfilBild_(b, a); });
+    case 'bildZustimmung': return appMitSitzung_(a.token, function (b) { return appBildZustimmung_(b, a); });   // 0.9.74
     case 'spitzname':     return appMitSitzung_(a.token, function (b) { return appSpitznameSetzen_(b, a); });
     case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
     case 'person':        return appMitSitzung_(a.token, function (b) { return appPerson_(b, a); });
@@ -326,6 +327,8 @@ function appAusfuehren_(a) {
     case 'trikotSponsor': return appMitSitzung_(a.token, function (b) { return appTrikotSponsor_(b, a); });
     case 'trikotWahl':    return appMitSitzung_(a.token, function (b) { return appTrikotWahl_(b, a); });
     case 'trikotNummer':  return appMitSitzung_(a.token, function (b) { return appTrikotNummer_(b, a); });
+    case 'trikotMelden':  return appMitSitzung_(a.token, function (b) { return appTrikotMelden_(b, a); });   // 0.9.74
+    case 'trikotBestand': return appMitSitzung_(a.token, function (b) { return appTrikotBestand_(b, a); });   // 0.9.74
     case 'trikotBezahlt': return appMitSitzung_(a.token, function (b) { return appTrikotBezahltSetzen_(b, a); });   // 0.9.32
     case 'feedback':      return appMitSitzung_(a.token, function (b) { return appFeedback_(b, a); });   // 0.9.43
     case 'kindEinloesen': return appKindEinloesen_(a);
@@ -1147,8 +1150,8 @@ function appCacheSchreiben_(key, obj, sek) {
 // alle weiteren nehmen die Grunddaten aus dem Cache. Eigener Zähler 'bgen': Zu-/Absagen, Chat, Fahrten, Profilbild
 // u. ä. ändern diese Grunddaten nicht und machen sie deshalb nicht ungültig.
 var APP_MEMO = {};
-var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
-  'pushAnmelden', 'pushAbmelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild',
+var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'bildZustimmung', 'spitzname',
+  'pushAnmelden', 'pushAbmelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotMelden', 'trikotBestand', 'trikotVariante', 'trikotBild',
   'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'werSetzen'];
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
