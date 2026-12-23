@@ -108,6 +108,12 @@ const THEMEN = [
       'In der <strong>Monatsansicht</strong> einen Tag gedrückt halten: alle Trainings dieses Tages im Detail.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
     tour: [{ seite: 'termine', sicht: 'woche', ziel: '.wr-block', bis: '.kz-dialog[open]', text: 'Halte dieses Training kurz gedrückt, dann erscheint es groß.' },
       { ziel: '.kz-dialog .kz-liste', text: 'Hier stehen Zeit, Ort, Trainer:innen und Zusagen. Ein Tipp daneben schließt es wieder.' }] },
+  { id: 'zeitstrahl', kapitel: 'grund', titel: 'Zeitstrahl: durch die Saison springen', seiten: [],
+    text: ['Reiter <strong>Termine</strong> → Ansicht <strong>Liste</strong>: Der Zeitstrahl geht vom 1. September bis zum 31. August. Der Pfeil zeigt, wo heute ist.',
+      'Der <strong>Knopf links</strong> springt zum Anfang der Saison und zeigt alle Termine bis heute. Der <strong>Knopf rechts</strong> springt zum letzten Termin der Saison.',
+      '<strong>Heute</strong> bringt dich zum heutigen Tag zurück. <strong>Vergangenes ausblenden</strong> lässt die Liste bei heute beginnen, der Knopf links holt es wieder.'],
+    tour: [{ seite: 'termine', sichtSonst: 'liste', ziel: '#zeitstrahl .zs-mitte', wennDa: true, text: 'Das ist die ganze Saison. Der Pfeil zeigt, wo wir heute stehen, „Heute“ springt dorthin.' },
+      { ziel: '#zeitstrahl [data-anfang]', wennDa: true, text: 'Hier springst du zum 1. September und siehst alles bis heute. Rechts geht es ans Ende der Saison.' }] },
   { id: 'person', kapitel: 'grund', titel: 'Profil einer Person öffnen, Zurück', seiten: ['person'],
     text: ['Im Termin auf einen runden Kopf bei Trainer:innen, Zusagen oder Absagen tippen → das Profil dieser Person öffnet sich. Hat die Person Social-Media-Profile eingetragen, stehen sie dort als Knöpfe. Haupttrainer, 2. Trainer und Assistenz stehen im Termin je in einer eigenen Zeile (🔑 = Verantwortliche bei Hobby Kraiwiesen).',
       'Was du siehst, hängt von deiner Ansicht ab: Mitglieder sehen Name und Kader (wenn die Person das im Profil erlaubt), Trainer:innen bei eigenen Kadern auch Geburtsdatum und Telefon, der Obmann alle Stammdaten.',
@@ -697,7 +703,8 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.68', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.70', titel: '✨ Update vom 23. Dezember', punkte: [
+    { kapitel: 'grund', text: 'Termine: Über der Liste zeigt ein Zeitstrahl die ganze Saison. Die Knöpfe an den Enden springen zum 1. September oder zum 31. August, „Heute“ bringt dich zurück.', thema: 'zeitstrahl' },
     { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'grund', text: 'Dein Profil öffnest du jetzt mit deinem Profilbild oben, in jeder Ansicht. Den Reiter Profil unten gibt es nicht mehr.', thema: 'profil' },

@@ -2168,3 +2168,17 @@ body.mit-ansicht .kopf > .ansicht-leiste { padding-right: 18px; }
 .standard-wahl input { flex: none; width: 22px; height: 22px; accent-color: var(--gold); }
 .standard-wahl > span > * { display: block; }
 @media (prefers-reduced-motion: reduce) { .standard-schalter span { transition: none; } }
+
+/* 0.9.70 (Basti 23.12.): Zeitstrahl 1.9.–31.8. über der Terminliste, Pfeil und „Heute“ an der heutigen Stelle */
+.zeitstrahl { display: flex; align-items: flex-start; gap: 12px; margin: 10px 0 16px; padding-top: 50px; }
+.zs-ende { flex: none; min-height: 34px; padding: 0 9px; width: auto; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.zs-mitte { position: relative; flex: 1; min-width: 0; height: 40px; }
+.zs-mitte .heute-knopf { position: absolute; bottom: 38px; left: var(--heute); transform: translateX(-50%); z-index: 1; }
+.zs-mitte .heute-knopf:active { transform: translateX(-50%) scale(.97); }
+.zs-pfeil { position: absolute; left: var(--heute); top: 3px; width: 0; height: 0; margin-left: -7px; border: 7px solid transparent; border-bottom-width: 0; border-top: 10px solid var(--gold); }
+.zs-linie { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--gold) var(--heute), color-mix(in srgb, var(--gold) 28%, var(--flaeche)) var(--heute)); }
+.zs-linie span { position: absolute; top: 0; width: 1px; height: 8px; background: color-mix(in srgb, var(--gold) 60%, transparent); }
+.zs-linie b { position: absolute; top: 8px; left: 1px; font-size: .62rem; font-weight: 600; line-height: 1.2; color: var(--text-leise); }
+.vergangen-leiste { position: sticky; top: var(--kopf-unten, 100px); z-index: 4; display: flex; justify-content: center; pointer-events: none; }
+.vergangen-leiste .knopf { pointer-events: auto; width: auto; padding: 0 16px; background-color: var(--flaeche); }
+@media (max-width: 350px) { .zeitstrahl { gap: 9px; } .zs-ende { padding: 0 6px; font-size: .74rem; } }
