@@ -65,6 +65,18 @@
       </div>
     </div>
 
+    <!-- 0.9.67: nur Haupttrainer:innen – was gilt, wenn ein Mitglied nicht antwortet -->
+    <div class="menue-gruppe" id="menueStandard" hidden>
+      <span class="menue-label" id="standardLabel">Mein Kader muss aktiv …</span>
+      <div class="standard-zeile" role="radiogroup" aria-labelledby="standardLabel" aria-describedby="standardText">
+        <button type="button" role="radio" class="standard-wort" data-standard="ab" aria-checked="false">Zusagen</button>
+        <button type="button" class="standard-schalter" id="standardSchalter" data-m="" aria-label="Umschalten"><span></span></button>
+        <button type="button" role="radio" class="standard-wort" data-standard="zu" aria-checked="false">Absagen</button>
+      </div>
+      <p class="hinweis klein" id="standardText"></p>
+      <p class="meldung" id="standardMeldung" role="status" aria-live="polite"></p>
+    </div>
+
     <details class="menue-eintrag" id="menueKalender" hidden>
       <summary>Kalender-Abo <span class="leise klein">(free)</span></summary>
       <div id="kalenderInhalt"><p class="hinweis">Wird geladen …</p></div>
