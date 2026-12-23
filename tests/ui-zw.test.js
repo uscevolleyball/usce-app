@@ -56,7 +56,7 @@ async function variante(browser, t, opt, thema) {
   ok(!(await s.p.$('#bankKarte')) && !(await s.p.$('#unterschriftKarte')) && !s.aufrufe.some((a) => /bankdaten|unterschrift/.test(a.aktion)), t + ': Mitglied ohne Trainerrolle sieht beides nicht'); await s.ctx.close();
   // Trainer:in ohne Mitgliedschaft: Profil in der Trainer-Ansicht
   s = await seite(browser, opt, ['trainer'], 'trainer', 'profil', thema); await s.p.waitForSelector('#formBank');
-  ok(await s.p.$$eval('#navi a', (l) => l.some((a) => a.dataset.seite === 'profil')) && await passt(s.p), t + ': Trainer ohne Mitgliedschaft hat eine Taste Profil'); await s.ctx.close();
+  ok(await s.p.isVisible('#profilKnopf') && await passt(s.p), t + ': Trainer ohne Mitgliedschaft öffnet das Profil mit dem Bild oben'); await s.ctx.close();
   s = await seite(browser, opt, ['trainer', 'spieler'], 'trainer', 'prae', thema); await s.p.waitForSelector('#praeInhalt');
   ok(!(await s.p.$('#unterschriftKarte')) && !(await s.p.$$eval('#navi a', (l) => l.some((a) => a.dataset.seite === 'profil'))), t + ': PRAE ohne Unterschrift, Trainer-Leiste wie bisher'); await s.ctx.close();
   // Kassier sieht die Daten, Obmann in der Kassier-Ansicht nicht

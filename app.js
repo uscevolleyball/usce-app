@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.65';
+const APP_VERSION = '0.9.66';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -457,6 +457,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
+const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
 const VORRAT_AUFFRISCHEN = 30000;         // älter = verwenden und dabei im Hintergrund frisch holen
@@ -468,9 +469,10 @@ function vorratSchluessel(aktion, daten) {
 }
 
 function vorratHolen(aktion, daten, wartezeit) {
-  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null };
+  const k = vorratSchluessel(aktion, daten), e = { zeit: Date.now(), aktion, antwort: null }, kopfPlatz = kopfBildPlatz(benutzer);
   e.antwort = apiLesen(aktion, daten, wartezeit).then((r) => {
     if (!r || !r.ok) { if (VORRAT.get(k) === e) VORRAT.delete(k); }
+    else if (kopfPlatz !== null && (aktion === 'profil' || (aktion === 'fan' && istFanKonto(benutzer)))) kopfBildSetzen(kopfPlatz, r.bild);   // 0.9.66
     return r;
   });
   VORRAT.set(k, e);
@@ -498,7 +500,8 @@ async function api(aktion, daten = {}, wartezeit = 25000) {
   if (!VORRAT_AKTIONEN.has(aktion)) {
     if (OHNE_FOLGEN.has(aktion)) return apiDirekt(aktion, daten, wartezeit);
     vorratLeeren(aktion);
-    const r = await apiDirekt(aktion, daten, wartezeit);
+    const kopfPlatz = kopfBildPlatz(benutzer), r = await apiDirekt(aktion, daten, wartezeit);
+    if (aktion === 'profilBild' && r && r.ok && kopfPlatz !== null) kopfBildSetzen(kopfPlatz, r.bild);   // 0.9.66
     vorratLeeren(aktion);   // 0.9.55: was während des Speicherns geladen wurde, kann noch den alten Stand haben
     return r;
   }
@@ -584,7 +587,8 @@ function vorladenStarten(b, nurFehlende) {
   if (ansicht(b) === 'obmann') { obmannStapelVorladen(jetzt, nurFehlende || Date.now() - vorladenStand.zeit > VORRAT_GUELTIG, nurFehlende); return; }
   const st = stapelVon(jetzt), eintraege = naviEintraege(b);
   // 0.9.36: Reihenfolge – aktueller Stapel, dann einzelne Tasten (z. B. Profil, Buffet: ein Tipp entfernt), dann die übrigen Stapel
-  const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
+  const oben = ansicht(b) === 'spieler' || !ansichtMoeglich(b, 'spieler') ? ['profil'] : [];   // 0.9.66: Profilbild in der Kopfzeile
+  const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(oben, eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
   vorladenStand = { zeit: Date.now(), stapel: st.id };
   vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt), nurFehlende);
 }
@@ -785,8 +789,9 @@ const SEITEN = {
   gehalt: { titel: 'Trainergehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier' && !istFan(b)), zeichnen: seiteBuffet },
-  // 0.9.65: Trainer:innen ohne Mitgliedschaft haben keine Ansicht „Mitglied“ – ihr Profil (Bankdaten, Unterschrift) steht in der Trainer-Ansicht
-  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler' || istFan(b) || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && !ansichtMoeglich(b, 'spieler')), zeichnen: seiteProfil },
+  // 0.9.66 (Basti 23.12.): keine Taste unten, sondern das Profilbild oben – aus jeder Ansicht. Eltern mit mehreren Kindern brauchen
+  // den Umschalter „Für …“ der Ansicht Mitglied, dort wechselt das Antippen in diese Ansicht (profilKnopf).
+  profil: { titel: 'Profil', versteckt: true, sichtbar: (b) => !istGast(b) && (istFan(b) || ansicht(b) === 'spieler' || !ansichtMoeglich(b, 'spieler') || (b.kinder || []).length < 2), zeichnen: seiteProfil },
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)) || istFan(b), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   instagram: { titel: 'Instagram', sichtbar: () => true, zeichnen: seiteInstagram, laden: instagramLaden },   // 0.9.49 (fans.js)
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
@@ -848,6 +853,51 @@ function ansichtLeiste(b) {
     </div>`;
   bar.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => ansichtWaehlen(k.dataset.ansicht)));
 }
+
+// ── 0.9.66 (Basti 23.12.): Profilbild in der Kopfzeile statt Reiter „Profil“ ──
+// Neben den Ansicht-Knöpfen; wer nur eine Ansicht hat, sieht es links neben dem Menü. Das eigene Bild bleibt am Gerät, damit es
+// beim Öffnen sofort da ist, und verschwindet beim Abmelden (datenLoeschen).
+
+/** Zu wem das Bild gehört: '' = eigener Zugang, sonst Mitglieds-ID des gewählten Kindes. null = hier nicht eindeutig. */
+function kopfBildPlatz(b) {
+  if (!b || istGast(b)) return null;
+  if (istFanKonto(b) || (b.kinder || []).length < 2) return '';
+  return kindAktiv(b) || null;
+}
+
+function kopfBildLesen(b) {
+  const kinder = (b.kinder || []).map((k) => k.id), wahl = lesen('usce.kind');
+  const platz = kinder.length < 2 || istFanKonto(b) ? '' : (kinder.includes(wahl) ? wahl : kinder[0]);
+  return { platz, bild: lesen(KOPFBILD + platz) };   // null = noch nie geladen, '' = kein Bild
+}
+
+function kopfBildSetzen(platz, bild) {
+  schreiben(KOPFBILD + platz, /^data:image\//.test(bild || '') ? bild : '');
+  if (benutzer) kopfBildZeigen(benutzer);
+}
+
+function kopfBildZeigen(b) {
+  const a = $('profilKnopf');
+  if (!a) return;
+  const { bild } = kopfBildLesen(b);
+  if (bild) a.innerHTML = `<img src="${esc(bild)}" alt="">`;
+  else a.textContent = (kindVorname(b) || b.vorname || b.name || '?').charAt(0).toUpperCase();
+}
+
+function profilKnopf(b) {
+  const alt = $('profilKnopf'); if (alt) alt.remove();
+  const bar = $('ansichtLeiste'), a = document.createElement('a');
+  a.id = 'profilKnopf'; a.className = 'ava profil-knopf'; a.href = '#profil'; a.title = 'Mein Profil'; a.setAttribute('aria-label', 'Mein Profil');
+  if (bar.hidden) $('menueKnopf').before(a); else bar.appendChild(a);
+  a.addEventListener('click', (e) => {
+    if (SEITEN.profil.sichtbar(benutzer)) { if ($('seite').dataset.seite === 'profil') window.scrollTo(0, 0); return; }
+    e.preventDefault();
+    schreiben('usce.ansicht', 'spieler'); history.pushState(null, '', '#profil'); appZeigen(benutzer);
+  });
+  kopfBildZeigen(b);
+  if (kopfBildLesen(b).bild === null) setTimeout(() => { if (benutzer === b && kopfBildPlatz(b) !== null && kopfBildLesen(b).bild === null) api(istFanKonto(b) ? 'fan' : 'profil', { token: lesen(SPEICHER.token) }, 60000); }, 4000);
+}
+
 function ansichtWaehlen(v) {
   if (v === ansicht(benutzer)) return;
   schreiben('usce.ansicht', v);
@@ -1009,6 +1059,7 @@ function appZeigen(b) {
   menueBenutzer(b);
   document.body.classList.add('mit-navi');
   ansichtLeiste(b);
+  profilKnopf(b);   // 0.9.66
   kindLeiste(b);
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
@@ -1119,8 +1170,8 @@ function naviEintraege(b) {
     liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
   });
   const rest = reiter.filter((k) => !genutzt.has(k));
-  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet und Profil vor dem Fanshop
-  const vorne = rest.filter((k) => k !== 'updates').sort((x, y) => (a === 'fan' ? ['spieltage', 'profil'].indexOf(x) - ['spieltage', 'profil'].indexOf(y) : 0)), shop = liste.findIndex((e) => e.stapel === 'fanshop');
+  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet vor dem Fanshop
+  const vorne = rest.filter((k) => k !== 'updates'), shop = liste.findIndex((e) => e.stapel === 'fanshop');
   liste.splice(shop < 0 ? liste.length : shop, 0, ...vorne.map((k) => ({ seite: k })));
   if (rest.includes('updates')) liste.unshift({ seite: 'updates' });
   return liste;
@@ -1546,6 +1597,7 @@ function seiteZeichnen() {
   }
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
+  if ($('profilKnopf')) { $('profilKnopf').classList.toggle('aktiv', name === 'profil'); if (name === 'profil') $('profilKnopf').setAttribute('aria-current', 'page'); else $('profilKnopf').removeAttribute('aria-current'); }
   reiterLeiste();   // 0.9.32
   if (ansicht(benutzer) === 'obmann') setTimeout(() => obmannStapelVorladen(name), 1500);   // 0.9.35: Stapelwechsel → neuen Stapel vorladen
   $('navi').querySelectorAll('a').forEach((a) => {
@@ -1557,7 +1609,7 @@ function seiteZeichnen() {
     }
   });
   naviRaender();
-  $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine'
+  $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine' && name !== 'profil'
     ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
     + SEITEN[name].zeichnen(benutzer);
   $('seite').dataset.seite = name;
@@ -1696,6 +1748,7 @@ async function newsLaden(b) {
   if (!r.ok) { if (!alt && darf) zeichne({ news: [] }); return; }
   schreiben(DATEN_PREFIX + 'news-' + a, JSON.stringify(r));
   if ($('newsBearbeiten') && $('formNews')) { newsDaten = r; return; }   // Formular offen: nicht überschreiben
+  if (!ziel.isConnected) return;   // 0.9.66: inzwischen eine andere Seite geöffnet
   zeichne(r);
 }
 
@@ -5535,6 +5588,7 @@ function sitzungBeenden(text) {
 }
 
 function datenLoeschen() {
+  if ($('profilKnopf')) $('profilKnopf').remove();   // 0.9.66
   try {
     Object.keys(localStorage).filter((k) => k.indexOf(DATEN_PREFIX) === 0).forEach((k) => localStorage.removeItem(k));
   } catch (e) { /* privat */ }
@@ -6270,16 +6324,33 @@ const SOCIAL_IKON = {
 function socialBild(p) {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SOCIAL_IKON[p] || SOCIAL_IKON.andere}</svg>`;
 }
+/** Kontoname aus dem Link (0.9.66, Basti 23.12.): „@name“, bei Facebook und LinkedIn ohne @. Leer, wenn der Link keinen Namen enthält. */
+function socialName(x) {
+  let t;
+  try { t = decodeURIComponent(new URL(x.url).pathname).split('/').filter(Boolean); } catch (e) { return ''; }
+  if (/^https:\/\/(vm\.|fb\.me|youtu\.be)/.test(x.url) || !t.length) return '';
+  const mitAt = ['Instagram', 'TikTok', 'YouTube', 'Snapchat', 'X', 'Threads', 'Twitch'].includes(x.p);
+  let n = t[0];
+  if (x.p === 'Snapchat') n = t[0] === 'add' ? t[1] : t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'LinkedIn') n = t[0] === 'in' ? t[1] : '';
+  else if (x.p === 'YouTube') n = t[0] === 'c' || t[0] === 'user' ? t[1] : t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'TikTok' || x.p === 'Threads') n = t[0][0] === '@' ? t[0] : '';
+  else if (x.p === 'Instagram' && t[0] === 'stories') n = t[1];
+  else if (/^(p|reel|reels|tv|explore|share|s|profile\.php|people|groups|pages|watch|i|videos|events)$/i.test(t[0])) n = '';
+  n = (n || '').replace(/^@/, '');
+  return n ? (mitAt ? '@' : '') + n : '';
+}
 function socialLink(x) {
   if (!/^https:\/\//.test(x.url || '')) return '';
-  return `<a class="pb-knopf pb-knopf-umriss social-knopf" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${socialBild(x.p)}<span>${esc(x.p)}</span></a>`;
+  const name = socialName(x), logo = x.p === 'Instagram' ? `<span class="social-insta">${socialBild(x.p)}</span>` : socialBild(x.p);
+  return `<a class="pb-knopf pb-knopf-umriss social-knopf" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.p + (name ? ' ' + name : ''))}">${logo}<span class="social-name">${esc(name || x.p)}</span></a>`;
 }
 
 function socialKarte(liste) {
   const k = $('socialKarte');
   if (!k) return;
   k.innerHTML = `<h2>Social Media</h2>
-      ${liste.length ? `<ul class="social-liste">${liste.map((x, i) => `<li>${socialLink(x)}<button type="button" class="knopf-mini" data-social-weg="${i}" aria-label="${esc(x.p)} entfernen">Entfernen</button></li>`).join('')}</ul>` : ''}
+      ${liste.length ? `<ul class="social-liste">${liste.map((x, i) => `<li>${socialLink(x)}<button type="button" class="knopf-mini" data-social-weg="${i}" aria-label="${esc(x.p + ' ' + socialName(x))} entfernen">Entfernen</button></li>`).join('')}</ul>` : ''}
       <form class="formular social-form"><label>Link zum Profil<input name="link" type="text" inputmode="url" autocomplete="off" maxlength="300" placeholder="Link hier einfügen"></label>
         <button type="submit" class="pb-knopf">${socialBild('andere')}<span>Hinzufügen</span></button><p class="meldung" role="status" aria-live="polite"></p></form>
       <p class="hinweis klein">Freiwillig. Instagram, TikTok, Facebook, YouTube, Snapchat, X, Threads, Twitch oder LinkedIn. Andere Mitglieder sehen es nur, wenn du unten bei „Wer sieht mich?“ auch andere Mitglieder erlaubst.</p>`;
