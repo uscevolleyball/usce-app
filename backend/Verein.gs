@@ -705,7 +705,8 @@ function appMeinProfilLesen_(b) {
   var meld = m ? appZahlungMeldungen_(o) : {};
   if (m) { p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
   var trWahlen = m ? appTrikotWahlen_(o) : [];
-  if (m) p.trikotInfo = appTrikotInfo_(m.id, trWahlen);   // 0.9.32
+  var trEinst = m ? appTrikotEinst_() : null;
+  if (m) p.trikotInfo = appTrikotInfo_(m.id, trWahlen, appTrikotGruppenVon_(trEinst, m.kader));   // 0.9.32
   var ce = appCampEinstellungen_();
   p.campFreigegeben = ce.freigegeben;
   if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
@@ -719,11 +720,11 @@ function appMeinProfilLesen_(b) {
     p.kader = b.spielt;
   }
   // 0.9.15: Profilbild + Spitzname der Person, für die der Zugang gerade handelt (bei Eltern: das gewählte Kind)
-  try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); appSocialStart_(b, p.personKey); p.social = appSocialLesen_(p.personKey); } catch (x) { console.error('Profilbild: ' + x); }
+  try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); p.bildZustimmung = !!p.bild || !!PropertiesService.getScriptProperties().getProperty('PBZ_' + p.personKey); appSocialStart_(b, p.personKey); p.social = appSocialLesen_(p.personKey); } catch (x) { console.error('Profilbild: ' + x); }
   p.weitere = (r.weitere || []).map(function (x) {
     return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
       beitrag: appBeitragFuer_(o, x.kader, x.geschlecht), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x),
-      trikotInfo: appTrikotInfo_(x.id, trWahlen) };
+      trikotInfo: appTrikotInfo_(x.id, trWahlen, trEinst ? appTrikotGruppenVon_(trEinst, x.kader) : []) };
   });
   // 0.9.11: Eltern-Zugang (2+ IDs): QR-Zugang für jedes Familienmitglied außer der Person, der der Zugang gehört
   var famIds = appListe_(b.mitgliedsId), eltern = appWer_(b.email) === 'eltern';
@@ -2060,6 +2061,7 @@ function appNews_(b, a) {
   if (modus === 'obmann') { try { liste = appObmannInfoNews_().concat(liste); } catch (x) { console.error('Info-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann') { try { liste = appTrikotNews_(o).concat(liste); } catch (x) { console.error('Trikot-News: ' + (x && x.stack || x)); } }   // 0.9.74
   try { liste = appLiveNews_(o).concat(liste); } catch (x) { console.error('Live-News: ' + (x && x.stack || x)); }   // 0.9.16
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
@@ -2917,11 +2919,15 @@ function appZahlungAbgleich_(b, a) {
 
 /** Trikot-Preis aus der Tariftabelle in Finanzen (Zeile, deren Text „Trikot“ enthält), sonst ohne Betrag. */
 /** 0.9.32: Trikotstatus einer Karte fürs Profil: neu (ab Stichtag eingetreten), Nummer, bezahlt (Bestand/Ja). */
-function appTrikotInfo_(id, wahlen) {
+function appTrikotInfo_(id, wahlen, gruppen) {
   var eigene = (wahlen || []).filter(function (w) { return w.id === id; });
   var mitNr = eigene.filter(function (w) { return w.nummer; })[0] || eigene[0] || null;
   var bez = eigene.map(function (w) { return appTrikotBezahlt_(id, w); }).filter(String)[0] || '';
-  return { neu: appTrikotNeuesMitglied_(id), nummer: mitNr ? mitNr.nummer : 0, bezahlt: bez, stichtag: APP_TRIKOT_STICHTAG };
+  // 0.9.74: gemeldetes Trikot wartet auf den Obmann (antrag) oder wurde nicht bestätigt (abgelehnt)
+  var antrag = eigene.filter(function (w) { return appTrikotWartet_(w); })[0];
+  if (antrag) mitNr = antrag;
+  return { neu: appTrikotNeuesMitglied_(id), nummer: mitNr ? mitNr.nummer : 0, bezahlt: bez, stichtag: APP_TRIKOT_STICHTAG, gruppe: mitNr ? mitNr.gruppe : '',
+    antrag: !bez && !!antrag, abgelehnt: !bez && !antrag && eigene.some(function (w) { return /^abgelehnt$/i.test(w.bezahlt); }), gruppen: appTrikotMeldeGruppen_(gruppen || []) };
 }
 
 function appTrikot_(o, tarife) {
@@ -3614,6 +3620,22 @@ function appBildEntfernen_(h) {
   CacheService.getScriptCache().put('pb:' + h, '', 21600);
 }
 
+/**
+ * 0.9.74 (Basti 23.12.): Zustimmung „Bild darf sichtbar sein“ bleibt gespeichert (PBZ_<Hash> = Datum), auch ohne Bild.
+ * Zurückziehen entfernt auch das Bild – ohne Zustimmung darf es nicht sichtbar bleiben.
+ */
+function appBildZustimmung_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var h = appKeyHash_(appPersonKey_(b.email, b.name)), pr = PropertiesService.getScriptProperties(), ja = a.wert === true;
+  if (ja) pr.setProperty('PBZ_' + h, appIso_(appHeute_()));
+  else {
+    if (pr.getProperty('PB_' + h)) appBildEntfernen_(h);
+    if (typeof pr.deleteProperty === 'function') pr.deleteProperty('PBZ_' + h); else pr.setProperty('PBZ_' + h, '');
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, wert: ja, text: ja ? 'Zustimmung gespeichert.' : 'Zustimmung zurückgezogen, dein Bild ist nicht mehr sichtbar.' };
+}
+
 function appProfilBild_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
   var key = appPersonKey_(b.email, b.name), h = appKeyHash_(key), pr = PropertiesService.getScriptProperties();
@@ -3630,6 +3652,7 @@ function appProfilBild_(b, a) {
   var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], h + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]));
   var f = appOrdner_(null, APP_BILD_ORDNER).createFile(blob);
   pr.setProperty('PB_' + h, f.getId());
+  pr.setProperty('PBZ_' + h, appIso_(appHeute_()));   // 0.9.74
   if (altId && altId !== f.getId()) { try { DriveApp.getFileById(altId).setTrashed(true); } catch (x) { } }
   var url = 'data:image/' + m[1] + ';base64,' + m[2];
   try { CacheService.getScriptCache().put('pb:' + h, url, 21600); } catch (x) { }
@@ -4740,9 +4763,12 @@ function appTrikotBezahlt_(id, w) {
   var v = String((w && w.bezahlt) || '').trim();
   if (/^ja$/i.test(v)) return 'ja';
   if (/^bestand$/i.test(v)) return 'bestand';
-  if (/^offen$/i.test(v)) return '';   // vom Obmann ausdrücklich auf offen gestellt
+  if (/^(offen|angefragt|abgelehnt)$/i.test(v)) return '';   // offen gestellt oder (0.9.74) vom Obmann noch nicht bzw. nicht bestätigt
   return appTrikotNeuesMitglied_(id) ? '' : (w && w.nummer ? 'bestand' : '');
 }
+/** 0.9.74 (Basti 23.12.): Trikot ist gemeldet, der Obmann muss es noch bestätigen. */
+function appTrikotWartet_(w) { return !!w && /^angefragt$/i.test(String(w.bezahlt || '').trim()); }
+var APP_TRIKOT_OHNE = '–';   // Gruppe in App-Trikots für gemeldete Trikots von Mitgliedern, deren Kader keine Trikot-Gruppe hat
 var APP_TRIKOT_ORDNER = 'App Trikots', APP_TRIKOT_BILD_MAX = 700000, APP_TRIKOT_MAX_VAR = 4;
 var APP_TRIKOT_START = { gruppen: [
   { id: 'G1', name: 'Minivolleys', kader: ['Minivolleys'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [] },
@@ -4839,8 +4865,6 @@ function appTrikotZeileSetzen_(o, m, gruppe, felder, von) {
   var s = appTrikotTab_(o), alt = appTrikotWahlen_(o).filter(function (w) { return w.id === m.id && w.gruppe === gruppe.id; })[0];
   var w = alt || { nummer: 0, ersatz: false, stimme: '', groesse: '', bezahlt: '' };
   Object.keys(felder).forEach(function (k) { w[k] = felder[k]; });
-  // 0.9.32: Nummer eines bisherigen Mitglieds → vorhandenes Trikot, als bezahlt markieren
-  if (w.nummer && !w.bezahlt && !appTrikotNeuesMitglied_(m.id)) w.bezahlt = 'Bestand';
   var zeile = [m.id, m.nachname + ' ' + m.vorname, gruppe.id, w.nummer || '', !!w.ersatz, w.stimme || '', w.groesse || '', new Date(), von, w.bezahlt || ''];
   if (alt) s.getRange(alt.zeile, 1, 1, zeile.length).setValues([zeile]);
   else s.appendRow(zeile);
@@ -4890,7 +4914,7 @@ function appTrikot2_(b, a) {
         ids[m.id] = true;
         var w = wahlen.filter(function (x) { return x.id === m.id && x.gruppe === g.id; })[0] || {};
         return { id: m.id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kopf: appKopfNachId_(m.id, alle), kader: m.kader, nummer: w.nummer || 0, ersatz: !!w.ersatz, groesse: w.groesse || '', stimme: w.stimme || '',
-          neu: appTrikotNeuesMitglied_(m.id), bezahlt: appTrikotBezahlt_(m.id, w) };
+          neu: appTrikotNeuesMitglied_(m.id), bezahlt: appTrikotBezahlt_(m.id, w), antrag: appTrikotWartet_(w) };
       }).sort(function (x, y) { return (x.nummer || 999) - (y.nummer || 999) || x.name.localeCompare(y.name); });
       var darfDesign = obmann ? false : (g.design || []).indexOf(b.email) >= 0;
       return { id: g.id, name: g.name, kader: g.kader, von: g.von, bis: g.bis, ersatzVon: g.ersatzVon, ersatzBis: g.ersatzBis, groessen: g.groessen || [], ohneNummern: !!g.ohneNummern,
@@ -4902,6 +4926,7 @@ function appTrikot2_(b, a) {
       .map(function (u) { return { email: u.email, name: u.name }; }).sort(function (x, y) { return x.name.localeCompare(y.name); });
     r.antraege = e.varianten.filter(function (v) { return v.status === 'antrag' && (obmann || v.von === b.email); }).length;
     r.pflicht = pflicht.map(function (s) { return s.name; });
+    if (obmann) r.bestaetigen = appTrikotMeldungen_(e, wahlen, alle);   // 0.9.74
     return r;
   }
   // Mitglied: je eigener Karte (auch Geschwister) die passenden Gruppen
@@ -5068,7 +5093,7 @@ function appTrikotWahl_(b, a) {
   if (!m) return appFehler_('EINGABE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
   var g = appTrikotGruppenVon_(e, m.kader).filter(function (x) { return x.id === a.gruppe; })[0];
   if (!g) return appFehler_('EINGABE', 'Für diesen Kader gibt es (noch) kein Trikot.');
-  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var lock = LockService.getScriptLock(), melden = false; lock.waitLock(20000);
   try {
     var wahlen = appTrikotWahlen_(o), alt = wahlen.filter(function (w) { return w.id === m.id && w.gruppe === g.id; })[0] || {};
     var nr = Math.floor(Number(a.nummer)) || 0;
@@ -5080,9 +5105,88 @@ function appTrikotWahl_(b, a) {
     if (g.groessen && g.groessen.length && !gr) return appFehler_('EINGABE', 'Bitte eine Größe wählen.');
     var st = String(a.stimme || '').trim();
     if (st && !e.varianten.some(function (v) { return v.id === st && v.gruppe === g.id && v.status === 'frei'; })) return appFehler_('EINGABE', 'Diese Variante steht nicht zur Wahl.');
-    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: !!alt.ersatz && nr === alt.nummer, groesse: gr, stimme: st }, b.name);
+    // 0.9.74 (Basti 23.12.): Eine gewählte Nummer gilt nicht mehr von selbst als vorhandenes Trikot. Neue Nummer statt einer bestätigten → Obmann bestätigt neu.
+    var stand = appTrikotBezahlt_(m.id, alt), bez = alt.bezahlt || '';
+    if (stand === 'bestand') bez = nr === alt.nummer ? 'Bestand' : nr ? 'Angefragt' : 'Offen';
+    else if (stand !== 'ja' && nr !== (alt.nummer || 0)) bez = appTrikotWartet_(alt) && nr ? 'Angefragt' : 'Offen';
+    melden = stand === 'bestand' && bez === 'Angefragt';
+    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: !!alt.ersatz && nr === alt.nummer, groesse: gr, stimme: st, bezahlt: bez }, b.name);
   } finally { lock.releaseLock(); }
-  return { ok: true, text: 'Trikot für ' + m.vorname + ' gespeichert' + (nr ? ' – Nummer ' + nr : '') + '.' };
+  if (melden) appTrikotMeldungPush_(m, nr);
+  return { ok: true, text: 'Trikot für ' + m.vorname + ' gespeichert' + (nr ? ' – Nummer ' + nr : '') + '.' + (melden ? ' Der Obmann muss die neue Nummer bestätigen.' : '') };
+}
+
+// ── 0.9.74 (Basti 23.12.): „Du hast schon ein Trikot“ – Mitglied übermittelt die Nummer, der Obmann bestätigt ──
+// Spalte „Trikot bezahlt“: Angefragt → Bestand (bestätigt) oder Abgelehnt.
+
+/** Trikot-Gruppen mit Nummern, in denen ein vorhandenes Trikot gemeldet werden kann; sonst die Gruppe ohne Nummern bzw. „ohne Gruppe“. */
+function appTrikotMeldeGruppen_(gruppen) {
+  var mit = gruppen.filter(function (g) { return !g.ohneNummern; });
+  if (mit.length) return mit.map(function (g) { return { id: g.id, name: g.name, von: g.von, bis: Math.max(g.bis, g.ersatzBis || 0) }; });
+  return [{ id: gruppen.length ? gruppen[0].id : APP_TRIKOT_OHNE, name: gruppen.length ? gruppen[0].name : '', von: 1, bis: 99, frei: true }];
+}
+
+function appTrikotMeldungPush_(m, nr) {
+  appPushAn_(appObmannMails_(), { titel: 'Trikot bestätigen: ' + m.vorname + ' ' + m.nachname, text: 'Hat schon ein Trikot mit Nummer ' + nr + '. Bitte bestätigen.', url: './#trikot', tag: 'trikot-' + m.id });
+}
+
+/** Mitglied (auch Elternteil für Geschwister): vorhandenes Trikot mit Nummer zur Bestätigung übermitteln. */
+function appTrikotMelden_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), e = appTrikotEinst_(), mm = appMeinMitglied_(o, b);
+  var m = [mm.m].concat(mm.weitere || []).filter(function (x) { return x && x.id && x.id === a.id; })[0];
+  if (!m) return appFehler_('EINGABE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  if (appTrikotNeuesMitglied_(m.id)) return appFehler_('EINGABE', 'Neue Mitglieder brauchen ein neues Trikot.');
+  var wahl = appTrikotMeldeGruppen_(appTrikotGruppenVon_(e, m.kader)), ziel = wahl.length === 1 ? wahl[0] : wahl.filter(function (x) { return x.id === a.gruppe; })[0];
+  if (!ziel) return appFehler_('EINGABE', 'Bitte wählen, welches Trikot du hast.');
+  var nr = Number(a.nummer);
+  if (!nr || nr !== Math.floor(nr) || nr < 1) return appFehler_('EINGABE', 'Bitte die Nummer auf deinem Trikot eingeben.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var wahlen = appTrikotWahlen_(o), eigene = wahlen.filter(function (w) { return w.id === m.id; }), alt = eigene.filter(function (w) { return w.gruppe === ziel.id; })[0] || {};
+    if (eigene.some(function (w) { return appTrikotBezahlt_(m.id, w); })) return appFehler_('EINGABE', 'Dein Trikot ist schon bestätigt oder bezahlt.');
+    var g = e.gruppen.filter(function (x) { return x.id === ziel.id; })[0];
+    var f = ziel.frei ? (nr > 99 ? 'Bitte eine Nummer von 1 bis 99 eingeben.' : '') : appTrikotNummerPruefen_(wahlen, g, m.id, nr, true);
+    if (f) return appFehler_('EINGABE', f);
+    if (appTrikotWartet_(alt) && alt.nummer === nr) return { ok: true, text: 'Schon übermittelt – der Obmann bestätigt dein Trikot.' };
+    appTrikotZeileSetzen_(o, m, g || { id: APP_TRIKOT_OHNE }, { nummer: nr, ersatz: !!(g && !ziel.frei && g.ersatzVon && nr >= g.ersatzVon && nr <= g.ersatzBis), bezahlt: 'Angefragt' }, b.name);
+  } finally { lock.releaseLock(); }
+  appTrikotMeldungPush_(m, nr);
+  return { ok: true, text: 'Übermittelt! Der Obmann bestätigt dein Trikot mit Nummer ' + nr + '.' };
+}
+
+/** Gemeldete Trikots, die auf den Obmann warten (nur aktive Mitglieder). */
+function appTrikotMeldungen_(e, wahlen, alle) {
+  return wahlen.filter(appTrikotWartet_).map(function (w) {
+    var m = alle.filter(function (x) { return x.id === w.id && x.status === 'Aktiv'; })[0], g = e.gruppen.filter(function (x) { return x.id === w.gruppe; })[0];
+    return m ? { id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader, gruppe: w.gruppe, gruppeName: g ? g.name : '', nummer: w.nummer } : null;
+  }).filter(Boolean).sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); });
+}
+
+function appTrikotNews_(o) {
+  var wahlen = appTrikotWahlen_(o);
+  if (!wahlen.some(appTrikotWartet_)) return [];
+  var l = appTrikotMeldungen_(appTrikotEinst_(), wahlen, appMitgliederAlle_(o).liste);
+  if (!l.length) return [];
+  return [{ id: 'TB|' + l.map(function (x) { return x.id + '-' + x.nummer; }).join('|').slice(0, 80), art: 'zahlung', titel: l.length === 1 ? 'Trikot bestätigen: ' + l[0].vorname + ' ' + l[0].nachname : l.length + ' Trikots bestätigen',
+    datum: '', text: l.slice(0, 6).map(function (x) { return x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')'; }).join(', ') + (l.length > 6 ? ' und ' + (l.length - 6) + ' weitere' : ''), link: '#trikot', sortierung: '' }];
+}
+
+/** Obmann bestätigt ein gemeldetes Trikot (a.wert true) oder lehnt es ab. Die Nummer bleibt in beiden Fällen eingetragen. */
+function appTrikotBestand_(b, a) {
+  if (!appTrikotObmann_(b, a)) return appFehler_('ROLLE', 'Vorhandene Trikots bestätigt der Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), m = appMitgliederAlle_(o).liste.filter(function (x) { return x.id === a.id; })[0];
+  if (!m) return appFehler_('EINGABE', 'Mitglied nicht gefunden.');
+  var ja = a.wert === true, lock = LockService.getScriptLock(), w; lock.waitLock(20000);
+  try {
+    w = appTrikotWahlen_(o).filter(function (x) { return x.id === m.id && x.gruppe === a.gruppe; })[0];
+    if (!appTrikotWartet_(w)) return appFehler_('EINGABE', 'Diese Meldung ist schon erledigt.');
+    if (Number(a.nummer) !== w.nummer) return appFehler_('EINGABE', 'Die Nummer wurde inzwischen geändert (jetzt ' + w.nummer + '). Bitte neu laden.');
+    appTrikotZeileSetzen_(o, m, { id: w.gruppe }, { bezahlt: ja ? 'Bestand' : 'Abgelehnt' }, b.name);
+  } finally { lock.releaseLock(); }
+  appPushAn_(appAlleBenutzer_().filter(function (u) { return u.aktiv && appListe_(u.mitgliedsId).indexOf(m.id) >= 0; }).map(function (u) { return u.email; }),
+    { titel: ja ? 'Trikot bestätigt' : 'Trikot nicht bestätigt', text: m.vorname + ', Nummer ' + w.nummer + (ja ? ' ist bestätigt.' : ': Bitte melde dich beim Obmann.'), url: './#profil', tag: 'trikot-' + m.id });
+  return { ok: true, text: 'Trikot ' + m.vorname + ' ' + m.nachname + (ja ? ' (Nr. ' + w.nummer + ') bestätigt.' : ' nicht bestätigt.') };
 }
 
 /** 0.9.32: Obmann hakt das Trikot eines neuen Mitglieds als bezahlt ab (oder nimmt es zurück). */
@@ -5111,10 +5215,14 @@ function appTrikotNummer_(b, a) {
   if (!m || !appTrikotGruppenVon_({ gruppen: [g] }, m.kader).length) return appFehler_('EINGABE', 'Mitglied gehört nicht zu dieser Trikot-Gruppe.');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var nr = Math.floor(Number(a.nummer)) || 0, f = appTrikotNummerPruefen_(appTrikotWahlen_(o), g, m.id, nr, true);
+    var nr = Math.floor(Number(a.nummer)) || 0, wahlen = appTrikotWahlen_(o), f = appTrikotNummerPruefen_(wahlen, g, m.id, nr, true);
     if (f) return appFehler_('EINGABE', f);
     var ersatz = !!(nr && g.ersatzVon && nr >= g.ersatzVon && nr <= g.ersatzBis);
-    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: ersatz }, b.name);
+    // 0.9.74: Trägt der Obmann die Nummer eines bisherigen Mitglieds ein, ist das zugleich die Bestätigung; bei Trainer:innen bestätigt der Obmann.
+    var alt = wahlen.filter(function (w) { return w.id === m.id && w.gruppe === g.id; })[0] || {}, bez = alt.bezahlt || '';
+    if (!nr && appTrikotWartet_(alt)) bez = '';
+    else if (nr && !bez && !appTrikotNeuesMitglied_(m.id)) bez = obmann || alt.nummer ? 'Bestand' : 'Angefragt';
+    appTrikotZeileSetzen_(o, m, g, { nummer: nr, ersatz: ersatz, bezahlt: bez }, b.name);
     return { ok: true, text: nr ? m.vorname + ' ' + m.nachname + ': Nummer ' + nr + (ersatz ? ' (Ersatz, ohne Namen)' : '') : 'Nummer von ' + m.vorname + ' ' + m.nachname + ' freigegeben.' };
   } finally { lock.releaseLock(); }
 }
