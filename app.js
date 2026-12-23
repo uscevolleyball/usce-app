@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.58';
+const APP_VERSION = '0.9.59';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -433,7 +433,7 @@ async function apiLesen(aktion, daten, wartezeit) {
 // im Hintergrund geladen. Obmann: nur der Stapel, in dem man gerade ist (beim Stapelwechsel der neue Stapel).
 // Jede schreibende Anfrage leert den Vorrat (danach wird er verzögert neu befüllt), damit nichts Veraltetes erscheint.
 const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe',
-  'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
+  'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
@@ -462,9 +462,10 @@ function vorratHolen(aktion, daten, wartezeit) {
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Änderungen betreffen nur einige Reiter – alles andere bleibt im Vorrat, statt nach
 // jedem Tipp komplett neu geladen zu werden. Aktionen, die hier fehlen, leeren weiterhin den ganzen Vorrat.
 const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil', 'team', 'news', 'mitglieder', 'probeListe'];
-const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news'];
+const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
+const FOLGEN_FERIEN = FOLGEN_TERMIN.concat('ferienplan');   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ };
 
 function vorratLeeren(aktion) {
@@ -515,6 +516,7 @@ function vorladeAnfragen(b, seite) {
     finanzen: () => [['finanzen', {}, 60000], ['antraege']],   // 0.9.48: eine Antwort für alle Finanz-Reiter
     'fin-beitrag': () => [['finanzen', {}, 60000], ['beitraegeOffen']],
     'fin-camp': () => [['finanzen', {}, 60000], ['antraege'], ['kassaCamp']],
+    ferien: () => [['ferienplan']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
     gehalt: () => [['finanzen', {}, 60000], ['trainergehalt']],
     anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
@@ -759,6 +761,7 @@ const SEITEN = {
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
   finanzen: { titel: 'Gesamtübersicht', startTitel: 'Finanzen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen('finanzen'), laden: () => finanzenLaden('finanzen') },   // 0.9.48
   obmann: { titel: 'PRAE-Freigabe', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
+  ferien: { titel: 'Ferienplan', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteFerien, laden: ferienLaden },   // 0.9.59 (ferien.js)
   hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
   gehalt: { titel: 'Trainergehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
@@ -897,7 +900,7 @@ const STAPEL = {
   spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']], SHOP_STAPEL],
   trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
     ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'beleg']], SHOP_STAPEL],
-  obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'hallen']],
+  obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'ferien', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'gehalt'].concat(FIN_REITER.map((r) => r[0]))], SHOP_STAPEL],
   kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL],
   fan: [VEREIN_STAPEL]   // 0.9.49; 0.9.52 ohne Fanshop
@@ -952,6 +955,7 @@ const REITER_BILD = {
   'receipt': '<path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
   'shield': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   'shirt': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
+  'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   'tent': '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
   'trophy': '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
   'user-check': '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
@@ -960,7 +964,7 @@ const REITER_BILD = {
   'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   'warehouse': '<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>'
 };
-const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'gehalt': 'banknote', 'fin-beitrag': 'id-card', 'fin-sponsoren': 'handshake', 'fin-buffet': 'coffee', 'fin-events': 'bus', 'fin-foerderung': 'landmark', 'fin-halle': 'warehouse', 'fin-verband': 'building-2', 'fin-material': 'package', 'fin-turniere': 'trophy', 'fin-ausbildung': 'graduation-cap', 'fin-versicherung': 'shield', 'fin-spenden': 'gift', 'fin-ruecklagen': 'piggy-bank', 'fin-camp': 'tent', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent', 'kollektionen': 'layers'};
+const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'ferien': 'sun', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'gehalt': 'banknote', 'fin-beitrag': 'id-card', 'fin-sponsoren': 'handshake', 'fin-buffet': 'coffee', 'fin-events': 'bus', 'fin-foerderung': 'landmark', 'fin-halle': 'warehouse', 'fin-verband': 'building-2', 'fin-material': 'package', 'fin-turniere': 'trophy', 'fin-ausbildung': 'graduation-cap', 'fin-versicherung': 'shield', 'fin-spenden': 'gift', 'fin-ruecklagen': 'piggy-bank', 'fin-camp': 'tent', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent', 'kollektionen': 'layers'};
 function reiterBild(k) {
   const e = SHOP_EDITIONEN.find((x) => x[3] === k);
   if (e) return `<img src="${SHOP_BILD}embleme/${e[2]}" alt="" width="64" height="64">`;
@@ -968,7 +972,7 @@ function reiterBild(k) {
 }
 
 // Kurze Namen für die Taste unten (dort ist nur Platz für zwei Zeilen); oben in der Reiterleiste steht der volle Name
-const REITER_KURZ = { finanzen: 'Gesamt\u00adübersicht', obmann: 'PRAE-Frei\u00adgabe', gehalt: 'Trainer\u00adgehalt', 'fin-beitrag': 'Mitglieds\u00adbeitrag', 'fin-sponsoren': 'Spon\u00adsoren',
+const REITER_KURZ = { ferien: 'Ferien\u00adplan', finanzen: 'Gesamt\u00adübersicht', obmann: 'PRAE-Frei\u00adgabe', gehalt: 'Trainer\u00adgehalt', 'fin-beitrag': 'Mitglieds\u00adbeitrag', 'fin-sponsoren': 'Spon\u00adsoren',
   'fin-buffet': 'Buffet', 'fin-events': 'Aus\u00adflüge', 'fin-foerderung': 'Förde\u00adrungen', 'fin-halle': 'Hallen\u00admiete', 'fin-verband': 'Verband', 'fin-material': 'Material', 'fin-turniere': 'Turniere',
   'fin-ausbildung': 'Fort\u00adbildung', 'fin-versicherung': 'Versiche\u00adrung', 'fin-spenden': 'Spenden & Merch', 'fin-ruecklagen': 'Rück\u00adlagen', 'fin-camp': 'Camp 2027' };
 function reiterName(k) { return REITER_KURZ[k] || SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings').replace('Weihnachten', 'Weih\u00adnachten').replace('Anwesenheit', 'Anwesen\u00adheit')
@@ -2176,6 +2180,7 @@ const FARB_PALETTE = ['#2e9a4c', '#1f74c9', '#d9446a', '#7b45cf', '#e0701c', '#1
 function kaderFarbe(t) {
   if (t.typ === 'verein') return '#c0392b';
   if (t.typ === 'buffet') return '#b8901a';
+  if (t.ferientraining && /^#[0-9a-f]{6}$/i.test(t.farbe || '')) return t.farbe;   // 0.9.59: Farbe aus dem Tab Trainings
   const name = [t.training, t.kader].filter(Boolean).join(' ');
   for (const [re, f] of KADER_FARBEN) if (re.test(name)) return f;
   let h = 0;
@@ -2496,6 +2501,7 @@ function termineLaden(b) {
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
+      if (t && t.ferientraining && t.datum >= heuteIso()) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings im Ferienplan ändern
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
     binden('absage', (f) => {
@@ -5329,6 +5335,7 @@ function sitzungBeenden(text) {
   schreiben(SPEICHER.benutzer, null);
   datenLoeschen();
   VORRAT.clear(); vorladenLauf++;   // 0.9.35
+  feDaten = null;
   benutzer = null;
   document.body.classList.remove('mit-navi');
   loginZeigen();
