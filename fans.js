@@ -290,7 +290,7 @@ function fanBildZeigen(r) {
   k.innerHTML = `<h2>Mein Foto</h2><div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Foto">` : esc((benutzer.name || '?').charAt(0).toUpperCase())}</span>
       <div class="pb-knoepfe"><label class="pb-knopf" for="fanBildDatei"><span>${r.bild ? 'Foto ändern' : 'Foto hochladen'}</span></label><input type="file" accept="image/*" id="fanBildDatei" class="nur-vorlesen">
         ${r.bild ? '<button type="button" class="pb-knopf pb-knopf-umriss" id="fanBildWeg">Entfernen</button>' : ''}</div></div>
-    <label class="auswahl"><input type="checkbox" id="fanBildJa"> <span>${esc((r.folgt || []).map((f) => f.name).join(', ') || r.von || 'Wer mich eingeladen hat')} und der Vorstand dürfen mein Foto sehen, ebenso alle, denen ich später folge (bei Kindern: Zustimmung eines Elternteils).</span></label>
+    <label class="auswahl"><input type="checkbox" id="fanBildJa"${r.bild ? ' checked' : ''}> <span>${esc((r.folgt || []).map((f) => f.name).join(', ') || r.von || 'Wer mich eingeladen hat')} und der Vorstand dürfen mein Foto sehen, ebenso alle, denen ich später folge (bei Kindern: Zustimmung eines Elternteils).</span></label>
     <p class="hinweis klein">Freiwillig. Andere Mitglieder und Fans sehen es nicht.</p><p class="meldung" role="status" aria-live="polite"></p>`;
   const m = k.querySelector('.meldung'), zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
   const senden = async (d) => {
@@ -302,12 +302,14 @@ function fanBildZeigen(r) {
     fanBildZeigen(Object.assign({}, r, { bild: a.bild }));
     $('fanBild').querySelector('.meldung').textContent = a.bild ? 'Foto gespeichert.' : 'Foto entfernt.';
   };
+  $('fanBildJa').addEventListener('change', (e) => { if (r.bild && !e.target.checked) { e.target.checked = true; zeig('Zum Zurückziehen bitte dein Foto mit „Entfernen“ löschen.'); } });   // 0.9.74
   $('fanBildDatei').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     if (!$('fanBildJa').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
     let bild;
-    try { bild = await bildVerkleinern(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    try { bild = await bildZuschneiden(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; } finally { e.target.value = ''; }
+    if (!bild) return;   // abgebrochen
     senden({ bild, zustimmung: true });
   });
   if ($('fanBildWeg')) $('fanBildWeg').addEventListener('click', () => senden({ entfernen: true }));

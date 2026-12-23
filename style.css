@@ -2197,3 +2197,56 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .vergangen-leiste .knopf { pointer-events: auto; width: auto; padding: 0 16px; background-color: var(--flaeche); }
 @media (max-width: 350px) { .zeitstrahl { gap: 9px; } .zs-ende { padding: 0 6px; font-size: .74rem; } }
 @media (prefers-reduced-motion: reduce) { .zs-regler.laedt { animation: none; opacity: .7; } }
+/* 0.9.74 (Basti 23.12.): Trikot übermitteln und bestätigen, Visitenkarte, Anruf-Knopf */
+.karte-kopfzeile { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.karte-kopfzeile h2 { margin: 0; min-width: 0; align-self: center; }
+.kontakt-knopf { min-height: 40px; padding: 4px 14px; font-size: .82rem; }
+.karte-kopfzeile .kontakt-knopf { flex: 0 1 auto; max-width: 56%; margin: 0; width: auto; }
+.person-knoepfe { display: flex; margin-top: 12px; }
+.tel-feld { display: flex; align-items: flex-end; gap: 10px; }
+.tel-feld label { flex: 1; min-width: 0; }
+.tel-knopf { flex: none; width: 46px; height: 46px; min-height: 46px; padding: 0; }
+.tel-knopf[hidden] { display: none; }
+.tel-wert { display: inline-flex; align-items: center; gap: 10px; }
+.tel-wert .tel-knopf { width: 38px; height: 38px; min-height: 38px; }
+.tr-melden { margin: 6px 0 12px; }
+.tr-melden .hinweis { margin: 0; }
+.tr-melden-zeile { display: flex; gap: 10px; align-items: stretch; }
+.tr-melden-zeile input { width: 84px; flex: none; text-align: center; box-sizing: border-box; margin: 0; }
+.tr-melden-zeile .pb-knopf { flex: 1; min-width: 0; margin: 0; }
+.tr-wartet { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; color: var(--gold); font-weight: 600; }
+.tr-wartet svg { flex: none; margin-top: 2px; }
+.tr-nein { margin: 4px 0; color: var(--rot, #c0392b); font-weight: 600; font-size: .9rem; }
+.tr-bestaetigen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
+.tr-bestaetigen li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-top: 1px dashed var(--rand); padding-top: 12px; }
+.tr-bestaetigen .tr-nr { font-size: 1.25rem; }
+.tr-best-knoepfe { display: flex; gap: 8px; flex: 1 1 240px; }
+.tr-best-knoepfe .pb-knopf { flex: 1; min-height: 42px; padding: 0 12px; font-size: .88rem; margin: 0; width: auto; }
+.tr-bestaetigen .meldung { flex-basis: 100%; margin: 0; }
+.tr-bestaetigen .meldung:empty { display: none; }
+.tel-feld .tel-knopf { margin-bottom: 19px; }
+.pb-info { margin: 10px 0 14px; border: 1px solid var(--rand); border-radius: 14px; padding: 0 12px; }
+.pb-info > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.pb-info > summary::-webkit-details-marker { display: none; }
+.pb-info > summary small { margin-left: auto; color: var(--text-leise); font-weight: 400; }
+.pb-info > summary svg { flex: none; color: var(--gold); transition: transform .18s ease; }
+.pb-info[open] > summary svg { transform: rotate(90deg); }
+.pb-frage { background: var(--gold-flaeche); border-radius: 10px; padding: 8px 10px; }
+.pb-frage p { margin: 0 0 8px; }
+.pb-frage .pb-knopf { min-height: 40px; padding: 0 14px; font-size: .88rem; margin: 0; width: auto; }
+@media (prefers-reduced-motion: reduce) { .pb-info > summary svg { transition: none; } }
+.karte-zeile a.tel-knopf { color: var(--auf-gold); }
+/* 0.9.74 (Basti 23.12.): Foto im runden Rahmen zoomen und verschieben */
+.zu-dialog { width: min(92vw, 380px); box-sizing: border-box; border: 1px solid var(--gold); border-radius: 18px; background: var(--flaeche); color: var(--text); padding: 18px; overflow: hidden auto; }
+.zu-dialog::backdrop { background: rgba(0,0,0,.72); }
+.zu-dialog h2 { margin: 0 0 4px; }
+.zu-feld { position: relative; width: min(100%, 300px, 52vh); aspect-ratio: 1; margin: 12px auto; overflow: hidden; border-radius: 14px; background: #000; touch-action: none; cursor: grab;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.zu-feld:active { cursor: grabbing; }
+.zu-feld:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.zu-feld img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.zu-kreis { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200px rgba(0,0,0,.6), inset 0 0 0 2px var(--gold); pointer-events: none; }
+.zu-zoom { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; font-size: 1.3rem; font-weight: 700; color: var(--gold); }
+.zu-zoom input { flex: 1; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--gold); touch-action: none; }
+.zu-knoepfe { display: flex; gap: 10px; }
+.zu-knoepfe .pb-knopf { flex: 1; min-width: 0; padding: 0 12px; margin: 0; }

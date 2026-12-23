@@ -39,7 +39,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(), news: { ok: true, news: [] }, team: { ok: true, gruppen: [] },
         profil: { ok: true, name: B.name, email: B.email, mitglied: false, rollen: B.rollen, spielt: B.spielt, vorname: 'Sepp', nachname: 'Huber', kader: ['U13'], personKey: 'a'.repeat(24), bild, spitzname: spitz, weitere: [] },
         profilBild: a.zustimmung || a.entfernen ? { ok: true, bild: a.bild || '', text: a.entfernen ? 'Profilbild entfernt.' : 'Profilbild gespeichert.' } : { ok: false, text: 'Zustimmung fehlt' },
-        spitzname: { ok: true, text: 'Spitzname gespeichert.' },
+        bildZustimmung: { ok: true, text: 'Zustimmung gespeichert.' }, spitzname: { ok: true, text: 'Spitzname gespeichert.' },
         bilder: { ok: true, bilder: bild ? { ['a'.repeat(24)]: bild } : {} } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
@@ -51,7 +51,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
     await page.waitForTimeout(400);
     ok(/Zustimmung/.test(await page.textContent('#pbMeldung')) && !aufrufe.some(a => a.aktion === 'profilBild'), name + ': ohne Zustimmung kein Upload');
     await page.check('#pbZustimmung');
-    await page.setInputFiles('#pbDatei', path.join(ROOT, 'icons/icon-192.png'));
+    await page.setInputFiles('#pbDatei', path.join(ROOT, 'icons/icon-192.png')); await page.click('.zu-dialog [data-zu=ja]');
     await page.waitForFunction(() => /gespeichert/.test(document.getElementById('pbMeldung')?.textContent || ''), null, { timeout: 6000 });
     const up = aufrufe.find(a => a.aktion === 'profilBild');
     ok(up && /^data:image\/jpeg;base64,/.test(up.bild) && up.bild.length < 120000, name + ': verkleinertes JPEG hochgeladen (' + (up && up.bild.length) + ' Zeichen)');

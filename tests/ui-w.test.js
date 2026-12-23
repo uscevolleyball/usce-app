@@ -140,7 +140,7 @@ async function seite(browser, opt, b, init) {
     ok(/gilt als bezahlt/.test(await page.textContent('#seite')), name + ': vorhandenes Trikot gilt als bezahlt');
     await page.check('#pbZustimmung');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-    await page.setInputFiles('#pbDatei', { name: 'a.png', mimeType: 'image/png', buffer: png });
+    await page.setInputFiles('#pbDatei', { name: 'a.png', mimeType: 'image/png', buffer: png }); await page.click('.zu-dialog [data-zu=ja]');
     await page.waitForSelector('#pbFortschritt:not([hidden])', { timeout: 5000 });
     await page.waitForTimeout(500);
     const p = await page.evaluate(() => Number((document.getElementById('pbFsProzent') || {}).textContent.replace(/\D/g, '')));
