@@ -1758,6 +1758,7 @@ function AppMitgliederAbgleich() {
   var k = appKartenKern_(true);
   out.karten = k.ok ? { idsNeu: k.idsNeu, neu: k.neu, verknuepft: k.verknuepft } : k;
   try { out.spielt = appSpieltAbgleich_(false).geaendert; } catch (x) { out.spielt = 'Fehler: ' + (x && x.message || x); }
+  try { out.ferienKader = appFerienKaderAbgleich_(); } catch (x) { out.ferienKader = 'Fehler: ' + (x && x.message || x); }   // 0.9.69
   Logger.log(JSON.stringify(out));
   return out;
 }
@@ -4338,6 +4339,36 @@ function appFerienplan_(b) {
 /** Vertretung, Assistenz, 2. Trainer:in oder deren Stunden eingetragen? Dann nicht verschieben/löschen. Die Stunden der Haupttrainer:in wandern mit. */
 function appFerienFest_(e, haupt) {
   return !!e && !!(e.gefuehrtVon || (e.assistenz || []).length || e.zweit || (e.stunden || []).some(function (s) { return appNorm_(s.name) !== appNorm_(haupt); }));
+}
+
+/**
+ * 0.9.69 (Basti 23.12.): Eingeladen ist, wer im Kader der Vorlage (Tab Trainings) steht. Beim Eintragen wird der Kader in den Termin kopiert;
+ * ändert ihn der Obmann später in der Vorlage, ziehen heutige und künftige Ferientrainings hier nach (stündlich und bei „Daten neu laden“).
+ * Gibt es denselben Namen mit verschiedenen Kadern, bleibt der Termin, wie er ist. → Zahl der geänderten Termine
+ */
+function appFerienKaderAbgleich_() {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), soll = {}, n = 0;
+  if (!tm) return 0;
+  appFerienVorlagen_(o).forEach(function (v) {
+    if (v.weitere) return;   // Hobby Kraiwiesen ist kein Ferientraining mit eigener Vorlage
+    var k = appNorm_(v.training);
+    soll[k] = k in soll && appNorm_(soll[k]) !== appNorm_(v.kader) ? '' : v.kader;
+  });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var letzte = tm.getLastRow(), heute = appHeute_();
+    if (letzte < APP.R0) return 0;
+    tm.getRange(APP.R0, 1, letzte - APP.R0 + 1, 17).getValues().forEach(function (w, i) {
+      if (!appTerminFerien_(w) || !(w[1] instanceof Date) || w[1] < heute) return;
+      var neu = soll[appNorm_(w[5])];
+      if (!neu || appNorm_(neu) === appNorm_(w[6])) return;
+      tm.getRange(APP.R0 + i, 7).setValue(neu);
+      n++;
+    });
+  } finally { lock.releaseLock(); }
+  if (n) appCacheNachSchreiben_({ email: '' });
+  return n;
 }
 
 /** Nur anzeigen, was sich in den Trainerdateien ändern würde (Ausführungsprotokoll). */
