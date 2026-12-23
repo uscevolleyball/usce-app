@@ -2065,6 +2065,10 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fe-dialog .fe-kader, .fe-dialog .fe-hinweise { margin: 0; }
 .fe-dialog .fe-kader:empty, .fe-dialog .fe-hinweise:empty, .fe-dialog .meldung:empty { display: none; }
 .fe-dialog .fe-speichern { width: 100%; }
+.fe-wochentage { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.fe-wochentage[hidden], .fe-serie:empty { display: none; }
+.fe-wochentage .pb-knopf { width: 100%; min-width: 0; padding: 0; min-height: 40px; font-size: .88rem; }
+.fe-dialog .fe-serie { margin: 8px 0 12px; }
 .fe-unten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .mx-unten { grid-template-columns: 1fr; }
 .mx-plus { display: flex; width: 100%; box-sizing: border-box; justify-content: center; margin: 10px 0; }
