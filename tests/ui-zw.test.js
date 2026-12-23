@@ -37,7 +37,7 @@ async function variante(browser, t, opt, thema) {
   let s = await seite(browser, opt, ['trainer', 'spieler'], 'spieler', 'profil', thema), p = s.p;
   await p.waitForSelector('#formBank'); await p.waitForSelector('#unterschriftFeld');
   const text = await p.textContent('#bankKarte');
-  ok(/nur der Kassier/.test(text) && /ausschließlich zum Auszahlen deiner PRAE/.test(text) && /Max Muster/.test(text) && /BIC \*/.test(text), t + ': Hinweis, Kontoinhaber und BIC mit Stern');
+  ok(/nur in der Kassier-Ansicht/.test(text) && /ausschließlich zum Auszahlen deiner PRAE/.test(text) && /Max Muster/.test(text) && /BIC \*/.test(text), t + ': Hinweis, Kontoinhaber und BIC mit Stern');
   ok(await p.$$eval('#profilInhalt > section', (l) => l[l.length - 1].id) === 'unterschriftKarte', t + ': Unterschrift ist die letzte Karte');
   ok(await p.$$eval('#formBank input', (l) => l.map((x) => x.name).join()) === 'bank,iban,bic', t + ': genau drei Felder');
   const senden = async (bank, iban, bic) => { await p.fill('#formBank [name=bank]', bank); await p.fill('#formBank [name=iban]', iban); await p.fill('#formBank [name=bic]', bic); await p.click('#formBank button'); };

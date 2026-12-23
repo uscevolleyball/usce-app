@@ -3590,7 +3590,7 @@ function unterschriftWeg() { return `${ansichtMoeglich(benutzer, 'spieler') ? 'A
 
 function bankKarteHtml() {
   return `<section class="karte" id="bankKarte"><h2>Bankdaten</h2>
-    <p class="hinweis klein">🔒 Deine Bankdaten bekommt in der App nur der Kassier angezeigt, sonst niemand. Sie werden ausschließlich zum Auszahlen deiner PRAE verwendet. Deine IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.</p>
+    <p class="hinweis klein">🔒 Deine Bankdaten erscheinen nur in der Kassier-Ansicht, nicht bei Mitgliedern, Trainer:innen oder Obmann. Sie werden ausschließlich zum Auszahlen deiner PRAE verwendet. Deine IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.</p>
     <div class="bank-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
 }
 
@@ -4892,7 +4892,7 @@ async function kassaBankLaden() {
   if (!ziel || $('seite').dataset.seite !== 'kassa-bank') return;
   if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
-      <p class="hinweis klein">Die Trainer:innen tragen ihre Bankdaten selbst im Profil ein. Nur du als Kassier siehst sie. Wird nicht am Gerät gespeichert.</p>
+      <p class="hinweis klein">Die Trainer:innen tragen ihre Bankdaten selbst im Profil ein. Sie erscheinen nur in der Kassier-Ansicht. Wird nicht am Gerät gespeichert.</p>
       <div class="tabelle-scroll"><table class="tabelle kassa-bank">
         <thead><tr><th>Trainer:in</th><th>Kontoinhaber:in</th><th>Bank</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
         <tbody>${r.liste.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(p.kontoinhaber)}</td><td>${esc(p.bank || '')}</td><td class="mono">${p.iban ? esc(ibanText(p.iban)) : '<span class="hinweis">fehlt</span>'}</td><td class="mono">${esc(p.bic)}</td>
