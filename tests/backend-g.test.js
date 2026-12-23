@@ -263,6 +263,42 @@ r = call({ aktion: 'kassaBank', token: karl });
 const bs = r.liste.find(p => p.name === 'Ibertsberger Sebastian');
 assert.strictEqual(bs.iban, 'AT611904300234573201'); assert.strictEqual(bs.bic, 'BKAUATWW');
 assert.strictEqual(r.liste.find(p => p.name === 'Bammer Philipp').iban, '');
+assert.strictEqual(bs.kontoinhaber, 'Sebastian Ibertsberger', 'Kontoinhaber = Name des Zugangs');
+
+// 0.9.65: Trainer:innen tragen ihre Bankdaten im Profil ein, lesen darf sie nur der Kassier
+{
+  const bank = (email) => call({ aktion: 'kassaBank', token: karl }).liste.find((p) => p.name === email);
+  const PropsAlle = () => Object.keys(props).filter((k) => /^BANK_/.test(k) && props[k]), eigene = PropsAlle();
+  assert.strictEqual(call({ aktion: 'kassaBank', token: philipp }).fehler, 'ROLLE', 'Obmann sieht keine Bankdaten');
+  assert.strictEqual(call({ aktion: 'kassaBank', token: basti }).fehler, 'ROLLE', 'Obmann/Trainer sieht keine fremden Bankdaten');
+  assert.strictEqual(call({ aktion: 'kassaBank', token: basti, ansicht: 'kassier' }).fehler, 'ROLLE', 'auch nicht über die Kassier-Ansicht');
+  assert.strictEqual(call({ aktion: 'bankdaten', token: sepp }).fehler, 'ROLLE'); assert.strictEqual(call({ aktion: 'bankdatenSpeichern', token: sepp, bank: 'X', iban: 'AT611904300234573201' }).fehler, 'ROLLE', 'Spieler nicht');
+  let x = call({ aktion: 'bankdaten', token: basti });
+  assert.deepStrictEqual(x, { ok: true, inhaber: 'Sebastian Ibertsberger', bank: '', iban: 'AT611904300234573201', bic: 'BKAUATWW' }, 'bisherige Stammdaten vorausgefüllt');
+  const sp = (d) => call(Object.assign({ aktion: 'bankdatenSpeichern', token: basti }, d));
+  assert.strictEqual(sp({ bank: 'Testbank', iban: 'AT611904300234573202' }).fehler, 'EINGABE', 'Prüfziffer'); assert.strictEqual(sp({ bank: 'Testbank', iban: 'AT6119043002345732' }).fehler, 'EINGABE', 'zu kurz');
+  assert.strictEqual(sp({ iban: 'AT611904300234573201' }).fehler, 'EINGABE', 'Bank fehlt'); assert.strictEqual(sp({ bank: 'T', iban: 'AT611904300234573201', bic: 'XX' }).fehler, 'EINGABE', 'BIC falsch');
+  assert.strictEqual(S['Stammdaten'].zelle(3, 2), 'AT61 1904 3002 3457 3201', 'Fehler ändern nichts');
+  assert.ok(sp({ bank: '=Testbank', iban: 'de89 3704 0044 0532 0130 00', bic: 'cobadeff' }).ok);
+  assert.deepStrictEqual(S['Stammdaten'].z.slice(2, 5), [['IBAN', 'DE89370400440532013000'], ['BIC', 'COBADEFF'], ['Name der Bank', 'Testbank']], 'steht in der Trainerdatei');
+  assert.ok(sp({ bank: 'Testbank', iban: 'AT611904300234573201', bic: '' }).ok, 'BIC freiwillig'); assert.strictEqual(S['Stammdaten'].z.length, 5, 'keine zweite Zeile');
+  assert.deepStrictEqual(bank('Ibertsberger Sebastian'), { name: 'Ibertsberger Sebastian', kontoinhaber: 'Sebastian Ibertsberger', bank: 'Testbank', iban: 'AT611904300234573201', bic: '' });
+  assert.deepStrictEqual(PropsAlle(), eigene, 'mit Trainerdatei keine Zwischenablage');
+  // neu als Trainer:in, noch ohne Trainerdatei: Karte geht sofort, Daten wandern später in die Datei
+  const zs = zeileVon(B, (z) => z[2] === 'sepp@example.org'), rolle = B.zelle(zs, 4), datei = B.zelle(zs, 5), name = B.zelle(zs, 2);
+  B.setze(zs, 4, 'Spieler, Trainer'); B.setze(zs, 5, ''); assert.ok(call({ aktion: 'neuLesen', token: basti }).ok);
+  assert.strictEqual(bank(name).iban, '', 'steht sofort in der Liste');
+  assert.ok(call({ aktion: 'bankdatenSpeichern', token: sepp, bank: 'Seppbank', iban: 'AT611904300234573201' }).ok);
+  assert.strictEqual(call({ aktion: 'bankdaten', token: sepp }).bank, 'Seppbank'); assert.strictEqual(bank(name).iban, 'AT611904300234573201');
+  const neu = blatt([['Feld', 'Wert'], ['Familien- und Vorname', name], ['IBAN', ''], ['BIC', '']]);
+  ctx.appBankUebernehmen_({ email: 'sepp@example.org' }, { getSheetByName: () => neu });
+  assert.strictEqual(neu.zelle(3, 2), 'AT611904300234573201'); assert.strictEqual(call({ aktion: 'bankdaten', token: sepp }).iban, '', 'Zwischenablage geleert');
+  // alles leer = löschen
+  assert.ok(call({ aktion: 'bankdatenSpeichern', token: sepp, bank: 'Seppbank', iban: 'AT611904300234573201' }).ok); assert.ok(/gelöscht/.test(call({ aktion: 'bankdatenSpeichern', token: sepp }).text));
+  assert.strictEqual(call({ aktion: 'bankdaten', token: sepp }).iban, '');
+  B.setze(zs, 4, rolle); B.setze(zs, 5, datei); call({ aktion: 'neuLesen', token: basti });
+  ['person', 'profil', 'ich'].forEach((k) => assert.ok(!JSON.stringify(call({ aktion: k, token: basti })).includes('AT611904300234573201'), k + ' ohne Bankdaten'));
+}
 
 // 0.9.55: Sheets-API-Attrappe – liest die Trainerdateien „gleichzeitig“; openById auf Trainerdateien wird gezählt
 function sheetsApi(ctx, nurFehler) {

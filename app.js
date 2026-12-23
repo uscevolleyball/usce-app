@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.64';
+const APP_VERSION = '0.9.65';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -455,7 +455,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
-  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau',
+  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
@@ -484,7 +484,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
-  kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ };
+  kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
   const nur = FOLGEN[aktion];
@@ -525,7 +525,7 @@ function vorladeAnfragen(b, seite) {
     events: () => [[a === 'fan' ? 'fan' : 'events']],
     live: () => [[a === 'fan' ? 'fan' : 'events']],
     instagram: () => [['instagram']],
-    prae: () => [['prae'], ['unterschrift']],
+    prae: () => [['prae']],
     eingaben: () => [['eingaben']],
     beleg: () => [['eingaben'], ['prae']],
     kader: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'trainer' }], ['probeListe']],
@@ -539,7 +539,7 @@ function vorladeAnfragen(b, seite) {
     gehalt: () => [['finanzen', {}, 60000], ['trainergehalt']],
     anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
     buffet: () => [['buffet']],
-    profil: () => (a === 'fan' ? [['fan']] : [['profil'], ['team']]),
+    profil: () => (a === 'fan' ? [['fan']] : [['profil'], ['team']].concat(mitUnterschrift(b) ? [['unterschrift']] : [])),
     trikot: () => [['trikot']],
     kassa: () => [['kassa']],
     'kassa-budget': () => [['kassa']],
@@ -785,7 +785,8 @@ const SEITEN = {
   gehalt: { titel: 'Trainergehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier' && !istFan(b)), zeichnen: seiteBuffet },
-  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler' || istFan(b), zeichnen: seiteProfil },
+  // 0.9.65: Trainer:innen ohne Mitgliedschaft haben keine Ansicht „Mitglied“ – ihr Profil (Bankdaten, Unterschrift) steht in der Trainer-Ansicht
+  profil: { titel: 'Profil', sichtbar: (b) => ansicht(b) === 'spieler' || istFan(b) || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && !ansichtMoeglich(b, 'spieler')), zeichnen: seiteProfil },
   spieltage: { titel: 'Spieltage', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || (ansicht(b) === 'spieler' && !istGast(b)) || istFan(b), /* 0.9.32: auch Mitglieder (nur lesen) */ zeichnen: () => '<div id="stInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: spieltageLaden },
   instagram: { titel: 'Instagram', sichtbar: () => true, zeichnen: seiteInstagram, laden: instagramLaden },   // 0.9.49 (fans.js)
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
@@ -795,7 +796,7 @@ const SEITEN = {
   'kassa-antraege': { titel: 'Anträge', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-budget': { titel: 'Budget', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-belege': { titel: 'Belege', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
-  'kassa-bank': { titel: 'Bankdaten', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-bank': { titel: 'Bankdaten', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier' && hatRolle(b, 'kassier'), /* 0.9.65: nicht für den Obmann */ zeichnen: seiteKassa },
   'kassa-export': { titel: 'Export', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-camp': { titel: 'Camp', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   updates: { titel: 'Updates', nichtAlsStart: true, sichtbar: () => true, zeichnen: () => '<div id="updatesInhalt"></div>', laden: (b) => { if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b); } },   // 0.9.46: Neuheiten-Karten (tutorial.js)
@@ -2776,7 +2777,7 @@ function startLaden(b) {
 const PRAE_KLASSE = { übermittelt: 'warn', freigegeben: 'ok', überwiesen: 'ok', zurückgewiesen: 'aus' };
 
 function seitePrae() {
-  return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>' + unterschriftKarte();
+  return '<div id="praeInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';   // 0.9.65: Unterschrift steht im Profil
 }
 
 /** Zahl aus Texten wie „1.234,50 €“ oder „12,5“. */
@@ -2881,7 +2882,7 @@ function praeFormular(f) {
       f.querySelector('.meldung').textContent = '';
       v.innerHTML = `<p><strong>${euro(r.summe)}</strong> · ${r.einsatztage} Einsatztage${r.rechnungen ? ' · ' + r.rechnungen + ' Rechnung(en)' : ''}</p>
         ${(r.warnungen || []).map((w) => `<p class="meldung fehler">⚠ ${esc(w)}</p>`).join('')}
-        ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">⚠ Noch keine Unterschrift hinterlegt – das Formular wird unsigniert erstellt (unten „Meine Unterschrift“).</p>'}
+        ${benutzer.hatUnterschrift ? '' : `<p class="meldung fehler">⚠ Noch keine Unterschrift hinterlegt – das Formular wird unsigniert erstellt (${unterschriftWeg()}).</p>`}
         <p class="hinweis klein">Nach dem Übermitteln ist der Monat gesperrt, bis der Obmann ihn freigibt oder zurückweist. Der Obmann bekommt eine E-Mail.</p>`;
       v.hidden = false;
       f.dataset.bereit = '1';
@@ -3581,6 +3582,49 @@ function zeichenfeld(canvas) {
   };
 }
 
+/** 0.9.65 (Basti 23.12.): Unterschrift ganz unten im Profil – für alle, deren Unterschrift auf ein PRAE-Formular kommt. */
+function mitUnterschrift(b) { return !istGast(b) && !istFan(b) && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')); }
+function unterschriftWeg() { return `${ansichtMoeglich(benutzer, 'spieler') ? 'Ansicht Mitglied' : 'Trainer-Ansicht'} → Profil → ganz unten „Meine Unterschrift“`; }
+
+// ── 0.9.65 (Basti 23.12.): Bankdaten im Profil – nur Trainer:innen; lesen kann sie nur der Kassier. Nie am Gerät speichern. ──
+
+function bankKarteHtml() {
+  return `<section class="karte" id="bankKarte"><h2>Bankdaten</h2>
+    <p class="hinweis klein">🔒 Deine Bankdaten bekommt in der App nur der Kassier angezeigt, sonst niemand. Sie werden ausschließlich zum Auszahlen deiner PRAE verwendet. Deine IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.</p>
+    <div class="bank-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
+}
+
+/** Prüfziffer einer IBAN (Modulo 97); Österreich hat immer 20 Stellen. */
+function ibanOk(iban) {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban) || (/^AT/.test(iban) && !/^AT\d{18}$/.test(iban))) return false;
+  return [...(iban.slice(4) + iban.slice(0, 4))].map((c) => (/\d/.test(c) ? c : String(c.charCodeAt(0) - 55))).join('').split('').reduce((rest, z) => (rest * 10 + Number(z)) % 97, 0) === 1;
+}
+
+async function bankKarteLaden() {
+  const r = await api('bankdaten', { token: lesen(SPEICHER.token) });
+  const inhalt = document.querySelector('#bankKarte .bank-inhalt');
+  if (!inhalt) return;
+  if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || (r.fehler === 'NETZ' ? 'Offline – Bankdaten werden nicht am Gerät gespeichert.' : 'Nicht geladen.'))}</p>`; return; }
+  inhalt.innerHTML = `<div class="karte-zeile"><span>Kontoinhaber:in</span><span>${esc(r.inhaber)}</span></div>
+    <form class="formular" id="formBank" autocomplete="off" novalidate>
+      <label>Name der Bank<input name="bank" maxlength="80" value="${esc(r.bank)}"></label>
+      <label>IBAN<input name="iban" maxlength="42" autocapitalize="characters" spellcheck="false" value="${esc(ibanText(r.iban))}"></label>
+      <label>BIC *<input name="bic" maxlength="14" autocapitalize="characters" spellcheck="false" value="${esc(r.bic)}"></label>
+      <p class="hinweis klein">* Nur bei einem Auslandskonto nötig.</p>
+      <button type="submit" class="knopf knopf-klein">Bankdaten speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
+  const f = $('formBank');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const glatt = (x) => x.replace(/\s+/g, '').toUpperCase(), d = { bank: f.bank.value.trim(), iban: glatt(f.iban.value), bic: glatt(f.bic.value) };
+    const leer = !d.bank && !d.iban && !d.bic;
+    const falsch = leer ? '' : !d.bank ? ['bank', 'Bitte den Namen der Bank eintragen.'] : !ibanOk(d.iban) ? ['iban', 'Diese IBAN stimmt nicht. Bitte noch einmal prüfen.']
+      : d.bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(d.bic) ? ['bic', 'Der BIC hat 8 oder 11 Zeichen. Bitte noch einmal prüfen oder leer lassen.'] : '';
+    if (falsch) { const m = f.querySelector('.meldung'); m.textContent = falsch[1]; m.classList.add('fehler'); f[falsch[0]].focus(); return; }
+    const a = await schreibAnfrage(f, 'bankdatenSpeichern', d);
+    if (a.ok) { kassaBankCache = null; f.iban.value = ibanText(d.iban); f.bic.value = d.bic; }
+  });
+}
+
 function unterschriftKarte() {
   return `<section class="karte" id="unterschriftKarte"><h2>Meine Unterschrift</h2><div class="unterschrift-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
 }
@@ -3969,6 +4013,7 @@ async function profilLaden(b) {
         </fieldset>
         <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status"></p>
       </form></section>
+    ${hatRolle(benutzer, 'trainer') ? bankKarteHtml() : ''}
     ${r.mitglied ? `<section class="karte" id="inaktivSetzenKarte"><h2>Pause vom Verein?</h2>
       <p class="hinweis klein">„Inaktiv setzen“ meldet ${esc(r.vorname)} in der Mitgliederliste als inaktiv. Danach zeigt die App nur noch die Startseite mit „Reaktivieren“. Zurückkommen geht jederzeit, der Obmann bestätigt es und teilt die Gruppe zu.</p>
       <button type="button" class="knopf knopf-leise knopf-klein" id="knopfInaktiv">Inaktiv setzen</button>
@@ -3977,9 +4022,12 @@ async function profilLaden(b) {
         <button type="button" class="knopf knopf-klein knopf-warn" id="inaktivJa">Ja, inaktiv setzen</button></div></div>
       <p class="meldung" role="status"></p></section>` : ''}
     ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
-      <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}`;
+      <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}
+    ${mitUnterschrift(benutzer) ? unterschriftKarte() : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
   profilBildBinden(r);
+  if ($('bankKarte')) bankKarteLaden();   // 0.9.65
+  unterschriftLaden();
   if (r.social && $('profilBildKarte')) { $('profilBildKarte').insertAdjacentHTML('afterend', '<section class="karte" id="socialKarte"></section>'); socialKarte(r.social); }   // 0.9.47
   if (!istGast(benutzer) && $('profilBildKarte')) { ($('socialKarte') || $('profilBildKarte')).insertAdjacentHTML('afterend', fanKarteHtml(benutzer)); fanKarteLaden(); }   // 0.9.50
   if ($('profilTrikot')) trikotProfilLaden();   // 0.9.20
@@ -4351,7 +4399,7 @@ async function praeFreigabenLaden(neu) {
             <button type="submit" class="knopf knopf-warn knopf-klein">Zurückweisen</button><p class="meldung" role="status"></p></form></details>` : ''}
       </div></li>`;
   ziel.innerHTML = `<h2>PRAE-Freigaben${offen.length ? ` · <span class="rot">${offen.length} offen</span>` : ''}</h2>
-    ${benutzer.hatUnterschrift ? '' : '<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular. Anlegen: Trainer-Ansicht → Abrechnung → PRAE → „Meine Unterschrift“.</p>'}
+    ${benutzer.hatUnterschrift ? '' : `<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular. Anlegen: ${unterschriftWeg()}.</p>`}
     ${r.kassier ? '' : '<p class="meldung fehler">Im Tab „Trainer“ ist kein Kassier mit E-Mail eingetragen – freigegebene Formulare werden nur im Vereins-Drive abgelegt.</p>'}
     ${offen.length ? `<ul class="monate">${offen.map(eintrag).join('')}</ul>` : '<p class="hinweis">Nichts zu prüfen.</p>'}
     ${rest.length ? `<details><summary>Letzte 3 Monate (${rest.length})</summary><ul class="monate">${rest.map(eintrag).join('')}</ul></details>` : ''}
@@ -4466,8 +4514,8 @@ function kassaPraeZeichnen(ziel, r, ausGeraet) {
     <section class="karte"><h2>Zur Überweisung offen</h2>
       ${offen.length ? `<p><strong id="kassaOffenSumme">${offen.length} PRAE · ${esc(euro(offen.reduce((s, x) => s + x.summe, 0)))}</strong></p>
       <ul class="liste kassa-offen">${offen.map((x) => `<li data-key="${esc(x.name + '|' + x.jahr + '-' + x.monat)}" data-summe="${x.summe}"><div><strong>${esc(x.name)}</strong> · ${MON[x.monat - 1]} ${x.jahr} · ${esc(euro(x.summe))}</div>
-        <button type="button" class="knopf-mini kassa-qr" data-name="${esc(x.name)}" data-jahr="${x.jahr}" data-monat="${x.monat}" data-summe="${x.summe}">Zahlungs-QR</button>
-        <div class="kassa-qr-ziel"></div></li>`).join('')}</ul>` : '<p class="hinweis">Nichts offen.</p>'}
+        ${hatRolle(benutzer, 'kassier') ? `<button type="button" class="knopf-mini kassa-qr" data-name="${esc(x.name)}" data-jahr="${x.jahr}" data-monat="${x.monat}" data-summe="${x.summe}">Zahlungs-QR</button>
+        <div class="kassa-qr-ziel"></div>` : ''}</li>`).join('')}</ul>` : '<p class="hinweis">Nichts offen.</p>'}
     </section>`;
   ziel.querySelectorAll('.kassa-zelle').forEach((k) => k.addEventListener('click', () => kassaZelleKlick(k)));
   ziel.querySelectorAll('.kassa-alle').forEach((k) => k.addEventListener('click', () => kassaAlle(k, r)));
@@ -4575,7 +4623,7 @@ async function kassaQr(k) {
   const bank = await kassaBankHolen();
   if (!bank || !bank.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc((bank && bank.text) || 'Bankdaten nicht verfügbar.')}</p>`; return; }
   const p = bank.liste.find((x) => x.name === k.dataset.name);
-  if (!p || !p.iban) { ziel.innerHTML = '<p class="meldung fehler">Keine IBAN in den Stammdaten der Trainerdatei.</p>'; return; }
+  if (!p || !p.iban) { ziel.innerHTML = `<p class="meldung fehler">Noch keine IBAN eingetragen. ${esc(k.dataset.name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`; return; }
   const zweck = `PRAE ${MON[k.dataset.monat - 1]} ${k.dataset.jahr} ${k.dataset.name}`;
   let svg = '';
   try { svg = await qrSvg(epcText(p.kontoinhaber || p.name, p.iban, p.bic, k.dataset.summe, zweck)); } catch (e) { svg = '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'; }
@@ -4844,10 +4892,10 @@ async function kassaBankLaden() {
   if (!ziel || $('seite').dataset.seite !== 'kassa-bank') return;
   if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
-      <p class="hinweis klein">Aus den Stammdaten der Trainerdateien. Wird nicht am Gerät gespeichert.</p>
+      <p class="hinweis klein">Die Trainer:innen tragen ihre Bankdaten selbst im Profil ein. Nur du als Kassier siehst sie. Wird nicht am Gerät gespeichert.</p>
       <div class="tabelle-scroll"><table class="tabelle kassa-bank">
-        <thead><tr><th>Trainer:in</th><th>Kontoinhaber:in</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
-        <tbody>${r.liste.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(p.kontoinhaber)}</td><td class="mono">${p.iban ? esc(ibanText(p.iban)) : '<span class="hinweis">fehlt</span>'}</td><td class="mono">${esc(p.bic)}</td>
+        <thead><tr><th>Trainer:in</th><th>Kontoinhaber:in</th><th>Bank</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
+        <tbody>${r.liste.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(p.kontoinhaber)}</td><td>${esc(p.bank || '')}</td><td class="mono">${p.iban ? esc(ibanText(p.iban)) : '<span class="hinweis">fehlt</span>'}</td><td class="mono">${esc(p.bic)}</td>
           <td>${p.iban ? `<button type="button" class="knopf-mini kassa-kopie" data-iban="${esc(p.iban)}">IBAN kopieren</button>` : ''}</td></tr>`).join('')}</tbody>
       </table></div>
       ${r.konto ? `<p class="hinweis klein">Vereinskonto: ${esc(r.konto.inhaber)} · ${esc(ibanText(r.konto.iban))}</p>` : ''}
@@ -5461,7 +5509,7 @@ function beitraegeOffenLaden() {
 SEITEN.start.laden = startLaden;
 SEITEN.person = { titel: 'Person', versteckt: true, sichtbar: (b) => !!b && !istGast(b) && !istFan(b), zeichnen: seitePerson, laden: personLaden };   // 0.9.18
 SEITEN.termine.laden = termineLaden;
-SEITEN.prae.laden = () => { praeLaden(); unterschriftLaden(); };
+SEITEN.prae.laden = () => praeLaden();
 SEITEN.eingaben.laden = eingabenLaden;
 SEITEN.beleg.laden = eingabenLaden;
 SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); };

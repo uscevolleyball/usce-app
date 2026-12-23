@@ -147,7 +147,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
   // ── Trainer: PRAE, Belege, Zoom ──
   { const page = await seite(browser, IP, 'trainer'); await page.gehe('prae', '#praeStand');
     const h = await page.$$eval('#seite section.karte h2', (l) => l.slice(0, 3).map((x) => x.textContent)); ok(/Saison-Vorausschau/.test(h[0]) && /Bisher geleistet/.test(h[1]), 'PRAE: Vorausschau, dann Ist-Stand ' + h); ok(/^\d{1,3}:(00|30)$/.test(await page.textContent('#praeStand strong')), 'PRAE: Stunden aus „10:30“ richtig summiert ' + await page.textContent('#praeStand strong')); await page.bild('prae');
-    ok(await page.evaluate(() => /Meine Unterschrift/.test(document.querySelector('#seite').textContent)), 'PRAE: Unterschrift beim Trainer');
+    ok(!(await page.$('#unterschriftKarte')), 'PRAE: Unterschrift steht seit 0.9.65 im Profil');
     await page.gehe('beleg', '#belegeArchiv details'); await page.waitForTimeout(200);
     const b = await page.$$eval('#seite section.karte h2', (l) => l.map((x) => x.textContent)); ok(b.join('|') === 'Beleg hochladen|Aktuell eingereichte Belege|Archiv', 'Belege: Reihenfolge ' + b.join('|'));
     ok(/Bälle/.test(await page.textContent('#belegeAktuell')) && /Tape/.test(await page.textContent('#belegeArchiv')) && !/Tape/.test(await page.textContent('#belegeAktuell')), 'Belege: überwiesener Monat im Archiv'); await page.bild('beleg');
@@ -166,7 +166,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     await kl[0].click(); await kl[1].click(); await page.waitForTimeout(300); ok(!(await page.$('dialog[open]')), 'Trikot: Knöpfe klappen auf, keine weitere Karte');
     ok(await page.$eval('.tr-mitglied', (l) => /Berger/.test(l.querySelector('.tr-person').textContent) && !!l.querySelector('.tr-bestand') && !/Bestand/.test(l.innerText)), 'Trikot: Nachname unter dem Bild, grüner Haken statt Pille');
     await page.screenshot({ path: `${OUT}/ze-trikot-${thema}.png`, fullPage: true }); 
-    if (thema === 'hell') { await page.gehe('obmann'); ok(!(await page.$('#unterschriftKarte')), 'Obmann: keine Unterschrift-Karte'); }
+    if (thema === 'hell') { await page.gehe('obmann'); ok(!(await page.$('#seite #unterschriftKarte')), 'Obmann: keine Unterschrift-Karte'); }
     else { await page.gehe('hilfe'); await page.evaluate(() => { const b = [...document.querySelectorAll('#seite button')].find((x) => /Zeig|Tour/.test(x.textContent)); b.click(); }); await page.waitForTimeout(900); ok(await page.$eval('#tourHand', (h) => !h.hidden), 'Tour: Zeigehand sichtbar'); await page.bild('hand'); }
     ok(!page.fehler.length, 'Trikot ' + thema + ': keine Skriptfehler ' + page.fehler.join('|')); await page.context().close(); }
   await browser.close(); srv.close();

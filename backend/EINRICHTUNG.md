@@ -356,7 +356,7 @@ Was 0.9.4 kann:
 | Kassa → PRAE | Kassier tippt „überwiesen“, Obmann sieht alles | Raster der Saison aus dem Tab Eingang. Freigegebenes Feld antippen = überwiesen (5 s rückgängig), „Alle überweisen“ je Monat, darunter „PDFs ⬇“ (ZIP aller Formulare des Monats). Schreibt wie der Kassier-Knopf aus 0.8: Trainerdatei „Übermittlungen“ Spalte J, Eingang-Status, App-PRAE; Mail + Push an Trainer:in und Obmann. Liste „Zur Überweisung offen“ mit Zahlungs-QR (EPC, aus IBAN/BIC der Stammdaten). |
 | Kassa → Budget | Kassier | Tabellen „SOLL/IST je Gruppe“ und „Budget je Monat“ aus der Obmann-Gesamtübersicht, nur lesen. |
 | Kassa → Belege | Kassier | Rechnungen aus den Trainerdateien je Person, einzeln oder als ZIP. |
-| Kassa → Bankdaten | Kassier | Name, Kontoinhaber:in, IBAN, BIC aus den Stammdaten; wird nicht am Gerät gespeichert. |
+| Kassa → Bankdaten | nur Kassier (seit 0.9.65 nicht mehr Obmann) | Name, Kontoinhaber:in, Bank, IBAN, BIC. Die Trainer:innen tragen sie im Profil ein (Stammdaten der Trainerdatei; ohne Trainerdatei Skripteigenschaft BANK_…). Wird nicht am Gerät gespeichert. |
 | Kassa → Buchung | Kassier und Obmann | Einnahme/Ausgabe in die Buchungstabelle der Gruppe im Tab Finanzen (erste leere Zeile, sonst wird die Tabelle verlängert), Notiz „erfasst von …“, Beleg im Vereins-Drive „Kassa Belege/Jahr/Monat“ (verlinkt in der Notiz). Trainergehalt, Mitgliedsbeitrag und Camp sind ausgenommen. |
 | Kassa → Export | Kassier | CSV (Excel, „;“) mit PRAE und Buchungen für Monat oder Saison; Beleg-ZIP. |
 | Kassa → Camp | Kassier und Obmann | Angemeldete Kinder, Anzahlung/Rest abhaken (Memberlist-Spalten „Camp Anzahlung bezahlt“/„Camp Rest bezahlt“). |

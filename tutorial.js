@@ -196,9 +196,15 @@ const THEMEN = [
       'Hat dich der Obmann freigeschaltet, kannst du ein <strong>eigenes Design</strong> hochladen. Es muss alle Pflicht-Sponsoren enthalten (Häkchen bestätigen) und geht als Antrag an den Obmann. Nach seiner Freigabe steht es zur Wahl.'],
     tour: [{ seite: 'trikot', ansicht: 'trainer', ziel: '#trInhalt', text: 'Nummern vergeben und – wenn freigeschaltet – eigenes Design einreichen.' }] },
   { id: 't-prae', kapitel: 'trainer', titel: 'PRAE übermitteln', seiten: ['prae'],
-    text: ['Reiter <strong>PRAE</strong>: oben die <strong>Saison-Vorausschau</strong>, darunter <strong>Bisher geleistet</strong> (Stunden und Ertrag), dann die Monate zum Prüfen und Übermitteln. <strong>Vorschau</strong> zeigt jederzeit alle Tage eines Monats: gehaltene normal, kommende ausgegraut. <strong>Übermitteln</strong> geht ab dem 1. des Folgemonats – daran erinnert dich die App. Deine Unterschrift wird automatisch gesetzt (einmal ganz unten anlegen; als Obmann kommt sie auch auf freigegebene Formulare).',
+    text: ['Reiter <strong>PRAE</strong>: oben die <strong>Saison-Vorausschau</strong>, darunter <strong>Bisher geleistet</strong> (Stunden und Ertrag), dann die Monate zum Prüfen und Übermitteln. <strong>Vorschau</strong> zeigt jederzeit alle Tage eines Monats: gehaltene normal, kommende ausgegraut. <strong>Übermitteln</strong> geht ab dem 1. des Folgemonats – daran erinnert dich die App. Deine Unterschrift wird automatisch gesetzt (einmal ganz unten im Profil anlegen; als Obmann kommt sie auch auf freigegebene Formulare).',
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
+  { id: 't-bank', kapitel: 'trainer', titel: 'Bankdaten und Unterschrift', seiten: [],
+    text: ['Reiter <strong>Profil</strong>, Karte <strong>Bankdaten</strong>: Name der Bank, IBAN und BIC eintragen (BIC nur bei einem Auslandskonto). Kontoinhaber:in ist automatisch dein Name.',
+      'Deine Bankdaten bekommt in der App nur der Kassier angezeigt. Sie dienen ausschließlich zum Auszahlen deiner PRAE. Die IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.',
+      'Ganz unten im Profil: <strong>Meine Unterschrift</strong>. Einmal zeichnen, dann kommt sie automatisch auf jedes PRAE-Formular.'],
+    tour: [{ seite: 'profil', ziel: '#formBank', text: 'Bank und IBAN eintragen, dann „Bankdaten speichern“.' },
+      { seite: 'profil', ziel: '#unterschriftKarte', text: 'Hier unterschreibst du einmal mit dem Finger.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
     text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
@@ -298,7 +304,7 @@ const THEMEN = [
 
   // ── Kassier ──
   { id: 'k-kassa', kapitel: 'kassier', titel: 'Überweisen, Belege, Budget', seiten: ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp'],
-    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.'],
+    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.', 'Reiter <strong>Bankdaten</strong>: Bank, IBAN und BIC, wie sie die Trainer:innen im Profil eingetragen haben. Nur der Kassier sieht sie.'],
     tour: [{ seite: 'kassa', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Alles, was zur Überweisung offen ist.' }] },
   { id: 'k-antraege', kapitel: 'kassier', titel: 'Anträge bestätigen', seiten: [],
     text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'],
@@ -681,7 +687,10 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.63', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.65', titel: '✨ Update vom 23. Dezember', punkte: [
+    { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. In der App bekommt sie nur der Kassier angezeigt.', thema: 't-bank' },
+    { kapitel: 'trainer', text: 'Deine Unterschrift findest du jetzt ganz unten im Profil statt im Reiter PRAE.', thema: 't-bank' },
+    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Nur du siehst sie, der Obmann nicht mehr.', thema: 'k-kassa' },
     { kapitel: 'fan', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.', thema: 'f-kalender' },
     { kapitel: 'fan', text: 'Profil: Hier siehst du, wem du folgst, und scannst weitere Fan-Codes.', thema: 'f-folgen' },
     { kapitel: 'grund', text: 'Ansicht wechseln: Ab drei Ansichten liegen die Knöpfe oben als Stapel übereinander. Nach links oder rechts wischen blättert endlos weiter, antippen zeigt alle. Beim Öffnen startet die App in „Mitglied“, ändern kannst du das im Menü ☰.', thema: 'ansicht', nurMehrere: true },
@@ -709,7 +718,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge haben einen eigenen Reiter und lassen sich dort gleich abhaken.', thema: 'o-beitraege' },
     { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
-    { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader. Deine Unterschrift findest du nur noch in der Trainer-Ansicht unter PRAE.', thema: 'o-trikot' },
+    { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader.', thema: 'o-trikot' },
     { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' }] },
   { version: '0.9.43', punkte: [
     { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
