@@ -201,7 +201,7 @@ const THEMEN = [
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-bank', kapitel: 'trainer', titel: 'Bankdaten und Unterschrift', seiten: [],
     text: ['Reiter <strong>Profil</strong>, Karte <strong>Bankdaten</strong>: Name der Bank, IBAN und BIC eintragen (BIC nur bei einem Auslandskonto). Kontoinhaber:in ist automatisch dein Name.',
-      'Deine Bankdaten bekommt in der App nur der Kassier angezeigt. Sie dienen ausschließlich zum Auszahlen deiner PRAE. Die IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.',
+      'Deine Bankdaten erscheinen nur in der Kassier-Ansicht. Sie dienen ausschließlich zum Auszahlen deiner PRAE. Die IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.',
       'Ganz unten im Profil: <strong>Meine Unterschrift</strong>. Einmal zeichnen, dann kommt sie automatisch auf jedes PRAE-Formular.'],
     tour: [{ seite: 'profil', ziel: '#formBank', text: 'Bank und IBAN eintragen, dann „Bankdaten speichern“.' },
       { seite: 'profil', ziel: '#unterschriftKarte', text: 'Hier unterschreibst du einmal mit dem Finger.' }] },
@@ -304,7 +304,7 @@ const THEMEN = [
 
   // ── Kassier ──
   { id: 'k-kassa', kapitel: 'kassier', titel: 'Überweisen, Belege, Budget', seiten: ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp'],
-    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.', 'Reiter <strong>Bankdaten</strong>: Bank, IBAN und BIC, wie sie die Trainer:innen im Profil eingetragen haben. Nur der Kassier sieht sie.'],
+    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.', 'Reiter <strong>Bankdaten</strong>: Bank, IBAN und BIC, wie sie die Trainer:innen im Profil eingetragen haben. Der Obmann sieht sie nicht.'],
     tour: [{ seite: 'kassa', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Alles, was zur Überweisung offen ist.' }] },
   { id: 'k-antraege', kapitel: 'kassier', titel: 'Anträge bestätigen', seiten: [],
     text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'],
@@ -688,9 +688,9 @@ const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
   { version: '0.9.65', titel: '✨ Update vom 23. Dezember', punkte: [
-    { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. In der App bekommt sie nur der Kassier angezeigt.', thema: 't-bank' },
+    { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. Die Daten erscheinen nur in der Kassier-Ansicht.', thema: 't-bank' },
     { kapitel: 'trainer', text: 'Deine Unterschrift findest du jetzt ganz unten im Profil statt im Reiter PRAE.', thema: 't-bank' },
-    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Nur du siehst sie, der Obmann nicht mehr.', thema: 'k-kassa' },
+    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
     { kapitel: 'fan', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.', thema: 'f-kalender' },
     { kapitel: 'fan', text: 'Profil: Hier siehst du, wem du folgst, und scannst weitere Fan-Codes.', thema: 'f-folgen' },
     { kapitel: 'grund', text: 'Ansicht wechseln: Ab drei Ansichten liegen die Knöpfe oben als Stapel übereinander. Nach links oder rechts wischen blättert endlos weiter, antippen zeigt alle. Beim Öffnen startet die App in „Mitglied“, ändern kannst du das im Menü ☰.', thema: 'ansicht', nurMehrere: true },
