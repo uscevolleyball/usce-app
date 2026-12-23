@@ -209,10 +209,12 @@ let r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
 ok(r.ok && r.gruppen.length === 6 && r.gruppen[1].name === 'Kleinfeld' && r.darfVerwalten, 'Start: Gruppen Minivolleys + Kleinfeld, Obmann darf verwalten');
 ok(r.gruppen.slice(2).map(g => g.id + ':' + g.name + ':' + g.kader.join('/') + ':' + g.bis).join() === 'G3:Leistungskader:U14 LK/U16 LK/U18 LK:39,G4:U18:U16 T1/U18 T2:39,G5:2LLD:U18 T1/U20/2LLD:99,G6:3LLD:3DLL/3LLD:99', '0.9.26: Gruppen nach Trainings ergänzt ' + r.gruppen.map(g => g.name).join());
 ok(JSON.parse(props.TRIKOT).ergaenzt === 'erg-0.9.26', '0.9.26: Ergänzung gespeichert (nur einmal)');
-// 0.9.28: nur Kader-Spalte, ausgeblendete Kader fehlen
+// 0.9.28: nur Kader-Spalte, ausgeblendete Kader fehlen (direkt im Sheet geändert → 0.9.62: „Daten neu laden“)
+const neuLesen = () => call({ aktion: 'neuLesen', token: basti });
 obmann['Termine'].z.push(['a1', plus(13), 'Do', '17:00', '18:00', 'Anfängertraining', 'Anfänger', 'VS Eugendorf', 'VSE', '', '', 'geplant', '', '', 'Regel', '', '']);
 obmann['Termine'].z.push(['x1', plus(13), 'Do', '20:00', '22:00', 'Mixedliga', '1LL Mixed, Hobby Mixed', 'MS Eugendorf', 'MSE', '', '', 'geplant', '', '', 'Regel', '', '']);
 obmann['Termine'].z.push(['x2', plus(14), 'Fr', '20:00', '22:00', 'Leistungskader', '', 'MS Eugendorf', 'MSE', '', '', 'geplant', '', '', 'Regel', '', '']);
+neuLesen();
 r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
 ok(r.kaderAlle.indexOf('Anfänger') >= 0 && r.kaderAlle.indexOf('Hobby Mixed') >= 0 && r.kaderAlle.indexOf('Anfängertraining') < 0 && r.kaderAlle.indexOf('Mixedliga') < 0, '0.9.28: nur Kader, keine Trainingsnamen: ' + r.kaderAlle.join());
 ok(r.kaderAlle.indexOf('Leistungskader') >= 0, '0.9.28: Trainingsname nur, wenn kein Kader eingetragen');

@@ -4,13 +4,13 @@
 const APP_VERSION = '0.9.63';
 document.getElementById('version').textContent = APP_VERSION;
 
-// Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
-// (iPhone setzt Home-Bildschirm-Apps oft nur fort, ohne neu zu laden)
+// Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
+// wird nur gefragt, ob es ein neues gibt (0.9.62; vorher bei jedem Start zweimal 645 KB geladen)
 const emblemBild = document.querySelector('.emblem');
-function emblemNeuLaden() {
+function emblemZeigen(url) {
   // 0.9.21: schwarzen Bildhintergrund im Gerät durchsichtig machen – das Emblem hängt über den Goldstrich und
   // stand im Hellmodus als schwarzer Kasten auf der hellen Seite (mix-blend-mode wirkt dort nicht).
-  const url = 'emblem/aktuell.png?t=' + Date.now(), img = new Image();
+  const img = new Image();
   img.onload = () => {
     try {
       const c = document.createElement('canvas'), f = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -29,7 +29,18 @@ function emblemNeuLaden() {
   img.onerror = () => { emblemBild.src = url; };
   img.src = url;
 }
-emblemNeuLaden();
+async function emblemPruefen() {
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;   // erster Besuch: gerade frisch geladen
+  try {
+    const r = await fetch('emblem/aktuell.png?pruefen=1');
+    if (r.status !== 200) return;                                                // 204 = unverändert
+    const leser = new FileReader();
+    leser.onload = () => emblemZeigen(leser.result);
+    leser.readAsDataURL(await r.blob());
+  } catch (e) { /* offline: das bisherige Emblem bleibt */ }
+}
+emblemZeigen('emblem/aktuell.png');
+setTimeout(emblemPruefen, 3000);   // erst nach den Daten
 
 // Service Worker registrieren und regelmäßig nach Updates fragen
 if ('serviceWorker' in navigator) {
@@ -50,12 +61,12 @@ if ('serviceWorker' in navigator) {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    emblemNeuLaden();
+    emblemPruefen();
     if (registrierung) registrierung.update().catch(() => {});
   });
 } else {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') emblemNeuLaden();
+    if (document.visibilityState === 'visible') emblemPruefen();
   });
 }
 
@@ -170,11 +181,18 @@ function menueBenutzer(b) {
 document.getElementById('wahlStartseite').addEventListener('change', (e) => schreiben('usce.startseite', e.target.value));
 document.getElementById('wahlStartansicht').addEventListener('change', (e) => schreiben('usce.startansicht', e.target.value));
 
-// Daten neu laden: Gerätespeicher leeren, aktuelle Seite frisch vom Server
-document.getElementById('knopfNeuLaden').addEventListener('click', () => {
+// Daten neu laden: Gerätespeicher leeren, aktuelle Seite frisch vom Server.
+// 0.9.62: Bei Obmann und Vorstand liest auch der Server alles neu aus den Sheets (Änderungen direkt im Sheet, sonst bis zu 10 Minuten)
+document.getElementById('knopfNeuLaden').addEventListener('click', async () => {
+  const ort = location.hash;
   menueOeffnen(false);
+  if (benutzer && (hatRolle(benutzer, 'obmann') || hatRolle(benutzer, 'vorstand'))) {
+    $('seite').innerHTML = '<section class="karte"><p class="hinweis">Wird geladen …</p></section>';
+    await apiDirekt('neuLesen', { token: lesen(SPEICHER.token) });
+  }
   datenLoeschen();
-  seiteZeichnen();
+  VORRAT.clear(); vorladenStand = { zeit: 0, stapel: '' };   // 0.9.62: auch das Vorgeladene, sonst blieb es bis zu 5 Minuten stehen
+  if (location.hash === ort) seiteZeichnen();                // inzwischen weitergetippt: die neue Seite steht schon
 });
 
 // Kalender-Abo: persönlicher Link (Apps Script liefert .ics)

@@ -153,7 +153,7 @@ function appKassaUeberweisen_(b, a) {
     });
   }
   ['kassa', 'praefrei', 'obm'].forEach(function (k) { CacheService.getScriptCache().remove(k); });
-  CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600);
+  appZaehlerNeu_(['gen', 'bgen']);
   return { ok: true, erledigt: erledigt.map(function (x) { return { name: x.name, jahr: x.jahr, monat: x.monat }; }), fehler: fehler,
     text: (neu.length ? neu.length + ' als überwiesen markiert.' : 'Nichts Neues markiert.') + (fehler.length ? ' Nicht möglich: ' + fehler.join('; ') : '') };
 }
