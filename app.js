@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.74';
+const APP_VERSION = '0.9.75';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2139,8 +2139,7 @@ function terminAktionen(t) {
     teile.push(`<details class="aktion"><summary>${t.spielerTraining || t.kannZusagen ? 'Training für alle absagen (Schlüssel)' : 'Training absagen'}</summary>
         <form class="absage" data-id="${esc(t.id)}">
           <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
-          ${mitStunden ? `<label class="auswahl"><input type="checkbox" name="ausfall" checked> In meiner Stundenliste als Ausfall eintragen</label>
-          <p class="hinweis klein">Nur dieses Training fällt in deiner Trainerdatei aus. Deine anderen Gruppen an diesem Tag zählen weiter (Haken „Training trotzdem“).</p>` : ''}
+          ${mitStunden ? `<p class="hinweis klein">Das Training fällt auch in den Trainerdateien aus. Andere Gruppen an diesem Tag zählen weiter.</p>` : ''}
           <button type="submit" class="knopf knopf-warn">Training absagen</button>
           <p class="meldung" role="status" aria-live="polite"></p>
         </form></details>`);
@@ -2766,7 +2765,7 @@ function terminDetail(t, mitAktionen) {
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
-        ${darfTerminBearbeiten(t) || (t.kannMixed && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
+        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -2906,14 +2905,14 @@ function termineLaden(b) {
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
-      if (t && t.ferientraining && t.datum >= heuteIso()) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings im Ferienplan ändern
+      if (t && t.ferientraining && t.datum >= heuteIso() && darfTerminBearbeiten(t)) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings ändert der Obmann im Ferienplan
       if (t && t.kannMixed && r.mixed) { mixedDialog(t, r.mixed); return; }   // 0.9.60
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
     binden('absage', (f) => {
       const grund = f.grund.value.trim();
       if (!grund) return;
-      schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: !!(f.ausfall && f.ausfall.checked) }, neuLaden);
+      schreibAnfrage(f, 'terminAbsagen', { id: f.dataset.id, grund, ausfall: true }, neuLaden);
     });
     binden('trotzdem', (f) => schreibAnfrage(f, 'trotzdem', { id: f.dataset.id, wert: f.dataset.wert === '1' }, neuLaden));
     binden('zuruecknehmen', (f) => schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden));
@@ -6481,17 +6480,45 @@ function visitenkarte(p) {
   return zeilen.concat('END:VCARD', '').join('\r\n');
 }
 
-/** Visitenkarte ans Handy geben: iPhone über das Teilen-Fenster, sonst (Android, Computer) als Datei, die sich in den Kontakten öffnet. */
-async function kontaktSpeichern(p) {
-  const inhalt = visitenkarte(p), name = ([p.vorname, p.nachname].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '') || 'Kontakt') + '.vcf';
-  try {
-    const datei = new File([inhalt], name, { type: 'text/vcard' });
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei] }); return; }
-  } catch (x) {
-    if (x && x.name === 'AbortError') return;   // Teilen-Fenster geschlossen
-  }
-  dateiSpeichern(name, inhalt, 'text/vcard;charset=utf-8', true);
+/**
+ * Visitenkarte ans Handy geben. Android und Computer: als Datei, die sich in den Kontakten öffnet.
+ * iPhone (0.9.75): Das Teilen-Fenster bietet „Kontakte“ für Dateien aus Web-Apps nicht an, und mit Dateinamen wird nur heruntergeladen. Die Kontaktkarte
+ * mit „Neuen Kontakt erstellen“ kommt, wenn eine echte Adresse mit text/vcard ohne Dateinamen geöffnet wird. Die liefert der Service Worker aus dem Gerät.
+ */
+const KONTAKT_SPEICHER = 'usce-kontakt';
+function istIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
+
+function kontaktSpeichern(p) {
+  const inhalt = visitenkarte(p), voll = [p.vorname, p.nachname].filter(Boolean).join(' ');
+  if (istIphone()) { kontaktDialog(voll, inhalt); return; }
+  dateiSpeichern((voll.replace(/[\\/:*?"<>|]/g, '') || 'Kontakt') + '.vcf', inhalt, 'text/vcard;charset=utf-8', true);
   kurzMeldung('Visitenkarte gespeichert. Öffne die Datei, um den Kontakt anzulegen.');
+}
+
+function kontaktDialog(name, inhalt) {
+  const d = document.createElement('dialog'), installiert = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  d.className = 'tb-dialog kontakt-dialog'; d.setAttribute('aria-label', 'Kontakt anlegen');
+  d.innerHTML = `<h2>Kontakt anlegen</h2><p><strong>${esc(name)}</strong></p>
+    <p>Gleich öffnet sich die Kontaktkarte. Rolle dort <strong>ganz nach unten</strong> und tippe auf <strong>„Neuen Kontakt erstellen“</strong>.</p>
+    <div class="zu-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-k="zu">Schließen</button><button type="button" class="pb-knopf" data-k="auf">${ikon('person', 18)}<span>Karte öffnen</span></button></div>
+    ${installiert ? `<p class="hinweis klein">Es öffnet sich nichts?</p><button type="button" class="pb-knopf pb-knopf-umriss" data-k="safari">${ikon('oeffnen', 18)}<span>In Safari öffnen</span></button>` : ''}`;
+  document.body.appendChild(d);
+  const zu = () => { d.close(); d.remove(); };
+  d.addEventListener('cancel', () => d.remove());
+  d.addEventListener('click', async (e) => {
+    const k = e.target.closest('[data-k]');
+    if (!k) return;
+    if (k.dataset.k === 'zu') { zu(); return; }
+    // Die Daten stehen hinter dem #, gehen also an keinen Server; kontakt.html löscht sie gleich aus der Adresse.
+    if (k.dataset.k === 'safari') { location.href = new URL('kontakt.html', location.href).href.replace(/^http/, 'x-safari-http') + '#' + encodeURIComponent(inhalt); return; }
+    try {
+      if (!navigator.serviceWorker.controller) throw new Error('kein Service Worker');
+      await (await caches.open(KONTAKT_SPEICHER)).put('./kontakt.vcf', new Response(inhalt, { headers: { 'Content-Type': 'text/vcard; charset=utf-8', 'Content-Disposition': 'inline' } }));
+      setTimeout(() => caches.delete(KONTAKT_SPEICHER), 60000);
+      location.href = './kontakt.vcf';
+    } catch (x) { dateiSpeichern('Kontakt.vcf', inhalt, 'text/vcard;charset=utf-8', true); }
+  });
+  d.showModal();
 }
 
 function kontaktBinden(ziel, person) {
@@ -6721,13 +6748,12 @@ function profilBildKarte(r) {
   if (!r.personKey && r.personKey !== '') return '';
   return `<section class="karte" id="profilBildKarte"><h2>Profilbild &amp; Spitzname</h2>
       <div class="pb-reihe">
-        <label class="pb-ava" title="Foto wählen">
+        <label class="pb-ava" title="${r.bild ? 'Foto ändern' : 'Foto hochladen'}">
           <span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Profilbild">` : esc((r.spitzname || r.vorname || '?').charAt(0).toUpperCase())}</span>
           <svg class="pb-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"></circle></svg>
           <span class="pb-kamera" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h3l1.6-2.2A1.5 1.5 0 0 1 9.8 5h4.4a1.5 1.5 0 0 1 1.2.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
-          <input type="file" accept="image/*" id="pbDatei" hidden></label>
+          <input type="file" accept="image/*" id="pbDatei" class="nur-vorlesen" aria-label="${r.bild ? 'Foto ändern' : 'Foto hochladen'}"></label>
         <div class="pb-knoepfe">
-          <label class="pb-knopf" for="pbDatei"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${r.bild ? 'Foto ändern' : 'Foto hochladen'}</span></label>
           ${r.bild ? '<button type="button" class="pb-knopf pb-knopf-leise" id="pbEntfernen"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Entfernen</span></button>' : ''}
         </div></div>
       <div class="pb-fortschritt" id="pbFortschritt" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Upload-Fortschritt">
@@ -7384,6 +7410,7 @@ function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + Strin
 
 const TB_HALLEN = ['VS Eugendorf', 'MS Eugendorf', 'VS Kraiwiesen'];
 function terminBearbeitenDialog(t, alle, fertig) {
+  const selbst = !darfTerminBearbeiten(t);   // 0.9.75 (Basti 23.12.): Haupttrainer:in ändert das eigene Ferientraining; für jemand anderen gibt es „Ersatz“
   // 0.9.23 (Basti 18.12.): Ort als Auswahl wie Haupttrainer:in – die drei Trainingshallen; ein abweichender bisheriger Ort bleibt wählbar.
   const orte = [...new Set(TB_HALLEN.concat(t.ort ? [t.ort] : []))];
   const trainer = [...new Set((trainerListe || []).concat(t.haupt ? [t.haupt] : []))].sort((x, y) => x.localeCompare(y, 'de'));
@@ -7395,9 +7422,9 @@ function terminBearbeitenDialog(t, alle, fertig) {
       <p class="hinweis klein">${esc(t.training)} · ${esc(datumText(t.datum))}</p>
       <label>Ort <select name="ort" required>${orte.map((o) => `<option value="${esc(o)}"${o === t.ort ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" required value="${esc(t.beginn || '')}"></label>
-        <label>Ende <input type="time" name="ende" required value="${esc(t.ende || '')}"></label></div>
-      <label>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <fieldset class="tb-umfang"${t.datum < heuteIso() ? ' hidden' : ''}><legend>Gilt für</legend>
+        <label>Ende <input type="time" name="ende" required value="${esc(t.ende === '24:00' ? '00:00' : t.ende || '')}"></label></div>
+      <label${selbst ? ' hidden' : ''}>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <fieldset class="tb-umfang"${selbst || t.datum < heuteIso() ? ' hidden' : ''}><legend>Gilt für</legend>
         <label class="auswahl"><input type="radio" name="umfang" value="einzeln" checked> Nur diesen Termin</label>
         <label class="auswahl"><input type="radio" name="umfang" value="zukunft"> Diesen und alle künftigen „${esc(t.training)}“ am ${esc(tag)} um ${esc(t.beginn || '')}</label></fieldset>
       <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="abbrechen">Abbrechen</button>
