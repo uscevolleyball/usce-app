@@ -64,14 +64,15 @@ const quer = (page) => page.evaluate(() => document.documentElement.scrollWidth 
   const alle = { iphone: { ...ip, colorScheme: 'dark' }, hell: { ...ip, colorScheme: 'light' }, klein: { ...ip, viewport: { width: 320, height: 640 } }, pc: { viewport: { width: 1280, height: 900 } } };
   if (!NUR || NUR === 'iphone') {   // 0.9.75: Kontaktkarte über den Service Worker und Ausweichseite für Safari
     const ctx = await browser.newContext({ ...ip, acceptDownloads: true }), page = await ctx.newPage(), basis = 'http://localhost:' + (process.env.PORT || 8806) + '/';
+    await ctx.addInitScript(() => localStorage.setItem('usce.sprache', 'de'));
     await page.goto(basis); await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
     ok((await page.evaluate(async () => (await fetch('./kontakt.vcf', { redirect: 'manual' })).type)) === 'opaqueredirect', 'ohne Karte: zurück zur App statt Fehlerseite');
-    await page.evaluate(() => { Object.defineProperty(navigator, 'standalone', { value: true }); kontaktSpeichern({ vorname: 'Jörg', nachname: 'Muster', mobil: '0660 1' }); });
-    ok(await page.isVisible('[data-k=safari]'), 'installierte App: Ausweichweg Safari');
-    const [antwort, dl] = await Promise.all([page.waitForResponse((x) => x.url().endsWith('/kontakt.vcf')), page.waitForEvent('download'), page.click('[data-k=auf]')]);
+    // 0.9.76: ein Tipp genügt, kein Zwischenfenster
+    await page.evaluate(() => { Object.defineProperty(navigator, 'standalone', { value: true }); document.body.insertAdjacentHTML('beforeend', '<div id="probeK" style="position:fixed;top:0;z-index:9999">' + kontaktKnopf() + '</div>'); kontaktBinden(document.getElementById('probeK'), () => ({ vorname: 'Jörg', nachname: 'Muster', mobil: '0660 1' })); });
+    const [antwort, dl] = await Promise.all([page.waitForResponse((x) => x.url().endsWith('/kontakt.vcf')), page.waitForEvent('download'), page.click('#probeK .kontakt-knopf')]);
     const kopf = antwort.headers();
     ok(antwort.fromServiceWorker() && /^text\/vcard/.test(kopf['content-type']) && kopf['content-disposition'] === 'inline' && /FN:Jörg Muster/.test(fs.readFileSync(await dl.path(), 'utf8')), 'Service Worker liefert text/vcard ohne Dateinamen ' + JSON.stringify(kopf));
-    ok(page.url().startsWith(basis) && !/vcf/.test(page.url()) && await page.isVisible('.kontakt-dialog'), 'App bleibt offen');
+    ok(page.url().startsWith(basis) && !/vcf/.test(page.url()) && !(await page.$('#probeK dialog, .kontakt-dialog')) && await page.isVisible('#probeK .kontakt-safari'), 'App bleibt offen, Ausweichweg Safari steht darunter');
     const karte = await page.evaluate(() => visitenkarte({ vorname: 'Jörg', nachname: 'Muster', mobil: '0660 1' })), p2 = await ctx.newPage();
     await p2.goto(basis + 'kontakt.html#' + encodeURIComponent(karte)); ok(p2.url() === basis + 'kontakt.html', 'Ausweichseite: Daten aus der Adresse gelöscht');
     const [d2] = await Promise.all([p2.waitForEvent('download'), p2.click('#auf')]); ok(fs.readFileSync(await d2.path(), 'utf8') === karte, 'Ausweichseite: Karte unverändert');
@@ -85,30 +86,26 @@ const quer = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.waitForSelector('form.tr-melden');
     ok(/Du hast schon ein Trikot\? Gib deine Nummer ein und lass es dir bestätigen!/.test(await page.textContent('.beitrag.trikot')) && !/gilt es als bezahlt/.test(await page.textContent('#profilInhalt')), name + ': neuer Text');
     ok(await page.isVisible('.beitrag.trikot .zahl-knopf'), name + ': Trikot zahlen bleibt für alle ohne Trikot');
-    const lage = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const k = r('#meineDaten'), b = r('#meineDaten .kontakt-knopf'), h = r('#meineDaten h2'), i = r('#formProfil [name=mobil]'), t = r('#formProfil .tel-knopf');
-      return { rechts: k.right - b.right, oben: b.top - k.top, frei: b.left - h.right, neben: t.left - i.right, mitte: (t.top + t.height / 2) - (i.top + i.height / 2), rund: Math.abs(t.width - t.height), hb: b.height }; });
-    ok(lage.rechts < 30 && lage.oben < 30 && lage.frei >= 0, name + ': Kontakt-Knopf rechts oben im Karteneck ' + JSON.stringify(lage));
-    ok(lage.neben >= 0 && lage.neben < 20 && Math.abs(lage.mitte) < 3 && lage.rund < 1, name + ': Anruf-Knopf rund direkt neben der Nummer');
-    ok(await page.getAttribute('#formProfil .tel-knopf', 'href') === 'tel:06600000000', name + ': Anruf-Knopf ruft die Nummer');
+    const lage = await page.evaluate(() => { const r = (s) => document.querySelector('.mitgliedskarte ' + s).getBoundingClientRect(); const w = r('.tel-wert'), t = r('.tel-knopf'), b = r('.kontakt-knopf'), g = r('.beitrag');
+      return { rechts: w.right - t.right, rund: Math.abs(t.width - t.height), unterTel: b.top - w.bottom, vorBeitrag: g.top - b.bottom }; });
+    ok(Math.abs(lage.rechts) < 1 && lage.rund < 1 && lage.unterTel > 0 && lage.vorBeitrag > 0, name + ': beide Knöpfe auf der Mitgliedskarte ' + JSON.stringify(lage));
+    ok(!(await page.$('#meineDaten .kontakt-knopf, #meineDaten .tel-knopf')), name + ': nichts davon bei „Meine Daten ändern“');
+    ok(await page.getAttribute('.mitgliedskarte .tel-knopf', 'href') === 'tel:06600000000', name + ': Anruf-Knopf ruft die Nummer');
     ok(await quer(page), name + ': Profil läuft nicht seitlich über');
     await page.locator('.beitrag.trikot').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${OUT}/zk-${name}-trikot.png` });
-    await page.locator('#meineDaten').scrollIntoViewIfNeeded(); await page.locator('#meineDaten').screenshot({ path: `${OUT}/zk-${name}-daten.png` });
-    await page.fill('#formProfil [name=mobil]', ''); ok(!(await page.isVisible('#formProfil .tel-knopf')), name + ': ohne Nummer kein Anruf-Knopf');
-    await page.fill('#formProfil [name=mobil]', '+43 (0)660 1111111'); ok(await page.getAttribute('#formProfil .tel-knopf', 'href') === 'tel:+436601111111', name + ': folgt der eingetippten Nummer, (0) fällt weg');
+    await page.locator('.mitgliedskarte').first().screenshot({ path: `${OUT}/zk-${name}-karte.png` }); await page.locator('#meineDaten').scrollIntoViewIfNeeded(); await page.locator('#meineDaten').screenshot({ path: `${OUT}/zk-${name}-daten.png` });
     let vcf;
     if (name === 'pc') {
-      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#meineDaten .kontakt-knopf')]);
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.mitgliedskarte .kontakt-knopf')]);
       ok(/\.vcf$/.test(dl.suggestedFilename()), name + ': Datei ' + dl.suggestedFilename()); vcf = fs.readFileSync(await dl.path(), 'utf8');
     } else {
-      // 0.9.75: iPhone öffnet die Kontaktkarte statt des Teilen-Fensters; hier ohne Service Worker → Datei
-      await page.click('#meineDaten .kontakt-knopf'); await page.waitForSelector('.kontakt-dialog[open]');
-      ok(/Neuen Kontakt erstellen/.test(await page.textContent('.kontakt-dialog')) && await page.evaluate(() => [...document.querySelectorAll('.kontakt-dialog, .kontakt-dialog button')].every((x) => { const b = x.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })), name + ': Fenster „Kontakt anlegen“ passt ins Bild');
-      await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/zk-${name}-kontakt.png` });
-      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-k=auf]')]); vcf = fs.readFileSync(await dl.path(), 'utf8');
+      // iPhone: gleich der ausgefüllte Kontakt; hier ohne Service Worker → Datei
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.mitgliedskarte .kontakt-knopf')]); vcf = fs.readFileSync(await dl.path(), 'utf8');
+      ok(!(await page.$('dialog[open]')) && /Neuen Kontakt erstellen/.test(await page.textContent('.mitgliedskarte .kontakt-hilfe')) && await quer(page), name + ': kein Zwischenfenster, Hilfe unter dem Knopf');
       ok(!(await page.evaluate(() => window.__geteilt.length)), name + ': kein Teilen-Fenster');
-      await page.click('[data-k=zu]'); ok(!(await page.$('.kontakt-dialog')), name + ': Fenster geschlossen');
+      await page.screenshot({ path: `${OUT}/zk-${name}-kontakt.png` });
     }
-    ok(vcf === ['BEGIN:VCARD', 'VERSION:3.0', 'N:Berger\\; Dr.;Anna;;;', 'FN:Anna Berger\\; Dr.', 'ORG:USC Eugendorf Volleyball', 'TEL;TYPE=CELL:+436601111111', 'EMAIL;TYPE=INTERNET:' + OB.email, 'END:VCARD', ''].join('\r\n'), name + ': Visitenkarte vollständig');
+    ok(vcf === ['BEGIN:VCARD', 'VERSION:3.0', 'N:Berger\\; Dr.;Anna;;;', 'FN:Anna Berger\\; Dr.', 'ORG:USC Eugendorf Volleyball', 'TEL;TYPE=CELL:06600000000', 'EMAIL;TYPE=INTERNET:' + OB.email, 'END:VCARD', ''].join('\r\n'), name + ': Visitenkarte vollständig');
     ok(!(await page.$('.pb-knoepfe label')) && await page.isVisible('.pb-kamera'), name + ': Foto nur noch über die Kamera am Bild');
     // Übermitteln: Fehler, dann Erfolg
     await page.fill('form.tr-melden [name=nummer]', '9'); await page.click('form.tr-melden button'); await page.waitForSelector('form.tr-melden .meldung.fehler');
@@ -161,7 +158,7 @@ const quer = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.goto('http://localhost:' + (process.env.PORT || 8806) + '/#kader'); await page.waitForSelector('.kader-knopf'); await page.click('.kader-knopf'); await page.waitForSelector('details.mitglied');
     await page.$$eval('details.mitglied', (l) => l.forEach((d) => { d.open = true; }));
     ok(await page.$$eval('details.mitglied', (l) => l.map((d) => d.querySelectorAll('.kontakt-knopf, .tel-knopf').length).join()) === '0,2', name + ': Mitgliederliste nur dort, wo eine Nummer steht');
-    if (name !== 'pc') { await page.click('details.mitglied .kontakt-knopf'); await page.waitForSelector('.kontakt-dialog[open]'); ok(/Ben Huber/.test(await page.textContent('.kontakt-dialog')), name + ': richtige Person in der Visitenkarte'); }
+    { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('details.mitglied .kontakt-knopf')]); ok(/FN:Ben Huber/.test(fs.readFileSync(await dl.path(), 'utf8')), name + ': richtige Person im Kontakt'); }
     ok(!fehler.length, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
     // Obmann bestätigt

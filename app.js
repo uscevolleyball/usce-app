@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.75';
+const APP_VERSION = '0.9.76';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -4257,8 +4257,10 @@ async function profilLaden(b) {
   ziel.innerHTML = `${probe}
     <section class="karte mitgliedskarte">
       <div class="mk-kopf"><img src="${r.bild ? esc(r.bild) : 'icons/icon-192.png'}" alt=""${r.bild ? ' class="mk-bild"' : ''}><div><strong>${esc(r.vorname)} ${esc(r.nachname)}</strong><span>${r.mitglied ? 'Mitglied · ' + esc(r.id) : 'noch nicht angemeldet'}</span></div></div>
-      ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}${zeile('Telefon', r.mobil)}
+      ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}
+      ${r.mobil ? `<div class="karte-zeile"><span>Telefon</span><span class="tel-wert">${esc(r.mobil)}${telKnopf(r.mobil, r.vorname)}</span></div>` : ''}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
+      ${r.mobil || r.email ? `<div class="person-knoepfe">${kontaktKnopf()}</div>` : ''}
       ${beitrag}${trikot(r.id, r.vorname, r.nachname, r.trikotInfo)}
       ${campBlock(r.camp, r.id, r.vorname)}
       ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
@@ -4273,9 +4275,9 @@ async function profilLaden(b) {
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
-    <section class="karte" id="meineDaten"><div class="karte-kopfzeile"><h2>Meine Daten ändern</h2>${kontaktKnopf()}</div>
+    <section class="karte" id="meineDaten"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
-        <div class="tel-feld"><label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>${telKnopf(r.mobil, r.vorname, true)}</div>
+        <label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>
         ${r.mitglied ? `<label>Straße / Hausnummer<input name="strasse" maxlength="80" value="${esc(r.strasse || '')}"></label>
         <div class="zeile-2"><label>PLZ<input name="plz" inputmode="numeric" maxlength="5" value="${esc(r.plz || '')}"></label><label>Ort<input name="ort" maxlength="60" value="${esc(r.ort || '')}"></label></div>` : ''}
         <fieldset class="hallen-wahl"><legend>Wer sieht mich?</legend>
@@ -4337,9 +4339,7 @@ async function profilLaden(b) {
     e.preventDefault();
     schreibAnfrage(x, 'trikotMelden', { ansicht: 'spieler', id: x.dataset.id, gruppe: x.gruppe.value, nummer: x.nummer.value }, () => setTimeout(() => { if (x.isConnected) profilLaden(b); }, 1200));
   }));
-  kontaktBinden($('meineDaten'), () => ({ vorname: r.vorname, nachname: r.nachname, mobil: f.mobil.value.trim(), email: r.email }));
-  const anruf = f.querySelector('.tel-knopf');
-  f.mobil.addEventListener('input', () => telZiel(anruf, f.mobil.value));
+  kontaktBinden(ziel.querySelector('.mitgliedskarte'), () => r);   // 0.9.76: auf der Mitgliedskarte statt bei „Meine Daten ändern“
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     schreibAnfrage(f, 'profilSpeichern', { mobil: f.mobil.value.trim(), strasse: f.strasse ? f.strasse.value.trim() : '', plz: f.plz ? f.plz.value.trim() : '',
@@ -6453,18 +6453,11 @@ function telNummer(nr) {
   return t.length >= 5 ? t : '';
 }
 
-/** Ziel des Anruf-Knopfs setzen; ohne brauchbare Nummer ist er ausgeblendet. */
-function telZiel(k, nr) {
+/** Runder Anruf-Knopf neben einer Telefonnummer. */
+function telKnopf(nr, name) {
   const t = telNummer(nr);
-  k.hidden = !t;
-  if (t) k.href = 'tel:' + t; else k.removeAttribute('href');
-}
-
-/** Runder Anruf-Knopf neben einer Telefonnummer. immer = auch ohne Nummer anlegen (ausgeblendet), weil sie noch eingetippt werden kann. */
-function telKnopf(nr, name, immer) {
-  const t = telNummer(nr);
-  if (!t && !immer) return '';
-  return `<a class="pb-knopf tel-knopf"${t ? ` href="tel:${esc(t)}"` : ' hidden'} aria-label="${esc(name || '')} anrufen" title="Anrufen">${ikon('telefon', 20)}</a>`;
+  if (!t) return '';
+  return `<a class="pb-knopf tel-knopf" href="tel:${esc(t)}" aria-label="${esc(name || '')} anrufen" title="Anrufen">${ikon('telefon', 20)}</a>`;
 }
 
 function kontaktKnopf() {
@@ -6481,49 +6474,43 @@ function visitenkarte(p) {
 }
 
 /**
- * Visitenkarte ans Handy geben. Android und Computer: als Datei, die sich in den Kontakten öffnet.
- * iPhone (0.9.75): Das Teilen-Fenster bietet „Kontakte“ für Dateien aus Web-Apps nicht an, und mit Dateinamen wird nur heruntergeladen. Die Kontaktkarte
- * mit „Neuen Kontakt erstellen“ kommt, wenn eine echte Adresse mit text/vcard ohne Dateinamen geöffnet wird. Die liefert der Service Worker aus dem Gerät.
+ * Kontakt ans Handy geben. Android und Computer: als Datei, die sich in den Kontakten öffnet.
+ * iPhone: Eine Web-App darf das Formular „Neuer Kontakt“ nicht selbst öffnen. Der kürzeste Weg ist der ausgefüllte Kontakt mit „Neuen Kontakt erstellen“;
+ * er kommt nur, wenn eine echte Adresse mit text/vcard ohne Dateinamen geöffnet wird. Die liefert der Service Worker aus dem Gerät.
+ * 0.9.76 (Basti 23.12.): ohne Zwischenfenster, ein Tipp genügt; die Hilfe steht danach unter dem Knopf.
  */
 const KONTAKT_SPEICHER = 'usce-kontakt';
 function istIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
 
-function kontaktSpeichern(p) {
+async function kontaktSpeichern(p, knopf) {
   const inhalt = visitenkarte(p), voll = [p.vorname, p.nachname].filter(Boolean).join(' ');
-  if (istIphone()) { kontaktDialog(voll, inhalt); return; }
-  dateiSpeichern((voll.replace(/[\\/:*?"<>|]/g, '') || 'Kontakt') + '.vcf', inhalt, 'text/vcard;charset=utf-8', true);
-  kurzMeldung('Visitenkarte gespeichert. Öffne die Datei, um den Kontakt anzulegen.');
+  const alsDatei = () => dateiSpeichern((voll.replace(/[\\/:*?"<>|]/g, '') || 'Kontakt') + '.vcf', inhalt, 'text/vcard;charset=utf-8', true);
+  if (!istIphone()) { alsDatei(); kurzMeldung('Kontakt gespeichert. Öffne die Datei, um ihn anzulegen.'); return; }
+  kontaktHilfe(knopf, inhalt);
+  try {
+    if (!navigator.serviceWorker.controller) throw new Error('kein Service Worker');
+    await (await caches.open(KONTAKT_SPEICHER)).put('./kontakt.vcf', new Response(inhalt, { headers: { 'Content-Type': 'text/vcard; charset=utf-8', 'Content-Disposition': 'inline' } }));
+    setTimeout(() => caches.delete(KONTAKT_SPEICHER), 60000);
+    location.href = './kontakt.vcf';
+  } catch (x) { alsDatei(); }
 }
 
-function kontaktDialog(name, inhalt) {
-  const d = document.createElement('dialog'), installiert = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  d.className = 'tb-dialog kontakt-dialog'; d.setAttribute('aria-label', 'Kontakt anlegen');
-  d.innerHTML = `<h2>Kontakt anlegen</h2><p><strong>${esc(name)}</strong></p>
-    <p>Gleich öffnet sich die Kontaktkarte. Rolle dort <strong>ganz nach unten</strong> und tippe auf <strong>„Neuen Kontakt erstellen“</strong>.</p>
-    <div class="zu-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-k="zu">Schließen</button><button type="button" class="pb-knopf" data-k="auf">${ikon('person', 18)}<span>Karte öffnen</span></button></div>
-    ${installiert ? `<p class="hinweis klein">Es öffnet sich nichts?</p><button type="button" class="pb-knopf pb-knopf-umriss" data-k="safari">${ikon('oeffnen', 18)}<span>In Safari öffnen</span></button>` : ''}`;
-  document.body.appendChild(d);
-  const zu = () => { d.close(); d.remove(); };
-  d.addEventListener('cancel', () => d.remove());
-  d.addEventListener('click', async (e) => {
-    const k = e.target.closest('[data-k]');
-    if (!k) return;
-    if (k.dataset.k === 'zu') { zu(); return; }
-    // Die Daten stehen hinter dem #, gehen also an keinen Server; kontakt.html löscht sie gleich aus der Adresse.
-    if (k.dataset.k === 'safari') { location.href = new URL('kontakt.html', location.href).href.replace(/^http/, 'x-safari-http') + '#' + encodeURIComponent(inhalt); return; }
-    try {
-      if (!navigator.serviceWorker.controller) throw new Error('kein Service Worker');
-      await (await caches.open(KONTAKT_SPEICHER)).put('./kontakt.vcf', new Response(inhalt, { headers: { 'Content-Type': 'text/vcard; charset=utf-8', 'Content-Disposition': 'inline' } }));
-      setTimeout(() => caches.delete(KONTAKT_SPEICHER), 60000);
-      location.href = './kontakt.vcf';
-    } catch (x) { dateiSpeichern('Kontakt.vcf', inhalt, 'text/vcard;charset=utf-8', true); }
-  });
-  d.showModal();
+/** Hilfe unter dem Knopf, in der installierten App mit dem Ausweichweg über Safari. */
+function kontaktHilfe(knopf, inhalt) {
+  document.querySelectorAll('.kontakt-hilfe').forEach((x) => x.remove());
+  const h = document.createElement('div'), installiert = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  h.className = 'kontakt-hilfe';
+  h.innerHTML = `<p class="hinweis klein">Im Kontakt ganz unten auf <strong>„Neuen Kontakt erstellen“</strong> tippen, dann speichern.</p>
+    ${installiert ? `<button type="button" class="pb-knopf pb-knopf-umriss kontakt-safari">${ikon('oeffnen', 18)}<span>Nichts aufgegangen? In Safari öffnen</span></button>` : ''}`;
+  // Die Daten stehen hinter dem #, gehen also an keinen Server; kontakt.html löscht sie gleich aus der Adresse.
+  const s = h.querySelector('.kontakt-safari');
+  if (s) s.addEventListener('click', () => { location.href = new URL('kontakt.html', location.href).href.replace(/^http/, 'x-safari-http') + '#' + encodeURIComponent(inhalt); });
+  knopf.after(h);
 }
 
 function kontaktBinden(ziel, person) {
   const k = ziel && ziel.querySelector('.kontakt-knopf');
-  if (k) k.addEventListener('click', () => kontaktSpeichern(person()));
+  if (k) k.addEventListener('click', () => kontaktSpeichern(person(), k));
 }
 
 // ── 0.9.18: Profil einer Person (Tipp auf einen Kopf im Termin) – „‹ Zurück“ führt dorthin, woher man kam ──
