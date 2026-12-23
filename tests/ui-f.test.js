@@ -160,8 +160,8 @@ async function testPdf() {
     // 5) Obmann: Unterschrift + PRAE-Freigabe
     await page.goto('http://localhost:8770/#obmann'); await page.reload();
     await page.waitForSelector('text=noch keine Unterschrift hinterlegt');
-    ok(/Trainer-Ansicht/.test(await page.textContent('#seite')) && !(await page.$('#unterschriftFeld')), name + ': Warnung ohne Unterschrift verweist auf die Trainer-Ansicht (0.9.46)');
-    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); location.hash = '#prae'; }); await page.reload();
+    ok(/Trainer-Ansicht → Profil/.test(await page.textContent('#seite')) && !(await page.$('#unterschriftFeld')), name + ': Warnung ohne Unterschrift verweist aufs Profil (0.9.65)');
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); location.hash = '#profil'; }); await page.reload();   // 0.9.65: im Profil, hier ohne Ansicht Mitglied
     await page.waitForSelector('#unterschriftFeld');
     await page.$eval('#unterschriftFeld', e => e.scrollIntoView({ block: 'center' }));
     const ub = await (await page.$('#unterschriftFeld')).boundingBox();
