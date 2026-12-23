@@ -463,7 +463,7 @@ function vorratHolen(aktion, daten, wartezeit) {
 // jedem Tipp komplett neu geladen zu werden. Aktionen, die hier fehlen, leeren weiterhin den ganzen Vorrat.
 const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil', 'team', 'news', 'mitglieder', 'probeListe'];
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
-const FOLGEN_FERIEN = FOLGEN_TERMIN.concat('ferienplan');   // 0.9.59
+const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ };

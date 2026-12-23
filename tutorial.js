@@ -213,6 +213,7 @@ const THEMEN = [
       '<strong>„+“</strong> öffnet einen neuen Block mit 2 Stunden: Ferientraining, Tag, Beginn und Ende, Halle und Haupttrainer:in wählen, dann <strong>Eintragen</strong> – der Block fliegt an seinen Platz. Schneller geht es mit einem Tipp auf ein freies Feld, dann sind Tag und Uhrzeit schon gesetzt.',
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Bei gleicher Halle oder gleicher Haupttrainer:in zur selben Zeit kommt ein Hinweis.',
       'Einen Block <strong>antippen</strong>: ändern, verschieben oder löschen. Das Training steht sofort im Kalender der Haupttrainerin bzw. des Haupttrainers und der Mitglieder des Kaders.',
+      'In den Ferien zählen nur Ferientrainings: Die Zeiten kommen von selbst in die Trainerdatei der Haupttrainerin bzw. des Haupttrainers, die normalen Trainingszeiten zählen an diesen Tagen nicht.',
       'Neue Ferientrainings, ihre Kader und Farben kommen aus dem Tab „Trainings“ (Name beginnt mit „Ferientraining“), die Zeiträume aus dem Tab „Ferien“.'],
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig.' }] },
@@ -662,7 +663,7 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   { version: '0.9.59', punkte: [
-    { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender.' },
+    { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
     { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt.', thema: 'o-ferien' }] },
   // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.54) auf einer einzigen Karte
   { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [

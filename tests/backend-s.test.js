@@ -193,6 +193,19 @@ ctx.DriveApp.getFoldersByName = n => wurzel.getFoldersByName(n); ctx.DriveApp.cr
 const zips = [];
 ctx.Utilities.zip = (blobs, name) => { zips.push(blobs.map(b => b.getName())); return blobVon([80, 75, 3, 4], 'application/zip', name); };
 drive['BELEG_SEBASTIAN_0001'] = { getBlob: () => blobVon([1, 2], 'application/pdf', 'b.pdf'), getId: () => 'BELEG_SEBASTIAN_0001' };
+// Trainerdateien mit Kalender: Personal Calender ab Zeile 3, Gruppenblätter ab Zeile 15 = 1.9.2026
+const kal = (r0) => { const z = []; for (let i = 0; i < 366; i++) z[r0 - 1 + i] = [new Date(2026, 8, 1 + i)]; return z; };
+const nr = (t) => { const [j, m, d] = t.split('-').map(Number); return Math.round((Date.UTC(j, m - 1, d) - Date.UTC(2026, 8, 1)) / 86400000); };
+const zeitT = (v) => typeof v === 'number' && v <= 1 ? String(Math.floor(Math.round(v * 1440) / 60) % 24).padStart(2, '0') + ':' + String(Math.round(v * 1440) % 60).padStart(2, '0') : '';
+[S, P].forEach((x) => {
+  x['Personal Calender'] = blatt(kal(3)); ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-06'].forEach((t) => x['Personal Calender'].setze(3 + nr(t), 5, 'Feiertag'));
+  ['Kleinfeld', 'U18'].forEach((g) => { const b = blatt(kal(15)), alt = b.getRange.bind(b);
+    b.getRange = (r, c, n, m) => { const q = alt(r, c, n, m); if (c === 2) q.getDisplayValues = () => q.getValues().map((w) => w.map(zeitT)); return q; }; x[g] = b; });
+  x['Gesamtübersicht'] = blatt([['', '', '', 'Kleinfeld', '', 'U18', ''], ['', '', '', 'Trainings', 'Stunden', 'Trainings', 'Stunden']]);
+});
+S['Kleinfeld'].setze(15 + nr('2026-12-28'), 2, 17 / 24); S['Kleinfeld'].setze(15 + nr('2026-12-28'), 3, 19.5 / 24);   // Regelzeit am Ferientag
+S['Personal Calender'].setze(3 + nr('2026-12-29'), 4, 'Skiurlaub'); S['Personal Calender'].setze(3 + nr('2027-01-08'), 4, 'Ferien: Weihnachtsferien');
+const std = (x, g, t) => { const r = 15 + nr(t), b = x[g]; return zeitT(b.zelle(r, 2)) + '-' + zeitT(b.zelle(r, 3)) + (b.zelle(r, 10) === true ? ' J' : ''); }, vermerk = (x, t) => x['Personal Calender'].zelle(3 + nr(t), 4);
 vm.createContext(ctx); vm.runInContext(src, ctx);
 // Push mitschreiben
 const pushes = [];
@@ -205,6 +218,7 @@ const TM = obmann['Termine'];
 obmann['Ferien'].z.push(['Herbstferien', new Date(2026, 9, 27), new Date(2026, 9, 31)], ['Weihnachtsferien', new Date(2026, 11, 24), new Date(2027, 0, 6)], ['Semesterferien', new Date(2027, 1, 15), new Date(2027, 1, 20)]);
 obmann['Trainings'] = blatt([[], [], ['Tag', 'Stundensatz', 'Training', 'Kader', 'Haupttrainer:in', 'Beginn', 'Ende', 'Ort', 'Farbe'],
   ['Montag', 10, 'Kleinfeld', 'U13', 'Muster Max', '18:00', '20:00', 'VS Eugendorf', '#1FA34A'],
+  ['Montag', 10, 'U18', 'U14 LK, U20', 'Obermann Paul', '20:00', '22:00', 'VS Eugendorf', '#8B45E8'],
   ['', 10, 'Ferientraining KF', 'U13, U14', 'Muster Max', '', '', 'VS Eugendorf', '#7CB342'],
   ['', 15, 'Ferientraining X', 'U14 LK', 'Obermann Paul', '', '', 'VS Eugendorf', '#F4511E'],
   ['', 15, 'Ferientraining X', 'U20', 'Obermann Paul', '', '', 'MS Eugendorf', 'blau']]);
@@ -231,6 +245,7 @@ pruef(TM.getLastRow() === n0, 'nichts geschrieben');
 r = call(gut); pruef(r.ok && r.id === '2026-12-28_FerientrainingKF_1800' && !r.hinweise.length, JSON.stringify(r));
 const zeile = id => TM.z.find(z => z[0] === id), z1 = zeile(r.id);
 pruef(z1[2] === 'Mo' && z1[3] === '18:00' && z1[4] === '20:00' && z1[6] === 'U13, U14' && z1[7] === 'MS Eugendorf' && z1[8] === 'MSE' && z1[11] === 'geplant' && z1[14] === 'Ferientraining (Weihnachtsferien)' && z1[15] === 'Obermann Paul' && z1[16] instanceof EchtesDatum, JSON.stringify(z1));
+pruef(std(S, 'Kleinfeld', '2026-12-28') === '18:00-20:00 J' && vermerk(S, '2026-12-28') === 'Ferien: Weihnachtsferien', 'Stunden beim Haupttrainer: ' + std(S, 'Kleinfeld', '2026-12-28'));
 r = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }); pruef(r.termine.length === 1 && r.termine[0].farbe === '#7CB342' && !r.termine[0].fest, 'sofort im Plan (Zwischenspeicher verworfen)');
 // Anzeige bei der Trainerin / beim Trainer im Standardkalender
 const beiTrainer = (tok) => call({ aktion: 'termine', token: tok, ansicht: 'trainer', tage: 60 }).termine.filter(t => t.ferientraining);
@@ -247,11 +262,29 @@ obmann['App-Zusagen'].z.push([z1[0], z1[1], z1[5], 'Huber Sepp', 'sepp@example.o
 r = call(Object.assign({}, gut, { id: z1[0], datum: '2026-12-30', beginn: '17:00', ende: '19:00' }));
 pruef(r.ok && r.id === '2026-12-30_FerientrainingKF_1700' && !zeile('2026-12-28_FerientrainingKF_1800') && obmann['App-Zusagen'].z[2][0] === r.id && /1 Zu-\/Absage stammt/.test(r.text), JSON.stringify(r));
 const id = r.id;
+pruef(std(S, 'Kleinfeld', '2026-12-28') === '17:00-19:30' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', 'verschoben: Regelzeit zurück, neue Zeit eingetragen ' + std(S, 'Kleinfeld', '2026-12-28'));
+pruef(std(S, 'Kleinfeld', '2026-12-29') === '22:00-00:00 J' && S['Kleinfeld'].zelle(15 + nr('2026-12-29'), 3) === 1 && vermerk(S, '2026-12-29') === 'Skiurlaub', 'bis Mitternacht; vorhandener Vermerk bleibt');
+pruef(std(P, 'U18', '2026-12-28') === '19:00-21:00 J', 'Gruppenblatt über die Kader gefunden');
+pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.every((x) => !x.fest), 'eigene Stunden machen den Eintrag nicht fest');
 pruef(!call(Object.assign({}, gut, { id: 'v1' })).ok && zeile('v1')[5] === 'Kleinfeld', 'normale Trainings sind hier tabu');
 pruef(!call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: 'v1' }).ok && zeile('v1'), 'normale Trainings nicht löschbar');
 // „geändert von“ bleibt: Absage zurücknehmen
-r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id, grund: 'Krank' }); pruef(r.ok && zeile(id)[11] === 'abgesagt', JSON.stringify(r));
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id, grund: 'Krank', ausfall: true }); pruef(r.ok && zeile(id)[11] === 'abgesagt', JSON.stringify(r));
+pruef(std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00' && /^Ferien: Weihnachtsferien · Abgesagt/.test(vermerk(S, '2026-12-30')), 'Absage: zählt nicht mehr');
 r = call({ aktion: 'terminZuruecknehmen', token: basti, ansicht: 'trainer', id }); pruef(r.ok && zeile(id)[11] === 'geplant' && zeile(id)[15] === 'Muster Max', 'geändert von bleibt ' + JSON.stringify(zeile(id)));
+pruef(std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && vermerk(S, '2026-12-30') === 'Ferien: Weihnachtsferien', 'zurückgenommen: zählt wieder');
+// Vertretung: Stunden wandern zur Vertretung und wieder zurück
+r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id, ersatz: 'Obermann Paul' }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00', JSON.stringify(r));
+r = call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '-' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', JSON.stringify(r));
+// Täglicher Lauf: Vorschau schreibt nichts, danach alle freien Ferientage, zweiter Lauf ohne Änderung
+r = ctx.AppFerienStundenVorschau(); pruef(r.tage > 0 && !vermerk(P, '2027-01-04') && !r.fehler.length, JSON.stringify(r));
+r = ctx.AppFerienStunden(); pruef(vermerk(P, '2027-01-04') === 'Ferien: Weihnachtsferien' && vermerk(P, '2027-02-16') === 'Ferien: Semesterferien' && !vermerk(P, '2026-12-25') && !vermerk(P, '2026-12-23') && !vermerk(P, '2027-01-07') && !vermerk(P, '2026-10-28'), JSON.stringify(r));
+pruef(vermerk(S, '2026-12-29') === 'Skiurlaub' && !vermerk(S, '2027-01-08') && ctx.AppFerienStunden().tage === 0, 'Urlaub bleibt, alter Ferienvermerk weg, zweiter Lauf leer');
+// Seite „Eingaben“: Ferien nicht als eigener Urlaub, Zusatztraining in den Ferien abgelehnt, Urlaub löschen lässt den Ferienvermerk
+r = call({ aktion: 'eingaben', token: basti, ansicht: 'trainer' }); pruef(r.ok && r.sondertage.map((x) => x.text).join() === 'Skiurlaub' && !r.freiTage.some((x) => x.datum === '2026-12-28'), JSON.stringify([r.sondertage, r.freiTage]));
+r = call({ aktion: 'sondertag', token: basti, ansicht: 'trainer', art: 'zusatz', datum: '2027-01-04', gruppe: 'U18', beginn: '18:00', ende: '19:00' }); pruef(!r.ok && /nur Ferientrainings/.test(r.text), JSON.stringify(r));
+r = call({ aktion: 'sondertag', token: basti, ansicht: 'trainer', art: 'ausfall', datum: '2027-01-05', text: 'Urlaub' }); pruef(r.ok && vermerk(S, '2027-01-05') === 'Ferien: Weihnachtsferien · Urlaub', JSON.stringify(r));
+r = call({ aktion: 'sondertagEntfernen', token: basti, ansicht: 'trainer', art: 'ausfall', datum: '2027-01-05' }); pruef(r.ok && vermerk(S, '2027-01-05') === 'Ferien: Weihnachtsferien', JSON.stringify(r));
 // Sperre trifft auch Ferientrainings, Löschen der Sperre holt sie zurück
 r = call({ aktion: 'sperreSpeichern', token: philipp, ansicht: 'obmann', datum: '2026-12-30', hallen: ['MSE'], von: '18:00', bis: '22:00', grund: 'Fest' });
 pruef(r.ok && zeile(id)[11] === 'entfällt' && zeile(id)[15], JSON.stringify([r, zeile(id)]));
@@ -260,10 +293,11 @@ r = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }); pruef(r.s
 r = call({ aktion: 'ferienSpeichern', token: philipp, ansicht: 'obmann', id, training: gut.training, kader: gut.kader, datum: '2026-12-30', beginn: '17:00', ende: '19:00', halle: 'VSE', haupt: 'Muster Max' });
 pruef(r.ok && r.id === id && zeile(id)[11] === 'geplant' && zeile(id)[8] === 'VSE', 'in freie Halle verlegt → wieder geplant ' + JSON.stringify(r));
 // Vertretung eingetragen → fest
-obmann['App-Einsätze'].z.push([id, z1[1], 'x', 'x', 'Obermann Paul', '', '', '', '', '[]', '', '']); cache.clear();
+obmann['App-Einsätze'].z.find((x) => x[0] === id)[4] = 'Obermann Paul'; cache.clear();
 r = call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id }); pruef(!r.ok && /Vertretung/.test(r.text), JSON.stringify(r));
 pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.find(x => x.id === id).fest === true, 'als fest gemeldet');
 // Löschen
 pruef(!call({ aktion: 'ferienLoeschen', token: rita, ansicht: 'obmann', id: spaet }).ok && zeile(spaet), 'Vorstand löscht nicht');
 r = call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: spaet }); pruef(r.ok && !zeile(spaet) && !beiTrainer(basti).some(x => x.id === spaet), JSON.stringify(r));
+pruef(std(S, 'Kleinfeld', '2026-12-29') === '-' && !obmann['App-Einsätze'].z.some((x) => x[0] === spaet), 'gelöscht: Stunden und Einsatz weg');
 console.log('backend-s: ' + ok + ' Prüfungen ok');
