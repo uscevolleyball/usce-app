@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.68';
+const APP_VERSION = '0.9.70';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2205,7 +2205,7 @@ function kurzMeldung(text, fehler) {
   setTimeout(() => m.remove(), fehler ? 12000 : 5000);
 }
 
-function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => { schreiben(DATEN_PREFIX + k, null); schreiben(DATEN_PREFIX + k + '-saison', null); }); }
+function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => ['', '-saison', '-ende', '-saison-ende'].forEach((z) => schreiben(DATEN_PREFIX + k + z, null))); }
 
 function hinweiseSperrenFerien(r) {
   const teile = [];
@@ -2249,14 +2249,42 @@ function spielerAuswahlKarte(r) {
 }
 
 /** Abfrage-Parameter der Termine je Ansicht. */
-/** Rückblick: 14 Tage (Standard) oder ganze Saison ab 1. September – Wahl bleibt am Gerät. */
+/** Rückblick: 14 Tage (Standard), ganze Saison ab 1. September ('1') oder ausgeblendet ('aus') – Wahl bleibt am Gerät. */
 const termineSaison = () => lesen('usce.termineSaison') === '1';
+const vergangenesAus = () => lesen('usce.termineSaison') === 'aus';
+/** 0.9.70 (Basti 23.12.): Zeitstrahl über der Liste. Der Knopf am Ende lädt alle Termine bis 31. August (nur bis die App neu startet). */
+let termineBisEnde = false, terminSprung = '';   // Sprung nach dem Laden: 'anfang' | 'ende'
+try { Object.keys(localStorage).filter((k) => k.startsWith(DATEN_PREFIX + 'termine') && k.endsWith('-ende')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* privat */ }   // große Listen vom letzten Mal
+const saisonTage = () => { const h = new Date(), j = h.getMonth() >= 8 ? h.getFullYear() : h.getFullYear() - 1; return { von: j + '-09-01', bis: (j + 1) + '-08-31' }; };
+const saisonTagKurz = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.${iso.slice(2, 4)}`;
+
+function zeitstrahl() {
+  const { von, bis } = saisonTage(), tag = (x) => new Date(x + 'T12:00:00').getTime(), a = tag(von), lang = tag(bis) - a;
+  const stelle = (iso) => Math.min(100, Math.max(0, (tag(iso) - a) / lang * 100)), j = Number(von.slice(0, 4));
+  const monate = Array.from({ length: 12 }, (_, i) => { const m = (8 + i) % 12; return { n: 'SONDJFMAMJJA'[i], p: stelle(`${m >= 8 ? j : j + 1}-${String(m + 1).padStart(2, '0')}-01`) }; });
+  return `<div class="zeitstrahl" id="zeitstrahl" role="group" aria-label="Zeitstrahl der Saison">
+      <button type="button" class="knopf-mini zs-ende" data-anfang aria-label="Zum Anfang der Saison: ${saisonTagKurz(von)}">${saisonTagKurz(von)}</button>
+      <div class="zs-mitte" style="--heute:${stelle(isoVon(new Date())).toFixed(2)}%">
+        <button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button><i class="zs-pfeil" aria-hidden="true"></i>
+        <div class="zs-linie" aria-hidden="true">${monate.map((m) => `<span style="left:${m.p.toFixed(2)}%"><b>${m.n}</b></span>`).join('')}</div>
+      </div>
+      <button type="button" class="knopf-mini zs-ende" data-ende aria-label="Zum Ende der Saison: ${saisonTagKurz(bis)}">${saisonTagKurz(bis)}</button>
+    </div>`;
+}
+
+/** Unterkante der festen Kopfzeile samt Ansichts-Knöpfen und Emblem. */
+function kopfUnten() {
+  return Math.max(...Array.from(document.querySelectorAll('.kopf, .kopf .emblem, .kopf > .ansicht-leiste:not([hidden])')).map((x) => x.getBoundingClientRect().bottom), 0);
+}
+function unterKopfScrollen(el, sanft) {
+  if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - kopfUnten() - 10), behavior: sanft ? 'smooth' : 'auto' });
+}
 
 function termineAnfrage(b) {
-  const a = ansicht(b), saison = termineSaison(), zusatz = saison ? '-saison' : '';
-  if (a === 'obmann') return { schluessel: 'termine-alle' + zusatz, daten: { alle: true, tage: 70, saison } };
-  if (a === 'spieler') return { schluessel: 'termine-spieler' + zusatz, daten: { spieler: true, tage: 70, saison } };
-  return { schluessel: 'termine' + zusatz, daten: { tage: 70, saison } };
+  const a = ansicht(b), saison = termineSaison(), zusatz = (saison ? '-saison' : '') + (termineBisEnde ? '-ende' : ''), ende = termineBisEnde ? { bisEnde: true } : {};
+  if (a === 'obmann') return { schluessel: 'termine-alle' + zusatz, daten: { alle: true, tage: 70, saison, ...ende } };
+  if (a === 'spieler') return { schluessel: 'termine-spieler' + zusatz, daten: { spieler: true, tage: 70, saison, ...ende } };
+  return { schluessel: 'termine' + zusatz, daten: { tage: 70, saison, ...ende } };
 }
 
 // ── Terminansicht: Liste, Woche, Monat (Wahl bleibt am Gerät) ──
@@ -2272,7 +2300,7 @@ function terminSicht() { const s = lesen('usce.terminsicht'); return SICHTEN[s] 
 function sichtUmschalter(sicht) {
   return `<div class="sicht-zeile"><div class="umschalter umschalter-klein sicht-umschalter" role="group" aria-label="Terminansicht">
       ${Object.keys(SICHTEN).map((k) => `<button type="button" data-sicht="${k}" class="${k === sicht ? 'aktiv' : ''}" aria-pressed="${k === sicht}">${SICHTEN[k]}</button>`).join('')}
-    </div><button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button></div>`;
+    </div>${sicht === 'liste' ? '' : '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>'}</div>`;   // Liste: steht am Zeitstrahl
 }
 
 /** Neu zeichnen aus den zuletzt geladenen Daten (Blättern, Ansicht wechseln) – ohne Server. */
@@ -2507,7 +2535,7 @@ function monatsAnsicht(r) {
   const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
   return `${blaetterLeiste(name + ' ' + erster.getFullYear(), isoVon(erster) > (erstes || r.von || ''), isoVon(letzter) < (r.bis || ''))}
     <div class="monat-gitter mb-gitter">${zellen.join('')}</div>
-    <p class="hinweis klein">Tag antippen für die Tagesansicht, gedrückt halten zum Vergrößern${termineSaison() ? '' : ' · ältere Termine: Liste → „Alle Termine ab 1. September“'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
+    <p class="hinweis klein">Tag antippen für die Tagesansicht, gedrückt halten zum Vergrößern${termineSaison() ? '' : ' · ältere Termine: Liste → Knopf am Anfang des Zeitstrahls'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
 }
 
 // ── 0.9.46 (Basti 21.12.): langer Druck vergrößert ein Training (Woche/Tag) bzw. einen Tag (Monat) ──
@@ -2603,10 +2631,11 @@ function terminDetail(t, mitAktionen) {
 function termineLaden(b) {
   const a = ansicht(b);
   const { schluessel, daten } = termineAnfrage(b);
+  let gestellt = false;   // Liste nur beim ersten Zeichnen an die richtige Stelle rollen, nicht bei jedem leisen Nachladen
   const zeichne = (r, ausGeraet, fehler) => {
     const ziel = $('termineInhalt');
     if (!ziel) return;
-    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    if (!r) { terminSprung = ''; ziel.innerHTML = fehlerKarte(fehler); return; }
     trainerListe = r.trainerListe || []; assistentenListe = r.assistentenListe || []; ohneTraining = r.ohneTraining || []; trainerBilder = r.trainerKoepfe || {};
     letzteTermine = { r, ausGeraet, zeichne };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
@@ -2615,7 +2644,6 @@ function termineLaden(b) {
     const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const rb = r.rueckblick || [];
     const saison = termineSaison();
-    const saisonKnopf = `<button type="button" class="knopf knopf-leise knopf-klein" id="knopfSaison">${saison ? 'Nur die letzten 14 Tage zeigen' : 'Alle Termine ab 1. September zeigen'}</button>`;
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
@@ -2634,9 +2662,11 @@ function termineLaden(b) {
     } else {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
-      const liste = (rb.slice().reverse()).concat(r.termine || []);
+      const heuteTag = isoVon(new Date()), liste = (rb.slice().reverse()).concat(r.termine || []), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
+      const listeHtml = () => `${alt.length && !vergangenesAus() ? `<div class="vergangen" id="vergangenes"><div class="vergangen-leiste"><button type="button" class="knopf knopf-leise knopf-klein" id="vergangenesAus">Vergangenes ausblenden</button></div>${termineKompakt(alt)}</div>` : ''}
+        ${termineKompakt(neu, leer)}${neu.length && r.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
       const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r) : sicht === 'tag' ? tagesAnsicht(r)
-        : `<h2>${titel}</h2>${saisonKnopf}${termineKompakt(liste, leer)}`;
+        : `<h2>${titel}</h2>${zeitstrahl()}${listeHtml()}`;
       ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
@@ -2646,7 +2676,9 @@ function termineLaden(b) {
         </section>`;
       ziel.querySelectorAll('a[data-termin]').forEach((k) => k.addEventListener('click', () => { listenScroll = window.scrollY; }));
       if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
-      else if (sicht === 'liste' && saison && $('heuteAnker') && !ausGeraet) requestAnimationFrame(() => $('heuteAnker').scrollIntoView({ block: 'start' }));
+      else if (sicht === 'liste' && terminSprung) { const s = terminSprung; requestAnimationFrame(() => springen(s)); }
+      else if (sicht === 'liste' && saison && !ausGeraet && !gestellt) requestAnimationFrame(() => unterKopfScrollen($('heuteAnker')));
+      if (!ausGeraet) { gestellt = true; terminSprung = ''; }
     }
     if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r.mixed, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
@@ -2655,10 +2687,24 @@ function termineLaden(b) {
       kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; kalenderTag = sicht === 'tag' ? isoVon(new Date()) : '';
       if (sicht !== 'liste') { termineNeuZeichnen(); return; }
       const z = $('heuteAnker');
-      if (z) z.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (z) unterKopfScrollen(z, true);
       else if (!termineSaison()) window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
-    if ($('knopfSaison')) $('knopfSaison').addEventListener('click', () => { schreiben('usce.termineSaison', saison ? null : '1'); kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); });
+    const springen = (wohin) => {
+      const tage = ziel.querySelectorAll('.tk-tag');
+      unterKopfScrollen(wohin === 'anfang' ? $('vergangenes') || $('zeitstrahl') : tage[tage.length - 1]);
+    };
+    const nachladen = (wohin) => { terminSprung = wohin; kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; seiteZeichnen(); };
+    ziel.querySelectorAll('[data-anfang]').forEach((k) => k.addEventListener('click', () => {
+      if (r.saison && saison) { springen('anfang'); return; }
+      schreiben('usce.termineSaison', '1'); nachladen('anfang');
+    }));
+    ziel.querySelectorAll('[data-ende]').forEach((k) => k.addEventListener('click', () => {
+      if (termineBisEnde) { springen('ende'); return; }
+      termineBisEnde = true; nachladen('ende');
+    }));
+    if ($('vergangenesAus')) $('vergangenesAus').addEventListener('click', () => { schreiben('usce.termineSaison', 'aus'); termineNeuZeichnen(); unterKopfScrollen($('zeitstrahl')); });
+    if ($('vergangenes')) $('vergangenes').style.setProperty('--kopf-unten', Math.round(kopfUnten() + 8) + 'px');
     ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
       if (sicht === 'tag') {   // 0.9.32: Tagesansicht blättert tageweise
         const d = new Date((kalenderTag || isoVon(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + Number(k.dataset.blaettern));
