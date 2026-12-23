@@ -52,12 +52,13 @@ const TT = { id: 'f1', datum: '2026-12-28', tag: 'Mo', beginn: '18:00', ende: '2
     await p.click('[data-blaettern="1"]'); ok(await p.isVisible('[data-fe="a1"]') && await p.$$eval('.fe-raster .wr-spalte', (l) => l.length) === 7, `${name}: nächste Woche mit Eintrag`);
     // Neuer Block
     await p.click('#fePlus'); await p.waitForSelector('.fe-dialog[open]');
-    ok(await p.$eval('#formFerien', (f) => `${f.datum.value} ${f.beginn.value} ${f.ende.value}`) === '2026-12-28 18:00 20:00', `${name}: Block mit 2 Stunden am ersten freien sichtbaren Tag`);
+    ok(await p.$eval('#formFerien', (f) => `${f.datum.value} ${f.beginn.value} ${f.ende.value}`) === '2026-12-28 20:00 22:00', `${name}: Block mit 2 Stunden am ersten sichtbaren Tag, 18 Uhr ist belegt → danach`);
     ok(await p.$$eval('#formFerien [name=datum] option', (l) => l.filter((o) => o.disabled).map((o) => o.value).join()) === '2026-12-24,2026-12-25,2026-12-26,2026-12-31,2027-01-01,2027-01-06', `${name}: Feiertage in der Auswahl gesperrt`);
     await p.click('.fe-speichern'); ok(/Ferientraining wählen/.test(await p.textContent('.fe-dialog .meldung')) && !s.aufrufe.some((a) => a.aktion === 'ferienSpeichern'), `${name}: ohne Auswahl kein Speichern`);
     await p.selectOption('[name=training]', { label: 'Ferientraining KF' });
     ok(await p.$eval('#formFerien', (f) => f.halle.value + f.haupt.value) === 'VSEToni Trainer' && /U13, U14/.test(await p.textContent('.fe-kader')), `${name}: Halle und Haupttrainer:in vorgeschlagen`);
-    await p.selectOption('[name=halle]', 'MSE'); ok(/Gleiche Halle wie Ferientraining 2LLD/.test(await p.textContent('.fe-hinweise')), `${name}: Hinweis bei gleicher Halle`);
+    await p.selectOption('[name=beginn]', '19:00'); ok(/Zu dieser Zeit ist schon Ferientraining 2LLD \(18:00–20:00\)/.test(await p.textContent('.fe-hinweise')), `${name}: gleiche Uhrzeit gemeldet`);
+    await p.click('.fe-speichern'); ok(/andere Uhrzeit/.test(await p.textContent('.fe-dialog .meldung')) && !s.aufrufe.some((a) => a.aktion === 'ferienSpeichern'), `${name}: zwei gleichzeitig nicht speicherbar`);
     await p.selectOption('[name=halle]', 'VSE'); await p.selectOption('[name=datum]', '2026-12-29'); await p.selectOption('[name=beginn]', '10:00');
     ok(await p.$eval('[name=ende]', (x) => x.value) === '12:00' && /gesperrt \(08:00–14:00\): Reinigung/.test(await p.textContent('.fe-hinweise')), `${name}: Ende zieht mit, Sperre gemeldet`);
     await p.click('.fe-speichern'); ok(/gesperrt/.test(await p.textContent('.fe-dialog .meldung')) && await p.isVisible('.fe-dialog'), `${name}: gesperrte Halle nicht speicherbar`);

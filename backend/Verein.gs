@@ -3207,7 +3207,7 @@ function appMindestPruefen_() {
     benutzer = benutzer || appAlleBenutzer_();
     var ht = benutzer.filter(function (u) { return u.aktiv && t.haupt && appNorm_(u.name) === appNorm_(t.haupt); })[0];
     if (ht && ht.trainerDatei && !appSpielerTraining_(t) && w[1] instanceof Date)
-      appAusfallVermerken_({ trainerDatei: ht.trainerDatei }, w[1], w[3], w[4], 'Ausgefallen (zu wenige Anmeldungen): ' + t.training);
+      appAusfallVermerken_({ trainerDatei: ht.trainerDatei }, w[1], w[3], w[4], 'Ausgefallen (zu wenige Anmeldungen): ' + t.training, w);
     appPushAn_(zu.map(function (x) { return x.email; }).concat(ht ? [ht.email] : []), {
       titel: 'Training fällt aus: ' + t.training,
       text: appDeText_(appDatum_(t.datum)) + ', ' + t.beginn + ' – ' + grund + '.',
@@ -3811,7 +3811,8 @@ function appTerminBearbeiten_(b, a) {
     if (a.zukunft && !tr) hinweise.push('Im Tab Trainings wurde „' + w[5] + '“ am ' + w[2] + ' um ' + b0 + ' nicht gefunden – dort bitte selbst ändern; die Termine bleiben als „geändert“ markiert.');
 
     // Trainerdateien planen
-    var plan = (aend.beginn || aend.ende || aend.haupt) ? appStundenPlan_(td, ziel.map(function (j) { return alle[j]; }), aend, einsaetze) : { schritte: [], hinweise: [] };
+    var ferienStunden = appTerminFerien_(w) && (aend.beginn || aend.ende || aend.haupt);   // 0.9.59: eigene Rechnung, siehe appFerienStundenNeu_
+    var plan = !ferienStunden && (aend.beginn || aend.ende || aend.haupt) ? appStundenPlan_(td, ziel.map(function (j) { return alle[j]; }), aend, einsaetze) : { schritte: [], hinweise: [] };
     hinweise = hinweise.concat(plan.hinweise);
     if (a.vorschau) {
       var dateien = {}; plan.schritte.forEach(function (x) { dateien[x.person] = true; });
@@ -3825,7 +3826,6 @@ function appTerminBearbeiten_(b, a) {
         var r = x.blatt.getRange(x.zeile, 2, 1, 2);
         if (x.art === 'weg') r.clearContent();
         else r.setValues([[appZeitAnteil_(x.beginn), appZeitAnteil_(x.ende)]]);
-        if (x.art === 'neu' && appTerminFerien_(w)) x.blatt.getRange(x.zeile, 10).setValue(true);   // 0.9.59: Ferientraining zählt nur mit Haken
       } catch (e) { hinweise.push('Trainerdatei von ' + x.person + ' (' + x.gruppe + ', ' + x.datum + '): nicht geändert – bitte dort prüfen.'); }
     });
     // 2) Tab Trainings
@@ -3845,6 +3845,10 @@ function appTerminBearbeiten_(b, a) {
       if (aend.ende) z[4] = aend.ende;
       if (aend.ort) { z[7] = aend.ort; z[8] = appHalleAusOrt_(aend.ort); }
       if (aend.haupt) z[9] = aend.haupt;
+      if (ferienStunden) {
+        var fe = einsaetze[altId], fs = appFerienStundenNeu_(td, fe, alle[j], z, hinweise);
+        if (fe || fs.length) appEinsatzSchreiben_(o, altId, z, { gefuehrtVon: fe ? fe.gefuehrtVon : '', assistenz: fe ? fe.assistenz : [], stunden: fs }, b.name);
+      }
       if (trainingsOk) {
         var suffix = '_' + appZeitText_(alle[j][3]).replace(':', '');
         if (aend.beginn && altId.slice(-suffix.length) === suffix) { z[0] = altId.slice(0, -suffix.length) + '_' + aend.beginn.replace(':', ''); neueIds[altId] = z[0]; }
@@ -4176,6 +4180,8 @@ function appFerienSpeichern_(b, a) {
       if (!vorlage && appNorm_(alt[5]) === appNorm_(a.training) && appNorm_(alt[6]) === appNorm_(a.kader)) vorlage = { training: alt[5], kader: alt[6] };   // Vorlage im Sheet inzwischen geändert
     }
     if (!vorlage) return appFehler_('EINGABE', 'Bitte ein Ferientraining aus der Liste wählen.');
+    var belegt = appFerienBelegt_(alle, iso, beginn, ende, altId);
+    if (belegt) return appFehler_('BELEGT', 'Zu dieser Zeit ist schon ' + belegt + ' eingetragen. Zwei Ferientrainings gleichzeitig gehen nicht, bitte eine andere Uhrzeit wählen.');
     var ids = {};
     alle.forEach(function (z, j) {
       if (j === idx || !String(z[0]).trim()) return;
@@ -4198,14 +4204,13 @@ function appFerienSpeichern_(b, a) {
     tm.getRange(zeile, 17).setNumberFormat('dd.MM.yyyy HH:mm');
     tm.getRange(zeile, 1, 1, 17).setValues([werte]);
     // Stunden der Haupttrainer:in: bisherige zurück, neue eintragen
-    var einsatz = alt ? appEinsaetze_(o)[altId] : null, vorher = einsatz ? einsatz.stunden : [], gleich = alt && id === altId && appZeitText_(alt[4]) === ende && appNorm_(alt[9]) === appNorm_(haupt);
+    var einsatz = alt ? appEinsaetze_(o)[altId] : null, vorher = einsatz ? einsatz.stunden : [], gleich = alt && id === altId && String(alt[11] || 'geplant') === 'geplant' && appZeitText_(alt[4]) === ende && appNorm_(alt[9]) === appNorm_(haupt);
     if (!gleich || !vorher.length) {
-      if (vorher.length) appStundenZurueck_(td, vorher, [alt[9]], alt[1], hinweise);
       appFerienMarke_(td, haupt, datum, ferien.name);
-      var st = appStundenFuer_(td, haupt, werte, datum, beginn, ende);
-      if (st.text) hinweise.push(st.text);
-      if (st.eintrag || einsatz) appEinsatzSchreiben_(o, altId || id, werte, { gefuehrtVon: '', assistenz: [], stunden: st.eintrag ? [st.eintrag] : [] }, b.name);
+      var stunden = appFerienStundenNeu_(td, einsatz, alt, werte, hinweise);
+      if (stunden.length || einsatz) appEinsatzSchreiben_(o, altId || id, werte, { gefuehrtVon: '', assistenz: [], stunden: stunden }, b.name);
     }
+    if (alt && alt[11] === 'abgesagt' && td.dateien[appNorm_(alt[9])]) appAusfallEntfernen_({ trainerDatei: td.dateien[appNorm_(alt[9])] }, alt[1], 'Abgesagt: ' + alt[5]);
     if (alt && id !== altId) {
       var um = {}; um[altId] = id;
       appTerminIdsUmstellen_(o, um);
@@ -4237,8 +4242,10 @@ function appFerienLoeschen_(b, a) {
     var fehler = appFerienAenderbar_(o, r.werte, String(r.werte[0]).trim());
     if (fehler) return fehler;
     var id = String(r.werte[0]).trim(), e = appEinsaetze_(o)[id], hinweise = [];
+    var td = appTrainerDateien_(o), hd = td.dateien[appNorm_(r.werte[9])];
+    if (hd && r.werte[11] === 'abgesagt') appAusfallEntfernen_({ trainerDatei: hd }, r.werte[1], 'Abgesagt: ' + r.werte[5]);
     if (e) {
-      appStundenZurueck_(appTrainerDateien_(o), e.stunden, [r.werte[9]], r.werte[1], hinweise);
+      appStundenZurueck_(td, e.stunden, [r.werte[9]], r.werte[1], hinweise);
       o.getSheetByName(APP_TAB_EINSATZ).deleteRow(e.zeile);   // sonst hinge der Eintrag an einem späteren Training mit gleicher ID
     }
     tm.deleteRow(r.zeile);
