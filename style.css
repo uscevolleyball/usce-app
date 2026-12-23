@@ -2115,3 +2115,37 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fan-kamera video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fan-kamera i { position: absolute; inset: 17%; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
 .fan-scan form { margin-top: 14px; }
+
+/* ── 0.9.66 (Basti 23.12.): Profilbild in der Kopfzeile, neben den Ansicht-Knöpfen (bei nur einer Ansicht links neben dem Menü) ── */
+.profil-knopf { width: 46px; height: 46px; box-sizing: border-box; font-size: 1.15rem; text-decoration: none; pointer-events: auto; position: relative; background-color: #17201a; color: #f0d27a; border-color: #d5ae49;
+  box-shadow: 0 3px 9px rgba(0,0,0,.55); -webkit-tap-highlight-color: transparent; }
+.profil-knopf::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1.5px 1px -.5px rgba(255,255,255,.6), inset 0 -1.5px 1.5px -.5px rgba(255,255,255,.25); }
+.profil-knopf:active { transform: scale(.95); }
+.profil-knopf.aktiv { outline: 2px solid #f0d27a; outline-offset: 1px; }
+.profil-knopf:focus-visible { outline: 2px solid #f0d27a; outline-offset: 3px; }
+body:has(#navi[hidden]) .profil-knopf { display: none; }
+.kopf > .ansicht-leiste:not(.mit-stapel) { align-items: center; gap: 8px; }
+.kopf > .ansicht-leiste:not(.mit-stapel) .profil-knopf { margin: 6px 0 -6px; }   /* etwas tiefer: Abstand zum Menü-Knopf darüber */
+body.mit-ansicht:not(.ansicht-zwei) #ansichtApp { padding-top: 30px; }
+.kopf > .ansicht-leiste.mit-stapel .profil-knopf { margin-left: -8px; }
+body.mit-ansicht .kopf > .ansicht-leiste { padding-right: 18px; }
+@media (max-width: 389px) {
+  body.ansicht-zwei .kopf .emblem { width: 144px; height: 144px; }
+  body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 152px; padding-right: 10px; }
+  .as-pfeil { width: 14px; height: 14px; margin-top: -7px; } .as-pfeil.links { left: 9px; } .as-pfeil.rechts { right: 9px; }
+}
+@media (max-width: 350px) {
+  body.ansicht-zwei .kopf .emblem { width: 122px; height: 122px; }
+  body.ansicht-zwei .kopf > .ansicht-leiste { padding-left: 126px; }
+  .as-karte b { font-size: .86rem; } .as-pfeil.links { left: 5px; } .as-pfeil.rechts { right: 5px; }
+  body.mit-ansicht:not(.ansicht-zwei) .kopf .emblem { width: 104px; height: 104px; }
+  body.mit-ansicht:not(.ansicht-zwei) .kopf > .ansicht-leiste { padding-left: 114px; padding-right: 10px; gap: 6px; }
+  .kopf > .ansicht-leiste:not(.mit-stapel) .umschalter { gap: 5px; }
+}
+/* 0.9.66 (Basti 23.12.): Social Media mit Instagram-Logo und Kontonamen */
+.social-knopf { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.social-liste .social-knopf { flex: 0 1 auto; }
+.social-liste .knopf-mini { flex: none; }
+.social-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.social-insta { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: -6px; border-radius: 9px; color: #fff; box-shadow: inset 0 1px 1px rgba(255,255,255,.5);
+  background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,.02) 48%, rgba(255,255,255,.15)), radial-gradient(circle at 28% 108%, #fdd36a 0 14%, #f56a3a 36%, #d82d7e 62%, #7a3bd0 100%); }

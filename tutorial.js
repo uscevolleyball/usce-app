@@ -52,7 +52,7 @@ const THEMEN = [
     text: ['Der Reiter <strong>Kalender</strong> zeigt die Spiele der Kader, denen du folgst. „Alle Teams“ zeigt alle Spiele des Vereins.', '<strong>Kalender-Abo</strong>: Die Spiele erscheinen kostenlos in deinem Handykalender und bleiben von selbst aktuell.'],
     tour: [{ seite: 'spieltage', ansicht: 'fan', ziel: '#fanAbo', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.' }] },
   { id: 'f-folgen', kapitel: 'fan', titel: 'Noch jemandem folgen', seiten: [],
-    text: ['Im <strong>Profil</strong> steht, wem du folgst und in welchem Kader diese Person spielt.', '<strong>Weiteren Fan-Code scannen</strong> öffnet die Kamera. Du kannst auch ein Bild des Codes auswählen oder den Link einfügen. Danach siehst du auch diese Spiele im Kalender und im Abo.', 'Die Person sieht deinen Namen und dein Foto, falls du eines hochgeladen hast. Mit <strong>Entfolgen</strong> ist das wieder vorbei.'],
+    text: ['Tipp oben auf dein Bild: Im <strong>Profil</strong> steht, wem du folgst und in welchem Kader diese Person spielt.', '<strong>Weiteren Fan-Code scannen</strong> öffnet die Kamera. Du kannst auch ein Bild des Codes auswählen oder den Link einfügen. Danach siehst du auch diese Spiele im Kalender und im Abo.', 'Die Person sieht deinen Namen und dein Foto, falls du eines hochgeladen hast. Mit <strong>Entfolgen</strong> ist das wieder vorbei.'],
     tour: [{ seite: 'profil', ansicht: 'fan', ziel: '#fanScan', text: 'Fan-Code von jemand anderem scannen – dann siehst du auch diese Spiele.' }] },
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
@@ -60,7 +60,7 @@ const THEMEN = [
       '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber blättert ein Kartenstapel mit ihrem Inhalt mit (die vorderste Karte wandert seitlich nach hinten). Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort liegt der Kartenstapel mit den Reitern darunter.',
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
-      'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet · Profil. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa. Fan: Updates · Verein · Kalender (nur Spiele) · Profil.',
+      'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa. Fan: Updates · Verein · Kalender (nur Spiele). Das <strong>Profil</strong> öffnest du in jeder Ansicht mit deinem Profilbild oben.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', klick: true, text: 'Ein Stapel: Tipp drauf, dann öffnet er sich. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
@@ -129,22 +129,22 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '#terminExtras', text: 'Fahrgemeinschaft und Chat für genau diesen Termin.' }] },
   { id: 'profil', kapitel: 'spieler', titel: 'Profil, Profilbild, Spitzname', seiten: ['profil'],
-    text: ['Reiter <strong>Profil</strong>: Mitgliedskarte, deine Daten ändern, Profilbild (nur mit Zustimmung, bei Kindern durch die Eltern) und Spitzname.',
+    text: ['Dein <strong>Profilbild oben</strong> öffnet in jeder Ansicht dein Profil: Mitgliedskarte, deine Daten ändern, Profilbild (nur mit Zustimmung, bei Kindern durch die Eltern) und Spitzname.',
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.',
-      '<strong>Social Media</strong> (freiwillig): Link zu Instagram, TikTok & Co. einfügen – die App erkennt die Plattform und zeigt nur Symbol und Namen. Andere Mitglieder sehen das nur, wenn du unter „Wer sieht mich?“ auch andere Mitglieder erlaubst.'],
-    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
-      { seite: 'profil', ansicht: 'spieler', ziel: '#formProfil', text: 'Hier änderst du Telefonnummer, Adresse und Co.' }] },
+      '<strong>Social Media</strong> (freiwillig): Link zu Instagram, TikTok & Co. einfügen – die App erkennt die Plattform und zeigt Logo und Kontonamen. Andere Mitglieder sehen das nur, wenn du unter „Wer sieht mich?“ auch andere Mitglieder erlaubst.'],
+    tour: [{ seite: 'profil', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
+      { seite: 'profil', ziel: '#formProfil', text: 'Hier änderst du Telefonnummer, Adresse und Co.' }] },
   { id: 'trikot', kapitel: 'spieler', titel: 'Trikot: Nummer, Größe, Abstimmung', seiten: [],
     text: ['Im <strong>Profil</strong> steht je Trikot deines Kaders eine Karte 👕: Variante antippen (die Mehrheit im Kader entscheidet), Trikotnummer wählen und – falls vorgegeben – die Größe. Speichern.',
       'Jede Nummer gibt es je Trikot nur einmal; schon vergebene fehlen in der Liste. Hast du schon eine Nummer, trag sie gleich ein, damit sie dir bleibt.',
       'Ersatznummern (z. B. 40–59, ohne Namen am Trikot) vergeben nur Obmann oder Trainer:in. Eltern mit mehreren Kindern sehen je Kind eine Karte.'],
-    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '.tr-profil', text: 'Variante wählen, Nummer und Größe eintragen – Speichern.' }] },
+    tour: [{ seite: 'profil', ziel: '.tr-profil', text: 'Variante wählen, Nummer und Größe eintragen – Speichern.' }] },
   { id: 'kindqr', kapitel: 'spieler', titel: 'Eltern: eigener Zugang fürs Kind (QR-Code)', seiten: [],
     text: ['Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Bei der Erstanmeldung fragt die App deshalb: <strong>Elternteil oder Kind?</strong>',
-      'Als Elternteil: Reiter <strong>Profil</strong> → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
+      'Als Elternteil: oben aufs <strong>Profilbild</strong> tippen → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
       'Der Code gilt einmal und 30 Tage. Danach ist dein Kind auf seinem Handy angemeldet und sagt selbst zu oder ab – du bleibst auf deinem angemeldet.',
       'Siehst du den Knopf nicht? Dann bist du noch nicht als Elternteil eingetragen (unten „Abfrage Elternteil/Kind erneut“) oder dein Kind ist noch nicht mit deinem Zugang verknüpft – bitte beim Obmann melden.'],
-    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
+    tour: [{ seite: 'profil', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
       { ziel: '.kind-qr-ziel .qr-box', text: 'Diesen QR-Code scannt dein Kind mit der Kamera seines Handys. Einmal gültig, 30 Tage lang.' }] },
   { id: 'zahlen', kapitel: 'spieler', titel: 'Mitgliedsbeitrag zahlen', seiten: [],
     text: ['Im Profil zeigt jede Karte ✓ (bezahlt) oder ✗ mit Fälligkeit.', '„Zahlen“ öffnet einen QR-Code für deine Banking-App (IBAN, Betrag, Verwendungszweck schon drin).',
@@ -200,7 +200,7 @@ const THEMEN = [
       'Der Obmann gibt frei, danach überweist der Kassier.'],
     tour: [{ seite: 'prae', ansicht: 'trainer', ziel: '#praeInhalt', text: 'Deine Monate, Stunden und der Status der Abrechnung.' }] },
   { id: 't-bank', kapitel: 'trainer', titel: 'Bankdaten und Unterschrift', seiten: [],
-    text: ['Reiter <strong>Profil</strong>, Karte <strong>Bankdaten</strong>: Name der Bank, IBAN und BIC eintragen (BIC nur bei einem Auslandskonto). Kontoinhaber:in ist automatisch dein Name.',
+    text: ['Oben aufs <strong>Profilbild</strong> tippen, Karte <strong>Bankdaten</strong>: Name der Bank, IBAN und BIC eintragen (BIC nur bei einem Auslandskonto). Kontoinhaber:in ist automatisch dein Name.',
       'Deine Bankdaten erscheinen nur in der Kassier-Ansicht. Sie dienen ausschließlich zum Auszahlen deiner PRAE. Die IBAN steht außerdem auf dem PRAE-Formular, das du beim Obmann einreichst.',
       'Ganz unten im Profil: <strong>Meine Unterschrift</strong>. Einmal zeichnen, dann kommt sie automatisch auf jedes PRAE-Formular.'],
     tour: [{ seite: 'profil', ziel: '#formBank', text: 'Bank und IBAN eintragen, dann „Bankdaten speichern“.' },
@@ -431,6 +431,8 @@ function tourWeg(s) {
     if (ansicht(benutzer) !== ort.ansicht && $('ansichtListe') && $('ansichtListe').hidden) return { el: tourZiel('#ansichtStapel'), text: `Tipp oben auf „${esc(ANSICHT_NAME[ansicht(benutzer)])}“.` };
     if (ansicht(benutzer) !== ort.ansicht) return { el: tourZiel(`#ansichtLeiste [data-ansicht="${ort.ansicht}"]`), text: `Wechsle in die Ansicht „${esc(ANSICHT_NAME[ort.ansicht])}“.` };
     if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
+      const bild = ort.seite === 'profil' && tourZiel('#profilKnopf');   // 0.9.66
+      if (bild) return { el: bild, text: 'Tipp oben auf dein Profilbild.' };
       const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${ort.seite}"]`);
       if (oben) return { el: oben, text: `Tipp oben auf „${esc(tourWort(oben))}“.` };
       const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(ort.seite));
@@ -556,7 +558,7 @@ function tourFlaeche(el) {
   if (fenster) { f.oben = Math.max(8, fenster.getBoundingClientRect().top + 8); return f; }
   const kopf = document.querySelector('.kopf'), n = $('navi'), e = el && el.getBoundingClientRect();
   // Auch Emblem und Ansicht-Schalter ragen unter die Kopfzeile – sie zählen dort, wo das Ziel darunter läge
-  if (kopf && !kopf.contains(el)) [kopf, ...kopf.querySelectorAll('.ansicht-leiste button, [class*="emblem"]')].forEach((k) => {
+  if (kopf && !kopf.contains(el)) [kopf, ...kopf.querySelectorAll('.ansicht-leiste button, #profilKnopf, [class*="emblem"]')].forEach((k) => {
     const r = k.getBoundingClientRect(); if (!r.height || r.bottom <= 0) return;
     if (!e || (r.left < e.right + 8 && r.right > e.left - 8)) f.oben = Math.max(f.oben, r.bottom + 8);
   });
@@ -687,7 +689,10 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.65', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.66', titel: '✨ Update vom 23. Dezember', punkte: [
+    { kapitel: 'grund', text: 'Dein Profil öffnest du jetzt mit deinem Profilbild oben, in jeder Ansicht. Den Reiter Profil unten gibt es nicht mehr.', thema: 'profil' },
+    { kapitel: 'fan', text: 'Dein Profil öffnest du jetzt mit deinem Bild oben statt mit dem Reiter unten.', thema: 'f-folgen' },
+    { kapitel: 'spieler', text: 'Social Media: Bei verknüpften Konten steht jetzt der Kontoname, bei Instagram mit dem bunten Logo.', thema: 'profil' },
     { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. Die Daten erscheinen nur in der Kassier-Ansicht.', thema: 't-bank' },
     { kapitel: 'trainer', text: 'Deine Unterschrift findest du jetzt ganz unten im Profil statt im Reiter PRAE.', thema: 't-bank' },
     { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
@@ -998,7 +1003,7 @@ function elternFrageZeigen(b, erneut) {
     }
     d.innerHTML = `<h2>👪 Eigener Zugang fürs Kind</h2>
       <p>Dein Kind kann einen <strong>eigenen Zugang</strong> auf seinem Handy bekommen und selbst zu- oder absagen. Du bleibst auf deinem Handy angemeldet.</p>
-      <ol><li>Reiter <strong>Profil</strong> öffnen.</li><li><strong>„Eigener QR-Zugang für …“</strong> tippen.</li><li>Dein Kind scannt den QR-Code mit der Handy-Kamera (gilt einmal, 30 Tage).</li></ol>
+      <ol><li>Oben auf dein <strong>Profilbild</strong> tippen.</li><li><strong>„Eigener QR-Zugang für …“</strong> tippen.</li><li>Dein Kind scannt den QR-Code mit der Handy-Kamera (gilt einmal, 30 Tage).</li></ol>
       <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button>
         <button type="button" class="knopf knopf-klein" value="tour">▶ Zeig's mir</button></div>`;
     d.querySelector('[value="spaeter"]').addEventListener('click', zu);

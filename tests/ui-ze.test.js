@@ -56,7 +56,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
   const IP = { ...devices['iPhone 13'], viewport: { width: 440, height: 830 } }, KLEIN = { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } };
 
   // ── Stapel, Symbole, Schieben ──
-  const zahl = { spieler: 6, trainer: 6, obmann: 6, kassier: 4 };
+  const zahl = { spieler: 5, trainer: 6, obmann: 6, kassier: 4 };
   for (const [gn, g] of [['gross', IP], ['klein', KLEIN], ['pc', { viewport: { width: 1280, height: 900 } }]]) for (const ans of ['spieler', 'trainer', 'obmann', 'kassier']) for (const thema of gn === 'gross' ? ['dunkel', 'hell'] : ['dunkel']) {
     const tag = [gn, ans, thema].join('/'), page = await seite(browser, g, ans, { 'usce.thema': thema });
     const t = await page.$$eval('#navi a', (l) => l.map((a) => { const r = a.getBoundingClientRect(), s = a.querySelector('.st-sub'); return { l: r.left, r: r.right, ikon: !!a.querySelector('.st-ikon'), breit: s.scrollWidth - s.clientWidth, titel: s.textContent, punkte: a.querySelectorAll('.st-punkte i').length, n: (a.dataset.mitglieder || '').split(',').filter(Boolean).length }; }));
@@ -70,7 +70,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     if (gn !== 'pc') await page.bild(`navi-${gn}-${ans}-${thema}`);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${tag}: kein seitliches Überlaufen`);
     ok(!page.fehler.length, `${tag}: keine Skriptfehler ` + page.fehler.join(' | '));
-    const soll = { spieler: 'updates verein kalender buffet profil fanshop', trainer: 'updates verein kalender team abrechnung fanshop', obmann: 'updates verein kalender mitglieder finanzen fanshop', kassier: 'updates verein kassa fanshop' }[ans];
+    const soll = { spieler: 'updates verein kalender buffet fanshop', trainer: 'updates verein kalender team abrechnung fanshop', obmann: 'updates verein kalender mitglieder finanzen fanshop', kassier: 'updates verein kassa fanshop' }[ans];
     const ist = await page.$$eval('#navi a', (l) => l.map((a) => a.dataset.stapel || a.dataset.seite).join(' '));
     ok(ist === soll, `${tag}: Reihenfolge der Stapel ${ist}`);
     if (gn === 'gross') {

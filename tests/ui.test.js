@@ -52,7 +52,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.click('#formCode button[type=submit]');
     await page.waitForSelector('#navi:not([hidden])');
     ok((await page.textContent('#seite')).includes('Hallo Sebastian'), name + ': Startseite mit Name');
-    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 24 && await page.isVisible('#ansichtLeiste'), name + ': 24 Reiter in Stapeln (inkl. Profil ohne Ansicht Mitglied, Fanshop-Editionen, Updates, Beleg, Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer ' + await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' | ')));
+    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 23 && await page.isVisible('#profilKnopf') && await page.isVisible('#ansichtLeiste'), name + ': 23 Reiter in Stapeln (Profil oben, inkl. Fanshop-Editionen, Updates, Beleg, Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer ' + await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' | ')));
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]'); await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
     ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
@@ -120,7 +120,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.evaluate(([t, b]) => { localStorage.setItem('usce.token', t); localStorage.setItem('usce.benutzer', b); }, [TOK, tom]);
     await page.unroute(API); await page.route(API, r => r.abort());
     await page.reload(); await page.waitForSelector('#offlineHinweis:not([hidden])');
-    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 14, name + ': Trainer (mit Profil, 0.9.65) ohne Obmann-Reiter und ohne Fanshop-Freigabe, offline nutzbar');
+    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 13, name + ': Trainer (Profil steht seit 0.9.66 oben) ohne Obmann-Reiter und ohne Fanshop-Freigabe, offline nutzbar');
     await page.screenshot({ path: `${OUT}/${name}-4-offline.png` });
     ok(textPlain, name + ': alle Anfragen text/plain (keine CORS-Vorabanfrage)');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));
