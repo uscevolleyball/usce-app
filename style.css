@@ -1729,11 +1729,12 @@ body .reiter-leiste.schiebt.schiebt a.unter-linse { transform: scale(1.12); colo
 .stapel-karussell { position: fixed; left: 0; right: 0; bottom: calc(150px + env(safe-area-inset-bottom)); height: 206px; z-index: 18; pointer-events: none; perspective: 760px; opacity: 0; transform: translateY(46px) scale(.8); transform-origin: 50% 100%; transition: opacity .2s ease, transform .24s cubic-bezier(.2, .8, .3, 1); }
 .stapel-karussell::before { content: ''; position: absolute; inset: -70px 0 -130px; background: linear-gradient(transparent, rgba(0,0,0,.72) 38%); }
 .stapel-karussell.an { opacity: 1; transform: none; }
-.sk-ring { position: absolute; inset: 0; transform-style: preserve-3d; }
+.sk-ring { position: absolute; inset: 0; }
 .sk-karte { position: absolute; left: 50%; top: 0; width: 148px; height: 196px; margin-left: -74px; padding: 16px 10px 10px; box-sizing: border-box; border-radius: 24px; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; color: #f3efe2;
   background: linear-gradient(165deg, rgba(255,255,255,.24), rgba(255,255,255,.04) 40%, rgba(255,255,255,.1)), #10261a; border: 1px solid rgba(255,255,255,.28);
   box-shadow: inset 0 2px 2px rgba(255,255,255,.45), inset 0 -2px 3px rgba(255,255,255,.15), 0 16px 34px rgba(0,0,0,.5); }
-.sk-karte { will-change: transform, opacity; }
+.sk-karte { will-change: transform; }
+.sk-karte::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: var(--dunkel, 0); }   /* 0.9.61: weiter hinten = dunkler, aber deckend */
 .sk-karte.vorne { border-color: #d5ae49; }
 .sk-ikon { color: #e6c15a; line-height: 0; }
 .sk-ikon svg { width: 40px; height: 40px; }
@@ -1925,36 +1926,37 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 body.mit-navi .insta-knopf.insta-gross { position: static; }
 .insta-gross { width: 64px; height: 64px; }
 .insta-gross svg { width: 32px; height: 32px; }
-#seite > div.insta-raster, .insta-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#seite > div.insta-raster, .insta-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5em; }
 @media (min-width: 700px) { #seite > div.insta-raster, .insta-raster { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; } }
-.insta-beitrag { padding: 0; margin: 0; overflow: hidden; }
+.insta-beitrag { min-width: 0; }
 .insta-bild-link { position: relative; display: block; aspect-ratio: 1; background: var(--rand); }
 .insta-bild-link.da { aspect-ratio: auto; }
 .insta-bild { display: block; width: 100%; height: auto; max-height: 130vw; object-fit: cover; }
 .insta-bild[hidden] { display: none; }
 .insta-platz { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4rem; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); pointer-events: none; }
-/* 0.9.58: Text als Nachricht mit Instagram-Zeichen daneben */
-.insta-nachricht, .news-insta > .insta-nachricht { display: flex; flex-direction: row; align-items: flex-end; gap: 8px; padding: 12px 14px 14px 12px; }
-body .insta-knopf.insta-klein, body.mit-navi .insta-knopf.insta-klein { position: static; flex: none; width: 34px; height: 34px; }
-.insta-klein svg { width: 18px; height: 18px; }
-.insta-text { position: relative; flex: 1; min-width: 0; padding: 10px 14px 12px; border-radius: 18px 18px 18px 5px; background: color-mix(in srgb, var(--gold) 13%, var(--flaeche)); border: 1px solid color-mix(in srgb, var(--gold) 26%, transparent); font-size: .95rem; line-height: 1.42; }
-.insta-text strong { display: block; color: var(--text); }
-.insta-zeit { display: block; font-size: .82rem; color: var(--gold); }
-.insta-text p, .insta-text summary { margin: 6px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
-.insta-text summary { list-style: none; cursor: pointer; }
+/* 0.9.61: eine Blase um Bild und Text, Instagram-Zeichen sitzt auf der oberen linken Ecke */
+.insta-blase { position: relative; padding: 12px 0 0 10px; }
+.insta-rahmen { overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--gold) 13%, var(--flaeche)); border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent); box-shadow: 0 3px 12px rgba(0, 0, 0, .18); }
+body .insta-knopf.insta-klein, body.mit-navi .insta-knopf.insta-klein { position: absolute; left: 0; top: 0; z-index: 1; width: 38px; height: 38px; }
+.insta-klein svg { width: 20px; height: 20px; }
+.insta-text { padding: 14px 16px 16px; font-size: .97rem; line-height: 1.5; }
+.insta-zeit { display: block; font-size: .8rem; color: var(--gold); }
+.insta-text .insta-titel { display: block; margin-top: 2px; font-size: 1.14rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.insta-text p, .insta-text summary { margin: 8px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.insta-text details { border: 0; padding: 0; margin: 0; }
+.insta-text summary { display: block; min-height: 0; padding: 0; font-weight: 400; list-style: none; cursor: pointer; }
 .insta-text summary::-webkit-details-marker { display: none; }
 .insta-text details[open] summary { display: none; }
-.insta-mehr { color: var(--gold); font-weight: 600; }
-.insta-hin { display: inline-block; margin-top: 8px; font-size: .86rem; font-weight: 600; color: var(--gold); text-decoration: none; }
-.news-eintrag.news-insta { display: block; margin: 0 -20px; padding: 0; }
-.news-eintrag.news-insta + .news-eintrag:not(.news-insta) { padding-top: 12px; }
+.insta-mehr, .insta-tag { color: var(--gold); font-weight: 600; }
+.insta-text .insta-tags { font-size: .84rem; color: var(--gold); }
+.insta-hin { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gold) 26%, transparent); font-size: .88rem; font-weight: 600; color: var(--gold); text-decoration: none; }
+.news-eintrag.news-insta { display: block; margin: 0 -10px 0 -14px; padding: 0; border-top: 0; }
+.news-eintrag.news-insta + .news-eintrag, .news-eintrag + .news-eintrag.news-insta { margin-top: 1.5em; }
 .fan-liste li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--rand); }
 .fan-liste li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .fan-konto summary { cursor: pointer; font-weight: 600; }
 .fan-filter { margin-bottom: 4px; }
 #fanNaechste .pb-knopf { margin-top: 10px; }
-.insta-text details { border: 0; padding: 0; }
-.insta-text summary { display: block; min-height: 0; padding: 0; font-weight: 400; }
 .fan-konto { border: 0; padding: 0; }
 .live-liste .live-knopf { flex: 0 0 auto; width: auto; }
 

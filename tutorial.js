@@ -47,7 +47,7 @@ const THEMEN = [
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
-      '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber dreht sich ein Karussell mit ihrem Inhalt. Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort dreht sich das Karussell mit den Reitern des Stapels darunter.',
+      '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber blättert ein Kartenstapel mit ihrem Inhalt mit (die vorderste Karte wandert seitlich nach hinten). Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort liegt der Kartenstapel mit den Reitern darunter.',
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
       'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet · Profil. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa.',
@@ -667,9 +667,14 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  { version: '0.9.59', punkte: [
+  // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
+  // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
+  { version: '0.9.61', titel: '✨ Update vom 23. Dezember', punkte: [
+    { kapitel: 'grund', text: 'Instagram-Beiträge stehen mit großem Bild und ganzem Text direkt in den News und im Reiter Instagram.', thema: 'instagram' },
+    { kapitel: 'grund', text: 'Karussell neu: Gedrückt halten und ziehen blättert durch einen Kartenstapel, die vorderste Karte wandert nach hinten. Geht unten bei den Stapeln und oben bei den Reitern.', thema: 'stapel' },
     { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
-    { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt.', thema: 'o-ferien' }] },
+    { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
+    { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen.', thema: 'o-ferien' }] },
   // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.54) auf einer einzigen Karte
   { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
     { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
