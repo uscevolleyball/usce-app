@@ -1,0 +1,70 @@
+// Aufruf: node tests/ui-zt.test.js . /tmp/shots  (0.9.60: „+ Mixed-Training“ im Standardkalender – anlegen, ändern, löschen, Fehler, ohne Recht unsichtbar)
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp', PORT = Number(process.env.PORT) || 8865;
+const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+}).listen(PORT);
+const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
+const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
+const TR = { name: 'Bergmann Bea', vorname: 'Bea', email: 'b@x.at', rollen: ['trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind', hatTrainerdatei: true };
+const MIXED = { vorlagen: [{ training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE' }, { training: 'Mixedliga', kader: ['1LL Mixed', '2LL Mixed'], halle: 'MSE' }], trainer: ['Bergmann Bea', 'Lea Leiter'], bis: '2027-03-03',
+  feiertage: { '2026-12-24': 'Heiliger Abend', '2026-12-25': 'Christtag' }, hallen: [{ halle: 'VSE', name: 'VS Eugendorf' }, { halle: 'MSE', name: 'MS Eugendorf' }, { halle: 'VSK', name: 'VS Kraiwiesen' }] };
+const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', beginn: a.beginn, ende: a.ende, training: a.training, kader: a.kader.join(', '), ort: 'VS Eugendorf', halle: a.halle, haupt: a.haupt, trainer: [{ funktion: 'Haupttrainer:in', name: a.haupt }], status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', assistenz: [], belegt: [] }, x);
+(async () => {
+  const browser = await chromium.launch();
+  await Promise.all([['promax', { ...devices['iPhone 14 Pro Max'] }, 'dunkel'], ['klein', { ...devices['iPhone SE'] }, 'hell'], ['pc', { viewport: { width: 1280, height: 900 } }, 'dunkel']].map(async ([name, opt, thema]) => {
+    const auf = async (darf) => {
+      const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', termine: [zeile('r1', { datum: '2027-01-14', beginn: '20:30', ende: '22:00', training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE', haupt: 'Bergmann Bea' })] };
+      await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
+        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
+      s.page = await ctx.newPage(); s.page.on('pageerror', (e) => s.fehler.push(e.message));
+      await s.page.clock.install({ time: new Date('2026-12-23T09:00:00+01:00') }); await s.page.clock.resume();
+      await s.page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+      await s.page.route(API, async (r) => {
+        const a = JSON.parse(r.request().postData()); s.aufrufe.push(a);
+        let x = { ok: true };
+        if (a.aktion === 'ich') x = { ok: true, benutzer: TR };
+        if (a.aktion === 'termine') x = { ok: true, termine: s.termine, rueckblick: [], von: '2026-12-23', bis: '2027-03-03', sperren: [], ferien: [], kaderListe: [], trainerListe: MIXED.trainer, ...(darf ? { mixed: MIXED } : {}) };
+        if (a.aktion === 'news') x = { ok: true, news: [], punkte: [] };
+        if (a.aktion === 'terminExtras') x = { ok: true, fahrten: [], chat: [] };
+        if (a.aktion === 'mixedSpeichern' && s.ablehnen) x = { ok: false, fehler: 'BELEGT', text: s.ablehnen };
+        else if (a.aktion === 'mixedSpeichern') { const id = 'mx_' + a.datum + a.beginn.replace(':', ''); s.termine = s.termine.filter((t) => t.id !== a.id).concat(zeile(id, a, { kannMixed: true })); x = { ok: true, id, text: 'Training eingetragen.' }; }
+        if (a.aktion === 'mixedLoeschen') { s.termine = s.termine.filter((t) => t.id !== a.id); x = { ok: true, text: 'Training gelöscht.' }; }
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
+      });
+      s.zu = () => ctx.close(); return s;
+    };
+    let s = await auf(true), p = s.page;
+    await p.goto(URL0 + '#termine'); await p.waitForSelector('#mixedPlus');
+    await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/zt-${name}-kalender.png` });
+    await p.click('#mixedPlus'); await p.waitForSelector('#formMixed');
+    const w = await p.$eval('#formMixed', (f) => [f.training.selectedOptions[0].text, f.kader.value, f.datum.value, f.beginn.value, f.ende.value, f.halle.value, f.haupt.value].join('|'));
+    ok(w === 'Hobby Mixed|1LL Mixed, 2LL Mixed|2026-12-23|20:00|22:00|VSE|Bergmann Bea', `${name}: Vorschlag ${w}`);
+    ok(await p.$eval('[name=datum] option[value="2026-12-24"]', (o) => o.disabled && /Heiliger Abend/.test(o.text)), `${name}: Feiertag gesperrt`);
+    await p.selectOption('[name=kader]', '1LL Mixed'); await p.selectOption('[name=datum]', '2027-01-11'); await p.selectOption('[name=beginn]', '19:00');
+    ok(await p.$eval('[name=ende]', (x) => x.value) === '21:00' && /11\.1\..*19:00–21:00/.test(await p.textContent('.fe-vorschau')), `${name}: Ende wandert mit, Vorschau stimmt`);
+    await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-dialog.png` });
+    ok(await p.$eval('.fe-dialog', (d) => d.scrollWidth <= d.clientWidth + 1), `${name}: Dialog nicht zu breit`);
+    s.ablehnen = 'In dieser Halle ist zu dieser Zeit schon U18 (18:00–20:00).'; await p.click('.fe-speichern'); await p.waitForFunction(() => /schon U18/.test(document.querySelector('.fe-dialog .meldung').textContent));
+    ok(await p.$eval('[name=beginn]', (x) => x.value) === '19:00' && !(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: abgelehnt, Eingaben bleiben`);
+    s.ablehnen = ''; await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); await p.waitForSelector('[data-termin="mx_2027-01-111900"]');
+    const a = s.aufrufe.filter((x) => x.aktion === 'mixedSpeichern').pop(); ok(a.kader.join() === '1LL Mixed' && a.id === '' && a.halle === 'VSE', `${name}: gespeichert und im Kalender`);
+    // Stift nur beim selbst angelegten Training
+    await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')), `${name}: reguläres Training ohne Stift`);
+    await p.goto(URL0 + '#termine/mx_2027-01-111900'); await p.waitForSelector('.td-stift'); await p.click('.td-stift'); await p.waitForSelector('#formMixed');
+    ok(await p.$eval('#formMixed', (f) => f.kader.value + f.beginn.value + f.datum.value) === '1LL Mixed19:002027-01-11', `${name}: Ändern übernimmt die Werte`);
+    await p.screenshot({ path: `${OUT}/zt-${name}-aendern.png` });
+    await p.selectOption('[name=beginn]', '18:00'); await p.click('.fe-speichern'); await p.waitForFunction(() => /1800$/.test(decodeURIComponent(location.hash))); await p.waitForFunction(() => /18:00/.test((document.querySelector('.td') || {}).textContent || ''));
+    ok(true, `${name}: verschoben, Termin bleibt offen`);
+    await p.click('.td-stift'); await p.click('[data-mx-weg]'); ok(!s.aufrufe.some((x) => x.aktion === 'mixedLoeschen'), `${name}: Löschen fragt nach`);
+    await p.click('[data-mx-weg]'); await p.waitForFunction(() => location.hash === '#termine'); await p.waitForFunction(() => document.querySelector('[data-termin="r1"]') && !document.querySelector('[data-termin^="mx_"]'));
+    ok(!s.fehler.length, `${name}: gelöscht, keine JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
+    s = await auf(false); await s.page.goto(URL0 + '#termine'); await s.page.waitForSelector('[data-termin="r1"]'); ok(!(await s.page.$('#mixedPlus')) && !s.fehler.length, `${name}: ohne Recht kein Knopf`); await s.zu();
+  }));
+  await browser.close(); srv.close();
+})().catch((e) => { console.error(e); process.exit(1); });
