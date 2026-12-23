@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.73';
+const APP_VERSION = '0.9.74';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3586,7 +3586,7 @@ async function mitgliederLaden(b) {
     const name = `${esc(m.nachname)} ${esc(m.vorname)}`;
     const zeilen = [
       ['Geburtsdatum', m.geburtsdatum || m.jahrgang], ['Kader', (m.kader || []).join(', ')],
-      ['Telefon', m.mobil ? `<a href="tel:${esc(String(m.mobil).replace(/[^+\d]/g, ''))}">${esc(m.mobil)}</a>` : '', true],
+      ['Telefon', m.mobil ? `<span class="tel-wert">${esc(m.mobil)}${telKnopf(m.mobil, m.vorname)}</span>` : '', true],
       ['E-Mail', m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>` : '', true],
       ['Adresse', [m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
       ['Sonderregelung', m.sonder === true ? 'ja · kein Beitrag' : ''], ['Tarif', m.karte && m.karte.tarif], ['Mitglieds-ID', m.id]
@@ -3601,7 +3601,7 @@ async function mitgliederLaden(b) {
     const marken = r.obmann ? mitgliedZahlMarke(m) : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
     return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
-        <div class="mitglied-karte">${zeilen}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
+        <div class="mitglied-karte">${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
@@ -3652,6 +3652,7 @@ async function mitgliederLaden(b) {
   const ad = $('abgleichDatei');
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   bilderLaden(ziel);   // 0.9.34
+  ziel.querySelectorAll('[data-kontakt]').forEach((x) => kontaktBinden(x, () => r.mitglieder[x.dataset.kontakt]));   // 0.9.74
   ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
   ziel.querySelectorAll('.reaktiv-form').forEach((f) => {
     const senden = async (daten) => {
@@ -4235,8 +4236,15 @@ async function profilLaden(b) {
     info = info || {};
     const kopf = `<h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>`;
     if (info.bezahlt) return `<div class="beitrag trikot">${kopf}<p class="tr-bezahlt">✓ ${info.bezahlt === 'bestand' ? `Vorhandenes Trikot${info.nummer ? ' (Nr. ' + info.nummer + ')' : ''} – gilt als bezahlt` : 'Bezahlt – danke!'}</p></div>`;
+    if (info.antrag) return `<div class="beitrag trikot">${kopf}<p class="tr-wartet">${ikon('uhr', 18)}<span>Nummer ${info.nummer} übermittelt. Der Obmann bestätigt dein Trikot.</span></p></div>`;
+    const wahl = info.gruppen || [];
     return `<div class="beitrag trikot">${kopf}
-      ${info.neu ? '<p class="hinweis klein">Neu im Verein: du brauchst ein neues Trikot.</p>' : '<p class="hinweis klein">Du hast schon ein Vereinstrikot? Trag unten deine Nummer ein – dann gilt es als bezahlt.</p>'}
+      ${info.neu ? '<p class="hinweis klein">Neu im Verein: du brauchst ein neues Trikot.</p>' : ''}
+      ${!info.neu && wahl.length ? `${info.abgelehnt ? '<p class="tr-nein">Der Obmann hat dein Trikot nicht bestätigt. Prüf die Nummer oder melde dich bei ihm.</p>' : ''}
+      <form class="formular tr-melden" data-id="${esc(id)}"><p class="hinweis klein">Du hast schon ein Trikot? Gib deine Nummer ein und lass es dir bestätigen!</p>
+        ${wahl.length > 1 ? `<label>Welches Trikot?<select name="gruppe">${wahl.map((g) => `<option value="${esc(g.id)}"${g.id === info.gruppe ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>` : `<input type="hidden" name="gruppe" value="${esc(wahl[0].id)}">`}
+        <div class="tr-melden-zeile"><input name="nummer" type="number" inputmode="numeric" min="1" max="99" required value="${info.nummer || ''}" placeholder="Nr." aria-label="Trikotnummer von ${esc(vor)}">
+          <button type="submit" class="pb-knopf">${ikon('senden', 18)}<span>Übermitteln</span></button></div><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
       <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot)}" data-titel="Trikot ${esc(vor)}">Trikot zahlen</button></div>`;
   };
   const beitrag = r.karte ? beitragKarte(r.karte, r.vorname, r.nachname, r.id)
@@ -4266,9 +4274,9 @@ async function profilLaden(b) {
     </section>`).join('')}
     ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
-    <section class="karte"><h2>Meine Daten ändern</h2>
+    <section class="karte" id="meineDaten"><div class="karte-kopfzeile"><h2>Meine Daten ändern</h2>${kontaktKnopf()}</div>
       <form id="formProfil" class="formular">
-        <label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>
+        <div class="tel-feld"><label>Handynummer<input name="mobil" type="tel" inputmode="tel" value="${esc(r.mobil || '')}"></label>${telKnopf(r.mobil, r.vorname, true)}</div>
         ${r.mitglied ? `<label>Straße / Hausnummer<input name="strasse" maxlength="80" value="${esc(r.strasse || '')}"></label>
         <div class="zeile-2"><label>PLZ<input name="plz" inputmode="numeric" maxlength="5" value="${esc(r.plz || '')}"></label><label>Ort<input name="ort" maxlength="60" value="${esc(r.ort || '')}"></label></div>` : ''}
         <fieldset class="hallen-wahl"><legend>Wer sieht mich?</legend>
@@ -4325,6 +4333,14 @@ async function profilLaden(b) {
     c.querySelectorAll('.camp-qr').forEach((k) => k.addEventListener('click', () => campQrZeigen(k.dataset.art)));
   });
   const f = $('formProfil');
+  // 0.9.74: Trikot übermitteln, Visitenkarte, Anruf
+  ziel.querySelectorAll('form.tr-melden').forEach((x) => x.addEventListener('submit', (e) => {
+    e.preventDefault();
+    schreibAnfrage(x, 'trikotMelden', { ansicht: 'spieler', id: x.dataset.id, gruppe: x.gruppe.value, nummer: x.nummer.value }, () => setTimeout(() => { if (x.isConnected) profilLaden(b); }, 1200));
+  }));
+  kontaktBinden($('meineDaten'), () => ({ vorname: r.vorname, nachname: r.nachname, mobil: f.mobil.value.trim(), email: r.email }));
+  const anruf = f.querySelector('.tel-knopf');
+  f.mobil.addEventListener('input', () => telZiel(anruf, f.mobil.value));
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     schreibAnfrage(f, 'profilSpeichern', { mobil: f.mobil.value.trim(), strasse: f.strasse ? f.strasse.value.trim() : '', plz: f.plz ? f.plz.value.trim() : '',
@@ -6431,6 +6447,58 @@ function kopfHtml(p) {
   return `<a class="pkopf-link" href="#person/${esc(p.k)}" aria-label="Profil von ${esc(p.n)}"><figure class="pkopf${p.a === 'ab' ? ' pkopf-ab' : ''}"><span class="ava" data-pk="${esc(p.k)}">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : init}</span><figcaption>${esc(p.n)}</figcaption></figure></a>`;
 }
 
+// ── 0.9.74 (Basti 23.12.): Anrufen und „Zu Kontakten hinzufügen“ ──
+
+function telNummer(nr) {
+  const t = String(nr || '').replace(/\(0\)/g, '').replace(/[^+\d]/g, '');
+  return t.length >= 5 ? t : '';
+}
+
+/** Ziel des Anruf-Knopfs setzen; ohne brauchbare Nummer ist er ausgeblendet. */
+function telZiel(k, nr) {
+  const t = telNummer(nr);
+  k.hidden = !t;
+  if (t) k.href = 'tel:' + t; else k.removeAttribute('href');
+}
+
+/** Runder Anruf-Knopf neben einer Telefonnummer. immer = auch ohne Nummer anlegen (ausgeblendet), weil sie noch eingetippt werden kann. */
+function telKnopf(nr, name, immer) {
+  const t = telNummer(nr);
+  if (!t && !immer) return '';
+  return `<a class="pb-knopf tel-knopf"${t ? ` href="tel:${esc(t)}"` : ' hidden'} aria-label="${esc(name || '')} anrufen" title="Anrufen">${ikon('telefon', 20)}</a>`;
+}
+
+function kontaktKnopf() {
+  return `<button type="button" class="pb-knopf pb-knopf-umriss kontakt-knopf">${ikon('kontakt', 18)}<span>Zu Kontakten hinzufügen</span></button>`;
+}
+
+/** Visitenkarte (vCard 3.0, von iPhone und Android gelesen). Bewusst nur Name, Verein, Telefon, E-Mail – ohne Adresse und Geburtsdatum. */
+function visitenkarte(p) {
+  const t = (x) => String(x || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1').trim();
+  const zeilen = ['BEGIN:VCARD', 'VERSION:3.0', `N:${t(p.nachname)};${t(p.vorname)};;;`, `FN:${t([p.vorname, p.nachname].filter(Boolean).join(' '))}`, 'ORG:USC Eugendorf Volleyball'];
+  if (telNummer(p.mobil)) zeilen.push('TEL;TYPE=CELL:' + telNummer(p.mobil));
+  if (p.email) zeilen.push('EMAIL;TYPE=INTERNET:' + t(p.email));
+  return zeilen.concat('END:VCARD', '').join('\r\n');
+}
+
+/** Visitenkarte ans Handy geben: iPhone über das Teilen-Fenster, sonst (Android, Computer) als Datei, die sich in den Kontakten öffnet. */
+async function kontaktSpeichern(p) {
+  const inhalt = visitenkarte(p), name = ([p.vorname, p.nachname].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '') || 'Kontakt') + '.vcf';
+  try {
+    const datei = new File([inhalt], name, { type: 'text/vcard' });
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei] }); return; }
+  } catch (x) {
+    if (x && x.name === 'AbortError') return;   // Teilen-Fenster geschlossen
+  }
+  dateiSpeichern(name, inhalt, 'text/vcard;charset=utf-8', true);
+  kurzMeldung('Visitenkarte gespeichert. Öffne die Datei, um den Kontakt anzulegen.');
+}
+
+function kontaktBinden(ziel, person) {
+  const k = ziel && ziel.querySelector('.kontakt-knopf');
+  if (k) k.addEventListener('click', () => kontaktSpeichern(person()));
+}
+
 // ── 0.9.18: Profil einer Person (Tipp auf einen Kopf im Termin) – „‹ Zurück“ führt dorthin, woher man kam ──
 
 function seitePerson() {
@@ -6449,7 +6517,7 @@ async function personLaden() {
   if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Das hat nicht geklappt.')}</p>`; return; }
   const zeile = (t, w, html) => (w ? `<div class="karte-zeile"><span>${t}</span><span>${html ? w : esc(w)}</span></div>` : '');
   const voll = [r.vorname, r.nachname].filter(Boolean).join(' ');
-  const tel = r.mobil ? `<a href="tel:${esc(String(r.mobil).replace(/[^+\d]/g, ''))}">${esc(r.mobil)}</a>` : '';
+  const tel = r.mobil ? `<span class="tel-wert">${esc(r.mobil)}${telKnopf(r.mobil, r.vorname || r.anzeige)}</span>` : '';   // 0.9.74: Anruf-Knopf
   ziel.innerHTML = `<div class="person-kopf"><span class="ava ava-gross" data-pk="${esc(r.k)}">${esc((r.anzeige || '?').charAt(0).toUpperCase())}</span>
       <div><h2>${esc(r.anzeige || r.vorname || '')}</h2>${voll && voll !== r.anzeige ? `<p class="leise">${esc(voll)}</p>` : ''}
         ${r.trainer ? '<span class="marke marke-klein">Trainer:in</span>' : ''}</div></div>
@@ -6457,8 +6525,10 @@ async function personLaden() {
     ${(r.kader || []).length ? `<div class="person-kader">${r.kader.map((x) => `<span class="marke">${esc(x)}</span>`).join(' ')}</div>` : ''}
     <div class="person-daten">${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('Telefon', tel, true)}
       ${zeile('E-Mail', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '', true)}${zeile('Adresse', r.adresse)}${zeile('Mitglieds-ID', r.id)}${zeile('Status', r.status)}</div>
+    ${r.mobil || r.email ? `<div class="person-knoepfe">${kontaktKnopf()}</div>` : ''}
     ${r.hinweis ? `<p class="hinweis klein">${esc(r.hinweis)}</p>` : ''}
     ${r.ich && SEITEN.profil.sichtbar(benutzer) ? '<p><a href="#profil">Das bist du – zum eigenen Profil</a></p>' : ''}`;
+  kontaktBinden(ziel, () => r);
   bilderLaden(ziel);
 }
 
@@ -6643,6 +6713,10 @@ function socialKarte(liste) {
   k.querySelectorAll('[data-social-weg]').forEach((b) => b.addEventListener('click', () => senden(liste.filter((x, i) => i !== Number(b.dataset.socialWeg)).map((x) => x.url))));
 }
 
+// 0.9.74 (Basti 23.12.): Zustimmung bleibt gespeichert, der Hinweis lässt sich einklappen (am Gerät gemerkt; ohne Zustimmung immer offen)
+function pbInfoStand(ja) { return ja ? '✓ zugestimmt' : 'Zustimmung fehlt'; }
+function pbInfoOffen(r) { return !(r.bildZustimmung || r.bild) || lesen('usce.pb.info') === 'offen'; }
+
 function profilBildKarte(r) {
   if (!r.personKey && r.personKey !== '') return '';
   return `<section class="karte" id="profilBildKarte"><h2>Profilbild &amp; Spitzname</h2>
@@ -6660,25 +6734,88 @@ function profilBildKarte(r) {
         <div class="pb-fs-kopf"><span id="pbFsText">Wird vorbereitet …</span><strong id="pbFsProzent">0 %</strong></div>
         <div class="pb-fs-bahn"><div class="pb-fs-balken" id="pbFsBalken"></div></div>
       </div>
-      <label class="auswahl"><input type="checkbox" id="pbZustimmung"> Das Bild darf in der App für angemeldete Vereinsmitglieder sichtbar sein (bei Kindern: Zustimmung eines Elternteils).</label>
-      <p class="hinweis klein">Das Bild wird verkleinert im Vereins-Drive gespeichert, nicht öffentlich. Es erscheint rund in den Zu- und Absagen.</p>
+      <details class="pb-info" id="pbInfo"${pbInfoOffen(r) ? ' open' : ''}><summary><span>Sichtbarkeit</span><small id="pbInfoStand">${pbInfoStand(r.bildZustimmung || r.bild)}</small>${ikon('pfeil', 18)}</summary>
+        <label class="auswahl"><input type="checkbox" id="pbZustimmung"${r.bildZustimmung || r.bild ? ' checked' : ''}> Das Bild darf in der App für angemeldete Vereinsmitglieder sichtbar sein (bei Kindern: Zustimmung eines Elternteils).</label>
+        <div class="pb-frage" id="pbFrage" hidden><p>Ohne Zustimmung wird dein Bild entfernt.</p><div class="knopf-reihe"><button type="button" class="pb-knopf pb-knopf-umriss" id="pbFrageNein">Abbrechen</button><button type="button" class="pb-knopf" id="pbFrageJa">Bild entfernen</button></div></div>
+        <p class="hinweis klein">Das Bild wird verkleinert im Vereins-Drive gespeichert, nicht öffentlich. Es erscheint rund in den Zu- und Absagen.</p></details>
       <form id="pbSpitzForm" class="pb-spitz"><label>Spitzname <span class="hinweis klein">(statt Vorname in den Listen)</span><input name="spitzname" maxlength="20" value="${esc(r.spitzname || '')}" placeholder="${esc(r.vorname || '')}"></label>
         <button type="submit" class="knopf knopf-klein">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>
       <p class="meldung" id="pbMeldung" role="status" aria-live="polite"></p></section>`;
 }
 
-/** Foto im Gerät quadratisch zuschneiden und auf 256 px verkleinern (JPEG). */
-function bildVerkleinern(datei) {
+/**
+ * 0.9.74 (Basti 23.12.): Foto vor dem Hochladen im runden Rahmen zoomen und verschieben – ein Finger verschiebt, zwei Finger oder der Regler zoomen,
+ * am Computer Maus und Mausrad. Ergebnis: Quadrat mit 256 px als JPEG; null = abgebrochen; Fehler = Bild nicht lesbar. Der Rahmen bleibt immer ganz gefüllt.
+ */
+function bildZuschneiden(datei) {
   return new Promise((ok, fehler) => {
-    const img = new Image(), url = URL.createObjectURL(datei);
-    img.onload = () => {
-      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
-      c.width = c.height = 256;
-      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
-      URL.revokeObjectURL(url);
-      ok(c.toDataURL('image/jpeg', 0.82));
-    };
+    const img = new Image(), url = URL.createObjectURL(datei), ZOOM = 4;
     img.onerror = () => { URL.revokeObjectURL(url); fehler(new Error('Bild nicht lesbar')); };
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) { img.onerror(); return; }
+      const d = document.createElement('dialog');
+      d.className = 'zu-dialog'; d.setAttribute('aria-label', 'Foto anpassen');
+      d.innerHTML = `<h2>Foto anpassen</h2><p class="hinweis klein">Mit dem Finger verschieben, mit zwei Fingern oder dem Regler zoomen.</p>
+        <div class="zu-feld" tabindex="0" role="img" aria-label="Bildausschnitt, mit den Pfeiltasten verschieben"><span class="zu-kreis" aria-hidden="true"></span></div>
+        <label class="zu-zoom"><span class="nur-vorlesen">Zoom</span><span aria-hidden="true">−</span><input type="range" min="1" max="${ZOOM}" step="0.01" value="1"><span aria-hidden="true">+</span></label>
+        <div class="zu-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-zu="nein">Abbrechen</button><button type="button" class="pb-knopf" data-zu="ja">${ikon('haken', 18)}<span>Übernehmen</span></button></div>`;
+      const feld = d.querySelector('.zu-feld'), regler = d.querySelector('input'), finger = new Map();
+      img.alt = ''; img.draggable = false; feld.prepend(img);
+      document.body.appendChild(d); d.showModal();
+      const b = img.naturalWidth, h = img.naturalHeight, kurz = Math.min(b, h);
+      let zoom = 1, mx = b / 2, my = h / 2, ergebnis = null;   // mx/my = Bildpunkt in der Mitte des Rahmens
+      const seite = () => feld.clientWidth || 280, faktor = () => seite() * zoom / kurz;   // Bildschirm-px je Bild-px
+      const malen = () => {
+        const halb = kurz / zoom / 2, f = faktor();
+        mx = Math.min(b - halb, Math.max(halb, mx)); my = Math.min(h - halb, Math.max(halb, my));
+        img.style.width = b * f + 'px'; img.style.height = h * f + 'px';
+        img.style.transform = `translate(${seite() / 2 - mx * f}px, ${seite() / 2 - my * f}px)`;
+        regler.value = zoom;
+      };
+      // Zoomen um einen Punkt im Rahmen (Abstand zur Mitte in Bildschirm-px): der Bildpunkt darunter bleibt liegen
+      const zoomen = (neu, x, y) => {
+        const f = faktor(), px = mx + x / f, py = my + y / f;
+        zoom = Math.min(ZOOM, Math.max(1, neu));
+        mx = px - x / faktor(); my = py - y / faktor(); malen();
+      };
+      const lage = () => {
+        const l = [...finger.values()], r = feld.getBoundingClientRect(), x = l.reduce((s, p) => s + p.x, 0) / l.length, y = l.reduce((s, p) => s + p.y, 0) / l.length;
+        return { x: x - r.left - r.width / 2, y: y - r.top - r.height / 2, weite: l.length > 1 ? Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) : 0 };
+      };
+      feld.addEventListener('pointerdown', (e) => {
+        if (finger.size > 1) return;
+        finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { feld.setPointerCapture(e.pointerId); } catch (x) { /* Finger schon weg */ }
+      });
+      feld.addEventListener('pointermove', (e) => {
+        if (!finger.has(e.pointerId)) return;
+        const vor = lage(); finger.set(e.pointerId, { x: e.clientX, y: e.clientY }); const nach = lage();
+        mx -= (nach.x - vor.x) / faktor(); my -= (nach.y - vor.y) / faktor();
+        if (vor.weite > 10 && nach.weite) zoomen(zoom * nach.weite / vor.weite, nach.x, nach.y); else malen();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => feld.addEventListener(n, (e) => finger.delete(e.pointerId)));
+      feld.addEventListener('wheel', (e) => {
+        e.preventDefault(); const r = feld.getBoundingClientRect();
+        zoomen(zoom * Math.exp(-e.deltaY / 400), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+      }, { passive: false });
+      feld.addEventListener('keydown', (e) => {
+        const w = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (!w) return;
+        e.preventDefault(); mx += w[0] * 12 / faktor(); my += w[1] * 12 / faktor(); malen();
+      });
+      regler.addEventListener('input', () => zoomen(Number(regler.value), 0, 0));
+      window.addEventListener('resize', malen);
+      d.querySelector('[data-zu=nein]').addEventListener('click', () => d.close());
+      d.querySelector('[data-zu=ja]').addEventListener('click', () => {
+        const c = document.createElement('canvas'), k = kurz / zoom;
+        c.width = c.height = 256;
+        const x = c.getContext('2d');
+        x.imageSmoothingQuality = 'high'; x.drawImage(img, mx - k / 2, my - k / 2, k, k, 0, 0, 256, 256);
+        ergebnis = c.toDataURL('image/jpeg', 0.82); d.close();
+      });
+      d.addEventListener('close', () => { window.removeEventListener('resize', malen); URL.revokeObjectURL(url); d.remove(); ok(ergebnis); });
+      malen();
+    };
     img.src = url;
   });
 }
@@ -6715,15 +6852,33 @@ function profilBildBinden(r) {
   const m = $('pbMeldung');
   if (!m) return;
   const zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
+  // 0.9.74: Haken wird sofort gespeichert. Mit Bild wird vor dem Zurückziehen gefragt, weil das Bild dann verschwindet.
+  const haken = $('pbZustimmung'), frage = $('pbFrage');
+  $('pbInfo').querySelector('summary').addEventListener('click', () => schreiben('usce.pb.info', $('pbInfo').open ? 'zu' : 'offen'));
+  const zustimmen = async (wert) => {
+    haken.disabled = true; zeig('Wird gespeichert …');
+    const a = await api('bildZustimmung', { token: lesen(SPEICHER.token), wert });
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    haken.disabled = false; haken.checked = a.ok ? wert : !wert;
+    if ($('pbInfoStand')) $('pbInfoStand').textContent = pbInfoStand(haken.checked);
+    zeig(a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'), !a.ok);
+    if (a.ok && !wert && r.bild) { Object.keys(bildSpeicher).forEach((k) => delete bildSpeicher[k]); setTimeout(seiteZeichnen, 1100); }
+  };
+  haken.addEventListener('change', () => {
+    if (!haken.checked && r.bild) { haken.checked = true; frage.hidden = false; return; }
+    zustimmen(haken.checked);
+  });
+  $('pbFrageNein').addEventListener('click', () => { frage.hidden = true; });
+  $('pbFrageJa').addEventListener('click', () => { frage.hidden = true; zustimmen(false); });
   $('pbDatei').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    if (!$('pbZustimmung').checked) { zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
+    if (!$('pbZustimmung').checked) { $('pbInfo').open = true; zeig('Bitte zuerst die Zustimmung anhaken.', true); e.target.value = ''; return; }
     zeig('');
-    const fs = uploadFortschritt();
-    fs.setze(4, 'Foto wird vorbereitet …');
     let bild;
-    try { bild = await bildVerkleinern(f); } catch (x) { fs.fertig(false); zeig('Dieses Bild kann nicht gelesen werden.', true); return; }
+    try { bild = await bildZuschneiden(f); } catch (x) { zeig('Dieses Bild kann nicht gelesen werden.', true); return; } finally { e.target.value = ''; }
+    if (!bild || !$('pbFortschritt')) return;   // abgebrochen
+    const fs = uploadFortschritt();
     fs.setze(18, 'Wird hochgeladen …');
     // Der Server meldet keinen echten Upload-Fortschritt (Apps Script, keine Vorabanfrage möglich) → Schätzung nach Bildgröße,
     // die bei 92 % wartet, bis die Antwort da ist.
@@ -6927,6 +7082,9 @@ const IKON = {
   pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   stift: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 19 4 20ZM14 6.5l3.5 3.5"/>',
   weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  telefon: '<path d="M21 16.4v2.8a1.8 1.8 0 0 1-2 1.8A17.6 17.6 0 0 1 3 5a1.8 1.8 0 0 1 1.8-2h2.8a1.5 1.5 0 0 1 1.5 1.3c.1.9.4 1.8.7 2.6a1.5 1.5 0 0 1-.4 1.6L8.2 9.7a14 14 0 0 0 6.1 6.1l1.2-1.2a1.5 1.5 0 0 1 1.6-.4c.8.3 1.7.6 2.6.7a1.5 1.5 0 0 1 1.3 1.5Z"/>',
+  kontakt: '<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/>',
+  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
   glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
@@ -7389,6 +7547,7 @@ function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
 /** 0.9.32: Trikot bezahlt? Bestand = Nummer eines bisherigen Mitglieds; neue Mitglieder (ab 1.1.2027) zahlen, Obmann hakt ab. */
 function trikotBezahltMarke(r, g, m) {
   if (g.ohneNummern || m.bezahlt === 'bestand' || (!m.nummer && !m.neu && !m.bezahlt)) return '';   // 0.9.46: Bestand = grüner Haken statt Pille
+  if (m.antrag) return `<span class="tr-bez tr-bez-offen">${r.darfVerwalten ? 'oben bestätigen' : 'wartet auf Obmann'}</span>`;   // 0.9.74
   const text = m.bezahlt === 'ja' ? '✓ bezahlt' : '€ offen';
   const klasse = m.bezahlt ? 'tr-bez tr-bez-ok' : 'tr-bez tr-bez-offen';
   return r.darfVerwalten
@@ -7462,7 +7621,7 @@ async function trikotLaden() {
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
   const antraege = r.darfVerwalten ? r.gruppen.flatMap((g) => g.varianten.filter((v) => v.status === 'antrag').map((v) => ({ v, g }))) : [];
-  ziel.innerHTML = `<section class="karte"><h2>Trikots</h2>
+  ziel.innerHTML = `${trikotBestaetigenKarte(r)}<section class="karte"><h2>Trikots</h2>
       <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'
         : 'Nummern deiner Kader vergeben, auch Ersatz-Nummern (ohne Namen). ' + (r.gruppen.some((g) => g.darfDesign) ? 'Eigene Designs reichst du als Antrag beim Obmann ein.' : '')}</p>
       ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#trikot" data-tr-gehe="${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
@@ -7472,6 +7631,7 @@ async function trikotLaden() {
     ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}
     ${trikotOhneGruppe(r)}`;
   trikotBilderLaden(ziel);
+  trikotBestaetigenBinden(ziel);
   const merken = () => { try { localStorage.setItem('usce.trikot.offen', JSON.stringify(Array.from(ziel.querySelectorAll('details.tr-knoten[open]')).map((d) => d.dataset.knoten)
     .concat(Array.from(ziel.querySelectorAll('[data-tr-klapp][aria-expanded="true"]')).map((k) => k.dataset.trKlapp)))); } catch (x) { /* privat */ } };
   bilderLaden(ziel);   // 0.9.34: Profilbilder in den Trikot-Listen
@@ -7567,6 +7727,30 @@ async function trikotLaden() {
   }));
 }
 
+/** 0.9.74 (Basti 23.12.): Mitglieder haben ein vorhandenes Trikot gemeldet, der Obmann bestätigt es. */
+function trikotBestaetigenKarte(r) {
+  const l = r.bestaetigen || [];
+  if (!l.length) return '';
+  return `<section class="karte karte-hinweis" id="trBestaetigen"><h2>Trikots bestätigen · ${l.length}</h2>
+      <p class="hinweis klein">Diese Mitglieder haben schon ein Trikot. Mit deiner Bestätigung gilt es als bezahlt.</p>
+      <ul class="tr-bestaetigen">${l.map((x) => `<li data-id="${esc(x.id)}" data-gruppe="${esc(x.gruppe)}" data-nummer="${x.nummer}"><strong class="tr-nr">${x.nummer}</strong>
+        <span class="tr-name"><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong><span class="hinweis klein">${esc(x.gruppeName || (x.kader || []).join(', '))}</span></span>
+        ${r.darfVerwalten ? `<span class="tr-best-knoepfe"><button type="button" class="pb-knopf" data-tr-best="1">${ikon('haken', 18)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-tr-best="">Ablehnen</button></span>` : ''}
+        <p class="meldung" role="status" aria-live="polite"></p></li>`).join('')}</ul></section>`;
+}
+
+function trikotBestaetigenBinden(ziel) {
+  ziel.querySelectorAll('[data-tr-best]').forEach((k) => k.addEventListener('click', async () => {
+    const li = k.closest('li'), m = li.querySelector('.meldung'), alle = li.querySelectorAll('button');
+    alle.forEach((x) => { x.disabled = true; }); m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
+    const a = await api('trikotBestand', { token: lesen(SPEICHER.token), ansicht: 'obmann', id: li.dataset.id, gruppe: li.dataset.gruppe, nummer: Number(li.dataset.nummer), wert: k.dataset.trBest === '1' });
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    if (!a.ok) { alle.forEach((x) => { x.disabled = false; }); return; }
+    setTimeout(trikotLaden, 700);
+  }));
+}
+
 /** Profil: je eigener Karte und Trikot-Gruppe Nummer, Größe und Stimme für eine Variante. */
 async function trikotProfilLaden() {
   const ziel = $('profilTrikot');
@@ -7593,6 +7777,6 @@ async function trikotProfilLaden() {
     e.preventDefault();
     const st = f.querySelector('input[name=stimme]:checked');
     schreibAnfrage(f, 'trikotWahl', { ansicht: 'spieler', id: f.dataset.id, gruppe: f.dataset.gruppe, nummer: f.nummer ? f.nummer.value : '', groesse: f.groesse ? f.groesse.value : '', stimme: st ? st.value : '' },
-      () => setTimeout(trikotProfilLaden, 700));
+      () => setTimeout(() => profilLaden(benutzer), 1200));   // 0.9.74: auch der Trikot-Status oben kann sich ändern
   }));
 }
