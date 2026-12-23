@@ -1213,7 +1213,7 @@ function karussellZeigen(tasten, leiste) {
   const k = document.createElement('div');
   const innen = !!leiste;
   k.className = 'stapel-karussell' + (innen ? ' sk-innen' : ''); k.setAttribute('aria-hidden', 'true');
-  if (innen) k.style.top = Math.round(leiste.getBoundingClientRect().bottom + 12) + 'px';
+  if (innen) k.style.top = Math.round(leiste.getBoundingClientRect().bottom + 24) + 'px';
   k.innerHTML = `<div class="sk-ring">${tasten.map((a, nr) => {
     if (innen) return `<div class="sk-karte"><span class="sk-ikon">${reiterBild(a.dataset.reiterSprung)}</span><strong>${reiterName(a.dataset.reiterSprung)}</strong><span class="sk-nr">${nr + 1} von ${tasten.length}</span></div>`;
     const seiten = (a.dataset.mitglieder || a.dataset.seite).split(','), titel = a.querySelector('.nur-vorlesen');
@@ -1222,19 +1222,30 @@ function karussellZeigen(tasten, leiste) {
   }).join('')}</div>`;
   document.body.appendChild(k);
   const karten = Array.from(k.querySelectorAll('.sk-karte')).map((el) => ({ el, da: true, ebene: null, vorne: false }));
-  /** stelle = Position des Fingers in Tasten (0 … n-1, auch Zwischenwerte): die Karte darunter steht vorne.
-      0.9.53: nur schreiben, was sich ändert, und weit entfernte Karten gar nicht zeichnen – sonst ruckelt es bei schnellem Schieben. */
-  const drehen = (stelle) => karten.forEach((t, i) => {
-    const x = i - stelle, weit = Math.abs(x), da = weit < 2.9, st = t.el.style;
-    if (da !== t.da) { t.da = da; st.visibility = da ? '' : 'hidden'; }
-    if (!da) return;
-    // 0.9.58 (Basti 22.12.): Karten liegen nebeneinander – seitlicher Abstand immer größer als eine Kartenbreite, damit sich beim Wischen nichts überschneidet
-    const w = Math.max(-1, Math.min(1, x)), ebene = 100 - Math.round(weit * 10), vorne = weit < 0.5;
-    st.transform = `translate3d(${(x * 164).toFixed(1)}px, 0, ${(-Math.abs(w) * 90).toFixed(1)}px) rotateY(${(w * 24).toFixed(1)}deg)`;
-    st.opacity = Math.max(0, 1 - Math.max(0, weit - 0.4) * 0.42).toFixed(2);
-    if (ebene !== t.ebene) { t.ebene = ebene; st.zIndex = String(ebene); }
-    if (vorne !== t.vorne) { t.vorne = vorne; t.el.classList.toggle('vorne', vorne); }
-  });
+  /** stelle = Position des Fingers in Tasten (0 … n-1, auch Zwischenwerte).
+      0.9.61 (Basti 23.12.): ein Kartenstapel. Beim Weiterschieben wird die vorderste Karte seitlich herausgezogen und hinten
+      wieder eingeordnet, beim Zurückschieben kommt die hinterste seitlich nach vorne. Die Ebene wechselt nur, während die Karte
+      ganz neben dem Stapel liegt; alle Karten sind deckend und liegen flach (kein preserve-3d) – so schneiden sie sich nie.
+      Nur schreiben, was sich ändert, damit schnelles Schieben nicht ruckelt. */
+  const zahl = karten.length, TIEF = 3, tiefe = (d) => { const e = Math.min(d, TIEF); return { x: 12 * e, y: -9 * e, s: 1 - 0.06 * e, dunkel: 0.17 * e }; };
+  const drehen = (stelle) => {
+    const erste = Math.min(zahl - 1, Math.floor(stelle + 1e-6)), roh = Math.max(0, stelle - erste), f = roh * roh * (3 - 2 * roh), aus = Math.sin(Math.PI * f), vorn = Math.round(stelle);
+    karten.forEach((t, i) => {
+      const platz = (i - erste + zahl) % zahl, reist = platz === 0 && f > 0, st = t.el.style, vorne = i === vorn;
+      let p = tiefe(reist ? 0 : Math.max(0, platz - f)), dreh = 0;
+      if (reist) {   // unterwegs von ganz vorne (f = 0) über die Seite nach ganz hinten (f = 1)
+        const h = tiefe(zahl - 1);
+        p = { x: h.x * f - 140 * aus, y: h.y * f, s: 1 + (h.s - 1) * f, dunkel: h.dunkel * f }; dreh = 16 * aus;
+      } else p.x += 34 * aus;   // der Stapel macht der Karte Platz
+      const ebene = reist ? (f < 0.5 ? 200 : 1) : 100 - platz, da = reist || platz <= TIEF + 1;
+      if (da !== t.da) { t.da = da; st.visibility = da ? '' : 'hidden'; }
+      if (ebene !== t.ebene) { t.ebene = ebene; st.zIndex = String(ebene); }
+      if (vorne !== t.vorne) { t.vorne = vorne; t.el.classList.toggle('vorne', vorne); }
+      if (!da) return;
+      st.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) perspective(760px) rotateY(${dreh.toFixed(1)}deg) scale(${p.s.toFixed(3)})`;
+      st.setProperty('--dunkel', p.dunkel.toFixed(2));
+    });
+  };
   requestAnimationFrame(() => k.classList.add('an'));
   return { drehen, weg: () => { k.classList.remove('an'); setTimeout(() => k.remove(), 240); } };
 }
