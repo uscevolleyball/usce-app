@@ -206,7 +206,7 @@ async function testPdf() {
     await page.goto('http://localhost:8770/#termine'); await page.reload();
     await page.waitForSelector('#zeitstrahl');
     await page.click('[data-anfang]');
-    await page.waitForFunction(() => localStorage.getItem('usce.termineSaison') === '1' && document.getElementById('zeitstrahl'));
+    await page.waitForFunction(() => terminVoll && !vollLaden.laeuft && document.getElementById('zeitstrahl'));
     ok(aufrufe.some(a => a.aktion === 'termine' && a.saison === true), name + ': Termine ab 1. September angefragt');
 
     // 7) PRAE-Seite: eigenes Formular ansehen

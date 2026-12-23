@@ -77,7 +77,7 @@ const termine = (a) => {
     ok(!(await page.$('.td form.absage')) && !!(await page.$('[data-ersatz-weg]')) && !(await page.$('form.ersatz, form.ersatz-weg')), name + ': mit Vertretung kein Absagen, dafür Entfernen');
 
     // Rückblick + Assistenz (0.9.54: Bilderleiste, ohne gepflegte Rolle „Assistent“ stehen alle zur Wahl)
-    await page.goto('http://localhost:8768/#termine'); await page.waitForSelector('.tk[data-termin=e2]');
+    await page.goto('http://localhost:8768/#termine'); await page.waitForSelector('#termineListe'); await page.evaluate(() => vergangenesZeigen()); await page.waitForSelector('.tk[data-termin=e2]');
     ok(await page.$eval('.tk[data-termin=e2]', a => a.classList.contains('tk-alt')), name + ': vergangenes Training in der Liste');
     await offen('e2');
     const frei = await page.$$eval('.tt-assistenz .tt-person', l => l.map(x => x.dataset.name));
@@ -91,7 +91,7 @@ const termine = (a) => {
     // Obmann: Rückblick mit Hervorhebung, keine Aktionen
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
     await page.evaluate(() => { location.hash = '#termine'; });
-    await page.waitForSelector('.tk[data-termin=e2]');
+    await page.waitForSelector('#termineListe'); await page.evaluate(() => vergangenesZeigen()); await page.waitForSelector('.tk[data-termin=e2]');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
     await offen('e2');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Detail ohne Formulare');

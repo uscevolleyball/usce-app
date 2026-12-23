@@ -67,6 +67,7 @@ const MG = (a) => {
     await page.waitForSelector('.sicht-umschalter');
 
     // Turnier bestätigen (Liste → Detail)
+    await page.click('#letzteTage');   // 0.9.71: Vergangenes ist erst zu
     ok(await page.isVisible('text=Turnier: Salzburg'), name + ': Turnier im Rückblick');
     const tLink = await page.$eval('a.tk[data-termin^="T|"]', a => a.getAttribute('href'));
     ok(await page.$eval('a.tk[data-termin^="T|"]', a => a.textContent.includes('ganztägig')), name + ': Turnier ganztägig');
