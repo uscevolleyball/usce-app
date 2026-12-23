@@ -9,7 +9,7 @@
   const EN = {
     // Navigation, Reiter, Stapel, Ansichten
     'Start': 'Home', 'Termine': 'Schedule', 'Spieltage': 'Match days', 'Sondertrainings': 'Extra sessions', 'Sonder\u00adtrainings': 'Extra sessions',
-    'Beleg': 'Receipt', 'Kader': 'Squad', 'Obmann': 'Chair', 'Hallen': 'Gyms', 'Mitglieder': 'Members', 'Gehalt': 'Salary',
+    'Beleg': 'Receipt', 'Kader': 'Squad', 'Obmann': 'Chair', 'Hallen': 'Gyms', 'Ferienplan': 'Holiday plan', 'Ferien\u00adplan': 'Holiday plan', 'Mitglieder': 'Members', 'Gehalt': 'Salary',
     'Anwesenheit': 'Attendance', 'Buffet': 'Snack bar', 'Profil': 'Profile', 'Events': 'Events', 'Live': 'Live', 'Kassa': 'Cash desk',
     'Fanshop': 'Fan shop', 'Kollektionen': 'Collections', 'Trikot': 'Jersey', 'PRAE': 'PRAE',
     'Verein': 'Club', 'Kalender': 'Calendar', 'Abrechnung': 'Billing', 'Team': 'Team', 'Finanzen': 'Finance',

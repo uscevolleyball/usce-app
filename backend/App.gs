@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.58',
+  VERSION: '0.9.59',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -98,13 +98,13 @@ var APP_FAN_AKTIONEN = ['ich', 'abmelden', 'uebergabe', 'fan', 'fanKader', 'fanA
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'ferienplan', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'unterschrift', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienLoeschen', 'unterschrift', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -192,6 +192,9 @@ function appVerarbeiten_(a) {
     case 'anmeldungAnlegen': return appMitSitzung_(a.token, function (b) { return appAnmeldungAnlegen_(b, a); });
     case 'jkHallen':      return appMitSitzung_(a.token, function (b) { return appJkHallen_(b, a); });
     case 'jkHalleSetzen': return appMitSitzung_(a.token, function (b) { return appJkHalleSetzen_(b, a); });
+    case 'ferienplan':    return appMitSitzung_(a.token, function (b) { return appFerienplan_(b); });   // 0.9.59
+    case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
+    case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
     case 'terminFreigeben': return appMitSitzung_(a.token, function (b) { return appTerminFreigeben_(b, a); });
     case 'unterschrift':  return appMitSitzung_(a.token, function (b) { return appUnterschrift_(b); });
     case 'unterschriftSpeichern': return appMitSitzung_(a.token, function (b) { return appUnterschriftSpeichern_(b, a); });
@@ -576,6 +579,7 @@ function appTermine_(b, a) {
   var rueckblick = [];
   var tmZeilen = appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); });
   var belegt = appBelegtFunktion_(tmZeilen, funktionen, einsaetze);
+  var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appBasis_('fv', function () { return appFerienVorlagen_(o); }) : [];   // 0.9.59: Farbe aus dem Tab Trainings
   if (saison && typeof appArchivDatei_ === 'function' && appArchivDatei_(false)) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
     var archivIds = {}, archivZ = appZeilen_(appArchivDatei_(false), 'Termine', 17);
     archivZ.forEach(function (z) { archivIds[z[0]] = true; });
@@ -583,9 +587,11 @@ function appTermine_(b, a) {
   }
   var termine = tmZeilen.map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: z[3], ende: z[4], training: z[5], kader: z[6],
-      ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13], geaendertVon: z[15] };
+      ort: z[7], halle: z[8], haupt: z[9], weitere: z[10], status: z[11] || 'geplant', grund: z[12], hinweis: z[13], quelle: z[14], geaendertVon: z[15] };
   }).filter(function (t) {
     if (!t.datum) return false;
+    if (/^Ferientraining/i.test(t.quelle)) { t.ferientraining = true; t.farbe = appFerienFarbe_(ferienVorlagen, t.training, t.kader); }   // 0.9.59
+    delete t.quelle;
     appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
     if (d < ab || d > bis) return false;
@@ -1065,7 +1071,7 @@ var APP_BASIS_UNBERUEHRT = ['zusage', 'zusageSetzen', 'chatSenden', 'chatLoesche
   'pushAnmelden', 'pushAbmelden', 'zahlungMelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild', 'newsSpeichern', 'newsLoeschen',
   'buffetSpeichern', 'buffetLoeschen', 'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'unterschriftSpeichern', 'campAnmelden', 'werSetzen'];
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
-var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'] };
+var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienLoeschen: ['es', 'tm'] };
 function appBasisGen_(name) {
   var c = CacheService.getScriptCache(), eigen = name === 'es' || name === 'tm';   // nur diese beiden haben einen eigenen Zähler (APP_BASIS_NUR)
   if (!APP_MEMO['#gen']) APP_MEMO['#gen'] = c.get('bgen') || '0';
@@ -1374,7 +1380,7 @@ function appTerminZuruecknehmen_(b, a) {
     t = r.werte;
     if (t[11] !== 'abgesagt' || appNorm_(t[15]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
     s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', '']]);
-    s.getRange(r.zeile, 16, 1, 2).clearContent();
+    if (!appTerminFerien_(t)) s.getRange(r.zeile, 16, 1, 2).clearContent();   // 0.9.59: Ferientraining braucht „geändert von“, sonst löscht es TermineErzeugen
   } finally {
     lock.releaseLock();
   }
@@ -1790,6 +1796,9 @@ function appPraeDatum_(w) {
   return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
 }
 
+/** 0.9.59: Ist diese Termin-Zeile (Werte A–Q, Spalte O = Quelle) ein Ferientraining? */
+function appTerminFerien_(w) { return /^Ferientraining/i.test(String(w[14] || '').trim()); }
+
 function appTerminZeile_(s, id) {
   id = String(id || '').trim();
   if (!s || !id || s.getLastRow() < APP.R0) return null;
@@ -2145,7 +2154,7 @@ function appErsatzEntfernen_(b, a) {
       return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
     var stunden = appStundenZurueck_(td, alt.stunden, [alt.gefuehrtVon], w[1], hinweise);
     appEinsatzSchreiben_(o, t.id, w, { gefuehrtVon: '', assistenz: alt.assistenz, stunden: stunden }, b.name);
-    if (String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && (appNorm_(w[15]) === appNorm_(b.name) || appHatRolle_(b, 'obmann'))) tm.getRange(r.zeile, 16, 1, 2).clearContent();
+    if (!appTerminFerien_(w) && String(w[11]) === 'geplant' && !/^Findet trotz /.test(String(w[12])) && (appNorm_(w[15]) === appNorm_(b.name) || appHatRolle_(b, 'obmann'))) tm.getRange(r.zeile, 16, 1, 2).clearContent();
   } finally {
     lock.releaseLock();
   }
@@ -2524,7 +2533,9 @@ function appSperrenAufTermineTage_(o, tage) {
   var w = tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues(), n = 0;
   var min = function (t) { var m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   w.forEach(function (z, i) {
-    if (!(z[1] instanceof Date) || String(z[15] || '').trim()) return;
+    if (!(z[1] instanceof Date)) return;
+    // 0.9.59: Ferientrainings tragen immer „geändert von“ und richten sich trotzdem nach den Sperren – außer der Obmann hat sie freigegeben
+    if (String(z[15] || '').trim() && (!appTerminFerien_(z) || /^Freigegeben trotz Hallensperre/.test(String(z[12] || '')))) return;
     var iso = appIso_(z[1]);
     if (!isos[iso]) return;
     var ganz = ganzJe[iso] || [];
@@ -3229,6 +3240,7 @@ var APP_ICS_VTIMEZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/Vienna',
 function appIcsLokal_(iso, zeit) {
   var m = /^(\d{1,2}):(\d{2})/.exec(String(zeit || ''));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '') || !m) return '';
+  if (m[1] === '24') return iso.replace(/-/g, '') + 'T235900';   // 0.9.59: Ferientraining bis Mitternacht
   return iso.replace(/-/g, '') + 'T' + ('0' + m[1]).slice(-2) + m[2] + '00';
 }
 
