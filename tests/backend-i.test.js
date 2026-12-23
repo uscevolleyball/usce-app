@@ -280,6 +280,12 @@ const vMax = P_('Max Moser').verlauf.filter(v => v.f === 'tr');
 pruef(vMax.length === 2 && vMax.some(v => v.a === 1 && /^Krank/.test(v.g)) && vMax.some(v => v.a === 3) && vMax[0].d >= vMax[1].d, 'Verlauf Max: ' + JSON.stringify(vMax));
 pruef(P_('Lena Lang').verlauf.some(v => v.f === 'tu' && v.a === 0), 'Verlauf Lena enthält Turnier');
 pruef(!r.personen.some(p => p.ohneListe || /Ulli|Gerda/.test(p.name)), 'nur Spieler:innen des Teams (U16 LK und Gast aus gemeinsamem Training nicht): ' + r.personen.map(p => p.name).join(', '));
+// 0.9.58: alle Kader in einer Antwort, gleiche Zahlen wie einzeln
+const einzeln = r, alleK = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'trainer', alle: true });
+pruef(alleK.ok && Object.keys(alleK.alle).join() === alleK.kaderListe.map(k => k.name).join(), 'alle Kader der Liste in einer Antwort: ' + Object.keys(alleK.alle));
+{ const e = alleK.alle['U14 LK'], zahl = p => [p.name, p.tr, p.tu]; pruef(JSON.stringify(e.personen.map(zahl)) === JSON.stringify(einzeln.personen.map(zahl)) && e.trainings === 2 && e.turniere === 1 && e.termine.length === 3, 'gleiche Zahlen wie einzeln');
+  const max = e.personen.find(p => p.name === 'Max Moser'); pruef(max.v.some(v => v[1] === 1 && /^Krank/.test(v[2])), 'Absagegrund dabei'); }
+r = call({ aktion: 'anwesenheit', token: toni, ansicht: 'trainer', alle: true }); pruef(r.ok && !r.alle['U14 LK'], 'fremder Kader fehlt auch bei „alle“');
 r = call({ aktion: 'anwesenheit', token: toni, ansicht: 'trainer', kader: 'U14 LK' });
 pruef(r.fehler === 'ROLLE', 'fremder Kader gesperrt');
 r = call({ aktion: 'anwesenheit', token: rita, ansicht: 'obmann', kader: 'Kleinfeld' });

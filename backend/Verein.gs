@@ -2133,77 +2133,94 @@ function appAnwesenheit_(b, a) {
     .map(function (k) { return { name: k, anzahl: zaehler[k], pflicht: appPflichtKader_(k, o) }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   var kader = String(a.kader || '');
-  if (!kader) return r;
-  if (!zaehler[kader]) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
+  if (!kader && !a.alle) return r;
+  if (kader && !zaehler[kader]) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
+  var heute = appHeute_(), daten = { ab: appIso_(appSaisonBeginn_(heute)), heute: appIso_(heute), aktiv: aktiv, zusagen: appZusagenLesen_(o, true), jk: appJkDaten_(o) };
+  daten.trainings = appTermineRoh_(o, true).filter(function (t) {   // 0.9.38: ganze Saison inkl. Archiv
+    return t.datum >= daten.ab && t.status === 'geplant' && !/^ferientraining/i.test(t.training) && appTerminVorbei_(t);
+  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+  aktiv.forEach(function (x) { x.anw = { s: appNamensSchluessel_(x.vorname + ' ' + x.nachname), e: appEmail_(x.email) }; });
+  r.seit = daten.ab;
+  // 0.9.58 (Basti 22.12.): alle Kader in einer Antwort – die App wechselt dann ohne weitere Anfrage
+  if (a.alle) {
+    r.alle = {};
+    kaderListe.forEach(function (k) { r.alle[k.name] = appAnwesenheitKader_(daten, k.name); });
+    return r;
+  }
   r.kader = kader;
   r.pflicht = appPflichtKader_(kader, o);
-  var heute = appHeute_(), ab = appIso_(appSaisonBeginn_(heute));
-  var trainings = appTermineRoh_(o, true).filter(function (t) {   // 0.9.38: ganze Saison inkl. Archiv
-    return t.datum >= ab && t.status === 'geplant' && !/^ferientraining/i.test(t.training) && appListe_(t.kader).indexOf(kader) >= 0 && appTerminVorbei_(t);
-  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
-  var hIso = appIso_(heute);
-  var turniere = appJkDaten_(o).filter(function (j) { var d = appIso_(j.d); return d >= ab && d < hIso && appListe_(j.kader).indexOf(kader) >= 0; })
-    .map(function (j) { return { id: appTurnierId_(appIso_(j.d), kader), datum: appIso_(j.d), titel: j.bezeichnung || 'Turnier' }; });
-  var zusagen = appZusagenLesen_(o, true);
-  // Personen: aktive Mitglieder des Kaders; Antworten über Namen, sonst über die E-Mail (Eltern-Zugang)
-  var personen = aktiv.filter(function (x) { return x.kader.indexOf(kader) >= 0; }).map(function (x) {
-    return { name: x.vorname + ' ' + x.nachname, schluessel: appNamensSchluessel_(x.vorname + ' ' + x.nachname), email: appEmail_(x.email),
-      tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], kopf: appKopfNachId_(x.id, aktiv), verlauf: [] };
+  var e = appAnwesenheitKader_(daten, kader);
+  ['trainings', 'turniere', 'letztesTraining', 'letztesTurnier'].forEach(function (f) { r[f] = e[f]; });
+  r.personen = e.personen.map(function (p) {   // Fassung für Apps vor 0.9.58: Verlauf ausgeschrieben, neueste zuerst
+    var mit = {};
+    p.v.forEach(function (x) { mit[x[0]] = x; });
+    var verlauf = [];
+    for (var i = e.termine.length - 1; i >= p.ab; i--) {
+      var t = e.termine[i], x = mit[i] || [i, 3, '', 0];
+      verlauf.push({ d: t[1], b: t[2], f: t[0], n: t[3], a: x[1], g: x[2], s: !!x[3] });
+    }
+    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: p.ohneListe, kopf: p.kopf,
+      verlauf: verlauf.sort(function (x, y) { return (y.d + y.b).localeCompare(x.d + x.b); }) };
   });
-  // 0.9.40 (Basti 19.12.): Nur wer dem gewählten Team zugeordnet ist. Wer im selben Training mittrainiert, aber in der
-  // Memberlist einem anderen Kader angehört (z. B. 2LLD in Walters Training mit U18 T1), zählt hier nicht mit.
-  var anderswo = {};
-  aktiv.forEach(function (x) {
-    if (x.kader.indexOf(kader) >= 0) return;
-    anderswo['n:' + appNamensSchluessel_(x.vorname + ' ' + x.nachname)] = true;
-    var e = appEmail_(x.email); if (e) anderswo['e:' + e] = true;
+  return r;
+}
+
+/**
+ * Auswertung eines Kaders. termine = [Feld (tr/tu), Datum, Beginn, Name] (erst Trainings, dann Turniere). Je Person v = nur die Antworten
+ * [Nummer des Termins, Art (0 zugesagt, 1 krank, 2 abgesagt), Grund, spät]; alles ab Termin „ab“ ohne Eintrag = keine Antwort.
+ */
+function appAnwesenheitKader_(d, kader) {
+  var trainings = d.trainings.filter(function (t) { return appListe_(t.kader).indexOf(kader) >= 0; });
+  var turniere = d.jk.filter(function (j) { var x = appIso_(j.d); return x >= d.ab && x < d.heute && appListe_(j.kader).indexOf(kader) >= 0; })
+    .map(function (j) { return { id: appTurnierId_(appIso_(j.d), kader), datum: appIso_(j.d), titel: j.bezeichnung || 'Turnier' }; });
+  // Personen: aktive Mitglieder des Kaders; Antworten über Namen, sonst über die E-Mail (Eltern-Zugang)
+  var personen = [], nachName = {}, nachMail = {}, anderswo = {}, termine = [];
+  var dazu = function (p, s, e) {
+    p.schluessel = s; p.tr = [0, 0, 0, 0]; p.tu = [0, 0, 0, 0]; p.v = []; p.ab = termine.length;
+    personen.push(p);
+    if (!nachName[s]) nachName[s] = p;
+    if (e && !nachMail[e]) nachMail[e] = p;
+    return p;
+  };
+  d.aktiv.forEach(function (x) {
+    if (x.kader.indexOf(kader) >= 0) { dazu({ name: x.vorname + ' ' + x.nachname, kopf: appKopfNachId_(x.id, d.aktiv) }, x.anw.s, x.anw.e); return; }
+    // 0.9.40 (Basti 19.12.): Nur wer dem gewählten Team zugeordnet ist. Wer im selben Training mittrainiert, aber in der
+    // Memberlist einem anderen Kader angehört (z. B. 2LLD in Walters Training mit U18 T1), zählt hier nicht mit.
+    anderswo['n:' + x.anw.s] = true;
+    if (x.anw.e) anderswo['e:' + x.anw.e] = true;
   });
   var finden = function (z, t) {
-    var s = appNamensSchluessel_(z.name), e = appEmail_(z.email);
-    var p = personen.filter(function (x) { return x.schluessel === s; })[0];
-    if (!p) p = personen.filter(function (x) { return e && x.email === e; })[0];
+    if (z.anwS === undefined) { z.anwS = appNamensSchluessel_(z.name); z.anwE = appEmail_(z.email); }
+    var s = z.anwS, e = z.anwE, p = nachName[s] || (e && nachMail[e]);
     if (p) return p;
     if (anderswo['n:' + s] || (e && anderswo['e:' + e])) return null;   // gehört zu einem anderen Team
     if (t && appListe_(t.kader).length > 1) return null;                // gemeinsames Training: ohne Memberlist nicht zuordenbar
     // z. B. Erwachsene mit App-Zugang, die (noch) nicht in der Memberlist stehen (nur bei Trainings dieses einen Teams)
-    p = { name: z.name, schluessel: s, email: e, tr: [0, 0, 0, 0], tu: [0, 0, 0, 0], krankTage: [], ohneListe: true, verlauf: [] };
-    personen.push(p);
-    return p;
+    return dazu({ name: z.name, ohneListe: true }, s, e);
   };
   var zaehlen = function (liste, feld) {
     liste.forEach(function (t) {
-      var gesehen = {};
-      (zusagen[t.id] || []).forEach(function (z) {
+      var gesehen = {}, nr = termine.length;
+      (d.zusagen[t.id] || []).forEach(function (z) {
         var p = finden(z, feld === 'tr' ? t : null);
         if (!p || gesehen[p.schluessel]) return;
         gesehen[p.schluessel] = true;
         var i = z.antwort === 'zu' ? 0 : z.grund === 'krank' ? 1 : 2;
         p[feld][i]++;
-        if (i === 1 && feld === 'tr') p.krankTage.push(t.datum);
-        // 0.9.40: Verlauf je Person (Tipp auf die Leiste) mit Absagegrund
-        var g = i ? [APP_ABSAGE_GRUENDE[z.grund] || '', String(z.kommentar || '').trim()].filter(String).join(': ') : '';
-        p.verlauf.push({ d: t.datum, b: t.beginn || '', f: feld, n: t.training || t.titel || '', a: i, g: g, s: !!z.spaet });
+        p.v.push([nr, i, i ? [APP_ABSAGE_GRUENDE[z.grund] || '', String(z.kommentar || '').trim()].filter(String).join(': ') : '', z.spaet ? 1 : 0]);
       });
-      personen.forEach(function (p) {
-        if (gesehen[p.schluessel]) return;
-        p[feld][3]++;
-        p.verlauf.push({ d: t.datum, b: t.beginn || '', f: feld, n: t.training || t.titel || '', a: 3, g: '', s: false });
-      });
+      personen.forEach(function (p) { if (!gesehen[p.schluessel]) p[feld][3]++; });
+      termine.push([feld, t.datum, t.beginn || '', t.training || t.titel || '']);
     });
   };
   zaehlen(trainings, 'tr');
   zaehlen(turniere, 'tu');
-  // Personen ohne Memberlist-Eintrag nur zeigen, wenn sie überhaupt geantwortet haben
-  r.personen = personen.filter(function (p) { return !p.ohneListe || p.tr[3] < trainings.length || p.tu[3] < turniere.length; }).map(function (p) {
-    return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe, kopf: p.kopf || null,
-      verlauf: p.verlauf.sort(function (x, y) { return (y.d + y.b).localeCompare(x.d + x.b); }) };
-  }).sort(function (x, y) { return (y.tr[0] - x.tr[0]) || (y.tu[0] - x.tu[0]) || x.name.localeCompare(y.name, 'de'); });
-  r.trainings = trainings.length;
-  r.turniere = turniere.length;
-  r.letztesTraining = trainings.length ? trainings[trainings.length - 1].datum : '';
-  r.letztesTurnier = turniere.length ? turniere[turniere.length - 1].datum : '';
-  r.seit = ab;
-  return r;
+  return { trainings: trainings.length, turniere: turniere.length, letztesTraining: trainings.length ? trainings[trainings.length - 1].datum : '',
+    letztesTurnier: turniere.length ? turniere[turniere.length - 1].datum : '', termine: termine,
+    // Personen ohne Memberlist-Eintrag nur zeigen, wenn sie überhaupt geantwortet haben
+    personen: personen.filter(function (p) { return !p.ohneListe || p.tr[3] < trainings.length || p.tu[3] < turniere.length; }).map(function (p) {
+      return { name: p.name, tr: p.tr, tu: p.tu, ohneListe: !!p.ohneListe, kopf: p.kopf || null, ab: p.ab, v: p.v };
+    }).sort(function (x, y) { return (y.tr[0] - x.tr[0]) || (y.tu[0] - x.tu[0]) || x.name.localeCompare(y.name, 'de'); }) };
 }
 
 // ───────────── Buffet-Schichtplan ─────────────
@@ -5112,8 +5129,8 @@ function appInstaBild_(b, a) {
 function appInstaNews_(o) {
   var ab = new Date(Date.now() - APP_INSTA.NEWS_TAGE * 86400000).toISOString();
   return appInstaListe_(o).filter(function (z) { return z.zeit >= ab; }).slice(0, APP_INSTA.NEWS_MAX).map(function (z) {
-    var t = z.text.replace(/\s+/g, ' ').trim();
-    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neu auf Instagram', datum: appIso_(new Date(z.zeit)), text: t.length > 160 ? t.slice(0, 157) + '…' : (t || z.art), url: z.link,
+    var t = z.text.trim();   // 0.9.58: ganzer Text mit Absätzen, die App klappt lange Texte ein
+    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neu auf Instagram', datum: appIso_(new Date(z.zeit)), text: t || z.art, url: z.link,
       link: '#instagram', insta: z.bild ? z.id : '', sortierung: '' };
   });
 }
