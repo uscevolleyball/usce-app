@@ -41,11 +41,11 @@ async function seite(browser, opt, b, ansicht, hash, speicher = {}) {
 
 const lage = (p) => p.evaluate(() => {
   const r = (e) => e && e.getBoundingClientRect(), zs = r(document.getElementById('zeitstrahl')), navi = r(document.getElementById('navi')).top, kopf = Math.max(...[...document.querySelectorAll('.kopf, .kopf > .ansicht-leiste:not([hidden])')].map((x) => r(x).bottom));
-  const tage = [...document.querySelectorAll('#termineListe .tk-tag')], oben = tage.find((e) => r(e).bottom > zs.bottom + 2);
+  const schau = document.querySelector('.zs-schau'), alle = [...document.querySelectorAll('#termineListe .tk-tag')], tage = schau ? [...schau.querySelectorAll('.tk-tag')] : alle, oben = tage.find((e) => r(e).bottom > zs.bottom + 2);
   const k = document.querySelector('.zs-regler'), h = r(k), pf = r(document.querySelector('.zs-pfeil')), li = r(document.querySelector('.zs-linie')), a = r(document.querySelector('[data-anfang]')), e = r(document.querySelector('[data-ende]')), aus = r(document.getElementById('vergangenesAus'));
-  return { text: k.textContent, oben: oben && oben.dataset.tag, obenY: oben && r(oben).top - zs.bottom, alle: tage.map((x) => x.dataset.tag), da: tage.filter((x) => r(x).bottom > zs.bottom && r(x).top < navi).map((x) => x.dataset.tag), p: (pf.left + pf.width / 2 - li.left) / li.width, mitte: h.left + h.width / 2 - pf.left - pf.width / 2, ueber: h.bottom <= pf.top + 1,
+  return { text: k.textContent, oben: oben && oben.dataset.tag, obenY: oben && r(oben).top - zs.bottom, alle: alle.map((x) => x.dataset.tag), da: tage.filter((x) => r(x).bottom > zs.bottom && r(x).top < navi).map((x) => x.dataset.tag), p: (pf.left + pf.width / 2 - li.left) / li.width, mitte: h.left + h.width / 2 - pf.left - pf.width / 2, ueber: h.bottom <= pf.top + 1,
     klebt: Math.abs(zs.top - kopf) < 2, frei: h.left >= 0 && h.right <= innerWidth && a.right < li.left && e.left > li.right, aus: !!aus && aus.top > zs.bottom && aus.bottom <= navi, ausDa: !!aus, heute: document.querySelectorAll('[data-heute]').length, breit: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    li: { x: li.left, b: li.width }, kx: h.left + h.width / 2, ky: h.top + h.height / 2, laedt: k.classList.contains('laedt'), zieht: !!document.querySelector('.zs-mitte.zieht'), zug: reglerZug };
+    li: { x: li.left, b: li.width }, kx: h.left + h.width / 2, ky: h.top + h.height / 2, laedt: k.classList.contains('laedt'), zieht: !!document.querySelector('.zs-mitte.zieht'), zug: reglerZug, y: scrollY, schau: !!schau, lagen: tage.filter((x) => r(x).bottom > zs.bottom && r(x).top < navi).map((x) => x.dataset.tag + '@' + Math.round(r(x).top) + '/' + Math.round(r(x).left) + '/' + Math.round(r(x).width)).join(' '), auswahl: String(getSelection()), griff: document.body.classList.contains('navi-druck') };
 });
 const ruhe = async (p) => { let y = -1; for (let i = 0; i < 40; i++) { const n = await p.evaluate(() => scrollY); if (n === y) break; y = n; await p.waitForTimeout(100); } await p.waitForTimeout(60); };
 const kurz = (d) => Number(d.slice(8)) + '.' + Number(d.slice(5, 7)) + '.';
@@ -75,8 +75,12 @@ async function variante(browser, t, opt) {
     ok(nah(m.zug, tagBei(0.8), l) && m.oben === naechster(m.alle, m.zug) && m.text === kurz(m.oben) && m.obenY >= 0 && m.obenY < 20, `${T}: oberster Termin ist der nächste zum Regler (${m.oben} / ${m.zug} / ${tagBei(0.8)})`);
     m = await ziehen(soll + 2 / l.li.b); ok(m.text === 'Heute' && m.oben === iso(1), T + ': beim Drüberfahren steht „Heute“');
     m = await ziehen(0.1); await foto(p, ansicht + '-3-okt'); ok(nah(m.zug, tagBei(0.1), l) && m.oben === naechster(m.alle, m.zug) && m.text === kurz(m.oben) && m.oben < iso(0), `${T}: Vergangenes klappt beim Ziehen auf (${m.oben})`);
-    ok(m.aus, T + ': „Vergangenes ausblenden“ sichtbar');
-    await p.mouse.up(); await p.waitForTimeout(200); let n = await lage(p); ok(n.oben === m.oben && !n.zieht && Math.abs(n.p - 0.1) < 0.02, T + ': nach dem Loslassen bleibt alles stehen');
+    const e1 = await ziehen(0.5), e2 = await ziehen(1), e3 = await ziehen(0.3); ok(e1.y === e2.y && e2.y === e3.y && e1.schau && e1.oben !== e3.oben && e1.klebt && e2.klebt && e3.klebt, `${T}: beim Ziehen steht die Seite still (${e1.y})`);
+    ok(e1.griff && !e1.auswahl, T + ': beim Ziehen wird kein Text markiert');
+    await ziehen(1); const vor = await lage(p); await foto(p, ansicht + '-3b-ende-zug'); await p.mouse.up(); await p.waitForTimeout(250); const nach = await lage(p); await foto(p, ansicht + '-3c-ende-los');
+    ok(!nach.schau && !nach.griff && nach.lagen === vor.lagen, `${T}: Ende loslassen verschiebt nichts (${vor.lagen} → ${nach.lagen})`);
+    await p.mouse.move(nach.kx, nach.ky); await p.mouse.down(); m = await ziehen(0.1);
+    await p.mouse.up(); await p.waitForTimeout(250); let n = await lage(p); ok(n.lagen === m.lagen && !n.schau, `${T}: Loslassen verschiebt nichts (${m.lagen} → ${n.lagen})`); ok(n.aus, T + ': „Vergangenes ausblenden“ sichtbar'); ok(n.oben === m.oben && !n.zieht && Math.abs(n.p - 0.1) < 0.02, T + ': nach dem Loslassen bleibt alles stehen');
     ok(aufrufe.filter((a) => a.bisEnde).length === 1, T + ': Saison nur einmal geladen');
     // Rollen: Regler läuft mit; leises Nachladen verschiebt nichts
     await p.evaluate(() => scrollBy(0, 900)); await ruhe(p); n = await lage(p); ok(n.oben > m.oben && n.text === kurz(n.oben) && n.klebt && Math.abs(n.p - tage(SB.von, n.oben) / SAISON) < 0.02, `${T}: beim Rollen läuft der Regler mit (${n.text})`);
@@ -95,7 +99,7 @@ async function variante(browser, t, opt) {
       await p.evaluate(() => document.querySelector('[data-heute]').click()); await p.waitForTimeout(500); await ruhe(p); n = await lage(p);
       const c = await ctx.newCDPSession(p), tipp = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: n.ky }] });
       await tipp('touchStart', n.kx); for (let i = 1; i <= 6; i++) await tipp('touchMove', n.kx + i * 10); await p.waitForTimeout(100);
-      const f = await lage(p); await tipp('touchEnd'); await p.waitForTimeout(150); const g = await lage(p);
+      const f = await lage(p); await tipp('touchEnd'); await p.waitForTimeout(250); const g = await lage(p);
       ok(f.zieht && f.oben > n.oben && f.klebt && !g.zieht && g.oben === f.oben, `${T}: Ziehen mit dem Finger (${n.oben} → ${g.oben})`);
     }
     // Tastatur

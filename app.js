@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.71';
+const APP_VERSION = '0.9.72';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2307,6 +2307,40 @@ function zumTag(iso, sanft) {
   reglerHalt = sanft ? null : window.scrollY;
   return el.id === 'heuteAnker' && iso === isoVon(new Date()) ? iso : el.dataset.tag;
 }
+/**
+ * 0.9.72: Beim Ziehen bleibt die Seite stehen. Dutzende große Sprünge je Sekunde zeichnet das iPhone nicht sauber, die Liste flackerte dann über
+ * die Kopfzeile. Stattdessen liegt unter dem Zeitstrahl ein Ausschnitt mit Kopien der Termine, genau so, wie die Seite nach dem Sprung aussieht.
+ * Erst beim Loslassen springt die Seite einmal. → oberster Tag
+ */
+function schauZeigen(iso) {
+  const zs = $('zeitstrahl'), liste = $('termineListe'), el = naechsterTag(iso);
+  if (!zs || !liste || !el) return '';
+  let s = zs.querySelector('.zs-schau');
+  if (!s) {
+    s = document.createElement('div'); s.className = 'zs-schau'; s.inert = true; s.setAttribute('aria-hidden', 'true'); zs.append(s);
+    s.style.height = Math.max(0, Math.round($('navi').getBoundingClientRect().top - zs.getBoundingClientRect().bottom)) + 'px';
+  }
+  if (!s.teile || s.erstes !== liste.firstElementChild) {   // nur neu messen, wenn die Liste neu gezeichnet wurde
+    const y = window.scrollY, links = s.getBoundingClientRect().left;
+    s.erstes = liste.firstElementChild;
+    s.ende = document.documentElement.scrollHeight - window.innerHeight;   // weiter unten kann die Seite nicht stehen
+    s.teile = Array.from(liste.querySelectorAll(':scope > :not(#vergangenes), #vergangenes > :not(.vergangen-leiste)')).map((x) => { const r = x.getBoundingClientRect(); return { x, oben: r.top + y, unten: r.bottom + y, links: r.left - links, breit: r.width }; });
+  }
+  const rand = kopfUnten() + zs.offsetHeight, tag = s.teile.find((t) => t.x === el);
+  const oben = Math.min(Math.max(0, Math.round(tag.oben - rand - 8)), Math.max(0, s.ende)) + rand, unten = oben + s.offsetHeight;
+  if (s.oben !== oben || s.von !== el) {
+    s.oben = oben; s.von = el;
+    s.replaceChildren(...s.teile.filter((t) => t.unten > oben && t.oben < unten).map((t) => {
+      const k = t.x.cloneNode(true); k.removeAttribute('id');
+      k.style.cssText = `position:absolute;margin:0;top:${t.oben - oben}px;left:${t.links}px;width:${t.breit}px`;
+      return k;
+    }));
+  }
+  return el.id === 'heuteAnker' && iso === isoVon(new Date()) ? iso : el.dataset.tag;
+}
+/** Nach dem Loslassen: Der Ausschnitt deckt den einen Sprung der Seite noch kurz ab. */
+function schauWeg() { const s = document.querySelector('.zs-schau'); if (s) setTimeout(() => s.remove(), 120); }
+
 /** Beim Rollen: Regler auf den obersten sichtbaren Termin. */
 function reglerNachRollen() {
   const zs = $('zeitstrahl');
@@ -2336,7 +2370,7 @@ async function vollLaden() {
   if (termineUnterwegs || !letzteTermine) return;   // danach lädt termineStill die Saison ohnehin frisch
   letzteTermine.r = r; letzteTermine.ausGeraet = false; letzteTermine.schluessel = schluessel;
   if ($('seite').dataset.seite !== 'termine') return;
-  if (reglerZug) { listeNeu(); reglerStellen(zumTag(reglerZug) || reglerZug, saisonStelle(reglerZug)); return; }
+  if (reglerZug) { listeNeu(); reglerStellen(schauZeigen(reglerZug) || reglerZug, saisonStelle(reglerZug)); return; }
   const ziel = reglerZiel; reglerZiel = '';
   termineZeichnenWennFrei();
   if (ziel && !seitenZusatz && terminSicht() === 'liste') reglerStellen(zumTag(ziel) || ziel, saisonStelle(ziel));
@@ -2347,6 +2381,7 @@ function springeZu(iso) {
   reglerStellen(zumTag(iso) || iso, saisonStelle(iso));
 }
 
+['dragstart', 'selectstart', 'contextmenu'].forEach((t) => document.addEventListener(t, (e) => { if (document.querySelector('.zs-mitte.zieht')) e.preventDefault(); }));   // sonst greift der Browser den Termin unter dem Zeiger
 function reglerBinden(zs) {
   const m = zs.querySelector('.zs-mitte'), k = zs.querySelector('.zs-regler'), heute = isoVon(new Date()), { von, bis } = saisonTage();
   let start = null, gezogen = false, bild = 0;
@@ -2358,15 +2393,21 @@ function reglerBinden(zs) {
   const folgen = () => {
     bild = 0; if (!reglerZug) return;
     if (reglerZug < heute) vergangenesZeigen();
-    const da = zumTag(reglerZug), r = letzteTermine.r, geladen = reglerZug >= (r.rueckblickAb || r.von) && reglerZug <= r.bis;
+    const da = schauZeigen(reglerZug), r = letzteTermine.r, geladen = reglerZug >= (r.rueckblickAb || r.von) && reglerZug <= r.bis;
     reglerStellen(geladen && da ? da : reglerZug, saisonStelle(reglerZug));
   };
-  m.addEventListener('pointerdown', (e) => { if (e.button || !e.isPrimary) return; start = { x: e.clientX, id: e.pointerId, dx: e.target === k ? e.clientX - (k.getBoundingClientRect().left + k.offsetWidth / 2) : 0 }; gezogen = false; });
+  zs.addEventListener('selectstart', (e) => e.preventDefault());
+  zs.addEventListener('contextmenu', (e) => e.preventDefault());
+  m.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  m.addEventListener('pointerdown', (e) => { if (e.button || !e.isPrimary) return; document.body.classList.add('navi-druck'); start = { x: e.clientX, id: e.pointerId, dx: e.target === k ? e.clientX - (k.getBoundingClientRect().left + k.offsetWidth / 2) : 0 }; gezogen = false; });
   m.addEventListener('pointermove', (e) => {
     if (!start || e.pointerId !== start.id) return;
     if (!gezogen) {
       if (Math.abs(e.clientX - start.x) < 4) return;
-      gezogen = true; reglerZiel = ''; m.classList.add('zieht'); try { m.setPointerCapture(start.id); } catch (x) { /* egal */ }
+      gezogen = true; reglerZiel = ''; m.classList.add('zieht'); const sel = getSelection(); if (sel) sel.removeAllRanges();
+      const alt = zs.querySelector('.zs-schau'); if (alt) alt.remove();
+      if (zs.getBoundingClientRect().top > kopfUnten() + 2) zumTag(heute);   // einmal: Zeitstrahl unter die Kopfzeile
+      try { m.setPointerCapture(start.id); } catch (x) { /* egal */ }
       vollLaden();
     }
     reglerZug = tagBei(e.clientX - start.dx);
@@ -2374,9 +2415,9 @@ function reglerBinden(zs) {
   });
   const ende = (e) => {
     if (!start || e.pointerId !== start.id) return;
-    start = null; if (!gezogen) return;
+    start = null; document.body.classList.remove('navi-druck'); if (!gezogen) return;
     if (bild) { cancelAnimationFrame(bild); folgen(); }
-    const iso = reglerZug; reglerZug = ''; m.classList.remove('zieht');
+    const iso = reglerZug; zumTag(iso); schauWeg(); reglerZug = ''; m.classList.remove('zieht');
     if (vollLaden.laeuft) reglerZiel = iso;
     setTimeout(() => { gezogen = false; }, 0);   // der Klick nach dem Loslassen zählt nicht
   };

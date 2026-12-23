@@ -703,7 +703,7 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.71', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.72', titel: '✨ Update vom 23. Dezember', punkte: [
     { kapitel: 'grund', text: 'Termine: Über der Liste zeigt ein Zeitstrahl die ganze Saison. Zieh den Regler „Heute“ nach links oder rechts, die Liste läuft mit. Die Knöpfe an den Enden springen zum 1. September oder zum 31. August.', thema: 'zeitstrahl' },
     { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
