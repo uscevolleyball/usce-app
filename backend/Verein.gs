@@ -4072,7 +4072,7 @@ function appFerienplan_(b) {
     var iso = appIsoAusDe_(z[1]);
     if (!iso || !drin(iso)) return;
     var t = { id: z[0], datum: iso, beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], ort: z[7], halle: z[8], haupt: z[9], status: z[11] || 'geplant', grund: z[12] };
-    if (appTerminFerien_(z)) { t.farbe = appFerienFarbe_(vorlagen, t.training, t.kader); t.fest = appFerienFest_(einsaetze[t.id], t.haupt); termine.push(t); }
+    if (appTerminFerien_(z)) { t.farbe = appFerienFarbe_(vorlagen, t.training, t.kader); t.fest = appFerienFest_(einsaetze[t.id], t.haupt); t.personen = appFerienPersonen_(t.haupt, einsaetze[t.id]); termine.push(t); }
     else if (t.status === 'geplant') andere.push(t);   // z. B. Regeltraining, das der Obmann trotz Ferien stattfinden lässt
   });
   var sperren = appSperrenZeilen_(o).filter(function (s) { return drin(appIso_(s.d)); })
@@ -4180,8 +4180,8 @@ function appFerienSpeichern_(b, a) {
       if (!vorlage && appNorm_(alt[5]) === appNorm_(a.training) && appNorm_(alt[6]) === appNorm_(a.kader)) vorlage = { training: alt[5], kader: alt[6] };   // Vorlage im Sheet inzwischen geändert
     }
     if (!vorlage) return appFehler_('EINGABE', 'Bitte ein Ferientraining aus der Liste wählen.');
-    var belegt = appFerienBelegt_(alle, iso, beginn, ende, altId);
-    if (belegt) return appFehler_('BELEGT', 'Zu dieser Zeit ist schon ' + belegt + ' eingetragen. Zwei Ferientrainings gleichzeitig gehen nicht, bitte eine andere Uhrzeit wählen.');
+    var belegt = appFerienKonflikt_(o, [altId, datum, '', beginn, ende, vorlage.training, vorlage.kader, '', halle, haupt, '', '', '', '', 'Ferientraining'], [haupt]);
+    if (belegt) return appFehler_('BELEGT', belegt);
     var ids = {};
     alle.forEach(function (z, j) {
       if (j === idx || !String(z[0]).trim()) return;
