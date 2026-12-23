@@ -50,7 +50,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     });
     // 1. Trainer: Startseite → Anmeldung Schnupperer → Kader → QR
     await page.goto(BASIS);
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, TONI);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, TONI);
     await page.reload();
     await page.waitForSelector('#knopfSchnupper');
     await page.click('#knopfSchnupper');

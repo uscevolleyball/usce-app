@@ -47,7 +47,7 @@ async function variante(browser, name, opt, dunkel) {
   offen = [{ id: 'A0007', status: 'Offen', gruppe: 'Turniere & Fahrten', art: 'ausgabe', datum: '2026-12-05', bezeichnung: 'Salzburg', betrag: 100, notiz: '', beleg: '', von: 'Bammer Philipp', am: '2026-12-01T10:00:00Z', eigener: false, extras: { 'Startgeld €': 30, 'Übernachtung €': 70 } }];
   const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block', colorScheme: dunkel ? 'dark' : 'light' });
   await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'obmann', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(OB), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': dunkel ? 'dunkel' : 'hell' });
+    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'obmann', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(OB), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': dunkel ? 'dunkel' : 'hell' });
   const page = await ctx.newPage(), fehler = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));

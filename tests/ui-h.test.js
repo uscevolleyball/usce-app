@@ -61,7 +61,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8772/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'spieler'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); }, B);
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
     await page.evaluate(() => { location.hash = '#profil'; });
@@ -96,7 +96,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.waitForFunction(() => /Nicht gespeichert: PLZ/.test(document.querySelector('#formProfil .meldung').textContent));
     ok(true, name + ': Speicherfehler mit Feldname');
     // Obmann: Familie verknüpfen
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'obmann'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); });
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
     await page.evaluate(() => { location.hash = '#mitglieder'; });
@@ -146,7 +146,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.screenshot({ path: `${OUT}/h-${name}-familie.png`, fullPage: true });
     // Camp freigegeben: Hinweis auf der Startseite, anmelden, Anzahlung-QR (noch nicht hinterlegt)
     profil.campFreigegeben = true; profil.campDaten = { plaetze: 40, bis: '2027-03-31', info: '6.–10.7.2027' };
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'spieler'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); });
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
     await page.evaluate(() => { location.hash = '#start'; });

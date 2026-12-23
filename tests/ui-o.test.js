@@ -47,7 +47,7 @@ const termine = (a) => a.spieler
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8775/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
     await page.goto('http://localhost:8775/#termine'); await page.reload();
     // Pflichtabfrage
     await page.waitForSelector('dialog.regel-dialog', { timeout: 8000 });
@@ -72,7 +72,7 @@ const termine = (a) => a.spieler
     await page.screenshot({ path: path.join(OUT, name + '-regel-karte.png'), fullPage: true });
 
     // Ansicht Mitglied: Frist, Ampel, Krank
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'spieler'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); });
     await page.goto('http://localhost:8775/#termine/a1'); await page.reload(); await page.waitForSelector('.td form.zusage');
     ok(await page.$$eval('.td .ampel i.voll', l => l.length) === 2 && await page.isVisible('.td .ampel-gelb'), name + ': Ampel gelb, 2 von 3');
     ok(/Anmeldefrist vorbei/.test(await page.textContent('.td .regel-zeile')) && /4 zugesagt · mind\. 6 · höchstens 12/.test(await page.textContent('.td .regel-zeile')), name + ': Frist + Teilnehmer');

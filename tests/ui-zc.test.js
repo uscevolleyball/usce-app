@@ -62,14 +62,14 @@ async function seite(browser, opt, b, init) {
   for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     for (const ans of ['trainer', 'obmann', 'spieler', 'kassier']) {
       const { ctx, page } = await seite(browser, opt, Object.assign({}, OB, { rollen: ['obmann', 'trainer', 'spieler', 'kassier'] }));
-      await page.evaluate((a) => { localStorage.setItem('usce.ansicht', a); }, ans);
+      await page.evaluate((a) => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', a); }, ans);
       for (const s of seiten) {
         await page.goto('http://localhost:8796/#' + s); if (s === seiten[0]) await page.reload();
         await page.waitForTimeout(700);
         const r = await page.evaluate(() => {
           const aus = []; window.__n = (window.__n || 0);
           const els = [...document.querySelectorAll('button, a.knopf, label.knopf, a.knopf-leise, label.knopf-leise, a.knopf-mini, .chip, .pb-knopf, a.live-knopf')]
-            .filter((e) => !e.closest('.navi, .wr-block, .tk, dialog:not([open]), [hidden]') && e.offsetParent && e.getClientRects().length);
+            .filter((e) => !e.closest('.as-taste, .navi, .wr-block, .tk, dialog:not([open]), [hidden]') && e.offsetParent && e.getClientRects().length);
           for (const e of els) {
             const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
             const b = e.getBoundingClientRect(); if (b.width < 20 || b.height < 16) continue;

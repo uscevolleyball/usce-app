@@ -85,8 +85,8 @@ async function seite(browser, opt, b, init) {
     await ctx.close();
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
-    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.61', '0.9.51', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+    const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann');
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.63', '0.9.51', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#updates'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
@@ -193,7 +193,7 @@ async function seite(browser, opt, b, init) {
       haupt: 'Bammer Philipp', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Verantwortlich 🔑', name: 'Bammer Philipp' }, { funktion: 'Verantwortlich 🔑', name: 'Gast Gerda' }], trainerKoepfe: { 'Bammer Philipp': { k: 'c'.repeat(24), n: 'Phil' } }, kannZusagen: true, meineAntwort: 'zu',
       zusagen: { zu: ['Lang Lena'], ab: [], koepfe: [{ k: 'b'.repeat(24), n: 'Lena', a: 'zu' }] } }] });
     const ctx3 = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx3.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'x'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.ansicht', 'spieler'); } catch (e) { /* leer */ } });
+    await ctx3.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'x'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); } catch (e) { /* leer */ } });
     const p3 = await ctx3.newPage(); const f3 = []; p3.on('pageerror', e => f3.push(e.message)); const a3 = [];
     await p3.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await p3.route(API, r => {

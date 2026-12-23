@@ -36,7 +36,7 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8779/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, B);
     await page.goto('http://localhost:8779/#termine/a1'); await page.reload();
     await page.waitForSelector('.td-stift');
     ok(true, name + ': Stift im Termin (Obmann)');
@@ -84,7 +84,7 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     // 0.9.32: vergangener Termin hat den Stift (nur dieser Termin); Trainer-Ansicht ohne Stift
     await page.goto('http://localhost:8779/#termine/alt'); await page.waitForSelector('.td');
     ok(!!(await page.$('.td-stift')), name + ': 0.9.32 vergangener Termin mit Stift');
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8779/#termine/a1'); await page.reload(); await page.waitForSelector('.td');
     ok(!(await page.$('.td-stift')), name + ': Trainer-Ansicht ohne Stift');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein Überlauf');

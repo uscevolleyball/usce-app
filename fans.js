@@ -5,29 +5,34 @@
 
 const INSTA_KONTO = 'usc_eugendorf_volleyball', INSTA_URL = 'https://www.instagram.com/usc_eugendorf_volleyball';
 
-function istFan(b) { return !!b && !!b.fan && (b.rollen || []).length === 1 && b.rollen[0] === 'fan'; }
+/** Echtes Fan-Konto (kein Mitglied). */
+function istFanKonto(b) { return !!b && !!b.fan && (b.rollen || []).length === 1 && b.rollen[0] === 'fan'; }
+/** Fan-Ansicht: Fan-Konto oder die App-Betreuung in der Ansicht „Fan“ (0.9.63, eigener verknüpfter Fan-Zugang). */
+function istFan(b) { return istFanKonto(b) || (!!b && !istGast(b) && ansicht(b) === 'fan'); }
 
 // ── Fan-Ansicht: gleiche Seiten wie für Mitglieder, andere Quelle ──
+// 0.9.63 (Basti 23.12.): Ein Fan folgt den Personen, deren Fan-Code er eingelöst hat. „Meine Teams“ sind deren Kader.
 
-function fanNurLieblinge() { return ((benutzer && benutzer.lieblinge) || []).length > 0 && lesen('usce.fan.alle') !== '1'; }
+let fanKaderMein = [];   // Kader aus der letzten Antwort
 
-/** Antwort der Aktion „fan“ in die Form von „spieltage“ bzw. „events“ bringen, gefiltert auf die Lieblingskader. */
+function fanNurMeine() { return fanKaderMein.length > 0 && lesen('usce.fan.alle') !== '1'; }
+
+/** Antwort der Aktion „fan“ in die Form von „events“ (Events, Live) bringen; Live gefiltert auf die eigenen Teams, Events zeigen alle Heimspiele. */
 async function fanDaten(art) {
   const r = await api('fan', { token: lesen(SPEICHER.token) });
   if (!r.ok) return r;
-  const lieb = r.lieblinge || [], nur = fanNurLieblinge();
-  const st = r.spieltage.map((x) => Object.assign({ id: '', darfLive: false, darfAendern: false, quelle: '', von: '' }, x))
-    .filter((x) => !nur || x.kader.some((k) => lieb.includes(k)));
-  if (art === 'spieltage') return { ok: true, spieltage: st, darfEintragen: false, stand: r.stand };
-  const live = [];
-  st.forEach((x) => Object.keys(x.live || {}).forEach((k) => { if (!nur || lieb.includes(k)) live.push({ datum: x.datum, kader: k, bezeichnung: x.bezeichnung, ort: x.ort, url: x.live[k] }); }));
+  fanKaderMein = r.lieblinge || [];
+  if (art === 'events') return { ok: true, heute: r.heute, live: [], events: r.spieltage.filter((x) => x.heim && x.datum >= r.heute)
+    .map((x) => ({ art: 'heimspiel', titel: 'Heimspiel ' + x.kader.join(', '), datum: x.datum, beginn: x.beginn, ort: x.ort, text: x.bezeichnung, live: x.live || {} })) };
+  const nur = fanNurMeine(), live = [];
+  r.spieltage.forEach((x) => Object.keys(x.live || {}).forEach((k) => { if (!nur || fanKaderMein.includes(k)) live.push({ datum: x.datum, kader: k, bezeichnung: x.bezeichnung, ort: x.ort, url: x.live[k] }); }));
   return { ok: true, heute: r.heute, events: [], live: live.sort((x, y) => y.datum.localeCompare(x.datum)) };
 }
 
-/** Umschalter „Meine Teams / Alle Teams“ über Spieltagen und Livestreams (nur mit gewählten Lieblingskadern). */
+/** Umschalter „Meine Teams / Alle Teams“ über Kalender und Livestreams. */
 function fanFilterZeigen(ziel, neu) {
-  if (!istFan(benutzer) || !(benutzer.lieblinge || []).length) return;
-  const nur = fanNurLieblinge(), d = document.createElement('div');
+  if (!istFan(benutzer) || !fanKaderMein.length) return;
+  const nur = fanNurMeine(), d = document.createElement('div');
   d.className = 'fs-filter fan-filter';
   d.innerHTML = `<button type="button" class="${nur ? 'aktiv' : ''}" aria-pressed="${nur}" data-fan-filter="">Meine Teams</button><button type="button" class="${nur ? '' : 'aktiv'}" aria-pressed="${!nur}" data-fan-filter="1">Alle Teams</button>`;
   ziel.prepend(d);
@@ -35,45 +40,248 @@ function fanFilterZeigen(ziel, neu) {
 }
 
 function fanStart(b) {
-  return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt! Hier findest du Spieltage, Livestreams und Instagram.</p></section>
-    <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>
-    <section class="karte" id="fanTeams"><h2>Meine Teams</h2><p class="hinweis">Wird geladen …</p></section>
-    <section class="karte" id="fanBild" hidden></section>
-    <section class="karte"><details class="fan-konto"><summary>Mein Fan-Zugang</summary>
-      <p class="hinweis klein">Der Verein speichert deinen Namen, deine Lieblingsteams, wer dich eingeladen hat und dein Foto, falls du eines hochlädst – sonst nichts. Du kannst den Zugang jederzeit selbst löschen.</p>
-      <form id="formFanWeg" class="formular"><button type="submit" class="pb-knopf pb-knopf-umriss">Zugang löschen</button><p class="meldung" role="status" aria-live="polite"></p></form></details></section>`;
+  return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt!</p></section>
+    <div id="fanNews"></div>
+    <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>`;
+}
+
+function fanSpielHtml(x) {
+  return `<li class="news-eintrag"><span class="news-icon" aria-hidden="true">${x.heim ? '🏠' : '🏐'}</span>
+      <div><strong>${esc(x.kader.join(', '))}</strong>${x.bezeichnung ? `<span>${esc(x.bezeichnung)}</span>` : ''}<span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>
+        ${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}${liveKnoepfe(x, false).trim()}</div></li>`;
 }
 
 async function fanStartLaden() {
-  const f = $('formFanWeg');
-  if (f) f.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!window.confirm('Fan-Zugang wirklich löschen? Für einen neuen brauchst du wieder einen Fan-Code.')) return;
-    const a = await schreibAnfrage(f, 'fanAustreten', {});
-    if (a && a.ok) sitzungBeenden(a.text);
-  });
+  fanNewsLaden();
   const r = await api('fan', { token: lesen(SPEICHER.token) });
   if (!$('fanNaechste')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
-  if (!r.ok) { $('fanNaechste').innerHTML = `<h2>Nächste Spiele</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; $('fanTeams').innerHTML = ''; $('fanTeams').hidden = true; return; }
-  const lieb = r.lieblinge || [];
+  if (!r.ok) { $('fanNaechste').innerHTML = `<h2>Nächste Spiele</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const lieb = fanKaderMein = r.lieblinge || [];
   const kommend = r.spieltage.filter((x) => x.datum >= r.heute && (!lieb.length || x.kader.some((k) => lieb.includes(k)))).slice(0, 5);
-  $('fanNaechste').innerHTML = `<h2>Nächste Spiele</h2>${kommend.length ? `<ul class="news-liste ev-liste">${kommend.map((x) => `<li class="news-eintrag"><span class="news-icon" aria-hidden="true">${x.heim ? '🏠' : '🏐'}</span>
-      <div><strong>${esc(x.kader.join(', '))}</strong>${x.bezeichnung ? `<span>${esc(x.bezeichnung)}</span>` : ''}<span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>
-        ${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}${liveKnoepfe(x, false).trim()}</div></li>`).join('')}</ul>` : `<p class="hinweis">Gerade ist kein Spiel ${lieb.length ? 'deiner Teams ' : ''}geplant.</p>`}
-    <a class="pb-knopf pb-knopf-umriss" href="#spieltage">Alle Spieltage</a>`;
-  $('fanTeams').innerHTML = `<h2>Meine Teams</h2><form id="formFanTeams" class="formular">${fanKaderWahl(r.kaderListe, lieb)}
-    <button type="submit" class="pb-knopf">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
+  $('fanNaechste').innerHTML = `<h2>Nächste Spiele</h2>${kommend.length ? `<ul class="news-liste ev-liste">${kommend.map(fanSpielHtml).join('')}</ul>` : `<p class="hinweis">Gerade ist kein Spiel ${lieb.length ? 'deiner Teams ' : ''}geplant.</p>`}
+    <a class="pb-knopf pb-knopf-umriss" href="#spieltage">Zum Kalender</a>`;
+}
+/** News für Fans: die Instagram-Beiträge der letzten 7 Tage (höchstens 3). */
+async function fanNewsLaden() {
+  const r = await api('instagram', { token: lesen(SPEICHER.token) }), ziel = $('fanNews');
+  if (!ziel || !r.ok) return;
+  const ab = Date.now() - 7 * 864e5, neu = (r.beitraege || []).filter((x) => Date.parse(x.zeit) >= ab).slice(0, 3);
+  if (!neu.length) return;
+  ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2><div class="fan-news">${neu.map((x) => instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })).join('')}</div></section>`;
+  instaBilderLaden(ziel);
+}
+
+// ── Kalender: nur Spiele, dazu das Kalender-Abo ──
+
+async function fanKalenderLaden() {
+  const r = await api('fan', { token: lesen(SPEICHER.token) }), ziel = $('stInhalt');
+  if (!ziel) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  fanKaderMein = r.lieblinge || [];
+  const nur = fanNurMeine(), alle = r.spieltage.filter((x) => !nur || x.kader.some((k) => fanKaderMein.includes(k)));
+  const liste = (l) => {
+    const monate = {}; l.forEach((x) => { const m = x.datum.slice(0, 7); (monate[m] = monate[m] || []).push(x); });
+    return Object.keys(monate).map((m) => `<h3 class="tag">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map((x) => `<li class="st-eintrag${x.heim ? ' st-heim' : ''}${x.datum < r.heute ? ' st-vorbei' : ''}">
+      <div class="st-datum"><strong>${esc(x.datum.slice(8, 10))}.</strong><span>${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(x.datum + 'T12:00').getDay()]}</span></div>
+      <div class="st-text"><span><strong>${x.heim ? '🏠 ' : ''}${esc(x.kader.join(', '))}</strong>${x.bezeichnung ? ' · ' + esc(x.bezeichnung) : ''}</span><span class="hinweis klein">${x.ort ? '📍 ' + esc(x.ort) : 'Ort folgt'}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span></div><span></span>
+      <div class="st-live">${liveKnoepfe(x, false)}</div></li>`).join('')}</ul>`).join('');
+  };
+  const kommend = alle.filter((x) => x.datum >= r.heute), vorbei = alle.filter((x) => x.datum < r.heute).reverse();
+  ziel.innerHTML = `<section class="karte"><h2>Kalender</h2>
+      <p class="hinweis klein">${nur ? 'Spiele von ' + esc(fanKaderMein.join(', ')) : 'Spiele aller Teams'}. 🏠 = Heimspiel.</p>
+      <details class="fan-abo" id="fanAbo"><summary class="pb-knopf">📅 Kalender-Abo</summary><div id="fanAboInhalt"><p class="hinweis">Wird geladen …</p></div></details>
+      ${kommend.length ? liste(kommend) : '<p class="hinweis">Gerade ist kein Spiel geplant.</p>'}
+      ${vorbei.length ? `<details class="fan-konto fan-vorbei"><summary>Vergangene Spiele (${vorbei.length})</summary>${liste(vorbei)}</details>` : ''}</section>`;
+  fanFilterZeigen(ziel, fanKalenderLaden);
+  $('fanAbo').addEventListener('toggle', () => { if ($('fanAbo').open && !$('fanAbo').dataset.da) { $('fanAbo').dataset.da = '1'; fanAboLaden(); } });
+}
+
+/** Abo-Link: Was darin steht, bestimmt der Server – immer die Spiele der Kader, denen der Fan gerade folgt. */
+async function fanAboLaden() {
+  const r = await api('kalenderAbo', { token: lesen(SPEICHER.token) }), ziel = $('fanAboInhalt');
+  if (!ziel) return;
+  if (!r.ok) { delete $('fanAbo').dataset.da; ziel.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  ziel.innerHTML = `<p class="hinweis klein">Kostenlos: Die Spiele ${fanKaderMein.length ? 'von ' + esc(fanKaderMein.join(', ')) : 'deiner Teams'} erscheinen in deinem Handykalender und bleiben von selbst aktuell. Folgst du noch jemandem, kommen diese Spiele automatisch dazu.</p>
+    <div class="auswahl-gitter"><label class="auswahl"><input type="radio" name="fanAbo" value="spieltage" checked> Alle Spiele</label><label class="auswahl"><input type="radio" name="fanAbo" value="heimspiele"> Nur Heimspiele</label></div>
+    <div class="knopf-reihe" id="fanAboLinks"></div><p class="hinweis klein">Der Link gehört dir, bitte nicht weitergeben.</p>`;
+  const links = () => {
+    const https = API_URL + '?ics=' + encodeURIComponent(r.abo) + '&art=' + ziel.querySelector('[name=fanAbo]:checked').value, webcal = https.replace(/^https:/, 'webcal:');
+    $('fanAboLinks').innerHTML = `<a class="pb-knopf" href="${esc(webcal)}">iPhone / Mac</a><a class="pb-knopf pb-knopf-umriss" href="${esc('https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal))}" target="_blank" rel="noopener">Google / Android</a>
+      <button type="button" class="pb-knopf pb-knopf-umriss">Link kopieren</button>`;
+    const k = $('fanAboLinks').querySelector('button');
+    k.addEventListener('click', async () => { try { await navigator.clipboard.writeText(https); k.textContent = 'Kopiert ✓'; } catch (x) { prompt('Link kopieren:', https); } });
+  };
+  ziel.querySelectorAll('[name=fanAbo]').forEach((x) => x.addEventListener('change', links));
+  links();
+}
+
+// ── Profil: wem ich folge, weiteren Code scannen, Foto, Zugang ──
+
+function fanProfil() {
+  return `<section class="karte" id="fanFolge"><h2>Wem ich folge</h2><p class="hinweis">Wird geladen …</p></section>
+    <section class="karte" id="fanTeams" hidden></section><section class="karte" id="fanBild" hidden></section><div id="fanKontoPlatz"></div>`;
+}
+async function fanProfilLaden() {
+  const r = await api('fan', { token: lesen(SPEICHER.token) }), ziel = $('fanFolge');
+  if (!ziel) return;
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (!r.ok) { ziel.innerHTML = `<h2>Wem ich folge</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  const folgt = r.folgt || []; fanKaderMein = r.lieblinge || [];
+  ziel.innerHTML = `<h2>Wem ich folge</h2>
+    <ul class="liste fan-folge">${folgt.map((f) => `<li><span class="ava" aria-hidden="true">${esc((f.name || '?').charAt(0).toUpperCase())}</span>
+      <div><strong>${esc(f.name)}</strong><span class="hinweis klein">${f.kader.length ? esc(f.kader.join(', ')) : 'derzeit in keinem Kader'}</span></div>
+      ${f.erste ? '<span></span>' : `<button type="button" class="pb-knopf pb-knopf-umriss" data-entfolgen="${esc(f.id)}" data-name="${esc(f.name)}">Entfolgen</button>`}</li>`).join('')}</ul>
+    <button type="button" class="pb-knopf" id="fanScan">Weiteren Fan-Code scannen</button>
+    <p class="hinweis klein">Kennst du noch jemanden bei uns? Lass dir einen Fan-Code zeigen, dann siehst du auch diese Spiele.</p>
+    <p class="meldung" id="fanFolgeMeldung" role="status" aria-live="polite"></p>`;
+  $('fanScan').addEventListener('click', fanScannen);
+  ziel.querySelectorAll('[data-entfolgen]').forEach((k) => k.addEventListener('click', async () => {
+    if (!window.confirm(`${k.dataset.name} nicht mehr folgen? Zum Wieder-Folgen brauchst du einen neuen Code.`)) return;
+    k.disabled = true;
+    const a = await api('fanEntfolgen', { token: lesen(SPEICHER.token), id: k.dataset.entfolgen });
+    if (!$('fanFolge')) return;
+    if (a.ok) await fanProfilLaden(); else k.disabled = false;
+    fanFolgeMeldung(a);
+  }));
+  if (!folgt.some((f) => f.kader.length)) {   // z. B. Person ohne Kader: Teams selbst wählen wie bisher
+    $('fanTeams').hidden = false;
+    $('fanTeams').innerHTML = `<h2>Meine Teams</h2><form id="formFanTeams" class="formular">${fanKaderWahl(r.kaderListe, fanKaderMein)}
+      <button type="submit" class="pb-knopf">Speichern</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
+    $('formFanTeams').addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(e.target, 'fanKader', { kader: fanGewaehlt(e.target) }, (a) => { fanKaderMein = a.lieblinge || []; }); });
+  } else $('fanTeams').hidden = true;
+  if (r.selbst) {
+    $('fanKontoPlatz').innerHTML = '<section class="karte"><p class="hinweis klein">Das ist dein eigener Fan-Zugang. Er ist mit deinem Mitgliedsprofil verknüpft, deshalb folgst du dir selbst. Alles andere siehst du hier genau wie ein Fan.</p></section>';
+    return;
+  }
   fanBildZeigen(r);
-  $('formFanTeams').addEventListener('submit', async (e) => {
+  $('fanKontoPlatz').innerHTML = `<section class="karte"><details class="fan-konto"><summary>Mein Fan-Zugang</summary>
+      <p class="hinweis klein">Der Verein speichert deinen Namen, wem du folgst und dein Foto, falls du eines hochlädst – sonst nichts. Du kannst den Zugang jederzeit selbst löschen.</p>
+      <form id="formFanWeg" class="formular"><button type="submit" class="pb-knopf pb-knopf-umriss">Zugang löschen</button><p class="meldung" role="status" aria-live="polite"></p></form></details></section>`;
+  $('formFanWeg').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const g = e.target, a = await schreibAnfrage(g, 'fanKader', { kader: fanGewaehlt(g) });
-    if (!a || !a.ok) return;
-    benutzer = Object.assign({}, benutzer, { lieblinge: a.lieblinge });
-    schreiben(SPEICHER.benutzer, JSON.stringify(benutzer));
-    setTimeout(() => { if ($('fanTeams')) fanStartNeu(); }, 700);
+    if (!window.confirm('Fan-Zugang wirklich löschen? Für einen neuen brauchst du wieder einen Fan-Code.')) return;
+    const a = await schreibAnfrage(e.target, 'fanAustreten', {});
+    if (a && a.ok) sitzungBeenden(a.text);
   });
 }
+function fanFolgeMeldung(a) {
+  const m = $('fanFolgeMeldung');
+  if (m) { m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok); }
+}
+
+// ── 0.9.63: Fan-Code in der App scannen (Kamera, Foto oder Link) ──
+// Nötig, weil die App am Startbildschirm des iPhones eine eigene Anmeldung hat: Die normale Kamera würde Safari öffnen.
+
+/** jsQR (Apache-2.0, vendor/jsqr) nur laden, wenn das Gerät QR-Codes nicht selbst lesen kann. */
+let jsqrVersprechen = null;
+function jsqrLaden() {
+  if (!jsqrVersprechen) jsqrVersprechen = new Promise((gut, schlecht) => {
+    const s = document.createElement('script'); s.src = 'vendor/jsqr/jsQR.js';
+    s.onload = () => (window.jsQR ? gut(window.jsQR) : schlecht(new Error('QR-Leser nicht geladen.')));
+    s.onerror = () => { jsqrVersprechen = null; schlecht(new Error('QR-Leser nicht geladen. Bitte Internetverbindung prüfen.')); };
+    document.head.appendChild(s);
+  });
+  return jsqrVersprechen;
+}
+async function qrLeser() {
+  try {
+    if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+      const d = new window.BarcodeDetector({ formats: ['qr_code'] });
+      return async (leinwand) => { const l = await d.detect(leinwand); return l.length ? l[0].rawValue : ''; };
+    }
+  } catch (x) { /* dann jsQR */ }
+  const jsQR = await jsqrLaden();
+  return async (leinwand) => {
+    const b = leinwand.getContext('2d').getImageData(0, 0, leinwand.width, leinwand.height), t = jsQR(b.data, b.width, b.height);
+    return t ? t.data : '';
+  };
+}
+function fanCodeAus(text) { const m = /#fan=([a-f0-9]{32,})/i.exec(String(text || '')); return m ? m[1] : ''; }
+
+function fanScannen() {
+  const d = document.createElement('dialog');
+  d.className = 'fs-dialog fan-scan'; d.setAttribute('aria-label', 'Fan-Code scannen');
+  d.innerHTML = `<h2>Fan-Code scannen</h2><div class="fan-kamera" hidden><video playsinline muted autoplay></video><i aria-hidden="true"></i></div>
+    <p class="hinweis" data-scan="status" role="status" aria-live="polite">Kamera wird gestartet …</p>
+    <div class="knopf-reihe"><label class="pb-knopf pb-knopf-umriss" for="fanScanBild">Bild auswählen</label><input type="file" accept="image/*" id="fanScanBild" class="nur-vorlesen">
+      <button type="button" class="pb-knopf pb-knopf-umriss" data-scan="zu">Schließen</button></div>
+    <form class="formular" data-scan="link"><label>Oder Link einfügen<input name="link" inputmode="url" autocomplete="off" placeholder="https://…#fan=…"></label><button type="submit" class="pb-knopf pb-knopf-umriss">Weiter</button></form>`;
+  document.body.appendChild(d);
+  const status = d.querySelector('[data-scan=status]'), video = d.querySelector('video'), leinwand = document.createElement('canvas');
+  let strom = null, zu = false, uhr = 0;
+  const melden = (t, f) => { status.textContent = t; status.classList.toggle('fehler', !!f); status.classList.toggle('meldung', !!f); };
+  const schluss = () => { zu = true; clearTimeout(uhr); if (strom) strom.getTracks().forEach((x) => x.stop()); strom = null; if (d.open) d.close(); d.remove(); };
+  const gefunden = (text) => {
+    const code = fanCodeAus(text);
+    if (!code) { melden('Das ist kein Fan-Code vom USC Eugendorf Volleyball.', true); return false; }
+    schluss(); fanFolgenFragen(code); return true;
+  };
+  const malen = (quelle, b, h, max) => { const f = Math.min(1, max / Math.max(b, h)); leinwand.width = Math.max(1, Math.round(b * f)); leinwand.height = Math.max(1, Math.round(h * f)); leinwand.getContext('2d', { willReadFrequently: true }).drawImage(quelle, 0, 0, leinwand.width, leinwand.height); };
+  d.addEventListener('close', () => { if (!zu) schluss(); });
+  d.querySelector('[data-scan=zu]').addEventListener('click', schluss);
+  d.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); gefunden(e.target.link.value); });
+  d.querySelector('#fanScanBild').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    melden('Bild wird gelesen …');
+    const url = URL.createObjectURL(f);
+    try {
+      const lesenQr = await qrLeser(), img = new Image(); img.src = url; await img.decode();
+      let text = '';
+      for (const max of [1000, 600, 1800]) { if (text) break; malen(img, img.naturalWidth, img.naturalHeight, max); text = await lesenQr(leinwand); }   // je nach Bild klappt eine andere Größe
+      if (zu) return;
+      if (text) gefunden(text); else melden('In diesem Bild ist kein QR-Code zu erkennen.', true);
+    } catch (x) { if (!zu) melden(/QR-Leser/.test(x.message || '') ? x.message : 'Dieses Bild kann nicht gelesen werden.', true); } finally { URL.revokeObjectURL(url); }
+  });
+  d.showModal();
+  (async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { melden('Hier ist keine Kamera verfügbar. Wähle ein Bild des Codes aus oder füge den Link ein.'); return; }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (zu) { s.getTracks().forEach((x) => x.stop()); return; }
+      strom = s; video.srcObject = s; d.querySelector('.fan-kamera').hidden = false;
+      await video.play().catch(() => {});
+    } catch (x) { if (!zu) melden(x && x.name === 'NotAllowedError' ? 'Die Kamera ist nicht freigegeben. Erlaube sie in den Einstellungen, wähle ein Bild des Codes aus oder füge den Link ein.' : 'Die Kamera lässt sich nicht öffnen. Wähle ein Bild des Codes aus oder füge den Link ein.'); return; }
+    let lesenQr;
+    try { lesenQr = await qrLeser(); } catch (x) { if (!zu) melden(x.message, true); return; }
+    if (zu) return;
+    melden('Halte die Kamera auf den Fan-Code.');
+    const blick = async () => {
+      if (zu) return;
+      if (video.videoWidth) { try { malen(video, video.videoWidth, video.videoHeight, 640); const text = await lesenQr(leinwand); if (zu || (text && gefunden(text))) return; } catch (x) { /* nächstes Bild */ } }
+      uhr = setTimeout(blick, 180);
+    };
+    blick();
+  })();
+}
+
+/** Code gelesen: zeigen, wem man folgen würde, dann bestätigen. */
+async function fanFolgenFragen(code, danach) {
+  const d = document.createElement('dialog');
+  d.className = 'fan-dialog fan-scan'; d.innerHTML = '<p class="hinweis">Code wird geprüft …</p>';
+  document.body.appendChild(d);
+  const zu = () => { if (d.open) d.close(); d.remove(); };
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  const p = await api('fanPruefen', { code });
+  if (!d.isConnected) return;
+  if (!p.ok) { d.innerHTML = `<h2>Fan-Code</h2><p class="meldung fehler">${esc(p.text || 'Das hat nicht geklappt.')}</p><button type="button" class="pb-knopf">Schließen</button>`; d.querySelector('button').addEventListener('click', zu); return; }
+  d.innerHTML = `<h2>${esc(p.von)} folgen?</h2><p>${(p.kader || []).length ? 'Du siehst dann auch die Spiele von ' + esc(p.kader.join(', ')) + '.' : 'Diese Person ist derzeit in keinem Kader.'}</p>
+    <p class="hinweis klein">${esc(p.von)} sieht deinen Namen und dein Foto, falls du eines hochgeladen hast.</p>
+    <form class="formular"><div class="knopf-reihe"><button type="submit" class="pb-knopf">Folgen</button><button type="button" class="pb-knopf pb-knopf-umriss">Abbrechen</button></div><p class="meldung" role="status" aria-live="polite"></p></form>`;
+  d.querySelector('button[type=button]').addEventListener('click', zu);
+  d.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const a = await schreibAnfrage(e.target, 'fanFolgen', { code });
+    if (!a || !a.ok) return;
+    zu();
+    if (danach) danach();
+    if ($('fanFolge')) { await fanProfilLaden(); fanFolgeMeldung(a); } else kurzMeldung(a.text);
+  });
+}
+
 /** 0.9.50: Freiwilliges Foto des Fans – sehen nur das einladende Mitglied und der Vorstand. */
 function fanBildZeigen(r) {
   const k = $('fanBild');
@@ -82,7 +290,7 @@ function fanBildZeigen(r) {
   k.innerHTML = `<h2>Mein Foto</h2><div class="pb-reihe"><span class="ava ava-gross">${r.bild ? `<img src="${esc(r.bild)}" alt="Dein Foto">` : esc((benutzer.name || '?').charAt(0).toUpperCase())}</span>
       <div class="pb-knoepfe"><label class="pb-knopf" for="fanBildDatei"><span>${r.bild ? 'Foto ändern' : 'Foto hochladen'}</span></label><input type="file" accept="image/*" id="fanBildDatei" class="nur-vorlesen">
         ${r.bild ? '<button type="button" class="pb-knopf pb-knopf-umriss" id="fanBildWeg">Entfernen</button>' : ''}</div></div>
-    <label class="auswahl"><input type="checkbox" id="fanBildJa"> <span>${esc(r.von || 'Wer mich eingeladen hat')} und der Vorstand dürfen mein Foto sehen (bei Kindern: Zustimmung eines Elternteils).</span></label>
+    <label class="auswahl"><input type="checkbox" id="fanBildJa"> <span>${esc((r.folgt || []).map((f) => f.name).join(', ') || r.von || 'Wer mich eingeladen hat')} und der Vorstand dürfen mein Foto sehen, ebenso alle, denen ich später folge (bei Kindern: Zustimmung eines Elternteils).</span></label>
     <p class="hinweis klein">Freiwillig. Andere Mitglieder und Fans sehen es nicht.</p><p class="meldung" role="status" aria-live="polite"></p>`;
   const m = k.querySelector('.meldung'), zeig = (t, f) => { m.textContent = t; m.classList.toggle('fehler', !!f); };
   const senden = async (d) => {
@@ -104,7 +312,6 @@ function fanBildZeigen(r) {
   });
   if ($('fanBildWeg')) $('fanBildWeg').addEventListener('click', () => senden({ entfernen: true }));
 }
-function fanStartNeu() { if ($('seite').dataset.seite === 'start') seiteZeichnen(); }
 function fanKaderWahl(liste, gewaehlt) {
   return `<fieldset class="hallen-wahl"><legend>Welche Teams interessieren dich?</legend><div class="auswahl-gitter">${(liste || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${gewaehlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>`;
 }
@@ -119,6 +326,15 @@ async function fanZeigen(code) {
   const v = $('ansichtEinladung');
   v.hidden = false;
   v.innerHTML = '<h2>Willkommen!</h2><p class="hinweis">QR-Code wird geprüft …</p>';
+  const da = lesen(SPEICHER.token) ? benutzerAusSpeicher() : null;
+  if (da && ansichtMoeglich(da, 'fan')) {   // 0.9.63: Fan (oder App-Betreuung) löst einen weiteren Code ein
+    history.replaceState(null, '', location.pathname);
+    v.hidden = true;
+    schreiben('usce.ansicht', 'fan'); location.hash = '#profil';
+    appZeigen(da);
+    fanFolgenFragen(code);
+    return;
+  }
   if (lesen(SPEICHER.token)) {
     v.innerHTML = `<h2>Fan-Zugang</h2><p>Auf diesem Gerät ist schon jemand in der App angemeldet. Bitte den QR-Code auf einem anderen Handy scannen – oder hier zuerst abmelden.</p>
       <button type="button" class="pb-knopf pb-knopf-umriss" id="knopfFanZurueck">Zur App</button>`;
@@ -128,10 +344,10 @@ async function fanZeigen(code) {
   const p = await api('fanPruefen', { code });
   if (!p.ok) { v.innerHTML = `<h2>Fan-Zugang</h2><p class="meldung fehler">${esc(p.text)}</p>`; return; }
   v.innerHTML = `<h2>Werde Fan des USC Eugendorf Volleyball</h2>
-    <p>${esc(p.von)} lädt dich ein. Du siehst alle Spieltage, Livestreams und unser Instagram – ohne E-Mail und ohne Passwort.</p>
+    <p>${esc(p.von)} lädt dich ein. Du siehst ${(p.kader || []).length ? 'die Spiele von ' + esc(p.kader.join(', ')) : 'alle Spieltage'}, Livestreams und unser Instagram – ohne E-Mail und ohne Passwort.</p>
     <form id="formFanEin" class="formular" novalidate><label>Dein Name<input name="name" autocomplete="nickname" required maxlength="40" placeholder="Vorname genügt"></label>
-      ${fanKaderWahl(p.kaderListe, [])}
-      <p class="hinweis klein">Gespeichert werden nur dein Name, deine Teams und wer dich eingeladen hat, später auf Wunsch auch ein Foto. Der Code gilt einmal.</p>
+      ${(p.kader || []).length ? '' : fanKaderWahl(p.kaderListe, [])}
+      <p class="hinweis klein">Gespeichert werden nur dein Name und wem du folgst, später auf Wunsch auch ein Foto. Der Code gilt einmal. Weitere Codes kannst du danach in der App scannen.</p>
       <button type="submit" class="pb-knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p></form>`;
   const f = $('formFanEin');
   f.addEventListener('submit', async (e) => {
@@ -155,7 +371,7 @@ async function fanZeigen(code) {
 function fanKarteHtml(b) {
   const alle = ansicht(b) === 'obmann', profil = ansicht(b) === 'spieler';
   return `<section class="karte" id="fanKarte"${profil ? ' data-koepfe="1"' : ''}><h2>${profil ? 'Meine Fans' : 'Fans'}</h2>
-      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen Spieltage, Livestreams und Instagram – keine Namen, Bilder oder Chats. Du kannst beliebig viele einladen. Ein Code gilt für eine Person, 7 Tage.</p>
+      <p class="hinweis klein">Lade Familie und Freunde als Fans ein: Sie sehen die Spiele deiner Teams, Livestreams und Instagram – keine Namen, Bilder oder Chats. Du kannst beliebig viele einladen. Ein Code gilt für eine Person, 7 Tage.</p>
       <div class="knopf-reihe"><button type="button" class="pb-knopf" id="fanNeu">Fan einladen</button>
         ${profil ? '' : `<button type="button" class="pb-knopf pb-knopf-umriss" id="fanListeKnopf">${alle ? 'Alle Fans' : 'Meine Fans'}</button>`}</div>
       <p class="meldung" id="fanMeldung" role="status" aria-live="polite"></p><div id="fanQr"></div><div id="fanListe"></div></section>`;
@@ -189,8 +405,8 @@ async function fanListeLaden() {
   const knopf = (x, art, text) => `<button type="button" class="pb-knopf pb-knopf-umriss" data-fan="${esc(x.id)}" data-art="${art}" data-name="${esc(x.name)}">${text}</button>`;
   const ava = (x) => { if (x.k && !bildSpeicher[x.k]) delete bildSpeicher[x.k]; return `<span class="ava"${x.k ? ` data-pk="${esc(x.k)}"` : ''}>${esc((x.name || '?').charAt(0).toUpperCase())}</span>`; };   // fehlende Fotos neu fragen
   const zeile = (x) => `<li data-fan-zeile="${esc(x.id)}"><div class="fan-kopfzeile">${x.status === 'Offen' ? '' : ava(x)}<div><strong>${esc(x.name || 'Offener Code')}</strong>
-      <span class="hinweis klein">${[x.status === 'Offen' ? 'gültig bis ' + tag(x.bis) : x.status === 'Gesperrt' ? 'gesperrt' : 'Fan seit ' + tag(x.seit), x.von ? 'eingeladen von ' + x.von : ''].filter(Boolean).map(esc).join(' · ')}</span></div></div>
-      <span class="knopf-reihe">${!r.kannAendern ? '' : x.status === 'Offen' ? knopf(x, 'zurueckziehen', 'Zurückziehen') : x.status === 'Aktiv' ? knopf(x, 'sperren', 'Sperren') : obmann ? knopf(x, 'entsperren', 'Freigeben') : ''}${obmann && x.status !== 'Offen' ? knopf(x, 'loeschen', 'Löschen') : ''}</span></li>`;
+      <span class="hinweis klein">${[x.status === 'Offen' ? 'gültig bis ' + tag(x.bis) : x.status === 'Gesperrt' ? 'gesperrt' : x.status === 'Folgt' ? 'folgt seit ' + tag(x.seit) : 'Fan seit ' + tag(x.seit), x.von ? (x.status === 'Folgt' ? 'Code von ' : 'eingeladen von ') + x.von : ''].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+      <span class="knopf-reihe">${!r.kannAendern ? '' : x.status === 'Offen' ? knopf(x, 'zurueckziehen', 'Zurückziehen') : x.status === 'Folgt' ? knopf(x, 'entfernen', 'Entfernen') : x.status === 'Aktiv' ? knopf(x, 'sperren', 'Sperren') : obmann ? knopf(x, 'entsperren', 'Freigeben') : ''}${obmann && !['Offen', 'Folgt'].includes(x.status) ? knopf(x, 'loeschen', 'Löschen') : ''}</span></li>`;
   const fans = r.liste.filter((x) => x.status !== 'Offen'), offen = r.liste.filter((x) => x.status === 'Offen');
   // Eigene Fans: Köpfe mit Foto und Name (Basti 22.12.), Tipp zeigt Details und „Sperren“. Obmann: Liste mit einladender Person.
   ziel.innerHTML = !r.alle && r.liste.length ? `${fans.length ? `<div class="koepfe fan-koepfe">${fans.map((x) => `<button type="button" class="fan-kopf" data-fan-kopf="${esc(x.id)}" aria-expanded="false"><span class="pkopf${x.status === 'Gesperrt' ? ' pkopf-ab' : ''}">${ava(x)}<span class="fan-name">${esc(x.name)}</span></span></button>`).join('')}</div>` : '<p class="hinweis">Noch keine Fans von dir eingeladen.</p>'}

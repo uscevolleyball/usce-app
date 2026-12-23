@@ -34,7 +34,7 @@ const TRIKOT_P = { ok: true, sponsoren: [], preis: 40, karten: [{ id: 'M0001', v
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); if (!localStorage.getItem('usce.ansicht')) localStorage.setItem('usce.ansicht', 'obmann'); } catch (e) { /* leer */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); if (!localStorage.getItem('usce.ansicht')) localStorage.setItem('usce.startansicht', 'zuletzt'), localStorage.setItem('usce.ansicht', 'obmann'); } catch (e) { /* leer */ } });
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
@@ -104,7 +104,7 @@ const TRIKOT_P = { ok: true, sponsoren: [], preis: 40, karten: [{ id: 'M0001', v
     const gr = aufrufe.find(a => a.aktion === 'trikotGruppe');
     ok(gr && gr.kader.join() === 'U13,U14,U16 T2' && gr.design.join() === 't@x.at' && gr.ohneNummern === false, name + ': Gruppe gespeichert');
     // Profil (Ansicht Mitglied)
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'spieler'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); });
     await page.evaluate(() => { location.hash = '#profil'; }); await page.reload();
     await page.waitForSelector('.tr-profil .tr-var img[src^="data:image"]');
     const opts = await page.$$eval('.tr-profil select[name=nummer] option', l => l.map(o => o.value));
