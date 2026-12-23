@@ -16,7 +16,7 @@ const B = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen:
 const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['U18'] };
 const termin = (id, n) => ({ id, datum: iso(n), beginn: '18:00', ende: '20:00', training: 'U18', kader: 'U18', ort: 'MS Eugendorf', halle: 'MSE', haupt: 'Bammer Philipp',
   status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Haupttrainer:in', name: 'Bammer Philipp' }] });
-const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp', 'Ibertsberger Sebastian', 'Walter Wolf'], rueckblick: [termin('alt', -3)], termine: [termin('a1', 1), termin('a2', 8)] });
+const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp', 'Ibertsberger Sebastian', 'Walter Wolf'], rueckblick: [termin('alt', -3)], termine: [termin('a1', 1), termin('a2', 8), Object.assign(termin('ft', 3), { training: 'Ferientraining U18', ende: '24:00', ferientraining: true, kannBearbeiten: true })] });
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -87,6 +87,12 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8779/#termine/a1'); await page.reload(); await page.waitForSelector('.td');
     ok(!(await page.$('.td-stift')), name + ': Trainer-Ansicht ohne Stift');
+    // 0.9.75: eigenes Ferientraining bearbeiten – nur Ort und Zeit, nur dieser Termin
+    await page.evaluate(() => { location.hash = '#termine/ft'; }); await page.waitForSelector('.td-stift'); await page.click('.td-stift'); await page.waitForSelector('dialog.tb-dialog[open]');
+    ok(await page.evaluate(() => !/ferien/.test(location.hash)) && !(await page.isVisible('#formTerminBearbeiten [name=haupt]')) && !(await page.isVisible('.tb-umfang')) && await page.inputValue('#formTerminBearbeiten [name=ende]') === '00:00', name + ': Ferientraining: Ort und Zeit, kein Ferienplan');
+    await page.screenshot({ path: `${OUT}/${name}-tb-ferien.png` });
+    await page.fill('#formTerminBearbeiten [name=ende]', '21:00'); await page.click('#formTerminBearbeiten button[type=submit]'); await page.waitForSelector('.tb-frage:not([hidden]) [data-ja]'); await page.click('.tb-frage [data-ja]'); await page.waitForSelector('.tb-frage [data-ok]');
+    const s3 = aufrufe.filter(a => a.aktion === 'terminBearbeiten' && !a.vorschau).pop(); ok(s3.id === 'ft' && s3.ende === '21:00' && s3.zukunft === false, name + ': Ferientraining gespeichert'); await page.click('.tb-frage [data-ok]');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein Überlauf');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' / '));
     await ctx.close();
