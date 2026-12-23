@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.67';
+const APP_VERSION = '0.9.68';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -460,7 +460,7 @@ const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExt
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
 let regelGeprueft = false;
-let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'ab' | '' } für Haupttrainer:innen, sonst null
+let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
 const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
 const VORRAT = new Map();                 // Schlüssel → { zeit, antwort (Promise) }
 const VORRAT_GUELTIG = 5 * 60000;         // älter = nicht mehr verwenden
@@ -2100,7 +2100,7 @@ function terminAktionen(t) {
           <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' && !krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab' && !krank}">Absagen</button>
           <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
         </div>
-        ${t.meineAuto ? `<p class="hinweis klein auto-hinweis">${t.meineAntwort === 'zu' ? 'Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.' : 'Du giltst als abgesagt, bis du auf „Zusagen“ tippst.'}</p>` : ''}
+        ${t.meineAuto ? `<p class="hinweis klein auto-hinweis">Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.</p>` : ''}
         ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
         <div class="absage-grund" hidden>
           <label>Grund${t.pflicht ? ' (Pflicht in diesem Kader)' : ''} <select name="abgrund" data-pflicht="${t.pflicht ? '1' : ''}">
@@ -2590,7 +2590,7 @@ function terminDetail(t, mitAktionen) {
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
       ${istTeamTermin(t) ? trainerTeamHtml(t, mitAktionen) : t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
       ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
-      ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'gilt automatisch als abgesagt') : ''}
+      ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'bleibt uneingetragen') : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z, mitAktionen && t.kannUmtragen) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
@@ -6078,7 +6078,7 @@ async function regelPflichtPruefen() {
 // ── 0.9.67 (Basti 23.12.): „Zusagen“ oder „Absagen“ – was gilt, wenn ein Mitglied nicht antwortet ──
 
 const STANDARD_TEXT = {
-  ab: 'Dein Kader muss aktiv <strong>zusagen</strong>. Wer nicht antwortet, gilt als abgesagt.',
+  offen: 'Dein Kader muss aktiv <strong>zusagen</strong>. Wer nicht antwortet, bleibt uneingetragen.',
   zu: 'Dein Kader muss aktiv <strong>absagen</strong>. Wer nicht antwortet, gilt als zugesagt.',
   '': 'Noch nicht gewählt: Wer nicht antwortet, steht in keiner Liste.'
 };
@@ -6107,7 +6107,7 @@ async function standardSpeichern(m) {
   if (r.ok) standardGeaendert();
 }
 document.querySelectorAll('#menueStandard [data-standard]').forEach((k) => k.addEventListener('click', () => standardSpeichern(k.dataset.standard)));
-$('standardSchalter').addEventListener('click', () => { if (zusageStandard) standardSpeichern(zusageStandard.m === 'zu' ? 'ab' : 'zu'); });
+$('standardSchalter').addEventListener('click', () => { if (zusageStandard) standardSpeichern(zusageStandard.m === 'zu' ? 'offen' : 'zu'); });
 
 /** Neue Wahl gilt: Termine frisch holen, auch wenn sie gerade offen sind. */
 function standardGeaendert() {
@@ -6160,7 +6160,7 @@ function regelDialog(liste, standard, pflicht, fertig, frage) {
   const frageHtml = !frage ? '' : `<form class="regel-form standard-form">
       <h3>${nurFrage ? 'Muss dein Kader zusagen oder absagen?' : 'Zusagen oder absagen?'}</h3>
       <p class="hinweis klein">Gilt für alle kommenden Termine, bei denen du Haupttrainer:in bist, auch für neue. Antworten, die schon da sind, bleiben.</p>
-      <label class="standard-wahl"><input type="radio" name="m" value="ab" required><span><strong>Zusagen</strong><span class="hinweis klein">Alle gelten als abgesagt, bis sie auf „Zusagen“ tippen.</span></span></label>
+      <label class="standard-wahl"><input type="radio" name="m" value="offen" required><span><strong>Zusagen</strong><span class="hinweis klein">Alle bleiben uneingetragen, bis sie selbst zu- oder absagen.</span></span></label>
       <label class="standard-wahl"><input type="radio" name="m" value="zu"><span><strong>Absagen</strong><span class="hinweis klein">Alle gelten als zugesagt, bis sie auf „Absagen“ tippen.</span></span></label>
       <button type="submit" class="knopf knopf-klein">Speichern</button>
       <p class="hinweis klein">Umschalten geht jederzeit im Menü ☰.</p>

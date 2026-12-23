@@ -2158,7 +2158,7 @@ body.mit-ansicht .kopf > .ansicht-leiste { padding-right: 18px; }
   background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.03) 48%, rgba(255,255,255,.09)), color-mix(in srgb, var(--gruen) 55%, transparent); box-shadow: var(--glas); }
 .standard-schalter span { position: absolute; left: 3px; top: 3px; width: 32px; height: 32px; border-radius: 50%; transform: translateX(18px); transition: transform .22s cubic-bezier(.3, .8, .3, 1);
   background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.08) 48%, rgba(255,255,255,.25)), linear-gradient(180deg, #b8923a, #d5ae49); box-shadow: var(--glas); }
-.standard-schalter[data-m="ab"] span { transform: translateX(0); }
+.standard-schalter[data-m="offen"] span { transform: translateX(0); }
 .standard-schalter[data-m="zu"] span { transform: translateX(34px); }
 .standard-schalter:focus-visible, .standard-wort:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #menueStandard .hinweis { margin: 8px 0 0; }
