@@ -119,7 +119,7 @@ const THEMEN = [
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
     text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
-      'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong> (dann nur absagen, wenn du nicht kommst) oder <strong>giltst als abgesagt</strong>, bis du zusagst. Das steht direkt bei den Knöpfen.',
+      'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
@@ -184,7 +184,7 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-standard', kapitel: 'trainer', titel: 'Muss mein Kader zusagen oder absagen?', seiten: [],
     text: ['Als Haupttrainer:in legst du fest, was gilt, wenn jemand nicht antwortet. Die App fragt dich beim ersten Anmelden, ändern kannst du es jederzeit im Menü ☰ mit dem Schalter <strong>„Mein Kader muss aktiv …“</strong>.',
-      '<strong>Zusagen</strong>: Alle gelten als abgesagt, bis sie selbst auf „Zusagen“ tippen. Zwei Tage vorher erinnert die Startseite daran.',
+      '<strong>Zusagen</strong>: Alle bleiben uneingetragen, bis sie selbst zu- oder absagen. Die Startseite erinnert daran. Verlangst du bei Absagen eine Begründung, gilt das wie bisher.',
       '<strong>Absagen</strong>: Alle gelten als zugesagt, bis sie selbst auf „Absagen“ oder „Krank“ tippen.',
       'Das gilt für alle kommenden Trainings, bei denen du Haupttrainer:in bist, und für die Turniere deines Kaders, auch für neu erstellte. Eigene Antworten und vergangene Termine ändern sich beim Umschalten nicht. Vereinsfeste und Buffetdienste sind nicht betroffen.',
       'In der Anwesenheit zählt eine automatische Zusage als teilgenommen. War jemand doch nicht da, ziehst du das Bild im Termin zu „Absagen“.'],
@@ -697,9 +697,9 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.67', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.68', titel: '✨ Update vom 23. Dezember', punkte: [
     { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
-    { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen automatisch zugesagt oder giltst als abgesagt, bis du zusagst. Was gilt, steht im Termin bei den Knöpfen.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'grund', text: 'Dein Profil öffnest du jetzt mit deinem Profilbild oben, in jeder Ansicht. Den Reiter Profil unten gibt es nicht mehr.', thema: 'profil' },
     { kapitel: 'fan', text: 'Dein Profil öffnest du jetzt mit deinem Bild oben statt mit dem Reiter unten.', thema: 'f-folgen' },
     { kapitel: 'spieler', text: 'Social Media: Bei verknüpften Konten steht jetzt der Kontoname, bei Instagram mit dem bunten Logo.', thema: 'profil' },

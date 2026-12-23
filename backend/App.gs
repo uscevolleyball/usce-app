@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.67',
+  VERSION: '0.9.68',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -721,7 +721,7 @@ function appTermine_(b, a) {
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     if (t.kannErsatz || t.kannAssistenz) t.belegt = belegt(t);   // 0.9.53: wer zur selben Zeit ein anderes Training leitet
     // Zu-/Absagen: Spieler:in sieht die eigene Antwort, Trainer:innen/Obmann die Liste
-    var zs = appZusagenVoll_(o, t, zusagen[t.id] || []);   // 0.9.67: samt automatischer Zu- bzw. Absagen
+    var zs = appZusagenVoll_(o, t, zusagen[t.id] || []);   // 0.9.67: samt automatischer Zusagen
     if (t.status === 'geplant') t.standard = appStandardFuer_(o, t);
     if (spieler) {
       var meine = appMeineAntwort_(zs, b);
@@ -2654,7 +2654,7 @@ function appZusage_(b, a) {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
-  if (!antwort && standard) return { ok: true, antwort: standard, auto: true, text: 'Antwort zurückgenommen. Es gilt wieder automatisch: ' + (standard === 'zu' ? 'zugesagt.' : 'abgesagt.') };
+  if (!antwort && standard === 'zu') return { ok: true, antwort: 'zu', auto: true, text: 'Antwort zurückgenommen. Es gilt wieder automatisch: zugesagt.' };
   return { ok: true, antwort: antwort, spaet: spaet, text: antwort === 'zu' ? 'Zugesagt.' + (ampelText ? ' ' + ampelText : '') : antwort === 'ab' ? 'Abgesagt' + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '.' : 'Antwort zurückgenommen.' };
 }
 
@@ -2692,14 +2692,10 @@ var APP_ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule
 function appZusagenListe_(zs, mitGrund) {
   var ab = zs.filter(function (x) { return x.antwort === 'ab'; });
   var r = { zu: zs.filter(function (x) { return x.antwort === 'zu'; }).map(function (x) { return x.name; }), ab: ab.map(function (x) { return x.name; }) };
-  if (mitGrund) {
-    r.abText = ab.filter(function (x) { return !x.auto; }).map(function (x) {
-      var g = [APP_ABSAGE_GRUENDE[x.grund] || '', x.kommentar].filter(String).join(': ');
-      return x.name + (g ? ' (' + g + ')' : '');
-    });
-    var ohne = ab.filter(function (x) { return x.auto; }).length;   // 0.9.67
-    if (ohne) r.abText.push(ohne + ' ohne Zusage');
-  }
+  if (mitGrund) r.abText = ab.map(function (x) {
+    var g = [APP_ABSAGE_GRUENDE[x.grund] || '', x.kommentar].filter(String).join(': ');
+    return x.name + (g ? ' (' + g + ')' : '');
+  });
   // 0.9.15: Köpfe (Profilbild-Schlüssel, Spitzname oder Vorname) für die runde Bilderliste
   if (typeof appPersonKopf_ === 'function') r.koepfe = zs.map(function (x) {
     if (!x.h) return appPersonKopf_(x.email, x.name, x.antwort);

@@ -58,21 +58,23 @@ r = sage(uwe, 'm1', ''); pruef(r.ok && r.antwort === 'zu' && r.auto, 'zurückgen
 sage(mama, 'm1', 'ab', { fuer: 'M0010' }); gleich(z(alsTrainer('m1')), [['Eltern Tom', 'Extern Edi', 'Ulm Uwe'], ['Eltern Eva']], 'Geschwister getrennt');
 pruef(alsKind('m1', 'M0010').meineAntwort === 'ab' && alsKind('m1', 'M0011').meineAntwort === 'zu', 'je Kind');
 
-// ── Umschalten auf „Zusagen“: alle gelten als abgesagt, eigene Antworten bleiben ──
+// ── Umschalten auf „Zusagen“: alle ohne Antwort sind uneingetragen, eigene Antworten bleiben ──
 sage(edi, 'm1', 'zu');
 ctx.Utilities.formatDate = ((alt) => (d, tz, f) => (f === 'HH:mm' ? '12:05' : alt(d, tz, f)))(ctx.Utilities.formatDate);
-r = call({ aktion: 'zusageStandard', token: philipp, m: 'ab' }); pruef(r.ok && /abgesagt, bis sie zusagen/.test(r.text), r.text);
-t = alsTrainer('m1'); gleich(z(t), [['Extern Edi'], ['Eltern Eva', 'Eltern Tom', 'Ulm Uwe']], 'eigene Zusage bleibt, Rest abgesagt');
-gleich(t.zusagen.abText, ['Eltern Eva', '2 ohne Zusage'], 'Text ohne lange Namensliste');
-t = alsUwe('m2'); pruef(t.meineAntwort === 'ab' && t.meineAuto, 'Uwe: automatisch abgesagt');
-// Startseite: erinnert ans Zusagen, meldet automatische Absagen nicht als Absage
+r = call({ aktion: 'zusageStandard', token: philipp, m: 'offen' }); pruef(r.ok && /uneingetragen, bis sie zu- oder absagen/.test(r.text), r.text);
+t = alsTrainer('m1'); gleich(z(t), [['Extern Edi'], ['Eltern Eva']], 'eigene Antworten bleiben, der Rest ist uneingetragen');
+gleich(t.zusagen.abText, ['Eltern Eva'], 'nur echte Absagen');
+t = alsUwe('m2'); pruef(t.meineAntwort === '' && !t.meineAuto && t.standard === 'offen' && !alsTrainer('m2').zusagen, 'Uwe: uneingetragen');
+// Startseite erinnert ans Antworten
 const news = (token, x) => call(Object.assign({ aktion: 'news', token }, x)).news;
 TM.z.push(['m3', plus(1), 'Do', '18:00', '20:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Obermann Paul', '', 'geplant', '', '', 'Regel', '', '']); neu();
-pruef(news(uwe, { ansicht: 'spieler' }).some((n) => n.titel === 'Bitte zusagen: U18' && /giltst du als abgesagt/.test(n.text)), 'Erinnerung');
+pruef(news(uwe, { ansicht: 'spieler' }).some((n) => n.titel === 'Bitte zu- oder absagen: U18'), 'Erinnerung');
 sage(uwe, 'm3', 'zu'); pruef(!news(uwe, { ansicht: 'spieler' }).some((n) => /zusagen/.test(n.titel)), 'nach der Zusage weg');
 // ── Regeln: Maximum, Frist, Begründung ──
 props.TRAININGSREGELN = JSON.stringify({ U18: { min: 2, max: 2, frist: 48, spaet: 1, grund: true } }); neu();
-pruef(!news(philipp, { ansicht: 'trainer' }).some((n) => n.art === 'absage' && /Eltern Tom/.test(n.titel)), 'automatische Absage ist keine Meldung');
+pruef(!news(philipp, { ansicht: 'trainer' }).some((n) => n.art === 'absage' && /Eltern Tom/.test(n.titel)), 'keine Antwort ist keine Absage-Meldung');
+r = sage(edi, 'm2', 'ab'); pruef(!r.ok && /Grund/.test(r.text), 'wer absagt, braucht einen Grund');
+r = sage(edi, 'm2', 'ab', { grund: 'krank' }); pruef(r.ok && sage(edi, 'm2', '').antwort === '', 'mit Grund ok, zurückgenommen = uneingetragen');
 r = sage(mama, 'm3', 'zu', { fuer: 'M0010' }); pruef(r.ok && r.spaet, 'nach der Frist zugesagt = Spätmeldung');
 r = sage(edi, 'm3', 'zu'); pruef(!r.ok && /voll/.test(r.text), 'voll');
 ctx.Utilities.formatDate = ((alt) => (d, tz, f) => (f === 'HH:mm' ? '12:10' : alt(d, tz, f)))(ctx.Utilities.formatDate);
@@ -94,13 +96,13 @@ t = alsTrainer('T|' + tag + '|U18'); gleich(z(t), [ALLE, []], 'Turnier'); pruef(
 r = sage(uwe, 'T|' + tag + '|U18', 'ab'); pruef(r.ok, r.text); r = sage(uwe, 'T|' + tag + '|U18', ''); pruef(r.antwort === 'zu', 'Turnier: zurückgenommen = zugesagt');
 // zwei Haupttrainer:innen mit verschiedener Wahl → keine Automatik fürs Turnier
 const alt = props.ZUSAGE_STANDARD; TM.z.push(['m9', plus(20), 'Do', '18:00', '20:00', 'U18', 'U18', '', '', 'Muster Max', '', 'geplant', '', '', 'Regel', '', '']);
-call({ aktion: 'zusageStandard', token: basti, m: 'ab' }); neu(); pruef(!alsTrainer('T|' + tag + '|U18').standard, 'uneinig');
-gleich(z(termin(basti, 'm9'))[1], ALLE, 'Bastis Training folgt Basti'); props.ZUSAGE_STANDARD = alt; TM.z.pop(); neu();
+call({ aktion: 'zusageStandard', token: basti, m: 'offen' }); neu(); pruef(!alsTrainer('T|' + tag + '|U18').standard, 'uneinig');
+pruef(!termin(basti, 'm9').zusagen && termin(basti, 'm9').standard === 'offen', 'Bastis Training folgt Basti'); props.ZUSAGE_STANDARD = alt; TM.z.pop(); neu();
 // ── Neu im Kader: erst ab dem Eintrittstag ──
 mitglied('Nina', 'Neu', 'U18', 'nina@example.org', 'M0020'); props.KADER_NEU = JSON.stringify([{ am: iso(plus(15)), id: 'M0020', k: 'U18', v: 'Nina' }]); neu();
 pruef(!alsTrainer('m1').zusagen.zu.includes('Neu Nina') && alsTrainer('m2').zusagen.zu.includes('Neu Nina'), 'Neuzugang ab Eintritt, auch ohne App-Zugang');
 // ── Anwesenheit: Automatik zählt nur für die Zeit, in der sie galt ──
-props.ZUSAGE_STANDARD = JSON.stringify({ 'obermann paul': [{ ab: iso(plus(-3)) + ' 08:00', m: 'zu' }, { ab: iso(plus(0)) + ' 08:00', m: 'ab' }] });
+props.ZUSAGE_STANDARD = JSON.stringify({ 'obermann paul': [{ ab: iso(plus(-3)) + ' 08:00', m: 'zu' }, { ab: iso(plus(0)) + ' 08:00', m: 'offen' }] });
 TM.z.push(['ma', plus(-6), 'Do', '18:00', '20:00', 'U18', 'U18', '', '', 'Obermann Paul', '', 'geplant', '', '', 'Regel', '', '']);
 ZU.z.push(['m0', '', 'U18', 'Ulm Uwe', 'uwe@example.org', 'ab', '', new Date(), 'krank', false]); neu();
 r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obmann', kader: 'U18' });
@@ -109,5 +111,5 @@ gleich(p('Tom Eltern').tr, [1, 0, 0, 1], 'Tom: automatisch dabei, davor ohne Rü
 gleich(p('Nina Neu').tr, [0, 0, 0, 2], 'Nina war noch nicht im Kader');
 // ── Kalender-Abo zählt mit ──
 const abo = call({ aktion: 'kalenderAbo', token: philipp }).abo, ics = ctx.appIcsText_(abo, {}).replace(/\r\n /g, '');
-pruef(/UID:m2@[\s\S]*?0 Zusagen\\, 5 Absagen/.test(ics), 'Kalender zeigt die Zahlen ' + (ics.match(/UID:m2@[\s\S]*?END:VEVENT/) || [''])[0].slice(0, 400));
+pruef(/UID:m2@[\s\S]*?0 Zusagen\\, 1 Absage/.test(ics), 'Kalender zeigt die Zahlen ' + (ics.match(/UID:m2@[\s\S]*?END:VEVENT/) || [''])[0].slice(0, 400));
 console.log('backend-u: ' + ok + ' Prüfungen ok');
