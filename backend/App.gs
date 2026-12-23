@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.75',
+  VERSION: '0.9.77',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -500,8 +500,8 @@ function appMitSitzung_(token, fn) {
   }
   var b = appBenutzer_(email);
   if (!b) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
-  if (!b.fan && APP_ANSICHT === 'fan' && APP_FAN_SELBST.indexOf(APP_AKTION) >= 0) {   // 0.9.63 (Basti 23.12.): nur Admin, für alle anderen Mitglieder gibt es keine Fan-Ansicht
-    if (b.rollen.indexOf('admin') < 0) return appFehler_('ROLLE', 'Die Fan-Ansicht ist nur für Fans.');
+  if (!b.fan && APP_ANSICHT === 'fan' && APP_FAN_SELBST.indexOf(APP_AKTION) >= 0) {   // 0.9.63 (Basti 23.12.): nur Admin und (0.9.77) einzeln Freigeschaltete
+    if (!appFanFrei_(b)) return appFehler_('ROLLE', 'Die Fan-Ansicht ist nur für Fans.');
     b = appFanSelbst_(b);
     if (!b) return appFehler_('ROLLE', 'Dein Fan-Zugang ist gesperrt. Freigeben kannst du ihn in der Ansicht Obmann auf der Startseite bei „Fans“.');
   }
@@ -560,7 +560,7 @@ function appBenutzerAus_(z, email) {
 function appProfil_(b) {
   if (b.fan) return { name: b.name, vorname: b.vorname, email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: b.fan.lieblinge, shop: appShopFrei_(b) };   // 0.9.49
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
-    shop: appShopFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
+    shop: appShopFrei_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
     wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
@@ -575,8 +575,10 @@ function appShopWorte_(n) {
   return appNorm_(n).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').split(/[^a-z0-9\u00c0-\u024f]+/).filter(Boolean);
 }
 
-function appShopListe_() {
-  return String(PropertiesService.getScriptProperties().getProperty('SHOP_FREI') || '').split(/[,;\n]+/)
+function appShopListe_() { return appFreiListe_('SHOP_FREI'); }
+/** Namensliste aus einer Skripteigenschaft, mit Beistrich getrennt. */
+function appFreiListe_(eigenschaft) {
+  return String(PropertiesService.getScriptProperties().getProperty(eigenschaft) || '').split(/[,;\n]+/)
     .map(function (n) { return n.trim(); }).filter(function (n) { return appShopWorte_(n).length >= 2; });   // nur Vor- UND Nachname zählt
 }
 
@@ -598,6 +600,27 @@ function appShopFrei_(b) {
   if (!liste.length) return false;
   var namen = appShopNamen_(b);
   return liste.some(function (e) { return namen.some(function (n) { return appShopPasst_(e, n); }); });
+}
+
+// 0.9.77 (Basti 23.12.): Fan-Ansicht zum Testen für einzelne Mitglieder. Die Namen stehen wie beim Fanshop in einer Skripteigenschaft (FAN_FREI).
+// Der eigene Fan-Zugang entsteht beim ersten Öffnen und folgt der Person selbst (appFanSelbst_ in Verein.gs).
+function appFanFrei_(b) {
+  if (b.fan) return false;
+  return b.rollen.indexOf('admin') >= 0 || appFreiListe_('FAN_FREI').some(function (e) { return appShopPasst_(e, b.kontoName || b.name); });
+}
+
+/** Im Editor ausführen, nachdem FAN_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer die Fan-Ansicht sieht, und übernimmt es sofort. */
+function AppFanFreiPruefen() {
+  var liste = appFreiListe_('FAN_FREI'), konten = appAlleBenutzer_().filter(function (u) { return u.aktiv; });
+  var text = liste.map(function (e) {
+    var treffer = konten.filter(function (u) { return appShopPasst_(e, u.name); });
+    return (treffer.length ? '✓ ' : '✗ ') + e + ': ' + (treffer.length ? treffer.map(function (u) { return u.name; }).join(' · ') : 'kein aktiver App-Zugang mit diesem Namen');
+  });
+  if (!liste.length) text.push('FAN_FREI ist leer – die Fan-Ansicht sehen nur Admins.');
+  appProfilCacheVerwerfen_();
+  text.push('Übernommen. Wer die App offen hat, sieht die Änderung beim nächsten Start.');
+  Logger.log(text.join('\n'));
+  return text.join('\n');
 }
 
 /** Im Editor ausführen, nachdem SHOP_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer den Shop sieht, und übernimmt es sofort. */

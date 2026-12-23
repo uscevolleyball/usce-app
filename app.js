@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.76';
+const APP_VERSION = '0.9.77';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1023,7 +1023,7 @@ function hatRolle(b, r) {
 /** Schnupperer (Gast per Kader-QR): eigene, schlanke App ohne Navigation. */
 function istGast(b) { const rl = (b && b.rollen) || []; return rl.length === 1 && rl[0] === 'gast'; }
 function ansichtMoeglich(b, r) {
-  if (r === 'fan') return istFanKonto(b) || ((b && b.rollen) || []).includes('admin');   // 0.9.63: für Nicht-Mitglieder; zum Mitschauen nur die App-Betreuung
+  if (r === 'fan') return istFanKonto(b) || !!(b && b.fanFrei) || ((b && b.rollen) || []).includes('admin');   // 0.9.63: für Nicht-Mitglieder; zum Mitschauen die App-Betreuung und (0.9.77) einzeln Freigeschaltete
   return hatRolle(b, r) || (r === 'kassier' && hatRolle(b, 'obmann')) || (r === 'obmann' && hatRolle(b, 'vorstand'));
 }
 /** 0.9.6: Vorstand (z. B. Rechte Hand) sieht die Obmann-Ansicht nur. */

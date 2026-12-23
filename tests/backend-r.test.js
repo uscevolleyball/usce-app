@@ -283,6 +283,14 @@ call({ aktion: 'fan', token: basti, ansicht: 'fan' }); pruef(FT.z.length === vor
 pushes.length = 0; pruef(call({ aktion: 'fanFolgen', token: basti, ansicht: 'fan', code: qr(sepp) }).ok && !pushes.length && call({ aktion: 'fan', token: basti, ansicht: 'fan' }).folgt.length === 2, 'Admin folgt weiteren');
 pruef(call({ aktion: 'ich', token: basti, ansicht: 'fan' }).benutzer.rollen.includes('admin') && call({ aktion: 'fan', token: basti, ansicht: 'spieler' }).fehler === 'ROLLE', 'sonst bleibt alles beim Mitglied');
 r = call({ aktion: 'kalenderAbo', token: basti, ansicht: 'fan' }); const n2 = call({ aktion: 'kalenderAbo', token: basti, ansicht: 'spieler' }); pruef(r.ok && n2.ok && JSON.stringify(r) !== JSON.stringify(n2), 'eigenes Abo neben dem Mitglieds-Abo');
+// 0.9.77: einzelne Mitglieder per FAN_FREI freischalten; der eigene Zugang entsteht beim ersten Öffnen und folgt der Person selbst
+{ const ich = (tk) => call({ aktion: 'ich', token: tk }).benutzer, zeile = B.z.find(z => z[2] === 'toni@example.org'), vor = FT.z.length;
+  pruef(!ich(toni).fanFrei && ich(basti).fanFrei && !('fanFrei' in ich(f3)), 'ohne Liste nur Admin'); props.FAN_FREI = String(zeile[1]).split(' ').reverse().join(' ') + ', Gibts Nicht';
+  const text = ctx.AppFanFreiPruefen(); pruef(text.includes('✓') && text.includes(zeile[1]) && /✗ Gibts Nicht/.test(text), text); neu();
+  pruef(ich(toni).fanFrei === true && !ich(sepp).fanFrei && !ich(toni).rollen.includes('admin'), 'nur Toni, ohne Admin-Rechte');
+  r = call({ aktion: 'fan', token: toni, ansicht: 'fan' }); pruef(r.ok && r.selbst && r.folgt.length === 1 && r.folgt[0].name === 'Toni' && FT.z.length === vor + 1, 'Toni folgt sich selbst ' + JSON.stringify(r.folgt));
+  pruef(call({ aktion: 'fan', token: sepp, ansicht: 'fan' }).fehler === 'ROLLE', 'andere weiterhin nicht');
+  delete props.FAN_FREI; ctx.AppFanFreiPruefen(); neu(); pruef(!ich(toni).fanFrei && call({ aktion: 'fan', token: toni, ansicht: 'fan' }).fehler === 'ROLLE', 'wieder entzogen'); FT.z.splice(FT.z.length - 1, 1); }
 // Freigabe „Alle Fans“ und Austritt
 const shopAlt = props.SHOP_FREI; props.SHOP_FREI = 'Alle Fans'; neu(); delete ctx.APP_MEMO._shop; pruef(call({ aktion: 'ich', token: f3 }).benutzer.shop === true && call({ aktion: 'ich', token: sepp }).benutzer.shop !== true, 'Fanshop nur mit Freigabe „Alle Fans“');
 if (shopAlt === undefined) delete props.SHOP_FREI; else props.SHOP_FREI = shopAlt; neu();
