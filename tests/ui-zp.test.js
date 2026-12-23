@@ -10,8 +10,8 @@ const srv = http.createServer((q, r) => {
   const f = path.join(ROOT, p);
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
-}).listen(Number(process.env.PORT) || 8811);
-const URL0 = 'http://localhost:' + (process.env.PORT || 8811) + '/', API = 'https://script.google.com/macros/s/TEST/exec';
+}).listen(Number(process.env.PORT) || 8816);
+const URL0 = 'http://localhost:' + (process.env.PORT || 8816) + '/', API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler', 'admin'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'eltern', shop: true };
