@@ -55,6 +55,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     ok(await page.$eval('.tk[data-termin="u1"]', e => e.classList.contains('tk-aus') && e.textContent.includes('Halle gesperrt')), name + ': entfallen grau mit Grund');
     await page.screenshot({ path: `${OUT}/g-${name}-liste.png`, fullPage: true });
     // Detail mit Assistenz (Trainer, vergangen)
+    await page.click('#letzteTage');   // 0.9.71: Vergangenes ist erst zu
     await page.click('.tk[data-termin="alt"]');
     await page.waitForSelector('.td');
     ok(await page.isVisible('.tt-assistenz .tt-zone'), name + ': Assistenz in der Detailseite');
