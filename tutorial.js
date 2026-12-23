@@ -667,9 +667,6 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
-  { version: '0.9.60', punkte: [
-    { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
-    { kapitel: 'obmann', text: 'Ferienplan: Auch Hobby Kraiwiesen lässt sich in den Ferien eintragen.', thema: 'o-ferien' }] },
   { version: '0.9.59', punkte: [
     { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
     { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt.', thema: 'o-ferien' }] },
