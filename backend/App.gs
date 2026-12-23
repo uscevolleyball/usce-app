@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.60',
+  VERSION: '0.9.62',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -115,12 +115,55 @@ function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
 
+// 0.9.62 (Basti 23.12., Ladezeiten): Diese Aktionen lesen nur und dürfen dafür die gemeinsamen Grunddaten aus dem Cache nehmen (appVorrat_).
+// Alles andere liest immer frisch aus dem Sheet, damit nie anhand veralteter Zeilennummern geschrieben wird.
+// Neue lesende Aktion → hier eintragen (sonst ist sie nur langsamer, nie falsch).
+var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe', 'praeFreigaben', 'obmann',
+  'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
+  'kassaCamp', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast'];
+// Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
+var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social',
+  'anmeldeVorlage', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
+  'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
+  'beitraegeVorschau', 'zugaengePruefen', 'livestream'];
+
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
   APP_MEMO = {};   // 0.9.32: Grunddaten je Anfrage frisch aus dem Cache
   APP_ANSICHT = String(a.ansicht || '');
   APP_FUER = String(a.fuer || '').trim().toUpperCase();
   if (APP_PROFIL_LESEN.indexOf(APP_AKTION) < 0) appProfilCacheVerwerfen_();   // 0.9.36: alles außer reinem Lesen kann ein Profil ändern
+  try { return appAusfuehren_(a); }
+  finally { appNachAktion_(); APP_AKTION = ''; APP_MEMO = {}; }
+}
+
+/** 0.9.62: Nach jeder schreibenden Aktion erst alles ins Sheet schreiben, dann die betroffenen Grunddaten verwerfen – auch wenn sie abgebrochen ist. */
+function appNachAktion_() {
+  if (appVorratAn_() || APP_VORRAT_EGAL.indexOf(APP_AKTION) >= 0) return;
+  try {
+    if (!APP_BASIS_NUR[APP_AKTION] && APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) >= 0) return;
+    try { SpreadsheetApp.flush(); } catch (x) { console.error('flush: ' + (x && x.message || x)); }
+    appZaehlerNeu_(['gen'].concat(APP_BASIS_NUR[APP_AKTION] ? APP_BASIS_NUR[APP_AKTION].map(function (n) { return 'bgen:' + n; }) : ['bgen']));
+    if (APP_PROFIL_LESEN.indexOf(APP_AKTION) < 0) appProfilCacheVerwerfen_();
+    APP_MEMO = {};
+  } catch (x) { console.error('Nach Aktion: ' + (x && x.message || x)); }
+}
+
+/** Cache-Zähler hochsetzen: alles, was unter dem alten Stand gespeichert ist, gilt nicht mehr. */
+function appZaehlerNeu_(namen) {
+  var c = CacheService.getScriptCache();
+  namen.forEach(function (k) { c.put(k, Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); });   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
+}
+
+/** 0.9.62: Menü „Daten neu laden“ (Obmann) – direkt im Sheet Geändertes sofort zeigen statt nach spätestens etwa 10 Minuten. */
+function appNeuLesen_(b) {
+  if (!appHatRolle_(b, 'obmann') && b.rollen.indexOf('vorstand') < 0) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  CacheService.getScriptCache().removeAll(['obm', 'praefrei', 'kassa', 'kassabelege', 'insta:liste', 'pr:' + appHash_(b.email), 'prb:' + appHash_(b.email)]);
+  appZaehlerNeu_(['gen', 'bgen', 'pfgen']);
+  return { ok: true };
+}
+
+function appAusfuehren_(a) {
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
@@ -277,6 +320,7 @@ function appVerarbeiten_(a) {
     case 'trikotBezahlt': return appMitSitzung_(a.token, function (b) { return appTrikotBezahltSetzen_(b, a); });   // 0.9.32
     case 'feedback':      return appMitSitzung_(a.token, function (b) { return appFeedback_(b, a); });   // 0.9.43
     case 'kindEinloesen': return appKindEinloesen_(a);
+    case 'neuLesen':      return appMitSitzung_(a.token, function (b) { return appNeuLesen_(b); });   // 0.9.62
     case 'status':        return { ok: true, version: APP.VERSION };
     default:              return appFehler_('AKTION', 'Unbekannte Aktion.');
   }
@@ -459,9 +503,19 @@ function appMitSitzung_(token, fn) {
 /** Aktiver Benutzer zur E-Mail aus dem Tab "App-Benutzer" oder null. */
 function appBenutzer_(email) {
   if (typeof appIstFan_ === 'function' && appIstFan_(email)) return appFanBenutzer_(email);   // 0.9.49: Fans stehen nur im Tab „App-Fans“, nie in App-Benutzer
+  var b = appBenutzerAus_(appBenutzerZeilen_(), email);
+  // 0.9.62: im Cache nicht (aktiv) gefunden → im Sheet nachsehen, damit ein eben eingetragener Zugang sofort geht
+  return b || (appVorratAn_() && APP_AKTION !== 'aufwaermen' ? appBenutzerAus_(appBenutzerZeilenLesen_(), email) : null);
+}
+
+/** Tab App-Benutzer als Zeilen (Spalten wie APP_KOPF_BENUTZER). */
+function appBenutzerZeilenLesen_() {
   var s = appTab_(APP.TAB_BENUTZER), n = s.getLastRow() - APP.R0 + 1;
-  if (n <= 0) return null;
-  var z = s.getRange(APP.R0, 1, n, Math.min(APP_KOPF_BENUTZER.length, s.getMaxColumns())).getValues();
+  return n <= 0 ? [] : s.getRange(APP.R0, 1, n, Math.min(APP_KOPF_BENUTZER.length, s.getMaxColumns())).getValues();
+}
+function appBenutzerZeilen_() { return appVorrat_('bn', appBenutzerZeilenLesen_); }
+
+function appBenutzerAus_(z, email) {
   for (var i = 0; i < z.length; i++) {
     if (appEmail_(z[i][2]) !== email) continue;
     if (z[i][0] !== true) return null;
@@ -566,10 +620,10 @@ function appTermine_(b, a) {
   var spieler = !alle && !!a.spieler && appHatRolle_(b, 'spieler');
   var saison = !!a.saison;   // Rückblick ab 1. September statt 14 Tage
   var key = 'tm:' + appHash_(appGen_() + '|' + b.email + '|' + b.name + '|' + tage + '|' + alle + '|' + spieler + '|' + saison + '|' + b.kader.join(',') + '|' + b.coTrainings + '|' + b.spielt.join(','));
-  var c = appCacheLesen_(key);
+  var c = APP_AKTION === 'aufwaermen' ? null : appCacheLesen_(key);   // 0.9.62: Aufwärmen erneuert
   if (c) return c;
 
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var o = appDatei_();
   var heute = appHeute_(), bis = new Date(heute.getTime() + tage * 86400000);
   var ab14 = new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000);
   var ab = saison ? appSaisonBeginn_(heute) : ab14;
@@ -579,12 +633,13 @@ function appTermine_(b, a) {
   var einsaetze = appBasis_('es', function () { return appEinsaetze_(o); }), zusagen = appZusagenLesen_(o, saison);
   var kaderAlle = {};
   var rueckblick = [];
-  var tmZeilen = appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); });
+  var tmZeilen = appTabZeilen_(o, 'Termine', 17);
   var belegt = appBelegtFunktion_(tmZeilen, funktionen, einsaetze);
-  var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appBasis_('fv', function () { return appFerienVorlagen_(o); }) : [];   // 0.9.59: Farbe aus dem Tab Trainings
+  var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appFerienVorlagenVorrat_(o) : [];   // 0.9.59: Farbe aus dem Tab Trainings
   var mixedDarf = !alle && !spieler && typeof appMixedDarf_ === 'function' && appMixedDarf_(b);   // 0.9.60
-  if (saison && typeof appArchivDatei_ === 'function' && appArchivDatei_(false)) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
-    var archivIds = {}, archivZ = appZeilen_(appArchivDatei_(false), 'Termine', 17);
+  var archivZ = saison && typeof appArchivZeilen_ === 'function' ? appArchivZeilen_('Termine') : [];
+  if (archivZ.length) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
+    var archivIds = {};
     archivZ.forEach(function (z) { archivIds[z[0]] = true; });
     tmZeilen = archivZ.concat(tmZeilen.filter(function (z) { return !archivIds[z[0]]; }));
   }
@@ -709,11 +764,11 @@ function appTermine_(b, a) {
   termine.sort(sortieren);
   rueckblick.sort(sortieren).reverse();
 
-  var sperren = appZeilen_(o, 'Sperren', 5).map(function (z) {
+  var sperren = appTabZeilen_(o, 'Sperren', 5).map(function (z) {
     return { datum: appIsoAusDe_(z[0]), halle: z[1], von: z[2], bis: z[3], grund: z[4] };
   }).filter(function (s) { return s.datum && appDatum_(s.datum) >= heute && appDatum_(s.datum) <= bis; });
 
-  var ferien = appZeilen_(o, 'Ferien', 3).map(function (z) {
+  var ferien = appTabZeilen_(o, 'Ferien', 3).map(function (z) {
     return { name: z[0], von: appIsoAusDe_(z[1]), bis: appIsoAusDe_(z[2]) };
   }).filter(function (f) { return f.von && f.bis && appDatum_(f.bis) >= heute && appDatum_(f.von) <= bis; });
 
@@ -1073,22 +1128,77 @@ function appCacheSchreiben_(key, obj, sek) {
 // alle weiteren nehmen die Grunddaten aus dem Cache. Eigener Zähler 'bgen': Zu-/Absagen, Chat, Fahrten, Profilbild
 // u. ä. ändern diese Grunddaten nicht und machen sie deshalb nicht ungültig.
 var APP_MEMO = {};
-var APP_BASIS_UNBERUEHRT = ['zusage', 'zusageSetzen', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
-  'pushAnmelden', 'pushAbmelden', 'zahlungMelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild', 'newsSpeichern', 'newsLoeschen',
-  'buffetSpeichern', 'buffetLoeschen', 'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'unterschriftSpeichern', 'campAnmelden', 'werSetzen'];
+var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'spitzname',
+  'pushAnmelden', 'pushAbmelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotVariante', 'trikotBild',
+  'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'werSetzen'];
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
-var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienLoeschen: ['es', 'tm'], mixedSpeichern: ['es', 'tm'], mixedLoeschen: ['es', 'tm'] };
+// 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
+var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
+  zusage: ['zu'], zusageSetzen: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'],
+  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], zahlungMelden: ['zm'] };
+var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
+var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve
+
+/** Alle Zähler mit einem Zugriff, VOR dem Lesen der Daten: Ändert sich dazwischen etwas, landet das Gelesene unter dem alten Stand. */
+function appZaehler_() {
+  if (!APP_MEMO['#z']) {
+    var c = CacheService.getScriptCache(), ks = ['gen', 'bgen'].concat(APP_BASIS_EIGEN.map(function (n) { return 'bgen:' + n; })), z = {};
+    var da = typeof c.getAll === 'function' ? c.getAll(ks) || {} : null;
+    ks.forEach(function (k) { z[k] = (da ? da[k] : c.get(k)) || ''; });   // fehlende Zähler lässt getAll weg
+    APP_MEMO['#z'] = z;
+  }
+  return APP_MEMO['#z'];
+}
 function appBasisGen_(name) {
-  var c = CacheService.getScriptCache(), eigen = name === 'es' || name === 'tm';   // nur diese beiden haben einen eigenen Zähler (APP_BASIS_NUR)
-  if (!APP_MEMO['#gen']) APP_MEMO['#gen'] = c.get('bgen') || '0';
-  return APP_MEMO['#gen'] + (eigen ? '|' + (c.get('bgen:' + name) || '0') : '');
+  var z = appZaehler_();
+  return (z.bgen || '0') + (APP_BASIS_EIGEN.indexOf(name) >= 0 ? '|' + (z['bgen:' + name] || '0') : '');
 }
 function appBasis_(name, fn) {
   if (APP_MEMO.hasOwnProperty(name)) return APP_MEMO[name];
-  var key = 'b:' + name + ':' + appBasisGen_(name), c = appCacheLesen_(key);
-  if (!c) { c = { v: fn() }; appCacheSchreiben_(key, c); }
+  var key = 'b:' + name + ':' + appBasisGen_(name), c = APP_AKTION === 'aufwaermen' ? null : appCacheLesen_(key);   // 0.9.62: Aufwärmen liest immer neu, sonst läuft der Cache zwischen zwei Läufen ab
+  if (!c) { c = { v: fn() }; appCacheSchreiben_(key, c, APP_VORRAT_SEK); }
   APP_MEMO[name] = c.v;
   return c.v;
+}
+
+// ── 0.9.62 (Basti 23.12., Ladezeiten): Grunddaten für lesende Aktionen ──
+// Benutzer, Memberlist, Jahreskalender, Buffet, Zu-/Absagen, News … werden je Anfrage höchstens einmal und meist gar nicht mehr aus dem
+// Sheet gelesen. Änderungen aus der App gelten sofort (appNachAktion_), direkt im Sheet geänderte Daten nach spätestens etwa 10 Minuten.
+function appVorratAn_() { return APP_AKTION === 'aufwaermen' || APP_VORRAT_LESEN.indexOf(APP_AKTION) >= 0; }
+
+/** Grunddaten „name“ (nur JSON-taugliche Werte). Schreibende Aktionen lesen immer frisch. Liefert eine eigene Kopie, die verändert werden darf. */
+function appVorrat_(name, fn) {
+  return appVorratAn_() ? JSON.parse(JSON.stringify(appBasis_(name, fn))) : fn();
+}
+
+/** Zwischenergebnis nur für diese Anfrage merken (nur beim Lesen; Ergebnis nicht verändern). */
+function appMerken_(name, fn) {
+  if (!appVorratAn_()) return fn();
+  if (!APP_MEMO.hasOwnProperty('m:' + name)) APP_MEMO['m:' + name] = fn();
+  return APP_MEMO['m:' + name];
+}
+
+/** Obmann-Datei erst öffnen, wenn wirklich etwas daraus gelesen wird. */
+function appDatei_() {
+  var o = null, auf = function () { return o || (o = SpreadsheetApp.openById(APP.OBMANN_ID)); };
+  return { getSheetByName: function (n) { return auf().getSheetByName(n); }, getSheets: function () { return auf().getSheets(); },
+    getRangeByName: function (n) { return auf().getRangeByName(n); }, insertSheet: function (n) { return auf().insertSheet(n); }, getId: function () { return APP.OBMANN_ID; } };
+}
+
+/** Anzeige-Zeilen der Tabs Termine, Sperren und Ferien. */
+var APP_VORRAT_TABS = { Termine: ['tm', 17], Sperren: ['sp', 5], Ferien: ['fr', 3] };
+function appTabZeilen_(o, name, spalten) {
+  if (!appVorratAn_()) return appZeilen_(o, name, spalten);
+  var t = APP_VORRAT_TABS[name];
+  return appBasis_(t[0], function () { return appZeilen_(o, name, t[1]); }).map(function (z) { return z.slice(0, spalten); });
+}
+
+/** Wie appZeilenWerte_, aber aus den Grunddaten (Datumswerte überstehen den Cache). */
+function appTabWerte_(kuerzel, lesen) {
+  if (!appVorratAn_()) return lesen();
+  return appBasis_(kuerzel, function () {
+    return lesen().map(function (z) { return z.map(function (x) { return x instanceof Date ? { ms: x.getTime() } : x; }); });
+  }).map(function (z) { return z.map(function (x) { return x && typeof x === 'object' ? new Date(x.ms) : x; }); });
 }
 
 /**
@@ -1143,28 +1253,54 @@ function appLangsamMerken_(aktion, ansicht, ms) {
 }
 
 // ── 0.9.37 (Basti 19.12.): Aufwärmen – alle 10 Minuten (Trigger, siehe AppTriggerEinrichten in Verein.gs) die
-// Zwischenspeicher füllen, damit niemand auf einen „kalten“ Server trifft. Nur was fehlt, wird gelesen (sonst Cache-Treffer).
+// Zwischenspeicher füllen, damit niemand auf einen „kalten“ Server trifft. 0.9.62: Es wird immer neu gelesen. Vorher fand jeder zweite Lauf
+// die Einträge noch vor, ließ sie stehen, und kurz danach liefen sie ab: rund 9 von 20 Minuten war der Server kalt.
 // Kontingent: Trigger dürfen im Gmail-Konto zusammen ca. 90 Minuten am Tag laufen → je Lauf höchstens APP_AUFWAERM_SEK.
 var APP_AUFWAERM_SEK = 20;          // Zeitbudget je Lauf
+var APP_AUFWAERM_RUHE = ['23:00', '05:00'];   // 0.9.62: nachts nicht – jeder Lauf liest jetzt wirklich neu, das spart Kontingent
 var APP_AUFWAERM_TAGE = 14;         // nur wer in den letzten 14 Tagen die App benutzt hat
-var APP_AUFWAERM_CACHE_SEK = 660;   // vom Aufwärmen gefüllte Einträge leben bis knapp nach dem nächsten Lauf
+var APP_AUFWAERM_CACHE_SEK = 900;   // vom Aufwärmen gefüllte Einträge leben bis nach dem nächsten Lauf
+
+/** Alle gemeinsamen Grunddaten einlesen – zuerst die, die jede Anfrage braucht. */
+function appGrunddaten_() {
+  var o = appDatei_();
+  appZaehler_();
+  appBenutzerZeilen_();
+  appBasis_('fk', function () { return appTrainingsFunktionen_(o); });
+  appBasis_('es', function () { return appEinsaetze_(o); });
+  appTabZeilen_(o, 'Termine', 1);
+  appZusagenLesen_(o);
+  var mitglieder = appMitgliederAlle_(o);
+  if (mitglieder.da) appBasis_('kn', function () { return appKaderNamen_(o, mitglieder); });
+  appJkDaten_(o);
+  appTabZeilen_(o, 'Sperren', 1); appTabZeilen_(o, 'Ferien', 1);
+  if (typeof appNewsLesen_ === 'function') {   // Verein.gs
+    appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appMixedTeam_(); appFerienVorlagenVorrat_(o);
+    appArchivZeilen_('Termine'); appArchivZeilen_('Zusagen');
+  }
+  appBasis_('td', function () { return appTrainerDateien_(o).liste; });
+  appBasis_('tg', function () { return appTrainerGruppen_(o); });
+}
+/** Hat sich seit dem Einlesen ein Zähler geändert? */
+function appStandNeu_() {
+  var alt = appZaehler_(), c = CacheService.getScriptCache();
+  return Object.keys(alt).some(function (k) { return alt[k] !== (c.get(k) || ''); });
+}
 
 function AppAufwaermen() {
   var start = Date.now(), out = { grunddaten: false, personen: 0, termine: 0, profile: 0, abgebrochen: false, ms: 0 };
+  var uhr = Utilities.formatDate(new Date(), 'Europe/Vienna', 'HH:mm');
+  if (uhr >= APP_AUFWAERM_RUHE[0] || uhr < APP_AUFWAERM_RUHE[1]) { out.ruhe = true; return out; }
   APP_AKTION = 'aufwaermen'; APP_MEMO = {}; APP_FUER = '';
   var zeitUm = function () { return Date.now() - start > APP_AUFWAERM_SEK * 1000; };
   try {
-    var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-    appBasis_('fk', function () { return appTrainingsFunktionen_(o); });
-    appBasis_('es', function () { return appEinsaetze_(o); });
-    appBasis_('tm', function () { return appZeilen_(o, 'Termine', 17); });
-    appBasis_('td', function () { return appTrainerDateien_(o).liste; });
-    appBasis_('tg', function () { return appTrainerGruppen_(o); });
+    appGrunddaten_();
     out.grunddaten = true;
     var emails = appAufwaermPersonen_();
     out.personen = emails.length;
     for (var i = 0; i < emails.length; i++) {
       if (zeitUm()) { out.abgebrochen = true; break; }
+      if (appStandNeu_()) { APP_MEMO = {}; appGrunddaten_(); }   // inzwischen hat jemand etwas geändert
       var b = appBenutzer_(emails[i]);
       if (!b || (b.rollen.length === 1 && b.rollen[0] === 'gast')) continue;
       // die Ansichten, die die App beim Start/Vorladen abfragt (gleiche Parameter = gleicher Cache-Schlüssel)
@@ -1181,6 +1317,7 @@ function AppAufwaermen() {
   } catch (x) {
     out.fehler = String(x && x.message || x);
   }
+  APP_AKTION = ''; APP_MEMO = {};
   out.ms = Date.now() - start;
   if (out.fehler || out.abgebrochen) Logger.log(JSON.stringify(out));
   return out;
@@ -1960,14 +2097,15 @@ function appEuro_(x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; }
 function appCacheNachSchreiben_(b) {
   var c = CacheService.getScriptCache();
   c.removeAll(['pr:' + appHash_(b.email), 'prb:' + appHash_(b.email), 'obm']);
-  var neu = function (k) { c.put(k, Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); };   // eindeutig, auch bei zwei Änderungen in derselben Millisekunde
-  neu('gen');
-  if (APP_BASIS_NUR[APP_AKTION]) APP_BASIS_NUR[APP_AKTION].forEach(function (n) { neu('bgen:' + n); });   // 0.9.55
-  else if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) neu('bgen');   // 0.9.32
+  try { SpreadsheetApp.flush(); } catch (x) { /* egal */ }   // 0.9.62: erst schreiben, dann verwerfen – sonst merkt sich eine gleichzeitige Anfrage den alten Stand
+  var ks = ['gen'];
+  if (APP_BASIS_NUR[APP_AKTION]) APP_BASIS_NUR[APP_AKTION].forEach(function (n) { ks.push('bgen:' + n); });   // 0.9.55
+  else if (APP_BASIS_UNBERUEHRT.indexOf(APP_AKTION) < 0) ks.push('bgen');   // 0.9.32
+  appZaehlerNeu_(ks);
   APP_MEMO = {};
 }
 
-function appGen_() { return CacheService.getScriptCache().get('gen') || '0'; }
+function appGen_() { return (appVorratAn_() ? appZaehler_().gen : CacheService.getScriptCache().get('gen')) || '0'; }
 
 
 // ───────────────────────────── Einsätze: Vertretung, Assistenz, Zu-/Absagen ─────────────────────────────
@@ -2046,9 +2184,8 @@ function appEinsaetze_(o) {
 function appZusagenLesen_(o, mitArchiv) {
   var m = {};
   // 0.9.38: Saison-Auswertungen lesen die archivierten Zusagen mit (zeile 0 = im Archiv, nie zurückschreiben)
-  var archiv = mitArchiv && typeof appArchivDatei_ === 'function' ? appArchivDatei_(false) : null;
-  var alt = archiv ? appZeilenWerte_(archiv, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length) : [];
-  alt.concat(appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length)).forEach(function (z, j) {
+  var alt = mitArchiv && typeof appArchivZeilen_ === 'function' ? appArchivZeilen_('Zusagen') : [];
+  alt.concat(appTabWerte_('zu', function () { return appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length); })).forEach(function (z, j) {
     var i = j - alt.length;
     var id = String(z[0]).trim(), antwort = String(z[5] || '').trim();
     if (!id || (antwort !== 'zu' && antwort !== 'ab')) return;
@@ -2558,7 +2695,7 @@ function appPflichtKader_(kader, o) {
   var regeln = typeof appRegeln_ === 'function' ? appRegeln_() : {}, mit = Object.keys(regeln).filter(function (k) { return regeln[k] && regeln[k].grund === true; });
   if (!mit.length) return false;
   var ks = appListe_(kader);
-  return appTermineRoh_(o || SpreadsheetApp.openById(APP.OBMANN_ID)).some(function (t) {
+  return appTermineRoh_(o || appDatei_()).some(function (t) {
     return mit.indexOf(String(t.training).trim()) >= 0 && appListe_(t.kader).some(function (k) { return ks.indexOf(k) >= 0; });
   });
 }
@@ -2586,7 +2723,7 @@ var APP_GEPRUEFT = '✓ geprüft';
 
 function appSperrenListe_(b) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), heute = appHeute_(), bis = new Date(heute.getTime() + 180 * 86400000);
+  var o = appDatei_(), heute = appHeute_(), bis = new Date(heute.getTime() + 180 * 86400000);
   var sperren = appSperrenZeilen_(o).filter(function (s) { return s.d >= heute && s.d <= bis; }).map(function (s) {
     return { zeile: s.zeile, datum: appIso_(s.d), halle: s.halle, von: s.von, bis: s.bis, grund: s.grund, quelle: s.quelle.replace(/^✓ geprüft[^·]*· ?/, ''),
       geprueft: s.quelle.indexOf(APP_GEPRUEFT) === 0, ausMail: /E-Mail/.test(s.quelle) };
@@ -2605,7 +2742,12 @@ function appSperrenZeilen_(o) {
 }
 
 /** JK-Daten: Zeile je Tag – Datum, Turnier-Kader, Bezeichnung, Halle gesperrt (ganzer Tag). */
-function appJkDaten_(o) {
+function appJkDaten_(o) {   // 0.9.62: beim Lesen aus den Grunddaten (Datum als Text gespeichert)
+  if (!appVorratAn_()) return appJkDatenLesen_(o);
+  return appVorrat_('jk', function () { return appJkDatenLesen_(o).map(function (j) { j.d = appIso_(j.d); return j; }); })
+    .map(function (j) { j.d = appDatum_(j.d); return j; });
+}
+function appJkDatenLesen_(o) {
   var s = o.getSheetByName('JK-Daten');
   if (!s || s.getLastRow() < 2) return [];
   var jk = s.getRange(2, 1, s.getLastRow() - 1, 4).getDisplayValues().map(function (z) {
@@ -2739,12 +2881,14 @@ function appTurnierId_(iso, kader) { return 'T|' + iso + '|' + kader; }
 
 /** Haupttrainer:innen je Kader (aus allen Terminen). */
 function appKaderHaupt_(o) {
-  var m = {};
-  appZeilen_(o, 'Termine', 10).forEach(function (z) {
-    if (!z[9]) return;
-    appListe_(z[6]).forEach(function (k) { (m[k] = m[k] || []).indexOf(z[9]) < 0 && m[k].push(z[9]); });
+  return appMerken_('kh', function () {
+    var m = {};
+    appTabZeilen_(o, 'Termine', 10).forEach(function (z) {
+      if (!z[9]) return;
+      appListe_(z[6]).forEach(function (k) { (m[k] = m[k] || []).indexOf(z[9]) < 0 && m[k].push(z[9]); });
+    });
+    return m;
   });
-  return m;
 }
 
 /** Turniere im Zeitraum als Termin-Objekte (für appTermine_). */
@@ -2886,15 +3030,14 @@ function appMemberBlatt_(o) {
 
 /** Alle Mitglieder (aktiv, mit Namen) als Objekte mit allen Feldern. */
 function appMitgliederAlle_(o) {
-  // 0.9.37: beim Aufwärmen (viele Profile hintereinander) die Mitgliederliste nur einmal lesen
-  if (APP_AKTION !== 'aufwaermen') return appMitgliederAlleLesen_(o);
-  if (!APP_MEMO._ma) APP_MEMO._ma = appMitgliederAlleLesen_(o);
-  return APP_MEMO._ma;
+  if (!appVorratAn_()) return appMitgliederAlleLesen_(o);
+  var v = appVorrat_('ma', function () { var r = appMitgliederAlleLesen_(o); return { da: r.da, liste: r.liste }; });   // 0.9.62: gemeinsam zwischengespeichert
+  return { liste: v.liste, da: v.da, get m() { return v.da ? appMemberBlatt_(o) : null; } };   // das Blatt selbst nur, wenn es jemand braucht
 }
 
 function appMitgliederAlleLesen_(o) {
   var m = appMemberBlatt_(o);
-  if (!m || m.s.getLastRow() < m.r0) return { liste: [], m: m };
+  if (!m || m.s.getLastRow() < m.r0) return { liste: [], m: m, da: !!m };
   var n = m.s.getLastRow() - m.r0 + 1;
   var w = m.s.getRange(m.r0, 1, n, m.n).getValues(), d = m.s.getRange(m.r0, 1, n, m.n).getDisplayValues();
   var liste = [];
@@ -2910,15 +3053,15 @@ function appMitgliederAlleLesen_(o) {
       saisonMixed: m.sp.saisonMixed >= 0 ? b('saisonMixed') : null, liga: m.sp.liga >= 0 ? b('liga') : null,
       klubraum: b('klubraum'), geschlecht: f('geschlecht') });
   });
-  return { liste: liste, m: m };
+  return { liste: liste, m: m, da: true };
 }
 
 /** Kader, die eine Trainerin / ein Trainer sieht: alle Kader der Trainings, in denen sie/er eingetragen ist, plus gewählte. */
 function appMeineKader_(o, b) {
   var name = appNorm_(b.name), k = {};
   b.kader.forEach(function (x) { k[x] = true; });
-  var funktionen = appTrainingsFunktionen_(o);
-  appZeilen_(o, 'Termine', 11).forEach(function (z) {
+  var funktionen = appVorrat_('fk', function () { return appTrainingsFunktionen_(o); });
+  appTabZeilen_(o, 'Termine', 11).forEach(function (z) {
     var tr = (funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])] || []).map(function (x) { return x.name; }).concat([z[9]], appListe_(z[10]));
     if (tr.some(function (n) { return appNorm_(n) === name; })) appListe_(z[6]).forEach(function (x) { k[x] = true; });
   });
@@ -2928,9 +3071,9 @@ function appMeineKader_(o, b) {
 function appMitglieder_(b, a) {
   var obmann = appHatRolle_(b, 'obmann') && a.ansicht !== 'trainer';
   if (!obmann && !appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen und Obmann.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var o = appDatei_();
   var alle = appMitgliederAlle_(o);
-  if (!alle.m) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
+  if (!alle.da) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
   var aktiv = alle.liste.filter(function (x) { return x.status === 'Aktiv'; });
   var erlaubt = obmann ? null : appMeineKader_(o, b);
   var zaehler = {};
@@ -2939,7 +3082,7 @@ function appMitglieder_(b, a) {
     .map(function (k) { return { name: k, anzahl: zaehler[k] }; });
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
-  if (obmann) r.kaderAlle = appKaderNamen_(o, alle);
+  if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
@@ -3078,7 +3221,7 @@ function appMitgliedSpeichern_(b, a) {
       });
     } catch (x) { console.error('mitgliedSpeichern mail: ' + (x && x.message || x)); hinweis = ' App-Zugang bitte im Tab App-Benutzer prüfen.'; }
   }
-  try { CacheService.getScriptCache().put('gen', Date.now() + '-' + Math.random().toString(36).slice(2), 21600); } catch (x) {}
+  try { appZaehlerNeu_(['gen', 'bgen']); } catch (x) {}
   if (fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + (geaendert.length ? ' (gespeichert: ' + geaendert.join(', ') + ')' : '') + '.' };
   return { ok: true, text: (geaendert.length ? 'Gespeichert: ' + geaendert.join(', ') + '.' : 'Keine Änderung.') + hinweis, geaendert: geaendert };
 }
