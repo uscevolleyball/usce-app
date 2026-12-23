@@ -1,0 +1,337 @@
+// Aufruf: node tests/backend-s.test.js backend/App.gs backend/Verein.gs backend/Kassa.gs
+// 0.9.59: Ferienplan – Feiertage, Regeln beim Eintragen, Verschieben mit Zusagen, Löschen, Sperren, Anzeige bei Trainer:in, „geändert von“ bleibt stehen
+const EchtesDatum = Date, STAND = new EchtesDatum(2026, 11, 23, 9, 0).getTime();   // fester Tag: Mi. 23.12.2026
+globalThis.Date = class extends EchtesDatum { constructor(...a) { if (a.length) super(...a); else super(STAND); } static now() { return STAND; } };
+const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
+const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+
+const bilderAlle = [];
+function blatt(zeilen, extra = {}) {
+  const b = { z: zeilen, notizen: {}, rich: {}, bilder: [],
+    getLastRow() { let n = this.z.length; while (n > 0 && (this.z[n - 1] || []).every(v => v === '' || v == null)) n--; return n; },
+    getLastColumn() { return Math.max(1, ...this.z.map(r => (r || []).length)); },
+    getMaxColumns() { return extra.maxSpalten || 26; }, getMaxRows() { return 1000; },
+    getDataRange() { return this.getRange(1, 1, this.getLastRow(), this.getLastColumn()); },
+    zelle(r, c) { return ((this.z[r - 1] || [])[c - 1]) ?? ''; },
+    setze(r, c, v) { while (this.z.length < r) this.z.push([]); this.z[r - 1] = this.z[r - 1] || []; this.z[r - 1][c - 1] = v; },
+    getRange(r, c, nr = 1, nc = 1) {
+      if (typeof r === 'string') {
+        const m = r.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?/); const sp = x => x.split('').reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0);
+        c = sp(m[1]); r = Number(m[2]); nr = m[3] ? Number(m[4]) - r + 1 : 1; nc = m[3] ? sp(m[3]) - c + 1 : 1;
+      }
+      const self = this; const rg = {
+        getValues() { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(self.zelle(r + i, c + j)); o.push(row); } return o; },
+        getDisplayValues() { return this.getValues().map(x => x.map(v => v === true ? 'TRUE' : v === false ? 'FALSE' : v instanceof Date ? de(v) : String(v))); },
+        getValue() { return self.zelle(r, c); }, getDisplayValue() { return this.getDisplayValues()[0][0]; },
+        setValue(v) { self.setze(r, c, v); return rg; },
+        setValues(w) { w.forEach((row, i) => row.forEach((v, j) => self.setze(r + i, c + j, v))); return rg; },
+        clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) self.setze(r + i, c + j, ''); return rg; },
+        getNote() { return self.notizen[r + '|' + c] || ''; }, setNote(t) { self.notizen[r + '|' + c] = t; return rg; },
+        setRichTextValue(v) { self.rich[r + '|' + c] = v; self.setze(r, c, v.text); return rg; },
+        getRichTextValue() { return { getLinkUrl: () => (self.rich[r + '|' + c] || {}).link || null }; },
+        getFormulaR1C1() { return ''; }, getFormulas() { return this.getValues().map(x => x.map(v => typeof v === 'string' && v[0] === '=' ? v : '')); }, getDataValidation() { return extra.validierung ? {} : null; },
+        insertCheckboxes() { return rg; }, setBackground() { return rg; }, setFontColor() { return rg; }, setFontWeight() { return rg; },
+        setFontFamily() { return rg; }, setFontSize() { return rg; }, setHorizontalAlignment() { return rg; }, setNumberFormat() { return rg; },
+        setWrap() { return rg; }, setVerticalAlignment() { return rg; }, setDataValidation() { return rg; }, setBorder() { return rg; },
+      }; return rg;
+    },
+    deleteRow(r) { this.z.splice(r - 1, 1); },
+    insertRowAfter(r) { this.z.splice(r, 0, []); },
+    insertColumnsAfter() {}, getName() { return this.name; }, getSheetId() { return 77; }, getRowHeight() { return 20; },
+    appendRow(row) { this.z.length = this.getLastRow(); this.z.push(row.slice()); },
+    getImages() { return this.bilder; },
+    insertImage(blob, c, r, x, y) { const self = this; const bi = { blob, c, r, x, y, titel: '', setWidth() { return bi; }, setHeight(h) { bi.h = h; return bi; },
+      setAltTextTitle(t) { bi.titel = t; return bi; }, getAltTextTitle() { return bi.titel; }, remove() { self.bilder.splice(self.bilder.indexOf(bi), 1); } };
+      this.bilder.push(bi); bilderAlle.push(bi); return bi; },
+  };
+  return b;
+}
+const de = d => String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+const wt = d => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + '. ' + de(d);
+const heute = new Date(); heute.setHours(0, 0, 0, 0);
+const plus = n => new Date(heute.getTime() + n * 86400000);
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+const T = ['Titel'], K = ['Kopf'];
+const snap = { name: 'Muster Max', tage: { 3: 40, 10: 52.5 }, zweck: 'Kurskosten Kleinfeld', summe: 92.5, einsatztage: 2, rechnungen: [] };
+const trainerdatei = (name) => ({
+  'PRAE': blatt([]), 'Stammdaten': blatt([['Feld', 'Wert'], ['Familien- und Vorname', name]]),
+  'Übermittlungen': blatt([['Jahr', 'Monat', 'Status', 'Übermittelt am', 'Summe', 'Daten', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Überwiesen am']]),
+});
+const S = trainerdatei('Muster Max'), P = trainerdatei('Obermann Paul');
+S['Übermittlungen'].z.push([2026, 11, 'übermittelt', new Date(2026, 11, 2), 92.5, JSON.stringify(snap), '', '', '', '']);
+S['Übermittlungen'].z.push([2026, 10, 'freigegeben', new Date(2026, 10, 2), 557.5, JSON.stringify(snap), '', 'x', new Date(), new Date()]);
+P['Übermittlungen'].z.push([2026, 11, 'übermittelt', new Date(2026, 11, 3), 0, JSON.stringify(Object.assign({}, snap, { name: 'Obermann Paul' })), '', '', '', '']);
+
+// Jahreskalender: zeigt den Monat von plus(10); Woche mit Kopfzeile 8, Kästchen 12–14
+const jkTag = plus(10);
+const jkAnsicht = blatt([['USC Eugendorf · Jahreskalender'], [], [], [], [], ['Turniere · ' + ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][jkTag.getMonth()] + ' ' + jkTag.getFullYear()],
+  [], [], [], [], [], [], [], []], { validierung: true });
+jkAnsicht.setze(8, 3, ['Mo.', 'Di.'][0] + ' ' + String(jkTag.getDate()).padStart(2, '0') + '.' + String(jkTag.getMonth() + 1).padStart(2, '0') + '.');
+jkAnsicht.setze(12, 3, false); jkAnsicht.setze(13, 3, false); jkAnsicht.setze(14, 3, false);
+jkAnsicht.setze(12, 8, 'VS Eugendorf gesperrt'); jkAnsicht.setze(13, 8, 'MS Eugendorf gesperrt'); jkAnsicht.setze(14, 8, 'VS Kraiwiesen gesperrt');
+
+const jkDaten = [['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt']];
+for (let i = -3; i < 40; i++) jkDaten.push([wt(plus(i)), '', '', '']);
+
+const obmann = {
+  'App-Benutzer': blatt([T, K,
+    [true, 'Muster Max', 'max@example.org', 'Obmann, Trainer, Spieler', 'DATEI-S', '', '', false, 'Hobby Kraiwiesn', '', '', ''],
+    [true, 'Obermann Paul', 'paul@example.org', 'Obmann, Trainer', 'DATEI-P', '', '', false, '', '', '', ''],
+    [true, 'Huber Sepp', 'sepp@example.org', 'Spieler', '', '', '', false, 'Hobby Kraiwiesn', '', 'alle Mitglieder', ''],
+    [true, 'Trainer Toni', 'toni@example.org', 'Trainer', '', '', '', false, '', '', '', '']]),
+  'App-Sitzungen': blatt([T, K]),
+  'Trainer': blatt([['Status', 'Funktion', 'Rolle', 'Name', 'E-Mail', 'Datei-ID', 'Vereinsvorstand-Rolle', 'Trainer:in'],
+    ['Aktiv', '', '', 'Muster Max', '', 'DATEI-S', '', ''], ['Aktiv', '', '', 'Obermann Paul', '', 'DATEI-P', '', ''],
+    ['Aktiv', '', '', 'Kassa Karl', 'karl@example.org', '', 'Kassier', 'Kassa Karl']]),
+  'Termine': blatt([T, K,
+    ['k1', plus(-9), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k2', plus(-7), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k3', plus(-5), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'entfällt', 'Feiertag', '', 'Regel', '', ''],
+    ['k4', plus(-3), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k5', plus(-1), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['k6', plus(2), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v1', plus(10), 'Mo', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v2', plus(11), 'Di', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Regel', '', ''],
+    ['v3', plus(12), 'Mi', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Regel', '', ''],
+    ['m1', plus(11), 'Di', '18:00', '20:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Obermann Paul', '', 'geplant', '', '', 'Regel', '', '']]),
+  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in']]),
+  'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
+  'JK-Daten': blatt(jkDaten), 'Jahreskalender': jkAnsicht,
+  'Listen': blatt([['Kader'], ['Kleinfeld'], ['U18'], ['Hobby Kraiwiesn'], ['1LL Mixed']]),
+  'Finanzen': blatt([['USC'], [], [], [], [], ['Trainer:in', '', '', '', 'Beitrag', '', 'Art', '', '', '', '', 'Kader'],
+    ['', '', '', '', 'Semester Kleinfeld', 140, 'Semester', '', '', '', '', 'Kleinfeld, U12'],
+    ['', '', '', '', 'Semesterbeitrag Großfeld', 160, 'Semester', '', '', '', '', 'U18'],
+    ['', '', '', '', 'Saisonkarte Mixed', 180, 'Saison', '', '', '', '', '1LL Mixed, Hobby Mixed'],
+    ['', '', '', '', 'Saisonkarte Senior Hobby', 120, 'Saison', '', '', '', '', 'Hobby Kraiwiesn'],
+    ['', '', '', '', 'Ligagebühr Mixed (LL)', 20, 'Zusatz', '', '', '', '', '1LL Mixed']]),
+  'Eingang': blatt([['Trainer:in', 'Jahr', 'Monat', 'Status', 'Datum', 'Summe', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Datei-ID'],
+    ['Muster Max', 2026, 11, 'übermittelt', '', 92.5, '', '', '', 'DATEI-S']]),
+  'Memberlist Saison 26/27': blatt([['USC EUGENDORF'], [''], [''],
+    ['Status', 'Klubraum', 'Vorname', 'Nachname', 'Jahrgang', 'Geburts datum', 'Kader', 'Mobilnummer', 'E-Mail', 'Ort', 'PLZ', 'Straße / Hausnummer', 'Sonder regelung', '1. · Sep–Feb', '2. · Mär–Aug', 'Camp angemeldet', 'Camp Anzahlung bezahlt', 'Camp Rest bezahlt', 'Mitglieds-ID', 'Anmeldung PDF'],
+    ['Aktiv', true, 'Anna', 'Berger', 2014, '01.02.2014', 'Kleinfeld', '0660 1', 'anna@example.org', 'Eugendorf', '5301', 'Weg 1', '', true, false, false, false, false, 'M0001', ''],
+    ['Aktiv', true, 'Uwe', 'Ulm', 2008, '03.04.2008', 'U18', '0660 3', 'uwe@example.org', 'Salzburg', '5020', 'Weg 3', '', true, false, false, false, false, 'M0007', ''],
+    ['Aktiv', true, 'Ida', 'Iller', 2014, '', 'Kleinfeld', '', 'ida@example.org', '', '', '', '', false, false, false, false, false, 'M0002', '']]),
+  'App-Einsätze': blatt([T, K]), 'App-Zusagen': blatt([T, K]),
+};
+const dateien = { 'DATEI-S': S, 'DATEI-P': P };
+const cache = new Map(), entwuerfe = [], mails = [], drive = {}, props = {};
+let dateiNr = 0;
+const neueDatei = (blob, ordner) => { const id = 'F' + (++dateiNr); const f = { id, blob, ordner, trashed: false, getId: () => id, getUrl: () => 'https://drive/' + id,
+  getName: () => blob.name, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
+const ordner = (name, eltern) => { const o = { name, pfad: (eltern ? eltern.pfad + '/' : '') + name, kinder: {},
+  getFoldersByName(n) { const k = o.kinder[n]; return { hasNext: () => !!k && !this.g, next() { this.g = 1; return k; } }; },
+  createFolder(n) { return (o.kinder[n] = ordner(n, o)); },
+  createFile(blob) { return neueDatei(blob, o.pfad); }, getFiles() { const l = Object.values(drive).filter(f => f.ordner === o.pfad && !f.trashed); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+  getFilesByName(n) { const l = Object.values(drive).filter(f => f.ordner === o.pfad && f.getName() === n && !f.trashed); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } }; return o; };
+const wurzel = ordner('');
+const blobVon = (bytes, typ, name) => ({ bytes, typ, name, getContentType() { return this.typ; }, getBytes() { return this.bytes; }, getName() { return this.name; }, setName(n) { this.name = n; return this; } });
+const ctx = {
+  console, JSON, Date, Math, String, Number, parseInt, isNaN, Object, Array, RegExp, Logger: { log() {} },
+  CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
+  SpreadsheetApp: { flush() {}, BorderStyle: { SOLID_THICK: 1 }, newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => v }; return v; },
+    newRichTextValue: () => { const v = { setText(t) { v.text = t; return v; }, setLinkUrl(l) { v.link = l; return v; }, build: () => v }; return v; },
+    openById: id => { const d = dateien[id] || (id === '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc' ? obmann : null); if (!d) throw new Error('nicht da');
+      return { getId: () => id, getSheetByName: n => d[n] || null, getSheets: () => Object.keys(d).map(n => Object.assign(d[n], { name: n })),
+        insertSheet(n) { d[n] = blatt([]); d[n].name = n; Object.assign(d[n], { setFrozenRows() {}, setHiddenGridlines() {}, setTabColor() {}, setColumnWidth() {}, setRowHeight() {}, deleteColumns() {}, getMaxColumns: () => 15 }); return d[n]; },
+        getRangeByName: n => n === 'MB_Einst' ? { getDisplayValues: () => [['Kontoinhaber', 'USC Eugendorf Volleyball'], ['IBAN', 'AT00 1111']] } : null }; } },
+  Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
+    computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
+    getUuid: () => crypto.randomUUID(),
+    base64Encode: b => Buffer.from(b.map ? b.map(x => x & 255) : b).toString('base64'),
+    base64Decode: s => [...Buffer.from(s, 'base64')].map(b => b > 127 ? b - 256 : b),
+    newBlob: (bytes, typ, name) => blobVon(bytes, typ, name),
+    formatDate: (d, tz, f) => f === 'HH:mm' ? '12:00' : f === 'dd.MM.' ? de(d).slice(0, 6) : /dd\.MM\.yyyy/.test(f) ? de(d) : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
+  GmailApp: { createDraft: (an, betreff, text, opt) => entwuerfe.push({ an, betreff, text }) },
+  MailApp: { sendEmail: m => mails.push(m) },
+  DriveApp: { getRootFolder: () => wurzel, getFileById: id => { if (!drive[id]) throw new Error('weg'); return drive[id]; },
+    getFilesByName: n => { const l = Object.values(drive).filter(f => f.getName() === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+    Access: { PRIVATE: 1 }, Permission: { NONE: 1 } },
+  UrlFetchApp: { fetch: (url) => ({ getResponseCode: () => 200, getBlob: () => blobVon([37, 80, 68, 70], 'application/pdf', 'export.pdf'), url }) },
+  ScriptApp: { getOAuthToken: () => 'tok', getService: () => ({ getUrl: () => 'https://script.example/exec' }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
+  HtmlService: { createHtmlOutput: h => ({ h, setTitle() { return this; }, addMetaTag() { return this; } }) },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'verein@example.org' }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
+};
+// ── Zusatz-Fixtures 0.9.4 ──
+obmann['App-Benutzer'].z.push([true, 'Kassa Karl', 'karl@example.org', 'Kassier', '', '', '', false, '', '', '', '']);
+obmann['App-Benutzer'].z.push([true, 'Rechte Rita', 'rita@example.org', 'Vorstand, Trainer, Spieler', '', '', '', false, '', '', '', '']);
+obmann['Eingang'].z.push(['Muster Max', 2026, 9, 'überwiesen', '', 400, '', '', '', 'DATEI-S']);
+obmann['Eingang'].z.push(['Muster Max', 2026, 10, 'freigegeben', '', 557.5, '', '', '', 'DATEI-S']);
+obmann['Eingang'].z.push(['Obermann Paul', 2026, 10, 'freigegeben', '', 300, '', '', '', 'DATEI-P']);
+S['Übermittlungen'].z[2][9] = '';
+P['Übermittlungen'].z.push([2026, 10, 'freigegeben', new Date(2026, 10, 3), 300, '{kaputt', '', 'paul@example.org', new Date(), '']);
+S['Stammdaten'].z.push(['IBAN', 'AT61 1904 3002 3457 3201'], ['BIC', 'bkauatww']);
+S['Rechnungen'] = blatt([['Datum', 'Betrag', 'Text', 'Beleg'], [plus(-20), 35.9, 'Bälle', '=HYPERLINK("https://drive.google.com/file/d/BELEG_SEBASTIAN_0001/view";"b.pdf")'],
+  [plus(-500), 10, 'alt', '']]);
+obmann['Obmann-Gesamtübersicht'] = blatt([['2026/27'], ['', '', 'Stand: 05.12.2026 18:24'], [], ['Budget'],
+  ['Nr', 'Monat', 'Gesamtstunden', 'Trainerkosten (lt. Kalender)', 'Sponsoren'], [1, 'September 2026', '162:30', '1.661,25 €', '0,00 €'],
+  ['', 'Summe Saison', '1943:00', '19.743,75 €', '0,00 €'], [],
+  ['', 'Gruppe', 'SOLL Einnahmen', 'SOLL Ausgaben', 'Saldo SOLL', 'IST Einnahmen', 'IST Ausgaben', 'Saldo IST', 'Abweichung IST – SOLL'],
+  ['', 'Trainergehalt', '0,00 €', '19.743,75 €', '-19.743,75 €', '0,00 €', '557,50 €', '-557,50 €', '19.186,25 €'],
+  ['', 'Sponsoren', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €'],
+  ['', 'Summe Verein', '41.560,00 €', '19.743,75 €', '21.816,25 €', '21.350,00 €', '557,50 €', '20.792,50 €', '-1.023,75 €']]);
+const FIN = obmann['Finanzen'];
+while (FIN.z.length < 19) FIN.z.push([]);
+FIN.z.push(['Sponsoren'], ['Dauerhafte und einmalige Sponsoren.'], ['Datum', 'Sponsor / Firma', 'Art', 'Einnahmen €', 'Ausgaben €', 'Status', 'Notiz'],
+  [new Date(2026, 9, 5), 'Bäcker', 'einmalig', 500, '', 'bezahlt', ''], ['', '', '', '', '', '', '']);
+FIN.z.push([], ['Trainingscamp 2027'], ['', 'Anzahlung pro Teilnehmer:in', '100 €'], ['', 'Restzahlung pro Teilnehmer:in', '250 €']);
+const ML = obmann['Memberlist Saison 26/27'];
+ML.z[4][15] = true;   // Anna Camp angemeldet
+const sheetsReq = [], FIN_ENDE = { n: 24 };
+FIN.insertRowBefore = function (z) { this.z.splice(z - 1, 0, []); FIN_ENDE.n++; };
+ctx.Sheets = { Spreadsheets: {
+  get: () => ({ sheets: [{ properties: { sheetId: 5, title: 'Finanzen' }, tables: [
+    { tableId: 't1', name: 'Sponsoren_Buchungen', range: { startRowIndex: 21, get endRowIndex() { return FIN_ENDE.n; }, startColumnIndex: 0 },
+      columnProperties: ['Datum', 'Sponsor / Firma', 'Art', 'Einnahmen €', 'Ausgaben €', 'Status', 'Notiz'].map((n, i) => ({ columnIndex: i, columnName: n })) },
+    { tableId: 't0', name: 'Trainergehalt_x', range: { startRowIndex: 2, endRowIndex: 4, startColumnIndex: 0 },
+      columnProperties: ['Datum', 'Text', 'Einnahmen €', 'Ausgaben €'].map((n, i) => ({ columnIndex: i, columnName: n })) }] }] }),
+  batchUpdate: (req) => { sheetsReq.push(req); FIN.z.push(['', '', '', '', '', '', '']); return {}; } } };
+ctx.DriveApp.getFoldersByName = n => wurzel.getFoldersByName(n); ctx.DriveApp.createFolder = n => wurzel.createFolder(n);
+const zips = [];
+ctx.Utilities.zip = (blobs, name) => { zips.push(blobs.map(b => b.getName())); return blobVon([80, 75, 3, 4], 'application/zip', name); };
+drive['BELEG_SEBASTIAN_0001'] = { getBlob: () => blobVon([1, 2], 'application/pdf', 'b.pdf'), getId: () => 'BELEG_SEBASTIAN_0001' };
+// Trainerdateien mit Kalender: Personal Calender ab Zeile 3, Gruppenblätter ab Zeile 15 = 1.9.2026
+const kal = (r0) => { const z = []; for (let i = 0; i < 366; i++) z[r0 - 1 + i] = [new Date(2026, 8, 1 + i)]; return z; };
+const nr = (t) => { const [j, m, d] = t.split('-').map(Number); return Math.round((Date.UTC(j, m - 1, d) - Date.UTC(2026, 8, 1)) / 86400000); };
+const zeitT = (v) => typeof v === 'number' && v <= 1 ? String(Math.floor(Math.round(v * 1440) / 60) % 24).padStart(2, '0') + ':' + String(Math.round(v * 1440) % 60).padStart(2, '0') : '';
+[S, P].forEach((x) => {
+  x['Personal Calender'] = blatt(kal(3)); ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-06'].forEach((t) => x['Personal Calender'].setze(3 + nr(t), 5, 'Feiertag'));
+  ['Kleinfeld', 'U18'].forEach((g) => { const b = blatt(kal(15)), alt = b.getRange.bind(b);
+    b.getRange = (r, c, n, m) => { const q = alt(r, c, n, m); if (c === 2) q.getDisplayValues = () => q.getValues().map((w) => w.map(zeitT)); return q; }; x[g] = b; });
+  x['Gesamtübersicht'] = blatt([['', '', '', 'Kleinfeld', '', 'U18', ''], ['', '', '', 'Trainings', 'Stunden', 'Trainings', 'Stunden']]);
+});
+S['Kleinfeld'].setze(15 + nr('2026-12-28'), 2, 17 / 24); S['Kleinfeld'].setze(15 + nr('2026-12-28'), 3, 19.5 / 24);   // Regelzeit am Ferientag
+S['Personal Calender'].setze(3 + nr('2026-12-29'), 4, 'Skiurlaub'); S['Personal Calender'].setze(3 + nr('2027-01-08'), 4, 'Ferien: Weihnachtsferien');
+const std = (x, g, t) => { const r = 15 + nr(t), b = x[g]; return zeitT(b.zelle(r, 2)) + '-' + zeitT(b.zelle(r, 3)) + (b.zelle(r, 10) === true ? ' J' : ''); }, vermerk = (x, t) => x['Personal Calender'].zelle(3 + nr(t), 4);
+vm.createContext(ctx); vm.runInContext(src, ctx);
+// Push mitschreiben
+const pushes = [];
+ctx.pushKonto_ = () => ({}); ctx.pushAnPersonen_ = (e, n) => pushes.push({ an: e.slice().sort(), titel: n.titel, text: n.text });
+const call = a => JSON.parse(JSON.stringify(ctx.appVerarbeiten_(a)));
+const sitzung = (email) => { const t = 'tok-' + email; obmann['App-Sitzungen'].appendRow([ctx.appHash_(t), email, new Date(), plus(10), new Date(), '']); return t; };
+const basti = sitzung('max@example.org'), philipp = sitzung('paul@example.org'), sepp = sitzung('sepp@example.org'), toni = sitzung('toni@example.org'), karl = sitzung('karl@example.org'), rita = sitzung('rita@example.org');
+let ok = 0; const pruef = (c, m) => { assert(c, m); ok++; };
+const TM = obmann['Termine'];
+obmann['Ferien'].z.push(['Herbstferien', new Date(2026, 9, 27), new Date(2026, 9, 31)], ['Weihnachtsferien', new Date(2026, 11, 24), new Date(2027, 0, 6)], ['Semesterferien', new Date(2027, 1, 15), new Date(2027, 1, 20)]);
+obmann['Trainings'] = blatt([[], [], ['Tag', 'Stundensatz', 'Training', 'Kader', 'Haupttrainer:in', 'Beginn', 'Ende', 'Ort', 'Farbe'],
+  ['Montag', 10, 'Kleinfeld', 'U13', 'Muster Max', '18:00', '20:00', 'VS Eugendorf', '#1FA34A'],
+  ['Montag', 10, 'U18', 'U14 LK, U20', 'Obermann Paul', '20:00', '22:00', 'VS Eugendorf', '#8B45E8'],
+  ['', 10, 'Ferientraining KF', 'U13, U14', 'Muster Max', '', '', 'VS Eugendorf', '#7CB342'],
+  ['', 15, 'Ferientraining X', 'U14 LK', 'Obermann Paul', '', '', 'VS Eugendorf', '#F4511E'],
+  ['', 15, 'Ferientraining X', 'U20', 'Obermann Paul', '', '', 'MS Eugendorf', 'blau']]);
+// Feiertage inkl. beweglicher
+for (const [d, n] of [['2026-12-24', 'Heiliger Abend'], ['2027-01-06', 'Heilige Drei Könige'], ['2027-03-29', 'Ostermontag'], ['2027-05-06', 'Christi Himmelfahrt'], ['2027-05-17', 'Pfingstmontag'], ['2027-05-27', 'Fronleichnam'], ['2028-04-17', 'Ostermontag']])
+  pruef(ctx.appFeiertag_(d) === n, d + ' ' + ctx.appFeiertag_(d));
+pruef(ctx.appFeiertag_('2026-12-28') === '' && ctx.appFeiertag_('2027-01-02') === '', 'Zwischentage frei');
+// Lesen
+let r = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' });
+pruef(r.ok && r.darf && r.ferien.map(f => f.name).join() === 'Weihnachtsferien,Semesterferien', JSON.stringify(r).slice(0, 400));
+pruef(Object.keys(r.ferien[0].feiertage).sort().join() === '2026-12-24,2026-12-25,2026-12-26,2026-12-31,2027-01-01,2027-01-06', JSON.stringify(r.ferien[0]));
+pruef(r.vorlagen.length === 3 && r.vorlagen[0].farbe === '#7CB342' && r.vorlagen[0].halle === 'VSE' && r.vorlagen[2].farbe === '' && r.vorlagen[2].halle === 'MSE', JSON.stringify(r.vorlagen));
+pruef(!call({ aktion: 'ferienplan', token: toni, ansicht: 'trainer' }).ok && !call({ aktion: 'ferienplan', token: sepp }).ok, 'nur Obmann/Vorstand');
+r = call({ aktion: 'ferienplan', token: rita, ansicht: 'obmann' }); pruef(r.ok && r.darf === false, 'Vorstand liest nur ' + JSON.stringify(r).slice(0, 200));
+// Eintragen: Regeln
+const gut = { aktion: 'ferienSpeichern', token: philipp, ansicht: 'obmann', training: 'Ferientraining KF', kader: 'U13, U14', datum: '2026-12-28', beginn: '18:00', ende: '20:00', halle: 'MSE', haupt: 'Muster Max' };
+const n0 = TM.getLastRow(), nein = (x, re) => { const a = call(Object.assign({}, gut, x)); pruef(!a.ok && re.test(a.text), JSON.stringify(x) + ' → ' + JSON.stringify(a)); };
+nein({ token: rita }, /nur der Obmann/); nein({ token: toni }, /nur der Obmann/); nein({ token: sepp }, /nur der Obmann/);
+nein({ datum: '2026-12-25' }, /Christtag/); nein({ datum: '2027-01-08' }, /keine Ferien/); nein({ datum: '2026-10-28' }, /vorbei/); nein({ datum: '2026-02-31' }, /Tag/);
+nein({ beginn: '07:30' }, /8 und 24/); nein({ beginn: '23:00', ende: '24:30' }, /8 und 24/); nein({ ende: '17:00' }, /nach dem Beginn/); nein({ beginn: '' }, /Beginn/); nein({ beginn: 'x', ende: 'y' }, /Beginn/);
+nein({ halle: 'XY' }, /Halle/); nein({ haupt: 'Niemand' }, /Haupttrainer/); nein({ training: 'Kleinfeld', kader: 'U13' }, /Liste/); nein({ kader: 'U99' }, /Liste/);
+pruef(TM.getLastRow() === n0, 'nichts geschrieben');
+// Eintragen: neu
+r = call(gut); pruef(r.ok && r.id === '2026-12-28_FerientrainingKF_1800' && !r.hinweise.length, JSON.stringify(r));
+const zeile = id => TM.z.find(z => z[0] === id), z1 = zeile(r.id);
+pruef(z1[2] === 'Mo' && z1[3] === '18:00' && z1[4] === '20:00' && z1[6] === 'U13, U14' && z1[7] === 'MS Eugendorf' && z1[8] === 'MSE' && z1[11] === 'geplant' && z1[14] === 'Ferientraining (Weihnachtsferien)' && z1[15] === 'Obermann Paul' && z1[16] instanceof EchtesDatum, JSON.stringify(z1));
+pruef(std(S, 'Kleinfeld', '2026-12-28') === '18:00-20:00 J' && vermerk(S, '2026-12-28') === 'Ferien: Weihnachtsferien', 'Stunden beim Haupttrainer: ' + std(S, 'Kleinfeld', '2026-12-28'));
+r = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }); pruef(r.termine.length === 1 && r.termine[0].farbe === '#7CB342' && !r.termine[0].fest, 'sofort im Plan (Zwischenspeicher verworfen)');
+// Anzeige bei der Trainerin / beim Trainer im Standardkalender
+const beiTrainer = (tok) => call({ aktion: 'termine', token: tok, ansicht: 'trainer', tage: 60 }).termine.filter(t => t.ferientraining);
+let t = beiTrainer(basti)[0]; pruef(t && t.meins && t.farbe === '#7CB342' && t.grundAnzeige === 'haupt' && !('quelle' in t), JSON.stringify(t));
+pruef(beiTrainer(philipp).length === 0, 'nicht bei anderen Trainer:innen');
+// Gleiche Halle/gleicher Trainer = Hinweis, gleicher Name zur selben Zeit = eigene ID, Mitternacht
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '19:00', ende: '21:00', haupt: 'Obermann Paul' })); pruef(!r.ok && r.fehler === 'BELEGT' && /Ferientraining KF \(18:00–20:00\)/.test(r.text), 'gleiche Halle zur selben Zeit geht nicht ' + JSON.stringify(r));
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '08:00', ende: '10:00' })); pruef(r.ok && !r.hinweise.length, JSON.stringify(r));
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U20', beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: 'Obermann Paul' })); pruef(r.ok && r.id === '2026-12-28_FerientrainingX_2000' && !r.hinweise.length, JSON.stringify(r));
+r = call(Object.assign({}, gut, { datum: '2026-12-29', beginn: '22:00', ende: '00:00' })); pruef(r.ok && zeile(r.id)[4] === '24:00', JSON.stringify(r)); const spaet = r.id;
+pruef(ctx.appIcsLokal_('2026-12-29', '24:00') === '20261229T235900', 'Kalender-Abo kennt 24:00');
+pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.filter(x => x.training === 'Ferientraining X').map(x => x.farbe).join() === '#F4511E,', 'Farbe je Zeile trotz gleichem Namen');
+// Verschieben: neue ID, Zusagen wandern mit
+obmann['App-Zusagen'].z.push([z1[0], z1[1], z1[5], 'Huber Sepp', 'sepp@example.org', 'zu', '', new Date(), '', '']);
+r = call(Object.assign({}, gut, { id: z1[0], datum: '2026-12-30', beginn: '17:00', ende: '19:00' }));
+pruef(r.ok && r.id === '2026-12-30_FerientrainingKF_1700' && !zeile('2026-12-28_FerientrainingKF_1800') && obmann['App-Zusagen'].z[2][0] === r.id && /1 Zu-\/Absage stammt/.test(r.text), JSON.stringify(r));
+const id = r.id;
+pruef(std(S, 'Kleinfeld', '2026-12-28') === '17:00-19:30' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', 'verschoben: Regelzeit zurück, neue Zeit eingetragen ' + std(S, 'Kleinfeld', '2026-12-28'));
+pruef(std(S, 'Kleinfeld', '2026-12-29') === '22:00-00:00 J' && S['Kleinfeld'].zelle(15 + nr('2026-12-29'), 3) === 1 && vermerk(S, '2026-12-29') === 'Skiurlaub', 'bis Mitternacht; vorhandener Vermerk bleibt');
+pruef(std(P, 'U18', '2026-12-28') === '20:00-22:00 J', 'Gruppenblatt über die Kader gefunden');
+pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.every((x) => !x.fest), 'eigene Stunden machen den Eintrag nicht fest');
+pruef(!call(Object.assign({}, gut, { id: 'v1' })).ok && zeile('v1')[5] === 'Kleinfeld', 'normale Trainings sind hier tabu');
+pruef(!call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: 'v1' }).ok && zeile('v1'), 'normale Trainings nicht löschbar');
+// „geändert von“ bleibt: Absage zurücknehmen
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id, grund: 'Krank', ausfall: true }); pruef(r.ok && zeile(id)[11] === 'abgesagt', JSON.stringify(r));
+pruef(std(S, 'Kleinfeld', '2026-12-30') === '-' && /^Ferien: Weihnachtsferien · Abgesagt/.test(vermerk(S, '2026-12-30')), 'Absage: zählt nicht mehr');
+r = call({ aktion: 'terminZuruecknehmen', token: basti, ansicht: 'trainer', id }); pruef(r.ok && zeile(id)[11] === 'geplant' && zeile(id)[15] === 'Muster Max', 'geändert von bleibt ' + JSON.stringify(zeile(id)));
+pruef(std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && vermerk(S, '2026-12-30') === 'Ferien: Weihnachtsferien', 'zurückgenommen: zählt wieder');
+// Vertretung: Stunden wandern zur Vertretung und wieder zurück
+r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id, ersatz: 'Obermann Paul' }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && std(S, 'Kleinfeld', '2026-12-30') === '-', JSON.stringify(r));
+r = call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '-' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', JSON.stringify(r));
+// Täglicher Lauf: Vorschau schreibt nichts, danach alle freien Ferientage, zweiter Lauf ohne Änderung
+r = ctx.AppFerienStundenVorschau(); pruef(r.tage > 0 && !vermerk(P, '2027-01-04') && !r.fehler.length, JSON.stringify(r));
+r = ctx.AppFerienStunden(); pruef(vermerk(P, '2027-01-04') === 'Ferien: Weihnachtsferien' && vermerk(P, '2027-02-16') === 'Ferien: Semesterferien' && !vermerk(P, '2026-12-25') && !vermerk(P, '2026-12-23') && !vermerk(P, '2027-01-07') && !vermerk(P, '2026-10-28'), JSON.stringify(r));
+pruef(vermerk(S, '2026-12-29') === 'Skiurlaub' && !vermerk(S, '2027-01-08') && ctx.AppFerienStunden().tage === 0, 'Urlaub bleibt, alter Ferienvermerk weg, zweiter Lauf leer');
+// Seite „Eingaben“: Ferien nicht als eigener Urlaub, Zusatztraining in den Ferien abgelehnt, Urlaub löschen lässt den Ferienvermerk
+r = call({ aktion: 'eingaben', token: basti, ansicht: 'trainer' }); pruef(r.ok && r.sondertage.map((x) => x.text).join() === 'Skiurlaub' && !r.freiTage.some((x) => x.datum === '2026-12-28'), JSON.stringify([r.sondertage, r.freiTage]));
+r = call({ aktion: 'sondertag', token: basti, ansicht: 'trainer', art: 'zusatz', datum: '2027-01-04', gruppe: 'U18', beginn: '18:00', ende: '19:00' }); pruef(!r.ok && /nur Ferientrainings/.test(r.text), JSON.stringify(r));
+r = call({ aktion: 'sondertag', token: basti, ansicht: 'trainer', art: 'ausfall', datum: '2027-01-05', text: 'Urlaub' }); pruef(r.ok && vermerk(S, '2027-01-05') === 'Ferien: Weihnachtsferien · Urlaub', JSON.stringify(r));
+r = call({ aktion: 'sondertagEntfernen', token: basti, ansicht: 'trainer', art: 'ausfall', datum: '2027-01-05' }); pruef(r.ok && vermerk(S, '2027-01-05') === 'Ferien: Weihnachtsferien', JSON.stringify(r));
+// Sperre trifft auch Ferientrainings, Löschen der Sperre holt sie zurück
+r = call({ aktion: 'sperreSpeichern', token: philipp, ansicht: 'obmann', datum: '2026-12-30', hallen: ['MSE'], von: '18:00', bis: '22:00', grund: 'Fest' });
+pruef(r.ok && zeile(id)[11] === 'entfällt' && zeile(id)[15], JSON.stringify([r, zeile(id)]));
+nein({ datum: '2026-12-30' }, /gesperrt 18:00–22:00: Fest/);
+r = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }); pruef(r.sperren.length === 1 && r.sperren[0].halle === 'MSE', JSON.stringify(r.sperren));
+r = call({ aktion: 'ferienSpeichern', token: philipp, ansicht: 'obmann', id, training: gut.training, kader: gut.kader, datum: '2026-12-30', beginn: '17:00', ende: '19:00', halle: 'VSE', haupt: 'Muster Max' });
+pruef(r.ok && r.id === id && zeile(id)[11] === 'geplant' && zeile(id)[8] === 'VSE', 'in freie Halle verlegt → wieder geplant ' + JSON.stringify(r));
+// Vertretung eingetragen → fest
+obmann['App-Einsätze'].z.find((x) => x[0] === id)[4] = 'Obermann Paul'; cache.clear();
+r = call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id }); pruef(!r.ok && /Vertretung/.test(r.text), JSON.stringify(r));
+pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.find(x => x.id === id).fest === true, 'als fest gemeldet');
+// Löschen
+pruef(!call({ aktion: 'ferienLoeschen', token: rita, ansicht: 'obmann', id: spaet }).ok && zeile(spaet), 'Vorstand löscht nicht');
+r = call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: spaet }); pruef(r.ok && !zeile(spaet) && !beiTrainer(basti).some(x => x.id === spaet), JSON.stringify(r));
+pruef(std(S, 'Kleinfeld', '2026-12-29') === '-' && !obmann['App-Einsätze'].z.some((x) => x[0] === spaet), 'gelöscht: Stunden und Einsatz weg');
+// Mehrere Ferientrainings am selben Tag: Summe zählt, jedes einzeln änderbar, danach wieder die Regelzeit
+S['Kleinfeld'].setze(15 + nr('2027-01-04'), 2, 18 / 24); S['Kleinfeld'].setze(15 + nr('2027-01-04'), 3, 20 / 24);
+const drei = [['09:00', '11:00'], ['14:00', '15:30'], ['18:00', '20:00']].map(([beginn, ende]) => { const x = call(Object.assign({}, gut, { datum: '2027-01-04', beginn, ende })); pruef(x.ok, JSON.stringify(x)); return x.id; });
+const tagS = () => std(S, 'Kleinfeld', '2027-01-04'), notiz = () => S['Kleinfeld'].notizen[(15 + nr('2027-01-04')) + '|2'];
+pruef(tagS() === '09:00-14:30 J' && notiz() === 'Ferientrainings: 09:00–11:00, 14:00–15:30, 18:00–20:00\nRegelzeit: 18:00–20:00', '3 Trainings = 5,5 Stunden ' + tagS() + ' ' + notiz());
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id: drei[1], grund: 'Krank', ausfall: true }); pruef(r.ok && tagS() === '09:00-13:00 J', 'eines abgesagt: 4 Stunden ' + tagS() + r.text);
+r = call({ aktion: 'terminZuruecknehmen', token: basti, ansicht: 'trainer', id: drei[1] }); pruef(r.ok && tagS() === '09:00-14:30 J', 'zurückgenommen ' + tagS());
+r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id: drei[0], ersatz: 'Obermann Paul' }); pruef(r.ok && tagS() === '14:00-17:30 J' && std(P, 'Kleinfeld', '2027-01-04') === '09:00-11:00 J', JSON.stringify(r));
+r = call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id: drei[0] }); pruef(r.ok && tagS() === '09:00-14:30 J', tagS());
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id: drei[2], grund: 'Krank', ausfall: true }); r = call(Object.assign({}, gut, { id: drei[2], datum: '2027-01-04', beginn: '18:00', ende: '20:00' })); pruef(r.ok && tagS() === '09:00-14:30 J' && vermerk(S, '2027-01-04') === 'Ferien: Weihnachtsferien', 'abgesagt und neu gespeichert: zählt wieder ' + tagS() + vermerk(S, '2027-01-04'));
+r = call(Object.assign({}, gut, { id: drei[0], datum: '2027-01-04', beginn: '13:30', ende: '15:00' })); pruef(!r.ok && r.fehler === 'BELEGT' && tagS() === '09:00-14:30 J', 'Verschieben auf belegte Zeit abgelehnt');
+for (const x of [drei[0], drei[1], drei[2]]) pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: x }).ok, 'löschen ' + x);
+pruef(tagS() === '18:00-20:00' && notiz() === '', 'alle gelöscht: Regelzeit zurück ' + tagS());
+// Gleichzeitig: anderer Kader + andere Halle + andere Trainer:in geht, alles andere nicht; 2. Trainer:in und Assistenz wie im Standardkalender
+const g5 = Object.assign({}, gut, { datum: '2027-01-05', halle: 'VSE' }), x5 = Object.assign({}, g5, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '19:00', ende: '21:00' });
+const kf = call(g5).id; pruef(kf && zeile(kf), 'KF eingetragen');
+const zu5 = (a, re) => { const x = call(a); pruef(!x.ok && x.fehler === 'BELEGT' && re.test(x.text), JSON.stringify(x)); };
+zu5(Object.assign({}, x5, { haupt: 'Obermann Paul' }), /In dieser Halle/);
+zu5(Object.assign({}, x5, { halle: 'MSE' }), /Muster Max ist zu dieser Zeit schon/);
+zu5(Object.assign({}, g5, { halle: 'MSE', haupt: 'Obermann Paul', beginn: '18:30' }), /Weitere Trainer:innen/);
+r = call(Object.assign({}, x5, { halle: 'MSE', haupt: 'Obermann Paul' })); pruef(r.ok, 'andere Halle und andere Trainer:in gleichzeitig: ' + JSON.stringify(r)); const x5id = r.id;
+t = beiTrainer(basti).find(x => x.id === kf); pruef(t.kannZweit && t.kannErsatz, '2. Trainer:in und Ersatz im Ferientermin möglich');
+const zweit = (name) => ({ aktion: 'zweitTrainer', token: basti, ansicht: 'trainer', id: kf, name });
+zu5(zweit('Obermann Paul'), /Obermann Paul ist zu dieser Zeit schon bei Ferientraining X/);
+zu5({ aktion: 'terminErsatz', token: basti, ansicht: 'trainer', id: kf, ersatz: 'Obermann Paul' }, /Obermann Paul/);
+pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: x5id }).ok && std(P, 'U18', '2027-01-05') === '-', 'X gelöscht');
+r = call(zweit('Obermann Paul')); pruef(r.ok && std(P, 'Kleinfeld', '2027-01-05') === '18:00-20:00 J' && std(S, 'Kleinfeld', '2027-01-05') === '18:00-20:00 J', 'beide bekommen Stunden ' + JSON.stringify(r));
+zu5(Object.assign({}, x5, { halle: 'MSE', haupt: 'Obermann Paul' }), /Obermann Paul ist zu dieser Zeit schon bei Ferientraining KF/);
+pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.find(x => x.id === kf).personen.join() === 'Muster Max,Obermann Paul', 'Personen im Plan');
+r = call(zweit('')); pruef(r.ok && std(P, 'Kleinfeld', '2027-01-05') === '-', '2. Trainer:in wieder weg');
+TM.z.push(['fa', heute, 'Mi', '08:00', '10:00', 'Ferientraining KF', 'U13, U14', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Ferientraining (Test)', 'Obermann Paul', new Date()]); cache.clear();
+pruef(beiTrainer(basti).find(x => x.id === 'fa').kannAssistenz, 'Assistenz ab Trainingsbeginn');
+r = call({ aktion: 'assistenz', token: basti, ansicht: 'trainer', id: 'fa', namen: ['Obermann Paul'] }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-23') === '08:00-10:00 J', 'Stunden der Assistenz ' + JSON.stringify(r));
+console.log('backend-s: ' + ok + ' Prüfungen ok');
