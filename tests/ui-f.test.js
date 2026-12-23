@@ -130,7 +130,7 @@ async function testPdf() {
 
     // 3) Trainer:in: QR-Einladung + Probe-Liste (Kader-Seite)
     ich = B;
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8770/#kader'); await page.reload();
     await page.waitForSelector('#formEinladung');
     ok(await page.isVisible('text=2/4 Probetrainings') && await page.isVisible('text=Kader fehlt'), name + ': Probe-Liste mit Zähler');
@@ -144,7 +144,7 @@ async function testPdf() {
     ok(aufrufe.some(a => a.aktion === 'probeKader' && a.email === 'lena@example.org' && a.kader.join() === 'U18'), name + ': Kader zugeordnet');
 
     // 4) Obmann: Hallen-Kalender
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'obmann'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); });
     await page.goto('http://localhost:8770/#hallen'); await page.reload();
     await page.waitForSelector('.jk-halle');
     const tag = iso(2);
@@ -161,7 +161,7 @@ async function testPdf() {
     await page.goto('http://localhost:8770/#obmann'); await page.reload();
     await page.waitForSelector('text=noch keine Unterschrift hinterlegt');
     ok(/Trainer-Ansicht/.test(await page.textContent('#seite')) && !(await page.$('#unterschriftFeld')), name + ': Warnung ohne Unterschrift verweist auf die Trainer-Ansicht (0.9.46)');
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); location.hash = '#prae'; }); await page.reload();
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); location.hash = '#prae'; }); await page.reload();
     await page.waitForSelector('#unterschriftFeld');
     await page.$eval('#unterschriftFeld', e => e.scrollIntoView({ block: 'center' }));
     const ub = await (await page.$('#unterschriftFeld')).boundingBox();
@@ -169,7 +169,7 @@ async function testPdf() {
     await page.click('#formUnterschrift button[type=submit]');
     await page.waitForSelector('.unterschrift-bild', { timeout: 6000 });
     ok(/^iVBOR/.test(unterschrift || ''), name + ': Unterschrift als PNG gespeichert');
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }); await page.reload();
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }); await page.reload();
     await page.click('form.prae-ansehen button');
     await page.waitForSelector('.pdf-ziel a');
     ok(aufrufe.some(a => a.aktion === 'praePdf' && a.name === 'Bammer Philipp' && a.monat === 11), name + ': Formular angesehen');
@@ -202,7 +202,7 @@ async function testPdf() {
     ok(ka.length === 2 && !ka[0].ausfuehren && ka[1].ausfuehren, name + ': Mitgliederkarten angelegt');
 
     // 6c) Termine ab 1. September
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8770/#termine'); await page.reload();
     await page.waitForSelector('#knopfSaison');
     await page.click('#knopfSaison');
@@ -210,7 +210,7 @@ async function testPdf() {
     ok(aufrufe.some(a => a.aktion === 'termine' && a.saison === true), name + ': Termine ab 1. September angefragt');
 
     // 7) PRAE-Seite: eigenes Formular ansehen
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8770/#prae'); await page.reload();
     await page.waitForSelector('form.prae-eigen');
     await page.click('form.prae-eigen button');

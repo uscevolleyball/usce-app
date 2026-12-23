@@ -54,7 +54,7 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8767/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8767/#termine'); await page.reload();
     await page.waitForSelector('.tk');
     const offen = async (id) => { await page.goto('http://localhost:8767/#termine/' + id); await page.waitForSelector('.td'); };

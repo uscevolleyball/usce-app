@@ -82,7 +82,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     // Ansicht wechseln
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
     ok(['start', 'termine', 'prae', 'eingaben', 'beleg', 'kader', 'anwesenheit', 'spieltage', 'events', 'live'].every(k => reiterAlle.includes(k)) && (await page.$$('#navi a')).length === 5 && !!(await page.$('#navi a[data-reiter~=prae]')) && !!(await page.$('#navi a[data-reiter~=eingaben]')) && !!(await page.$('#navi a[data-reiter~=beleg]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Sondertrainings, Beleg, Kader, Anwesenheit, Spieltage, Events, Live (in 5 Stapeln, ohne Fanshop-Freigabe)');
-    await page.click('#ansichtLeiste button[data-ansicht=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
     await page.waitForSelector('#navi a[data-reiter~=obmann]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
     await page.evaluate(() => { location.hash = '#termine'; }); await page.waitForFunction(() => document.querySelectorAll('.tk').length === 5);
@@ -91,13 +91,13 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok((await page.$$('.tk-fremd')).length === 1, name + ': fremde Trainings abgesetzt');
     await page.reload(); await page.waitForSelector('#navi a[data-reiter~=obmann]');
     ok(true, name + ': Ansicht bleibt nach Neuladen');
-    await page.click('#ansichtLeiste button[data-ansicht=trainer]'); await page.waitForSelector('#navi a[data-reiter~=prae]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=trainer]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=prae]');
     await page.evaluate(() => { location.hash = '#prae'; }); await page.waitForSelector('.monat');
     ok((await page.$$('.monat')).length === 12, name + ': 12 Monate');
     ok((await page.textContent('#praeInhalt')).includes('4.047,50 €'), name + ': Saisonsumme');
     await page.click('.monat details summary');
     await page.screenshot({ path: `${OUT}/${name}-b2-prae.png`, fullPage: true });
-    await page.click('#ansichtLeiste button[data-ansicht=obmann]'); await page.waitForSelector('#navi a[data-reiter~=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]');
     await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('.matrix');
     ok((await page.$$('.matrix tbody tr')).length === 3, name + ': Matrix mit 3 Trainer:innen');
     await page.click('.matrix td.zelle-aus');

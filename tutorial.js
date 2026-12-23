@@ -20,7 +20,8 @@
  */
 
 const TUT_KAPITEL = [
-  { id: 'grund', titel: 'Grundlagen', fuer: () => true },
+  { id: 'fan', titel: 'Als Fan', fuer: (b) => ansichtMoeglich(b, 'fan') },   // 0.9.63
+  { id: 'grund', titel: 'Grundlagen', fuer: (b) => !istFanKonto(b) },
   { id: 'spieler', titel: 'Als Mitglied', fuer: (b) => ansichtMoeglich(b, 'spieler') },
   { id: 'trainer', titel: 'Als Trainer:in', fuer: (b) => ansichtMoeglich(b, 'trainer') },
   { id: 'obmann', titel: 'Als Obmann / Vorstand', fuer: (b) => ansichtMoeglich(b, 'obmann') },
@@ -42,15 +43,24 @@ const THEMEN = [
     tour: [{ seite: 'start', ziel: '#startNews > *', wennDa: true, text: 'Die News: alles Neue für dich, mit Link direkt zum Termin.' },
       { seite: 'start', ziel: '#startNaechste, #startKassa', text: (b) => (ansicht(b) === 'kassier' ? 'Was in der Kassa gerade offen ist.' : 'Deine nächsten Trainings auf einen Blick.') }] },
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
-    text: ['Wer mehrere Rollen hat, schaltet oben auf dem Goldstrich die Ansicht um.', 'Jede Ansicht hat ihre eigenen Reiter unten.'],
-    tour: [{ ziel: '#ansichtLeiste .umschalter', text: 'Hier wechselst du die Ansicht. Die Wahl bleibt am Gerät gespeichert.' }] },
+    text: ['Wer mehrere Rollen hat, schaltet oben am Goldstrich die Ansicht um. Jede Ansicht hat ihre eigenen Reiter unten.',
+      'Ab drei Ansichten liegen die Knöpfe <strong>übereinander</strong>: <strong>Nach links wischen</strong> schiebt den vordersten nach hinten, <strong>nach rechts wischen</strong> holt den hintersten nach vorne, endlos in beide Richtungen. <strong>Antippen</strong> zeigt alle Ansichten als Liste.',
+      'Die App öffnet sich in der Ansicht <strong>Mitglied</strong>. Ändern: Menü ☰ → <strong>Ansicht beim Öffnen</strong>.'],
+    tour: [{ ziel: '#ansichtStapel, #ansichtLeiste .umschalter', text: (b) => (ANSICHTEN.filter((r) => ansichtMoeglich(b, r)).length > 2 ? 'Wisch hier nach links oder rechts, um die Ansicht zu wechseln. Antippen zeigt alle als Liste.' : 'Hier wechselst du die Ansicht.') },
+      { ziel: '#menueAnsichtWahl', text: 'Mit welcher Ansicht soll die App aufgehen? Standard ist „Mitglied“.' }] },
+  { id: 'f-kalender', kapitel: 'fan', titel: 'Kalender und Kalender-Abo', seiten: [],
+    text: ['Der Reiter <strong>Kalender</strong> zeigt die Spiele der Kader, denen du folgst. „Alle Teams“ zeigt alle Spiele des Vereins.', '<strong>Kalender-Abo</strong>: Die Spiele erscheinen kostenlos in deinem Handykalender und bleiben von selbst aktuell.'],
+    tour: [{ seite: 'spieltage', ansicht: 'fan', ziel: '#fanAbo', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.' }] },
+  { id: 'f-folgen', kapitel: 'fan', titel: 'Noch jemandem folgen', seiten: [],
+    text: ['Im <strong>Profil</strong> steht, wem du folgst und in welchem Kader diese Person spielt.', '<strong>Weiteren Fan-Code scannen</strong> öffnet die Kamera. Du kannst auch ein Bild des Codes auswählen oder den Link einfügen. Danach siehst du auch diese Spiele im Kalender und im Abo.', 'Die Person sieht deinen Namen und dein Foto, falls du eines hochgeladen hast. Mit <strong>Entfolgen</strong> ist das wieder vorbei.'],
+    tour: [{ seite: 'profil', ansicht: 'fan', ziel: '#fanScan', text: 'Fan-Code von jemand anderem scannen – dann siehst du auch diese Spiele.' }] },
   { id: 'stapel', kapitel: 'grund', titel: 'Reiter-Stapel in der unteren Leiste', seiten: ['updates'],
     text: ['Zusammengehörige Reiter liegen als <strong>Stapel</strong> übereinander (zu erkennen an den kleinen Punkten unter dem Namen), z. B. <strong>Verein</strong>: Start, Events, Live. Jeder Stapel hat sein Symbol, darunter steht die Karte, die sich beim Tippen öffnet, und so viele Punkte wie Karten im Stapel.',
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
       '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber blättert ein Kartenstapel mit ihrem Inhalt mit (die vorderste Karte wandert seitlich nach hinten). Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort liegt der Kartenstapel mit den Reitern darunter.',
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
       'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
-      'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet · Profil. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa.',
+      'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet · Profil. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa. Fan: Updates · Verein · Kalender (nur Spiele) · Profil.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
     tour: [{ ziel: '#navi a.stapel', klick: true, text: 'Ein Stapel: Tipp drauf, dann öffnet er sich. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
@@ -81,7 +91,7 @@ const THEMEN = [
     tour: [{ seite: 'instagram', ziel: '#instaInhalt', text: 'Die neuesten Beiträge des Vereins – Tipp aufs Bild öffnet Instagram.' }] },
   { id: 'fans', kapitel: 'grund', titel: 'Meine Fans', seiten: [],
     text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
-      'Fans sehen nur Spieltage, Livestreams und Instagram – keine Namen, Bilder, Chats, Fahrgemeinschaften oder Zusagen.',
+      'Ein Fan folgt dir und sieht im Kalender die Spiele deiner Teams, dazu Heimspiele, Livestreams und Instagram – keine Nachnamen, Bilder, Chats, Fahrgemeinschaften oder Zusagen. Er kann auch Codes von anderen scannen und folgt dann mehreren.',
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
     tour: [{ seite: ['profil', 'start'], ziel: '#fanNeu', text: 'Fan-QR für eine Person, 7 Tage gültig. Darunter stehen deine Fans.' }] },
   { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
@@ -330,7 +340,7 @@ function hilfeBinden() {
   });
 }
 
-SEITEN.hilfe = { titel: 'Anleitung', versteckt: true, sichtbar: (b) => !!b && !istFan(b), zeichnen: seiteHilfe, laden: hilfeBinden };
+SEITEN.hilfe = { titel: 'Anleitung', versteckt: true, sichtbar: (b) => !!b && !istFanKonto(b), zeichnen: seiteHilfe, laden: hilfeBinden };
 
 // ── Tour (Learning by doing) ──
 //
@@ -393,8 +403,8 @@ function tourZiel(sel) {
 /** Wohin gehört der Schritt? Erste Seite, die in einer der eigenen Ansichten vorkommt – am liebsten in der jetzigen. */
 function tourOrt(s) {
   if (!s.seite) return null;
-  const jetzt = ansicht(benutzer), eigene = ANSICHTEN.filter((v) => ansichtMoeglich(benutzer, v));
-  const erlaubt = s.ansicht ? eigene.filter((v) => v === s.ansicht) : [jetzt].concat(eigene.filter((v) => v !== jetzt));
+  const jetzt = ansicht(benutzer), eigene = ANSICHTEN.filter((v) => ansichtMoeglich(benutzer, v)).sort((x, y) => (x === 'fan') - (y === 'fan'));   // 0.9.63: Fan-Ansicht nur, wenn der Schritt sie verlangt
+  const erlaubt = s.ansicht ? eigene.filter((v) => v === s.ansicht) : (jetzt === 'fan' ? [] : [jetzt]).concat(eigene.filter((v) => v !== jetzt || v === 'fan'));
   for (const seite of [].concat(s.seite)) {
     const v = SEITEN[seite] && erlaubt.find((x) => seiteSichtbarIn(benutzer, seite, x));
     if (v) return { seite, ansicht: v };
@@ -411,6 +421,8 @@ function tourWeg(s) {
   const ort = tourOrt(s);
   if (ort && ort.fehlt) return null;
   if (ort) {
+    // 0.9.63: Stapel erst antippen, dann die Ansicht in der Liste
+    if (ansicht(benutzer) !== ort.ansicht && $('ansichtListe') && $('ansichtListe').hidden) return { el: tourZiel('#ansichtStapel'), text: `Tipp oben auf „${esc(ANSICHT_NAME[ansicht(benutzer)])}“.` };
     if (ansicht(benutzer) !== ort.ansicht) return { el: tourZiel(`#ansichtLeiste [data-ansicht="${ort.ansicht}"]`), text: `Wechsle in die Ansicht „${esc(ANSICHT_NAME[ort.ansicht])}“.` };
     if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
       const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${ort.seite}"]`);
@@ -669,7 +681,11 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.61', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.63', titel: '✨ Update vom 23. Dezember', punkte: [
+    { kapitel: 'fan', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.', thema: 'f-kalender' },
+    { kapitel: 'fan', text: 'Profil: Hier siehst du, wem du folgst, und scannst weitere Fan-Codes.', thema: 'f-folgen' },
+    { kapitel: 'grund', text: 'Ansicht wechseln: Ab drei Ansichten liegen die Knöpfe oben als Stapel übereinander. Nach links oder rechts wischen blättert endlos weiter, antippen zeigt alle. Beim Öffnen startet die App in „Mitglied“, ändern kannst du das im Menü ☰.', thema: 'ansicht', nurMehrere: true },
+    { kapitel: 'grund', text: 'Deine Fans sehen jetzt genau die Spiele deiner Teams, können sie als Kalender abonnieren und auch anderen im Verein folgen.', thema: 'fans' },
     { kapitel: 'grund', text: 'Instagram-Beiträge stehen mit großem Bild und ganzem Text direkt in den News und im Reiter Instagram.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Karussell neu: Gedrückt halten und ziehen blättert durch einen Kartenstapel, die vorderste Karte wandert nach hinten. Geht unten bei den Stapeln und oben bei den Reitern.', thema: 'stapel' },
     { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
@@ -760,21 +776,21 @@ const NEU_IN = [
 // dieser Zeit liegen als Stapel übereinander und lassen sich wie ein Karussell seitlich durchblättern (neueste zuerst).
 // Am Gerät gemerkt: usce.neu.erst = { Version: ISO-Zeit des ersten Anzeigens }, usce.neu.weg = [ausgeblendete Versionen].
 const NEU_TAGE = 3;
-const NEU_KAPITEL = { grund: 'Für alle', spieler: 'Mitglieder', trainer: 'Trainer:innen', obmann: 'Obmann', kassier: 'Kassier' };   // Zwischentitel auf langen Karten
+const NEU_KAPITEL = { fan: 'Fans', grund: 'Für alle', spieler: 'Mitglieder', trainer: 'Trainer:innen', obmann: 'Obmann', kassier: 'Kassier' };   // Zwischentitel auf langen Karten
 
 function neuJson(k, leer) { try { const v = JSON.parse(lesen(k) || ''); return v && typeof v === 'object' ? v : leer; } catch (e) { return leer; } }
 
 /** Welche Neuheiten-Karten gerade gelten (3 Tage ab dem ersten Start mit dieser Version, ohne ausgeblendete). */
 function updateKarten(b) {
-  if (!b || istGast(b) || istFan(b) || b.gesperrt) return [];
+  if (!b || istGast(b) || b.gesperrt) return [];
   const gesehen = lesen('usce.neu.gesehen');
   if (!gesehen && !lesen('usce.tutorial.start')) { schreiben('usce.neu.gesehen', APP_VERSION); return []; }   // neu installiert: nichts zeigen
-  const kap = TUT_KAPITEL.filter((k) => k.fuer(b)).map((k) => k.id);
+  const kap = istFan(b) ? ['fan'] : TUT_KAPITEL.filter((k) => k.fuer(b)).map((k) => k.id);   // 0.9.63: Fan-Ansicht nur mit Fan-Neuheiten
   const erst = neuJson('usce.neu.erst', {}), weg = neuJson('usce.neu.weg', []), jetzt = Date.now();
   const karten = [];
   NEU_IN.forEach((v) => {
     if (versionNeuer(v.version, APP_VERSION)) return;
-    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel) && (p.thema !== 'fanshop' || shopFrei(b)));   // 0.9.52: Shop-Punkte nur für Freigeschaltete
+    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel) && (p.thema !== 'fanshop' || shopFrei(b)) && (!p.nurMehrere || ANSICHTEN.filter((r) => ansichtMoeglich(b, r)).length > 1));   // 0.9.52: Shop-Punkte nur für Freigeschaltete
     if (!punkte.length) return;
     if (!erst[v.version]) {
       if (gesehen && !versionNeuer(v.version, gesehen)) return;   // schon vor dieser Regel gesehen
@@ -803,14 +819,14 @@ function updateNewsZeigen(b) {
   const karten = updateKarten(b);
   updatePunkteZeigen(b);
   if (!karten.length) {
-    ziel.innerHTML = `<section class="karte" id="keineNeuheiten"><h2>Updates</h2><p class="hinweis">Keine Neuheiten</p><p class="hinweis klein">Neue Funktionen stehen hier ${NEU_TAGE} Tage lang. Wie alles geht, steht jederzeit in der <a href="#hilfe">Anleitung</a>.</p></section>`;
+    ziel.innerHTML = `<section class="karte" id="keineNeuheiten"><h2>Updates</h2><p class="hinweis">Keine Neuheiten</p><p class="hinweis klein">Neue Funktionen stehen hier ${NEU_TAGE} Tage lang.${istFanKonto(b) ? '' : ' Wie alles geht, steht jederzeit in der <a href="#hilfe">Anleitung</a>.'}</p></section>`;
     return;
   }
   const karte = (k, i) => `<section class="karte karte-news karte-update" data-neu-version="${esc(k.version)}"${i === 0 ? ' id="karteUpdate"' : ''} aria-roledescription="Karte" aria-label="Neu in Version ${esc(k.version)}">
       <h2>${k.titel ? `${esc(k.titel)} · Version ${esc(k.version)}` : `✨ Neu in Version ${esc(k.version)}`}</h2>
       <p class="hinweis klein">seit ${new Date(k.seit).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' })} · bleibt ${NEU_TAGE} Tage hier${karten.length > 1 ? ` · ${i + 1} von ${karten.length}` : ''}</p>
       <ul class="news-liste neu-liste">${k.punkte.map((p, j) => `${k.punkte.length > 6 && k.punkte.some((q) => q.kapitel !== k.punkte[0].kapitel) && (!j || k.punkte[j - 1].kapitel !== p.kapitel) ? `<li class="neu-kapitel">${esc(NEU_KAPITEL[p.kapitel])}</li>` : ''}<li><span>${esc(p.text)}</span>${p.thema && THEMEN.some((t) => t.id === p.thema && t.tour) ? ` <button type="button" class="knopf knopf-klein knopf-leise" data-neu-tour="${p.thema}">▶ Zeig's mir</button>` : ''}</li>`).join('')}</ul>
-      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>
+      <div class="knopf-reihe">${istFanKonto(b) ? '' : '<button type="button" class="knopf knopf-klein knopf-leise" data-neu-anleitung>📖 Anleitung</button>'}
       <button type="button" class="knopf knopf-klein" data-neu-zu="${esc(k.version)}"${i === 0 ? ' id="knopfNeuZu"' : ''}>Ausblenden</button></div></section>`;
   // 0.9.34 (Basti 18.12.): Update-Karten schmäler als die übrigen Karten, Punkte OBEN – damit klar ist, dass hier
   // die Karten selbst gewischt werden und nicht der Reiter

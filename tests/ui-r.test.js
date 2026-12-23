@@ -36,7 +36,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
       });
       await page.goto('http://localhost:8778/');
-      await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', b.rollen[0]); localStorage.setItem('usce.mitgliedFrage', '1'); }, wer);
+      await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', b.rollen[0]); localStorage.setItem('usce.mitgliedFrage', '1'); }, wer);
       await page.reload();
       // Begrüßung beim ersten Start
       await page.waitForSelector('dialog.tut-willkommen[open]', { timeout: 6000 });
@@ -78,7 +78,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
         // Tour mit Reiterwechsel und Ansichtswechsel
         await page.evaluate(() => tourStarten('t-spieltage'));
         const weg = (t) => page.waitForFunction((x) => document.querySelector('#tourBlase').textContent.includes(x) && !document.querySelector('#tourRing').hidden, t);
-        await weg('Ansicht „Trainer:in“');
+        await weg('Tipp oben auf „Obmann“'); await page.click('#ansichtStapel'); await weg('Ansicht „Trainer:in“');
         ok(page.url().endsWith('#hilfe') && await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'obmann', tag + ': Tour springt nicht von selbst');
         await page.click('#ansichtLeiste [data-ansicht=trainer]'); await weg('Tipp unten auf „Termine“'); await page.click('#navi a[data-seite=termine]');
         await weg('Tipp oben auf „Spieltage“'); await page.click('#reiterLeiste [data-reiter-sprung=spieltage]'); await weg('1 / 2');
@@ -89,7 +89,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
         await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour3.png` });
         await page.keyboard.press('Escape');
         ok(!(await page.$('#tourBlase')), tag + ': Esc beendet die Tour');
-        await page.evaluate(() => { location.hash = '#hilfe'; tourStarten('k-kassa'); }); await weg('Ansicht „Kassier“');
+        await page.evaluate(() => { location.hash = '#hilfe'; tourStarten('k-kassa'); }); await weg('Tipp oben auf „Trainer:in“'); await page.click('#ansichtStapel'); await weg('Ansicht „Kassier“');
         await page.click('#ansichtLeiste [data-ansicht=kassier]'); await weg('Tipp unten auf „PRAE“'); ok(true, tag + ': Finger führt in die Ansicht Kassier und zum Stapel Kassa');
         await page.evaluate(() => tourEnde());
       }

@@ -23,7 +23,7 @@ const LESEN = ['termine', 'news', 'spieltage', 'events', 'prae', 'unterschrift',
 async function seite(browser, b, ansicht, verzoegerung) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.addInitScript(([a]) => { localStorage.setItem('usce.tutorial.start', '1'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9');
-    localStorage.setItem('usce.sprache', 'de'); if (a) localStorage.setItem('usce.ansicht', a); }, [ansicht]);
+    localStorage.setItem('usce.sprache', 'de'); if (a) localStorage.setItem('usce.startansicht', 'zuletzt'), localStorage.setItem('usce.ansicht', a); }, [ansicht]);
   const page = await ctx.newPage();
   const fehler = []; page.on('pageerror', (e) => fehler.push(e.message + ' @ ' + (String(e.stack).split('\n')[1] || '').trim()));
   const aufrufe = [];

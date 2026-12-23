@@ -21,7 +21,7 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     const auf = async (darf) => {
       const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', termine: [zeile('r1', { datum: '2027-01-14', beginn: '20:30', ende: '22:00', training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE', haupt: 'Bergmann Bea' })] };
       await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
+        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
       s.page = await ctx.newPage(); s.page.on('pageerror', (e) => s.fehler.push(e.message));
       await s.page.clock.install({ time: new Date('2026-12-23T09:00:00+01:00') }); await s.page.clock.resume();
       await s.page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));

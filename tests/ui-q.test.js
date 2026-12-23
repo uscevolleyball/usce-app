@@ -45,7 +45,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8777/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
     await page.goto('http://localhost:8777/#spieltage'); await page.reload();
     await page.waitForSelector('.st-liste');
     ok(await page.$$eval('.st-eintrag', l => l.length) === 2 && await page.isVisible('.st-heim'), name + ': Spieltage mit Heimspiel');
@@ -68,7 +68,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
     ok(/Bibliothek/.test(await page.textContent('#evInhalt')) && await page.$$eval('.live-liste li', l => l.length) === 2, name + ': Live + Bibliothek');
     await page.screenshot({ path: path.join(OUT, name + '-live.png'), fullPage: true });
     // Termin: Fahrgemeinschaft + Chat (Ansicht Mitglied)
-    await page.evaluate(() => localStorage.setItem('usce.ansicht', 'spieler'));
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); });
     await page.goto('http://localhost:8777/#termine/a1'); await page.reload(); await page.waitForSelector('#formChat');
     await page.fill('#formChat input[name=text]', 'Wer fährt?'); await page.click('#formChat button');
     await page.waitForSelector('.chat-blase', { timeout: 5000 });

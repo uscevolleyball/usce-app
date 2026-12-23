@@ -528,6 +528,7 @@ pruef(r.trikot.betrag === 35, 'Trikot-Preis aus Finanzen');
   const k = ctx.appKeyHash_(ctx.appPersonKey_('sepp@example.org', 'Huber Sepp')), zs = BEN.z.find(z => z[2] === 'sepp@example.org');
   pruef(call({ aktion: 'person', token: max, ansicht: 'spieler', k }).social.length === 3, 'Mitglied sieht es bei „alle Mitglieder“');
   zs[10] = 'nur Trainer:innen und Obmann';
+  pruef(call({ aktion: 'neuLesen', token: basti }).ok && call({ aktion: 'neuLesen', token: max }).fehler === 'ROLLE', '0.9.62: neu lesen nur für Obmann / Vorstand');
   r = call({ aktion: 'person', token: max, ansicht: 'spieler', k });
   pruef(r.ok && r.social === undefined, 'sonst für Mitglieder verborgen');
   pruef(call({ aktion: 'person', token: basti, ansicht: 'obmann', k }).social.length === 3, 'Obmann sieht es immer');
