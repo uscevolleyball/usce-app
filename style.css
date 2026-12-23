@@ -2034,3 +2034,41 @@ body.tour-laeuft #seite { padding-bottom: var(--tour-platz, 0px); }
 .tour-kopf strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-kopf .tour-zu { width: 30px; height: 30px; font-size: .9rem; }
 .tour-knoepfe:empty { display: none; }
+
+/* ── 0.9.59: Ferienplan (Obmann) ── */
+.fe-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fe-kopf h2, .fe-kopf p { margin: 0; }
+.fe-wahl { display: block; margin: 12px 0 4px; }
+.fe-wahl select { width: 100%; }
+.wr-wisch .fe-raster { grid-template-columns: 40px repeat(var(--tage), calc((100cqw - 40px) / var(--sichtbar))); }
+.fe-raster .wr-flaeche { background-image: repeating-linear-gradient(to bottom, var(--rand) 0, var(--rand) 1px, transparent 1px, transparent var(--stunde)); }
+.fe-raster .wr-zeiten .wr-flaeche { background: none; }
+.fe-wisch { overflow: auto; height: clamp(300px, calc(100dvh - 430px), 900px); border-bottom: 1px solid var(--rand); }   /* eigene Höhe, damit die Tage oben stehen bleiben */
+.fe-raster .wr-kopf { position: sticky; top: 0; z-index: 11; background: var(--flaeche); }
+.fe-raster .heute .wr-kopf { background: var(--gold); }
+.fe-raster [data-fe-tag] { cursor: pointer; }
+.fe-feiertag .wr-flaeche { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-leise) 26%, var(--flaeche)) 0 9px, color-mix(in srgb, var(--text-leise) 15%, var(--flaeche)) 9px 18px); cursor: not-allowed; }
+.fe-feiertag .wr-kopf, .fe-vorbei .wr-kopf { color: var(--text-leise); border-bottom-color: var(--rand); }
+.fe-vorbei .wr-flaeche { background-color: color-mix(in srgb, var(--text-leise) 10%, transparent); }
+.fe-name { position: sticky; display: block; top: 40px; padding: 14px 4px 0; text-align: center; font-size: .78rem; font-weight: 700; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; hyphens: auto; }
+button.wr-block { display: block; margin: 0; font-family: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; vertical-align: top; }
+.fe-raster .wr-block, .fe-flug { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.fe-anderes { opacity: .55; }
+.fe-wartet { animation: fe-puls 1s ease-in-out infinite alternate; }
+@keyframes fe-puls { from { filter: none; } to { filter: brightness(1.25); } }
+.fe-flug.wr-block { position: fixed; z-index: 95; margin: 0; pointer-events: none; font-size: .72rem; padding: 3px 5px; box-shadow: 0 14px 30px rgba(0, 0, 0, .45); transform-origin: center; }
+.fe-flug.wr-block strong { font-size: .8rem; }
+.fe-vorschau { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; min-height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; background: var(--farbe); color: #fff; transition: background .2s; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
+.fe-vorschau strong, .fe-vorschau span { display: block; }
+.fe-vorschau strong { font-size: 1.05rem; }
+.fe-vorschau span { font-size: .88rem; line-height: 1.4; }
+.fe-vorschau .fb-zu { flex: none; color: #fff; }
+.fe-dialog .fe-kader, .fe-dialog .fe-hinweise { margin: 0; }
+.fe-dialog .fe-kader:empty, .fe-dialog .fe-hinweise:empty, .fe-dialog .meldung:empty { display: none; }
+.fe-dialog .fe-speichern { width: 100%; }
+.fe-unten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.fe-unten .pb-knopf { width: 100%; box-sizing: border-box; padding: 0 10px; font-size: .88rem; }
+.fe-unten .pb-knopf.fe-rot { background: linear-gradient(180deg, #e53935, #c62828) !important; color: #fff; }
+.fe-karte .blaettern strong { white-space: nowrap; font-size: min(1em, 4.3vw); }
+@media (min-width: 700px) { .wr-wisch .fe-raster { grid-template-columns: 44px repeat(var(--tage), minmax(0, 1fr)); width: auto; } .fe-raster .wr-block { font-size: .8rem; } }
+@media (prefers-reduced-motion: reduce) { .fe-wartet { animation: none; opacity: .7; } }
