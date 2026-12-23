@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.72';
+const APP_VERSION = '0.9.73';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -489,7 +489,7 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -2526,9 +2526,12 @@ function isoVon(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).pad
 
 function alleTermine(r) { return (r.rueckblick || []).concat(r.termine || []); }
 
+/** 0.9.73 (Basti 23.12.): Standardtrainings, die nur wegen der Ferien entfallen, werden nirgends angezeigt. Feiertage, Hallensperren und Absagen von Hand bleiben sichtbar. */
+const ohneFerienAusfall = (liste) => (liste || []).filter((t) => !(t.status === 'entfällt' && /^Ferien: /.test(t.grund || '')));
+
 function termineNachTag(r) {
   const m = {};
-  alleTermine(r).forEach((t) => { (m[t.datum] = m[t.datum] || []).push(t); });
+  ohneFerienAusfall(alleTermine(r)).forEach((t) => { (m[t.datum] = m[t.datum] || []).push(t); });
   Object.keys(m).forEach((k) => m[k].sort((x, y) => (x.beginn || '').localeCompare(y.beginn || '')));
   return m;
 }
@@ -2815,7 +2818,7 @@ function termineLaden(b) {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
       letzteTermine.listeHtml = () => {
-        const q = letzteTermine.r, heuteTag = isoVon(new Date()), liste = (q.rueckblick || []).slice().reverse().concat(q.termine || []), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
+        const q = letzteTermine.r, heuteTag = isoVon(new Date()), liste = ohneFerienAusfall((q.rueckblick || []).slice().reverse().concat(q.termine || [])), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
         const ab14 = new Date(); ab14.setDate(ab14.getDate() - 14);
         const offenAlt = a !== 'spieler' && !vergangenesDa && alt.some((t) => t.datum >= isoVon(ab14) && ((t.kannAssistenz && !(t.assistenz || []).length) || (t.kannAbsolviert && !t.absolviert)));
         return `${vergangenesDa && alt.length ? `<div class="vergangen" id="vergangenes">${termineKompakt(alt)}<div class="vergangen-leiste"><button type="button" class="knopf knopf-leise knopf-klein" id="vergangenesAus">Vergangenes ausblenden</button></div></div>` : ''}
@@ -3026,7 +3029,7 @@ function startLaden(b) {
     const titel = ansicht(b) === 'spieler' ? 'Nächste Termine' : 'Nächste Trainings';
     if (!r) { ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
     laufendZeigen(r.termine);
-    const naechste = r.termine.slice(0, 3);
+    const naechste = ohneFerienAusfall(r.termine).slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
       ${naechste.length ? termineKompakt(naechste) : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
       <p><a href="#termine">Alle Termine</a></p>`;
@@ -4108,7 +4111,7 @@ async function gastSeite() {
   inhalt.innerHTML = `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
     <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
     ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
-  $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, r.termine, 'Gerade sind keine Trainings geplant.')}</section>`;
+  $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, ohneFerienAusfall(r.termine), 'Gerade sind keine Trainings geplant.')}</section>`;
   $('gastTermine').querySelectorAll('form.zusage').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
     const wahl = e.submitter && e.submitter.value, bisher = f.querySelector('.gewaehlt');
