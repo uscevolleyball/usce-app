@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.74',
+  VERSION: '0.9.75',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -713,16 +713,17 @@ function appTermine_(b, a) {
     t.meins = spieler ? spielTreffer : !!t.grundAnzeige;
     var geplant = t.status === 'geplant';
     var offen = geplant && !vergangen && !spieler;
-    t.kannAbsagen = geplant && !vergangen && !t.gefuehrtVon && ((binHaupt && !spieler) || (sp && ich.length > 0));
-    t.kannZuruecknehmen = !vergangen && t.status === 'abgesagt' && appNorm_(t.geaendertVon) === name;
+    var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
+    t.kannAbsagen = geplant && !vergangen && !t.gefuehrtVon && ((binHaupt && !spieler) || obmannDarf || (sp && ich.length > 0));   // Obmann: 0.9.75
+    t.kannZuruecknehmen = !vergangen && t.status === 'abgesagt' && (obmannDarf || appNorm_(t.geaendertVon) === name);
     t.kannTrotzdem = !vergangen && !spieler && binHaupt && !sp && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
     t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
     // 0.9.7: Vertretung auch rückwirkend (vergangene Trainings) – Haupttrainer:in oder Obmann (Ansicht Obmann)
-    var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
     // 0.9.32: abgesagt/entfallen, aber doch durchgeführt – rückwirkend (heute oder früher), auch ohne Anmeldungen (Basti 18.12.)
     t.kannDurchfuehren = !spieler && (t.status === 'abgesagt' || t.status === 'entfällt') && d <= heute && (obmannDarf || binHaupt || (sp && ich.length > 0));
     t.kannErsatz = geplant && !spieler && !sp && (binHaupt || obmannDarf);
     t.kannZweit = t.kannErsatz;   // 0.9.53
+    t.kannBearbeiten = !!t.ferientraining && offen && (binHaupt || (sp && ich.length > 0));   // 0.9.75 (Basti 23.12.): Zeit und Ort des eigenen Ferientrainings
     t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     if (t.kannErsatz || t.kannAssistenz) t.belegt = belegt(t);   // 0.9.53: wer zur selben Zeit ein anderes Training leitet
@@ -923,6 +924,7 @@ function appPrae_(b) {
   var t = SpreadsheetApp.openById(b.trainerDatei);
   var s = t.getSheetByName('Gesamtübersicht');
   if (!s) return appFehler_('DATEI', 'Tab „Gesamtübersicht“ in deiner Trainerdatei nicht gefunden.');
+  if (typeof appFerienMarkenSelbst_ === 'function') appFerienMarkenSelbst_(b, t);   // 0.9.75
   var w = s.getRange(1, 1, 15, Math.min(s.getLastColumn(), 40)).getDisplayValues();
   var kopf = w[1].map(function (x) { return String(x).trim(); });
   var sp = function (n) { return kopf.indexOf(n); };
@@ -1512,16 +1514,17 @@ function appTerminAbsagen_(b, a) {
   var grund = String(a.grund || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!grund) return appFehler_('EINGABE', 'Bitte einen Grund angeben.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Termine');
+  var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen && String(a.ansicht || '') === 'obmann';   // 0.9.75
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  var t;
+  var t, es = null;
   try {
     var r = appTerminZeile_(s, a.id);
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     t = r.werte;
-    if (!appDarfAbsagen_(o, t, b)) return appFehler_('ROLLE', 'Absagen kann nur die Haupttrainerin bzw. der Haupttrainer.');
+    if (!obmann && !appDarfAbsagen_(o, t, b)) return appFehler_('ROLLE', 'Absagen kann nur die Haupttrainerin bzw. der Haupttrainer oder der Obmann.');
     if (String(t[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist bereits ' + t[11] + '.');
-    var es = appEinsaetze_(o)[String(t[0])];
+    es = appEinsaetze_(o)[String(t[0]).trim()];
     if (es && es.gefuehrtVon) return appFehler_('STATUS', 'Es ist eine Vertretung eingetragen. Bitte zuerst die Vertretung entfernen.');
     if (!(t[1] instanceof Date) || t[1] < appHeute_()) return appFehler_('STATUS', 'Vergangene Termine können nicht abgesagt werden.');
     s.getRange(r.zeile, 12, 1, 2).setValues([['abgesagt', grund]]);
@@ -1529,15 +1532,25 @@ function appTerminAbsagen_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  var hinweis = '';
-  if (a.ausfall && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund, t);
+  // 0.9.75 (Basti 23.12.): Die Trainerdateien laufen immer mit dem Plan mit, bei allen, die das Training leiten oder begleiten
+  var hinweis = '', selbst = appNorm_(t[9]) === appNorm_(b.name);
+  if (selbst && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund, t);
+  t = t.slice(); t[12] = grund;
+  appPlanSofort_(o, t, es, 'aus');
   appCacheNachSchreiben_(b);
   if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, grund: grund });   // Push.gs
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
 }
 
-/** Eigene Absage zurücknehmen: Status wieder "geplant", Vermerk weg; TermineErzeugen übernimmt die Zeile wieder. */
+/** 0.9.75: Ausfall gleich in die Trainerdateien; klappt es nicht, holt es der Abgleich (appPlanAbgleich_) nach. */
+function appPlanSofort_(o, w, e, art) {
+  if (typeof appPlanAusfall_ !== 'function' || !(w[1] instanceof Date) || appSpielerTraining_({ training: w[5], kader: w[6] })) return;
+  try { appPlanAusfall_(appTrainerDateien_(o), { w: w, art: art }, e); } catch (x) { console.error('Trainerdateien: ' + (x && x.message || x)); }
+}
+
+/** Absage zurücknehmen (eigene; Obmann jede): Status wieder "geplant", Vermerk weg; TermineErzeugen übernimmt die Zeile wieder. */
 function appTerminZuruecknehmen_(b, a) {
+  var obmann = appHatRolle_(b, 'obmann') && !b.nurLesen && String(a.ansicht || '') === 'obmann';
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = o.getSheetByName('Termine');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -1546,7 +1559,7 @@ function appTerminZuruecknehmen_(b, a) {
     var r = appTerminZeile_(s, a.id);
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     t = r.werte;
-    if (t[11] !== 'abgesagt' || appNorm_(t[15]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
+    if (t[11] !== 'abgesagt' || !(obmann || appNorm_(t[15]) === appNorm_(b.name))) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
     var belegt = appFerienKonflikt_(o, t, appFerienPersonen_(t[9], appEinsaetze_(o)[String(t[0]).trim()]));
     if (belegt) return appFehler_('BELEGT', belegt);
     s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', '']]);
@@ -1554,7 +1567,8 @@ function appTerminZuruecknehmen_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  if (b.trainerDatei && t[1] instanceof Date) appAusfallEntfernen_(b, t[1], 'Abgesagt: ' + t[5], t);
+  if (b.trainerDatei && t[1] instanceof Date && appNorm_(t[9]) === appNorm_(b.name)) appAusfallEntfernen_(b, t[1], 'Abgesagt: ' + t[5], t);
+  appPlanSofort_(o, t, appEinsaetze_(o)[String(t[0]).trim()], 'an');
   appCacheNachSchreiben_(b);
   return { ok: true, text: 'Absage zurückgenommen.' };
 }
@@ -1564,14 +1578,20 @@ function appPraeVorschau_(b, a) {
   // 0.9.47 (Basti 21.12.): Vorschau geht auch im laufenden und in künftigen Monaten; „tage“ sagt je Tag, ob er schon gehalten ist
   var p = appPraePruefen_(b, a, true);
   if (!p.ok) return p;
-  var lock = LockService.getScriptLock(), snap;
+  if (typeof appFerienMarkenSelbst_ === 'function') appFerienMarkenSelbst_(b, p.ss);   // 0.9.75
+  var lock = LockService.getScriptLock(), snap, ferienNamen = {};
+  try { if (typeof appFerienNamen_ === 'function') ferienNamen = appFerienNamen_(appDatei_(), b.name); } catch (x) { console.error('Ferientrainings in der PRAE: ' + (x && x.message || x)); }
   lock.waitLock(30000);
   try { snap = appPraeSnapshot_(p.ss, p.monat, p.jahr, true); } finally { lock.releaseLock(); }
   var heute = appIso_(appHeute_()), bisher = 0;
   var tage = snap.liste.map(function (x) {
     var fertig = x.datum < heute;
     if (fertig) bisher += x.betrag;
-    return { datum: x.datum, gruppen: x.gruppen, turnier: x.turnier, stunden: x.stunden, betrag: x.betrag, fertig: fertig };
+    var gruppen = x.gruppen.map(function (g) {   // „Kleinfeld 2:00“ → „Ferientraining KF 2:00“
+      var i = g.lastIndexOf(' '), n = ferienNamen[x.datum + '|' + g.slice(0, i)];
+      return n ? n.join(' + ') + g.slice(i) : g;
+    });
+    return { datum: x.datum, gruppen: gruppen, turnier: x.turnier, stunden: x.stunden, betrag: x.betrag, fertig: fertig };
   });
   var warnungen = appPraeWarnungen_(snap, p.status);
   if (p.hinweis) warnungen.push(p.hinweis);
@@ -2042,7 +2062,7 @@ function appTerminZeile_(s, id) {
  * für alle Gruppen des Tages – außer "Training trotzdem" (Spalte J) ist angehakt. Darum: abgesagte Gruppe (gleiche
  * Zeiten) Haken weg, die anderen Gruppen, die an dem Tag bisher Stunden hatten, bekommen den Haken und zählen weiter.
  */
-function appAusfallVermerken_(b, datum, beginn, ende, text, w) {
+function appAusfallVermerken_(b, datum, beginn, ende, text, w, nurGruppen) {   // nurGruppen (0.9.75): nur diese Gruppenblätter (2. Trainer:in, Assistenz)
   if (w && APP_MIXED_RE.test(String(w[14] || ''))) return '';   // 0.9.60: ohne Stunden
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
@@ -2056,7 +2076,7 @@ function appAusfallVermerken_(b, datum, beginn, ende, text, w) {
       return 'In deiner Stundenliste als Ausfall vermerkt.';
     }
     var tag = appTagTrainings_(ss, datum);
-    var treffer = tag.filter(function (g) { return g.beginn === appZeitText_(beginn) && g.ende === appZeitText_(ende); });
+    var treffer = tag.filter(function (g) { return g.beginn === appZeitText_(beginn) && g.ende === appZeitText_(ende) && (!nurGruppen || nurGruppen.indexOf(appNorm_(g.gruppe)) >= 0); });
     if (!treffer.length) return 'Stundenliste nicht geändert: Training mit diesen Zeiten in deiner Trainerdatei nicht gefunden.';
     var andere = [];
     tag.forEach(function (g) {
@@ -2201,7 +2221,7 @@ function appEinsaetze_(o) {
     var stunden = [];
     try { stunden = JSON.parse(z[9] || '[]'); } catch (x) { stunden = []; }
     m[id] = { zeile: APP.R0 + i, gefuehrtVon: String(z[4] || '').trim(), assistenz: [z[5], z[6], z[11]].map(function (x) { return String(x || '').trim(); }).filter(String),
-      geaendertVon: String(z[7] || '').trim(), stunden: stunden, zweit: String(z[10] || '').trim() };
+      geaendertVon: String(z[7] || '').trim(), datum: z[1], haupt: String(z[3] || '').trim(), stunden: stunden, zweit: String(z[10] || '').trim() };
   });
   return m;
 }

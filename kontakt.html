@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kontakt anlegen · USC Eugendorf Volleyball</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: #0d1410; color: #f3f1e8; font: 17px/1.5 system-ui, sans-serif; }
+  a { display: inline-block; padding: 14px 28px; border-radius: 999px; background: #d9bd6a; color: #14180f; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<!-- 0.9.75: Ausweichweg fürs iPhone, wenn sich die Kontaktkarte in der installierten App nicht öffnet (kontaktDialog in app.js).
+     Die Daten kommen hinter dem # der Adresse, bleiben im Gerät und werden sofort aus der Adresse gelöscht. -->
+<p id="text">Tippe auf den Knopf, öffne die Datei und wähle „Neuen Kontakt erstellen“.</p>
+<p><a id="auf" download="Kontakt.vcf">Kontakt öffnen</a></p>
+<script>
+  let karte = '';
+  try { karte = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* unlesbar */ }
+  history.replaceState(null, '', location.pathname);
+  if (/^BEGIN:VCARD\r\n[\s\S]*END:VCARD\r\n$/.test(karte)) document.getElementById('auf').href = URL.createObjectURL(new Blob([karte], { type: 'text/vcard' }));
+  else { document.getElementById('auf').remove(); document.getElementById('text').textContent = 'Bitte den Kontakt noch einmal aus der App öffnen.'; }
+</script>
+</body>
+</html>
