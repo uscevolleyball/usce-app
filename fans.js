@@ -227,13 +227,28 @@ function seiteInstagram() {
       <a class="pb-knopf" href="${INSTA_URL}" target="_blank" rel="noopener noreferrer">Auf Instagram folgen</a></div></section>
     <div id="instaEinrichtung"></div><div id="instaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
 }
-/** 0.9.58 (Basti 22.12.): ein Beitrag im Nachrichten-Stil – Bild über die ganze Breite, darunter der Text als Sprechblase. Für den Reiter und die News. */
+/** Beitragstext gliedern: kurze erste Zeile = Überschrift, Absätze, Hashtags am Ende klein und gesammelt, @Konten und #Themen farbig. */
+function instaText(roh) {
+  const zeilen = String(roh || '').replace(/\r/g, '').split('\n').map((z) => z.replace(/[\u200b\u2800]/g, '').trim()).map((z) => (/^[.\-–_•·*]+$/.test(z) ? '' : z));   // Punkte/Striche als Platzhalter für Leerzeilen
+  const tags = [];
+  while (zeilen.length && (!zeilen[zeilen.length - 1] || /^(#[\p{L}\p{N}_]+\s*)+$/u.test(zeilen[zeilen.length - 1]))) { const z = zeilen.pop(); if (z) tags.unshift(...z.match(/#[\p{L}\p{N}_]+/gu)); }
+  while (zeilen.length && !zeilen[0]) zeilen.shift();
+  const kopf = zeilen.length && zeilen[0].length <= 60 && (zeilen.length === 1 || !zeilen[1] || zeilen[0].length <= 40) ? zeilen.shift() : '';
+  const absaetze = zeilen.join('\n').split(/\n{2,}/).map((a) => a.trim()).filter(Boolean);
+  return { kopf, absaetze, tags: Array.from(new Set(tags)) };
+}
+const instaFarbig = (t) => esc(t).replace(/(^|[\s(])([#@][\p{L}\p{N}_.]*[\p{L}\p{N}_])/gu, '$1<span class="insta-tag">$2</span>');
+/** 0.9.59 (Basti 23.12.): je Beitrag eine Nachrichtenblase, die Bild und Text umschließt, Instagram-Zeichen oben im Eck. Für den Reiter und die News. */
 function instaBeitrag(x) {
   const zeichen = `<span class="insta-knopf insta-klein" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>`;
-  const text = x.text.length > 180 ? `<details><summary>${esc(x.text.slice(0, 150).trim())} … <span class="insta-mehr">mehr</span></summary><p>${esc(x.text)}</p></details>` : x.text ? `<p>${esc(x.text)}</p>` : '';
-  return `${x.id || x.art === 'Video' ? `<a class="insta-bild-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Beitrag vom ${esc(x.zeit)} auf Instagram ansehen">${x.id ? `<img class="insta-bild" data-insta="${esc(x.id)}" alt="" hidden>` : ''}<span class="insta-platz" aria-hidden="true">${x.art === 'Video' ? '▶' : ''}</span></a>` : ''}
-      <div class="insta-nachricht">${zeichen}<div class="insta-text"><strong>${esc(x.titel || 'USC Eugendorf Volleyball')}</strong><span class="insta-zeit">${esc(x.zeit)}${!x.art || x.art === 'Bild' ? '' : ' · ' + esc(x.art)}</span>
-      ${text}<a class="insta-hin" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Auf Instagram ansehen ↗</a></div></div>`;
+  const t = instaText(x.text), p = (l) => l.map((a) => `<p>${instaFarbig(a)}</p>`).join('');
+  const ganz = p(t.absaetze) + (t.tags.length ? `<p class="insta-tags">${esc(t.tags.join(' '))}</p>` : '');
+  const erster = t.absaetze[0] || '', kurz = erster.length > 170 ? erster.slice(0, 150).replace(/\s+\S*$/, '') + ' …' : erster;
+  const lang = t.absaetze.length > 1 || kurz !== erster || t.tags.length > 0;
+  const text = !lang ? ganz : `<details><summary>${kurz ? `<span>${instaFarbig(kurz)}</span> ` : ''}<span class="insta-mehr">mehr</span></summary>${ganz}</details>`;
+  return `<div class="insta-blase">${zeichen}<div class="insta-rahmen">${x.id || x.art === 'Video' ? `<a class="insta-bild-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Beitrag vom ${esc(x.zeit)} auf Instagram ansehen">${x.id ? `<img class="insta-bild" data-insta="${esc(x.id)}" alt="" hidden>` : ''}<span class="insta-platz" aria-hidden="true">${x.art === 'Video' ? '▶' : ''}</span></a>` : ''}
+      <div class="insta-text"><span class="insta-zeit">${esc(x.zeit)}${!x.art || x.art === 'Bild' ? '' : ' · ' + esc(x.art)}</span><strong class="insta-titel">${esc(t.kopf || x.titel || 'USC Eugendorf Volleyball')}</strong>
+      ${text}<a class="insta-hin" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Auf Instagram ansehen ↗</a></div></div></div>`;
 }
 async function instagramLaden() {
   const r = await api('instagram', { token: lesen(SPEICHER.token) }), ziel = $('instaInhalt');
@@ -243,7 +258,7 @@ async function instagramLaden() {
   const e = r.einrichtung;   // nur Ansicht Obmann
   $('instaEinrichtung').innerHTML = e && (!e.token || e.fehler) ? `<section class="karte karte-hinweis"><p class="hinweis">${e.token ? 'Der letzte Abruf hat nicht geklappt: ' + esc(e.fehler) : 'Die Verbindung zu Instagram ist noch nicht eingerichtet (Token fehlt).'}</p></section>` : '';
   ziel.className = r.beitraege.length ? 'insta-raster' : '';
-  ziel.innerHTML = r.beitraege.length ? r.beitraege.map((x) => `<article class="karte insta-beitrag">${instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })}</article>`).join('')
+  ziel.innerHTML = r.beitraege.length ? r.beitraege.map((x) => `<article class="insta-beitrag">${instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })}</article>`).join('')
     : `<section class="karte"><p class="hinweis">Noch keine Beiträge in der App. Bis dahin findest du alles direkt auf Instagram.</p></section>`;
   instaBilderLaden(ziel);
 }
