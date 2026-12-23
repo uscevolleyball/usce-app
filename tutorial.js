@@ -162,6 +162,10 @@ const THEMEN = [
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.tt-haupt', text: 'Haupttrainer: „Ersatz“ wählt, wer übernimmt. Der Haken „2. Trainer“ holt eine zweite Person dazu.' }] },
+  { id: 't-mixed', kapitel: 'trainer', titel: 'Mixed-Training selbst anlegen', seiten: [],
+    text: ['Nur für die Mixed-Trainer:innen: Im Reiter <strong>Termine</strong> (Ansicht Trainer) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Mixed-Training“</strong>. Training, Kader (1LL, 2LL oder beide), Tag, Uhrzeit, Halle und Haupttrainer:in wählen und <strong>Eintragen</strong>. Das Training steht danach auch bei den Spieler:innen dieses Kaders.',
+      'Das geht bis zu 10 Wochen im Voraus, auch in den Ferien, aber nicht an Feiertagen. Ist die Halle belegt oder gesperrt, sagt es die App.',
+      'Ändern oder löschen: Training öffnen und oben auf den Stift ✏️ tippen. Das geht nur bei selbst angelegten Trainings, solange keine Vertretung, kein 2. Trainer und keine Assistenz eingetragen ist.'] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
@@ -189,7 +193,7 @@ const THEMEN = [
     text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
-    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren).', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],
+    text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren). Trainings in den Ferien zählen nicht.', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],
     tour: [{ seite: 'anwesenheit', ansicht: 'trainer', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',
@@ -214,6 +218,7 @@ const THEMEN = [
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Ferientrainings dürfen gleichzeitig stattfinden, aber nicht in derselben Halle und nicht mit derselben Trainerin bzw. demselben Trainer. 2. Trainer:in und Assistenz gibt die Haupttrainerin bzw. der Haupttrainer wie gewohnt im Termin an.',
       'Einen Block <strong>antippen</strong>: ändern, verschieben oder löschen. Das Training steht sofort im Kalender der Haupttrainerin bzw. des Haupttrainers und der Mitglieder des Kaders.',
       'In den Ferien zählen nur Ferientrainings: Die Zeiten kommen von selbst in die Trainerdatei der Haupttrainerin bzw. des Haupttrainers, die normalen Trainingszeiten zählen an diesen Tagen nicht.',
+      '<strong>Hobby Kraiwiesen</strong> steht ebenfalls zur Wahl. Dafür werden keine Stunden eingetragen.',
       'Neue Ferientrainings, ihre Kader und Farben kommen aus dem Tab „Trainings“ (Name beginnt mit „Ferientraining“), die Zeiträume aus dem Tab „Ferien“.'],
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig.' }] },
@@ -662,6 +667,9 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  { version: '0.9.60', punkte: [
+    { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
+    { kapitel: 'obmann', text: 'Ferienplan: Auch Hobby Kraiwiesen lässt sich in den Ferien eintragen.', thema: 'o-ferien' }] },
   { version: '0.9.59', punkte: [
     { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
     { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt.', thema: 'o-ferien' }] },

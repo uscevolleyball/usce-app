@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.59';
+const APP_VERSION = '0.9.60';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem frisch laden: beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt
@@ -465,7 +465,7 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ };
 
 function vorratLeeren(aktion) {
@@ -2384,7 +2384,7 @@ function terminDetail(t, mitAktionen) {
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
-        ${darfTerminBearbeiten(t) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
+        ${darfTerminBearbeiten(t) || (t.kannMixed && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -2441,6 +2441,7 @@ function termineLaden(b) {
       ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
+          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed-Training</button>` : ''}
           ${inhalt}
           ${standZeile(r, ausGeraet)}
         </section>`;
@@ -2448,6 +2449,7 @@ function termineLaden(b) {
       if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
       else if (sicht === 'liste' && saison && $('heuteAnker') && !ausGeraet) requestAnimationFrame(() => $('heuteAnker').scrollIntoView({ block: 'start' }));
     }
+    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r.mixed, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
     ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => {
@@ -2502,6 +2504,7 @@ function termineLaden(b) {
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
       if (t && t.ferientraining && t.datum >= heuteIso()) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings im Ferienplan ändern
+      if (t && t.kannMixed && r.mixed) { mixedDialog(t, r.mixed); return; }   // 0.9.60
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
     binden('absage', (f) => {
