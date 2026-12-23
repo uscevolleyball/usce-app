@@ -2172,6 +2172,9 @@ body.mit-ansicht .kopf > .ansicht-leiste { padding-right: 18px; }
 /* 0.9.70/71 (Basti 23.12.): Zeitstrahl 1.9.–31.8. über der Terminliste; „Heute“ ist der Regler, bleibt beim Rollen unter der Kopfzeile stehen */
 .zeitstrahl { position: sticky; top: var(--zs-oben, 100px); z-index: 5; display: flex; align-items: flex-start; gap: 12px; margin: 4px -10px 10px; padding: 54px 10px 0; background: var(--flaeche); border-radius: 0 0 14px 14px; box-shadow: 0 8px 10px -8px rgba(0, 0, 0, .45); }
 body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts verdecken */
+.zeitstrahl, .zeitstrahl * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* 0.9.72: Ausschnitt der Liste beim Ziehen des Reglers; die Seite selbst steht still */
+.zs-schau { position: absolute; top: 100%; left: 0; right: 0; overflow: hidden; contain: strict; background: var(--flaeche); pointer-events: none; }
 .zs-ende { flex: none; min-height: 34px; padding: 0 9px; width: auto; font-size: .8rem; font-weight: 700; white-space: nowrap; }
 .zs-mitte { position: relative; flex: 1; min-width: 0; height: 42px; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .zs-mitte::before { content: ''; position: absolute; inset: -46px -14px 0; }   /* größere Greiffläche */
