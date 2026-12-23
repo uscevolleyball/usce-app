@@ -307,3 +307,87 @@ function ferienLoeschen(t) {
     kurzMeldung('Nicht gelöscht: ' + (r.text || 'Das hat nicht geklappt.'), true);
   });
 }
+
+// ── 0.9.60 (Basti 23.12.): Mixed-Trainer:innen legen im Standardkalender selbst Trainings an ──
+// Wer das darf, sagt der Server: Dann enthält die Antwort „termine“ das Feld mixed { vorlagen, trainer, hallen, feiertage, bis }.
+
+/** t = Training zum Ändern oder null (neu), m = r.mixed, tag = vorgeschlagener Tag. */
+function mixedDialog(t, m, tag) {
+  const neu = !t, opt = (wert, text, an, zu) => `<option value="${esc(wert)}"${an ? ' selected' : ''}${zu ? ' disabled' : ''}>${esc(text)}</option>`;
+  const kaderT = t ? String(t.kader || '').split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const start = Math.max(0, m.vorlagen.findIndex((v) => t && v.training === t.training)), tage = [];
+  for (const d = new Date(heuteIso() + 'T12:00:00'); isoVon(d) <= m.bis; d.setDate(d.getDate() + 1)) tage.push(isoVon(d));
+  const frei = (iso) => tage.includes(iso) && !m.feiertage[iso], wahl = t ? t.datum : frei(tag) ? tag : tage.find(frei);
+  const haupt = t ? t.haupt : m.trainer.includes(benutzer.name) ? benutzer.name : '', halle = t ? t.halle : m.vorlagen[start].halle;
+  const d = document.createElement('dialog');
+  d.className = 'tb-dialog fe-dialog'; d.setAttribute('aria-label', neu ? 'Mixed-Training eintragen' : 'Mixed-Training ändern');
+  d.innerHTML = `<form class="formular" id="formMixed" novalidate>
+      <div class="fe-vorschau"><div><strong></strong><span></span><span></span></div><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+      <label>Training <select name="training">${m.vorlagen.map((v, i) => opt(i, v.training, i === start)).join('')}</select></label>
+      <label>Kader <select name="kader"></select></label>
+      <label>Tag <select name="datum">${tage.map((iso) => opt(iso, datumText(iso) + (m.feiertage[iso] ? ' – ' + m.feiertage[iso] : ''), iso === wahl, !!m.feiertage[iso])).join('')}</select></label>
+      <div class="feld-reihe"><label>Beginn <select name="beginn"></select></label><label>Ende <select name="ende"></select></label></div>
+      <label>Halle <select name="halle">${halle ? '' : opt('', 'Bitte wählen …', true)}${m.hallen.map((h) => opt(h.halle, h.name, h.halle === halle)).join('')}</select></label>
+      <label>Haupttrainer:in <select name="haupt">${haupt ? '' : opt('', 'Bitte wählen …', true)}${m.trainer.map((n) => opt(n, n, n === haupt)).join('')}</select></label>
+      ${!neu && terminAus(t) ? `<p class="hinweis klein warn-text">Dieses Training ist ${esc(t.status)}${t.grund ? ` (${esc(t.grund)})` : ''}. Speichern setzt es wieder auf „geplant“.</p>` : ''}
+      <p class="meldung" role="status" aria-live="polite"></p>
+      <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} ${neu ? 'Eintragen' : 'Speichern'}</button>
+      ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-mx-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
+  document.body.appendChild(d);
+  const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau'), vorlage = () => m.vorlagen[Number(fo.training.value)];
+  const kaderFuellen = () => {
+    const k = vorlage().kader, jetzt = kaderT.filter((x) => k.includes(x)), auswahl = k.length > 1 ? [k].concat(k.map((x) => [x])) : [k];
+    fo.kader.innerHTML = auswahl.map((x) => opt(x.join(', '), x.join(' + '), jetzt.length === x.length && x.every((y) => jetzt.includes(y)))).join('');
+  };
+  const zeiten = (feld, ab, bis, wert) => {
+    const l = []; for (let x = ab; x <= bis; x += 15) l.push(x);
+    if (wert >= ab && wert <= bis && !l.includes(wert)) { l.push(wert); l.sort((x, y) => x - y); }
+    feld.innerHTML = l.map((x) => opt(feText(x), feText(x), x === wert)).join('');
+  };
+  let dauer = t ? Math.max(15, minuten(t.ende) - minuten(t.beginn)) : 120;
+  const endeNeu = () => { const b = minuten(fo.beginn.value); zeiten(fo.ende, b + 15, FE_BIS, Math.min(FE_BIS, b + dauer)); };
+  const zeigen = () => {
+    const v = vorlage(), h = m.hallen.find((x) => x.halle === fo.halle.value), [name, wann, wo] = kopf.querySelectorAll('strong, span');
+    kopf.style.setProperty('--farbe', kaderFarbe({ training: v.training, kader: fo.kader.value }));
+    name.textContent = v.training; wann.textContent = `${feTag(fo.datum.value)} · ${fo.beginn.value}–${fo.ende.value}`;
+    wo.textContent = [h && h.name, fo.haupt.value].filter(Boolean).join(' · ');
+  };
+  kaderFuellen(); zeiten(fo.beginn, FE_VON, FE_BIS - 30, t ? minuten(t.beginn) : 20 * 60); endeNeu(); zeigen();
+  fo.training.addEventListener('change', () => { kaderFuellen(); if (vorlage().halle) fo.halle.value = vorlage().halle; });
+  fo.beginn.addEventListener('change', endeNeu);
+  fo.ende.addEventListener('change', () => { dauer = minuten(fo.ende.value) - minuten(fo.beginn.value); });
+  fo.addEventListener('change', () => { meld.textContent = ''; meld.classList.remove('fehler'); zeigen(); });
+  const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
+  d.querySelector('.fb-zu').addEventListener('click', zu);
+  d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
+  window.addEventListener('hashchange', zu);
+  const fehler = (text) => { meld.textContent = text; meld.classList.add('fehler'); };
+  const senden = async (aktion, daten) => {
+    const knoepfe = fo.querySelectorAll('button:not(.fb-zu)');
+    knoepfe.forEach((k) => { k.disabled = true; }); meld.classList.remove('fehler'); meld.textContent = 'Wird gespeichert …';
+    const r = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000).catch(() => ({ ok: false }));
+    if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
+    if (!r.ok) {
+      const text = r.text || 'Das hat nicht geklappt.';
+      if (d.isConnected) { knoepfe.forEach((k) => { k.disabled = false; }); fehler(text); } else kurzMeldung('Nicht gespeichert: ' + text, true);
+      return;
+    }
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan');
+    zu(); kurzMeldung('✓ ' + r.text);
+    if ($('seite').dataset.seite !== 'termine') return;
+    if (t && seitenZusatz === t.id && (aktion === 'mixedLoeschen' || r.id !== t.id)) location.hash = '#termine' + (aktion === 'mixedLoeschen' ? '' : '/' + encodeURIComponent(r.id));   // Verschieben ändert die ID
+    else termineStill();
+  };
+  fo.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!fo.halle.value) { fehler('Bitte eine Halle wählen.'); fo.halle.focus(); return; }
+    if (!fo.haupt.value) { fehler('Bitte Haupttrainerin oder Haupttrainer wählen.'); fo.haupt.focus(); return; }
+    senden('mixedSpeichern', { id: t ? t.id : '', training: vorlage().training, kader: fo.kader.value.split(', '), datum: fo.datum.value, beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: fo.haupt.value });
+  });
+  const weg = d.querySelector('[data-mx-weg]');
+  if (weg) weg.addEventListener('click', () => {
+    if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.classList.remove('pb-knopf-umriss'); weg.classList.add('fe-rot'); weg.lastChild.textContent = ' Wirklich löschen?'; return; }
+    senden('mixedLoeschen', { id: t.id });
+  });
+  d.showModal();
+}

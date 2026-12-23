@@ -2068,6 +2068,8 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fe-dialog .fe-kader:empty, .fe-dialog .fe-hinweise:empty, .fe-dialog .meldung:empty { display: none; }
 .fe-dialog .fe-speichern { width: 100%; }
 .fe-unten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.mx-unten { grid-template-columns: 1fr; }
+.mx-plus { display: flex; width: 100%; box-sizing: border-box; justify-content: center; margin: 10px 0; }
 .fe-unten .pb-knopf { width: 100%; box-sizing: border-box; padding: 0 10px; font-size: .88rem; }
 .fe-unten .pb-knopf.fe-rot { background: linear-gradient(180deg, #e53935, #c62828) !important; color: #fff; }
 .fe-karte .blaettern strong { white-space: nowrap; font-size: min(1em, 4.3vw); }
