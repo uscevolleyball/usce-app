@@ -26,7 +26,7 @@ function blatt(zeilen, extra = {}) {
         setValue(v) { self.setze(r, c, v); return rg; },
         setValues(w) { w.forEach((row, i) => row.forEach((v, j) => self.setze(r + i, c + j, v))); return rg; },
         clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) self.setze(r + i, c + j, ''); return rg; },
-        setNote(t) { self.notizen[r + '|' + c] = t; return rg; },
+        getNote() { return self.notizen[r + '|' + c] || ''; }, setNote(t) { self.notizen[r + '|' + c] = t; return rg; },
         setRichTextValue(v) { self.rich[r + '|' + c] = v; self.setze(r, c, v.text); return rg; },
         getRichTextValue() { return { getLinkUrl: () => (self.rich[r + '|' + c] || {}).link || null }; },
         getFormulaR1C1() { return ''; }, getFormulas() { return this.getValues().map(x => x.map(v => typeof v === 'string' && v[0] === '=' ? v : '')); }, getDataValidation() { return extra.validierung ? {} : null; },
@@ -252,8 +252,9 @@ const beiTrainer = (tok) => call({ aktion: 'termine', token: tok, ansicht: 'trai
 let t = beiTrainer(basti)[0]; pruef(t && t.meins && t.farbe === '#7CB342' && t.grundAnzeige === 'haupt' && !('quelle' in t), JSON.stringify(t));
 pruef(beiTrainer(philipp).length === 0, 'nicht bei anderen Trainer:innen');
 // Gleiche Halle/gleicher Trainer = Hinweis, gleicher Name zur selben Zeit = eigene ID, Mitternacht
-r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '19:00', ende: '21:00' })); pruef(r.ok && r.hinweise.length === 2, JSON.stringify(r));
-r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U20', beginn: '19:00', ende: '21:00', halle: 'VSK', haupt: 'Obermann Paul' })); pruef(r.ok && r.id === '2026-12-28_FerientrainingX_1900_2' && !r.hinweise.length, JSON.stringify(r));
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '19:00', ende: '21:00', halle: 'VSK', haupt: 'Obermann Paul' })); pruef(!r.ok && r.fehler === 'BELEGT' && /Ferientraining KF \(18:00–20:00\)/.test(r.text), 'zwei gleichzeitig gehen nicht ' + JSON.stringify(r));
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '08:00', ende: '10:00' })); pruef(r.ok && !r.hinweise.length, JSON.stringify(r));
+r = call(Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U20', beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: 'Obermann Paul' })); pruef(r.ok && r.id === '2026-12-28_FerientrainingX_2000' && !r.hinweise.length, JSON.stringify(r));
 r = call(Object.assign({}, gut, { datum: '2026-12-29', beginn: '22:00', ende: '00:00' })); pruef(r.ok && zeile(r.id)[4] === '24:00', JSON.stringify(r)); const spaet = r.id;
 pruef(ctx.appIcsLokal_('2026-12-29', '24:00') === '20261229T235900', 'Kalender-Abo kennt 24:00');
 pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.filter(x => x.training === 'Ferientraining X').map(x => x.farbe).join() === '#F4511E,', 'Farbe je Zeile trotz gleichem Namen');
@@ -264,17 +265,17 @@ pruef(r.ok && r.id === '2026-12-30_FerientrainingKF_1700' && !zeile('2026-12-28_
 const id = r.id;
 pruef(std(S, 'Kleinfeld', '2026-12-28') === '17:00-19:30' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', 'verschoben: Regelzeit zurück, neue Zeit eingetragen ' + std(S, 'Kleinfeld', '2026-12-28'));
 pruef(std(S, 'Kleinfeld', '2026-12-29') === '22:00-00:00 J' && S['Kleinfeld'].zelle(15 + nr('2026-12-29'), 3) === 1 && vermerk(S, '2026-12-29') === 'Skiurlaub', 'bis Mitternacht; vorhandener Vermerk bleibt');
-pruef(std(P, 'U18', '2026-12-28') === '19:00-21:00 J', 'Gruppenblatt über die Kader gefunden');
+pruef(std(P, 'U18', '2026-12-28') === '20:00-22:00 J', 'Gruppenblatt über die Kader gefunden');
 pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.every((x) => !x.fest), 'eigene Stunden machen den Eintrag nicht fest');
 pruef(!call(Object.assign({}, gut, { id: 'v1' })).ok && zeile('v1')[5] === 'Kleinfeld', 'normale Trainings sind hier tabu');
 pruef(!call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: 'v1' }).ok && zeile('v1'), 'normale Trainings nicht löschbar');
 // „geändert von“ bleibt: Absage zurücknehmen
 r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id, grund: 'Krank', ausfall: true }); pruef(r.ok && zeile(id)[11] === 'abgesagt', JSON.stringify(r));
-pruef(std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00' && /^Ferien: Weihnachtsferien · Abgesagt/.test(vermerk(S, '2026-12-30')), 'Absage: zählt nicht mehr');
+pruef(std(S, 'Kleinfeld', '2026-12-30') === '-' && /^Ferien: Weihnachtsferien · Abgesagt/.test(vermerk(S, '2026-12-30')), 'Absage: zählt nicht mehr');
 r = call({ aktion: 'terminZuruecknehmen', token: basti, ansicht: 'trainer', id }); pruef(r.ok && zeile(id)[11] === 'geplant' && zeile(id)[15] === 'Muster Max', 'geändert von bleibt ' + JSON.stringify(zeile(id)));
 pruef(std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && vermerk(S, '2026-12-30') === 'Ferien: Weihnachtsferien', 'zurückgenommen: zählt wieder');
 // Vertretung: Stunden wandern zur Vertretung und wieder zurück
-r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id, ersatz: 'Obermann Paul' }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00', JSON.stringify(r));
+r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id, ersatz: 'Obermann Paul' }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J' && std(S, 'Kleinfeld', '2026-12-30') === '-', JSON.stringify(r));
 r = call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-30') === '-' && std(S, 'Kleinfeld', '2026-12-30') === '17:00-19:00 J', JSON.stringify(r));
 // Täglicher Lauf: Vorschau schreibt nichts, danach alle freien Ferientage, zweiter Lauf ohne Änderung
 r = ctx.AppFerienStundenVorschau(); pruef(r.tage > 0 && !vermerk(P, '2027-01-04') && !r.fehler.length, JSON.stringify(r));
@@ -300,4 +301,17 @@ pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.
 pruef(!call({ aktion: 'ferienLoeschen', token: rita, ansicht: 'obmann', id: spaet }).ok && zeile(spaet), 'Vorstand löscht nicht');
 r = call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: spaet }); pruef(r.ok && !zeile(spaet) && !beiTrainer(basti).some(x => x.id === spaet), JSON.stringify(r));
 pruef(std(S, 'Kleinfeld', '2026-12-29') === '-' && !obmann['App-Einsätze'].z.some((x) => x[0] === spaet), 'gelöscht: Stunden und Einsatz weg');
+// Mehrere Ferientrainings am selben Tag: Summe zählt, jedes einzeln änderbar, danach wieder die Regelzeit
+S['Kleinfeld'].setze(15 + nr('2027-01-04'), 2, 18 / 24); S['Kleinfeld'].setze(15 + nr('2027-01-04'), 3, 20 / 24);
+const drei = [['09:00', '11:00'], ['14:00', '15:30'], ['18:00', '20:00']].map(([beginn, ende]) => { const x = call(Object.assign({}, gut, { datum: '2027-01-04', beginn, ende })); pruef(x.ok, JSON.stringify(x)); return x.id; });
+const tagS = () => std(S, 'Kleinfeld', '2027-01-04'), notiz = () => S['Kleinfeld'].notizen[(15 + nr('2027-01-04')) + '|2'];
+pruef(tagS() === '09:00-14:30 J' && notiz() === 'Ferientrainings: 09:00–11:00, 14:00–15:30, 18:00–20:00\nRegelzeit: 18:00–20:00', '3 Trainings = 5,5 Stunden ' + tagS() + ' ' + notiz());
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id: drei[1], grund: 'Krank', ausfall: true }); pruef(r.ok && tagS() === '09:00-13:00 J', 'eines abgesagt: 4 Stunden ' + tagS() + r.text);
+r = call({ aktion: 'terminZuruecknehmen', token: basti, ansicht: 'trainer', id: drei[1] }); pruef(r.ok && tagS() === '09:00-14:30 J', 'zurückgenommen ' + tagS());
+r = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id: drei[0], ersatz: 'Obermann Paul' }); pruef(r.ok && tagS() === '14:00-17:30 J' && std(P, 'Kleinfeld', '2027-01-04') === '09:00-11:00 J', JSON.stringify(r));
+r = call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id: drei[0] }); pruef(r.ok && tagS() === '09:00-14:30 J', tagS());
+r = call({ aktion: 'terminAbsagen', token: basti, ansicht: 'trainer', id: drei[2], grund: 'Krank', ausfall: true }); r = call(Object.assign({}, gut, { id: drei[2], datum: '2027-01-04', beginn: '18:00', ende: '20:00' })); pruef(r.ok && tagS() === '09:00-14:30 J' && vermerk(S, '2027-01-04') === 'Ferien: Weihnachtsferien', 'abgesagt und neu gespeichert: zählt wieder ' + tagS() + vermerk(S, '2027-01-04'));
+r = call(Object.assign({}, gut, { id: drei[0], datum: '2027-01-04', beginn: '13:30', ende: '15:00' })); pruef(!r.ok && r.fehler === 'BELEGT' && tagS() === '09:00-14:30 J', 'Verschieben auf belegte Zeit abgelehnt');
+for (const x of [drei[0], drei[1], drei[2]]) pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: x }).ok, 'löschen ' + x);
+pruef(tagS() === '18:00-20:00' && notiz() === '', 'alle gelöscht: Regelzeit zurück ' + tagS());
 console.log('backend-s: ' + ok + ' Prüfungen ok');

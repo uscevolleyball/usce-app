@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.59b',
+  VERSION: '0.9.59c',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1365,7 +1365,7 @@ function appTerminAbsagen_(b, a) {
     lock.releaseLock();
   }
   var hinweis = '';
-  if (a.ausfall && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund);
+  if (a.ausfall && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund, t);
   appCacheNachSchreiben_(b);
   if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, grund: grund });   // Push.gs
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
@@ -1382,6 +1382,10 @@ function appTerminZuruecknehmen_(b, a) {
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     t = r.werte;
     if (t[11] !== 'abgesagt' || appNorm_(t[15]) !== appNorm_(b.name)) return appFehler_('ROLLE', 'Nur eigene Absagen können zurückgenommen werden.');
+    if (appTerminFerien_(t) && t[1] instanceof Date) {
+      var belegt = appFerienBelegt_(s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 17).getValues(), appIso_(t[1]), t[3], t[4], String(t[0]).trim());
+      if (belegt) return appFehler_('BELEGT', 'Zu dieser Zeit ist inzwischen ' + belegt + ' eingetragen.');
+    }
     s.getRange(r.zeile, 12, 1, 2).setValues([['geplant', '']]);
     if (!appTerminFerien_(t)) s.getRange(r.zeile, 16, 1, 2).clearContent();   // 0.9.59: Ferientraining braucht „geändert von“, sonst löscht es TermineErzeugen
   } finally {
@@ -1804,7 +1808,9 @@ function appTerminFerien_(w) { return /^Ferientraining/i.test(String(w[14] || ''
 
 // 0.9.59 (Basti 23.12.): In den Ferien zählen nur Ferientrainings. Je Ferientag steht im Personal Calender (Urlaub/Ausfälle)
 // „Ferien: <Name>“ – damit sind die Regelzeiten aller Gruppen dieses Tages null. Ein Ferientraining schreibt seine Zeiten ins
-// passende Gruppenblatt und zählt per Haken „Training trotzdem“; die Regelzeit davor merkt sich der Eintrag („alt“).
+// passende Gruppenblatt und zählt per Haken „Training trotzdem“. Je Tag gibt es dort nur eine Zeile; bei mehreren Ferientrainings
+// steht der früheste Beginn und ein Ende, das die Summe der Stunden ergibt. Die echten Zeiten und die Regelzeit davor stehen in der
+// Notiz der Beginn-Zelle, daraus wird die Zeile bei jeder Änderung neu berechnet.
 var APP_FERIEN_MARKE_RE = /^Ferien: /;
 function appOhneFerien_(text) { return String(text || '').split(' · ').filter(function (x) { return x.trim() && !APP_FERIEN_MARKE_RE.test(x.trim()); }).join(' · ').trim(); }
 
@@ -1826,6 +1832,16 @@ function appFerienGruppe_(kader, gruppen) {
   return beste;
 }
 
+/** Basti 23.12.: Beliebig viele Ferientrainings am Tag, aber nie zwei zur selben Zeit → das andere als Text, sonst ''. zeilen = Tab Termine. */
+function appFerienBelegt_(zeilen, iso, beginn, ende, ohneId) {
+  var von = appZeitText_(beginn), bis = appZeitText_(ende);
+  var z = zeilen.filter(function (x) {
+    return appTerminFerien_(x) && String(x[0]).trim() !== ohneId && x[1] instanceof Date && appIso_(x[1]) === iso && String(x[11] || 'geplant') === 'geplant' &&
+      appZeitText_(x[3]) < bis && von < appZeitText_(x[4]);
+  })[0];
+  return z ? z[5] + ' (' + appZeitText_(z[3]) + '–' + appZeitText_(z[4]) + ')' : '';
+}
+
 function appTerminZeile_(s, id) {
   id = String(id || '').trim();
   if (!s || !id || s.getLastRow() < APP.R0) return null;
@@ -1839,12 +1855,18 @@ function appTerminZeile_(s, id) {
  * für alle Gruppen des Tages – außer "Training trotzdem" (Spalte J) ist angehakt. Darum: abgesagte Gruppe (gleiche
  * Zeiten) Haken weg, die anderen Gruppen, die an dem Tag bisher Stunden hatten, bekommen den Haken und zählen weiter.
  */
-function appAusfallVermerken_(b, datum, beginn, ende, text) {
+function appAusfallVermerken_(b, datum, beginn, ende, text, w) {
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
     if (appMonatGesperrt_(ss, datum)) return 'Stundenliste nicht geändert: Monat ist bereits übermittelt.';
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return 'Stundenliste nicht geändert: Datum nicht in deiner Trainerdatei.';
+    if (w && appTerminFerien_(w)) {   // 0.9.59: nur dieses Ferientraining herausnehmen, andere am selben Tag zählen weiter
+      if (!appFerienZeitAendern_(ss, w, false)) return 'Stundenliste nicht geändert: Ferientraining in deiner Trainerdatei nicht gefunden.';
+      var cf = pc.getRange(z, APP_SONDER.ausfall.spalte), af = String(cf.getValue() || '').trim();
+      cf.setValue(af ? af + ' · ' + text : text);
+      return 'In deiner Stundenliste als Ausfall vermerkt.';
+    }
     var tag = appTagTrainings_(ss, datum);
     var treffer = tag.filter(function (g) { return g.beginn === appZeitText_(beginn) && g.ende === appZeitText_(ende); });
     if (!treffer.length) return 'Stundenliste nicht geändert: Training mit diesen Zeiten in deiner Trainerdatei nicht gefunden.';
@@ -1863,7 +1885,7 @@ function appAusfallVermerken_(b, datum, beginn, ende, text) {
   }
 }
 
-/** w = Termin-Zeile: Ein Ferientraining zählt nur mit Haken, der beim Ausfall entfernt wurde – hier kommt er zurück. */
+/** w = Termin-Zeile: Die Zeit eines Ferientrainings wurde beim Ausfall aus dem Gruppenblatt genommen – hier kommt sie zurück. */
 function appAusfallEntfernen_(b, datum, anfang, w) {
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
@@ -1873,9 +1895,7 @@ function appAusfallEntfernen_(b, datum, anfang, w) {
     var c = pc.getRange(z, APP_SONDER.ausfall.spalte);
     var teile = String(c.getValue() || '').split(' · ').filter(function (x) { return x.trim() && x.indexOf(anfang) !== 0; });
     if (teile.length) c.setValue(teile.join(' · ')); else c.clearContent();
-    if (w && appTerminFerien_(w)) appTagTrainings_(ss, datum).forEach(function (g) {
-      if (g.beginn === appZeitText_(w[3]) && g.ende === appZeitText_(w[4])) ss.getSheetByName(g.gruppe).getRange(g.zeile, 10).setValue(true);
-    });
+    if (w && appTerminFerien_(w)) appFerienZeitAendern_(ss, w, true);
   } catch (x) { console.log('Ausfall entfernen: ' + x); }
 }
 
@@ -2078,6 +2098,68 @@ function appGruppeFuerTermin_(td, w, datum, beginn, ende, ziel) {
   return '';
 }
 
+/** Ferientrainings eines Tages im Gruppenblatt: { liste: ['09:00–11:00', …], alt: Regelzeit davor, selbst: eigene Zeit der Trainer:in }. */
+function appFerienZeiten_(gb, gz) {
+  var m = /^Ferientrainings: ([^\n]+)(?:\nRegelzeit: (\S+))?/.exec(String(gb.getRange(gz, 2).getNote() || ''));
+  if (m) return { liste: m[1].split(', '), alt: m[2] || '' };
+  var d = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0], von = appZeitText_(d[0]), bis = appEndeText_(d[1]), zeit = von && bis ? von + '–' + bis : '';
+  if (zeit && gb.getRange(gz, 10).getValue() === true) return { liste: [zeit], alt: '', selbst: true };   // zählt weiter mit
+  return { liste: [], alt: zeit };
+}
+
+function appFerienZeitenSchreiben_(gb, gz, f) {
+  var min = function (t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); }, zelle = gb.getRange(gz, 2), bereich = gb.getRange(gz, 2, 1, 2);
+  if (!f.liste.length) {
+    var a = f.alt ? f.alt.split('–') : null;
+    if (a) bereich.setValues([[appZeitAnteil_(a[0]), appEndeAnteil_(a[1])]]); else bereich.clearContent();
+    gb.getRange(gz, 10).setValue(false);
+    zelle.setNote('');
+    return;
+  }
+  f.liste.sort();
+  var start = min(f.liste[0]), summe = 0, ende = 0;
+  f.liste.forEach(function (x) {   // gleichzeitige Trainings zählen nicht doppelt
+    var v = Math.max(min(x.split('–')[0]), ende), b = min(x.split('–')[1]);
+    if (b > v) { summe += b - v; ende = b; }
+  });
+  bereich.setValues([[start / 1440, (start + summe) / 1440]]);
+  gb.getRange(gz, 10).setValue(true);
+  zelle.setNote('Ferientrainings: ' + f.liste.join(', ') + (f.alt ? '\nRegelzeit: ' + f.alt : ''));
+}
+
+function appFerienZeitWeg_(gb, gz, beginn, ende) {
+  var f = appFerienZeiten_(gb, gz), i = f.selbst ? -1 : f.liste.indexOf(beginn + '–' + ende);
+  if (i < 0) return false;
+  f.liste.splice(i, 1);
+  appFerienZeitenSchreiben_(gb, gz, f);
+  return true;
+}
+
+/** Zeit eines Ferientrainings (w = Termin-Zeile) im Gruppenblatt wieder dazunehmen (dazu) oder herausnehmen → gefunden? */
+function appFerienZeitAendern_(ss, w, dazu) {
+  var gb = ss.getSheetByName(appFerienGruppe_(w[6], appGruppen_(ss)) || '-'), gz = appKalenderZeile_(gb, APP_GR_R0, w[1]);
+  if (!gz) return false;
+  var beginn = appZeitText_(w[3]), ende = appZeitText_(w[4]);
+  if (!dazu) return appFerienZeitWeg_(gb, gz, beginn, ende);
+  var f = appFerienZeiten_(gb, gz);
+  if (f.liste.indexOf(beginn + '–' + ende) < 0) { f.liste.push(beginn + '–' + ende); appFerienZeitenSchreiben_(gb, gz, f); }
+  return true;
+}
+
+/** Stunden eines geänderten Ferientrainings umtragen (alt/neu = Termin-Zeilen) → neue Liste „Stunden eingetragen“. */
+function appFerienStundenNeu_(td, e, alt, neu, hinweise) {
+  var bisher = e ? e.stunden : [], ohne = [], namen = [neu[9]], vertreten = !!(e && e.gefuehrtVon);
+  bisher.forEach(function (s) { if (appNorm_(s.name) !== appNorm_(alt[9]) && appNorm_(s.name) !== appNorm_(neu[9])) namen.push(s.name); });
+  if (alt) appStundenZurueck_(td, bisher, bisher.map(function (s) { return s.name; }), alt[1], hinweise);
+  namen.forEach(function (n, i) {
+    if (!i && vertreten) return;   // die Vertretung bekommt die Stunden, nicht die Haupttrainer:in
+    var st = appStundenFuer_(td, n, neu, neu[1], appZeitText_(neu[3]), appZeitText_(neu[4]));
+    if (st.text) hinweise.push(st.text);
+    if (st.eintrag) ohne.push(st.eintrag);
+  });
+  return ohne;
+}
+
 /** Beginn/Ende ins Gruppenblatt schreiben, wenn dort leer. Liegt Urlaub/Feiertag am Tag, zählt es per "Training trotzdem". */
 function appStundenEintragen_(ss, gruppe, datum, beginn, ende, ferien) {
   if (appMonatGesperrt_(ss, datum)) return { ok: false, text: 'Monat ist bereits übermittelt' };
@@ -2085,11 +2167,11 @@ function appStundenEintragen_(ss, gruppe, datum, beginn, ende, ferien) {
   if (!gz) return { ok: false, text: 'Datum im Blatt ' + gruppe + ' nicht gefunden' };
   var d = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0];
   if (ferien) {
-    var von = appZeitText_(d[0]), bis = appEndeText_(d[1]), haken = gb.getRange(gz, 10).getValue() === true;
-    if (haken && (von || bis)) return von === beginn && bis === ende ? { ok: true, eingetragen: false } : { ok: false, text: gruppe + ' hat dort schon ' + von + '–' + bis };
-    gb.getRange(gz, 2, 1, 2).setValues([[appZeitAnteil_(beginn), appEndeAnteil_(ende)]]);
-    gb.getRange(gz, 10).setValue(true);
-    return { ok: true, eingetragen: true, j: true, alt: von && bis ? [von, bis] : null };
+    var f = appFerienZeiten_(gb, gz);
+    if (f.selbst && f.liste[0] === beginn + '–' + ende) return { ok: true, eingetragen: false };   // von der Trainer:in selbst eingetragen und angehakt
+    f.liste.push(beginn + '–' + ende);
+    appFerienZeitenSchreiben_(gb, gz, f);
+    return { ok: true, eingetragen: true, j: true, ferien: true };
   }
   if (d[0] || d[1]) {
     if (appZeitText_(d[0]) === beginn && appZeitText_(d[1]) === ende) return { ok: true, eingetragen: false };
@@ -2112,7 +2194,7 @@ function appStundenFuer_(td, person, w, datum, beginn, ende) {
   var r = appStundenEintragen_(ss, gruppe, datum, beginn, ende, appTerminFerien_(w));
   if (!r.ok) return { text: 'Stunden für ' + person + ' nicht eingetragen (' + r.text + ').' };
   var eintrag = r.eingetragen ? { name: person, gruppe: gruppe, beginn: beginn, ende: ende, j: r.j } : null;
-  if (r.alt) eintrag.alt = r.alt;
+  if (r.ferien) eintrag.ferien = true;
   return { eintrag: eintrag, text: '' };
 }
 
@@ -2126,10 +2208,10 @@ function appStundenZurueck_(td, stunden, namen, datum, hinweise) {
       if (appMonatGesperrt_(ss, datum)) { hinweise.push('Stunden von ' + e.name + ' bleiben (Monat bereits übermittelt).'); return false; }
       var gb = ss.getSheetByName(e.gruppe), gz = appKalenderZeile_(gb, APP_GR_R0, datum);
       if (!gz) return false;
+      if (e.ferien) { appFerienZeitWeg_(gb, gz, e.beginn, e.ende); return false; }
       var d = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0];
-      if (appZeitText_(d[0]) === e.beginn && (appZeitText_(d[1]) === e.ende || appEndeText_(d[1]) === e.ende)) {
-        if (e.alt) gb.getRange(gz, 2, 1, 2).setValues([[appZeitAnteil_(e.alt[0]), appEndeAnteil_(e.alt[1])]]);   // Regelzeit vor dem Ferientraining
-        else gb.getRange(gz, 2, 1, 2).clearContent();
+      if (appZeitText_(d[0]) === e.beginn && appZeitText_(d[1]) === e.ende) {
+        gb.getRange(gz, 2, 1, 2).clearContent();
         if (e.j) gb.getRange(gz, 10).setValue(false);
       }
     } catch (x) { hinweise.push('Stunden von ' + e.name + ' bitte in deren Trainerdatei prüfen.'); }
@@ -2178,7 +2260,7 @@ function appTerminErsatz_(b, a) {
   if (hauptDatei) {
     var haupt = { trainerDatei: hauptDatei };
     if (alt.gefuehrtVon) appAusfallEntfernen_(haupt, w[1], 'Vertretung: ' + w[5]);
-    var h = appAusfallVermerken_(haupt, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz);
+    var h = appAusfallVermerken_(haupt, w[1], w[3], w[4], 'Vertretung: ' + w[5] + ' – ' + ersatz, w);
     if (h) hinweise.unshift(appNorm_(w[9]) === appNorm_(b.name) ? h : h.replace('deiner Trainerdatei', 'der Trainerdatei von ' + w[9]));
   }
   appCacheNachSchreiben_(b);
