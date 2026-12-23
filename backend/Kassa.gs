@@ -11,7 +11,7 @@
  *    Beleg im Vereins-Drive „Kassa Belege/<Jahr>/<MM Monat>“. Direkt buchen darf nur Admin.
  *  - Export Monat/Saison als CSV und Beleg-ZIP, Camp-Zahlungen (Spalten Camp Anzahlung/Rest der Memberlist).
  *  - Obmann: offene Mitgliedsbeiträge (laut Finanzen-Tarif, fällige Posten) + Erinnerungsmail: Vorschau in der App, gesendet erst mit „Senden“.
- * Lesen dürfen Kassier und Obmann; Anträge bestätigen und PRAE als überwiesen abhaken nur der Kassier, Camp-Zahlungen abhaken nur der Obmann (Admin alles).
+ * Lesen dürfen Kassier und Obmann (Bankdaten seit 0.9.65 nur der Kassier); Anträge bestätigen und PRAE als überwiesen abhaken nur der Kassier, Camp-Zahlungen abhaken nur der Obmann (Admin alles).
  */
 
 var APP_KASSA_BELEG_ORDNER = 'Kassa Belege';
@@ -290,22 +290,31 @@ function appKassaBeleg_(b, a) {
   return { ok: true, name: zip.getName(), zip: Utilities.base64Encode(zip.getBytes()), anzahl: blobs.length, fehler: fehler };
 }
 
-/** Bankdaten aus den Stammdaten der Trainerdateien (nur Kassier/Obmann, nicht gecacht; 0.9.55: alle Dateien gleichzeitig gelesen). */
+/**
+ * Bankdaten der Trainer:innen: aus dem Profil bzw. den Stammdaten der Trainerdateien (nicht gecacht; 0.9.55: alle Dateien gleichzeitig gelesen).
+ * 0.9.65 (Basti 23.12.): nur noch für den Kassier, nicht mehr für den Obmann. Kontoinhaber:in = Name des Zugangs. Auch wer noch keine Trainerdatei hat, steht dabei.
+ */
 function appKassaBank_(b) {
-  if (!appKassaLesen_(b)) return appKassaRolleFehler_();
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o), liste = [], fehler = [];
+  if (!appHatRolle_(b, 'kassier')) return appFehler_('ROLLE', 'Bankdaten sieht nur der Kassier.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o), liste = [], fehler = [], dabei = {};
+  var leute = appAlleBenutzer_().filter(function (u) { return u.aktiv && (u.rollen.indexOf('trainer') >= 0 || u.trainerDatei); });
+  var pr = PropertiesService.getScriptProperties(), alle = typeof pr.getProperties === 'function' ? pr.getProperties() : null;
   var gelesen = appDateienLesen_(td.dateien, 'Stammdaten!A1:B30', 2);
+  var eintrag = function (name, u, d, stammName) {
+    liste.push({ name: name, kontoinhaber: u ? appKontoinhaber_(u.name) : String(stammName || name).trim(), bank: d.bank || '', iban: d.iban || '', bic: d.bic || '' });
+  };
   Object.keys(td.dateien).forEach(function (k) {
+    var u = leute.filter(function (x) { return appNorm_(x.name) === k || x.trainerDatei === td.dateien[k]; })[0];
+    if (u) dabei[u.email] = true;
     try {
-      var ss = gelesen[k] ? null : SpreadsheetApp.openById(td.dateien[k]);
-      var stamm = function (feld) {
-        if (ss) return appStamm_(ss, feld);
-        var z = gelesen[k].filter(function (x) { return String(x[0].v).trim() === feld; })[0];
-        return z ? z[1].v : '';
-      };
-      liste.push({ name: td.namen[k], kontoinhaber: String(stamm(APP_STAMM.name) || td.namen[k]).trim(),
-        iban: String(stamm('IBAN') || '').replace(/\s+/g, '').toUpperCase(), bic: String(stamm('BIC') || '').replace(/\s+/g, '').toUpperCase() });
+      var ablage = u ? appBankAblage_(u.email, alle) : null, zeilen = null;
+      if (gelesen[k]) zeilen = gelesen[k].map(function (x) { return [x[0].v, x[1].v]; });
+      else zeilen = appBankZeilen_(SpreadsheetApp.openById(td.dateien[k]).getSheetByName('Stammdaten'));
+      eintrag(td.namen[k], u, ablage || appBankAusZeilen_(zeilen), (zeilen.filter(function (x) { return String(x[0]).trim() === APP_STAMM.name; })[0] || [])[1]);
     } catch (x) { fehler.push(td.namen[k]); }
+  });
+  leute.forEach(function (u) {
+    if (!dabei[u.email] && u.rollen.indexOf('trainer') >= 0) { dabei[u.email] = true; eintrag(u.name, u, appBankAblage_(u.email, alle) || {}); }
   });
   liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
   return { ok: true, liste: liste, fehler: fehler, konto: appKonto_(o), stand: new Date().toISOString() };

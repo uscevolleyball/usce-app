@@ -1114,6 +1114,127 @@ function appUnterschriftBlob_(dateiId) {
 }
 
 
+// ───────────────────────────── 6b. Bankdaten der Trainer:innen (0.9.65, Basti 23.12.) ─────────────────────────────
+// Eingetragen im eigenen Profil, gelesen nur vom Kassier (appKassaBank_). Gespeichert in den Stammdaten der eigenen Trainerdatei, weil das
+// PRAE-Formular die IBAN von dort nimmt. Solange es noch keine Trainerdatei gibt: Skripteigenschaft BANK_<Hash>, sie wandert später hinein.
+// Bankdaten nie cachen und nie ins Protokoll schreiben.
+
+var APP_BANK_FELDER = [['iban', 'IBAN'], ['bic', 'BIC'], ['bank', 'Name der Bank']];
+
+function appBankKey_(email) { return 'BANK_' + appHash_('bank|' + appEmail_(email)).slice(0, 24); }
+
+/** Zwischenablage einer Person (alle = PropertiesService…getProperties(), damit der Kassier nicht je Person einmal liest) → { iban, bic, bank } oder null. */
+function appBankAblage_(email, alle) {
+  var k = appBankKey_(email), t = alle ? alle[k] : PropertiesService.getScriptProperties().getProperty(k);
+  if (!t) return null;
+  try { return JSON.parse(t); } catch (x) { return null; }
+}
+
+/** Felder aus Zeilen [Bezeichnung, Wert] der Stammdaten. */
+function appBankAusZeilen_(zeilen) {
+  var d = { iban: '', bic: '', bank: '' };
+  APP_BANK_FELDER.forEach(function (f) {
+    var z = zeilen.filter(function (x) { return String(x[0]).trim() === f[1]; })[0], w = z ? String(z[1] === undefined ? '' : z[1]).trim() : '';
+    d[f[0]] = f[0] === 'bank' ? w : w.replace(/\s+/g, '').toUpperCase();
+  });
+  return d;
+}
+
+/** Spalten A:B der ersten 30 Zeilen (so weit das Blatt reicht). */
+function appBankZeilen_(s) {
+  return s ? s.getRange(1, 1, typeof s.getMaxRows === 'function' ? Math.min(s.getMaxRows(), 30) : 30, 2).getValues() : [];
+}
+
+function appBankAusDatei_(ss) {
+  return appBankAusZeilen_(appBankZeilen_(ss.getSheetByName('Stammdaten')));
+}
+
+/** In die Stammdaten schreiben; „Name der Bank“ bekommt beim ersten Mal die nächste freie Zeile. → true, wenn alles drinsteht */
+function appBankInDatei_(ss, d) {
+  var s = ss.getSheetByName('Stammdaten');
+  if (!s) return false;
+  var w = appBankZeilen_(s);
+  return APP_BANK_FELDER.every(function (f) {
+    var i, neu = -1;
+    for (i = 0; i < w.length; i++) if (String(w[i][0]).trim() === f[1]) break;
+    if (i === w.length) {
+      if (!d[f[0]]) return true;
+      for (i = 1; i < w.length; i++) if (!String(w[i][0]).trim() && !String(w[i][1]).trim()) { neu = i; break; }
+      if (neu < 0) return false;
+      s.getRange(i + 1, 1).setValue(f[1]);
+      s.getRange(i + 1, 2).setNumberFormat('@');
+      w[i][0] = f[1];
+    }
+    if (String(w[i][1]) !== d[f[0]]) s.getRange(i + 1, 2).setValue(d[f[0]]);
+    return true;
+  });
+}
+
+function appBankAblageWeg_(email) {
+  var p = PropertiesService.getScriptProperties(), k = appBankKey_(email);
+  if (!p.getProperty(k)) return;
+  if (typeof p.deleteProperty === 'function') p.deleteProperty(k); else p.setProperty(k, '');
+}
+
+/** Zwischenablage in die inzwischen vorhandene Trainerdatei übernehmen. */
+function appBankUebernehmen_(b, ss) {
+  var d = appBankAblage_(b.email);
+  if (d && appBankInDatei_(ss, d)) appBankAblageWeg_(b.email);
+}
+
+/** Prüfziffer einer IBAN (ISO 7064, Modulo 97); Österreich hat immer 20 Stellen. */
+function appIbanOk_(iban) {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban) || (/^AT/.test(iban) && !/^AT\d{18}$/.test(iban))) return false;
+  var t = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, function (c) { return String(c.charCodeAt(0) - 55); }), rest = 0;
+  for (var i = 0; i < t.length; i++) rest = (rest * 10 + Number(t.charAt(i))) % 97;
+  return rest === 1;
+}
+
+/** Kontoinhaber:in = Name des Zugangs als „Vorname Nachname“. Bei mehr als zwei Namensteilen ist die Grenze unklar → Schreibweise lassen. */
+function appKontoinhaber_(name) {
+  var t = String(name || '').trim().split(/\s+/);
+  return t.length === 2 ? t[1] + ' ' + t[0] : t.join(' ');
+}
+
+/** Eigene Bankdaten (immer die des Zugangs, auch wenn im Profil gerade ein Kind gewählt ist). */
+function appBankdaten_(b) {
+  if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var d = appBankAblage_(b.email);
+  if (!d && b.trainerDatei) {
+    var t = appTrainerdatei_(b);
+    if (!t.ok) return t;
+    d = appBankAusDatei_(t.ss);
+  }
+  d = d || {};
+  return { ok: true, inhaber: appKontoinhaber_(b.kontoName || b.name), bank: d.bank || '', iban: d.iban || '', bic: d.bic || '' };
+}
+
+/** a.bank, a.iban, a.bic (freiwillig). Alles leer = löschen. */
+function appBankdatenSpeichern_(b, a) {
+  if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
+  var d = { iban: String(a.iban || '').replace(/\s+/g, '').toUpperCase(), bic: String(a.bic || '').replace(/\s+/g, '').toUpperCase(),
+    bank: String(a.bank || '').replace(/\s+/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, 80) };
+  var weg = !d.iban && !d.bic && !d.bank;
+  if (!weg) {
+    if (!d.bank) return appFehler_('EINGABE', 'Bitte den Namen der Bank eintragen.');
+    if (!appIbanOk_(d.iban)) return appFehler_('EINGABE', 'Diese IBAN stimmt nicht. Bitte noch einmal prüfen.');
+    if (d.bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(d.bic)) return appFehler_('EINGABE', 'Der BIC hat 8 oder 11 Zeichen. Bitte noch einmal prüfen oder leer lassen.');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var inDatei = false;
+    if (b.trainerDatei) {
+      var t = appTrainerdatei_(b);
+      if (!t.ok) return t;
+      inDatei = appBankInDatei_(t.ss, d);
+    }
+    if (inDatei || weg) appBankAblageWeg_(b.email);
+    else PropertiesService.getScriptProperties().setProperty(appBankKey_(b.email), JSON.stringify(d));
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: weg ? 'Bankdaten gelöscht.' : 'Bankdaten gespeichert.' };
+}
+
 // ───────────────────────────── 7. PRAE-Formular, Phase D, Kassier ─────────────────────────────
 
 var APP_PRAE_BLATT = 'PRAE';
@@ -1239,7 +1360,7 @@ function appPraeEinreichungPdf_(b, ss, snap, jahr, monat) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   appPraeZeileSchreiben_(o, b.name, b.email, jahr, monat, { 'Status': APP_ST.UEB, 'Summe': snap.summe, 'PDF (Datei-ID)': f.getId(),
     'Übermittelt am': new Date(), 'Entschieden von': '', 'Entschieden am': '', 'Begründung': '', 'An Kassier am': '', 'Kassier-Token-Hash': '', 'Erledigt am': '' });
-  return sig ? '' : ' Hinweis: Du hast noch keine Unterschrift hinterlegt – das Formular ist unsigniert (PRAE → Meine Unterschrift).';
+  return sig ? '' : ' Hinweis: Du hast noch keine Unterschrift hinterlegt – das Formular ist unsigniert (Profil, ganz unten: Meine Unterschrift).';
 }
 
 /** Obmann: alle übermittelten PRAE (offen) + Entscheidungen der letzten 3 Monate aus den Trainerdateien. */
