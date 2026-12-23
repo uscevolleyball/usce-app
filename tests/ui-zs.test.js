@@ -41,6 +41,7 @@ async function variante(browser, t, opt) {
   ok((await p.$$eval('.as-karte b', (l) => l.map((x) => x.textContent).join())) === 'Fan,Mitglied,Trainer:in,Obmann,Kassier', t + ': fünf Ansichten in der Reihenfolge');
   const lage = await p.evaluate(() => { const k = document.querySelector('.kopf').getBoundingClientRect(), b = document.querySelector('#ansichtLeiste').getBoundingClientRect(), v = document.querySelector('.as-karte.vorne').getBoundingClientRect(); return { oben: b.top - k.bottom, drin: v.top > b.top && v.bottom < b.bottom, rechts: v.right <= innerWidth }; });
   ok(Math.abs(lage.oben) <= 3 && lage.drin && lage.rechts && await passt(p), t + ': liegt zwischen den Goldstrichen ' + JSON.stringify(lage)); await bild('1-stapel');
+  const eng = await p.$$eval('.as-karte', (l) => l.filter((k) => { const b = k.querySelector('b').getBoundingClientRect(), [x, y] = Array.from(k.querySelectorAll('.as-pfeil')).map((e) => e.getBoundingClientRect()); return !x || !y || x.right > b.left || y.left < b.right; }).length); ok(eng === 0, t + ': Pfeile links und rechts, ohne den Namen zu berühren');   // 0.9.64
   // endlos nach links und nach rechts
   const folge = [];
   for (let i = 0; i < 6; i++) { const vor = await s.sicht(); await wischen(p, -70); await p.waitForFunction((v) => ansicht(benutzer) !== v, vor); folge.push(await s.sicht()); }
