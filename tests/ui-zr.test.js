@@ -55,16 +55,31 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
         await page.click('.news-insta summary'); ok(await page.isVisible('.news-insta details p'), `${t}: langer Text klappt auf`);
         await page.$eval('.karte-news', (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/zr-${name}-news.png` });
         await page.$eval('.news-insta .insta-text', (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 330)); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/zr-${name}-text.png` });
-        // Karussell: Nachbarkarten überschneiden sich an keiner Stelle
-        const navi = await page.$$('#navi a'), a = await navi[0].boundingBox(), z = await navi[navi.length - 1].boundingBox(), y = a.y + 25; let schlecht = 0;
-        await page.mouse.move(a.x + a.width / 2, y); await page.mouse.down(); await page.waitForTimeout(700);
-        for (let i = 0; i <= 24; i++) {
-          await page.mouse.move(a.x + a.width / 2 + (z.x - a.x) * i / 24, y); await page.waitForTimeout(30);
-          schlecht = Math.max(schlecht, await page.$$eval('.stapel-karussell .sk-karte', (l) => { const r = l.filter((e) => e.style.visibility !== 'hidden').map((e) => e.getBoundingClientRect()); let u = 0; for (let j = 1; j < r.length; j++) u = Math.max(u, r[j - 1].right - r[j].left); return u; }));
-          if (i === 3) await page.screenshot({ path: `${OUT}/zr-${name}-karussell.png` });
+        // Kartenstapel (0.9.61): Karte wandert seitlich heraus und hinten hinein; Ebenentausch nur neben dem Stapel; alles deckend
+        for (const [wo, sel, bild] of [['Stapel unten', '#navi a', 'karussell'], ['Reiter im Stapel', '.reiter-leiste a', 'karussell-innen']]) {
+          await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
+          const tasten = await page.$$(sel), a = await tasten[0].boundingBox(), e = await tasten[tasten.length - 1].boundingBox(), y = a.y + a.height / 2, von = a.x + a.width / 2, bis = Math.min(e.x + e.width / 2, opt.viewport.width - 50);
+          await page.mouse.move(von, y); await page.mouse.down(); await page.waitForTimeout(700);
+          const lesen = () => page.$$eval('.stapel-karussell .sk-karte', (l) => l.map((k) => { const r = k.getBoundingClientRect(), c = getComputedStyle(k); return { l: r.left, r: r.right, z: Number(c.zIndex), o: Number(c.opacity), da: c.visibility !== 'hidden', vorne: k.classList.contains('vorne') }; }));
+          const folge = async (von1, bis1, name1) => {
+            let alt = await lesen(), eng = 999, tausche = 0, deckend = true, reihe = [alt.findIndex((k) => k.vorne)];
+            for (let i = 1; i <= 110; i++) {
+              await page.mouse.move(von1 + (bis1 - von1) * i / 110, y); await page.waitForTimeout(18);
+              const neu = await lesen(), v = neu.findIndex((k) => k.vorne); if (v !== reihe[reihe.length - 1]) reihe.push(v);
+              deckend = deckend && neu.every((k) => k.o === 1);
+              for (let m = 0; m < neu.length; m++) for (let n = m + 1; n < neu.length; n++) if (neu[m].da && neu[n].da && alt[m].da && alt[n].da && (neu[m].z > neu[n].z) !== (alt[m].z > alt[n].z)) {
+                tausche++; for (const s of [alt, neu]) eng = Math.min(eng, Math.max(s[m].l, s[n].l) - Math.min(s[m].r, s[n].r));
+              }
+              if (name1 && i % 10 === 4 && i <= 34) await page.screenshot({ path: `${OUT}/zr-${name}-${bild}-${i}.png` });
+              alt = neu;
+            }
+            return { eng: Math.round(eng), tausche, deckend, reihe: reihe.join('') };
+          };
+          const hin = await folge(von, bis, true), her = await folge(bis, von, false);
+          ok(hin.tausche && hin.eng >= 0 && her.eng >= 0 && hin.deckend && her.deckend, `${t}: ${wo}: Karten tauschen nur neben dem Stapel die Ebene ${JSON.stringify([hin, her])}`);
+          ok(her.reihe === hin.reihe.split('').reverse().join('') && hin.reihe.length >= 3, `${t}: ${wo}: zurück läuft es genau umgekehrt`);
+          await page.mouse.move(von, y + (sel === '#navi a' ? -400 : 300)); await page.mouse.up(); await page.waitForTimeout(400);
         }
-        ok(schlecht <= 0, `${t}: Karten überschneiden sich nie (${schlecht.toFixed(1)} px)`);
-        await page.mouse.move(a.x + a.width / 2, 200); await page.mouse.up(); await page.waitForTimeout(400);
       }
       await page.goto(URL0 + '#anwesenheit'); await page.reload(); await page.waitForSelector('[data-anw-kader="U14"]');
       ok(/Bitte einen Kader wählen/.test(await page.textContent('#anwErgebnis')), `${t}: erst Kader wählen`);
