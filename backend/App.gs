@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.63',
+  VERSION: '0.9.65',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'unterschrift', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -124,7 +124,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
   'kassaCamp', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
-var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social',
+var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'zugaengePruefen', 'livestream'];
@@ -247,6 +247,8 @@ function appAusfuehren_(a) {
     case 'terminFreigeben': return appMitSitzung_(a.token, function (b) { return appTerminFreigeben_(b, a); });
     case 'unterschrift':  return appMitSitzung_(a.token, function (b) { return appUnterschrift_(b); });
     case 'unterschriftSpeichern': return appMitSitzung_(a.token, function (b) { return appUnterschriftSpeichern_(b, a); });
+    case 'bankdaten':     return appMitSitzung_(a.token, function (b) { return appBankdaten_(b); });   // 0.9.65
+    case 'bankdatenSpeichern': return appMitSitzung_(a.token, function (b) { return appBankdatenSpeichern_(b, a); });
     case 'praeFreigaben': return appMitSitzung_(a.token, function (b) { return appPraeFreigaben_(b, a); });
     case 'praePdf':       return appMitSitzung_(a.token, function (b) { return appPraePdfAnsehen_(b, a); });
     case 'praeEntscheiden': return appMitSitzung_(a.token, function (b) { return appPraeEntscheiden_(b, a); });
@@ -1843,8 +1845,11 @@ function appPraePruefen_(b, a, vorschau) {
   if (st.status === APP_ST.UEB) return appFehler_('STATUS', titel + ' wurde bereits übermittelt und wartet auf die Kontrolle durch den Obmann.');
   if (st.status === APP_ST.FREI) return appFehler_('STATUS', titel + ' ist bereits freigegeben.');
   var hinweis = '';
-  if (!appStamm_(ss, APP_STAMM.name) || !appStamm_(ss, APP_STAMM.iban)) {
-    hinweis = 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ Name und IBAN eintragen.';
+  if (typeof appBankUebernehmen_ === 'function') appBankUebernehmen_(b, ss);   // 0.9.65: im Profil eingetragen, bevor es die Trainerdatei gab
+  var ohneName = !appStamm_(ss, APP_STAMM.name), ohneIban = !appStamm_(ss, APP_STAMM.iban);
+  if (ohneName || ohneIban) {
+    hinweis = [ohneIban ? 'Bitte zuerst im Profil in der Karte „Bankdaten“ deine IBAN eintragen.' : '',
+      ohneName ? 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ deinen Namen eintragen.' : ''].filter(Boolean).join(' ');
     if (!vorschau) return appFehler_('STAMMDATEN', hinweis);
   }
   return { ok: true, ss: ss, jahr: jahr, monat: monat, status: st, zuFrueh: zuFrueh, hinweis: hinweis };

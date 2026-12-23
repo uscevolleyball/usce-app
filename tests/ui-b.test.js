@@ -81,7 +81,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.screenshot({ path: `${OUT}/${name}-b1b-auswahl.png`, fullPage: true });
     // Ansicht wechseln
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
-    ok(['start', 'termine', 'prae', 'eingaben', 'beleg', 'kader', 'anwesenheit', 'spieltage', 'events', 'live'].every(k => reiterAlle.includes(k)) && (await page.$$('#navi a')).length === 5 && !!(await page.$('#navi a[data-reiter~=prae]')) && !!(await page.$('#navi a[data-reiter~=eingaben]')) && !!(await page.$('#navi a[data-reiter~=beleg]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Sondertrainings, Beleg, Kader, Anwesenheit, Spieltage, Events, Live (in 5 Stapeln, ohne Fanshop-Freigabe)');
+    ok(['start', 'termine', 'prae', 'eingaben', 'beleg', 'kader', 'anwesenheit', 'spieltage', 'events', 'live'].every(k => reiterAlle.includes(k)) && (await page.$$('#navi a')).length === 6 && !!(await page.$('#navi a[data-seite=profil]')) && !!(await page.$('#navi a[data-reiter~=prae]')) && !!(await page.$('#navi a[data-reiter~=eingaben]')) && !!(await page.$('#navi a[data-reiter~=beleg]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Sondertrainings, Beleg, Kader, Anwesenheit, Spieltage, Events, Live (in 5 Stapeln, ohne Fanshop-Freigabe, dazu Profil, weil ohne Ansicht Mitglied (0.9.65))');
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
     await page.waitForSelector('#navi a[data-reiter~=obmann]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');

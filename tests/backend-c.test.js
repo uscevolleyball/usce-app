@@ -95,6 +95,7 @@ const ctx = {
     formatDate: (d, tz, f) => f === 'dd.MM.yyyy' ? d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' })
       : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
   MailApp: { sendEmail: m => mails.push(m) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) },   // 0.9.65: Bankdaten-Zwischenablage
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
 };
@@ -243,7 +244,7 @@ assert.strictEqual(mails.length, 1, 'keine Mail bei 0 €');
 r = call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 });
 assert.ok(r.ok, JSON.stringify(r));
 stamm.setze(6, 2, '');
-assert.ok(call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 }).warnungen.some(w => /Stammdaten/.test(w)), 'Vorschau trotz fehlender IBAN, mit Hinweis');
+assert.ok(call({ aktion: 'praeVorschau', token: basti, jahr: sj, monat: 12 }).warnungen.some(w => /Bankdaten/.test(w)), 'Vorschau trotz fehlender IBAN, mit Hinweis');
 assert.strictEqual(call({ aktion: 'praeVorschau', token: tom, jahr: sj, monat: vm1 }).fehler, 'KEINE_DATEI');
 // 0.9.47: bisher geleistet = abgeschlossene Monate + gehaltene Tage des laufenden Monats
 {

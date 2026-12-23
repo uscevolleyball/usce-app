@@ -122,8 +122,8 @@ const zahl = (aufrufe, aktion, ab) => aufrufe.filter((a) => a.aktion === aktion 
     const { ctx, page, aufrufe } = await seite(browser, TR, 'trainer', 2500);
     await warte(3000);   // Vorladen läuft (Antworten brauchen 2,5 s)
     const ab = Date.now();
-    await page.evaluate(() => { location.hash = '#spieltage'; }); await warte(4000);
-    ok(zahl(aufrufe, 'spieltage', ab) === 0, 'Laufende Vorlade-Anfrage wird abgewartet, nicht doppelt gestellt');
+    await page.evaluate(() => { location.hash = '#profil'; }); await warte(4000);   // 0.9.65: einzelne Tasten (Profil) kommen vor den Stapeln
+    ok(zahl(aufrufe, 'profil') === 1 && zahl(aufrufe, 'profil', ab) === 0, 'Laufende Vorlade-Anfrage wird abgewartet, nicht doppelt gestellt');
     await page.evaluate(() => api('buffetSpeichern', { token: 'T' })); const ab2 = Date.now();
     await page.evaluate(() => { location.hash = '#trikot'; }); await warte(3000);
     ok(zahl(aufrufe, 'trikot', ab2) === 1, 'Nach einer Änderung wird frisch geladen');
