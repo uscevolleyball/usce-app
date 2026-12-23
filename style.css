@@ -2088,6 +2088,10 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .as-karte.vorne { color: #1a1a1a; border-color: rgba(255,255,255,.5); background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.05) 48%, rgba(255,255,255,.2)), linear-gradient(135deg, #f0d27a, #d5ae49); }
 .as-karte b { font-size: .95rem; line-height: 1.15; white-space: nowrap; }
 .as-karte .st-punkte { margin-top: 3px; }
+.as-pfeil { position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; opacity: .75; }
+.as-pfeil.links { left: 12px; }
+.as-pfeil.rechts { right: 12px; }
+@media (max-width: 350px) { .as-pfeil { width: 13px; height: 13px; margin-top: -6.5px; } .as-pfeil.links { left: 6px; } .as-pfeil.rechts { right: 6px; } }
 .as-liste { position: absolute; right: 12px; top: calc(100% + 6px); width: min(230px, calc(100vw - 24px)); display: grid; gap: 6px; padding: 10px; box-sizing: border-box; border-radius: 22px; pointer-events: auto; z-index: 4; background: rgba(8,11,8,.94); border: 1px solid rgba(213,174,73,.6); box-shadow: 0 14px 34px rgba(0,0,0,.6); }
 .as-liste[hidden] { display: none; }
 .as-liste button { min-height: 44px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; color: #d5ae49; border: 1px solid rgba(213,174,73,.55); background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.03) 50%, rgba(255,255,255,.1)), #17201a;
