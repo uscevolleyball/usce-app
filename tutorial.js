@@ -245,13 +245,14 @@ const THEMEN = [
   { id: 'o-ferien', kapitel: 'obmann', titel: 'Ferientrainings planen', seiten: ['ferien'],
     text: ['Stapel <strong>Kalender</strong> → <strong>Ferienplan</strong>: oben die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
       '<strong>„+“</strong> öffnet einen neuen Block mit 2 Stunden: Ferientraining, Tag, Beginn und Ende, Halle und Haupttrainer:in wählen, dann <strong>Eintragen</strong> – der Block fliegt an seinen Platz. Schneller geht es mit einem Tipp auf ein freies Feld, dann sind Tag und Uhrzeit schon gesetzt.',
+      '<strong>Wiederholen</strong> legt eine Serie bis zum Ende der Ferien an: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst, mit gleicher Uhrzeit und Halle. Feiertage, gesperrte Hallen und belegte Zeiten lässt die App aus und zeigt sie vorher an. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Ferientrainings dürfen gleichzeitig stattfinden, aber nicht in derselben Halle und nicht mit derselben Trainerin bzw. demselben Trainer. 2. Trainer:in und Assistenz gibt die Haupttrainerin bzw. der Haupttrainer wie gewohnt im Termin an.',
       'Einen Block <strong>antippen</strong>: ändern, verschieben oder löschen. Das Training steht sofort im Kalender der Haupttrainerin bzw. des Haupttrainers und der Mitglieder des Kaders.',
-      'In den Ferien zählen nur Ferientrainings: Die Zeiten kommen von selbst in die Trainerdatei der Haupttrainerin bzw. des Haupttrainers, die normalen Trainingszeiten zählen an diesen Tagen nicht.',
+      'In den Ferien zählen nur Ferientrainings: Die Zeiten kommen von selbst in die Trainerdatei der Haupttrainerin bzw. des Haupttrainers, die normalen Trainings zählen an diesen Tagen nicht und stehen auch nicht im Kalender.',
       '<strong>Hobby Kraiwiesen</strong> steht ebenfalls zur Wahl. Dafür werden keine Stunden eingetragen.',
       'Neue Ferientrainings, ihre Kader und Farben kommen aus dem Tab „Trainings“ (Name beginnt mit „Ferientraining“), die Zeiträume aus dem Tab „Ferien“.'],
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
-      { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig.' }] },
+      { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig. „Wiederholen“ macht daraus eine Serie bis Ferienende.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
     text: ['Reiter <strong>Hallen</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
@@ -703,7 +704,7 @@ function willkommenZeigen(b, erneut) {
 const NEU_IN = [
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.72', titel: '✨ Update vom 23. Dezember', punkte: [
+  { version: '0.9.73', titel: '✨ Update vom 23. Dezember', punkte: [
     { kapitel: 'grund', text: 'Termine: Über der Liste zeigt ein Zeitstrahl die ganze Saison. Zieh den Regler „Heute“ nach links oder rechts, die Liste läuft mit. Die Knöpfe an den Enden springen zum 1. September oder zum 31. August.', thema: 'zeitstrahl' },
     { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
@@ -721,7 +722,7 @@ const NEU_IN = [
     { kapitel: 'grund', text: 'Karussell neu: Gedrückt halten und ziehen blättert durch einen Kartenstapel, die vorderste Karte wandert nach hinten. Geht unten bei den Stapeln und oben bei den Reitern.', thema: 'stapel' },
     { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
     { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
-    { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen.', thema: 'o-ferien' }] },
+    { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' }] },
   // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.54) auf einer einzigen Karte
   { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
     { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },

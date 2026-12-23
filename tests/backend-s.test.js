@@ -334,6 +334,24 @@ r = call(zweit('')); pruef(r.ok && std(P, 'Kleinfeld', '2027-01-05') === '-', '2
 TM.z.push(['fa', heute, 'Mi', '08:00', '10:00', 'Ferientraining KF', 'U13, U14', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Ferientraining (Test)', 'Obermann Paul', new Date()]); cache.clear();
 pruef(beiTrainer(basti).find(x => x.id === 'fa').kannAssistenz, 'Assistenz ab Trainingsbeginn');
 r = call({ aktion: 'assistenz', token: basti, ansicht: 'trainer', id: 'fa', namen: ['Obermann Paul'] }); pruef(r.ok && std(P, 'Kleinfeld', '2026-12-23') === '08:00-10:00 J', 'Stunden der Assistenz ' + JSON.stringify(r));
+// ── 0.9.73: im Kalender-Abo stehen keine Standardtrainings, die wegen Ferien entfallen ──
+{ const zeileT = (id, tag, grund) => [id, tag, 'Mi', '12:00', '13:00', 'Kleinfeld', 'U13', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'entfällt', grund, '', 'Regel', '', ''], n = TM.z.length;
+  TM.z.push(zeileT('ausF', plus(7), 'Ferien: Weihnachtsferien'), zeileT('ausT', plus(8), 'Feiertag: Test')); cache.clear();
+  const ics = String(ctx.appIcsText_(call({ aktion: 'kalenderAbo', token: basti, ansicht: 'trainer' }).abo, {}));
+  pruef(/UID:ausT@/.test(ics) && !/UID:ausF@/.test(ics), 'Abo ohne Ferienausfälle, Feiertag bleibt'); TM.z.length = n; }
+// ── 0.9.73: Serie bis Ferienende ──
+cache.clear();
+{ const semester = { aktion: 'ferienSerie', token: philipp, ansicht: 'obmann', training: 'Ferientraining KF', kader: 'U13, U14', beginn: '10:00', ende: '12:00', halle: 'VSK', haupt: 'Muster Max' }, vorher = TM.getLastRow();
+  for (const x of [{ token: rita }, { token: toni }, { tage: [] }, { tage: 'x' }, { id: 'v1', tage: ['2027-02-15'] }, { tage: Array.from({ length: 11 }, (_, i) => '2027-02-' + (10 + i)) }]) { const q = call(Object.assign({ tage: ['2027-02-15'] }, semester, x)); pruef(!q.ok && !q.eintraege, JSON.stringify([x, q])); }
+  pruef(TM.getLastRow() === vorher, 'Serie: nichts geschrieben');
+  obmann['Sperren'].z.push([new Date(2027, 1, 17), 'VSK', '', '', 'Ball', '']); cache.clear();
+  let q = call(Object.assign({}, semester, { tage: ['2027-02-19', '2027-02-15', '2027-02-17', '2027-02-15', '2027-02-22'] }));
+  pruef(q.ok && q.eintraege.map(e => e.datum.slice(8) + (e.ok ? '+' : '-')).join() === '15+,17-,19+,22-' && /gesperrt/.test(q.eintraege[1].text) && /keine Ferien/.test(q.eintraege[3].text) && q.text === '2 Ferientrainings eingetragen.', JSON.stringify(q));
+  pruef(TM.getLastRow() === vorher + 2 && ['2027-02-15', '2027-02-19'].every(x => std(S, 'Kleinfeld', x) === '10:00-12:00 J' && vermerk(S, x) === 'Ferien: Semesterferien') && std(S, 'Kleinfeld', '2027-02-17') === '-', 'Serie: Zeilen und Stunden je Tag');
+  pruef(q.eintraege.filter(e => e.ok).every(e => zeile(e.id)[8] === 'VSK' && obmann['App-Einsätze'].z.some(x => x[0] === e.id)) && call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).termine.filter(x => x.datum > '2027-02-01').length === 2, 'Serie: sofort im Plan');
+  const nochmal = call(Object.assign({}, semester, { tage: ['2027-02-15'] })); pruef(nochmal.ok && !nochmal.eintraege[0].ok && /schon eingetragen/.test(nochmal.eintraege[0].text), 'Serie: nichts doppelt');
+  q.eintraege.filter(e => e.ok).forEach(e => pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: e.id }).ok, 'einzeln löschbar'));
+  obmann['Sperren'].z.pop(); }
 // ── 0.9.60: Hobby Kraiwiesen im Ferienplan (ohne Stunden), Mixed-Trainings im Standardkalender ──
 cache.clear();
 obmann['Trainings'].z[2].splice(5, 0, '2.Trainer:in', '1.Ersatztrainer'); obmann['Trainings'].z.slice(3).forEach((x) => x.splice(5, 0, '', ''));
