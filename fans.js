@@ -227,6 +227,14 @@ function seiteInstagram() {
       <a class="pb-knopf" href="${INSTA_URL}" target="_blank" rel="noopener noreferrer">Auf Instagram folgen</a></div></section>
     <div id="instaEinrichtung"></div><div id="instaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
 }
+/** 0.9.58 (Basti 22.12.): ein Beitrag im Nachrichten-Stil – Bild über die ganze Breite, darunter der Text als Sprechblase. Für den Reiter und die News. */
+function instaBeitrag(x) {
+  const zeichen = `<span class="insta-knopf insta-klein" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>`;
+  const text = x.text.length > 180 ? `<details><summary>${esc(x.text.slice(0, 150).trim())} … <span class="insta-mehr">mehr</span></summary><p>${esc(x.text)}</p></details>` : x.text ? `<p>${esc(x.text)}</p>` : '';
+  return `${x.id || x.art === 'Video' ? `<a class="insta-bild-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Beitrag vom ${esc(x.zeit)} auf Instagram ansehen">${x.id ? `<img class="insta-bild" data-insta="${esc(x.id)}" alt="" hidden>` : ''}<span class="insta-platz" aria-hidden="true">${x.art === 'Video' ? '▶' : ''}</span></a>` : ''}
+      <div class="insta-nachricht">${zeichen}<div class="insta-text"><strong>${esc(x.titel || 'USC Eugendorf Volleyball')}</strong><span class="insta-zeit">${esc(x.zeit)}${!x.art || x.art === 'Bild' ? '' : ' · ' + esc(x.art)}</span>
+      ${text}<a class="insta-hin" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Auf Instagram ansehen ↗</a></div></div>`;
+}
 async function instagramLaden() {
   const r = await api('instagram', { token: lesen(SPEICHER.token) }), ziel = $('instaInhalt');
   if (!ziel) return;
@@ -235,10 +243,7 @@ async function instagramLaden() {
   const e = r.einrichtung;   // nur Ansicht Obmann
   $('instaEinrichtung').innerHTML = e && (!e.token || e.fehler) ? `<section class="karte karte-hinweis"><p class="hinweis">${e.token ? 'Der letzte Abruf hat nicht geklappt: ' + esc(e.fehler) : 'Die Verbindung zu Instagram ist noch nicht eingerichtet (Token fehlt).'}</p></section>` : '';
   ziel.className = r.beitraege.length ? 'insta-raster' : '';
-  ziel.innerHTML = r.beitraege.length ? r.beitraege.map((x) => `<article class="karte insta-beitrag">
-      <a class="insta-bild-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Beitrag vom ${esc(datumText(x.zeit.slice(0, 10)))} auf Instagram ansehen">${x.bild ? `<img class="insta-bild" data-insta="${esc(x.id)}" alt="" hidden>` : ''}<span class="insta-platz" aria-hidden="true">${x.art === 'Video' ? '▶' : ''}</span></a>
-      <div class="insta-text"><span class="hinweis klein">${esc(datumText(x.zeit.slice(0, 10)))}${x.art === 'Bild' ? '' : ' · ' + esc(x.art)}</span>
-      ${x.text.length > 180 ? `<details><summary>${esc(x.text.slice(0, 150).trim())} … <span class="insta-mehr">mehr</span></summary><p>${esc(x.text)}</p></details>` : `<p>${esc(x.text)}</p>`}</div></article>`).join('')
+  ziel.innerHTML = r.beitraege.length ? r.beitraege.map((x) => `<article class="karte insta-beitrag">${instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })}</article>`).join('')
     : `<section class="karte"><p class="hinweis">Noch keine Beiträge in der App. Bis dahin findest du alles direkt auf Instagram.</p></section>`;
   instaBilderLaden(ziel);
 }
@@ -259,7 +264,7 @@ async function instaBild(id) {
 /** Bilder erst laden, wenn sie in die Nähe des sichtbaren Bereichs kommen. */
 function instaBilderLaden(ziel) {
   const bilder = Array.from(ziel.querySelectorAll('img[data-insta]'));
-  const setze = async (el) => { const u = await instaBild(el.dataset.insta); if (u && el.isConnected) { el.src = u; el.hidden = false; } };
+  const setze = async (el) => { const u = await instaBild(el.dataset.insta); if (u && el.isConnected) { el.src = u; el.hidden = false; el.parentElement.classList.add('da'); } };
   if (!('IntersectionObserver' in window)) { bilder.forEach(setze); return; }
   const io = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { io.unobserve(x.target); setze(x.target.querySelector('img[data-insta]')); } }), { rootMargin: '400px' });
   bilder.forEach((el) => io.observe(el.parentElement));
