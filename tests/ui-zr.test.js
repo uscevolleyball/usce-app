@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode
 const ICH = { name: 'Bergmann Bea', vorname: 'Bea', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind', hatTrainerdatei: true, shop: true };
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const BILD = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"><rect width="1080" height="1350" fill="#234"/><text x="60" y="150" font-size="140" fill="#fff">2. LANDESLIGA</text><circle cx="540" cy="760" r="300" fill="#d5ae49"/></svg>').toString('base64');
-const TEXT = '2. Landesliga\n\nErfolgreicher Spieltag für unsere zweite Landesliga! Gegen zwei starke Gegner konnten wir uns mit 3:0 und 3:1 durchsetzen. Danke an alle, die uns in der Halle angefeuert haben, und an das Buffet-Team.\n\nWeiter geht es im Jänner.';
+const TEXT = '2. Landesliga\n\nErfolgreicher Spieltag für unsere zweite Landesliga! Gegen zwei starke Gegner konnten wir uns mit 3:0 und 3:1 durchsetzen. Danke an alle, die uns in der Halle angefeuert haben, und an das Buffet-Team.\n\nWeiter geht es im Jänner mit @usc_test.\n.\n#usceugendorf #volleyball';
 const news = [1, 2].map((n) => ({ id: 'IG|' + n, art: 'insta', titel: 'Neu auf Instagram', datum: iso(-n), text: n === 1 ? TEXT : 'Kurzer Beitrag', url: 'https://www.instagram.com/p/' + n + '/', link: '#instagram', insta: '1790000000000000' + n, sortierung: '' }))
   .concat({ id: 'N1', art: 'info', titel: 'Halle gesperrt', datum: iso(1), text: 'Bitte beachten' });
 const KADER = ['Anfänger', 'Hobby Kids', 'Hobby Kraiwiesn', 'KF+', 'Kleinfeld', 'U12', 'U13', 'U14', 'U16 T1', 'U18 T2'];
@@ -46,23 +46,40 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
       });
       if (server === 'neu') {
         await page.goto(URL0 + '#start'); await page.waitForSelector('.news-insta .insta-bild:not([hidden])');
-        const m = await page.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), k = q('.karte-news'), b = q('.news-insta .insta-bild'), x = q('.news-insta .insta-text'); return { rand: Math.abs(b.left - k.left) + Math.abs(b.right - k.right), hoch: b.height / b.width, unter: x.top >= b.bottom, breit: document.documentElement.scrollWidth <= innerWidth }; });
-        ok(m.rand <= 8 && m.unter && m.breit && (name === 'pc' || Math.abs(m.hoch - 1.25) < 0.02), `${t}: Bild über die ganze Kartenbreite, unbeschnitten, Text darunter ${JSON.stringify(m)}`);
-        ok(await page.evaluate(() => { const z = document.querySelector('.news-insta .insta-klein').getBoundingClientRect(), x = document.querySelector('.news-insta .insta-text').getBoundingClientRect(); return z.right <= x.left && z.bottom <= x.bottom + 1; }), `${t}: Zeichen links neben der Nachricht`);
+        const m = await page.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), k = q('.karte-news'), b = q('.news-insta .insta-bild'), x = q('.news-insta .insta-text'); return { rand: Math.abs(b.left - k.left) + Math.abs(b.right - k.right), hoch: b.height / b.width, unter: x.top >= b.bottom - 1, blase: (() => { const r = q('.news-insta .insta-rahmen'); return Math.abs(b.left - r.left) + Math.abs(b.right - r.right) <= 3 && x.bottom <= r.bottom && b.top >= r.top; })(), breit: document.documentElement.scrollWidth <= innerWidth }; });
+        ok(m.rand <= 40 && m.blase && m.unter && m.breit && (name === 'pc' || Math.abs(m.hoch - 1.25) < 0.02), `${t}: eine Blase um Bild und Text, Bild unbeschnitten ${JSON.stringify(m)}`);
+        ok(await page.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), r = q('.news-insta .insta-rahmen'), z = q('.news-insta .insta-klein'), k = q('.karte-news'); return z.left < r.left && z.top < r.top && z.right > r.left && z.bottom > r.top && z.left >= k.left; }), `${t}: Zeichen oben im Eck der Blase`);
+        ok(await page.evaluate(() => { const [a, b] = Array.from(document.querySelectorAll('.news-insta .insta-rahmen'), (e) => e.getBoundingClientRect()); return b.top - a.bottom >= 20 && b.top - a.bottom <= 50; }), `${t}: eine Zeile Abstand zur nächsten Blase`);
+        ok(await page.textContent('.news-insta .insta-titel') === '2. Landesliga' && (await page.$$('.news-insta details p')).length === 3 && await page.textContent('.news-insta .insta-tags') === '#usceugendorf #volleyball', `${t}: Überschrift, Absätze und Hashtags gegliedert`);
         ok(!/📸/.test(await page.textContent('.karte-news')) && await page.isVisible('.news-insta .insta-klein svg'), `${t}: Instagram-Zeichen statt Kamera`);
         await page.click('.news-insta summary'); ok(await page.isVisible('.news-insta details p'), `${t}: langer Text klappt auf`);
         await page.$eval('.karte-news', (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/zr-${name}-news.png` });
-        await page.$eval('.news-insta .insta-nachricht', (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 330)); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/zr-${name}-text.png` });
-        // Karussell: Nachbarkarten überschneiden sich an keiner Stelle
-        const navi = await page.$$('#navi a'), a = await navi[0].boundingBox(), z = await navi[navi.length - 1].boundingBox(), y = a.y + 25; let schlecht = 0;
-        await page.mouse.move(a.x + a.width / 2, y); await page.mouse.down(); await page.waitForTimeout(700);
-        for (let i = 0; i <= 24; i++) {
-          await page.mouse.move(a.x + a.width / 2 + (z.x - a.x) * i / 24, y); await page.waitForTimeout(30);
-          schlecht = Math.max(schlecht, await page.$$eval('.stapel-karussell .sk-karte', (l) => { const r = l.filter((e) => e.style.visibility !== 'hidden').map((e) => e.getBoundingClientRect()); let u = 0; for (let j = 1; j < r.length; j++) u = Math.max(u, r[j - 1].right - r[j].left); return u; }));
-          if (i === 3) await page.screenshot({ path: `${OUT}/zr-${name}-karussell.png` });
+        await page.$eval('.news-insta .insta-text', (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 330)); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/zr-${name}-text.png` });
+        // Kartenstapel (0.9.61): Karte wandert seitlich heraus und hinten hinein; Ebenentausch nur neben dem Stapel; alles deckend
+        for (const [wo, sel, bild] of [['Stapel unten', '#navi a', 'karussell'], ['Reiter im Stapel', '.reiter-leiste a', 'karussell-innen']]) {
+          await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
+          const tasten = await page.$$(sel), a = await tasten[0].boundingBox(), e = await tasten[tasten.length - 1].boundingBox(), y = a.y + a.height / 2, von = a.x + a.width / 2, bis = Math.min(e.x + e.width / 2, opt.viewport.width - 50);
+          await page.mouse.move(von, y); await page.mouse.down(); await page.waitForTimeout(700);
+          const lesen = () => page.$$eval('.stapel-karussell .sk-karte', (l) => l.map((k) => { const r = k.getBoundingClientRect(), c = getComputedStyle(k); return { l: r.left, r: r.right, z: Number(c.zIndex), o: Number(c.opacity), da: c.visibility !== 'hidden', vorne: k.classList.contains('vorne') }; }));
+          const folge = async (von1, bis1, name1) => {
+            let alt = await lesen(), eng = 999, tausche = 0, deckend = true, reihe = [alt.findIndex((k) => k.vorne)];
+            for (let i = 1; i <= 110; i++) {
+              await page.mouse.move(von1 + (bis1 - von1) * i / 110, y); await page.waitForTimeout(18);
+              const neu = await lesen(), v = neu.findIndex((k) => k.vorne); if (v !== reihe[reihe.length - 1]) reihe.push(v);
+              deckend = deckend && neu.every((k) => k.o === 1);
+              for (let m = 0; m < neu.length; m++) for (let n = m + 1; n < neu.length; n++) if (neu[m].da && neu[n].da && alt[m].da && alt[n].da && (neu[m].z > neu[n].z) !== (alt[m].z > alt[n].z)) {
+                tausche++; for (const s of [alt, neu]) eng = Math.min(eng, Math.max(s[m].l, s[n].l) - Math.min(s[m].r, s[n].r));
+              }
+              if (name1 && i % 10 === 4 && i <= 34) await page.screenshot({ path: `${OUT}/zr-${name}-${bild}-${i}.png` });
+              alt = neu;
+            }
+            return { eng: Math.round(eng), tausche, deckend, reihe: reihe.join('') };
+          };
+          const hin = await folge(von, bis, true), her = await folge(bis, von, false);
+          ok(hin.tausche && hin.eng >= 0 && her.eng >= 0 && hin.deckend && her.deckend, `${t}: ${wo}: Karten tauschen nur neben dem Stapel die Ebene ${JSON.stringify([hin, her])}`);
+          ok(her.reihe === hin.reihe.split('').reverse().join('') && hin.reihe.length >= 3, `${t}: ${wo}: zurück läuft es genau umgekehrt`);
+          await page.mouse.move(von, y + (sel === '#navi a' ? -400 : 300)); await page.mouse.up(); await page.waitForTimeout(400);
         }
-        ok(schlecht <= 0, `${t}: Karten überschneiden sich nie (${schlecht.toFixed(1)} px)`);
-        await page.mouse.move(a.x + a.width / 2, 200); await page.mouse.up(); await page.waitForTimeout(400);
       }
       await page.goto(URL0 + '#anwesenheit'); await page.reload(); await page.waitForSelector('[data-anw-kader="U14"]');
       ok(/Bitte einen Kader wählen/.test(await page.textContent('#anwErgebnis')), `${t}: erst Kader wählen`);
