@@ -60,7 +60,7 @@ async function seite(browser, opt, b, init) {
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const { ctx, page, fehler } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
     await page.goto('http://localhost:8793/#termine'); await page.reload();
     await page.waitForSelector('.wr-wisch .wr-block');
     const achse = await page.evaluate(() => [...document.querySelectorAll('.wr-wisch .wr-stunde')].map((s) => { const r = s.getBoundingClientRect(), p = s.closest('.wr-wisch').getBoundingClientRect(); return { t: s.textContent, drin: r.left >= p.left - 0.5 }; }));

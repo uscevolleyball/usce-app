@@ -153,10 +153,10 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein waagrechtes Scrollen');
     // Obmann ohne Kassier-Rolle (Philipp): Ansicht Kassier zum Ansehen, Abhaken gesperrt
     ich = PHIL;
-    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'kassier'); location.hash = '#kassa'; }, PHIL);
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'kassier'); location.hash = '#kassa'; }, PHIL);
     await page.reload();
-    await page.waitForSelector('#ansichtLeiste button');
-    const anP = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
+    await page.waitForSelector('#ansichtLeiste:not([hidden])');
+    const anP = await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent.trim()));
     ok(anP.join('|') === 'Trainer:in|Obmann|Kassier', name + ': Obmann hat Ansicht Kassier ' + anP.join('|'));
     ok(!!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Obmann in Ansicht Kassier sieht die Kassa');
     await page.evaluate(() => { location.hash = '#kassa'; });
@@ -172,11 +172,11 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(aufrufe.some(a => a.aktion === 'kassaCampSetzen' && a.id === 'M0001' && a.feld === 'anzahlung' && a.wert === true), name + ': Obmann hakt Camp-Zahlung ab');
     // Basti: vier Ansichten, Obmann sieht offene Beiträge
     ich = BASTI;
-    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#finanzen'; }, BASTI);
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#finanzen'; }, BASTI);
     await page.reload();
-    await page.waitForSelector('#ansichtLeiste button');
-    const an = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
-    ok(an.join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Ansichten ' + an.join('|'));
+    await page.waitForSelector('#ansichtLeiste:not([hidden])');
+    const an = await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent.trim()));
+    ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
     ok(!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
     // Antrag stellen (Obmann-Seite)
     await page.waitForSelector('#knopfAntragNeu');
@@ -211,10 +211,10 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.screenshot({ path: `${OUT}/j-${name}-beitraege.png`, fullPage: true });
     // 0.9.6: Vorstand sieht Obmann-Ansicht nur lesend, keine Kassier-Ansicht
     ich = MARI;
-    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, MARI);
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#obmann'; }, MARI);
     await page.reload();
-    await page.waitForSelector('#ansichtLeiste button');
-    const anM = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
+    await page.waitForSelector('#ansichtLeiste:not([hidden])');
+    const anM = await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent.trim()));
     ok(anM.join('|') === 'Mitglied|Trainer:in|Obmann', name + ': Vorstand-Ansichten ' + anM.join('|'));
     await page.waitForSelector('#praeFreigaben');
     ok(/Nur ansehen – Änderungen in der Obmann-Ansicht/.test(await page.textContent('#seite')), name + ': Hinweis nur ansehen');

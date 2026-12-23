@@ -62,7 +62,7 @@ const MG = (a) => {
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8769/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8769/#termine'); await page.reload();
     await page.waitForSelector('.sicht-umschalter');
 
@@ -118,7 +118,7 @@ const MG = (a) => {
     ok(await page.evaluate(() => !Object.keys(localStorage).some(k => /mitglied/.test(k))), name + ': Mitgliederdaten nicht am Gerät gespeichert');
 
     // Obmann: Hallen
-    await page.click('#ansichtLeiste button[data-ansicht=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
     ok(reiterAlle.length === 40 && (await page.$$('#navi a')).length === 6, name + ': Obmann: 40 Reiter (inkl. 15 neue Finanz-Reiter, Trikot, Fanshop-Editionen, Updates) in 6 Stapeln inkl. Gehalt, Anwesenheit, Buffet, Spieltage, Ferienplan, Events, Live (Kassa liegt in der Ansicht Kassier)');
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');

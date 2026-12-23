@@ -16,7 +16,7 @@ const BANK = { ok: true, stand: new Date().toISOString(), fehler: [], liste: [{ 
 (async () => {
   const browser = await chromium.launch(), ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'kassier', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de' });
+    { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'kassier', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de' });
   const fehler = [];
   /** art(n) sagt, was mit der n-ten Bank-Anfrage passiert: 'ab' = Verbindung reißt ab, 'html' = Fehlerseite statt Daten, sonst Antwort. */
   const oeffnen = async (art, ichAb) => {

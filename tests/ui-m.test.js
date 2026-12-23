@@ -55,7 +55,7 @@ const termine = { ok: true, termine: [lk], rueckblick: [], sperren: [], ferien: 
     const als = async (b, ansicht, hash) => {
       ich = b;
       await page.goto('http://localhost:8777/');
-      await page.evaluate(([b, a, h]) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', a); location.hash = h; }, [b, ansicht, hash]);
+      await page.evaluate(([b, a, h]) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', a); location.hash = h; }, [b, ansicht, hash]);
       await page.reload();
     };
     // Spielerin: Startseite ohne „Angemeldet als“, Pflicht- und Buffet-Hinweis

@@ -28,7 +28,7 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8778/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
     await page.reload();
     await page.waitForSelector('#navi a', { timeout: 8000 });
     await page.waitForTimeout(500);

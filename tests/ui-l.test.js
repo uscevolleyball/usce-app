@@ -51,7 +51,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8776/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, BASTI);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, BASTI);
     await page.reload();
     await page.waitForSelector('.gehalt-feld');
     ok((await page.$$eval('.gehalt-tabelle tbody th', th => th.map(x => x.textContent)))[0] === 'Urgestein', name + ': Urgestein ganz oben');
@@ -83,7 +83,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(aufrufe.some(a => a.aktion === 'terminErsatz' && a.id === 'L1' && a.ersatz === 'Scherholz Leni'), name + ': Obmann trägt Vertretung ein');
     await page.screenshot({ path: `${OUT}/l-${name}-ersatz.png`, fullPage: true });
     ich = MARI;
-    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, MARI);
+    await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, MARI);
     await page.reload();
     await page.waitForSelector('.gehalt-feld');
     ok(await page.$$eval('.gehalt-feld', els => els.every(e => e.disabled)), name + ': Vorstand: alle Felder gesperrt');

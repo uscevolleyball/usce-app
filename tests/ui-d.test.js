@@ -54,7 +54,7 @@ const termine = (a) => {
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8768/');
-    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
+    await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8768/#termine'); await page.reload();
     const offen = async (id) => { await page.goto('http://localhost:8768/#termine/' + id); await page.waitForSelector('.td'); };
     await page.waitForSelector('.tk');
@@ -62,7 +62,7 @@ const termine = (a) => {
     await page.waitForSelector('.tw-liste[data-rolle=ersatz]', { state: 'attached' });
 
     // Umschalter mit drei Ansichten
-    ok((await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent))).join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
+    ok((await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent))).join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Umschalter mit vier Ansichten (Obmann sieht Kassier, 0.9.5)');
 
     // Vertretung
     const opts = await page.$$eval('.tw-liste[data-rolle=ersatz] .tw-person strong', os => os.map(o => o.textContent));
@@ -89,7 +89,7 @@ const termine = (a) => {
     ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Zöschg Jakob,Huber Sepp'), name + ': Assistenz gesendet');
 
     // Obmann: Rückblick mit Hervorhebung, keine Aktionen
-    await page.click('#ansichtLeiste button[data-ansicht=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
     await page.evaluate(() => { location.hash = '#termine'; });
     await page.waitForSelector('.tk[data-termin=e2]');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
@@ -99,7 +99,7 @@ const termine = (a) => {
     await page.screenshot({ path: path.join(OUT, name + '-obmann.png'), fullPage: true });
 
     // Spieler:in
-    await page.click('#ansichtLeiste button[data-ansicht=spieler]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=spieler]', (k) => k.click());
     await page.evaluate(() => { location.hash = '#termine'; });
     await page.waitForSelector('.tk[data-termin=k1]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Spieler-Ansicht ohne PRAE');

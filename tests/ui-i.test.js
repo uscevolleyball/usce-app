@@ -49,9 +49,9 @@ const news = [
     await page.goto('http://localhost:8773/'); await page.reload();
     await page.waitForSelector('#navi');
     // Ansichten: Mitglied zuerst und Standard
-    const knoepfe = await page.$$eval('#ansichtLeiste button', bs => bs.map(b => b.textContent.trim()));
-    ok(knoepfe.join('|') === 'Obmann|Kassier|Mitglied|Trainer:in', name + ': Reihenfolge ' + knoepfe.join('|'));
-    ok(await page.$eval('#ansichtLeiste button.aktiv', b => b.textContent.trim()) === 'Mitglied', name + ': Mitgliederansicht ist Standard');
+    const knoepfe = await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent.trim()));
+    ok(knoepfe.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Reihenfolge ' + knoepfe.join('|'));
+    ok(await page.$eval('#ansichtLeiste [data-ansicht].aktiv', b => b.textContent.trim()) === 'Mitglied', name + ': Mitgliederansicht ist Standard');
     ok(!(await page.$('#mitgliedFrage')) && !(await page.$('#formSpielerRolle')), name + ': keine Hinzufügen-Karte, wenn schon Mitglied');
     // News zwischen Begrüßung und Nächste Termine
     await page.waitForSelector('.karte-news .news-eintrag');
@@ -70,7 +70,7 @@ const news = [
     ok(/Volksschule Eugendorf, Dorf 5/.test(det) && /Weihnachtsfeier des Vereins/.test(det), name + ': Detail mit Ort, Adresse, Beschreibung');
     await page.screenshot({ path: `${OUT}/i-${name}-detail.png`, fullPage: true });
     // Obmann: anlegen
-    await page.evaluate(() => { localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#start'; });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#start'; });
     await page.reload();
     await page.waitForSelector('#knopfNewsNeu');
     ok(/U18-Elternabend/.test(await page.$eval('.karte-news', e => e.textContent)) && await page.$('[data-news-loeschen="N1"]'), name + ': Obmann sieht alles mit Löschen');

@@ -33,7 +33,7 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
     for (const server of name === 'promax' ? ['neu', 'alt'] : ['neu']) {
       const t = `${name}/${server}`, ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), aufrufe = [], fehler = [];
       await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
-        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
+        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(ICH), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
       const page = await ctx.newPage(); page.on('pageerror', (e) => fehler.push(e.message));
       await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
       await page.route(API, async (r) => {

@@ -54,7 +54,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     ok((await page.textContent('#seite')).includes('Hallo Sebastian'), name + ': Startseite mit Name');
     ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 23 && await page.isVisible('#ansichtLeiste'), name + ': 23 Reiter in Stapeln (inkl. Fanshop-Editionen, Updates, Beleg, Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer ' + await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' | ')));
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
-    await page.click('#ansichtLeiste button[data-ansicht=obmann]'); await page.waitForSelector('#navi a[data-reiter~=obmann]'); await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]'); await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
     ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
     ok(!(await page.isVisible('#menue')) && !(await page.isVisible('#installieren')), name + ': Menü zu, Installationshilfe nicht mehr als Karte');
     await page.click('#menueKnopf');
@@ -93,6 +93,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     ok((await page.textContent('#updateMeldung')).length > 0, name + ': Update-Suche meldet sich');
     await page.evaluate(() => localStorage.setItem('usce.daten.test', '1'));
     await page.click('#knopfNeuLaden');
+    await page.waitForFunction(() => !localStorage.getItem('usce.daten.test'), null, { timeout: 5000 }).catch(() => {});   // 0.9.62: Obmann liest zuerst am Server neu
     ok(!(await page.isVisible('#menue')) && await page.evaluate(() => !localStorage.getItem('usce.daten.test')), name + ': Daten neu laden leert Gerätespeicher');
     await page.evaluate(() => localStorage.setItem('usce.ansicht', 'trainer'));
     await page.goto('http://localhost:8765/'); await page.waitForSelector('#navi:not([hidden])'); await page.waitForTimeout(300);
