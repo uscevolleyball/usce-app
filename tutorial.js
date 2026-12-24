@@ -39,7 +39,7 @@ const THEMEN = [
       'Danach startet die App wie jede andere – und nur so kommen Benachrichtigungen aufs iPhone.'],
     tour: [{ ziel: '#installieren', text: 'Tipp drauf: Hier steht die Anleitung für iPhone und Android.' }] },
   { id: 'start', kapitel: 'grund', titel: 'Die Startseite', seiten: ['start'],
-    text: ['Oben stehen die News: neue Termine, Absagen, Erinnerungen, Livestreams.', 'Darunter siehst du deine nächsten Trainings.'],
+    text: ['Als Mitglied siehst du ganz oben dein nächstes Training und sagst dort gleich mit <strong>Dabei</strong> oder <strong>Nicht dabei</strong> Bescheid.', 'Dann kommen die News: neue Termine, Absagen, Erinnerungen, Livestreams.', 'Darunter stehen die weiteren Termine.'],
     tour: [{ seite: 'start', ziel: '#startNews > *', wennDa: true, text: 'Die News: alles Neue für dich, mit Link direkt zum Termin.' },
       { seite: 'start', ziel: '#startNaechste, #startKassa', text: (b) => (ansicht(b) === 'kassier' ? 'Was in der Kassa gerade offen ist.' : 'Deine nächsten Trainings auf einen Blick.') }] },
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
@@ -125,13 +125,13 @@ const THEMEN = [
       { ziel: '.person-karte [data-zurueck]', text: '‹ Zurück bringt dich wieder in den Termin.' }] },
 
   // ── Mitglied ──
-  { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
-    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
+  { id: 'zusagen', kapitel: 'spieler', titel: 'Dabei oder nicht dabei', seiten: ['termine'],
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
+      'Fehlt deine Antwort, erinnert dich die App am Nachmittag vor der Anmeldefrist mit einer Nachricht, wenn deine Haupttrainer:in das eingeschaltet hat. Dafür müssen im Menü ☰ die Benachrichtigungen an sein.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
-    tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
-      { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' }] },
+    tour: [{ seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: 'Hier sagst du mit einem Tipp, ob du dabei bist. Mit „Ändern“ nimmst du es zurück.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
     text: ['Im Termin unten: <strong>🚗 Fahrgemeinschaft</strong> → „+ Ich fahre“ (Abfahrt, Hin/Rück, freie Plätze, Treffpunkt) oder bei einer bestehenden Fahrt „Mitfahren“.',
       '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin.'],
@@ -184,7 +184,7 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Absagen“ ziehen – oder von dort zurück.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
-    text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
+    text: ['Im Termin: <strong>Training absagen</strong> (mit Grund). Alle aus der Gruppe bekommen eine Nachricht, wenn sie die Benachrichtigungen eingeschaltet haben. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
       'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
       '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) zur Wahl stehen die Assistent:innen, auch mehrere gleichzeitig. Bei 2. Trainer und Assistenz gleich: Bild antippen, und es wandert ins Feld darüber, nochmals antippen holt es zurück. Oder das Bild gedrückt halten und hinziehen wie bei den Zu- und Absagen. Mit dem Knopf <strong>„… eintragen“</strong> speichern. Die Stunden landen jeweils in deren Trainerdatei.',
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
@@ -211,8 +211,8 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-standard', kapitel: 'trainer', titel: 'Muss mein Kader zusagen oder absagen?', seiten: [],
     text: ['Als Haupttrainer:in legst du fest, was gilt, wenn jemand nicht antwortet. Die App fragt dich beim ersten Anmelden, ändern kannst du es jederzeit im Menü ☰ mit dem Schalter <strong>„Mein Kader muss aktiv …“</strong>.',
-      '<strong>Zusagen</strong>: Alle bleiben uneingetragen, bis sie selbst zu- oder absagen. Die Startseite erinnert daran. Verlangst du bei Absagen eine Begründung, gilt das wie bisher.',
-      '<strong>Absagen</strong>: Alle gelten als zugesagt, bis sie selbst auf „Absagen“ oder „Krank“ tippen.',
+      '<strong>Zusagen</strong>: Alle bleiben uneingetragen, bis sie selbst zu- oder absagen. Die Startseite erinnert daran, dazu kommt am Nachmittag vor der Anmeldefrist eine Nachricht an alle ohne Antwort. Verlangst du bei Absagen eine Begründung, gilt das wie bisher.',
+      '<strong>Absagen</strong>: Alle gelten als zugesagt, bis sie selbst auf „Nicht dabei“ tippen.',
       'Das gilt für alle kommenden Trainings, bei denen du Haupttrainer:in bist, und für die Turniere deines Kaders, auch für neu erstellte. Eigene Antworten und vergangene Termine ändern sich beim Umschalten nicht. Vereinsfeste und Buffetdienste sind nicht betroffen.',
       'In der Anwesenheit zählt eine automatische Zusage als teilgenommen. War jemand doch nicht da, ziehst du das Bild im Termin zu „Absagen“.'],
     tour: [{ ziel: '#menueStandard', text: 'Schalter nach links: Dein Kader muss zusagen. Nach rechts: Dein Kader muss absagen.' }] },
@@ -754,11 +754,15 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.81', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.82', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'spieler', text: 'Zu- und Absagen mit einem Tipp: „Dabei“ und „Nicht dabei“ stehen jetzt direkt auf jeder Terminkarte. Bei einer Absage tippst du nur noch auf den Grund, dann ist sie verschickt.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Startseite: Dein nächstes Training steht jetzt ganz oben, gleich mit den Knöpfen.', thema: 'start' },
+    { kapitel: 'spieler', text: 'Fehlt deine Antwort, erinnert dich eine Nachricht am Nachmittag vor der Anmeldefrist. Fällt ein Training aus, erfährst du es jetzt auch als Nachricht. Benachrichtigungen schaltest du im Menü ☰ ein.', thema: 'zusagen' },
+    { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
-    { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort im geöffneten Termin.', thema: 't-teamevent' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort.', thema: 't-teamevent' },
     { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' }
   ] },
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der

@@ -66,18 +66,17 @@ const termine = { ok: true, termine: [lk], rueckblick: [], sperren: [], ferien: 
     await page.screenshot({ path: `${OUT}/m-${name}-start-spieler.png` });
     // Absage braucht Grund
     await page.evaluate(() => { location.hash = '#termine/lk2'; });
-    await page.waitForSelector('form.zusage');
-    await page.click('form.zusage button[value=ab]');
-    ok(await page.isVisible('.absage-grund'), name + ': Absagen öffnet Grund-Auswahl');
-    await page.click('form.zusage button[value=absenden]');
-    ok(/Grund/.test(await page.textContent('form.zusage .meldung')) && !aufrufe.some(a => a.aktion === 'zusage'), name + ': ohne Grund wird nichts gesendet');
-    await page.selectOption('select[name=abgrund]', 'krank');
-    await page.fill('input[name=abtext]', 'Fieber');
+    await page.waitForSelector('.td .zl');
+    await page.click('.zl [data-zw=ab]');
+    ok(await page.isVisible('.zl-gruende'), name + ': Absagen öffnet Grund-Auswahl');
+    ok(!(await page.$('.zl [data-zw="g-"]')) && !aufrufe.some(a => a.aktion === 'zusage'), name + ': ohne Grund wird nichts gesendet');
+    await page.click('.zl [data-zw=g-sonstiges]');
+    await page.fill('input[name=zltext]', 'Fieber');
     await page.screenshot({ path: `${OUT}/m-${name}-absage.png` });
-    await page.click('form.zusage button[value=absenden]');
-    await page.waitForFunction(() => /Abgesagt/.test(document.querySelector('form.zusage .meldung').textContent));
+    await page.click('.zl [data-zw=senden]');
+    await page.waitForFunction(() => /Nicht dabei/.test((document.querySelector('.zl-stand') || {}).textContent));
     const z = aufrufe.filter(a => a.aktion === 'zusage').pop();
-    ok(z.antwort === 'ab' && z.grund === 'krank' && z.kommentar === 'Fieber', name + ': Absage mit Grund gesendet');
+    ok(z.antwort === 'ab' && z.grund === 'sonstiges' && z.kommentar === 'Fieber', name + ': Absage mit Grund gesendet');
     // Buffet als Spielerin
     await page.evaluate(() => { location.hash = '#buffet/B0001'; });
     await page.waitForSelector('.bf-posten');

@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.81';
+const APP_VERSION = '0.9.82';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1632,9 +1632,11 @@ function seiteStart(b) {
     .concat((b.rollen || []).indexOf('buffet') >= 0 ? ['buffet'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
-  return `<section class="karte">
+  const mitErstem = ansicht(b) === 'spieler' && TERMIN_ROLLEN.some((r) => hatRolle(b, r));   // 0.9.82: nächstes Training ganz oben
+  return `<section class="karte"${mitErstem ? ' id="startErstes"' : ''}>
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
+      ${mitErstem ? '<div id="startErstesInhalt"><p class="hinweis">Wird geladen …</p></div>' : ''}
     </section>
     <div id="startNews"></div>
     <div id="startCamp"></div>
@@ -1669,7 +1671,7 @@ function newsEintrag(n, darf) {
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
     : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
-  return `<li class="news-eintrag news-${esc(n.art)}">
+  return `<li class="news-eintrag news-${esc(n.art)}"${n.art === 'pflicht' && n.termin ? ` data-antwort="${esc(n.termin)}"` : ''}>
       <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
       <div><strong>${titel}</strong>
         <span class="news-zeit">${esc(newsZeit(n))}</span>
@@ -1718,6 +1720,7 @@ async function newsLaden(b) {
         ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
         ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
     instaBilderLaden(ziel);   // 0.9.49
+    newsDoppelteAus();        // 0.9.82
     if (!darf) return;
     const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
     const formOeffnen = (n) => {
@@ -2056,7 +2059,7 @@ function terminZeile(t, mitAktionen) {
         ${zusagenZeile(t)}
       </div>
       ${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}
-      ${mitAktionen ? terminAktionen(t) : ''}
+      ${mitAktionen && zusageMoeglich(t) ? zusageLeiste(t) : ''}${mitAktionen ? terminAktionen(t) : ''}
     </li>`;
 }
 
@@ -2087,30 +2090,9 @@ function regelZeile(t) {
   return `<p class="regel-zeile hinweis klein">${teile.join(' · ')} ${punkte}</p>${hinweis}`;
 }
 
-/** Aktionen je Termin: Zu-/Absage, Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
+/** Aktionen je Termin (die eigene Zu-/Absage steht in zusage.js): Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
   const teile = [];
-  if (t.kannZusagen) {
-    // 0.9.14: Krank-Knopf, Anmeldefrist/Ampel, Maximum
-    const zuGesperrt = t.meineAntwort !== 'zu' && (t.spaetGesperrt || t.voll);
-    const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank';
-    teile.push(`<form class="zusage" data-id="${esc(t.id)}"${t.meineAuto ? ' data-auto="1"' : ''}>
-        ${regelZeile(t)}
-        <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
-          <button type="submit" value="zu" class="knopf knopf-klein ${t.meineAntwort === 'zu' ? 'gewaehlt' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'zu'}"${zuGesperrt ? ' disabled' : ''}>${t.voll && zuGesperrt ? 'Voll' : 'Zusagen'}</button>
-          <button type="submit" value="ab" class="knopf knopf-klein ${t.meineAntwort === 'ab' && !krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${t.meineAntwort === 'ab' && !krank}">Absagen</button>
-          <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
-        </div>
-        ${t.meineAuto ? `<p class="hinweis klein auto-hinweis">Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.</p>` : ''}
-        ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
-        <div class="absage-grund" hidden>
-          <label>Grund${t.pflicht ? ' (Pflicht in diesem Kader)' : ''} <select name="abgrund" data-pflicht="${t.pflicht ? '1' : ''}">
-            <option value="">${t.pflicht ? '– bitte wählen –' : 'ohne Angabe'}</option>${Object.keys(ABSAGE_GRUENDE).map((k) => `<option value="${k}">${ABSAGE_GRUENDE[k]}</option>`).join('')}</select></label>
-          <label>Begründung <input name="abtext" maxlength="120" placeholder="${t.pflicht ? 'kurz, z. B. Fieber, Schularbeit' : 'optional'}"></label>
-          <button type="submit" value="absenden" class="knopf knopf-warn knopf-klein">Absage senden</button>
-        </div>
-        <p class="meldung" role="status" aria-live="polite"></p></form>`);
-  }
   if (t.kannTrotzdem || t.trotzdemGesetzt) {
     teile.push(`<form class="trotzdem" data-id="${esc(t.id)}" data-wert="${t.kannTrotzdem ? '1' : ''}">
         <button type="submit" class="knopf ${t.kannTrotzdem ? '' : 'knopf-leise '}knopf-klein">${t.kannTrotzdem ? 'Findet trotzdem statt' : 'Doch nicht – fällt aus'}</button>
@@ -2576,11 +2558,11 @@ const ohneEnde = (t) => t.typ === 'verein' && t.ende === t.beginn;   // 0.9.78: 
 const zeitText = (t) => (!t.beginn ? 'ganztägig' : ohneEnde(t) ? `ab ${t.beginn}` : `${t.beginn} – ${t.ende}`);
 
 /** Kompakte Karte (Liste, Rückblick). */
-function terminKarte(t) {
+function terminKarte(t, mitLeiste) {
   const aus = terminAus(t);
   const unter = aus ? (t.grund || t.status) : t.ort || '';
   const marken = [
-    t.meineAntwort ? `<span class="tk-marke">${t.meineAntwort === 'zu' ? '✓ zugesagt' : '✗ abgesagt'}</span>` : '',
+    t.meineAntwort && !mitLeiste ? `<span class="tk-marke">${t.meineAntwort === 'zu' ? '✓ zugesagt' : '✗ abgesagt'}</span>` : '',
     t.zusagen && t.zusagen.zu.length ? `<span class="tk-marke">✓ ${t.zusagen.zu.length}</span>` : '',
     t.kannAssistenz && !(t.assistenz || []).length ? '<span class="tk-marke">Assistenz eintragen</span>' : '',
     t.kannAbsolviert && !t.absolviert ? '<span class="tk-marke">bestätigen</span>' : '',
@@ -2591,8 +2573,13 @@ function terminKarte(t) {
       ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}</a>`;
 }
 
-/** Liste: Tag links (Wochentag + Zahl), rechts die farbigen Karten. */
-function termineKompakt(liste, leer) {
+/** 0.9.82: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
+function terminKarteMitAntwort(t) {
+  return zusageMoeglich(t) ? `<div class="tk-mit" style="--farbe:${kaderFarbe(t)}">${terminKarte(t, true)}${zusageLeiste(t)}</div>` : terminKarte(t);
+}
+
+/** Liste: Tag links (Wochentag + Zahl), rechts die farbigen Karten. antworten = mit Zu-/Absage-Knöpfen. */
+function termineKompakt(liste, leer, antworten) {
   if (!liste.length) return `<p class="hinweis">${leer || 'Keine Trainings in diesem Zeitraum.'}</p>`;
   const tage = {}, heute = isoVon(new Date());
   liste.forEach((t) => { (tage[t.datum] = tage[t.datum] || []).push(t); });
@@ -2604,7 +2591,7 @@ function termineKompakt(liste, leer) {
     const hier = !anker && d >= heute ? (anker = true, ' id="heuteAnker"') : '';
     tage[d].sort((x, y) => (x.beginn || '').localeCompare(y.beginn || ''));
     return `${kopf}<div class="tk-tag${d === heute ? ' heute' : ''}" data-tag="${d}"${hier}><div class="tk-datum"><span>${WT[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>
-      <div class="tk-liste">${tage[d].map(terminKarte).join('')}</div></div>`;
+      <div class="tk-liste">${tage[d].map((t) => (antworten ? terminKarteMitAntwort(t) : terminKarte(t))).join('')}</div></div>`;
   }).join('');
 }
 
@@ -2776,9 +2763,10 @@ function terminDetail(t, mitAktionen) {
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
+      ${zusageMoeglich(t) ? zusageLeiste(t, true) : ''}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
       ${istTeamTermin(t) ? trainerTeamHtml(t, mitAktionen) : t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
-      ${t.meineAntwort ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
+      ${t.meineAntwort && !zusageMoeglich(t) ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'bleibt uneingetragen') : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
       ${z.koepfe ? koepfeZeilen(z, mitAktionen && t.kannUmtragen) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
@@ -2831,7 +2819,7 @@ function termineLaden(b) {
         const offenAlt = a !== 'spieler' && !vergangenesDa && alt.some((t) => t.datum >= isoVon(ab14) && ((t.kannAssistenz && !(t.assistenz || []).length) || (t.kannAbsolviert && !t.absolviert)));
         return `${vergangenesDa && alt.length ? `<div class="vergangen" id="vergangenes">${termineKompakt(alt)}<div class="vergangen-leiste"><button type="button" class="knopf knopf-leise knopf-klein" id="vergangenesAus">Vergangenes ausblenden</button></div></div>` : ''}
           ${offenAlt ? '<button type="button" class="knopf knopf-leise knopf-klein" id="letzteTage">Letzte 14 Tage: Assistenz oder Turnier nachtragen</button>' : ''}
-          ${termineKompakt(neu, leer)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
+          ${termineKompakt(neu, leer, true)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
       };
       const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r) : sicht === 'tag' ? tagesAnsicht(r)
         : `<h2>${titel}</h2>`;
@@ -2905,14 +2893,8 @@ function termineLaden(b) {
       termineStill(Date.now() + 1200);   // 0.9.55: Seite bleibt stehen, bis der neue Stand da ist
       return antwort;
     };
-    const geantwortet = (f, antwort, grund) => (r2) => {   // 0.9.55: eigene Zu-/Absage gleich anzeigen, samt Meldung
-      const t = letzteTermine && alleTermine(letzteTermine.r).find((x) => x.id === f.dataset.id);
-      if (t) { t.meineAntwort = r2.antwort == null ? antwort : r2.antwort; t.meineAuto = !!r2.auto; t.meinGrund = grund || ''; }
-      terminMeldung = { id: f.dataset.id, art: 'zu', text: r2.text || 'Gespeichert.' };
-      termineNeuZeichnen(); neuLaden(r2);
-    };
     if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t); }
-    if (terminMeldung) { const m = ziel.querySelector({ um: '.um-meldung', zu: 'form.zusage .meldung', tt: '.tt-meldung' }[terminMeldung.art]); if (m) { m.textContent = terminMeldung.text; m.classList.toggle('fehler', !!terminMeldung.fehler); } }
+    if (terminMeldung) { const m = ziel.querySelector({ um: '.um-meldung', tt: '.tt-meldung' }[terminMeldung.art]); if (m) { m.textContent = terminMeldung.text; m.classList.toggle('fehler', !!terminMeldung.fehler); } }
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-event-teilen]').forEach((k) => k.addEventListener('click', () => {   // 0.9.80
       const t = alleTermine(r).find((x) => x.id === detailId);
@@ -2953,28 +2935,6 @@ function termineLaden(b) {
       boxen.forEach((x) => { x.disabled = voll && !x.checked; });
     }));
     ziel.querySelectorAll('form.assistenz-grenze').forEach((f) => f.dispatchEvent(new Event('change')));
-    binden('zusage', (f, e) => {
-      const wahl = e.submitter && e.submitter.value;
-      const bisher = f.dataset.auto ? null : f.querySelector('.gewaehlt');   // 0.9.67: automatische Antwort ist keine eigene
-      const panel = f.querySelector('.absage-grund'), m = f.querySelector('.meldung');
-      if (wahl === 'absenden') {
-        // 0.9.8: Absage mit Grund (Pflicht in Leistungskader / U18 T1 / U20 / 2LLD)
-        const grund = f.abgrund.value, kommentar = f.abtext.value.trim();
-        const pflicht = f.abgrund.dataset.pflicht === '1';
-        if (pflicht && !grund) { m.textContent = 'Bitte einen Grund wählen.'; m.classList.add('fehler'); f.abgrund.focus(); return; }
-        if (pflicht && grund === 'sonstiges' && !kommentar) { m.textContent = 'Bitte kurz schreiben, warum.'; m.classList.add('fehler'); f.abtext.focus(); return; }
-        schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, geantwortet(f, 'ab', grund));
-        return;
-      }
-      if (wahl === 'krank') {   // 0.9.14: ein Tipp = Absage mit Grund „Krank“; nochmal tippen = zurücknehmen
-        const weg = bisher && bisher.value === 'krank';
-        schreibAnfrage(f, 'zusage', weg ? { id: f.dataset.id, antwort: '' } : { id: f.dataset.id, antwort: 'ab', grund: 'krank' }, geantwortet(f, weg ? '' : 'ab', weg ? '' : 'krank'));
-        return;
-      }
-      if (wahl === 'ab' && !(bisher && bisher.value === 'ab') && panel) { panel.hidden = !panel.hidden; if (!panel.hidden) f.abgrund.focus(); return; }
-      const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
-      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, geantwortet(f, antwort));
-    });
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
       const daten = a === 'spieler'
@@ -3036,18 +2996,29 @@ function startLaden(b) {
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
+  startTermineLaden(b);
+}
+
+/** Nächste Termine auf Start; nach einer Zu-/Absage nochmals (zusage.js). */
+function startTermineLaden(b) {
   if (!TERMIN_ROLLEN.some((r) => hatRolle(b, r))) return;
   const { schluessel, daten } = termineAnfrage(b, true);
   datenLaden(schluessel, 'termine', daten, (r, ausGeraet, fehler) => {
     const ziel = $('startNaechste');
     if (!ziel) return;
     const titel = ansicht(b) === 'spieler' ? 'Nächste Termine' : 'Nächste Trainings';
-    if (!r) { ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
+    if (!r) {
+      if ($('startErstesInhalt')) $('startErstesInhalt').innerHTML = '';
+      ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return;
+    }
     laufendZeigen(r.termine);
-    const naechste = ohneFerienAusfall(r.termine).slice(0, 3);
+    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.82
+    startErstesZeichnen(erste);
+    const naechste = alle.filter((t) => !erste.includes(t)).slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
-      ${naechste.length ? termineKompakt(naechste) : '<p class="hinweis">Keine Termine in den nächsten Wochen.</p>'}
+      ${naechste.length ? termineKompakt(naechste, '', true) : `<p class="hinweis">${erste.length ? 'Keine weiteren Termine' : 'Keine Termine'} in den nächsten Wochen.</p>`}
       <p><a href="#termine">Alle Termine</a></p>`;
+    newsDoppelteAus();
   });
 }
 
@@ -4128,12 +4099,6 @@ async function gastSeite() {
     <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
     ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
   $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, ohneFerienAusfall(r.termine), 'Gerade sind keine Trainings geplant.')}</section>`;
-  $('gastTermine').querySelectorAll('form.zusage').forEach((f) => f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const wahl = e.submitter && e.submitter.value, bisher = f.querySelector('.gewaehlt');
-    const antwort = bisher && bisher.value === wahl ? '' : wahl;
-    schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, () => setTimeout(gastSeite, 600));
-  }));
 }
 
 // ── Einladung einlösen (neue Person, nicht angemeldet) ──
@@ -6398,7 +6363,7 @@ function regelDialog(liste, standard, pflicht, fertig, frage) {
         <label class="auswahl"><input type="radio" name="grund" value="ja"${g.grund === true ? ' checked' : ''} required> Ja – wer absagt, muss einen Grund angeben</label>
         <label class="auswahl"><input type="radio" name="grund" value="nein"${g.grund === false ? ' checked' : ''}> Nein – Absage ohne Begründung ist ok</label>
         ${typeof g.grund !== 'boolean' && x.vorschlagGrund ? '<p class="hinweis klein">Bisher galt hier die Vereinsregel „Absage mit Begründung“ – du entscheidest jetzt selbst.</p>' : ''}</fieldset>
-      <label class="auswahl"><input type="checkbox" name="erinnerung"${g.erinnerung === false ? '' : ' checked'}> Mitglieder 2 Tage vorher an Zu-/Absage erinnern (Startseite)</label>
+      <label class="auswahl"><input type="checkbox" name="erinnerung"${g.erinnerung === false ? '' : ' checked'}> Mitglieder ohne Antwort erinnern (auf der Startseite und als Nachricht am Nachmittag vor der Anmeldefrist)</label>
       <label class="auswahl"><input type="checkbox" name="auto"${g.auto === false ? '' : ' checked'}> Training automatisch absagen, wenn 1 h vorher das Minimum fehlt</label>
       <button type="submit" class="knopf knopf-klein">Speichern</button>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
@@ -6408,7 +6373,7 @@ function regelDialog(liste, standard, pflicht, fertig, frage) {
       <h3>${nurFrage ? 'Muss dein Kader zusagen oder absagen?' : 'Zusagen oder absagen?'}</h3>
       <p class="hinweis klein">Gilt für alle kommenden Termine, bei denen du Haupttrainer:in bist, auch für neue. Antworten, die schon da sind, bleiben.</p>
       <label class="standard-wahl"><input type="radio" name="m" value="offen" required><span><strong>Zusagen</strong><span class="hinweis klein">Alle bleiben uneingetragen, bis sie selbst zu- oder absagen.</span></span></label>
-      <label class="standard-wahl"><input type="radio" name="m" value="zu"><span><strong>Absagen</strong><span class="hinweis klein">Alle gelten als zugesagt, bis sie auf „Absagen“ tippen.</span></span></label>
+      <label class="standard-wahl"><input type="radio" name="m" value="zu"><span><strong>Absagen</strong><span class="hinweis klein">Alle gelten als zugesagt, bis sie auf „Nicht dabei“ tippen.</span></span></label>
       <button type="submit" class="knopf knopf-klein">Speichern</button>
       <p class="hinweis klein">Umschalten geht jederzeit im Menü ☰.</p>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
