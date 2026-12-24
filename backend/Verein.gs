@@ -164,8 +164,33 @@ function appAlleBenutzer_(frisch) {
   return (frisch ? appBenutzerZeilenLesen_() : appBenutzerZeilen_()).map(function (z, i) {
     return { aktiv: z[0] === true, name: String(z[1] || '').trim(), email: appEmail_(z[2]),
       rollen: appListe_(z[3]).map(function (r) { return r.toLowerCase(); }), trainerDatei: String(z[4] || '').trim(),
-      spielt: appListe_(z[8]), mitgliedsId: String(z[9] || '').trim(), sichtbar: String(z[10] || '').trim(), zeile: APP.R0 + i };
+      kader: appListe_(z[5]), spielt: appListe_(z[8]), mitgliedsId: String(z[9] || '').trim(), sichtbar: String(z[10] || '').trim(), zeile: APP.R0 + i };
   });
+}
+
+/**
+ * 0.9.82 (Basti 24.12.): Wen betrifft ein Training? Gemeinsame Suche für alle Nachrichten zu Trainings (Hallensperren, Absagen).
+ * Mitglieder stehen in Spalte „Spielt in“ (I), nicht in „Kader“ (F, gewählte Kader der Trainer:innen). Liest die Listen nur einmal:
+ *   var suche = appBetroffene_(o); suche.termin(w, einsatz) → { spieler: [E-Mails], trainer: [E-Mails] }, ohne Überschneidung.
+ * w = Zeile aus dem Tab Termine, einsatz = Eintrag aus appEinsaetze_ (optional: Vertretung, 2. Trainer:in, Assistenz).
+ */
+function appBetroffene_(o) {
+  var alle = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email; }), jeId = {};
+  // Eltern-Zugang mit mehreren Kindern: Kader jedes Kindes aus der Memberlist
+  if (alle.some(function (u) { return appListe_(u.mitgliedsId).length > 1; })) appMitgliederAlle_(o).liste.forEach(function (m) { if (m.status !== 'Inaktiv') jeId[m.id] = m.kader; });
+  var spielt = function (u, ks) {
+    var ids = appListe_(u.mitgliedsId), meine = ids.length > 1 ? ids.reduce(function (l, id) { return l.concat(jeId[id] || []); }, u.spielt) : u.spielt;
+    return ks.some(function (k) { return meine.indexOf(k) >= 0; });
+  };
+  return { alle: alle, spielt: spielt, termin: function (w, einsatz) {
+    var e = einsatz || {}, kader = appListe_(w[6]), gruppen = kader.concat([String(w[5] || '').trim()]).filter(String), r = { spieler: [], trainer: [] };
+    var namen = [w[9], e.gefuehrtVon, e.zweit].concat(appListe_(w[10]), e.assistenz || []).filter(String).map(appNorm_);
+    alle.forEach(function (u) {
+      if (namen.indexOf(appNorm_(u.name)) >= 0 || (u.rollen.indexOf('trainer') >= 0 && u.kader.some(function (k) { return kader.indexOf(k) >= 0; }))) r.trainer.push(u.email);
+      else if (!(u.rollen.length === 1 && u.rollen[0] === 'fan') && spielt(u, gruppen)) r.spieler.push(u.email);
+    });
+    return r;
+  } };
 }
 
 function appObmannMails_() {
@@ -2210,14 +2235,8 @@ function appTeameventSpeichern_(b, a) {
 function appTeameventEinladen_(o, b, t, kader, schonDa) {
   try {
     if (typeof pushKonto_ !== 'function' || !pushKonto_()) return;
-    var alle = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email && u.email !== b.email; }), haupt = appKaderHaupt_(o), jeId = {};
-    // Eltern-Zugang mit mehreren Kindern: Kader jedes Kindes aus der Memberlist
-    if (alle.some(function (u) { return appListe_(u.mitgliedsId).length > 1; })) appMitgliederAlle_(o).liste.forEach(function (m) { if (m.status !== 'Inaktiv') jeId[m.id] = m.kader; });
-    var mitglied = function (u, ks) {
-      if (u.rollen.length === 1 && u.rollen[0] === 'gast') return false;   // Schnupperer sehen nur Trainings
-      var ids = appListe_(u.mitgliedsId), meine = ids.length > 1 ? ids.reduce(function (l, id) { return l.concat(jeId[id] || []); }, u.spielt) : u.spielt;
-      return ks.some(function (k) { return meine.indexOf(k) >= 0; });
-    };
+    var suche = appBetroffene_(o), alle = suche.alle.filter(function (u) { return u.email !== b.email; }), haupt = appKaderHaupt_(o);
+    var mitglied = function (u, ks) { return !(u.rollen.length === 1 && u.rollen[0] === 'gast') && suche.spielt(u, ks); };   // Schnupperer sehen nur Trainings
     var leitet = function (u, ks) { return ks.some(function (k) { return (haupt[k] || []).some(function (n) { return appNorm_(n) === appNorm_(u.name); }); }); };
     var an = { spieler: [], trainer: [] };
     alle.forEach(function (u) {
