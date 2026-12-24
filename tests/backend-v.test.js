@@ -1,5 +1,5 @@
 // Aufruf: node tests/backend-v.test.js backend/App.gs backend/Verein.gs backend/Kassa.gs backend/Push.gs
-// 0.9.82: Trainingsabsage erreicht die Spieler:innen; Push-Erinnerung am Nachmittag an alle ohne Antwort
+// 0.9.84: Trainingsabsage erreicht die Spieler:innen; Push-Erinnerung am Nachmittag an alle ohne Antwort
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 // Gleiche Testdaten und Google-Nachbildung wie backend-s (fester Tag: Mi. 23.12.2026, 12:00)
 const kopf = fs.readFileSync(path.join(__dirname, 'backend-s.test.js'), 'utf8').split('const TM = obmann')[0];

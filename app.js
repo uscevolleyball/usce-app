@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.82';
+const APP_VERSION = '0.9.84';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1632,7 +1632,7 @@ function seiteStart(b) {
     .concat((b.rollen || []).indexOf('buffet') >= 0 ? ['buffet'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
-  const mitErstem = ansicht(b) === 'spieler' && TERMIN_ROLLEN.some((r) => hatRolle(b, r));   // 0.9.82: nächstes Training ganz oben
+  const mitErstem = ansicht(b) === 'spieler' && TERMIN_ROLLEN.some((r) => hatRolle(b, r));   // 0.9.84: nächstes Training ganz oben
   return `<section class="karte"${mitErstem ? ' id="startErstes"' : ''}>
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
@@ -1720,7 +1720,7 @@ async function newsLaden(b) {
         ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
         ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
     instaBilderLaden(ziel);   // 0.9.49
-    newsDoppelteAus();        // 0.9.82
+    newsDoppelteAus();        // 0.9.84
     if (!darf) return;
     const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
     const formOeffnen = (n) => {
@@ -2089,6 +2089,9 @@ function regelZeile(t) {
   else if (t.voll && t.meineAntwort !== 'zu') hinweis = '<p class="hinweis klein warn-text">Das Training ist voll.</p>';
   return `<p class="regel-zeile hinweis klein">${teile.join(' · ')} ${punkte}</p>${hinweis}`;
 }
+
+/** Späte Absage (Basti 24.12.): Wer angemeldet war, braucht ab t.grundAb (12 h vor dem Training) einen Grund. Auch der Server prüft das. */
+function spaeteAbsage(t) { return !!t.grundAb && Date.now() >= t.grundAb && (t.meineAntwort === 'zu' || (t.meineAntwort === 'ab' && !!t.meinGrund)); }
 
 /** Aktionen je Termin (die eigene Zu-/Absage steht in zusage.js): Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
@@ -2573,7 +2576,7 @@ function terminKarte(t, mitLeiste) {
       ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}</a>`;
 }
 
-/** 0.9.82: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
+/** 0.9.84: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
 function terminKarteMitAntwort(t) {
   return zusageMoeglich(t) ? `<div class="tk-mit" style="--farbe:${kaderFarbe(t)}">${terminKarte(t, true)}${zusageLeiste(t)}</div>` : terminKarte(t);
 }
@@ -3012,7 +3015,7 @@ function startTermineLaden(b) {
       ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return;
     }
     laufendZeigen(r.termine);
-    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.82
+    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.84
     startErstesZeichnen(erste);
     const naechste = alle.filter((t) => !erste.includes(t)).slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>

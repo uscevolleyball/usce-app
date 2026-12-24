@@ -1,4 +1,4 @@
-// USCE Vereinsapp – eigene Zu-/Absage direkt auf der Terminkarte und im geöffneten Termin (0.9.82, Basti 24.12.)
+// USCE Vereinsapp – eigene Zu-/Absage direkt auf der Terminkarte und im geöffneten Termin (0.9.84, Basti 24.12.)
 // Ein Tipp auf „Dabei“ sagt zu. „Nicht dabei“ klappt die Gründe auf, der Tipp auf den Grund sendet sofort (nur „Sonstiges“ fragt nach Text).
 // Dieselbe Leiste steht auf Start, in der Terminliste, im Termin und bei Schnupperern. Sie wird angezeigt, sobald der Server t.kannZusagen schickt.
 'use strict';
@@ -8,12 +8,13 @@ const ZL = {
   offen: new Map(),      // Termin-ID → aufgeklappt: 'aendern' | 'gruende' | 'text'
   texte: new Map(),      // Termin-ID → angefangener Text bei „Sonstiges“
   meldung: new Map(),    // Termin-ID → { text, fehler }
+  grundNoetig: new Set(), // Termin-IDs, bei denen der Server einen Grund verlangt hat (z. B. weil die Uhr am Gerät falsch geht)
   unterwegs: new Map()   // Termin-ID → Antwort, die gerade gespeichert wird (gilt auch, wenn inzwischen ein älterer Stand geladen wird)
 };
 const ZL_GRUENDE = { krank: '🤒 Krank', verletzt: '🩹 Verletzt', schule: '📚 Schule', urlaub: '🏖️ Urlaub', sonstiges: '✏️ Sonstiges' };
 
-/** Braucht eine Absage hier einen Grund? */
-function absageBrauchtGrund(t) { return !!t.pflicht && !(benutzer && istGast(benutzer)); }
+/** Braucht eine Absage hier einen Grund? Bei jedem Tipp neu fragen: Die letzten 12 Stunden können anbrechen, während die Seite offen ist. */
+function absageBrauchtGrund(t) { return (!!t.pflicht || spaeteAbsage(t) || ZL.grundNoetig.has(t.id)) && !(benutzer && istGast(benutzer)); }
 
 /** Darf ich hier (noch) antworten? Der gespeicherte Stand am Gerät kann älter sein als der Beginn. */
 function zusageMoeglich(t) {
@@ -29,18 +30,20 @@ function zusageLeiste(t, gross) {
   ZL.termine.set(t.id, t);
   const offen = ZL.offen.get(t.id), m = ZL.meldung.get(t.id), da = t.meineAntwort;
   const knopf = (wert, text, klasse, mehr) => `<button type="button" class="knopf knopf-klein ${klasse}" data-zw="${wert}"${mehr || ''}>${text}</button>`;
+  const spaet = spaeteAbsage(t) ? '<p class="hinweis klein spaet-hinweis">Weniger als 12 Stunden bis zum Training: Absagen geht nur mehr mit Begründung.</p>' : '';
   let innen;
   if (offen === 'gruende' || offen === 'text') {
     innen = `<p class="zl-frage">Warum kommst du nicht?</p>
       <div class="zl-gruende">${Object.keys(ZL_GRUENDE).map((g) => knopf('g-' + g, ZL_GRUENDE[g], 'knopf-leise', g === 'sonstiges' ? ` aria-expanded="${offen === 'text'}"` : '')).join('')}
         ${absageBrauchtGrund(t) ? '' : knopf('g-', 'Ohne Angabe', 'knopf-leise')}</div>
+      ${spaet}
       ${offen === 'text' ? `<form class="zl-text"><input name="zltext" maxlength="120" aria-label="Begründung" placeholder="Kurz schreiben, warum" value="${esc(ZL.texte.get(t.id) || '')}">
         <button type="submit" class="knopf knopf-klein" data-zw="senden">Absage senden</button></form>` : ''}
       <button type="button" class="zl-klein" data-zw="zurueck">‹ Zurück</button>`;
   } else if (da && offen !== 'aendern') {
     const grund = da === 'ab' && t.meinGrund ? ' · ' + (ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund) : '';
     innen = `<div class="zl-zeile"><span class="zl-stand zl-${da}">${da === 'zu' ? (t.meineAuto ? '✓ Automatisch dabei' : '✓ Du bist dabei') : '✗ Nicht dabei' + esc(grund)}</span>
-      ${t.meineAuto ? knopf('ab', 'Nicht dabei', 'knopf-leise') : knopf('aendern', 'Ändern', 'knopf-leise')}</div>`;
+      ${t.meineAuto ? knopf('ab', 'Nicht dabei', 'knopf-leise') : knopf('aendern', 'Ändern', 'knopf-leise')}</div>${gross && da === 'zu' ? spaet : ''}`;
   } else {
     const gesperrt = da !== 'zu' && (t.spaetGesperrt || t.voll);
     const stand = (w) => (da ? ` aria-pressed="${da === w}"` : '');
@@ -89,6 +92,8 @@ function zusageSenden(id, antwort, grund, kommentar) {
     if (letzte && kindAktiv(b) === fuer) {
       const jetzt = ZL.termine.get(id) || t;
       Object.assign(jetzt, r.ok ? { meineAntwort: r.antwort == null ? neu.meineAntwort : r.antwort, meineAuto: !!r.auto, meinGrund: neu.meinGrund } : vorher);
+      if (r.ok) ZL.grundNoetig.delete(id);
+      else if (r.fehler === 'GRUND') { ZL.grundNoetig.add(id); ZL.offen.set(id, 'gruende'); }
       if (!r.ok || r.spaet) ZL.meldung.set(id, { text: r.text || 'Das hat nicht geklappt.', fehler: !r.ok });   // der neue Stand steht schon da
       if (!zusageNeu(id) && !r.ok) kurzMeldung(r.text || 'Das hat nicht geklappt.', true);
     } else if (!r.ok) kurzMeldung(r.text || 'Das hat nicht geklappt.', true);
@@ -109,7 +114,10 @@ function zusageTipp(id, wert, leiste) {
   if (!t) return;
   const auf = (was, fokus) => { if (was) ZL.offen.set(id, was); else ZL.offen.delete(id); ZL.meldung.delete(id); zusageNeu(id, fokus); };
   if (wert === 'zu') { if (t.meineAntwort === 'zu' && !t.meineAuto) auf(''); else zusageSenden(id, 'zu'); return; }
-  if (wert === 'weg') { zusageSenden(id, ''); return; }
+  if (wert === 'weg') {   // eine Zusage so kurz vorher zurücknehmen ist eine Absage, außer sie gilt danach automatisch weiter
+    if (t.meineAntwort === 'zu' && t.standard !== 'zu' && spaeteAbsage(t)) auf('gruende'); else zusageSenden(id, '');
+    return;
+  }
   if (wert === 'aendern') { auf('aendern'); return; }
   if (wert === 'zurueck') { auf(''); return; }
   if (wert === 'ab') { if (benutzer && istGast(benutzer)) zusageSenden(id, 'ab'); else auf('gruende'); return; }
@@ -119,6 +127,7 @@ function zusageTipp(id, wert, leiste) {
     if (!text && absageBrauchtGrund(t)) { ZL.meldung.set(id, { text: 'Bitte kurz schreiben, warum du nicht kommst.', fehler: true }); zusageNeu(id, 'input'); return; }
     ZL.texte.delete(id); zusageSenden(id, 'ab', 'sonstiges', text); return;
   }
+  if (wert === 'g-' && absageBrauchtGrund(t)) { ZL.meldung.set(id, { text: 'Bitte einen Grund wählen.', fehler: true }); zusageNeu(id); return; }
   if (wert.startsWith('g-')) zusageSenden(id, 'ab', wert.slice(2));
 }
 

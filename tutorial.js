@@ -130,6 +130,7 @@ const THEMEN = [
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Fehlt deine Antwort, erinnert dich die App am Nachmittag vor der Anmeldefrist mit einer Nachricht, wenn deine Haupttrainer:in das eingeschaltet hat. Dafür müssen im Menü ☰ die Benachrichtigungen an sein.',
+      'Warst du angemeldet und sagst in den letzten <strong>12 Stunden</strong> vor dem Training ab, gib bitte einen Grund an. Ein Tipp auf den Grund reicht.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: 'Hier sagst du mit einem Tipp, ob du dabei bist. Mit „Ändern“ nimmst du es zurück.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
@@ -207,6 +208,7 @@ const THEMEN = [
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab, dazu, ob dein Kader zusagen oder absagen muss – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
+      'Unabhängig davon gilt für alle Kader: Wer angemeldet war und in den letzten 12 Stunden vor dem Training absagt, muss einen Grund angeben. Den Grund siehst du im Termin bei den Absagen.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-standard', kapitel: 'trainer', titel: 'Muss mein Kader zusagen oder absagen?', seiten: [],
@@ -754,11 +756,13 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.82', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.84', titel: '✨ Update vom 24. Dezember', punkte: [
     { kapitel: 'spieler', text: 'Zu- und Absagen mit einem Tipp: „Dabei“ und „Nicht dabei“ stehen jetzt direkt auf jeder Terminkarte. Bei einer Absage tippst du nur noch auf den Grund, dann ist sie verschickt.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Startseite: Dein nächstes Training steht jetzt ganz oben, gleich mit den Knöpfen.', thema: 'start' },
     { kapitel: 'spieler', text: 'Fehlt deine Antwort, erinnert dich eine Nachricht am Nachmittag vor der Anmeldefrist. Fällt ein Training aus, erfährst du es jetzt auch als Nachricht. Benachrichtigungen schaltest du im Menü ☰ ein.', thema: 'zusagen' },
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
+    { kapitel: 'spieler', text: 'Späte Absagen: Warst du angemeldet und sagst in den letzten 12 Stunden vor dem Training ab, gib bitte einen Grund an. Der Tipp auf den Grund reicht.', thema: 'zusagen' },
+    { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },

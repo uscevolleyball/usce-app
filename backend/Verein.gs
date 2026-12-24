@@ -169,7 +169,7 @@ function appAlleBenutzer_(frisch) {
 }
 
 /**
- * 0.9.82 (Basti 24.12.): Wen betrifft ein Training? Gemeinsame Suche für alle Nachrichten zu Trainings (Hallensperren, Absagen).
+ * 0.9.84 (Basti 24.12.): Wen betrifft ein Training? Gemeinsame Suche für alle Nachrichten zu Trainings (Hallensperren, Absagen).
  * Mitglieder stehen in Spalte „Spielt in“ (I), nicht in „Kader“ (F, gewählte Kader der Trainer:innen). Liest die Listen nur einmal:
  *   var suche = appBetroffene_(o); suche.termin(w, einsatz) → { spieler: [E-Mails], trainer: [E-Mails] }, ohne Überschneidung.
  * w = Zeile aus dem Tab Termine, einsatz = Eintrag aus appEinsaetze_ (optional: Vertretung, 2. Trainer:in, Assistenz).
@@ -3549,7 +3549,7 @@ function appZusageStandardSpeichern_(b, a) {
 function AppViertelstunde() {
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
-  try { r.erinnert = appZusageErinnern_(); } catch (x) { console.error('Zusage-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.82
+  try { r.erinnert = appZusageErinnern_(); } catch (x) { console.error('Zusage-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.84
   try { if (appInstaFaellig_()) r.instagram = appInstaAbholen_(); } catch (x) { console.error('Instagram: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.49
   try { r.plan = appPlanAbgleich_(false); } catch (x) { console.error('Plan ↔ Trainerdateien: ' + (x && x.stack || x)); }   // 0.9.75
   // 0.9.44: einmal pro Stunde Mitgliederliste ↔ App-Benutzer abgleichen (Fehler stören die Mindest-Prüfung nicht)
@@ -3557,7 +3557,7 @@ function AppViertelstunde() {
   return r;
 }
 
-// ───────────── 0.9.82 (Basti 24.12.): Push-Erinnerung an alle, die noch nicht geantwortet haben ─────────────
+// ───────────── 0.9.84 (Basti 24.12.): Push-Erinnerung an alle, die noch nicht geantwortet haben ─────────────
 // Einmal am Tag beim ersten Lauf ab 16 Uhr, nie nach 20 Uhr. Dran ist ein Training, wenn seine Anmeldefrist bis zum nächsten Tag 17 Uhr
 // abläuft (mindestens 12 Stunden vor Beginn, damit niemand erst kurz davor erinnert wird). Erinnert wird, wo auch die Startseite erinnert.
 // Skripteigenschaft ZUSAGE_ERINNERT: { tag: letzter Lauf, ids: { Termin-ID: Termindatum } } – je Termin nur eine Erinnerung.
