@@ -68,9 +68,9 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
     await p.fill('[name=ort]', 'Gasthof Neuwirt'); await p.fill('[name=ende]', '22:00'); await p.click('.fe-speichern');
     await p.waitForFunction(() => /18:00 – 22:00.*Gasthof Neuwirt/s.test((document.querySelector('.td') || {}).textContent || '')); ok(gespeichert().pop().id === id, `${name}: geändert, Termin bleibt offen`);
     // 0.9.81: Zu-/Absage in der Traineransicht
-    ok((await p.$$eval('.td-aktionen .zusage-knoepfe button', (l) => l.map((x) => x.value).join())) === 'zu,ab,krank', `${name}: Knöpfe beim Teamevent`); await p.click('.zusage-knoepfe [value="zu"]');
-    await p.waitForSelector('.zusage-knoepfe [value="zu"].gewaehlt'); ok(s.aufrufe.some((x) => x.aktion === 'zusage' && x.id === id && x.antwort === 'zu'), `${name}: zugesagt`);
-    await p.$eval('.zusage-knoepfe', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/zza-${name}-zusage.png` });
+    ok((await p.$$eval('.td .zl button', (l) => l.map((x) => x.dataset.zw).join())) === 'zu,ab', `${name}: Knöpfe beim Teamevent`); await p.click('.td [data-zw="zu"]');
+    await p.waitForSelector('.td .zl-zu'); ok(s.aufrufe.some((x) => x.aktion === 'zusage' && x.id === id && x.antwort === 'zu'), `${name}: zugesagt`);
+    await p.$eval('.td .zl', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/zza-${name}-zusage.png` });
     // 0.9.80: teilen – am Handy das Teilen-Fenster, sonst WhatsApp im Browser
     const geteilt = async () => { const x = await p.evaluate(() => window.__geteilt.pop()); return x && x.startsWith('https://wa.me/?text=') ? 'WA ' + decodeURIComponent(x.slice(20)) : x; }, vor = name === 'pc' ? 'WA ' : '';
     await p.click('.td-teilen'); let g = await geteilt();

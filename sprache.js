@@ -29,7 +29,6 @@
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
     // 0.9.67: Zusagen oder Absagen
     'Mein Kader muss aktiv …': 'My squad has to actively …', 'Umschalten': 'Switch', 'Ohne eigene Antwort': 'Without an answer', 'gilt automatisch als zugesagt': 'counts as accepted', 'bleibt uneingetragen': 'stays unanswered',
-    'Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.': 'You are accepted automatically. Only if you are not coming, tap decline or sick.',
     // 0.9.49: Fans, Instagram
     'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
     'Mein Foto': 'My photo',
@@ -94,7 +93,8 @@
     'Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht': 'Swipe sideways for more days · tap a day for the day view',
     'Vergangenes ausblenden': 'Hide past dates', 'Letzte 14 Tage: Assistenz oder Turnier nachtragen': 'Last 14 days: add assistants or confirm a tournament',
     'Wo ich spiele': 'Where I play', 'Was ich sehe': 'What I see', 'Wähle oben, wo du spielst.': 'Choose above where you play.',
-    'Zusagen': 'Accept', 'Absagen': 'Decline', '🤒 Krank': '🤒 Sick', 'Voll': 'Full', 'Absage senden': 'Send decline',
+    'Zusagen': 'Accept', 'Absagen': 'Decline', 'Dabei': 'I’m in', 'Nicht dabei': 'Can’t make it', '✓ Du bist dabei': '✓ You’re in', '✓ Automatisch dabei': '✓ In automatically', '✗ Nicht dabei': '✗ Not coming', 'Antwort zurücknehmen': 'Undo answer',
+    'Warum kommst du nicht?': 'Why can’t you come?', '🤒 Krank': '🤒 Sick', '🩹 Verletzt': '🩹 Injured', '📚 Schule': '📚 School', '🏖️ Urlaub': '🏖️ Holiday', '✏️ Sonstiges': '✏️ Other', 'Ohne Angabe': 'No reason', 'Dein nächstes Training': 'Your next practice', 'Dein nächster Termin': 'Your next event', 'Voll': 'Full', 'Absage senden': 'Send decline',
     '✓ zugesagt': '✓ accepted', '✗ abgesagt': '✗ declined', 'zugesagt': 'accepted', 'abgesagt': 'cancelled', 'entfällt': 'cancelled', 'geplant': 'planned',
     'Meine Antwort': 'My answer', 'Entfällt': 'Cancelled', 'Hinweis': 'Note', 'Trainer:innen': 'Coaches', 'Haupttrainer:in': 'Head coach',
 'Zugesagt:': 'Accepted:', 'Abgesagt:': 'Declined:', 'Training absagen': 'Cancel session',

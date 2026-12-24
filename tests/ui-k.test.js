@@ -80,7 +80,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     ok((await page.$$('#gastTermine li.termin')).length === 3, name + ': nächste Trainings des Kaders');
     ok(/fehlt noch deine Antwort/.test(await page.textContent('#gastInhalt')), name + ': fehlende Antworten markiert');
     await page.screenshot({ path: `${OUT}/k-${name}-gast.png`, fullPage: true });
-    await page.click('#gastTermine form.zusage[data-id=v2] button[value=zu]');
+    await page.click('#gastTermine [data-zl=v2] [data-zw=zu]');
     await page.waitForTimeout(400);
     const z = aufrufe.filter(x => x.aktion === 'zusage').pop();
     ok(z && z.id === 'v2' && z.antwort === 'zu', name + ': Gast sagt zu');
