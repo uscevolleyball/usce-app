@@ -73,6 +73,7 @@ async function variante(browser, t, opt) {
   ok(!s.fehler.length, t + ': keine Skriptfehler ' + s.fehler.join('|')); await s.ctx.close();
   // andere Rollen
   s = await seite(browser, opt, OBMANN); ok((await s.p.$$eval('.as-karte b', (l) => l.map((x) => x.textContent).join())) === 'Mitglied,Trainer:in,Obmann,Kassier', t + ': Obmann ohne Fan-Ansicht'); await s.ctx.close();
+  s = await seite(browser, opt, Object.assign({}, TRAINER, { fanFrei: true })); ok((await s.p.$$eval('.as-karte b', (l) => l.map((x) => x.textContent).join())) === 'Fan,Mitglied,Trainer:in' && await s.sicht() === 'spieler', t + ': freigeschaltete Trainer:in mit Fan-Ansicht, Start bleibt Mitglied'); await s.ctx.close();   // 0.9.77
   s = await seite(browser, opt, TRAINER); ok(!(await s.p.$('#ansichtStapel')) && (await s.p.$$('#ansichtLeiste button')).length === 2 && await s.sicht() === 'spieler', t + ': zwei Ansichten bleiben nebeneinander'); await s.p.screenshot({ path: `${OUT}/zs-${t}-5-zwei.png` }); await s.p.click('[data-ansicht=trainer]'); ok(await s.sicht() === 'trainer', t + ': Knopf wechselt'); await s.ctx.close();
   s = await seite(browser, opt, KASSIER, {}, '#kassa/antraege'); await s.p.waitForTimeout(200); ok(await s.sicht() === 'kassier' && /kassa-antraege/.test(s.p.url()), t + ': Link aus einer Nachricht öffnet die passende Ansicht'); await s.ctx.close();
   s = await seite(browser, opt, P(['trainer'])); ok(await s.sicht() === 'trainer', t + ': ohne Mitgliedsrolle bleibt Trainer:in'); await s.ctx.close();
