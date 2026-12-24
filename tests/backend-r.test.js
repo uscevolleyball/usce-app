@@ -301,7 +301,7 @@ const TOK = 'IGAAgeheim123', prot = []; ctx.console = { error: t => prot.push(St
 let web = [], antwort; const tag = 864e5, post = (id, tage, x) => Object.assign({ id, caption: 'Text ' + id, media_type: 'IMAGE', media_url: 'https://cdn/' + id, permalink: 'https://www.instagram.com/p/' + id + '/', timestamp: new Date(Date.now() - tage * tag).toISOString().replace(/\.\d+Z/, '+0000') }, x);
 let POSTS = [post('17900000000000001', 1, { caption: '3:0 Sieg! '.repeat(30) }), post('17900000000000002', 2, { media_type: 'VIDEO', media_url: 'https://cdn/video', thumbnail_url: 'https://cdn/vorschau' }), post('17900000000000003', 30, { caption: '=SUMME(1)' })];
 ctx.UrlFetchApp.fetch = url => { web.push(url); const g = antwort && antwort(url); const j = o => ({ getResponseCode: () => o.code || 200, getContentText: () => JSON.stringify(o.d) });
-  if (g) return j(g); if (/refresh_access_token/.test(url)) return j({ d: { access_token: TOK + 'NEU', expires_in: 5183944 } }); if (/graph\.instagram/.test(url)) return j({ d: { data: POSTS } });
+  if (g) return j(g); if (/refresh_access_token/.test(url)) return j({ d: { access_token: TOK + 'NEU', expires_in: 5183944 } }); if (/graph\.instagram/.test(url)) return j({ d: { data: /\/stories\?/.test(url) ? [] : POSTS } });
   return { getResponseCode: () => 200, getBlob: () => blobVon([1, 2, 3], 'image/jpeg', 'x') }; };
 r = call({ aktion: 'instagram', token: sepp }); pruef(r.ok && !r.beitraege.length && !('einrichtung' in r), 'vor der Einrichtung leer');
 pruef(call({ aktion: 'instagram', token: philipp, ansicht: 'obmann' }).einrichtung.token === false && !ctx.appInstaFaellig_() && !web.length, 'ohne Token kein Abruf');
@@ -312,7 +312,7 @@ pruef(web.includes('https://cdn/vorschau') && !web.includes('https://cdn/video')
 pruef(IT.z[2][1] === '17900000000000001' && IT.z[4][4] === ' =SUMME(1)' && IT.z[2][6], 'Tab');
 r = call({ aktion: 'instagram', token: sepp }); pruef(r.beitraege.length === 3 && r.beitraege[0].id === '17900000000000001' && r.beitraege[2].text === '=SUMME(1)' && r.beitraege[1].art === 'Video', JSON.stringify(r).slice(0, 300));
 pruef(call({ aktion: 'instaBild', token: sepp, id: '17900000000000001' }).bild === 'data:image/jpeg;base64,AQID' && !call({ aktion: 'instaBild', token: sepp, id: IT.z[2][6] }).ok, 'Bild nur über Beitrags-ID');
-r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.filter(n => n.art === 'insta'); pruef(r.length === 2 && r[0].text.length > 160 && r[0].insta && /instagram\.com/.test(r[0].url), JSON.stringify(r).slice(0, 200));
+r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.filter(n => n.art === 'insta'); pruef(r.length === 1 && r[0].id === 'IG|17900000000000001' && r[0].link === '#instagram' && !r[0].insta, 'nur ein Hinweis auf den neuesten Beitrag ' + JSON.stringify(r).slice(0, 200));
 // ausblenden, gelöschte Beiträge, neuer Lauf lädt Bilder nicht nochmals
 IT.z[3][0] = false; const altBild = IT.z[4][6]; web = []; POSTS = [post('17900000000000004', 0)].concat(POSTS.slice(0, 2)); neu(); r = ctx.appInstaAbholen_();
 pruef(r.gesamt === 3 && r.entfernt === 1 && drive[altBild].trashed && web.length === 2 && !IT.z[5], 'gespiegelt ' + JSON.stringify(r) + web.length);
@@ -326,13 +326,29 @@ for (let i = 0; i < 2; i++) pruef(/^Fehler/.test(ctx.AppInstagramJetzt()), 'Fehl
 pruef(call({ aktion: 'instagram', token: sepp }).beitraege.length === 2 && call({ aktion: 'instagram', token: philipp, ansicht: 'obmann' }).einrichtung.fehler, 'Beiträge bleiben, Obmann sieht den Fehler');
 antwort = null; const altF = ctx.UrlFetchApp.fetch; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); props.ML_ABGLEICH_AM = String(Date.now()); st = JSON.parse(props.INSTAGRAM_STAND); st.versuch = 0; props.INSTAGRAM_STAND = JSON.stringify(st); ctx.AppViertelstunde(); ctx.UrlFetchApp.fetch = altF;
 // 0.9.51: neue Meta-Apps (Unified Login) – anderer Server, Konto-ID suchen, Ablauf prüfen
-const T2 = 'EAAneu456'; let konten = [{ id: '999', username: 'basti_ib' }, { id: '17841400000000001', username: 'usc_eugendorf_volleyball' }], bis = 0;
+const T2 = 'EAAneu456'; let STORYS = { d: { data: [] } }, konten = [{ id: '999', username: 'basti_ib' }, { id: '17841400000000001', username: 'usc_eugendorf_volleyball' }], bis = 0;
 antwort = u => { const x = new URL(u); if (x.hostname !== 'graph.facebook.com') return null; if (x.searchParams.get('access_token') !== T2) return { code: 400, d: { error: { code: 190, message: 'x' } } };
   if (/debug_token$/.test(x.pathname)) return { d: { data: { is_valid: true, expires_at: bis } } }; if (/me\/assigned_instagram_accounts$/.test(x.pathname)) return { d: { data: konten } };
+  if (/\/17841400000000001\/stories$/.test(x.pathname)) return STORYS;
   return /^\/v[\d.]+\/17841400000000001\/media$/.test(x.pathname) ? { d: { data: POSTS } } : { code: 400, d: { error: { code: 100, message: 'falsch ' + x.pathname } } }; };
 props.INSTAGRAM_TOKEN = T2; web = []; pushes.length = 0; r = ctx.AppInstagramJetzt(); pruef(/Alles in Ordnung/.test(r) && /läuft nicht ab/.test(r) && !web.some(u => /graph\.instagram/.test(u)), 'Unified Login ' + r);
-web = []; ctx.AppInstagramJetzt(); pruef(web.filter(u => /graph\.facebook/.test(u)).length === 1 && !pushes.length, 'Konto und Ablauf gemerkt');
+web = []; ctx.AppInstagramJetzt(); pruef(web.filter(u => /graph\.facebook/.test(u) && !/\/stories\?/.test(u)).length === 1 && !pushes.length, 'Konto und Ablauf gemerkt');
 bis = Math.floor((Date.now() + 5 * tag) / 1000); st = JSON.parse(props.INSTAGRAM_STAND); st.geprueft = 0; props.INSTAGRAM_STAND = JSON.stringify(st); r = ctx.AppInstagramJetzt(); ctx.AppInstagramJetzt(); pruef(/gilt bis \d/.test(r) && pushes.length === 1, 'Warnung vor Ablauf, einmal ' + r + pushes.length);
+// 0.9.82: Storys – 24 Stunden, Bilder über die App, Fehler stören die Beiträge nicht
+{ const story = (id, std, x) => post(id, std / 24, Object.assign({ caption: undefined, permalink: 'https://www.instagram.com/stories/usc_eugendorf_volleyball/' + id }, x)), hol = () => call({ aktion: 'instagram', token: sepp }).storys, P = () => JSON.parse(props.INSTAGRAM_STORYS);
+  STORYS = { d: { data: [story('18000000000000002', 1, { media_type: 'VIDEO', media_url: 'https://cdn/svideo', thumbnail_url: 'https://cdn/svor' }), story('18000000000000001', 5), story('18000000000000003', 2, { media_type: 'VIDEO', media_url: undefined, permalink: 'https://evil.example/x' }), story('18000000000000009', 25)] } }; web = [];
+  r = ctx.AppInstagramJetzt(); pruef(/Storys: 3 aktiv/.test(r), r);
+  let l = hol(); pruef(l.map(x => x.id.slice(-1) + x.art + x.bild).join() === '1Bildtrue,3Videofalse,2Videotrue' && /^https:\/\/www\.instagram\.com\/stories\//.test(l[1].link), 'älteste zuerst, abgelaufene weg ' + JSON.stringify(l));
+  pruef(web.includes('https://cdn/svor') && !web.includes('https://cdn/svideo'), 'Video nur als Vorschaubild');
+  pruef(call({ aktion: 'instaBild', token: sepp, id: '18000000000000001' }).ok && !call({ aktion: 'instaBild', token: sepp, id: '18000000000000003' }).ok, 'Story-Bild über die App');
+  const datei = P().liste.find(x => /1$/.test(x.id)).bild; pruef(!ctx.appInstaStorysFaellig_(), 'erst in 15 Minuten wieder');
+  web = []; ctx.appInstaStorysAbholen_(); pruef(!web.includes('https://cdn/18000000000000001'), 'Bild nicht nochmals geladen');
+  STORYS = { code: 400, d: { error: { code: 10, message: 'permission access_token=' + T2 } } }; r = ctx.AppInstagramJetzt();
+  pruef(/Alles in Ordnung.*Storys gehen noch nicht/.test(r) && hol().length === 3 && /permission/.test(call({ aktion: 'instagram', token: philipp, ansicht: 'obmann' }).einrichtung.storys) && !('einrichtung' in call({ aktion: 'instagram', token: sepp })), 'fehlende Berechtigung: Storys bleiben bis zum Ablauf, nur der Obmann sieht den Fehler ' + r);
+  let s = P(); s.versuch -= 20 * 60000; props.INSTAGRAM_STORYS = JSON.stringify(s); pruef(!ctx.appInstaStorysFaellig_(), 'nach Fehler nur stündlich'); s.versuch -= 60 * 60000; props.INSTAGRAM_STORYS = JSON.stringify(s); pruef(ctx.appInstaStorysFaellig_(), 'danach wieder');
+  s.liste.forEach(x => { x.zeit = new Date(Date.now() - 25 * 3600000).toISOString(); }); props.INSTAGRAM_STORYS = JSON.stringify(s); pruef(!hol().length && !call({ aktion: 'instaBild', token: sepp, id: '18000000000000001' }).ok, 'nach 24 Stunden auch ohne neuen Abruf weg');
+  STORYS = { d: { data: [] } }; ctx.appInstaStorysAbholen_(); pruef(!P().liste.length && !P().fehler && drive[datei].trashed, 'Bild im Papierkorb');
+  pruef(!JSON.stringify(props.INSTAGRAM_STORYS).includes(T2), 'Token nicht gespeichert'); }
 konten = [{ id: '999', username: 'basti_ib' }]; delete props.INSTAGRAM_STAND; pruef(/gehört nicht zu @usc_eug/.test(ctx.AppInstagramJetzt()), 'falsches Konto erkannt'); konten = []; pruef(/keinen Zugriff/.test(ctx.AppInstagramJetzt()), 'kein Konto');
 antwort = null; ctx.UrlFetchApp.fetch = u => { throw new Error('DNS error: ' + u); }; ctx.AppInstagramJetzt(); ctx.UrlFetchApp.fetch = altF; pruef(!prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(T2), 'neues Token steht nirgends');
 pruef(prot.length > 3 && !prot.concat(props.INSTAGRAM_STAND, JSON.stringify(obmann)).join().includes(TOK), 'Token steht nirgends: ' + prot.join('|').slice(0, 300));
