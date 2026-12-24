@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.79';
+const APP_VERSION = '0.9.80';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2765,8 +2765,9 @@ function terminDetail(t, mitAktionen) {
   const z = t.zusagen || { zu: [], ab: [] };
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
-      <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
-        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
+      <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><span class="td-rechts">
+        ${!t.vergangen && !aus && (t.typ === 'verein' || t.typ === 'turnier') ? `<button type="button" class="knopf knopf-leise knopf-klein td-teilen" data-event-teilen>${ikon('teilen', 18)} Teilen</button>` : ''}
+        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</span></div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -2906,6 +2907,10 @@ function termineLaden(b) {
     if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t); }
     if (terminMeldung) { const m = ziel.querySelector({ um: '.um-meldung', zu: 'form.zusage .meldung', tt: '.tt-meldung' }[terminMeldung.art]); if (m) { m.textContent = terminMeldung.text; m.classList.toggle('fehler', !!terminMeldung.fehler); } }
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
+    ziel.querySelectorAll('[data-event-teilen]').forEach((k) => k.addEventListener('click', () => {   // 0.9.80
+      const t = alleTermine(r).find((x) => x.id === detailId);
+      if (t) eventTeilen(Object.assign({}, t, { titel: t.training, text: t.hinweis, termin: t.id }));
+    }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
       if (t && t.ferientraining && t.datum >= heuteIso() && darfTerminBearbeiten(t)) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings ändert der Obmann im Ferienplan
@@ -7028,13 +7033,40 @@ async function eventsLaden(art) {
     fanFilterZeigen(ziel, () => eventsLaden('live'));   // 0.9.49
     return;
   }
-  const ev = (x) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>
+  const ev = (x, i) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>
       <div><strong>${x.termin ? `<a href="#termine/${encodeURIComponent(x.termin)}">${esc(x.titel)}</a>` : esc(x.titel)}</strong>
         <span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}
         ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
-        ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}${x.art === 'heimspiel' ? buffetAmSpieltag(x, r.buffetOrga, r.heute) : ''}</div></li>`;
+        ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}<button type="button" class="knopf knopf-leise knopf-klein ev-teilen" data-ev="${i}" aria-label="${esc(x.titel)} teilen">${ikon('teilen', 16)} Teilen</button>${x.art === 'heimspiel' ? buffetAmSpieltag(x, r.buffetOrga, r.heute) : ''}</div></li>`;
   ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">${istFan(benutzer) ? 'Alle Heimspiele' : 'Heimspiele, Vereinsfeste und Teamevents'} der nächsten Monate.</p>
       ${(r.events || []).length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
+  ziel.querySelectorAll('[data-ev]').forEach((k) => k.addEventListener('click', () => {   // 0.9.80; Heimspiele ohne Zusage-Link: die gehen auch an Zuschauer
+    const x = r.events[Number(k.dataset.ev)];
+    eventTeilen(Object.assign({}, x, { kader: x.art === 'heimspiel' ? '' : x.fuer, termin: x.art === 'heimspiel' ? '' : x.termin }));
+  }));
+}
+
+// ── 0.9.80 (Basti 24.12.): Events teilen, z. B. in die WhatsApp-Gruppe. Den Chat wählt man im Teilen-Fenster des Handys. ──
+
+/** e: { titel, datum, beginn, ende, ort, adresse, kader, text, live, termin }. termin = ID, wenn man dazu in der App zu- oder absagen kann. */
+function eventText(e) {
+  const basis = location.origin + location.pathname.replace(/index\.html$/, ''), d = new Date(e.datum + 'T12:00:00');
+  const tag = d.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const zeit = !e.beginn ? '' : e.ende && e.ende !== e.beginn ? `${e.beginn}–${e.ende} Uhr` : `ab ${e.beginn} Uhr`;
+  const ort = [e.ort, e.adresse].filter(Boolean).join(', '), kader = Array.isArray(e.kader) ? e.kader.join(', ') : e.kader;
+  return [`${/^(turnier|heimspiel)/i.test(e.titel) ? '🏐' : '🎉'} ${e.titel}`, `📅 ${[tag, zeit].filter(Boolean).join(', ')}`, ort && `📍 ${ort}`, kader && kader !== 'Alle' && `👥 ${kader}`, e.text].filter(Boolean)
+    .concat(Object.keys(e.live || {}).map((k) => `🔴 Livestream ${k}: ${e.live[k]}`))
+    .concat(e.termin ? ['', 'Zu- oder absagen in der Vereinsapp:', `${basis}#termine/${encodeURIComponent(e.termin)}`] : [])
+    .join('\n');
+}
+
+/** Teilen-Fenster des Geräts; wo es das nicht gibt (manche Computer), WhatsApp im Browser. */
+async function eventTeilen(e) {
+  const text = eventText(e);
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; } catch (x) { if (x && x.name === 'AbortError') return; }   // selbst abgebrochen
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
 }
 
 // Fahrgemeinschaft + Chat im Termin
@@ -7106,6 +7138,7 @@ const IKON = {
   kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
   glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   feedback: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  teilen: '<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5.5v9h13v-9H17"/>',
   senden: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
   punkte: '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/>',
   nummern: '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V8M4 8h3M4 10.5h2.5a.8.8 0 0 1 .5 1.4L4 14h3M4 16.5h2.7a.9.9 0 0 1 0 1.8H5.2h1.5a.9.9 0 0 1 0 1.8H4"/>',
