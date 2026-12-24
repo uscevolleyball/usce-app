@@ -186,6 +186,8 @@ const THEMEN = [
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
       'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
+      'Du kannst nicht und weißt niemanden? Im Termin auf <strong>„Ich kann nicht: Vertretung suchen“</strong> tippen. Alle Trainer:innen, die zu dieser Zeit frei sind, bekommen eine Benachrichtigung. Wer zuerst auf <strong>„Ich übernehme“</strong> tippt, wird eingetragen, und du bekommst Bescheid. Bis dahin bleibt das Training bei dir.',
+      'Sucht jemand anderes eine Vertretung, steht die Anfrage bei dir auf <strong>Start</strong>. Kannst du nach deiner Zusage doch nicht, tippst du im Termin auf „Ersatz entfernen“ – dann läuft die Suche wieder.',
       '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) zur Wahl stehen die Assistent:innen, auch mehrere gleichzeitig. Bei 2. Trainer und Assistenz gleich: Bild antippen, und es wandert ins Feld darüber, nochmals antippen holt es zurück. Oder das Bild gedrückt halten und hinziehen wie bei den Zu- und Absagen. Mit dem Knopf <strong>„… eintragen“</strong> speichern. Die Stunden landen jeweils in deren Trainerdatei.',
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
@@ -253,8 +255,9 @@ const THEMEN = [
       { ziel: '#formSpieltag', text: 'Datum, Kader, Bezeichnung und Ort ausfüllen, dann Speichern.' }] },
 
   // ── Obmann ──
-  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'PRAE freigeben, News schreiben', seiten: ['obmann'],
-    text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
+  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'Zu erledigen, PRAE freigeben', seiten: ['obmann'],
+    text: ['Auf <strong>Start</strong> steht ganz oben <strong>Zu erledigen</strong>: gesuchte Vertretungen und Trainings ohne Leitung (nächste 14 Tage), Hallensperren, PRAE, gemeldete Zahlungen, Reaktivierungen und Trikots. Ein Tipp führt direkt hin. Erledigtes verschwindet von selbst.',
+      'Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' }] },
   { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'],
     text: ['<strong>Gesamtübersicht</strong>: Einnahmen, Ausgaben und Saldo aller Gruppen. Antippen öffnet die Gruppe. Unten stehen SOLL/IST, die Monate und deine Anträge an den Kassier.',
@@ -276,6 +279,7 @@ const THEMEN = [
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig. „Wiederholen“ macht daraus eine Serie bis Ferienende.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
     text: ['Reiter <strong>Hallen</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
+      'Nach dem Eintragen zeigt ein Fenster die betroffenen Trainings. Ist eine andere Halle frei, kannst du gleich dorthin <strong>verlegen</strong>. Mit <strong>„Betroffene benachrichtigen“</strong> bekommen Spieler:innen, Eltern und Trainer:innen eine Benachrichtigung, jede Person nur eine. Was offen bleibt, steht oben im Reiter Hallen und auf Start unter „Zu erledigen“. Hebst du eine Sperre wieder auf, kannst du „findet doch statt“ melden.',
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
@@ -326,6 +330,7 @@ const THEMEN = [
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
   { id: 'o-trainings', kapitel: 'obmann', titel: 'Trainings aller Kader: absagen, Vertretung, Regeln', seiten: [],
     text: ['In der Obmann-Ansicht darfst du bei jedem Training die Haupttrainer:in ändern, absagen oder zurücknehmen.',
+      'Fehlt jemand, tippst du im Termin auf <strong>„Vertretung suchen“</strong>: Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.',
       'Die Trainerdateien laufen mit dem Plan mit: Sagst du ab, sperrst eine Halle oder änderst den Status direkt im Tab „Termine“, fällt das Training dort bei allen Beteiligten weg. Änderungen im Sheet kommen spätestens nach 15 Minuten an. Vergangene Tage bleiben, wie sie sind.',
       'Trainingsregeln (Mindestteilnehmer, Frist, Ampel) siehst du für alle Trainings; eingestellt werden sie von den Haupttrainer:innen.'] },
   { id: 'o-camp', kapitel: 'obmann', titel: 'Camp', seiten: [],
@@ -754,7 +759,10 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.81', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.83', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
+    { kapitel: 'obmann', text: 'Hallensperren: Nach dem Eintragen siehst du die betroffenen Trainings, verlegst sie in eine freie Halle oder lässt sie entfallen und benachrichtigst alle Betroffenen mit einem Tipp.', thema: 'o-hallen' },
+    { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
