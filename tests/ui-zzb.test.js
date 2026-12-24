@@ -1,4 +1,4 @@
-// Aufruf: [PORT=…] node tests/ui-zzb.test.js . /tmp/shots  (0.9.82: „Dabei“/„Nicht dabei“ auf der Terminkarte, Gründe als Knöpfe, nächstes Training oben)
+// Aufruf: [PORT=…] node tests/ui-zzb.test.js . /tmp/shots  (0.9.84: „Dabei“/„Nicht dabei“ auf der Terminkarte, Gründe als Knöpfe, nächstes Training oben)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp', PORT = Number(process.env.PORT) || 8879;
@@ -50,7 +50,7 @@ const daten = () => [T('a1', '2026-12-29', { pflicht: true }), T('a2', '2026-12-
     };
     // ── Startseite Mitglied: nächstes Training ganz oben ──
     let s = await auf(EVA, 'spieler', '#start'), p = s.page; await p.waitForSelector('#startErstes [data-zl="a1"]'); await p.waitForSelector('#startNews li:not([hidden])');
-    ok(/Hallo Eva.*Dein nächstes Training.*Morgen, Di/s.test(await p.textContent('#startErstes')) && await p.evaluate(() => document.querySelector('#seite > *').id === 'startErstes'), `${name}: nächstes Training zuerst, mit „Morgen“`);
+    ok(/Hallo Eva.*Dein nächstes Training.*Morgen · Di/s.test(await p.textContent('#startErstes')) && await p.evaluate(() => document.querySelector('#seite > *').id === 'startErstes'), `${name}: nächstes Training zuerst, mit „Morgen“`);
     if (name === 'iphone') ok(await p.$eval('[data-zl="a1"] [data-zw="ab"]', (k) => k.getBoundingClientRect().bottom < document.getElementById('navi').getBoundingClientRect().top), `${name}: Knöpfe ohne Rollen sichtbar`);
     ok(await p.$$eval('#startNews li:not([hidden])', (l) => l.length === 1 && /a5/.test(l[0].textContent)), `${name}: offene Antwort nicht doppelt in den News`);
     ok(await p.$$eval('#startNaechste [data-termin]', (l) => l.map((x) => x.dataset.termin).join()) === 'a2,a3,a4', `${name}: danach die weiteren Termine`);

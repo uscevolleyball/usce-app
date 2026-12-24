@@ -29,6 +29,7 @@
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
     // 0.9.67: Zusagen oder Absagen
     'Mein Kader muss aktiv …': 'My squad has to actively …', 'Umschalten': 'Switch', 'Ohne eigene Antwort': 'Without an answer', 'gilt automatisch als zugesagt': 'counts as accepted', 'bleibt uneingetragen': 'stays unanswered',
+    'Weniger als 12 Stunden bis zum Training: Absagen geht nur mehr mit Begründung.': 'Less than 12 hours until the session: you can only decline with a reason.',
     // 0.9.49: Fans, Instagram
     'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
     'Mein Foto': 'My photo',
