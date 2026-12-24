@@ -1,4 +1,4 @@
-// USCE Vereinsapp – eigene Zu-/Absage direkt auf der Terminkarte und im geöffneten Termin (0.9.84, Basti 24.12.)
+// USCE Vereinsapp – eigene Zu-/Absage direkt auf der Terminkarte und im geöffneten Termin (0.9.85, Basti 24.12.)
 // Ein Tipp auf „Dabei“ sagt zu. „Nicht dabei“ klappt die Gründe auf, der Tipp auf den Grund sendet sofort (nur „Sonstiges“ fragt nach Text).
 // Dieselbe Leiste steht auf Start, in der Terminliste, im Termin und bei Schnupperern. Sie wird angezeigt, sobald der Server t.kannZusagen schickt.
 'use strict';
