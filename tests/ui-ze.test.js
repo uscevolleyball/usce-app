@@ -95,13 +95,11 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     ok(await page.$('.reiter-leiste .glas-linse') && await page.$('.stapel-karussell.sk-innen'), 'Pillen: Glaslinse mit Karussell der Reiter'); await page.waitForTimeout(250); await page.bild('pillen');
     ok(await page.$$eval('.sk-karte', (l) => l.length === document.querySelectorAll('.reiter-leiste a').length && l.findIndex((x) => x.classList.contains('vorne')) === 1), 'Pillen: eine Karte je Reiter, die unter dem Finger vorne');
     ok(await page.evaluate(() => document.querySelector('.sk-innen .vorne').getBoundingClientRect().top >= document.querySelector('.reiter-leiste').getBoundingClientRect().bottom), 'Pillen: Karussell liegt unter der Leiste');
-    ok(await page.evaluate(() => Object.values(STAPEL).flat().flatMap((s) => s[2]).every((k) => SHOP_EDITIONEN.some((e) => e[3] === k) || REITER_BILD[REITER_BILD_VON[k]])), 'Pillen: jeder Stapel-Reiter hat ein Symbol');
+    ok(await page.evaluate(() => Object.values(STAPEL).flat().flatMap((s) => s[2]).every((k) => REITER_BILD[REITER_BILD_VON[k]])), 'Pillen: jeder Stapel-Reiter hat ein Symbol');
     const h = await p[1].getAttribute('href'); await page.mouse.up(); await page.waitForTimeout(550);
     ok(await page.evaluate((x) => location.hash === x, h) && !(await page.$('.stapel-karussell')), 'Pillen: Loslassen öffnet ' + h);
-    await page.gehe('kollektionen', '.fs-arbeit'); await page.click('.fs-arbeit [data-zu]'); await page.gehe('fanshop', '#fsRaster'); await page.waitForTimeout(200);
-    { const q = await page.$$('.reiter-leiste a'), s = await q[0].boundingBox(), e = await q[2].boundingBox();   // Embleme, lange rollende Leiste
-      await page.mouse.move(s.x + 20, s.y + 12); await page.mouse.down(); await page.waitForTimeout(330); await page.mouse.move(e.x + e.width / 2, e.y + 12, { steps: 6 }); await page.waitForTimeout(450);
-      ok(await page.$('.sk-innen .vorne img'), 'Karussell im Fanshop zeigt die Embleme'); await page.bild('karussell-fanshop'); await page.mouse.up(); await page.waitForTimeout(500); }
+    await page.gehe('kollektionen', '.fs-arbeit'); await page.click('.fs-arbeit [data-zu]'); await page.selectOption('#shopWahl', 'shop-winter'); await page.waitForSelector('#fsRaster');
+    ok(await page.evaluate(() => location.hash === '#shop-winter' && document.querySelector('.reiter-leiste').hidden), 'Fanshop: Auswahlfeld statt Reiterleiste'); await page.bild('fanshop-auswahl');
 
     // ── Kopf, Fuß, Menü ──
     ok(!(await page.$eval('.kopf', (k) => /Vereinsapp/.test(k.innerText))), 'Kopfzeile ohne sichtbaren Text');

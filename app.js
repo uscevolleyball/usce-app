@@ -842,11 +842,10 @@ function reiterVon(b, name) { const g = unterGruppe(b, name); return g ? g[0] : 
 /** Alle Seiten eines Reiters. */
 function seitenVon(b, reiter) { const g = unterGruppe(b, reiter); return g ? g[1].map(([k]) => k) : [reiter]; }
 
-/** Umschalter oben auf der Seite; im Fanshop ein Auswahlfeld, weil es zehn Seiten sind. */
+/** Umschalter oben auf der Seite. Der Fanshop hat zehn Seiten und bekommt stattdessen ein Auswahlfeld (shopWahlHtml in fanshop.js). */
 function unterLeisteHtml(b, name) {
   const g = unterGruppe(b, name);
-  if (!g) return '';
-  if (g === SHOP_SEITEN) return `<section class="karte fs-wahl"><label>Edition <select id="shopWahl">${g[1].map(([k, n]) => `<option value="${k}"${k === name ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></section>`;
+  if (!g || g === SHOP_SEITEN) return '';
   return `<div class="umschalter unter-leiste" id="unterLeiste" role="group" aria-label="Bereich wählen">${g[1].map(([k, n]) => `<button type="button" data-unter="${k}" class="${k === name ? 'aktiv' : ''}" aria-pressed="${k === name}">${esc(n)}</button>`).join('')}</div>`;
 }
 function unterLeisteBinden() {
