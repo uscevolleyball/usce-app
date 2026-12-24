@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.77';
+const APP_VERSION = '0.9.78';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -489,7 +489,7 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -1675,7 +1675,7 @@ function newsEintrag(n, darf) {
         ${ort ? `<span class="hinweis klein">📍 ${esc(ort)}</span>` : ''}
         ${n.text ? `<span class="news-text">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.text)} ↗</a>` : esc(n.text)}</span>` : ''}
         ${darf && n.fuer && n.fuer !== 'Alle' ? `<span class="hinweis klein">Für: ${esc(n.fuer)}</span>` : ''}
-        ${darf && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
+        ${darf && !n.team && (n.art === 'veranstaltung' || n.art === 'info') ? `<span class="knopf-reihe"><button type="button" class="knopf knopf-leise knopf-klein" data-news-bearbeiten="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf knopf-leise knopf-klein" data-news-loeschen="${esc(n.id)}">Löschen</button></span>` : ''}
       </div></li>`;
 }
 
@@ -2571,7 +2571,8 @@ function kaderFarbe(t) {
 
 const terminAus = (t) => t.status === 'entfällt' || t.status === 'abgesagt';
 const terminLink = (t) => '#termine/' + encodeURIComponent(t.id);
-const zeitText = (t) => (t.beginn ? `${t.beginn} – ${t.ende}` : 'ganztägig');
+const ohneEnde = (t) => t.typ === 'verein' && t.ende === t.beginn;   // 0.9.78: Ende nicht angegeben
+const zeitText = (t) => (!t.beginn ? 'ganztägig' : ohneEnde(t) ? `ab ${t.beginn}` : `${t.beginn} – ${t.ende}`);
 
 /** Kompakte Karte (Liste, Rückblick). */
 function terminKarte(t) {
@@ -2634,7 +2635,7 @@ function stundenRaster(tage, tagKnopf) {
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
       return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${esc(t.beginn)}–<wbr>${esc(t.ende)}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
+        <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
@@ -2765,7 +2766,7 @@ function terminDetail(t, mitAktionen) {
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button>
-        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
+        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
@@ -2830,6 +2831,7 @@ function termineLaden(b) {
         <section class="karte">
           ${sichtUmschalter(sicht)}
           ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed-Training</button>` : ''}
+          ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
           ${inhalt}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe">${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
@@ -2852,6 +2854,7 @@ function termineLaden(b) {
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
     }
     if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r.mixed, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
+    if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
     ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => {
@@ -2907,6 +2910,7 @@ function termineLaden(b) {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
       if (t && t.ferientraining && t.datum >= heuteIso() && darfTerminBearbeiten(t)) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings ändert der Obmann im Ferienplan
       if (t && t.kannMixed && r.mixed) { mixedDialog(t, r.mixed); return; }   // 0.9.60
+      if (t && t.kannTeamevent && r.teamevent) { teameventDialog(t, r); return; }   // 0.9.78
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
     binden('absage', (f) => {
@@ -7029,7 +7033,7 @@ async function eventsLaden(art) {
         <span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}
         ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
         ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}${x.art === 'heimspiel' ? buffetAmSpieltag(x, r.buffetOrga, r.heute) : ''}</div></li>`;
-  ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">${istFan(benutzer) ? 'Alle Heimspiele' : 'Heimspiele und Vereinsfeste'} der nächsten Monate.</p>
+  ziel.innerHTML = `<section class="karte"><h2>Events</h2><p class="hinweis klein">${istFan(benutzer) ? 'Alle Heimspiele' : 'Heimspiele, Vereinsfeste und Teamevents'} der nächsten Monate.</p>
       ${(r.events || []).length ? `<ul class="news-liste ev-liste">${r.events.map(ev).join('')}</ul>` : '<p class="hinweis">Gerade keine Events geplant.</p>'}</section>`;
 }
 

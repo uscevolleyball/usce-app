@@ -456,3 +456,77 @@ function mixedDialog(t, m, tag) {
   });
   d.showModal();
 }
+
+// ── 0.9.78 (Basti 24.12.): Teamevents – alle Trainer:innen legen Termine wie „Weihnachtsfeier“ an, für einen oder mehrere Kader ──
+// Wer das darf, sagt der Server: Dann enthält die Antwort „termine“ das Feld teamevent { bis }.
+
+/** t = Teamevent zum Ändern oder null (neu), r = Antwort „termine“, tag = vorgeschlagener Tag. */
+function teameventDialog(t, r, tag) {
+  const neu = !t, heute = heuteIso(), bis = r.teamevent.bis, liste = (x) => String(x || '').split(',').map((k) => k.trim()).filter(Boolean);
+  const alle = [...new Set((r.kaderListe || []).concat(t ? liste(t.kader) : []))], meine = ((r.auswahl && r.auswahl.kader) || []).filter((k) => alle.includes(k));
+  const kader = meine.concat(alle.filter((k) => !meine.includes(k))), an = t ? liste(t.kader) : meine.length === 1 ? meine : [];   // eigene Kader zuerst
+  const d = document.createElement('dialog');
+  d.className = 'tb-dialog fe-dialog'; d.setAttribute('aria-label', neu ? 'Teamevent anlegen' : 'Teamevent ändern');
+  d.innerHTML = `<form class="formular" id="formTeamevent" novalidate>
+      <div class="fe-vorschau"><div><strong></strong><span></span><span></span></div><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+      <label>Beschreibung <input name="beschreibung" maxlength="80" autocomplete="off" placeholder="z. B. Weihnachtsfeier" value="${esc(t ? t.teamevent : '')}"></label>
+      <label>Tag <input type="date" name="datum" min="${heute}" max="${esc(bis)}" value="${esc(t ? t.datum : tag && tag >= heute && tag <= bis ? tag : '')}"></label>
+      <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" value="${esc(t ? t.beginn : '18:00')}"></label>
+        <label>Ende (optional) <input type="time" name="ende" value="${esc(t && t.ende !== t.beginn ? t.ende : '')}"></label></div>
+      <label>Ort (optional) <input name="ort" maxlength="120" autocomplete="off" placeholder="z. B. Gasthaus, Adresse" value="${esc(t ? t.ort || '' : '')}"></label>
+      <fieldset class="te-kader"><legend>Für welche Kader? <span class="hinweis klein">Mehrere möglich</span></legend>
+        <div class="auswahl-gitter">${kader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${an.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <p class="meldung" role="status" aria-live="polite"></p>
+      <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} ${neu ? 'Anlegen' : 'Speichern'}</button>
+      ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-te-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
+  document.body.appendChild(d);
+  const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau');
+  const gewaehlt = () => [...fo.querySelectorAll('input[name=kader]:checked')].map((x) => x.value);
+  const zeigen = () => {
+    const [name, wann, wer] = kopf.querySelectorAll('strong, span'), was = fo.beschreibung.value.trim();
+    kopf.style.setProperty('--farbe', kaderFarbe({ typ: 'verein' }));
+    name.textContent = 'Teamevent' + (was ? ': ' + was : '');
+    wann.textContent = [fo.datum.value ? feTag(fo.datum.value) : 'Tag wählen', fo.beginn.value && (fo.ende.value ? `${fo.beginn.value}–${fo.ende.value}` : `ab ${fo.beginn.value}`)].filter(Boolean).join(' · ');
+    wer.textContent = [gewaehlt().join(', '), fo.ort.value.trim()].filter(Boolean).join(' · ');
+  };
+  zeigen();
+  fo.addEventListener('input', () => { meld.textContent = ''; meld.classList.remove('fehler'); zeigen(); });
+  const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
+  d.querySelector('.fb-zu').addEventListener('click', zu);
+  d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
+  window.addEventListener('hashchange', zu);
+  const fehler = (text, feld) => { meld.textContent = text; meld.classList.add('fehler'); if (feld) feld.focus(); };
+  const senden = async (aktion, daten) => {
+    const knoepfe = fo.querySelectorAll('button:not(.fb-zu)');
+    knoepfe.forEach((k) => { k.disabled = true; }); meld.classList.remove('fehler'); meld.textContent = 'Wird gespeichert …';
+    const x = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000).catch(() => ({ ok: false }));
+    if (x.fehler === 'SITZUNG') { zu(); sitzungBeenden(x.text); return; }
+    if (!x.ok) {
+      const text = x.text || 'Das hat nicht geklappt.';
+      if (d.isConnected) { knoepfe.forEach((k) => { k.disabled = false; }); fehler(text); } else kurzMeldung('Nicht gespeichert: ' + text, true);
+      return;
+    }
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+    zu(); kurzMeldung('✓ ' + x.text);
+    if ($('seite').dataset.seite !== 'termine') return;
+    if (aktion === 'teameventLoeschen' && t && seitenZusatz === t.id) { location.hash = '#termine'; return; }
+    if (daten.datum && r.bis && daten.datum > r.bis && !terminVoll) vollLaden();   // liegt hinter dem geladenen Zeitraum: ganze Saison holen
+    else termineStill();
+  };
+  fo.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const k = gewaehlt();
+    if (!fo.beschreibung.value.trim()) { fehler('Bitte eine Beschreibung eingeben, z. B. Weihnachtsfeier.', fo.beschreibung); return; }
+    if (!fo.datum.value) { fehler('Bitte einen Tag wählen.', fo.datum); return; }
+    if (!fo.beginn.value) { fehler('Bitte den Beginn angeben.', fo.beginn); return; }
+    if (fo.ende.value && fo.ende.value <= fo.beginn.value) { fehler('Das Ende muss nach dem Beginn liegen. Geht es über Mitternacht, lass das Ende leer.', fo.ende); return; }
+    if (!k.length) { fehler('Bitte mindestens einen Kader wählen.'); return; }
+    senden('teameventSpeichern', { id: t ? t.id : '', beschreibung: fo.beschreibung.value.trim(), datum: fo.datum.value, beginn: fo.beginn.value, ende: fo.ende.value, ort: fo.ort.value.trim(), kader: k });
+  });
+  const weg = d.querySelector('[data-te-weg]');
+  if (weg) weg.addEventListener('click', () => {
+    if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.classList.remove('pb-knopf-umriss'); weg.classList.add('fe-rot'); weg.lastChild.textContent = ' Wirklich löschen?'; return; }
+    senden('teameventLoeschen', { id: t.id });
+  });
+  d.showModal();
+}

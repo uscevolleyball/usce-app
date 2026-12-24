@@ -119,7 +119,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
   // ── Updates mit Karten ──
   { const page = await seite(browser, IP, 'trainer', { 'usce.neu.gesehen': '0.9.45', 'usce.neu.erst': '{}' });
     ok(!(await page.$('#seite .karte-update')), 'Start: keine Update-Karte mehr im Verein-Stapel');
-    await page.gehe('updates', '#updatesInhalt .karte-update'); ok(/0\.9\.51/.test(await page.textContent('#updatesInhalt')) && (await page.$$('.karte-update')).length === 2, 'Updates zeigt eine Karte für alles vom 22.12. und eine für den Ferienplan'); await page.bild('updates'); await page.context().close(); }
+    await page.gehe('updates', '#updatesInhalt .karte-update'); ok(/0\.9\.51/.test(await page.textContent('#updatesInhalt')) && (await page.$$('.karte-update')).length === 3, 'Updates zeigt je eine Karte für 22.12., 23.12. und 24.12.'); await page.bild('updates'); await page.context().close(); }
 
   // ── Fanshop ──
   { const page = await seite(browser, IP, 'spieler'); let gesamt = 0; const alle = new Set();

@@ -1,0 +1,74 @@
+// Aufruf: node tests/ui-zza.test.js . /tmp/shots  (0.9.78: „+ Teamevent“ – anlegen mit mehreren Kadern, ändern, löschen, ohne Recht unsichtbar)
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp', PORT = Number(process.env.PORT) || 8878;
+const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+}).listen(PORT);
+const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
+const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
+const TR = { name: 'Bergmann Bea', vorname: 'Bea', email: 'b@x.at', rollen: ['trainer', 'spieler'], kader: ['U18', 'Kleinfeld'], spielt: ['U18'], mitgliedsId: 'M0001', wer: 'kind', hatTrainerdatei: true };
+const KADER = ['2LLD', '3LLD', 'Anfänger', 'Hobby Kids', 'KF+', 'Kleinfeld', 'Minivolleys', 'U16 LK', 'U18', 'U20'];
+const zeile = (id, a) => ({ id, typ: 'verein', datum: a.datum, tag: '', beginn: a.beginn, ende: a.ende || a.beginn, training: 'Teamevent: ' + a.beschreibung, teamevent: a.beschreibung, kader: a.kader.join(', '), ort: a.ort, adresse: '', halle: '', haupt: '', trainer: [], assistenz: [], status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', kannTeamevent: true });
+const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', ende: '20:00', training: 'U18', kader: 'U18', ort: 'VS Eugendorf', halle: 'VSE', haupt: 'Bergmann Bea', trainer: [], assistenz: [], status: 'geplant', grund: '', hinweis: '', meins: true };
+(async () => {
+  const browser = await chromium.launch();
+  await Promise.all([['promax', { ...devices['iPhone 14 Pro Max'] }, 'dunkel'], ['klein', { ...devices['iPhone SE'] }, 'hell'], ['pc', { viewport: { width: 1280, height: 900 } }, 'dunkel']].map(async ([name, opt, thema]) => {
+    const auf = async (darf) => {
+      const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', termine: [TRAINING] };
+      await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
+        { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
+      s.page = await ctx.newPage(); s.page.on('pageerror', (e) => s.fehler.push(e.message));
+      await s.page.clock.install({ time: new Date('2026-12-24T15:00:00+01:00') }); await s.page.clock.resume();
+      await s.page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+      await s.page.route(API, async (r) => {
+        const a = JSON.parse(r.request().postData()); s.aufrufe.push(a);
+        let x = { ok: true };
+        const grenze = a.bisEnde ? '2027-08-31' : '2027-03-04';
+        if (a.aktion === 'ich') x = { ok: true, benutzer: TR };
+        if (a.aktion === 'termine') x = { ok: true, saison: !!a.saison, termine: s.termine.filter((t) => t.datum <= grenze), rueckblick: [], von: '2026-12-24', bis: grenze, sperren: [], ferien: [], kaderListe: KADER, auswahl: { kader: TR.kader, spielt: TR.spielt }, trainerListe: [], ...(darf ? { teamevent: { bis: '2027-08-31' } } : {}) };
+        if (a.aktion === 'news') x = { ok: true, news: [], punkte: [] };
+        if (a.aktion === 'terminExtras') x = { ok: true, fahrten: [], chat: [] };
+        if (a.aktion === 'teameventSpeichern' && s.ablehnen) x = { ok: false, fehler: 'EINGABE', text: s.ablehnen };
+        else if (a.aktion === 'teameventSpeichern') { const id = a.id || 'V|N' + s.aufrufe.length; s.termine = s.termine.filter((t) => t.id !== id).concat(zeile(id, a)); x = { ok: true, id, text: 'Teamevent angelegt.' }; }
+        if (a.aktion === 'teameventLoeschen') { s.termine = s.termine.filter((t) => t.id !== a.id); x = { ok: true, text: 'Teamevent gelöscht.' }; }
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
+      });
+      s.zu = () => ctx.close(); return s;
+    };
+    let s = await auf(true), p = s.page;
+    const meldung = (re) => p.waitForFunction((q) => new RegExp(q).test(document.querySelector('.fe-dialog .meldung').textContent), re), gespeichert = () => s.aufrufe.filter((x) => x.aktion === 'teameventSpeichern');
+    await p.goto(URL0 + '#termine'); await p.waitForSelector('#teameventPlus'); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/zza-${name}-kalender.png` });
+    await p.click('#teameventPlus'); await p.waitForSelector('#formTeamevent');
+    ok(await p.$$eval('#formTeamevent [name=kader]', (l) => l.length === 10 && l[0].value === 'U18' && l[1].value === 'Kleinfeld' && !l.some((x) => x.checked)), `${name}: alle Kader, eigene zuerst`);
+    await p.click('.fe-speichern'); await meldung('Beschreibung'); await p.fill('[name=beschreibung]', 'Weihnachtsfeier');
+    await p.click('.fe-speichern'); await meldung('Tag wählen'); await p.fill('[name=datum]', '2027-01-08');
+    await p.click('.fe-speichern'); await meldung('einen Kader'); await p.check('#formTeamevent [name=kader][value="U18"]'); await p.check('#formTeamevent [name=kader][value="2LLD"]');
+    await p.fill('[name=ende]', '01:00'); await p.click('.fe-speichern'); await meldung('Mitternacht'); await p.fill('[name=ende]', '');
+    ok(!gespeichert().length && /Teamevent: Weihnachtsfeier.*Fr\. 8\.1\. · ab 18:00.*U18, 2LLD/s.test(await p.textContent('.fe-vorschau')), `${name}: Pflichtfelder geprüft, Vorschau stimmt`);
+    await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zza-${name}-dialog.png` });
+    ok(await p.$eval('.fe-dialog', (d) => d.scrollWidth <= d.clientWidth + 1), `${name}: Dialog nicht zu breit`);
+    s.ablehnen = 'Teamevents gehen bis 31.08.2027.'; await p.click('.fe-speichern'); await meldung('gehen bis');
+    ok(await p.$eval('#formTeamevent', (f) => f.beschreibung.value === 'Weihnachtsfeier' && !f.querySelector('.fe-speichern').disabled), `${name}: abgelehnt, Eingaben bleiben`);
+    s.ablehnen = ''; await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); await p.waitForSelector('[data-termin^="V|"]');
+    const a = gespeichert().pop(), id = s.termine[1].id; ok(a.kader.join() === 'U18,2LLD' && a.ort === '' && a.ende === '' && a.id === '', `${name}: ohne Ort und Ende gespeichert, zwei Kader`);
+    ok(/Teamevent: Weihnachtsfeier.*ab 18:00/s.test(await p.textContent('[data-termin^="V|"]')), `${name}: steht in der Liste`);
+    await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/zza-${name}-liste.png` });
+    await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')), `${name}: Training ohne Stift`);
+    await p.goto(URL0 + '#termine/' + encodeURIComponent(id)); await p.waitForSelector('.td-stift'); await p.screenshot({ path: `${OUT}/zza-${name}-termin.png` }); await p.click('.td-stift'); await p.waitForSelector('#formTeamevent');
+    ok(await p.$eval('#formTeamevent', (f) => [f.beschreibung.value, f.datum.value, f.beginn.value, f.ende.value, [...f.querySelectorAll('[name=kader]:checked')].map((x) => x.value)].join('|')) === 'Weihnachtsfeier|2027-01-08|18:00||U18,2LLD', `${name}: Ändern übernimmt die Werte`);
+    await p.fill('[name=ort]', 'Gasthof Neuwirt'); await p.fill('[name=ende]', '22:00'); await p.click('.fe-speichern');
+    await p.waitForFunction(() => /18:00 – 22:00.*Gasthof Neuwirt/s.test((document.querySelector('.td') || {}).textContent || '')); ok(gespeichert().pop().id === id, `${name}: geändert, Termin bleibt offen`);
+    await p.click('.td-stift'); await p.click('[data-te-weg]'); ok(!s.aufrufe.some((x) => x.aktion === 'teameventLoeschen'), `${name}: Löschen fragt nach`);
+    await p.click('[data-te-weg]'); await p.waitForFunction(() => location.hash === '#termine' && document.querySelector('[data-termin="r1"]') && !document.querySelector('[data-termin^="V|"]')); ok(true, `${name}: gelöscht`);
+    // weit in der Zukunft: Die ganze Saison wird nachgeladen, das neue Teamevent ist zu sehen
+    await p.click('#teameventPlus'); await p.fill('[name=beschreibung]', 'Grillfest'); await p.fill('[name=datum]', '2027-06-25'); await p.check('#formTeamevent [name=kader][value="U18"]'); await p.click('.fe-speichern');
+    await p.waitForFunction(() => /Grillfest/.test(document.querySelector('#termineListe').textContent)); ok(!s.fehler.length, `${name}: Juni-Termin sichtbar, keine JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
+    s = await auf(false); await s.page.goto(URL0 + '#termine'); await s.page.waitForSelector('[data-termin="r1"]'); ok(!(await s.page.$('#teameventPlus')) && !s.fehler.length, `${name}: ohne Recht kein Knopf`); await s.zu();
+  }));
+  await browser.close(); srv.close();
+})().catch((e) => { console.error(e); process.exit(1); });
