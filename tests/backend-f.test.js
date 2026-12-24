@@ -663,6 +663,20 @@ console.log('0.9.3 News/Veranstaltungen: alle Prüfungen bestanden');
   assert.ok(t && t.kannZusagen && !t.kannTeamevent && t.ort === 'Gasthof Neuwirt' && t.ende === '22:30' && t.datum === iso(plus(6)), JSON.stringify(t));
   assert.ok(call({ aktion: 'zusage', token: sepp, id: tid, antwort: 'zu' }).ok);
   assert.deepStrictEqual(termine(toni).termine.find(x => x.id === tid).zusagen.zu, ['Huber Sepp']);
+  // 0.9.81: Traineransicht – Knöpfe nur, wenn man selbst in einem der Kader spielt; Grund und Köpfe wie bei Trainings
+  t = termine(toni).termine.find(x => x.id === tid);
+  assert.ok(!t.kannZusagen && t.zusagen.koepfe.length === 1, JSON.stringify(t));
+  { const z = B.z.find(x => x && x[1] === 'Trainer Toni'), alt = z.slice(); z[3] = 'Trainer, Spieler'; z[5] = 'U18, ' + seppK; z[8] = 'U18'; assert.ok(call({ aktion: 'neuLesen', token: basti }).ok);
+    const tt = () => termine(toni).termine, tr = tt().filter(x => !x.typ || x.typ === 'training');
+    assert.ok(tt().find(x => x.id === tid).kannZusagen && !termine(basti, { alle: true }).termine.find(x => x.id === tid).kannZusagen);
+    const spielt = (x) => String(x.kader).split(', ').concat(x.training).includes('U18');
+    assert.ok(tr.some(spielt) && tr.some(x => !spielt(x)), 'eigene und fremde Gruppe: ' + tr.map(x => x.kader).join(' | '));
+    tr.forEach(x => assert.strictEqual(!!x.kannZusagen, spielt(x) && x.status === 'geplant', JSON.stringify(x)));
+    assert.strictEqual(call({ aktion: 'zusage', token: toni, id: tid, antwort: 'ab', grund: 'krank' }).text, 'Abgesagt (Krank).');
+    t = tt().find(x => x.id === tid);
+    assert.ok(t.meineAntwort === 'ab' && t.meinGrund === 'krank' && t.zusagen.abText[0] === 'Trainer Toni (Krank)', JSON.stringify(t));
+    assert.ok(!termine(sepp, { spieler: true }).termine.find(x => x.id === tid).zusagen.abText, 'Grund nicht für Mitglieder');
+    alt.forEach((v, i) => { z[i] = v; }); assert.ok(call({ aktion: 'neuLesen', token: basti }).ok); }
   // Obmann ändert: angelegt bleibt von Toni; über „News“ geht es nicht; fremde Trainer:in darf nicht
   assert.ok(mit({ id: tid, token: basti, kader: [seppK] }).ok && zeile()[11] === 'Trainer Toni');
   assert.strictEqual(call({ aktion: 'newsSpeichern', token: basti, id: tid.slice(2), titel: 'X', datum: iso(plus(3)), von: '17:00' }).fehler, 'EINGABE');

@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.80';
+const APP_VERSION = '0.9.81';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -673,7 +673,8 @@ $('formCode').addEventListener('submit', async (e) => {
   schreiben(SPEICHER.token, r.token);
   schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
   schreiben(UEB_SPEICHER, null);
-  location.hash = '#start';
+  if (/^#termine\/./.test(location.hash)) ansichtZumLink(r.benutzer);   // 0.9.81: über einen geteilten Link gekommen, gleich zum Termin
+  else location.hash = '#start';
   appZeigen(r.benutzer);
 });
 
@@ -2136,7 +2137,7 @@ function terminAktionen(t) {
   if (t.kannAbsagen) {
     const mitStunden = !t.spielerTraining;
     // 0.9.8: nicht mit der eigenen Absage (Zu-/Absage) verwechseln – hier fällt das Training für alle aus
-    teile.push(`<details class="aktion"><summary>${t.spielerTraining || t.kannZusagen ? 'Training für alle absagen (Schlüssel)' : 'Training absagen'}</summary>
+    teile.push(`<details class="aktion"><summary>${t.spielerTraining ? 'Training für alle absagen (Schlüssel)' : t.kannZusagen ? 'Training für alle absagen' : 'Training absagen'}</summary>
         <form class="absage" data-id="${esc(t.id)}">
           <label>Grund<input type="text" name="grund" maxlength="120" required placeholder="z. B. krank, Halle belegt"></label>
           ${mitStunden ? `<p class="hinweis klein">Das Training fällt auch in den Trainerdateien aus. Andere Gruppen an diesem Tag zählen weiter.</p>` : ''}
@@ -2461,7 +2462,7 @@ let termineUnterwegs = 0, termineLauf = 0, terminMeldung = null;   // Änderunge
 /** Zieht, tippt oder wählt die Person gerade etwas? Dann nicht dazwischen neu zeichnen. */
 function terminBeschaeftigt() {
   const f = document.activeElement;
-  return !!document.querySelector('.um-geist, .glas-linse, .zs-mitte.zieht, dialog[open], #seite .tw-liste:not([hidden]), #seite .tt-frage:not([hidden])')
+  return !!document.querySelector('.um-geist, .glas-linse, .zs-mitte.zieht, dialog[open]:not(.link-frage), #seite .tw-liste:not([hidden]), #seite .tt-frage:not([hidden])')
     || !!(f && f.closest && f.closest('#termineInhalt') && f.matches('textarea, select, input:not([type=checkbox]):not([type=radio])'));
 }
 function termineZeichnenWennFrei() {
@@ -2758,6 +2759,9 @@ function kalenderZoomBinden(ziel, r) {
   }));
 }
 
+// 0.9.81 (Basti 24.12.): jeder kommende Termin lässt sich teilen, auch Trainings und Ausfälle
+const kannTeilen = (t) => !t.vergangen && t.datum >= heuteIso() && t.typ !== 'buffet' && !(benutzer && istGast(benutzer));
+
 /** Eigene Ansicht je Termin: alle Infos, Zu-/Absage und (für Trainer:innen) die Aktionen. */
 function terminDetail(t, mitAktionen) {
   const aus = terminAus(t);
@@ -2766,7 +2770,7 @@ function terminDetail(t, mitAktionen) {
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><span class="td-rechts">
-        ${!t.vergangen && !aus && (t.typ === 'verein' || t.typ === 'turnier') ? `<button type="button" class="knopf knopf-leise knopf-klein td-teilen" data-event-teilen>${ikon('teilen', 18)} Teilen</button>` : ''}
+        ${kannTeilen(t) ? `<button type="button" class="knopf knopf-leise knopf-klein td-teilen" data-event-teilen>${ikon('teilen', 18)} Teilen</button>` : ''}
         ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</span></div>
       <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
@@ -2804,12 +2808,15 @@ function termineLaden(b) {
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
       if (terminMeldung && terminMeldung.id !== detailId) terminMeldung = null;
+      // 0.9.81: Über einen geteilten Link kommt man auch zu Terminen hinter dem geladenen Zeitraum: einmal die ganze Saison holen
+      const sucht = !t && (ausGeraet || vollLaden.laeuft || (!terminVoll && termineLaden.gesucht !== detailId));
+      if (sucht && !ausGeraet && !terminVoll) { termineLaden.gesucht = detailId; vollLaden().then(() => { if (seitenZusatz === detailId) termineZeichnenWennFrei(); }); }
       const extrasAlt = $('terminExtras');   // 0.9.55: Chat und Fahrten beim Neuzeichnen behalten (samt angefangener Nachricht)
       setTimeout(() => {
         const e = $('terminExtras');
         bilderLaden(ziel); if (e && e !== extrasAlt) extrasLaden(e.dataset.id);
       }, 0);
-      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">Dieser Termin ist nicht (mehr) in der Liste.</p></section>`;
+      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">${sucht ? 'Termin wird geladen …' : 'Dieser Termin ist nicht (mehr) in der Liste. Vielleicht betrifft er einen anderen Kader.'}</p></section>`;
       if (t && mitAktionen && t.kannUmtragen && t.zusagen && t.zusagen.koepfe) umtragenBinden(ziel, t, (p, antwort, grund) => terminSpeichern(t, 'um', () => {
         p.a = antwort;
         delete t.zusagen.abText;   // Namen und Gründe kommen frisch vom Server
@@ -2909,7 +2916,7 @@ function termineLaden(b) {
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-event-teilen]').forEach((k) => k.addEventListener('click', () => {   // 0.9.80
       const t = alleTermine(r).find((x) => x.id === detailId);
-      if (t) eventTeilen(Object.assign({}, t, { titel: t.training, text: t.hinweis, termin: t.id }));
+      if (t) eventTeilen(Object.assign({}, t, { titel: t.training, text: t.hinweis, termin: t.id, faelltAus: terminAus(t) }));
     }));
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
@@ -5887,7 +5894,18 @@ async function benutzerNeuLaden() {
   setTimeout(() => { location.hash = '#start'; appZeigen(r.benutzer); }, 1200);
 }
 
+/** 0.9.81: Geteilter Link (?geteilt=1). Im Browser am Handy fragen, ob man lieber in die App möchte (linkFrage in tutorial.js). */
+function geteilterLink() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('geteilt')) return;
+  url.searchParams.delete('geteilt');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  if (istStartbildschirmApp() || lesen('usce.linkfrage') === 'nein') return;
+  window.addEventListener('load', () => linkFrage());
+}
+
 async function starten() {
+  geteilterLink();
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }
   const schnupper = schnupperCode();
@@ -7048,15 +7066,15 @@ async function eventsLaden(art) {
 
 // ── 0.9.80 (Basti 24.12.): Events teilen, z. B. in die WhatsApp-Gruppe. Den Chat wählt man im Teilen-Fenster des Handys. ──
 
-/** e: { titel, datum, beginn, ende, ort, adresse, kader, text, live, termin }. termin = ID, wenn man dazu in der App zu- oder absagen kann. */
+/** e: { typ, art, titel, datum, beginn, ende, ort, adresse, kader, text, live, termin, faelltAus }. termin = ID, wenn man dazu in der App zu- oder absagen kann. */
 function eventText(e) {
   const basis = location.origin + location.pathname.replace(/index\.html$/, ''), d = new Date(e.datum + 'T12:00:00');
   const tag = d.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const zeit = !e.beginn ? '' : e.ende && e.ende !== e.beginn ? `${e.beginn}–${e.ende} Uhr` : `ab ${e.beginn} Uhr`;
   const ort = [e.ort, e.adresse].filter(Boolean).join(', '), kader = Array.isArray(e.kader) ? e.kader.join(', ') : e.kader;
-  return [`${/^(turnier|heimspiel)/i.test(e.titel) ? '🏐' : '🎉'} ${e.titel}`, `📅 ${[tag, zeit].filter(Boolean).join(', ')}`, ort && `📍 ${ort}`, kader && kader !== 'Alle' && `👥 ${kader}`, e.text].filter(Boolean)
+  return [`${e.faelltAus ? '❌ Entfällt:' : e.typ === 'verein' || e.art === 'veranstaltung' ? '🎉' : '🏐'} ${e.titel}`, `📅 ${[tag, zeit].filter(Boolean).join(', ')}`, ort && `📍 ${ort}`, kader && kader !== 'Alle' && kader !== e.titel && `👥 ${kader}`, e.text].filter(Boolean)
     .concat(Object.keys(e.live || {}).map((k) => `🔴 Livestream ${k}: ${e.live[k]}`))
-    .concat(e.termin ? ['', 'Zu- oder absagen in der Vereinsapp:', `${basis}#termine/${encodeURIComponent(e.termin)}`] : [])
+    .concat(e.termin ? ['', e.faelltAus ? 'In der Vereinsapp ansehen:' : 'Zu- oder absagen in der Vereinsapp:', `${basis}?geteilt=1#termine/${encodeURIComponent(e.termin)}`] : [])
     .join('\n');
 }
 

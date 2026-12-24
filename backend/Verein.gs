@@ -2009,14 +2009,14 @@ function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen) {
       if (modus !== 'spieler' && !t.vergangen && appTeameventMeins_(n, b)) t.kannTeamevent = true;
     }
     var zs = zusagen[t.id] || [];
-    if (modus === 'spieler') {
+    if (modus === 'spieler' || (modus === 'trainer' && appHatRolle_(b, 'spieler') && appNewsFuer_(n, b, 'spieler'))) {   // 0.9.81: Traineransicht nur, wenn man selbst dazugehört
       var meine = zs.filter(function (x) { return appMeineZeile_(x.email, x.name, b); })[0];
       t.meineAntwort = meine ? meine.antwort : '';
       t.meinKommentar = meine ? meine.kommentar : '';
+      t.meinGrund = meine ? meine.grund : '';
       t.kannZusagen = !t.vergangen && !appTerminBegonnen_(t);
     }
-    if (zs.length) t.zusagen = { zu: zs.filter(function (x) { return x.antwort === 'zu'; }).map(function (x) { return x.name; }),
-      ab: zs.filter(function (x) { return x.antwort === 'ab'; }).map(function (x) { return x.name; }) };
+    if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');   // 0.9.81: Köpfe wie bei Trainings
     return t;
   });
 }
