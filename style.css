@@ -461,13 +461,10 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .zusagen .zu { color: #43a047; font-weight: 600; }
 .zusagen .ab { color: #e53935; font-weight: 600; margin-left: 6px; }
 .zusagen p { margin: 4px 0 0; }
-.zusage-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
-.zusage-knoepfe { flex-wrap: nowrap; }
-.zusage-knoepfe .knopf { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
 .knopf.gewaehlt { box-shadow: 0 0 0 2px var(--gold) inset; }
 .antwort-zu { background: #2e7d32; color: #fff; border-color: #2e7d32; }
 .antwort-ab { background: #c62828; color: #fff; border-color: #c62828; }
-.termin form.zusage, .termin form.ersatz-weg { flex-basis: 100%; margin: 8px 0 0 62px; }
+.termin form.ersatz-weg { flex-basis: 100%; margin: 8px 0 0 62px; }
 .termin .aktion-neutral summary { color: var(--gold); }
 form.assistenz .auswahl-gitter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 form.assistenz input:disabled + * , form.assistenz label:has(input:disabled) { opacity: 0.5; }
@@ -753,9 +750,6 @@ form.prae-eigen { margin-top: .3rem; }
 @media (prefers-reduced-motion: reduce) { .laeuft h2::before { animation: none; } .laeuft-balken span { transition: none; } }
 
 /* 0.9.8 Absage mit Grund */
-.absage-grund { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 10px; }
-.absage-grund[hidden] { display: none; }
-.absage-grund select, .absage-grund input { width: 100%; }
 
 /* 0.9.8 Anwesenheit */
 .chip-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
@@ -950,7 +944,6 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 #inaktivKarte p { margin: 8px 0; }
 
 /* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */
-.zusage-knoepfe .knopf[value="krank"] { flex: 0.9 1 0; }
 .knopf:disabled { opacity: .45; cursor: not-allowed; }
 .regel-zeile { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .warn-text { color: var(--gold-hell); }
@@ -2263,6 +2256,30 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .zu-knoepfe { display: flex; gap: 10px; }
 .zu-knoepfe .pb-knopf { flex: 1; min-width: 0; padding: 0 12px; margin: 0; }
 
+/* 0.9.85 (Basti 24.12.): „Dabei“/„Nicht dabei“ direkt auf der Terminkarte (zusage.js) */
+.tk-mit { border-radius: 12px; border: 1px solid color-mix(in srgb, var(--farbe) 55%, var(--rand)); background: color-mix(in srgb, var(--farbe) 9%, var(--flaeche)); margin-bottom: 4px; }
+.tk-mit > .tk { margin: -1px -1px 0; }
+.zl { padding: 10px; }
+.zl-zeile { display: flex; gap: 8px; align-items: center; }
+.zl .knopf { margin: 0; min-height: 44px; min-width: 0; width: auto; padding: 0 8px; font-size: .92rem; }
+.zl-zeile .knopf { flex: 1 1 0; }
+.zl-zeile .zl-stand { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.zl-zeile .zl-stand + .knopf { flex: 0 0 auto; padding: 0 16px; }
+.zl-zu { color: var(--gruen); } .zl-ab { color: var(--rot); }
+.zl-frage { margin: 0 0 8px; font-weight: 700; }
+.zl-gruende { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.zl-gruende .knopf:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 700px) { .zl-gruende { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } .zl-gruende .knopf:last-child:nth-child(odd) { grid-column: auto; } }
+.zl-text { display: flex; gap: 8px; margin: 8px 0 0; flex-wrap: wrap; }
+.zl-text input { flex: 1 1 160px; min-width: 0; margin: 0; }
+.zl-text .knopf { flex: 1 0 auto; }
+.zl-klein { background: none; border: 0; color: var(--text-leise); font: inherit; font-size: .86rem; min-height: 40px; padding: 0 6px; margin-top: 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.zl-neben { display: flex; justify-content: space-between; }
+.zl .hinweis { margin: 8px 0 0; } .zl .regel-zeile { margin: 10px 0 0; }
+.zl .meldung { margin: 6px 0 0; } .zl .meldung:empty { display: none; }
+.zl-gross { margin: 4px 0 12px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--rand)); border-radius: 12px; }
+.termin > .zl { flex-basis: 100%; padding: 8px 0 0; }
+.erstes-titel { margin: 10px 0 8px; font-size: 1.05rem; } .erstes-titel span { display: block; color: var(--gold); font-size: .95rem; }
 /* 0.9.84: Zu erledigen, Vertretung gesucht, Folgen einer Hallensperre */
 .karte-aufgaben { border-color: var(--gold); }
 .aufgaben, .sf-liste { list-style: none; margin: 0; padding: 0; }

@@ -33,6 +33,7 @@ const ANTW = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TERMINE(), prae
   events: { ok: true, heute: iso(0), events: [], live: [] }, spieltage: { ok: true, spieltage: [], darfEintragen: false, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } },
   kassa: { ok: true, kannUeberweisen: true, monate, stand: new Date().toISOString(), trainer: [], budget: { stand: '', gruppen: { kopf: ['Gruppe'], zeilen: [], summe: [] }, monate: { kopf: ['Monat'], zeilen: [], summe: [] } } },
+  trainergehalt: { ok: true, kannAendern: true, rollen: [], kader: [], trainer: null },
   trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
 
 async function seite(browser, opt, ansicht, extra) {
