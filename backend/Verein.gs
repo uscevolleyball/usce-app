@@ -6359,7 +6359,7 @@ function appInstaBild_(b, a) {
 function appInstaNews_(o) {
   var ab = new Date(Date.now() - APP_INSTA.NEWS_TAGE * 86400000).toISOString();
   return appInstaListe_(o).filter(function (z) { return z.zeit >= ab; }).slice(0, 1).map(function (z) {
-    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neuer Beitrag auf Instagram', datum: appIso_(new Date(z.zeit)), text: 'Im Reiter Instagram ansehen', link: '#instagram', sortierung: '' };
+    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neuer Beitrag auf Instagram', datum: appIso_(new Date(z.zeit)), text: 'Im Reiter Instagram ansehen', url: z.link, link: '#instagram', sortierung: '' };   // url: für Geräte mit älterer App-Version
   });
 }
 /** Im Editor ausführen: holt sofort ab und schreibt das Ergebnis ins Protokoll (ohne Token). */
