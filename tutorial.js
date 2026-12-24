@@ -193,6 +193,11 @@ const THEMEN = [
       'Dort änderst du Ort, Beginn und Ende. Vor dem Speichern prüft die App, ob die Halle frei ist und niemand gleichzeitig woanders eingeteilt ist. Deine Stunden ziehen von selbst mit.',
       'Kannst du nicht, wählst du im Termin <strong>Ersatz</strong> oder sagst das Training ab. Neue Ferientrainings trägt der Obmann ein.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne dein Ferientraining in der Liste. Rechts oben erscheint der Stift ✏️.' }] },
+  { id: 't-teamevent', kapitel: 'trainer', titel: 'Teamevent anlegen', seiten: [],
+    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Teamevent“</strong>. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig.',
+      'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Stunden für die PRAE entstehen dadurch keine.',
+      'Ändern oder löschen: Teamevent öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, und der Obmann.'],
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
   { id: 't-mixed', kapitel: 'trainer', titel: 'Mixed-Training selbst anlegen', seiten: [],
     text: ['Nur für die Mixed-Trainer:innen: Im Reiter <strong>Termine</strong> (Ansicht Trainer) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Mixed-Training“</strong>. Training, Kader (1LL, 2LL oder beide), Tag, Uhrzeit, Halle und Haupttrainer:in wählen und <strong>Eintragen</strong>. Das Training steht danach auch bei den Spieler:innen dieses Kaders.',
       'Das geht bis zu 10 Wochen im Voraus, auch in den Ferien, aber nicht an Feiertagen. Ist die Halle belegt oder gesperrt, sagt es die App.',
@@ -718,6 +723,11 @@ function willkommenZeigen(b, erneut) {
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
+  // Alle Updates vom 24. Dezember kommen auf diese Karte.
+  { version: '0.9.78', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional.', thema: 't-teamevent' },
+    { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Dort sagst du wie gewohnt zu oder ab.', thema: 'zusagen' }
+  ] },
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
   // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
   { version: '0.9.75', titel: '✨ Update vom 23. Dezember', punkte: [

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.75',
+  VERSION: '0.9.78',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -246,6 +246,8 @@ function appAusfuehren_(a) {
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
     case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appMixedSpeichern_(b, a); });   // 0.9.60
     case 'mixedLoeschen': return appMitSitzung_(a.token, function (b) { return appMixedLoeschen_(b, a); });
+    case 'teameventSpeichern': return appMitSitzung_(a.token, function (b) { return appTeameventSpeichern_(b, a); });   // 0.9.78
+    case 'teameventLoeschen': return appMitSitzung_(a.token, function (b) { return appTeameventLoeschen_(b, a); });
     case 'terminFreigeben': return appMitSitzung_(a.token, function (b) { return appTerminFreigeben_(b, a); });
     case 'unterschrift':  return appMitSitzung_(a.token, function (b) { return appUnterschrift_(b); });
     case 'unterschriftSpeichern': return appMitSitzung_(a.token, function (b) { return appUnterschriftSpeichern_(b, a); });
@@ -500,8 +502,8 @@ function appMitSitzung_(token, fn) {
   }
   var b = appBenutzer_(email);
   if (!b) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
-  if (!b.fan && APP_ANSICHT === 'fan' && APP_FAN_SELBST.indexOf(APP_AKTION) >= 0) {   // 0.9.63 (Basti 23.12.): nur Admin, für alle anderen Mitglieder gibt es keine Fan-Ansicht
-    if (b.rollen.indexOf('admin') < 0) return appFehler_('ROLLE', 'Die Fan-Ansicht ist nur für Fans.');
+  if (!b.fan && APP_ANSICHT === 'fan' && APP_FAN_SELBST.indexOf(APP_AKTION) >= 0) {   // 0.9.63 (Basti 23.12.): nur Admin und (0.9.77) einzeln Freigeschaltete
+    if (!appFanFrei_(b)) return appFehler_('ROLLE', 'Die Fan-Ansicht ist nur für Fans.');
     b = appFanSelbst_(b);
     if (!b) return appFehler_('ROLLE', 'Dein Fan-Zugang ist gesperrt. Freigeben kannst du ihn in der Ansicht Obmann auf der Startseite bei „Fans“.');
   }
@@ -560,7 +562,7 @@ function appBenutzerAus_(z, email) {
 function appProfil_(b) {
   if (b.fan) return { name: b.name, vorname: b.vorname, email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: b.fan.lieblinge, shop: appShopFrei_(b) };   // 0.9.49
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
-    shop: appShopFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
+    shop: appShopFrei_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
     wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
@@ -575,8 +577,10 @@ function appShopWorte_(n) {
   return appNorm_(n).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').split(/[^a-z0-9\u00c0-\u024f]+/).filter(Boolean);
 }
 
-function appShopListe_() {
-  return String(PropertiesService.getScriptProperties().getProperty('SHOP_FREI') || '').split(/[,;\n]+/)
+function appShopListe_() { return appFreiListe_('SHOP_FREI'); }
+/** Namensliste aus einer Skripteigenschaft, mit Beistrich getrennt. */
+function appFreiListe_(eigenschaft) {
+  return String(PropertiesService.getScriptProperties().getProperty(eigenschaft) || '').split(/[,;\n]+/)
     .map(function (n) { return n.trim(); }).filter(function (n) { return appShopWorte_(n).length >= 2; });   // nur Vor- UND Nachname zählt
 }
 
@@ -598,6 +602,27 @@ function appShopFrei_(b) {
   if (!liste.length) return false;
   var namen = appShopNamen_(b);
   return liste.some(function (e) { return namen.some(function (n) { return appShopPasst_(e, n); }); });
+}
+
+// 0.9.77 (Basti 23.12.): Fan-Ansicht zum Testen für einzelne Mitglieder. Die Namen stehen wie beim Fanshop in einer Skripteigenschaft (FAN_FREI).
+// Der eigene Fan-Zugang entsteht beim ersten Öffnen und folgt der Person selbst (appFanSelbst_ in Verein.gs).
+function appFanFrei_(b) {
+  if (b.fan) return false;
+  return b.rollen.indexOf('admin') >= 0 || appFreiListe_('FAN_FREI').some(function (e) { return appShopPasst_(e, b.kontoName || b.name); });
+}
+
+/** Im Editor ausführen, nachdem FAN_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer die Fan-Ansicht sieht, und übernimmt es sofort. */
+function AppFanFreiPruefen() {
+  var liste = appFreiListe_('FAN_FREI'), konten = appAlleBenutzer_().filter(function (u) { return u.aktiv; });
+  var text = liste.map(function (e) {
+    var treffer = konten.filter(function (u) { return appShopPasst_(e, u.name); });
+    return (treffer.length ? '✓ ' : '✗ ') + e + ': ' + (treffer.length ? treffer.map(function (u) { return u.name; }).join(' · ') : 'kein aktiver App-Zugang mit diesem Namen');
+  });
+  if (!liste.length) text.push('FAN_FREI ist leer – die Fan-Ansicht sehen nur Admins.');
+  appProfilCacheVerwerfen_();
+  text.push('Übernommen. Wer die App offen hat, sieht die Änderung beim nächsten Start.');
+  Logger.log(text.join('\n'));
+  return text.join('\n');
 }
 
 /** Im Editor ausführen, nachdem SHOP_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer den Shop sieht, und übernimmt es sofort. */
@@ -803,6 +828,7 @@ function appTermine_(b, a) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
     if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // 0.9.60: „+ Mixed-Training“
+    if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
     r.assistentenListe = gruppen.assistenten;
     r.ohneTraining = gruppen.ohne;
     r.trainerKoepfe = {};   // 0.9.53: Profilbilder für die Auswahl von Ersatz, 2. Trainer:in und Assistenz
@@ -1158,7 +1184,7 @@ var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fah
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
 var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
-  zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'],
+  zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
   unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], zahlungMelden: ['zm'] };
 var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve

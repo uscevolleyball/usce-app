@@ -1944,7 +1944,8 @@ function appSpielerRolle_(b, a) {
 //
 // Tab „App-News“ in der Obmann-Datei, eine Zeile je Eintrag:
 //   Art „Veranstaltung“ = Termin für alle (oder bestimmte Kader): steht im Kalender, in den Terminen und in den News,
-//   Art „Info“ = nur News auf der Startseite (bis „Anzeigen bis“).
+//   Art „Info“ = nur News auf der Startseite (bis „Anzeigen bis“),
+//   Art „Teamevent“ (0.9.78) = Veranstaltung, die Trainer:innen selbst für einen oder mehrere Kader anlegen (Titel = Beschreibung).
 // Dazu kommen automatisch Hallensperren und Ferien der nächsten 14 Tage.
 
 var APP_TAB_NEWS = 'App-News';
@@ -1974,9 +1975,10 @@ function appZelleZeit_(v) {
 function appNewsLesen_(o) { return appVorrat_('nw', function () { return appNewsFrisch_(o); }); }   // 0.9.62
 function appNewsFrisch_(o) {
   return appZeilenWerte_(o, APP_TAB_NEWS, APP_KOPF_NEWS.length).map(function (z, i) {
-    var fuer = String(z[9] || '').trim();
+    var fuer = String(z[9] || '').trim(), team = /^teamevent/i.test(String(z[1]).trim()), titel = String(z[2] || '').trim();
     return { zeile: APP.R0 + i, id: String(z[0] || '').trim(), art: /^info/i.test(String(z[1])) ? 'info' : 'veranstaltung',
-      titel: String(z[2] || '').trim(), datum: appZelleIso_(z[3]), von: appZelleZeit_(z[4]), bis: appZelleZeit_(z[5]),
+      team: team, beschreibung: team ? titel : '', erstelltVon: String(z[11] || '').trim(),
+      titel: team && titel ? 'Teamevent: ' + titel : titel, datum: appZelleIso_(z[3]), von: appZelleZeit_(z[4]), bis: appZelleZeit_(z[5]),
       ort: String(z[6] || '').trim(), adresse: String(z[7] || '').trim(), text: String(z[8] || '').trim(),
       alle: !fuer || /^alle/i.test(fuer), kader: /^alle/i.test(fuer) ? [] : appListe_(fuer), anzeigenBis: appZelleIso_(z[10]) };
   }).filter(function (n) { return n.id && n.titel && (n.datum || n.art === 'info'); });
@@ -1985,6 +1987,7 @@ function appNewsFrisch_(o) {
 /** Betrifft der Eintrag diese Person in dieser Ansicht? Obmann sieht alles. */
 function appNewsFuer_(n, b, modus) {
   if (n.alle || modus === 'obmann') return true;
+  if (n.team && modus === 'trainer' && appNorm_(n.erstelltVon) === appNorm_(b.name)) return true;   // 0.9.78: das selbst angelegte Teamevent, auch für fremde Kader
   var meine = modus === 'spieler' ? b.spielt : b.kader.concat(b.spielt);
   return n.kader.some(function (k) { return meine.indexOf(k) >= 0; });
 }
@@ -2001,6 +2004,10 @@ function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen) {
       kader: n.alle ? 'Alle' : n.kader.join(', '), ort: n.ort, adresse: n.adresse, halle: '', haupt: '', status: 'geplant', grund: '',
       hinweis: n.text, trainer: [], gefuehrtVon: '', assistenz: [], leitung: '', meins: true, grundAnzeige: '', meineFunktion: '' };
     t.vergangen = appDatum_(n.datum) < heute;
+    if (n.team) {   // 0.9.78
+      t.teamevent = n.beschreibung;
+      if (modus !== 'spieler' && !t.vergangen && appTeameventMeins_(n, b)) t.kannTeamevent = true;
+    }
     var zs = zusagen[t.id] || [];
     if (modus === 'spieler') {
       var meine = zs.filter(function (x) { return appMeineZeile_(x.email, x.name, b); })[0];
@@ -2026,7 +2033,7 @@ function appNews_(b, a) {
     if (!appNewsFuer_(n, b, modus)) return;
     var bisIso = n.anzeigenBis || n.datum || '';
     if (n.art === 'veranstaltung' ? (n.datum < hIso || n.datum > grenzeV) : (bisIso && bisIso < hIso)) return;
-    liste.push({ id: n.id, art: n.art, titel: n.titel, datum: n.datum, von: n.von, bis: n.bis, ort: n.ort, adresse: n.adresse, text: n.text,
+    liste.push({ id: n.id, art: n.art, team: n.team, titel: n.titel, datum: n.datum, von: n.von, bis: n.bis, ort: n.ort, adresse: n.adresse, text: n.text,
       fuer: n.alle ? 'Alle' : n.kader.join(', '), termin: n.art === 'veranstaltung' ? 'V|' + n.id : '', sortierung: n.datum || hIso });
   });
   // Hallensperren (zusammengefasst je Tag und Halle)
@@ -2119,6 +2126,7 @@ function appNewsSpeichern_(b, a) {
   try {
     var alt = a.id ? appNewsLesen_(o).filter(function (n) { return n.id === String(a.id); })[0] : null;
     if (a.id && !alt) return appFehler_('EINGABE', 'Eintrag nicht gefunden. Bitte neu laden.');
+    if (alt && alt.team) return appFehler_('EINGABE', 'Teamevents änderst du im Termin mit dem Stift.');   // 0.9.78
     id = alt ? alt.id : 'N' + Utilities.getUuid().replace(/-/g, '').slice(0, 7);
     var zeile = alt ? alt.zeile : Math.max(s.getLastRow() + 1, APP.R0);
     var w = [id, art, titel, datum ? appDeText_(datum) : '', von, bis, String(a.ort || '').trim().slice(0, 80), String(a.adresse || '').trim().slice(0, 120),
@@ -2141,6 +2149,80 @@ function appNewsLoeschen_(b, a) {
   s.deleteRow(n.zeile);
   appCacheNachSchreiben_(b);
   return { ok: true, text: '„' + n.titel + '“ gelöscht.' };
+}
+
+// ── 0.9.78 (Basti 24.12.): Teamevents – alle Trainer:innen legen Termine wie „Weihnachtsfeier“ für einen oder mehrere Kader an ──
+// Zeile im Tab App-News mit Art „Teamevent“. Kalender, Zu-/Absagen, Chat, News und Kalender-Abo laufen wie bei Veranstaltungen.
+// Ändern und löschen: wer es angelegt hat, und der Obmann. Keine Stunden, keine Hallenprüfung (Ort ist freier Text).
+
+function appTeameventDarf_(b) { return !b.nurLesen && (appHatRolle_(b, 'trainer') || appHatRolle_(b, 'obmann')); }
+function appTeameventMeins_(n, b) { return appTeameventDarf_(b) && (appHatRolle_(b, 'obmann') || appNorm_(n.erstelltVon) === appNorm_(b.name)); }
+
+/** Letzter wählbarer Tag: so weit zeigt der Kalender (31. August, mindestens 42 Tage). */
+function appTeameventBis_() {
+  var h = appHeute_(), ende = new Date(appSaisonBeginn_(h).getFullYear() + 1, 7, 31), min = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 42);
+  return ende > min ? ende : min;
+}
+
+/** a: id (leer = neu), beschreibung, datum, beginn, ende (optional), ort (optional), kader (Liste, mindestens einer). */
+function appTeameventSpeichern_(b, a) {
+  if (!appTeameventDarf_(b)) return appFehler_('ROLLE', 'Teamevents legen nur Trainer:innen und der Obmann an.');
+  var text = String(a.beschreibung || '').replace(/\s+/g, ' ').trim().slice(0, 80), ort = String(a.ort || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  var datum = appIsoDatum_(a.datum), gueltig = /^([01]?\d|2[0-3]):[0-5]\d$/, von = gueltig.test(a.beginn) ? appZeitText_(a.beginn) : '', bis = gueltig.test(a.ende) ? appZeitText_(a.ende) : '';
+  if (!text) return appFehler_('EINGABE', 'Bitte eine Beschreibung eingeben, z. B. Weihnachtsfeier.');
+  if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
+  if (datum < appHeute_()) return appFehler_('EINGABE', 'Dieser Tag ist schon vorbei.');
+  if (datum > appTeameventBis_()) return appFehler_('EINGABE', 'Teamevents gehen bis ' + appDeText_(appTeameventBis_()) + '.');
+  if (!von) return appFehler_('EINGABE', 'Bitte den Beginn angeben.');
+  if (a.ende && !bis) return appFehler_('EINGABE', 'Das Ende ist ungültig.');
+  if (bis && bis <= von) return appFehler_('EINGABE', 'Das Ende muss nach dem Beginn liegen. Geht es über Mitternacht, lass das Ende leer.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appNewsTab_(o), lock = LockService.getScriptLock(), id;
+  lock.waitLock(20000);
+  try {
+    var alt = a.id ? appNewsLesen_(o).filter(function (n) { return n.team && n.id === String(a.id).replace(/^V\|/, ''); })[0] : null;
+    if (a.id && !alt) return appFehler_('EINGABE', 'Teamevent nicht gefunden. Bitte neu laden.');
+    var fehler = alt && appTeameventFest_(alt, b);
+    if (fehler) return fehler;
+    var bekannt = {}, kader = [];
+    appTabZeilen_(o, 'Termine', 7).forEach(function (z) { appListe_(z[6]).forEach(function (k) { bekannt[k] = true; }); });
+    if (alt) alt.kader.forEach(function (k) { bekannt[k] = true; });
+    (Array.isArray(a.kader) ? a.kader : []).map(String).forEach(function (k) { if (bekannt[k] === true && kader.indexOf(k) < 0) kader.push(k); });
+    if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
+    id = alt ? alt.id : 'N' + Utilities.getUuid().replace(/-/g, '').slice(0, 7);
+    var zeile = alt ? alt.zeile : Math.max(s.getLastRow() + 1, APP.R0);
+    if (zeile > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 20);
+    var w = [id, 'Teamevent', text, appDeText_(datum), von, bis, ort, '', '', kader.join(', '), '', alt ? alt.erstelltVon : b.name, new Date()];
+    s.getRange(zeile, 1, 1, 11).setNumberFormat('@');
+    s.getRange(zeile, 1, 1, w.length).setValues([w]);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, id: 'V|' + id, text: 'Teamevent ' + (a.id ? 'geändert.' : 'angelegt.') };
+}
+
+/** Darf diese Person das Teamevent noch ändern/löschen? → Fehlerantwort oder null. */
+function appTeameventFest_(n, b) {
+  if (!appTeameventMeins_(n, b)) return appFehler_('ROLLE', 'Das darf nur, wer das Teamevent angelegt hat, oder der Obmann.');
+  if (appDatum_(n.datum) < appHeute_()) return appFehler_('STATUS', 'Vergangene Teamevents bleiben, wie sie sind.');
+  return null;
+}
+
+function appTeameventLoeschen_(b, a) {
+  if (!appTeameventDarf_(b)) return appFehler_('ROLLE', 'Teamevents löschen nur Trainer:innen und der Obmann.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var n = appNewsLesen_(o).filter(function (x) { return x.team && x.id === String(a.id || '').replace(/^V\|/, ''); })[0];
+    if (!n) return appFehler_('EINGABE', 'Teamevent nicht gefunden. Bitte neu laden.');
+    var fehler = appTeameventFest_(n, b);
+    if (fehler) return fehler;
+    o.getSheetByName(APP_TAB_NEWS).deleteRow(n.zeile);
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  return { ok: true, text: 'Teamevent gelöscht.' };
 }
 
 function appDeText_(d) {
@@ -3853,6 +3935,7 @@ function appEvents_(b, a) {
   });
   appNewsLesen_(o).forEach(function (n) {
     if (n.art !== 'veranstaltung' || !n.datum || n.datum < hIso || n.datum > bis) return;
+    if (n.team && !appNewsFuer_(n, b, appHatRolle_(b, 'obmann') ? 'obmann' : 'trainer')) return;   // 0.9.78: Teamevents nur für die eigenen Kader
     events.push({ art: 'veranstaltung', datum: n.datum, beginn: n.von || '', titel: n.titel, ort: n.ort || '', text: n.text || '', termin: 'V|' + n.id, fuer: n.alle ? 'Alle' : n.kader.join(', ') });
   });
   events.sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
