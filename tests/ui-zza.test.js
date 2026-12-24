@@ -22,6 +22,7 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
       const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', termine: [TRAINING] };
       await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
         { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
+      await ctx.addInitScript((mit) => { window.__geteilt = []; window.open = (u) => { window.__geteilt.push(u); return null; }; Object.defineProperty(navigator, 'share', { configurable: true, value: mit ? async (d) => { window.__geteilt.push(d.text); } : undefined }); }, name !== 'pc');
       s.page = await ctx.newPage(); s.page.on('pageerror', (e) => s.fehler.push(e.message));
       await s.page.clock.install({ time: new Date('2026-12-24T15:00:00+01:00') }); await s.page.clock.resume();
       await s.page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
@@ -32,6 +33,7 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
         if (a.aktion === 'ich') x = { ok: true, benutzer: TR };
         if (a.aktion === 'termine') x = { ok: true, saison: !!a.saison, termine: s.termine.filter((t) => t.datum <= grenze), rueckblick: [], von: '2026-12-24', bis: grenze, sperren: [], ferien: [], kaderListe: KADER, auswahl: { kader: TR.kader, spielt: TR.spielt }, trainerListe: [], ...(darf ? { teamevent: { bis: '2027-08-31' } } : {}) };
         if (a.aktion === 'news') x = { ok: true, news: [], punkte: [] };
+        if (a.aktion === 'events') x = { ok: true, heute: '2026-12-24', live: [], events: [{ art: 'heimspiel', datum: '2027-01-16', beginn: '10:00', titel: 'Heimspiel U18: Meisterschaft', ort: 'MS Eugendorf', kader: ['U18'], live: { U18: 'https://youtu.be/abc' }, buffet: [], termin: 'T|2027-01-16|U18' }, { art: 'veranstaltung', datum: '2027-01-08', beginn: '18:00', titel: 'Teamevent: Weihnachtsfeier', ort: '', text: '', termin: 'V|N9', fuer: 'U18' }] };
         if (a.aktion === 'terminExtras') x = { ok: true, fahrten: [], chat: [] };
         if (a.aktion === 'teameventSpeichern' && s.ablehnen) x = { ok: false, fehler: 'EINGABE', text: s.ablehnen };
         else if (a.aktion === 'teameventSpeichern') { const id = a.id || 'V|N' + s.aufrufe.length; s.termine = s.termine.filter((t) => t.id !== id).concat(zeile(id, a)); x = { ok: true, id, text: 'Teamevent angelegt.' }; }
@@ -58,11 +60,20 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
     const a = gespeichert().pop(), id = s.termine[1].id; ok(a.kader.join() === 'U18,2LLD' && a.ort === '' && a.ende === '' && a.id === '', `${name}: ohne Ort und Ende gespeichert, zwei Kader`);
     ok(/Teamevent: Weihnachtsfeier.*ab 18:00/s.test(await p.textContent('[data-termin^="V|"]')), `${name}: steht in der Liste`);
     await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/zza-${name}-liste.png` });
-    await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')), `${name}: Training ohne Stift`);
+    await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')) && !(await p.$('.td-teilen')), `${name}: Training ohne Stift und Teilen`);
     await p.goto(URL0 + '#termine/' + encodeURIComponent(id)); await p.waitForSelector('.td-stift'); await p.screenshot({ path: `${OUT}/zza-${name}-termin.png` }); await p.click('.td-stift'); await p.waitForSelector('#formTeamevent');
     ok(await p.$eval('#formTeamevent', (f) => [f.beschreibung.value, f.datum.value, f.beginn.value, f.ende.value, [...f.querySelectorAll('[name=kader]:checked')].map((x) => x.value)].join('|')) === 'Weihnachtsfeier|2027-01-08|18:00||U18,2LLD', `${name}: Ändern übernimmt die Werte`);
     await p.fill('[name=ort]', 'Gasthof Neuwirt'); await p.fill('[name=ende]', '22:00'); await p.click('.fe-speichern');
     await p.waitForFunction(() => /18:00 – 22:00.*Gasthof Neuwirt/s.test((document.querySelector('.td') || {}).textContent || '')); ok(gespeichert().pop().id === id, `${name}: geändert, Termin bleibt offen`);
+    // 0.9.80: teilen – am Handy das Teilen-Fenster, sonst WhatsApp im Browser
+    const geteilt = async () => { const x = await p.evaluate(() => window.__geteilt.pop()); return x && x.startsWith('https://wa.me/?text=') ? 'WA ' + decodeURIComponent(x.slice(20)) : x; }, vor = name === 'pc' ? 'WA ' : '';
+    await p.click('.td-teilen'); let g = await geteilt();
+    ok(g === vor + `🎉 Teamevent: Weihnachtsfeier\n📅 Freitag, 8. Jänner 2027, 18:00–22:00 Uhr\n📍 Gasthof Neuwirt\n👥 U18, 2LLD\n\nZu- oder absagen in der Vereinsapp:\n${URL0}#termine/${encodeURIComponent(id)}`, `${name}: Teamevent geteilt ${JSON.stringify(g)}`);
+    ok(await p.$eval('.td-oben', (x) => x.scrollWidth <= x.clientWidth + 1), `${name}: Kopfzeile passt`); await p.screenshot({ path: `${OUT}/zza-${name}-teilen.png` });
+    await p.goto(URL0 + '#events'); await p.waitForSelector('[data-ev]'); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/zza-${name}-events.png` });
+    await p.click('[data-ev="0"]'); g = await geteilt(); ok(g === vor + '🏐 Heimspiel U18: Meisterschaft\n📅 Samstag, 16. Jänner 2027, ab 10:00 Uhr\n📍 MS Eugendorf\n🔴 Livestream U18: https://youtu.be/abc', `${name}: Heimspiel geteilt ${JSON.stringify(g)}`);
+    await p.click('[data-ev="1"]'); g = await geteilt(); ok(/👥 U18\n\nZu- oder absagen.*V%7CN9$/s.test(g), `${name}: Event aus der Liste geteilt`);
+    await p.goto(URL0 + '#termine/' + encodeURIComponent(id)); await p.waitForSelector('.td-stift');
     await p.click('.td-stift'); await p.click('[data-te-weg]'); ok(!s.aufrufe.some((x) => x.aktion === 'teameventLoeschen'), `${name}: Löschen fragt nach`);
     await p.click('[data-te-weg]'); await p.waitForFunction(() => location.hash === '#termine' && document.querySelector('[data-termin="r1"]') && !document.querySelector('[data-termin^="V|"]')); ok(true, `${name}: gelöscht`);
     // weit in der Zukunft: Die ganze Saison wird nachgeladen, das neue Teamevent ist zu sehen
