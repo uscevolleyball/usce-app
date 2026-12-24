@@ -73,19 +73,19 @@ const termine = (a) => a.spieler
 
     // Ansicht Mitglied: Frist, Ampel, Krank
     await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'spieler'); });
-    await page.goto('http://localhost:8775/#termine/a1'); await page.reload(); await page.waitForSelector('.td form.zusage');
+    await page.goto('http://localhost:8775/#termine/a1'); await page.reload(); await page.waitForSelector('.td .zl');
     ok(await page.$$eval('.td .ampel i.voll', l => l.length) === 2 && await page.isVisible('.td .ampel-gelb'), name + ': Ampel gelb, 2 von 3');
     ok(/Anmeldefrist vorbei/.test(await page.textContent('.td .regel-zeile')) && /4 zugesagt · mind\. 6 · höchstens 12/.test(await page.textContent('.td .regel-zeile')), name + ': Frist + Teilnehmer');
     ok(await page.isVisible('text=zählt als Spätmeldung'), name + ': Spätmeldungs-Hinweis');
     await page.screenshot({ path: path.join(OUT, name + '-termin-ampel.png'), fullPage: true });
-    await page.click('.td form.zusage button[value=krank]');
-    await page.waitForFunction(() => document.querySelector('.td form.zusage button[value=krank].gewaehlt'), null, { timeout: 6000 });
+    await page.click('.td [data-zw=ab]'); await page.click('.td [data-zw=g-krank]');
+    await page.waitForFunction(() => /Nicht dabei · Krank/.test((document.querySelector('.td .zl-stand') || {}).textContent), null, { timeout: 6000 });
     const z = aufrufe.filter(a => a.aktion === 'zusage').pop();
     ok(z.antwort === 'ab' && z.grund === 'krank', name + ': Krank = Absage mit Grund krank');
-    ok(!(await page.$('.td form.zusage button[value=ab].gewaehlt')), name + ': Absagen-Knopf nicht doppelt markiert');
-    await page.goto('http://localhost:8775/#termine/a3'); await page.waitForSelector('.td form.zusage');
-    ok(await page.$eval('.td form.zusage button[value=zu]', b => b.disabled) && await page.isVisible('.td .ampel-rot'), name + ': Rot = Zusage gesperrt');
-    ok(await page.$eval('.td form.zusage button[value=krank]', b => !b.disabled), name + ': Krank bleibt möglich');
+    ok((await page.$$('.td .zl .knopf')).length === 1, name + ': nach der Antwort nur noch „Ändern“');
+    await page.goto('http://localhost:8775/#termine/a3'); await page.waitForSelector('.td .zl');
+    ok(await page.$eval('.td [data-zw=zu]', b => b.disabled) && await page.isVisible('.td .ampel-rot'), name + ': Rot = Zusage gesperrt');
+    ok(await page.$eval('.td [data-zw=ab]', b => !b.disabled), name + ': Absagen bleibt möglich');
     await page.screenshot({ path: path.join(OUT, name + '-termin-rot.png'), fullPage: true });
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein seitliches Scrollen');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join('; '));

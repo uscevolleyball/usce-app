@@ -87,10 +87,10 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && (a.spielt || []).join() === 'Hobby Kraiwiesn'), name + ': Hobby Kraiwiesn gewählt');
     await page.waitForSelector('.tk[data-termin="h1"]');
     await page.click('.tk[data-termin="h1"]');
-    await page.waitForSelector('form.zusage');
+    await page.waitForSelector('.td .zl');
     await page.screenshot({ path: `${OUT}/g-${name}-detail-spieler.png`, fullPage: true });
-    await page.click('form.zusage button[value=zu]');
-    await page.waitForSelector('text=Zugesagt.');
+    await page.click('.td [data-zw=zu]');
+    await page.waitForSelector('text=Du bist dabei');
     ok(aufrufe.some(a => a.aktion === 'zusage' && a.id === 'h1' && a.antwort === 'zu'), name + ': Zusage in der Detailseite');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();

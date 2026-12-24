@@ -27,45 +27,48 @@ async function seite(browser, opt, t0, speicher = {}) {
     if (a.aktion === 'termine') x = { ok: true, spieler: true, termine: [s.t], rueckblick: [], sperren: [], ferien: [], kaderListe: ['U18'], auswahl: { kader: [], spielt: ['U18'] }, von: '2026-12-28', bis: '2027-03-01', stand: '' };
     if (a.aktion === 'zusage') {
       s.zusagen.push(a);
-      if (s.streng && a.antwort === 'ab' && !a.grund) x = { ok: false, fehler: 'GRUND', text: 'Wir brauchen eine Begründung.' };
+      if (s.streng && a.antwort !== 'zu' && !a.grund) x = { ok: false, fehler: 'GRUND', text: 'Wir brauchen eine Begründung.' };
       else { s.t = { ...s.t, meineAntwort: a.antwort, meinGrund: a.grund || '', meineAuto: false }; x = { ok: true, antwort: a.antwort, text: 'Gespeichert.' }; }
     }
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
   });
-  await p.goto(`http://localhost:${PORT}/#termine/t1`); await p.waitForSelector('form.zusage');
+  await p.goto(`http://localhost:${PORT}/#termine/t1`); await p.waitForSelector('.zl-gross');
   s.zu = async () => { ok(!s.fehler.length, 'keine Skriptfehler ' + s.fehler.join('|')); await s.ctx.close(); };
   return s;
 }
 const text = (p, q) => p.$eval(q, (e) => e.textContent);
+const zw = (w) => `.zl-gross [data-zw="${w}"]`;
 async function variante(browser, n, opt) {
   // Angemeldet, 6 h vorher
   let s = await seite(browser, opt), p = s.p;
-  ok(/12 Stunden.*Begründung/.test(await text(p, '.zusage .spaet-hinweis')), n + ': Hinweis vor dem Absagen');
-  await p.click('.zusage [value=ab]'); ok(await p.isVisible('.absage-grund'), n + ': Felder offen');
-  ok(/Pflicht/.test(await text(p, '.absage-grund label')) && await text(p, '[name=abgrund] option') === '– bitte wählen –', n + ': als Pflicht beschriftet');
-  await p.click('.zusage [value=absenden]'); ok(!s.zusagen.length && /Grund wählen/.test(await text(p, '.zusage .meldung')), n + ': ohne Grund nichts gesendet');
-  await p.selectOption('[name=abgrund]', 'sonstiges'); await p.click('.zusage [value=absenden]'); ok(!s.zusagen.length && /kurz schreiben/.test(await text(p, '.zusage .meldung')), n + ': „Sonstiges“ braucht Text');
-  await p.$eval('.zusage', (e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/absage-${n}.png` });
+  ok(/12 Stunden.*Begründung/.test(await text(p, '.zl-gross .spaet-hinweis')), n + ': Hinweis vor dem Absagen');
+  await p.click(zw('aendern')); await p.click(zw('ab')); ok(await p.isVisible('.zl-gross .zl-gruende'), n + ': Gründe offen');
+  ok(!(await p.$(zw('g-'))) && await p.isVisible('.zl-gross .spaet-hinweis'), n + ': „Ohne Angabe“ fehlt, der Hinweis sagt warum');
+  await p.click(zw('g-sonstiges')); await p.click(zw('senden')); ok(!s.zusagen.length && /kurz schreiben/.test(await text(p, '.zl-gross .meldung')), n + ': „Sonstiges“ braucht Text');
+  await p.$eval('.zl-gross', (e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/absage-${n}.png` });
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), n + ': nicht zu breit');
-  await p.selectOption('[name=abgrund]', 'verletzt'); await p.fill('[name=abtext]', 'Knöchel'); await p.click('.zusage [value=absenden]'); await p.waitForSelector('.zusage [value=ab].gewaehlt');
-  ok(s.zusagen.length === 1 && s.zusagen[0].grund === 'verletzt' && s.zusagen[0].kommentar === 'Knöchel', n + ': mit Grund gesendet'); await s.zu();
-  // Zusage still zurücknehmen führt zu den Feldern; „Krank“ ist schon ein Grund
-  s = await seite(browser, opt); p = s.p; await p.click('.zusage [value=zu]'); ok(await p.isVisible('.absage-grund') && !s.zusagen.length, n + ': Zusage zurücknehmen fragt nach dem Grund');
-  await p.click('.zusage [value=krank]'); await p.waitForSelector('.zusage [value=krank].gewaehlt'); ok(s.zusagen.length === 1 && s.zusagen[0].grund === 'krank', n + ': Krank mit einem Tipp'); await s.zu();
+  await p.fill('[name=zltext]', 'Zug verpasst'); await p.click(zw('senden')); await p.waitForSelector('.zl-gross .zl-ab'); await p.waitForTimeout(200);
+  ok(s.zusagen.length === 1 && s.zusagen[0].grund === 'sonstiges' && s.zusagen[0].kommentar === 'Zug verpasst', n + ': mit Grund gesendet'); await s.zu();
+  // Zusage still zurücknehmen führt zu den Gründen; der Tipp auf „Krank“ reicht
+  s = await seite(browser, opt); p = s.p; await p.click(zw('aendern')); await p.click(zw('weg')); ok(await p.isVisible('.zl-gross .zl-gruende') && !s.zusagen.length, n + ': Zusage zurücknehmen fragt nach dem Grund');
+  await p.click(zw('g-krank')); await p.waitForSelector('.zl-gross .zl-ab'); await p.waitForTimeout(200); ok(s.zusagen.length === 1 && s.zusagen[0].grund === 'krank', n + ': Krank mit einem Tipp'); await s.zu();
   // Nicht angemeldet oder noch früh genug: wie bisher freiwillig
   for (const [was, t] of [['nicht angemeldet', { meineAntwort: '' }], ['13 h vorher', { grundAb: JETZT + H }]]) {
     s = await seite(browser, opt, t); p = s.p; ok(!(await p.$('.spaet-hinweis')), n + ': ' + was + ' – kein Hinweis');
-    await p.click('.zusage [value=ab]'); await p.click('.zusage [value=absenden]'); await p.waitForSelector('.zusage [value=ab].gewaehlt'); ok(s.zusagen[0].grund === '', n + ': ' + was + ' – ohne Grund'); await s.zu();
+    if (t.grundAb) await p.click(zw('aendern'));
+    await p.click(zw('ab')); await p.click(zw('g-')); await p.waitForSelector('.zl-gross .zl-ab'); await p.waitForTimeout(200); ok(s.zusagen.length === 1 && s.zusagen[0].grund === '', n + ': ' + was + ' – ohne Grund'); await s.zu();
   }
-  // Seite war schon offen, dann läuft die Zeit ab
-  s = await seite(browser, opt, { grundAb: JETZT + H }); p = s.p; await p.clock.fastForward(2 * H); await p.waitForSelector('form.zusage');
-  await p.click('.zusage [value=ab]'); await p.click('.zusage [value=absenden]'); ok(!s.zusagen.length && /Grund wählen/.test(await text(p, '.zusage .meldung')), n + ': Zeit beim Tippen zählt'); await s.zu();
-  // Uhr am Gerät geht falsch: der Server lehnt ab, die Felder werden zur Pflicht
-  s = await seite(browser, opt, { grundAb: JETZT + H }); p = s.p; s.streng = true; await p.click('.zusage [value=ab]'); await p.click('.zusage [value=absenden]'); await p.waitForSelector('.zusage .meldung.fehler');
-  ok(await p.isVisible('.absage-grund') && /Pflicht/.test(await text(p, '.absage-grund label')), n + ': Server verlangt den Grund, Felder bleiben offen'); await s.zu();
+  // Gründe waren schon offen, dann läuft die Zeit ab
+  s = await seite(browser, opt, { grundAb: JETZT + H }); p = s.p; await p.click(zw('aendern')); await p.click(zw('ab')); await p.waitForSelector(zw('g-'));
+  await p.evaluate((ms) => { const echt = Date.now; Date.now = () => echt() + ms; }, 2 * H);
+  await p.click(zw('g-')); await p.waitForTimeout(200); ok(!s.zusagen.length && /Grund wählen/.test(await text(p, '.zl-gross .meldung')) && !(await p.$(zw('g-'))), n + ': Zeit beim Tippen zählt'); await s.zu();
+  // Uhr am Gerät geht falsch: der Server lehnt ab, dann braucht es den Grund
+  s = await seite(browser, opt, { grundAb: JETZT + H }); p = s.p; s.streng = true; await p.click(zw('aendern')); await p.click(zw('ab')); await p.click(zw('g-')); await p.waitForSelector('.zl-gross .meldung.fehler');
+  ok(await p.isVisible('.zl-gross .zl-gruende') && !(await p.$(zw('g-'))) && /Begründung/.test(await text(p, '.zl-gross .meldung')), n + ': Server verlangt den Grund, Gründe bleiben offen');
+  await p.click(zw('g-schule')); await p.waitForSelector('.zl-gross .zl-ab'); await p.waitForTimeout(200); ok(s.zusagen.length === 2 && s.zusagen[1].grund === 'schule', n + ': danach mit Grund gesendet'); await s.zu();
   // Automatisch zugesagt zählt als angemeldet; eigene Zusage zurücknehmen bleibt erlaubt, weil sie automatisch weiter gilt
-  s = await seite(browser, opt, { standard: 'zu', meineAuto: true }); p = s.p; await p.click('.zusage [value=ab]'); await p.click('.zusage [value=absenden]'); ok(!s.zusagen.length, n + ': automatisch zugesagt – Grund nötig'); await s.zu();
-  s = await seite(browser, opt, { standard: 'zu' }); p = s.p; await p.click('.zusage [value=zu]'); await p.waitForTimeout(300); ok(s.zusagen.length === 1 && s.zusagen[0].antwort === '', n + ': gilt automatisch weiter – ohne Grund'); await s.zu();
+  s = await seite(browser, opt, { standard: 'zu', meineAuto: true }); p = s.p; await p.click(zw('ab')); ok(await p.isVisible('.zl-gross .zl-gruende') && !(await p.$(zw('g-'))) && !s.zusagen.length, n + ': automatisch zugesagt – Grund nötig'); await s.zu();
+  s = await seite(browser, opt, { standard: 'zu' }); p = s.p; await p.click(zw('aendern')); await p.click(zw('weg')); await p.waitForTimeout(300); ok(s.zusagen.length === 1 && s.zusagen[0].antwort === '', n + ': gilt automatisch weiter – ohne Grund'); await s.zu();
 }
 (async () => {
   const nur = process.argv[4], browser = await chromium.launch();

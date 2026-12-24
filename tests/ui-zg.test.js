@@ -79,7 +79,7 @@ async function variante(browser, name, opt, dunkel) {
   await page.click('.beitrag-bezahlt'); await page.waitForFunction(() => /bezahlt/.test(document.querySelector('.beitrag-bezahlt').textContent)); ok(aufrufe.filter((a) => a.aktion === 'mitgliedBezahlt').pop().wert === false, t + ': und zurück');
   await gehe('fin-sponsoren', 'details.fin-gruppe[open] [data-fin-neu=Sponsoren]'); ok(location0(page) === '#finanzen', t + ': alter Link #fin-sponsoren klappt die Gruppe in der Übersicht auf');
   const sp = page.locator('details.fin-gruppe', { has: page.locator('[data-fin-neu=Sponsoren]') });
-  ok((await page.$$('.fin-buchungen .fin-eintrag')).length === 2 && !(await page.$('.fin-buchungen b')) && !!(await page.$('.fin-buchungen a[href^="https://drive"]')), t + ': Einträge aus dem Sheet, sicher dargestellt'); await bild('4-sponsoren');
+  ok(await sp.locator('.fin-eintrag').count() === 2 && !(await page.$('.fin-buchungen b')) && !!(await page.$('.fin-buchungen a[href^="https://drive"]')), t + ': Einträge aus dem Sheet, sicher dargestellt'); await bild('4-sponsoren');
   { const e1 = page.locator('.fin-eintrag', { hasText: 'Raiffeisenbank' }); if (!(await e1.evaluate((d) => d.open))) await e1.locator('summary').click(); const tx = await e1.textContent();
     ok(/Sponsor \/ Firma/.test(tx) && /Datum/.test(tx) && /Art/.test(tx) && /Kontakt–/.test(tx) && /Einnahmen/.test(tx) && /Notiz/.test(tx), t + ': Karte zeigt alle Kriterien, auch leere'); await e1.scrollIntoViewIfNeeded(); await bild('4b-karte');
     ok(await e1.evaluate((d) => { const k = [...d.querySelectorAll('button')]; return /Löschen/.test(k[k.length - 1].textContent) && k[k.length - 1].getBoundingClientRect().bottom > d.getBoundingClientRect().bottom - 30; }), t + ': Löschen ganz unten');
