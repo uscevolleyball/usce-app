@@ -1620,6 +1620,7 @@ function seiteZeichnen() {
   $('seite').dataset.seite = name;
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
+  storysLaden();   // 0.9.82 (fans.js)
 }
 
 window.addEventListener('hashchange', seiteZeichnen);
@@ -1632,7 +1633,7 @@ function seiteStart(b) {
     .concat((b.rollen || []).indexOf('buffet') >= 0 ? ['buffet'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
-  return `<section class="karte">
+  return `${STORY_PLATZ}<section class="karte">
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
     </section>
@@ -1667,7 +1668,7 @@ function newsZeit(n) {
 }
 
 function newsEintrag(n, darf) {
-  if (n.art === 'insta') return `<li class="news-eintrag news-insta">${instaBeitrag({ id: n.insta, link: n.url, titel: n.titel, zeit: newsZeit(n), text: n.text || '' })}</li>`;   // 0.9.58
+  if (n.art === 'insta') return instaHinweis(newsZeit(n));   // 0.9.82
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
     : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
@@ -1754,13 +1755,12 @@ async function newsLaden(b) {
     newsDaten = r;
     aufgabenZeichnen(darf && r ? r.aufgaben : null);
     vertretungZeichnen(a === 'trainer' && r ? r.vertretung : null, b);
-    const liste = (r && r.news) || [];
+    const liste = instaNurHinweis((r && r.news) || []);
     if (!liste.length && !darf) { ziel.innerHTML = ''; return; }
     ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2>
         ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
         ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
         ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
-    instaBilderLaden(ziel);   // 0.9.49
     if (!darf) return;
     const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
     const formOeffnen = (n) => {
