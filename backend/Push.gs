@@ -75,7 +75,7 @@ function appPushEreignis_(art, d) {
     var obmann = function () { alle.forEach(function (u) { if (u.rollen.indexOf('obmann') >= 0) an[u.email] = true; }); };
 
     if (art === 'absage') {
-      // 0.9.84: Mitglieder stehen in „Spielt in“, nicht in „Kader“ – gemeinsame Suche in Verein.gs
+      // 0.9.85: Mitglieder stehen in „Spielt in“, nicht in „Kader“ – gemeinsame Suche in Verein.gs
       var t = d.t, wen = appBetroffene_(appDatei_()).termin(t, d.einsatz);
       obmann();
       wen.trainer.concat(wen.spieler).forEach(function (e) { an[e] = true; });

@@ -31,6 +31,8 @@
     'Mein Kader muss aktiv …': 'My squad has to actively …', 'Umschalten': 'Switch', 'Ohne eigene Antwort': 'Without an answer', 'gilt automatisch als zugesagt': 'counts as accepted', 'bleibt uneingetragen': 'stays unanswered',
     'Weniger als 12 Stunden bis zum Training: Absagen geht nur mehr mit Begründung.': 'Less than 12 hours until the session: you can only decline with a reason.',
     // 0.9.49: Fans, Instagram
+    'Neuer Beitrag auf Instagram': 'New post on Instagram', 'Im Reiter Instagram ansehen': 'View it in the Instagram tab',
+    'Neue Story': 'New story', 'Neue Story ansehen': 'View new story', 'Story ansehen': 'View story', 'Auf Instagram ansehen': 'View on Instagram', '▶ Video auf Instagram ansehen': '▶ Watch video on Instagram', 'Vorherige Story': 'Previous story', 'Nächste Story': 'Next story',   // 0.9.82
     'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
     'Mein Foto': 'My photo',
     'Sperren': 'Block', 'Freigeben': 'Unblock', 'Zurückziehen': 'Withdraw', 'Auf Instagram folgen': 'Follow on Instagram', 'Mein Fan-Zugang': 'My fan access', 'Zugang löschen': 'Delete access', 'Welche Teams interessieren dich?': 'Which teams are you interested in?', 'Dein Name': 'Your name',

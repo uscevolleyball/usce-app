@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.84';
+const APP_VERSION = '0.9.85';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -489,7 +489,7 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -526,7 +526,7 @@ function vorladeAnfragen(b, seite) {
   const a = ansicht(b), monat = jkMonat || (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0'); })();
   const termine = () => (TERMIN_ROLLEN.some((r) => hatRolle(b, r)) ? [['termine', termineAnfrage(b, true).daten, 60000]] : []);
   return ({
-    start: () => (a === 'fan' ? [['fan'], ['instagram']] : a === 'kassier' ? [['kassa']] : [['news', { ansicht: a }]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
+    start: () => (a === 'fan' ? [['fan'], ['instagram']] : a === 'kassier' ? [['kassa']] : [['news', newsAnfrage(a)]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
     termine,
     spieltage: () => [[a === 'fan' ? 'fan' : 'spieltage']],
     events: () => [[a === 'fan' ? 'fan' : 'events']],
@@ -1620,6 +1620,7 @@ function seiteZeichnen() {
   $('seite').dataset.seite = name;
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
+  storysLaden();   // 0.9.82 (fans.js)
 }
 
 window.addEventListener('hashchange', seiteZeichnen);
@@ -1632,12 +1633,14 @@ function seiteStart(b) {
     .concat((b.rollen || []).indexOf('buffet') >= 0 ? ['buffet'] : []).map((r) => `<span class="marke">${esc(ROLLEN_NAME[r])}</span>`).join(' ');
   // Trainer:innen/Obmann ohne Mitgliederansicht werden einmal gefragt; nach „Nein“ oder dem Einschalten verschwindet die Karte
   const frage = !hatRolle(b, 'spieler') && (hatRolle(b, 'trainer') || hatRolle(b, 'obmann')) && lesen('usce.mitgliedFrage') !== 'nein';
-  const mitErstem = ansicht(b) === 'spieler' && TERMIN_ROLLEN.some((r) => hatRolle(b, r));   // 0.9.84: nächstes Training ganz oben
-  return `<section class="karte"${mitErstem ? ' id="startErstes"' : ''}>
+  const mitErstem = ansicht(b) === 'spieler' && TERMIN_ROLLEN.some((r) => hatRolle(b, r));   // 0.9.85: nächstes Training ganz oben
+  return `${STORY_PLATZ}<section class="karte"${mitErstem ? ' id="startErstes"' : ''}>
       <h2 class="hallo">Hallo ${esc(kindVorname(b) || b.vorname || b.name)}</h2>
       ${rollen ? '' : '<p class="hinweis">Keine Rolle hinterlegt</p>'}
       ${mitErstem ? '<div id="startErstesInhalt"><p class="hinweis">Wird geladen …</p></div>' : ''}
     </section>
+    <div id="startAufgaben"></div>
+    <div id="startVertretung"></div>
     <div id="startNews"></div>
     <div id="startCamp"></div>
     <div id="startLaeuft"></div>
@@ -1667,7 +1670,7 @@ function newsZeit(n) {
 }
 
 function newsEintrag(n, darf) {
-  if (n.art === 'insta') return `<li class="news-eintrag news-insta">${instaBeitrag({ id: n.insta, link: n.url, titel: n.titel, zeit: newsZeit(n), text: n.text || '' })}</li>`;   // 0.9.58
+  if (n.art === 'insta') return instaHinweis(newsZeit(n));   // 0.9.82
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
     : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
@@ -1706,6 +1709,45 @@ function newsFormular(n, kaderListe) {
 
 let newsDaten = null;
 
+/** 0.9.84: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
+function newsAnfrage(a) { return a === 'obmann' ? { ansicht: a, aufgaben: true } : { ansicht: a }; }
+
+const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕' };
+
+/** 0.9.84 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
+function aufgabenZeichnen(liste) {
+  const ziel = $('startAufgaben');
+  if (!ziel) return;
+  if (!liste) { ziel.innerHTML = ''; return; }
+  ziel.innerHTML = `<section class="karte karte-aufgaben"><h2>Zu erledigen</h2>
+      ${liste.length ? `<ul class="aufgaben">${liste.map((x) => `<li><a class="aufgabe" href="${esc(x.link)}"><span class="news-icon" aria-hidden="true">${AUFGABEN_ICON[x.art] || '•'}</span>
+        <span class="aufgabe-text"><strong>${esc(x.titel)}</strong><span class="hinweis klein">${esc(x.text)}</span></span><span class="aufgabe-pfeil" aria-hidden="true">›</span></a></li>`).join('')}</ul>`
+    : '<p class="hinweis">Gerade ist nichts offen.</p>'}</section>`;
+}
+
+/** 0.9.84: Anfragen „Vertretung gesucht“ für Trainer:innen, die zu dieser Zeit frei sind. Die erste Zusage gilt. */
+function vertretungZeichnen(liste, b) {
+  const ziel = $('startVertretung');
+  if (!ziel || ziel.querySelector('button:disabled')) return;   // gerade wird gespeichert
+  if (!liste || !liste.length) { ziel.innerHTML = ''; return; }
+  ziel.innerHTML = `<section class="karte karte-hinweis karte-vertretung"><h2>Vertretung gesucht</h2>${liste.map((t) => `<form class="vt-anfrage" data-id="${esc(t.id)}">
+      <strong>${esc(t.training)}</strong><span>${esc(datumText(t.datum))} · ${esc(t.beginn)}–${esc(t.ende)}</span>
+      <span class="hinweis klein">${[t.ort, t.haupt ? 'für ' + t.haupt : ''].filter(Boolean).map(esc).join(' · ')}</span>
+      ${t.text ? `<span class="vt-text">„${esc(t.text)}“</span>` : ''}
+      <button type="submit" class="pb-knopf"><span>Ich übernehme</span></button><p class="meldung" role="status" aria-live="polite"></p></form>`).join('')}
+      <p class="hinweis klein">Wer zuerst zusagt, ist eingetragen. Die Stunden kommen in deine Trainerdatei.</p></section>`;
+  ziel.querySelectorAll('.vt-anfrage').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await schreibAnfrage(f, 'vertretungZusagen', { id: f.dataset.id });
+    if (r.fehler === 'SITZUNG') return;
+    if (r.ok || r.fehler === 'STATUS') {   // eingetragen, oder jemand war schneller: Anfrage weg
+      kurzMeldung(r.text, !r.ok);
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'prae', 'eingaben', 'news-trainer');
+      if ($('startVertretung') && benutzer === b) { startLaden.nurDaten = true; startLaden(b); startLaden.nurDaten = false; }
+    }
+  }));
+}
+
 async function newsLaden(b) {
   const ziel = $('startNews');
   if (!ziel) return;
@@ -1713,14 +1755,15 @@ async function newsLaden(b) {
   const zeichne = (r) => {
     if (!$('startNews')) return;
     newsDaten = r;
-    const liste = (r && r.news) || [];
+    aufgabenZeichnen(darf && r ? r.aufgaben : null);
+    vertretungZeichnen(a === 'trainer' && r ? r.vertretung : null, b);
+    const liste = instaNurHinweis((r && r.news) || []);
     if (!liste.length && !darf) { ziel.innerHTML = ''; return; }
     ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2>
         ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
         ${darf ? '<div id="newsBearbeiten"><button type="button" class="knopf knopf-klein" id="knopfNewsNeu">+ News / Veranstaltung</button></div>' : ''}
         ${darf ? '<p class="meldung" id="newsMeldung" role="status" aria-live="polite"></p>' : ''}</section>`;
-    instaBilderLaden(ziel);   // 0.9.49
-    newsDoppelteAus();        // 0.9.84
+    newsDoppelteAus();        // 0.9.85
     if (!darf) return;
     const kaderListe = (r && r.kaderListe) || (lesenJson(DATEN_PREFIX + 'termine-alle') || {}).kaderListe || [];
     const formOeffnen = (n) => {
@@ -1751,7 +1794,7 @@ async function newsLaden(b) {
   };
   const alt = lesenJson(DATEN_PREFIX + 'news-' + a);
   if (alt) zeichne(alt);
-  const r = await api('news', { token: lesen(SPEICHER.token), ansicht: a });
+  const r = await api('news', Object.assign({ token: lesen(SPEICHER.token) }, newsAnfrage(a)));
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { if (!alt && darf) zeichne({ news: [] }); return; }
   schreiben(DATEN_PREFIX + 'news-' + a, JSON.stringify(r));
@@ -1960,7 +2003,7 @@ function trainerTeamBinden(ziel, t) {
   const ANWENDEN = {
     zweitTrainer: (d) => { t.zweit = d.name; t.trainer = (t.trainer || []).filter((x) => x.funktion !== '2. Trainer:in').concat(d.name ? [{ funktion: '2. Trainer:in', name: d.name }] : []); },
     assistenz: (d) => { t.assistenz = d.namen.slice(); },
-    terminErsatz: (d) => { t.gefuehrtVon = t.leitung = d.ersatz; t.assistenz = (t.assistenz || []).filter((n) => n !== d.ersatz); if (t.zweit === d.ersatz) t.zweit = ''; t.kannErsatzEntfernen = true; t.kannAssistenz = false; },
+    terminErsatz: (d) => { t.gefuehrtVon = t.leitung = d.ersatz; t.assistenz = (t.assistenz || []).filter((n) => n !== d.ersatz); if (t.zweit === d.ersatz) t.zweit = ''; t.kannErsatzEntfernen = true; t.kannAssistenz = false; t.kannVertretung = false; t.vertretungGesucht = null; },
     ersatzEntfernen: () => { t.gefuehrtVon = ''; t.leitung = t.haupt; t.kannErsatzEntfernen = false; t.kannAssistenz = false; }
   };
   const senden = (aktion, daten) => {
@@ -2118,6 +2161,18 @@ function terminAktionen(t) {
   if (!team && t.kannErsatzEntfernen) {
     teile.push(`<form class="ersatz-weg" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Vertretung entfernen</button>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  }
+  if (t.vertretungGesucht || t.kannVertretung) {   // 0.9.84
+    const selbst = benutzer && t.haupt === benutzer.name;
+    teile.push(t.vertretungGesucht ? `<form class="vertretung-aus vt-laeuft" data-id="${esc(t.id)}"><p><strong>🙋 Vertretung gesucht</strong>${t.vertretungGesucht.text ? ` · „${esc(t.vertretungGesucht.text)}“` : ''}</p>
+        <p class="hinweis klein">Wer zuerst zusagt, wird automatisch eingetragen. Bis dahin bleibt das Training bei ${selbst ? 'dir' : esc(t.haupt || 'niemandem')}.</p>
+        ${t.kannVertretung ? '<button type="submit" class="knopf knopf-leise knopf-klein">Suche beenden</button>' : ''}<p class="meldung" role="status" aria-live="polite"></p></form>`
+      : `<details class="aktion aktion-neutral"><summary>${selbst ? 'Ich kann nicht: Vertretung suchen' : 'Vertretung suchen'}</summary>
+        <form class="vertretung" data-id="${esc(t.id)}">
+          <label>Nachricht (optional)<input type="text" name="text" maxlength="160" placeholder="z. B. Trainingsplan schicke ich dir"></label>
+          <p class="hinweis klein">Alle Trainer:innen, die zu dieser Zeit frei sind, bekommen eine Benachrichtigung. Die erste Zusage wird eingetragen, samt Stunden.</p>
+          <button type="submit" class="knopf knopf-klein">Trainer:innen fragen</button>
+          <p class="meldung" role="status" aria-live="polite"></p></form></details>`);
   }
   if (t.kannAbsagen) {
     const mitStunden = !t.spielerTraining;
@@ -2576,7 +2631,7 @@ function terminKarte(t, mitLeiste) {
       ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}</a>`;
 }
 
-/** 0.9.84: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
+/** 0.9.85: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
 function terminKarteMitAntwort(t) {
   return zusageMoeglich(t) ? `<div class="tk-mit" style="--farbe:${kaderFarbe(t)}">${terminKarte(t, true)}${zusageLeiste(t)}</div>` : terminKarte(t);
 }
@@ -2919,6 +2974,8 @@ function termineLaden(b) {
     binden('zuruecknehmen', (f) => schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden));
     binden('durchgefuehrt', (f) => schreibAnfrage(f, 'terminDurchgefuehrt', { id: f.dataset.id }, neuLaden));   // 0.9.32
     binden('ersatz', (f) => { if (f.ersatz.value) schreibAnfrage(f, 'terminErsatz', { id: f.dataset.id, ersatz: f.ersatz.value }, neuLaden); });
+    binden('vertretung', (f) => schreibAnfrage(f, 'vertretungSuchen', { id: f.dataset.id, text: f.text.value.trim() }, (r2) => { kurzMeldung(r2.text); neuLaden(r2); }));   // 0.9.84
+    binden('vertretung-aus', (f) => schreibAnfrage(f, 'vertretungSuchen', { id: f.dataset.id, aus: true }, (r2) => { kurzMeldung(r2.text); neuLaden(r2); }));
     binden('ersatz-weg', (f) => schreibAnfrage(f, 'ersatzEntfernen', { id: f.dataset.id }, neuLaden));
     binden('assistenz', (f) => {
       const namen = Array.from(f.querySelectorAll('input[name=assistenz]:checked')).map((x) => x.value);
@@ -2977,8 +3034,8 @@ async function campHinweisLaden() {
     ${offen.length && !c.vorbei && c.frei !== 0 ? `<p><a class="knopf knopf-klein" href="#profil">${offen.length === 1 ? esc(offen[0]) + ' anmelden' : 'Jetzt anmelden'}</a></p>` : ''}</section>`;
 }
 
-function startLaden(b) {
-  if (istFan(b)) { fanStartLaden(b); return; }   // 0.9.49
+/** Knöpfe der Startseite, einmal je Aufbau. */
+function startKnoepfe() {
   if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fs = $('formSpielerRolle');
   if (fs) fs.addEventListener('submit', (e) => {
@@ -2996,6 +3053,11 @@ function startLaden(b) {
     if ($('mitgliedFrage')) $('mitgliedFrage').remove();
   });
   fanKarteLaden();   // 0.9.49
+}
+
+function startLaden(b) {
+  if (istFan(b)) { fanStartLaden(b); return; }   // 0.9.49
+  if (!startLaden.nurDaten) startKnoepfe();
   newsLaden(b);
   if (ansicht(b) === 'spieler') campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
@@ -3015,7 +3077,7 @@ function startTermineLaden(b) {
       ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return;
     }
     laufendZeigen(r.termine);
-    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.84
+    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.85
     startErstesZeichnen(erste);
     const naechste = alle.filter((t) => !erste.includes(t)).slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
@@ -3359,8 +3421,51 @@ async function dateiVorbereiten(datei) {
 // ── Hallensperren (Obmann) ──
 
 function seiteHallen() {
-  return '<section class="karte"><h2>Hallen sperren (Jahreskalender)</h2><div id="jkInhalt"><p class="hinweis">Wird geladen …</p></div></section>'
+  return '<div id="sperrFolgen"></div><section class="karte"><h2>Hallen sperren (Jahreskalender)</h2><div id="jkInhalt"><p class="hinweis">Wird geladen …</p></div></section>'
     + '<div id="hallenInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+}
+
+// ── 0.9.84 (Basti 24.12.): Folgen einer Hallensperre – verlegen oder entfallen lassen, alle Betroffenen auf einmal benachrichtigen ──
+
+/** Karte oben im Reiter Hallen, solange Betroffene noch nichts wissen. */
+function sperrFolgenKarte(folgen) {
+  const ziel = $('sperrFolgen');
+  if (!ziel) return;
+  if (!folgen || !folgen.length || nurLesendObmann(benutzer)) { ziel.innerHTML = ''; return; }
+  const aus = folgen.filter((t) => t.art === 'aus').length, an = folgen.length - aus;
+  ziel.innerHTML = `<section class="karte karte-hinweis"><h2>Betroffene noch nicht benachrichtigt</h2>
+      <p>${[aus ? `${aus} ${aus === 1 ? 'Training entfällt' : 'Trainings entfallen'} wegen einer Hallensperre` : '', an ? `${an} ${an === 1 ? 'Training findet' : 'Trainings finden'} doch statt` : ''].filter(Boolean).join(', ')}.</p>
+      <button type="button" class="pb-knopf"><span>Ansehen und benachrichtigen</span></button></section>`;
+  ziel.querySelector('button').addEventListener('click', () => sperrFolgenDialog(folgen));
+}
+
+function sperrFolgenDialog(folgen) {
+  if (!folgen || !folgen.length || document.querySelector('.sf-dialog')) return;
+  const d = finDialog(folgen.length === 1 ? '1 Training betroffen' : `${folgen.length} Trainings betroffen`);
+  d.classList.add('sf-dialog');
+  d.querySelector('.fin-dialog-inhalt').innerHTML = `<form class="formular">
+      <ul class="sf-liste">${folgen.map((t, i) => `<li><label class="auswahl"><input type="checkbox" name="dabei" value="${i}" checked> <span><strong>${esc(t.training)}</strong>
+          <span class="hinweis klein">${esc(datumText(t.datum))} · ${esc(t.beginn)}–${esc(t.ende)} · ${esc(t.ort || t.halle)}</span></span></label>
+        ${t.art === 'an' ? '<p class="sf-an">Findet doch statt</p>'
+    : t.frei.length ? `<select name="halle${i}" aria-label="Was passiert mit ${esc(t.training)}?"><option value="">Entfällt</option>${t.frei.map((h) => `<option value="${esc(h)}">Verlegen: ${esc(HALLEN_NAMEN[h] || h)}</option>`).join('')}</select>`
+      : '<p class="hinweis klein">Entfällt, keine andere Halle ist frei.</p>'}</li>`).join('')}</ul>
+      <p class="hinweis klein">Benachrichtigt werden Spieler:innen, Eltern und Trainer:innen dieser Trainings. Jede Person bekommt nur eine Nachricht.</p>
+      <button type="submit" class="pb-knopf" value="melden">${ikon('haken', 16)}<span>Betroffene benachrichtigen</span></button>
+      <button type="submit" class="pb-knopf pb-knopf-umriss" value="still"><span>Übernehmen ohne Nachricht</span></button>
+      <p class="hinweis klein">Schließt du das Fenster, bleibt es unter „Zu erledigen“ stehen.</p>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`;
+  const f = d.querySelector('form');
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const termine = [...f.querySelectorAll('input[name=dabei]:checked')].map((c) => { const t = folgen[c.value], h = f.elements['halle' + c.value]; return { id: t.id, art: t.art, halle: h ? h.value : '' }; });
+    const m = f.querySelector('.meldung');
+    if (!termine.length) { m.textContent = 'Bitte mindestens ein Training anhaken.'; m.classList.add('fehler'); return; }
+    schreibAnfrage(f, 'sperrMelden', { termine, still: !!e.submitter && e.submitter.value === 'still' }, (r) => {
+      d.zu(); kurzMeldung(r.text);
+      cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler', 'news-obmann');
+      if ($('seite').dataset.seite === 'hallen') seiteZeichnen();
+    }, 120000);
+  });
 }
 
 function hallenLaden() {
@@ -3368,6 +3473,7 @@ function hallenLaden() {
     const ziel = $('hallenInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    sperrFolgenKarte(ausGeraet ? [] : r.folgen);   // 0.9.84
     const tage = {};
     r.sperren.forEach((s) => { (tage[s.datum] = tage[s.datum] || []).push(s); });
     const zeile = (s) => `<li class="sperre${s.geprueft ? '' : ' sperre-offen'}">
@@ -3412,7 +3518,7 @@ function hallenLaden() {
         ${standZeile(r, ausGeraet)}
       </section>`;
     if (ausGeraet) return;
-    const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler'); setTimeout(() => { if ($('seite').dataset.seite === 'hallen') seiteZeichnen(); }, 1200); };
+    const neu = (antwort) => { sperrFolgenDialog(antwort && antwort.folgen); cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler', 'news-obmann'); setTimeout(() => { if ($('seite').dataset.seite === 'hallen') seiteZeichnen(); }, 1200); };
     ziel.querySelectorAll('input[name=ganz]').forEach((c) => {
       const f = c.form, z = f.querySelector('.zeiten');
       const setzen = () => { z.hidden = c.checked; if (c.checked) { f.von.value = ''; f.bis.value = ''; } };
@@ -4609,7 +4715,7 @@ async function jkLaden() {
     jkMonat = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     jkLaden();
   }));
-  const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler'); };
+  const neu = () => { cacheVerwerfen('sperren', 'termine', 'termine-alle', 'termine-spieler', 'news-obmann'); setTimeout(hallenLaden, 1500); };
   ziel.querySelectorAll('.jk-halle').forEach((k) => k.addEventListener('click', async () => {
     const zu = !k.classList.contains('zu'), meld = $('jkMeldung');
     k.disabled = true; meld.textContent = 'Wird gespeichert …'; meld.classList.remove('fehler');
@@ -4617,7 +4723,8 @@ async function jkLaden() {
     k.disabled = false;
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     meld.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); meld.classList.toggle('fehler', !a.ok);
-    if (a.ok) { k.classList.toggle('zu', zu); k.setAttribute('aria-pressed', String(zu)); neu(); setTimeout(jkLaden, 1500); }
+    if (a.ok) { k.classList.toggle('zu', zu); k.setAttribute('aria-pressed', String(zu)); neu(); setTimeout(jkLaden, 1500);
+      if ((a.folgen || []).length) meld.textContent += ' Oben kannst du die Betroffenen benachrichtigen.'; }
   }));
   const fz = $('formJkZeitraum');
   let wert = true;
@@ -4626,7 +4733,7 @@ async function jkLaden() {
     e.preventDefault();
     const hallen = Array.from(fz.querySelectorAll('input[name=halle]:checked')).map((x) => x.value);
     if (!hallen.length) { const m = fz.querySelector('.meldung'); m.textContent = 'Bitte mindestens eine Halle wählen.'; m.classList.add('fehler'); return; }
-    schreibAnfrage(fz, 'jkHalleSetzen', { von: fz.von.value, bis: fz.bis.value, hallen, wert }, () => { neu(); setTimeout(jkLaden, 1500); }, 120000);
+    schreibAnfrage(fz, 'jkHalleSetzen', { von: fz.von.value, bis: fz.bis.value, hallen, wert }, (a) => { neu(); sperrFolgenDialog(a.folgen); setTimeout(jkLaden, 1500); }, 120000);
   });
   ziel.querySelectorAll('form.jk-frei').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
