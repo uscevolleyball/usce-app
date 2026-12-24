@@ -1,5 +1,5 @@
 // Aufruf: TZ=Europe/Vienna node -r ./tests/fixdate.js tests/backend-v.test.js backend/App.gs backend/Verein.gs backend/Kassa.gs
-// 0.9.83: Betroffene eines Trainings, „Vertretung gesucht“, Hallensperren mit Folgen, „Zu erledigen“
+// 0.9.84: Betroffene eines Trainings, „Vertretung gesucht“, Hallensperren mit Folgen, „Zu erledigen“
 // Nutzt die Testdaten aus backend-l.test.js (alles bis „// Spieltage lesen“).
 const fs = require('fs'), path = require('path');
 const quelle = fs.readFileSync(path.join(__dirname, 'backend-l.test.js'), 'utf8').split('\n// Spieltage lesen')[0];

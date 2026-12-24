@@ -2256,7 +2256,7 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .zu-knoepfe { display: flex; gap: 10px; }
 .zu-knoepfe .pb-knopf { flex: 1; min-width: 0; padding: 0 12px; margin: 0; }
 
-/* 0.9.83: Zu erledigen, Vertretung gesucht, Folgen einer Hallensperre */
+/* 0.9.84: Zu erledigen, Vertretung gesucht, Folgen einer Hallensperre */
 .karte-aufgaben { border-color: var(--gold); }
 .aufgaben, .sf-liste { list-style: none; margin: 0; padding: 0; }
 .aufgaben li + li { border-top: 1px solid var(--rand); }

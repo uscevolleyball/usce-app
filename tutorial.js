@@ -130,6 +130,7 @@ const THEMEN = [
     text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
+      'Warst du angemeldet und sagst in den letzten <strong>12 Stunden</strong> vor dem Training ab, gib bitte einen Grund an. Bei <strong>🤒 Krank</strong> reicht der eine Tipp.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' }] },
@@ -210,6 +211,7 @@ const THEMEN = [
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab, dazu, ob dein Kader zusagen oder absagen muss – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
+      'Unabhängig davon gilt für alle Kader: Wer angemeldet war und in den letzten 12 Stunden vor dem Training absagt, muss einen Grund angeben. Den Grund siehst du im Termin bei den Absagen.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-standard', kapitel: 'trainer', titel: 'Muss mein Kader zusagen oder absagen?', seiten: [],
@@ -760,12 +762,14 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.83', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.84', titel: '✨ Update vom 24. Dezember', punkte: [
     { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
     { kapitel: 'obmann', text: 'Hallensperren: Nach dem Eintragen siehst du die betroffenen Trainings, verlegst sie in eine freie Halle oder lässt sie entfallen und benachrichtigst alle Betroffenen mit einem Tipp.', thema: 'o-hallen' },
     { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'fan', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram.' },
+    { kapitel: 'spieler', text: 'Späte Absagen: Warst du angemeldet und sagst in den letzten 12 Stunden vor dem Training ab, gib bitte einen Grund an. Bei „Krank“ reicht wie bisher ein Tipp.', thema: 'zusagen' },
+    { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },

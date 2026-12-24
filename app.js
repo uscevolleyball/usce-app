@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.83';
+const APP_VERSION = '0.9.84';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1707,12 +1707,12 @@ function newsFormular(n, kaderListe) {
 
 let newsDaten = null;
 
-/** 0.9.83: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
+/** 0.9.84: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
 function newsAnfrage(a) { return a === 'obmann' ? { ansicht: a, aufgaben: true } : { ansicht: a }; }
 
 const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕' };
 
-/** 0.9.83 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
+/** 0.9.84 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
 function aufgabenZeichnen(liste) {
   const ziel = $('startAufgaben');
   if (!ziel) return;
@@ -1723,7 +1723,7 @@ function aufgabenZeichnen(liste) {
     : '<p class="hinweis">Gerade ist nichts offen.</p>'}</section>`;
 }
 
-/** 0.9.83: Anfragen „Vertretung gesucht“ für Trainer:innen, die zu dieser Zeit frei sind. Die erste Zusage gilt. */
+/** 0.9.84: Anfragen „Vertretung gesucht“ für Trainer:innen, die zu dieser Zeit frei sind. Die erste Zusage gilt. */
 function vertretungZeichnen(liste, b) {
   const ziel = $('startVertretung');
   if (!ziel || ziel.querySelector('button:disabled')) return;   // gerade wird gespeichert
@@ -2130,13 +2130,26 @@ function regelZeile(t) {
   return `<p class="regel-zeile hinweis klein">${teile.join(' · ')} ${punkte}</p>${hinweis}`;
 }
 
+/** Späte Absage (Basti 24.12.): Wer angemeldet war, braucht ab t.grundAb (12 h vor dem Training) einen Grund. Auch der Server prüft das. */
+const SPAET_GRUND = 'Pflicht, weniger als 12 Stunden bis zum Training';
+function spaeteAbsage(t) { return !!t.grundAb && Date.now() >= t.grundAb && (t.meineAntwort === 'zu' || (t.meineAntwort === 'ab' && !!t.meinGrund)); }
+/** Macht die Grund-Felder eines offenen Formulars zur Pflicht: beim Tippen, wenn die 12 h inzwischen angebrochen sind, oder weil der Server es verlangt. */
+function grundVerlangen(f) {
+  const s = f.abgrund;
+  if (s.dataset.pflicht === '1') return;
+  s.dataset.pflicht = '1';
+  s.previousSibling.textContent = `Grund (${SPAET_GRUND}) `;
+  s.options[0].textContent = '– bitte wählen –';
+  f.abtext.placeholder = 'kurz, z. B. Fieber, Schularbeit';
+}
+
 /** Aktionen je Termin: Zu-/Absage, Training trotzdem, Absagen, Vertretung, Assistenz, Zurücknehmen. */
 function terminAktionen(t) {
   const teile = [];
   if (t.kannZusagen) {
     // 0.9.14: Krank-Knopf, Anmeldefrist/Ampel, Maximum
     const zuGesperrt = t.meineAntwort !== 'zu' && (t.spaetGesperrt || t.voll);
-    const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank';
+    const krank = t.meineAntwort === 'ab' && t.meinGrund === 'krank', spaet = spaeteAbsage(t), pflicht = t.pflicht || spaet;
     teile.push(`<form class="zusage" data-id="${esc(t.id)}"${t.meineAuto ? ' data-auto="1"' : ''}>
         ${regelZeile(t)}
         <div class="zusage-knoepfe" role="group" aria-label="Zu- oder Absage">
@@ -2145,11 +2158,12 @@ function terminAktionen(t) {
           <button type="submit" value="krank" class="knopf knopf-klein ${krank ? 'gewaehlt knopf-warn' : 'knopf-leise'}" aria-pressed="${krank}" title="Meldet dich mit Grund „Krank“ ab">🤒 Krank</button>
         </div>
         ${t.meineAuto ? `<p class="hinweis klein auto-hinweis">Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.</p>` : ''}
+        ${spaet && t.meineAntwort === 'zu' ? '<p class="hinweis klein spaet-hinweis">Weniger als 12 Stunden bis zum Training: Absagen geht nur mehr mit Begründung.</p>' : ''}
         ${t.meineAntwort === 'ab' && t.meinGrund ? `<p class="hinweis klein">Dein Grund: ${esc(ABSAGE_GRUENDE[t.meinGrund] || t.meinGrund)}</p>` : ''}
         <div class="absage-grund" hidden>
-          <label>Grund${t.pflicht ? ' (Pflicht in diesem Kader)' : ''} <select name="abgrund" data-pflicht="${t.pflicht ? '1' : ''}">
-            <option value="">${t.pflicht ? '– bitte wählen –' : 'ohne Angabe'}</option>${Object.keys(ABSAGE_GRUENDE).map((k) => `<option value="${k}">${ABSAGE_GRUENDE[k]}</option>`).join('')}</select></label>
-          <label>Begründung <input name="abtext" maxlength="120" placeholder="${t.pflicht ? 'kurz, z. B. Fieber, Schularbeit' : 'optional'}"></label>
+          <label>Grund${t.pflicht ? ' (Pflicht in diesem Kader)' : spaet ? ` (${SPAET_GRUND})` : ''} <select name="abgrund" data-pflicht="${pflicht ? '1' : ''}">
+            <option value="">${pflicht ? '– bitte wählen –' : 'ohne Angabe'}</option>${Object.keys(ABSAGE_GRUENDE).map((k) => `<option value="${k}">${ABSAGE_GRUENDE[k]}</option>`).join('')}</select></label>
+          <label>Begründung <input name="abtext" maxlength="120" placeholder="${pflicht ? 'kurz, z. B. Fieber, Schularbeit' : 'optional'}"></label>
           <button type="submit" value="absenden" class="knopf knopf-warn knopf-klein">Absage senden</button>
         </div>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
@@ -2177,7 +2191,7 @@ function terminAktionen(t) {
     teile.push(`<form class="ersatz-weg" data-id="${esc(t.id)}"><button type="submit" class="knopf knopf-leise knopf-klein">Vertretung entfernen</button>
         <p class="meldung" role="status" aria-live="polite"></p></form>`);
   }
-  if (t.vertretungGesucht || t.kannVertretung) {   // 0.9.83
+  if (t.vertretungGesucht || t.kannVertretung) {   // 0.9.84
     const selbst = benutzer && t.haupt === benutzer.name;
     teile.push(t.vertretungGesucht ? `<form class="vertretung-aus vt-laeuft" data-id="${esc(t.id)}"><p><strong>🙋 Vertretung gesucht</strong>${t.vertretungGesucht.text ? ` · „${esc(t.vertretungGesucht.text)}“` : ''}</p>
         <p class="hinweis klein">Wer zuerst zusagt, wird automatisch eingetragen. Bis dahin bleibt das Training bei ${selbst ? 'dir' : esc(t.haupt || 'niemandem')}.</p>
@@ -2989,7 +3003,7 @@ function termineLaden(b) {
     binden('zuruecknehmen', (f) => schreibAnfrage(f, 'terminZuruecknehmen', { id: f.dataset.id }, neuLaden));
     binden('durchgefuehrt', (f) => schreibAnfrage(f, 'terminDurchgefuehrt', { id: f.dataset.id }, neuLaden));   // 0.9.32
     binden('ersatz', (f) => { if (f.ersatz.value) schreibAnfrage(f, 'terminErsatz', { id: f.dataset.id, ersatz: f.ersatz.value }, neuLaden); });
-    binden('vertretung', (f) => schreibAnfrage(f, 'vertretungSuchen', { id: f.dataset.id, text: f.text.value.trim() }, (r2) => { kurzMeldung(r2.text); neuLaden(r2); }));   // 0.9.83
+    binden('vertretung', (f) => schreibAnfrage(f, 'vertretungSuchen', { id: f.dataset.id, text: f.text.value.trim() }, (r2) => { kurzMeldung(r2.text); neuLaden(r2); }));   // 0.9.84
     binden('vertretung-aus', (f) => schreibAnfrage(f, 'vertretungSuchen', { id: f.dataset.id, aus: true }, (r2) => { kurzMeldung(r2.text); neuLaden(r2); }));
     binden('ersatz-weg', (f) => schreibAnfrage(f, 'ersatzEntfernen', { id: f.dataset.id }, neuLaden));
     binden('assistenz', (f) => {
@@ -3014,13 +3028,19 @@ function termineLaden(b) {
       const wahl = e.submitter && e.submitter.value;
       const bisher = f.dataset.auto ? null : f.querySelector('.gewaehlt');   // 0.9.67: automatische Antwort ist keine eigene
       const panel = f.querySelector('.absage-grund'), m = f.querySelector('.meldung');
+      const termin = alleTermine(r).find((x) => x.id === f.dataset.id), spaet = !!termin && spaeteAbsage(termin);
+      if (spaet && wahl !== 'krank') grundVerlangen(f);   // Seite war schon offen, als die 12 h angebrochen sind
+      const senden = async (daten, danach) => {
+        const antwort = await schreibAnfrage(f, 'zusage', daten, danach);
+        if (antwort.fehler === 'GRUND' && f.isConnected) { grundVerlangen(f); panel.hidden = false; }
+      };
       if (wahl === 'absenden') {
         // 0.9.8: Absage mit Grund (Pflicht in Leistungskader / U18 T1 / U20 / 2LLD)
         const grund = f.abgrund.value, kommentar = f.abtext.value.trim();
         const pflicht = f.abgrund.dataset.pflicht === '1';
         if (pflicht && !grund) { m.textContent = 'Bitte einen Grund wählen.'; m.classList.add('fehler'); f.abgrund.focus(); return; }
         if (pflicht && grund === 'sonstiges' && !kommentar) { m.textContent = 'Bitte kurz schreiben, warum.'; m.classList.add('fehler'); f.abtext.focus(); return; }
-        schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort: 'ab', grund, kommentar }, geantwortet(f, 'ab', grund));
+        senden({ id: f.dataset.id, antwort: 'ab', grund, kommentar }, geantwortet(f, 'ab', grund));
         return;
       }
       if (wahl === 'krank') {   // 0.9.14: ein Tipp = Absage mit Grund „Krank“; nochmal tippen = zurücknehmen
@@ -3030,7 +3050,9 @@ function termineLaden(b) {
       }
       if (wahl === 'ab' && !(bisher && bisher.value === 'ab') && panel) { panel.hidden = !panel.hidden; if (!panel.hidden) f.abgrund.focus(); return; }
       const antwort = bisher && bisher.value === wahl ? '' : wahl;   // nochmal tippen = Antwort zurücknehmen
-      schreibAnfrage(f, 'zusage', { id: f.dataset.id, antwort }, geantwortet(f, antwort));
+      // Eine Zusage so kurz vorher zurücknehmen ist eine Absage, außer sie gilt danach automatisch weiter
+      if (spaet && !antwort && wahl === 'zu' && termin.standard !== 'zu') { panel.hidden = false; f.abgrund.focus(); return; }
+      senden({ id: f.dataset.id, antwort }, geantwortet(f, antwort));
     });
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
@@ -3451,7 +3473,7 @@ function seiteHallen() {
     + '<div id="hallenInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
 }
 
-// ── 0.9.83 (Basti 24.12.): Folgen einer Hallensperre – verlegen oder entfallen lassen, alle Betroffenen auf einmal benachrichtigen ──
+// ── 0.9.84 (Basti 24.12.): Folgen einer Hallensperre – verlegen oder entfallen lassen, alle Betroffenen auf einmal benachrichtigen ──
 
 /** Karte oben im Reiter Hallen, solange Betroffene noch nichts wissen. */
 function sperrFolgenKarte(folgen) {
@@ -3499,7 +3521,7 @@ function hallenLaden() {
     const ziel = $('hallenInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    sperrFolgenKarte(ausGeraet ? [] : r.folgen);   // 0.9.83
+    sperrFolgenKarte(ausGeraet ? [] : r.folgen);   // 0.9.84
     const tage = {};
     r.sperren.forEach((s) => { (tage[s.datum] = tage[s.datum] || []).push(s); });
     const zeile = (s) => `<li class="sperre${s.geprueft ? '' : ' sperre-offen'}">

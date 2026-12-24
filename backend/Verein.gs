@@ -2091,7 +2091,7 @@ function appNews_(b, a) {
   if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
   try { liste = appKaderNeuNews_(o, b, modus).concat(liste); } catch (x) { console.error('Kader-News: ' + (x && x.stack || x)); }   // 0.9.47
   if (modus === 'obmann') { try { liste = appObmannInfoNews_().concat(liste); } catch (x) { console.error('Info-News: ' + (x && x.stack || x)); } }
-  var aufgaben = modus === 'obmann' && a.aufgaben && !b.nurLesen;   // 0.9.83: stehen dann in „Zu erledigen“ statt in den News (ältere App-Versionen fragen nicht danach)
+  var aufgaben = modus === 'obmann' && a.aufgaben && !b.nurLesen;   // 0.9.84: stehen dann in „Zu erledigen“ statt in den News (ältere App-Versionen fragen nicht danach)
   if (modus === 'obmann' && !aufgaben) { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann' && !aufgaben) { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann' && !aufgaben) { try { liste = appTrikotNews_(o).concat(liste); } catch (x) { console.error('Trikot-News: ' + (x && x.stack || x)); } }   // 0.9.74
@@ -6402,7 +6402,7 @@ function AppInstagramJetzt() {
 }
 
 
-// ═════════════════════════════ 0.9.83 (Basti 24.12.): Zu erledigen, Vertretung gesucht, Hallensperren mit Folgen ═════════════════════════════
+// ═════════════════════════════ 0.9.84 (Basti 24.12.): Zu erledigen, Vertretung gesucht, Hallensperren mit Folgen ═════════════════════════════
 //
 // Vertretung: Die Haupttrainer:in (oder der Obmann) startet die Suche im Termin. Passende Trainer:innen bekommen eine Nachricht und
 // sehen die Anfrage auf Start. Die erste Zusage wird über appTerminErsatz_ eingetragen (samt Stunden). Tab „App-Vertretung“, eine Zeile je Termin.
