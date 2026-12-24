@@ -83,7 +83,8 @@ const THEMEN = [
       { ziel: '#fbSenden', text: 'Absenden – die Nachricht geht als E-Mail an den Verein.' }] },
   { id: 'events', kapitel: 'grund', titel: 'Events und Livestreams', seiten: ['events', 'live'],
     text: ['Reiter <strong>Events</strong>: Heimspiele, Weihnachtsfeier, Grillfest.', 'Reiter <strong>Live</strong>: YouTube-Livestreams unserer Heimspiele und die Bibliothek vergangener Übertragungen.',
-      '<strong>Teilen</strong>: Bei jedem Event und oben im geöffneten Termin (Teamevent, Vereinsfest, Turnier). Danach WhatsApp und die Gruppe auswählen und abschicken. Mitgeschickt werden Titel, Tag, Uhrzeit und Ort, bei Teamevents und Vereinsfesten auch der Link zum Zu- oder Absagen. Den Link kann nur öffnen, wer in der App angemeldet ist.'],
+      '<strong>Teilen</strong>: Bei jedem Event und oben in jedem geöffneten, kommenden Termin, auch bei Trainings. Danach WhatsApp und die Gruppe auswählen und abschicken. Mitgeschickt werden Titel, Tag, Uhrzeit und Ort, bei Terminen auch der Link zum Zu- oder Absagen (nicht bei Heimspielen aus dem Reiter Events). Den Link kann nur nutzen, wer sich anmelden kann und den Termin selbst sieht.',
+      'Am <strong>iPhone</strong> öffnet der Link immer den Browser, nicht die App am Home-Bildschirm. Am <strong>Android</strong>-Handy öffnet er normalerweise die installierte App.'],
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
@@ -196,7 +197,7 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne dein Ferientraining in der Liste. Rechts oben erscheint der Stift ✏️.' }] },
   { id: 't-teamevent', kapitel: 'trainer', titel: 'Teamevent anlegen', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Teamevent“</strong>. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig. Alle Mitglieder und Haupttrainer:innen der gewählten Kader bekommen sofort eine Einladung aufs Handy, wenn sie Benachrichtigungen eingeschaltet haben.',
-      'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Stunden für die PRAE entstehen dadurch keine.',
+      'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Spielst du selbst in einem der Kader, geht das auch in der Traineransicht. Stunden für die PRAE entstehen dadurch keine.',
       'Ändern oder löschen: Teamevent öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, und der Obmann. Kommt dabei ein Kader dazu, wird nur dieser neu eingeladen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
   { id: 't-mixed', kapitel: 'trainer', titel: 'Mixed-Training selbst anlegen', seiten: [],
@@ -690,17 +691,45 @@ function tutUmfang(b) {
   return 'Hier sagst du zu Trainings zu oder ab, siehst News, Events und dein Profil.';
 }
 
+/** Schritte zum Ablegen auf dem Startbildschirm, je Gerät. */
+function tutInstallAnleitung(geraet) {
+  return geraet === 'ios'
+    ? '<ol><li>Unten auf das <strong>Teilen-Symbol</strong> tippen (Quadrat mit Pfeil).</li><li><strong>„Zum Home-Bildschirm“</strong> wählen.</li><li>Oben rechts <strong>„Hinzufügen“</strong>.</li></ol><p class="hinweis klein">Nur in Safari möglich. Erst dann gehen auch Benachrichtigungen.</p>'
+    : geraet === 'android'
+      ? '<ol><li>Oben rechts auf <strong>⋮</strong> tippen.</li><li><strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</li></ol>'
+      : '<p class="hinweis klein">Am Handy: iPhone in Safari über Teilen → „Zum Home-Bildschirm“, Android in Chrome über ⋮ → „App installieren“. Die Anleitung steht auch im Menü ☰.</p>';
+}
+
+/** 0.9.81 (Basti 24.12.): Ein geteilter Termin wurde im Browser geöffnet. Am iPhone kann ein Link nicht in die App springen, darum der Hinweis. */
+function linkFrage() {
+  const geraet = tutGeraet();
+  if (geraet === 'pc') return;
+  const d = document.createElement('dialog');
+  d.className = 'tut-willkommen link-frage';
+  d.innerHTML = `<h2 tabindex="-1" autofocus>Lieber in der App öffnen?</h2>
+    <p><strong>Du hast die App schon?</strong> ${geraet === 'ios' ? 'Öffne sie über das Symbol am Home-Bildschirm. Den Termin findest du dort im Reiter Termine. Direkt aus dem Link kann das iPhone sie leider nicht starten.' : 'Öffne sie über das Symbol am Startbildschirm. Den Termin findest du dort im Reiter Termine.'}</p>
+    <div class="tut-install"><h3>📲 Noch nicht? So holst du sie dir</h3>${tutInstallAnleitung(geraet)}
+      <button type="button" class="knopf knopf-klein" data-link-install hidden>App installieren</button></div>
+    <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" data-link-nie>Nicht mehr fragen</button>
+      <button type="button" class="knopf knopf-klein" data-link-weiter>Im Browser weiter</button></div>`;
+  document.body.appendChild(d);
+  const zu = () => { window.removeEventListener('beforeinstallprompt', angebot); d.close(); d.remove(); };
+  const ik = d.querySelector('[data-link-install]'), angebot = () => { ik.hidden = !installAngebot; };   // Android bietet es oft erst nach dem Laden an
+  angebot(); window.addEventListener('beforeinstallprompt', angebot);
+  ik.addEventListener('click', async () => { try { installAngebot.prompt(); await installAngebot.userChoice; } catch (x) { /* abgebrochen */ } zu(); });
+  d.querySelector('[data-link-weiter]').addEventListener('click', zu);
+  d.querySelector('[data-link-nie]').addEventListener('click', () => { schreiben('usce.linkfrage', 'nein'); zu(); });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
+  d.showModal();
+}
+
 function willkommenZeigen(b, erneut) {
   if (!b || istGast(b) || istFan(b) || b.gesperrt) return;
   if (!erneut && lesen('usce.tutorial.start')) return;
   if (document.querySelector('dialog[open]')) { setTimeout(() => willkommenZeigen(b, erneut), 2500); return; }   // z. B. Pflichtabfrage Trainingsregeln zuerst
   schreiben('usce.tutorial.start', new Date().toISOString().slice(0, 10));
   const geraet = tutGeraet(), installiert = tutIstInstalliert();
-  const anleitung = geraet === 'ios'
-    ? '<ol><li>Unten auf das <strong>Teilen-Symbol</strong> tippen (Quadrat mit Pfeil).</li><li><strong>„Zum Home-Bildschirm“</strong> wählen.</li><li>Oben rechts <strong>„Hinzufügen“</strong>.</li></ol><p class="hinweis klein">Nur in Safari möglich. Erst dann gehen auch Benachrichtigungen.</p>'
-    : geraet === 'android'
-      ? '<ol><li>Oben rechts auf <strong>⋮</strong> tippen.</li><li><strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</li></ol>'
-      : '<p class="hinweis klein">Am Handy: iPhone in Safari über Teilen → „Zum Home-Bildschirm“, Android in Chrome über ⋮ → „App installieren“. Die Anleitung steht auch im Menü ☰.</p>';
+  const anleitung = tutInstallAnleitung(geraet);
   const d = document.createElement('dialog');
   d.className = 'tut-willkommen';
   d.innerHTML = `<h2>Willkommen in der Vereinsapp, ${esc(b.vorname || b.name || '')}!</h2>
@@ -725,10 +754,11 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.80', titel: '✨ Update vom 24. Dezember', punkte: [
-    { kapitel: 'grund', text: 'Events teilen: Mit „Teilen“ schickst du Teamevents, Vereinsfeste und Spieltage z. B. in eure WhatsApp-Gruppe.', thema: 'events' },
+  { version: '0.9.81', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort im geöffneten Termin.', thema: 't-teamevent' },
     { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' }
   ] },
   // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
