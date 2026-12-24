@@ -40,7 +40,7 @@ function fanFilterZeigen(ziel, neu) {
 }
 
 function fanStart(b) {
-  return `<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt!</p></section>
+  return `${STORY_PLATZ}<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt!</p></section>
     <div id="fanNews"></div>
     <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>`;
 }
@@ -62,14 +62,24 @@ async function fanStartLaden() {
   $('fanNaechste').innerHTML = `<h2>Nächste Spiele</h2>${kommend.length ? `<ul class="news-liste ev-liste">${kommend.map(fanSpielHtml).join('')}</ul>` : `<p class="hinweis">Gerade ist kein Spiel ${lieb.length ? 'deiner Teams ' : ''}geplant.</p>`}
     <a class="pb-knopf pb-knopf-umriss" href="#spieltage">Zum Kalender</a>`;
 }
-/** News für Fans: die Instagram-Beiträge der letzten 7 Tage (höchstens 3). */
+/** 0.9.82 (Basti 24.12.): Auf Start steht nur ein Hinweis auf den neuesten Beitrag, 3 Tage lang. Die Beiträge selbst sind im Reiter Instagram. */
+const INSTA_HINWEIS_MS = 3 * 864e5;
+function instaHinweis(zeit) {
+  return `<li class="news-eintrag news-insta"><span class="news-icon" aria-hidden="true"><span class="social-insta">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span></span>
+      <div><strong><a href="#instagram">Neuer Beitrag auf Instagram</a></strong><span class="news-zeit">${esc(zeit)}</span><span class="news-text"><a href="#instagram">Im Reiter Instagram ansehen</a></span></div></li>`;
+}
+/** Höchstens ein Hinweis, und auch aus dem Gerätespeicher nie älter als 3 Tage. */
+function instaNurHinweis(news) {
+  let da = false;
+  return news.filter((n) => n.art !== 'insta' || (!da && Date.now() - Date.parse(n.datum + 'T23:59:59') < INSTA_HINWEIS_MS && (da = true)));
+}
+/** News für Fans: derselbe Hinweis. */
 async function fanNewsLaden() {
   const r = await api('instagram', { token: lesen(SPEICHER.token) }), ziel = $('fanNews');
   if (!ziel || !r.ok) return;
-  const ab = Date.now() - 7 * 864e5, neu = (r.beitraege || []).filter((x) => Date.parse(x.zeit) >= ab).slice(0, 3);
-  if (!neu.length) return;
-  ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2><div class="fan-news">${neu.map((x) => instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })).join('')}</div></section>`;
-  instaBilderLaden(ziel);
+  const neu = (r.beitraege || [])[0];   // neueste zuerst
+  if (!neu || Date.now() - Date.parse(neu.zeit) >= INSTA_HINWEIS_MS) return;
+  ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2><ul class="news-liste">${instaHinweis(datumText(neu.zeit.slice(0, 10)))}</ul></section>`;
 }
 
 // ── Kalender: nur Spiele, dazu das Kalender-Abo ──
@@ -440,7 +450,7 @@ function fanKnoepfe(ziel) {
 // ── Instagram ──
 
 function seiteInstagram() {
-  return `<section class="karte insta-kopf"><span class="insta-knopf insta-gross" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>
+  return `${STORY_PLATZ}<section class="karte insta-kopf"><span class="insta-knopf insta-gross" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>
       <div><h2>USC Eugendorf Volleyball</h2><p class="hinweis klein">@${INSTA_KONTO.replace(/_/g, "_<wbr>")}</p>
       <a class="pb-knopf" href="${INSTA_URL}" target="_blank" rel="noopener noreferrer">Auf Instagram folgen</a></div></section>
     <div id="instaEinrichtung"></div><div id="instaInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>`;
@@ -456,7 +466,7 @@ function instaText(roh) {
   return { kopf, absaetze, tags: Array.from(new Set(tags)) };
 }
 const instaFarbig = (t) => esc(t).replace(/(^|[\s(])([#@][\p{L}\p{N}_.]*[\p{L}\p{N}_])/gu, '$1<span class="insta-tag">$2</span>');
-/** 0.9.61 (Basti 23.12.): je Beitrag eine Nachrichtenblase, die Bild und Text umschließt, Instagram-Zeichen oben im Eck. Für den Reiter und die News. */
+/** 0.9.61 (Basti 23.12.): je Beitrag eine Nachrichtenblase, die Bild und Text umschließt, Instagram-Zeichen oben im Eck. Seit 0.9.82 nur im Reiter Instagram. */
 function instaBeitrag(x) {
   const zeichen = `<span class="insta-knopf insta-klein" aria-hidden="true">${($('instaKnopf') || { innerHTML: '' }).innerHTML}</span>`;
   const t = instaText(x.text), p = (l) => l.map((a) => `<p>${instaFarbig(a)}</p>`).join('');
@@ -474,7 +484,7 @@ async function instagramLaden() {
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
   const e = r.einrichtung;   // nur Ansicht Obmann
-  $('instaEinrichtung').innerHTML = e && (!e.token || e.fehler) ? `<section class="karte karte-hinweis"><p class="hinweis">${e.token ? 'Der letzte Abruf hat nicht geklappt: ' + esc(e.fehler) : 'Die Verbindung zu Instagram ist noch nicht eingerichtet (Token fehlt).'}</p></section>` : '';
+  $('instaEinrichtung').innerHTML = e && (!e.token || e.fehler || e.storys) ? `<section class="karte karte-hinweis"><p class="hinweis">${e.token ? (e.fehler ? 'Der letzte Abruf hat nicht geklappt: ' + esc(e.fehler) : 'Die Storys können noch nicht abgerufen werden: ' + esc(e.storys)) : 'Die Verbindung zu Instagram ist noch nicht eingerichtet (Token fehlt).'}</p></section>` : '';
   ziel.className = r.beitraege.length ? 'insta-raster' : '';
   ziel.innerHTML = r.beitraege.length ? r.beitraege.map((x) => `<article class="insta-beitrag">${instaBeitrag({ id: x.bild ? x.id : '', art: x.art, link: x.link, zeit: datumText(x.zeit.slice(0, 10)), text: x.text })}</article>`).join('')
     : `<section class="karte"><p class="hinweis">Noch keine Beiträge in der App. Bis dahin findest du alles direkt auf Instagram.</p></section>`;
@@ -501,4 +511,96 @@ function instaBilderLaden(ziel) {
   if (!('IntersectionObserver' in window)) { bilder.forEach(setze); return; }
   const io = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { io.unobserve(x.target); setze(x.target.querySelector('img[data-insta]')); } }), { rootMargin: '400px' });
   bilder.forEach((el) => io.observe(el.parentElement));
+}
+
+// ── 0.9.82 (Basti 24.12.): Storys – runder Kreis mit Ring ganz oben (Start und Instagram), Antippen öffnet sie groß ──
+// Gleiche Antwort wie der Reiter Instagram, also keine zusätzliche Abfrage. Ohne laufende Story bleibt der Platz leer.
+// Bilder kommen über die App; Videos zeigen ihr Vorschaubild und laufen auf Instagram.
+
+const STORY_PLATZ = '<div class="story-platz"></div>', STORY_GESEHEN = 'usce.story.gesehen', STORY_DAUER = 6000;
+const storysAktiv = (l) => (Array.isArray(l) ? l : []).filter((x) => Date.now() - Date.parse(x.zeit) < 864e5);
+function storysGesehen() { try { const l = JSON.parse(lesen(STORY_GESEHEN) || '[]'); return Array.isArray(l) ? l : []; } catch (x) { return []; } }
+
+async function storysLaden() {
+  const ziel = document.querySelector('.story-platz');
+  if (!ziel || !benutzer || istGast(benutzer)) return;
+  const platz = DATEN_PREFIX + 'storys';
+  try { storysZeigen(ziel, JSON.parse(lesen(platz) || '[]')); } catch (x) { /* kaputt */ }
+  const r = await api('instagram', { token: lesen(SPEICHER.token) });
+  if (!r.ok) return;
+  schreiben(platz, JSON.stringify(r.storys || []));
+  if (ziel.isConnected) storysZeigen(ziel, r.storys);
+}
+function storysZeigen(ziel, alle) {
+  const l = storysAktiv(alle);
+  if (!l.length) { ziel.innerHTML = ''; return; }
+  const weg = storysGesehen(), neu = l.filter((x) => !weg.includes(x.id)).length;
+  ziel.innerHTML = `<button type="button" class="story-kreis${neu ? ' neu' : ''}" aria-label="${neu ? 'Neue Story ansehen' : 'Story ansehen'}"><span class="story-ring"><img src="emblem/aktuell.png" alt=""></span><span class="story-name">${neu ? 'Neue Story' : 'Story'}</span></button>`;
+  ziel.firstChild.addEventListener('click', () => storyOeffnen(l, () => { if (ziel.isConnected) { storysZeigen(ziel, l); if (ziel.firstChild) ziel.firstChild.focus({ preventScroll: true }); } }));
+  const erste = l.find((x) => !weg.includes(x.id)) || l[0];
+  if (erste.bild) storyBild(erste.id);   // schon holen, damit sie beim Antippen gleich da ist
+}
+const STORY_LAEUFT = {};
+/** Bild einer Story, nur für diese Sitzung im Speicher (nach 24 Stunden ist sie ohnehin weg). */
+function storyBild(id) {
+  if (!STORY_LAEUFT[id]) STORY_LAEUFT[id] = api('instaBild', { token: lesen(SPEICHER.token), id }, 60000).then((r) => {
+    if (r.ok && /^data:image\//.test(r.bild || '')) return r.bild;
+    delete STORY_LAEUFT[id]; return '';
+  });
+  return STORY_LAEUFT[id];
+}
+function storyVor(zeit) {
+  const min = Math.max(1, Math.round((Date.now() - Date.parse(zeit)) / 60000));
+  return min < 60 ? `vor ${min} Min.` : `vor ${Math.floor(min / 60)} Std.`;
+}
+function storyOeffnen(l, danach) {
+  const weg = storysGesehen(), d = document.createElement('dialog');
+  const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let i = Math.max(0, l.findIndex((x) => !weg.includes(x.id))), uhr = 0, rest = 0, seit = 0, gedrueckt = 0;
+  d.className = 'story-dialog'; d.setAttribute('aria-label', 'Story');
+  d.innerHTML = `<div class="story-buehne"><img class="story-bild" alt="" hidden><p class="story-status" role="status"></p>
+      <button type="button" class="story-seite story-zurueck" aria-label="Vorherige Story"></button><button type="button" class="story-seite story-weiter" aria-label="Nächste Story"></button></div>
+    <div class="story-oben"><div class="story-balken" aria-hidden="true">${l.map(() => '<i><b></b></i>').join('')}</div>
+      <div class="story-kopf"><img src="emblem/aktuell.png" alt=""><strong>USC Eugendorf Volleyball</strong><span class="story-zeit"></span>
+      <button type="button" class="story-zu" aria-label="Schließen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+    <div class="story-unten"><a class="pb-knopf" target="_blank" rel="noopener noreferrer"></a></div>`;
+  document.body.appendChild(d);
+  const q = (s) => d.querySelector(s), bild = q('.story-bild'), status = q('.story-status'), balken = Array.from(d.querySelectorAll('.story-balken i'));
+  const halt = () => { if (uhr) { clearTimeout(uhr); uhr = 0; rest -= Date.now() - seit; } d.classList.add('steht'); };
+  const lauf = () => { if (ruhig || uhr || rest <= 0 || !d.open || document.hidden) return; seit = Date.now(); uhr = setTimeout(() => { uhr = 0; zeige(i + 1); }, rest); d.classList.remove('steht'); };
+  const zeige = async (n) => {
+    if (n >= l.length) { d.close(); return; }
+    i = Math.max(0, n);
+    const x = l[i], g = storysGesehen();
+    clearTimeout(uhr); uhr = 0; rest = 0;
+    if (!g.includes(x.id)) schreiben(STORY_GESEHEN, JSON.stringify(g.concat(x.id).slice(-60)));
+    d.classList.add('steht');
+    balken.forEach((b, k) => { b.className = k < i ? 'fertig' : ''; });
+    q('.story-zeit').textContent = storyVor(x.zeit);
+    q('.story-unten a').href = x.link; q('.story-unten a').textContent = x.art === 'Video' ? '▶ Video auf Instagram ansehen' : 'Auf Instagram ansehen';
+    bild.hidden = true; bild.removeAttribute('src'); bild.alt = x.text || 'Story vom USC Eugendorf Volleyball';
+    status.textContent = x.bild ? 'Wird geladen …' : 'Diese Story gibt es nur auf Instagram.';
+    if (l[i + 1] && l[i + 1].bild) storyBild(l[i + 1].id);
+    if (x.bild) {
+      const u = await storyBild(x.id);
+      if (!d.open || l[i] !== x) return;
+      if (u) { bild.src = u; bild.hidden = false; status.textContent = ''; } else status.textContent = 'Das Bild konnte nicht geladen werden.';
+    }
+    rest = STORY_DAUER; void d.offsetWidth; balken[i].className = 'jetzt';
+    if (!gedrueckt) lauf();
+  };
+  // Gedrückt halten = anhalten (wie auf Instagram); ein kurzer Tipp links/rechts blättert
+  let lang = false;
+  q('.story-buehne').addEventListener('pointerdown', () => { gedrueckt = Date.now(); lang = false; halt(); });
+  ['pointerup', 'pointercancel'].forEach((e) => d.addEventListener(e, () => { if (!gedrueckt) return; lang = Date.now() - gedrueckt > 350; gedrueckt = 0; lauf(); }));
+  const tipp = (r) => () => { if (lang) { lang = false; return; } zeige(i + r); };
+  q('.story-zurueck').addEventListener('click', tipp(-1)); q('.story-weiter').addEventListener('click', tipp(1));
+  q('.story-buehne').addEventListener('contextmenu', (e) => e.preventDefault());
+  q('.story-zu').addEventListener('click', () => d.close());
+  d.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') zeige(i + 1); else if (e.key === 'ArrowLeft') zeige(i - 1); });
+  const sicht = () => (document.hidden ? halt() : lauf()), schliessen = () => d.close();
+  document.addEventListener('visibilitychange', sicht); window.addEventListener('hashchange', schliessen);
+  d.addEventListener('close', () => { clearTimeout(uhr); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('hashchange', schliessen); d.remove(); danach(); });
+  d.showModal();
+  zeige(i);
 }
