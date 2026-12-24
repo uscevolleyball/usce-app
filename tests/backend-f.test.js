@@ -639,6 +639,41 @@ assert.ok(!call({ aktion: 'termine', token: basti, alle: true }).termine.some(t 
 assert.strictEqual(call({ aktion: 'newsLoeschen', token: sepp, id: infoId }).fehler, 'ROLLE');
 console.log('0.9.3 News/Veranstaltungen: alle Prüfungen bestanden');
 
+// ── 0.9.78: Teamevents – jede Trainer:in legt sie für mehrere Kader an ──
+{
+  const termine = (token, x) => call(Object.assign({ aktion: 'termine', token }, x)), te = { aktion: 'teameventSpeichern', token: toni, beschreibung: '  Weihnachts-  feier ', datum: iso(plus(5)), beginn: '18:00', kader: [] };
+  const mit = (x) => call(Object.assign({}, te, x));
+  const kaderAlle = termine(basti, { alle: true }).kaderListe, seppK = termine(sepp, { spieler: true }).auswahl.spielt[0], k2 = kaderAlle.filter(k => k !== 'U18' && termine(sepp, { spieler: true }).auswahl.spielt.indexOf(k) < 0)[0];
+  te.kader = ['U18', k2, 'Gibtsnicht', 'U18', 'constructor'];
+  assert.strictEqual(mit({ token: sepp }).fehler, 'ROLLE', 'reine Spieler:innen nicht');
+  assert.ok(!termine(sepp, { spieler: true }).teamevent && termine(toni).teamevent.bis >= iso(plus(42)) && termine(basti, { alle: true }).teamevent);
+  for (const x of [{ beschreibung: ' ' }, { datum: '' }, { datum: iso(plus(-1)) }, { datum: iso(plus(500)) }, { beginn: '' }, { ende: '17:00' }, { ende: 'abc' }, { kader: [] }, { kader: ['Gibtsnicht'] }, { id: 'V|Nxxx' }])
+    assert.strictEqual(mit(x).fehler, 'EINGABE', JSON.stringify(x));
+  let q = mit({}); assert.ok(q.ok && /^V\|N/.test(q.id), JSON.stringify(q));
+  const tid = q.id, zeile = () => NW.z.find(z => 'V|' + z[0] === tid);
+  assert.deepStrictEqual(zeile().slice(1, 12).join('|'), ['Teamevent', 'Weihnachts- feier', de(plus(5)), '18:00', '', '', '', '', 'U18, ' + k2, '', 'Trainer Toni'].join('|'));
+  let t = termine(toni).termine.find(x => x.id === tid);
+  assert.ok(t && t.training === 'Teamevent: Weihnachts- feier' && t.teamevent === 'Weihnachts- feier' && t.kannTeamevent && t.ort === '' && t.ende === '18:00', JSON.stringify(t));
+  assert.ok(termine(basti, { alle: true }).termine.find(x => x.id === tid).kannTeamevent, 'Obmann darf ändern');
+  // Mitglied: nur mit passendem Kader, ohne Bearbeiten
+  assert.ok(!termine(sepp, { spieler: true }).termine.some(x => x.id === tid) && !call({ aktion: 'events', token: sepp }).events.some(x => x.termin === tid), 'fremder Kader sieht es nirgends');
+  assert.ok(call({ aktion: 'events', token: toni }).events.some(x => x.termin === tid));
+  q = mit({ id: tid, kader: ['U18', seppK], ende: '22:30', ort: 'Gasthof Neuwirt', datum: iso(plus(6)) }); assert.ok(q.ok && q.id === tid, JSON.stringify(q));
+  t = termine(sepp, { spieler: true }).termine.find(x => x.id === tid);
+  assert.ok(t && t.kannZusagen && !t.kannTeamevent && t.ort === 'Gasthof Neuwirt' && t.ende === '22:30' && t.datum === iso(plus(6)), JSON.stringify(t));
+  assert.ok(call({ aktion: 'zusage', token: sepp, id: tid, antwort: 'zu' }).ok);
+  assert.deepStrictEqual(termine(toni).termine.find(x => x.id === tid).zusagen.zu, ['Huber Sepp']);
+  // Obmann ändert: angelegt bleibt von Toni; über „News“ geht es nicht; fremde Trainer:in darf nicht
+  assert.ok(mit({ id: tid, token: basti, kader: [seppK] }).ok && zeile()[11] === 'Trainer Toni');
+  assert.strictEqual(call({ aktion: 'newsSpeichern', token: basti, id: tid.slice(2), titel: 'X', datum: iso(plus(3)), von: '17:00' }).fehler, 'EINGABE');
+  q = mit({ token: basti }); const bid = q.id;
+  assert.ok(q.ok && mit({ id: bid }).fehler === 'ROLLE' && call({ aktion: 'teameventLoeschen', token: toni, id: bid }).fehler === 'ROLLE', 'fremdes Teamevent');
+  assert.strictEqual(call({ aktion: 'teameventLoeschen', token: toni, id: 'V|' + infoId }).fehler, 'EINGABE', 'nur Teamevents');
+  assert.ok(call({ aktion: 'teameventLoeschen', token: toni, id: tid }).ok && call({ aktion: 'teameventLoeschen', token: basti, id: bid }).ok && !zeile());
+  assert.ok(!termine(toni).termine.some(x => x.id === tid));
+  console.log('0.9.78 Teamevents: alle Prüfungen bestanden');
+}
+
 // ── 0.9.37: Aufwärmen füllt die Zwischenspeicher der zuletzt aktiven Personen ──
 cache.clear();
 let aw = ctx.AppAufwaermen();

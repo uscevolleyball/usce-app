@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.77',
+  VERSION: '0.9.78',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -246,6 +246,8 @@ function appAusfuehren_(a) {
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
     case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appMixedSpeichern_(b, a); });   // 0.9.60
     case 'mixedLoeschen': return appMitSitzung_(a.token, function (b) { return appMixedLoeschen_(b, a); });
+    case 'teameventSpeichern': return appMitSitzung_(a.token, function (b) { return appTeameventSpeichern_(b, a); });   // 0.9.78
+    case 'teameventLoeschen': return appMitSitzung_(a.token, function (b) { return appTeameventLoeschen_(b, a); });
     case 'terminFreigeben': return appMitSitzung_(a.token, function (b) { return appTerminFreigeben_(b, a); });
     case 'unterschrift':  return appMitSitzung_(a.token, function (b) { return appUnterschrift_(b); });
     case 'unterschriftSpeichern': return appMitSitzung_(a.token, function (b) { return appUnterschriftSpeichern_(b, a); });
@@ -826,6 +828,7 @@ function appTermine_(b, a) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
     if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // 0.9.60: „+ Mixed-Training“
+    if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
     r.assistentenListe = gruppen.assistenten;
     r.ohneTraining = gruppen.ohne;
     r.trainerKoepfe = {};   // 0.9.53: Profilbilder für die Auswahl von Ersatz, 2. Trainer:in und Assistenz
@@ -1181,7 +1184,7 @@ var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fah
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
 var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
-  zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'],
+  zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
   unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], zahlungMelden: ['zm'] };
 var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve

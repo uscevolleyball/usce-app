@@ -42,6 +42,8 @@
     'Social Media': 'Social media', 'Hinzufügen': 'Add', 'Link zum Profil': 'Link to the profile', 'Buffetdienst einteilen': 'Assign snack bar duty',
     'Schon bestätigt? Neu laden': 'Already confirmed? Reload', 'Reaktivierung bestätigen': 'Confirm reactivation', 'Bestätigen': 'Confirm', 'Ablehnen': 'Decline', 'Noch nicht bestätigt.': 'Not confirmed yet.',
     'Trikot-Varianten': 'Jersey designs', 'Nummernvergabe': 'Number assignment',
+    // 0.9.78: Teamevents
+    'Teamevent': 'Team event', 'Ende (optional)': 'End (optional)', 'Ort (optional)': 'Location (optional)', 'Für welche Kader?': 'For which squads?', 'Mehrere möglich': 'Several possible', 'Anlegen': 'Create',
     // Menü
     'Einstellungen': 'Settings', 'Darstellung': 'Appearance', 'Dunkel': 'Dark', 'Hell': 'Light', 'Wie Gerät': 'Like device',
     'Startseite': 'Start page', 'Ansicht beim Öffnen': 'View on opening', 'Zuletzt verwendet': 'Last used',
