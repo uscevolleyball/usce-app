@@ -89,7 +89,8 @@ const THEMEN = [
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
   { id: 'instagram', kapitel: 'grund', titel: 'Instagram', seiten: ['instagram'],
-    text: ['Reiter <strong>Instagram</strong>: die letzten Beiträge von @usc_eugendorf_volleyball. Ein Tipp auf das Bild öffnet den Beitrag auf Instagram.', 'Ganz neue Beiträge stehen eine Woche lang auch in den <strong>News</strong> auf der Startseite.'],
+    text: ['Reiter <strong>Instagram</strong>: die letzten Beiträge von @usc_eugendorf_volleyball. Ein Tipp auf das Bild öffnet den Beitrag auf Instagram.', 'Bei einem neuen Beitrag steht 3 Tage lang ein Hinweis in den <strong>News</strong> auf Start.',
+      '<strong>Storys</strong>: Hat der Verein gerade eine Story, steht ganz oben auf Start und hier ein runder Kreis. Der bunte Ring heißt: noch nicht gesehen. Tipp drauf, rechts tippen blättert weiter, gedrückt halten hält an. Videos laufen auf Instagram.'],
     tour: [{ seite: 'instagram', ziel: '#instaInhalt', text: 'Die neuesten Beiträge des Vereins – Tipp aufs Bild öffnet Instagram.' }] },
   { id: 'fans', kapitel: 'grund', titel: 'Meine Fans', seiten: [],
     text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
@@ -759,6 +760,8 @@ const NEU_IN = [
   { version: '0.9.83', titel: '✨ Update vom 24. Dezember', punkte: [
     { kapitel: 'spieler', text: 'Späte Absagen: Warst du angemeldet und sagst in den letzten 12 Stunden vor dem Training ab, gib bitte einen Grund an. Bei „Krank“ reicht wie bisher ein Tipp.', thema: 'zusagen' },
     { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
+    { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
+    { kapitel: 'fan', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram.' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
