@@ -476,6 +476,7 @@ function teameventDialog(t, r, tag) {
       <label>Ort (optional) <input name="ort" maxlength="120" autocomplete="off" placeholder="z. B. Gasthaus, Adresse" value="${esc(t ? t.ort || '' : '')}"></label>
       <fieldset class="te-kader"><legend>Für welche Kader? <span class="hinweis klein">Mehrere möglich</span></legend>
         <div class="auswahl-gitter">${kader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${an.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <p class="hinweis klein">${neu ? 'Die gewählten Kader bekommen sofort eine Einladung als Benachrichtigung.' : 'Neu dazugekommene Kader bekommen eine Einladung, die anderen keine neue Nachricht.'}</p>
       <p class="meldung" role="status" aria-live="polite"></p>
       <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} ${neu ? 'Anlegen' : 'Speichern'}</button>
       ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-te-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
