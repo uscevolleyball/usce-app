@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.81';
+const APP_VERSION = '0.9.86';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -537,13 +537,12 @@ function vorladeAnfragen(b, seite) {
     beleg: () => [['eingaben'], ['prae']],
     kader: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'trainer' }], ['probeListe']],
     mitglieder: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'obmann' }], ['probeListe']],
-    obmann: () => [['obmann'], ['praeFreigaben', { neu: false }, 90000]],
+    obmann: () => [['obmann'], ['praeFreigaben', { neu: false }, 90000], ['trainergehalt']],
     finanzen: () => [['finanzen', {}, 60000], ['antraege']],   // 0.9.48: eine Antwort für alle Finanz-Reiter
     'fin-beitrag': () => [['finanzen', {}, 60000], ['beitraegeOffen']],
-    'fin-camp': () => [['finanzen', {}, 60000], ['antraege'], ['kassaCamp']],
+    'fin-camp': () => [['finanzen', {}, 60000], ['kassaCamp']],
     ferien: () => [['ferienplan']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
-    gehalt: () => [['finanzen', {}, 60000], ['trainergehalt']],
     anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
     buffet: () => [['buffet']],
     profil: () => (a === 'fan' ? [['fan']] : [['profil'], ['team']].concat(mitUnterschrift(b) ? [['unterschrift']] : [])),
@@ -579,7 +578,8 @@ async function vorladen(b, seiten, nurFehlende) {
 }
 
 /** Stapel (Schlüssel + Reiter), in dem ein Reiter liegt – oder der Reiter allein. */
-function stapelVon(name) {
+function stapelVon(seite) {
+  const name = reiterVon(benutzer, seite);
   const a = Array.from($('navi').querySelectorAll('a.stapel')).find((x) => x.dataset.mitglieder.split(',').includes(name));
   return a ? { id: a.dataset.stapel, seiten: a.dataset.mitglieder.split(',') } : { id: name, seiten: [name] };
 }
@@ -594,7 +594,7 @@ function vorladenStarten(b, nurFehlende) {
   const oben = ansicht(b) === 'spieler' || !ansichtMoeglich(b, 'spieler') ? ['profil'] : [];   // 0.9.66: Profilbild in der Kopfzeile
   const alle = eintraege.filter((e) => !e.stapel).map((e) => e.seite).concat(oben, eintraege.filter((e) => e.stapel).reduce((l, e) => l.concat(e.seiten), []));
   vorladenStand = { zeit: Date.now(), stapel: st.id };
-  vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).filter((s) => s !== jetzt), nurFehlende);
+  vorladen(b, st.seiten.concat(alle.filter((s) => !st.seiten.includes(s))).flatMap((s) => seitenVon(b, s)).filter((s) => s !== jetzt), nurFehlende);
 }
 
 /** Obmann: beim Wechsel in einen anderen Stapel dessen übrige Reiter vorladen. */
@@ -603,7 +603,7 @@ function obmannStapelVorladen(name, immer, nurFehlende) {
   const st = stapelVon(name);
   if (!immer && st.id === vorladenStand.stapel && Date.now() - vorladenStand.zeit < VORRAT_GUELTIG) return;
   vorladenStand = { zeit: Date.now(), stapel: st.id };
-  vorladen(benutzer, st.seiten.filter((s) => s !== name), nurFehlende);
+  vorladen(benutzer, st.seiten.flatMap((s) => seitenVon(benutzer, s)).filter((s) => s !== name), nurFehlende);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -770,14 +770,17 @@ function geraetName() {
 
 let benutzer = null;
 
-// 0.9.48: Finanz-Reiter des Obmanns: [Schlüssel, Titel, Gruppe im Tab „Finanzen“] – Reihenfolge laut Basti (19.12.). Trainergehalt hat den Reiter „gehalt“.
-const FIN_REITER = [
-  ['fin-beitrag', 'Mitgliedsbeitrag', /^mitgliedsbeitr/i], ['fin-sponsoren', 'Sponsoren', /^sponsor/i], ['fin-buffet', 'Buffet-Heimspiele', /^buffet/i],
-  ['fin-events', 'Ausflüge/Events', /^ausfl/i], ['fin-foerderung', 'Förderungen', /^förder/i], ['fin-halle', 'Hallenmiete', /^hallen/i],
-  ['fin-verband', 'Verband & Spielbetrieb', /^verband/i], ['fin-material', 'Material & Dressen', /^material/i], ['fin-turniere', 'Turniere & Fahrten', /^turnier/i],
-  ['fin-ausbildung', 'Aus- & Fortbildung', /^aus- /i], ['fin-versicherung', 'Versicherung & Verwaltung', /^versicherung/i], ['fin-spenden', 'Spenden & Merch', /^spenden/i],
-  ['fin-ruecklagen', 'Rücklagen', /^rücklage/i], ['fin-camp', 'Trainingscamp 2027', /^trainingscamp/i]
+// 0.9.86 (Basti 24.12.): Finanzgruppen aus dem Tab „Finanzen“: [Schlüssel, Titel, Überschrift im Sheet, Block der Übersicht].
+// Eigene Seiten haben nur noch Mitgliedsbeitrag und Trainingscamp (abhaken), alle anderen Gruppen klappen in der Übersicht auf.
+const FIN_GRUPPEN = [
+  ['gehalt', 'Trainergehalt', /^trainergehalt/i, 'Sportbetrieb'],
+  ['fin-beitrag', 'Mitgliedsbeitrag', /^mitgliedsbeitr/i, 'Einnahmen'], ['fin-sponsoren', 'Sponsoren', /^sponsor/i, 'Einnahmen'], ['fin-buffet', 'Buffet-Heimspiele', /^buffet/i, 'Veranstaltungen'],
+  ['fin-events', 'Ausflüge/Events', /^ausfl/i, 'Veranstaltungen'], ['fin-foerderung', 'Förderungen', /^förder/i, 'Einnahmen'], ['fin-halle', 'Hallenmiete', /^hallen/i, 'Sportbetrieb'],
+  ['fin-verband', 'Verband & Spielbetrieb', /^verband/i, 'Sportbetrieb'], ['fin-material', 'Material & Dressen', /^material/i, 'Sportbetrieb'], ['fin-turniere', 'Turniere & Fahrten', /^turnier/i, 'Sportbetrieb'],
+  ['fin-ausbildung', 'Aus- & Fortbildung', /^aus- /i, 'Sportbetrieb'], ['fin-versicherung', 'Versicherung & Verwaltung', /^versicherung/i, 'Verwaltung'], ['fin-spenden', 'Spenden & Merch', /^spenden/i, 'Einnahmen'],
+  ['fin-ruecklagen', 'Rücklagen', /^rücklage/i, 'Verwaltung'], ['fin-camp', 'Trainingscamp', /^trainingscamp/i, 'Veranstaltungen']
 ];
+const FIN_BLOECKE = ['Einnahmen', 'Sportbetrieb', 'Veranstaltungen', 'Verwaltung', 'Weitere Gruppen'];   // neue Gruppen aus dem Sheet landen im letzten Block
 
 const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
@@ -786,12 +789,11 @@ const SEITEN = {
   eingaben: { titel: 'Sondertrainings', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
   beleg: { titel: 'Beleg', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },   // 0.9.18: eigener Reiter
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
-  finanzen: { titel: 'Gesamtübersicht', startTitel: 'Finanzen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen('finanzen'), laden: () => finanzenLaden('finanzen') },   // 0.9.48
-  obmann: { titel: 'PRAE-Freigabe', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
+  finanzen: { titel: 'Übersicht', startTitel: 'Finanzen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen('finanzen'), laden: () => finanzenLaden('finanzen') },
+  obmann: { titel: 'PRAE & Gehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   ferien: { titel: 'Ferienplan', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteFerien, laden: ferienLaden },   // 0.9.59 (ferien.js)
-  hallen: { titel: 'Hallen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
+  hallen: { titel: 'Hallen & Ferien', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
-  gehalt: { titel: 'Trainergehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteGehalt },
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
   buffet: { titel: 'Buffet', sichtbar: (b) => ansicht(b) === 'spieler' || ansicht(b) === 'obmann' || (hatRolle(b, 'buffet') && ansicht(b) !== 'kassier' && !istFan(b)), zeichnen: seiteBuffet },
   // 0.9.66 (Basti 23.12.): keine Taste unten, sondern das Profilbild oben – aus jeder Ansicht. Eltern mit mehreren Kindern brauchen
@@ -812,16 +814,49 @@ const SEITEN = {
   updates: { titel: 'Updates', nichtAlsStart: true, sichtbar: () => true, zeichnen: () => '<div id="updatesInhalt"></div>', laden: (b) => { if (typeof updateNewsZeigen === 'function') updateNewsZeigen(b); } },   // 0.9.46: Neuheiten-Karten (tutorial.js)
   trikot: { titel: 'Trikot', sichtbar: (b) => ansicht(b) === 'obmann' || (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')), zeichnen: () => '<div id="trInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: trikotLaden }   // 0.9.20
 };
-// 0.9.48 (Basti 19.12.): ein Reiter je Gruppe des Tabs „Finanzen“
-FIN_REITER.forEach(([k, titel]) => {
+[['fin-beitrag', 'Beiträge & Camp'], ['fin-camp', 'Camp']].forEach(([k, titel]) => {
   SEITEN[k] = { titel, nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen(k), laden: () => finanzenLaden(k) };
 });
-// 0.9.46: Fanshop – ein Reiter je Edition (Daten und Darstellung in fanshop.js); 0.9.52: nur für freigeschaltete Personen
+// 0.9.46: Fanshop – eine Seite je Edition, seit 0.9.86 hinter einem einzigen Reiter mit Auswahlfeld (Daten und Darstellung in fanshop.js); 0.9.52: nur für freigeschaltete Personen
 const shopFrei = (b) => !!(b && b.shop);
 SHOP_REITER.forEach(([k, titel]) => {
   SEITEN[k] = k === 'kollektionen' ? { titel, nichtAlsStart: true, sichtbar: shopFrei, zeichnen: seiteKollektionen, laden: kollektionenLaden }
-    : { titel, startTitel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: shopFrei, zeichnen: () => seiteShop(k), laden: shopLaden };
+    : { titel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: shopFrei, zeichnen: () => seiteShop(k), laden: shopLaden };
 });
+
+// 0.9.86 (Basti 24.12.): Der Obmann hatte 40 Reiter, jetzt sind es 14. Verwandte Seiten teilen sich einen Reiter und haben oben einen
+// Umschalter; jede behält ihre Adresse, damit Links und Benachrichtigungen weiter passen.
+// [Reiter, [[Seite, Name im Umschalter], …]]
+const UNTERSEITEN = {
+  obmann: [['spieltage', [['spieltage', 'Spieltage'], ['buffet', 'Buffet'], ['live', 'Streams']]], ['hallen', [['hallen', 'Hallen'], ['ferien', 'Ferienplan']]],
+    ['fin-beitrag', [['fin-beitrag', 'Beiträge'], ['fin-camp', 'Camp']]]]
+};
+const SHOP_SEITEN = ['fanshop', SHOP_REITER];   // in jeder Ansicht
+
+/** Reiter mit mehreren Seiten, zu dem eine Seite gehört – oder null. */
+function unterGruppe(b, name) {
+  return (UNTERSEITEN[ansicht(b)] || []).concat([SHOP_SEITEN]).find(([, seiten]) => seiten.some(([k]) => k === name)) || null;
+}
+/** Unter welchem Reiter eine Seite liegt (meistens sie selbst). */
+function reiterVon(b, name) { const g = unterGruppe(b, name); return g ? g[0] : name; }
+/** Alle Seiten eines Reiters. */
+function seitenVon(b, reiter) { const g = unterGruppe(b, reiter); return g ? g[1].map(([k]) => k) : [reiter]; }
+
+/** Umschalter oben auf der Seite; im Fanshop ein Auswahlfeld, weil es zehn Seiten sind. */
+function unterLeisteHtml(b, name) {
+  const g = unterGruppe(b, name);
+  if (!g) return '';
+  if (g === SHOP_SEITEN) return `<section class="karte fs-wahl"><label>Edition <select id="shopWahl">${g[1].map(([k, n]) => `<option value="${k}"${k === name ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></section>`;
+  return `<div class="umschalter unter-leiste" id="unterLeiste" role="group" aria-label="Bereich wählen">${g[1].map(([k, n]) => `<button type="button" data-unter="${k}" class="${k === name ? 'aktiv' : ''}" aria-pressed="${k === name}">${esc(n)}</button>`).join('')}</div>`;
+}
+function unterLeisteBinden() {
+  if ($('shopWahl')) $('shopWahl').addEventListener('change', (e) => { location.hash = '#' + e.target.value; });
+  document.querySelectorAll('#unterLeiste [data-unter]').forEach((k) => k.addEventListener('click', () => { location.hash = '#' + k.dataset.unter; }));
+}
+
+// Frühere Reiter: alte Links, Benachrichtigungen und eine gespeicherte Startseite führen zur aufgeklappten Stelle
+const FRUEHERE_REITER = { gehalt: 'obmann/saetze' };
+FIN_GRUPPEN.forEach(([k]) => { if (k !== 'gehalt' && !SEITEN[k]) FRUEHERE_REITER[k] = 'finanzen/' + k; });
 
 const ANSICHTEN = ['fan', 'spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; Standard ist die erste mögliche außer „Fan“
 const TERMIN_ROLLEN = ['spieler', 'trainer', 'obmann'];   // wer Termine sieht (Kassier allein nicht)
@@ -1010,7 +1045,7 @@ function ansichtStapel(bar, liste, jetzt) {
 
 /** Link auf einen Reiter, den es in der Startansicht nicht gibt (z. B. Nachricht an den Kassier): in die passende Ansicht wechseln. */
 function ansichtZumLink(b) {
-  const name = (location.hash || '').slice(1).split('/')[0];
+  const roh = (location.hash || '').slice(1).split('/')[0], name = (FRUEHERE_REITER[roh] || roh).split('/')[0];
   if (!name || !SEITEN[name] || istGast(b) || b.gesperrt || SEITEN[name].sichtbar(b)) return;
   const v = ANSICHTEN.find((x) => x !== 'fan' && ansichtMoeglich(b, x) && seiteSichtbarIn(b, name, x));
   if (v) schreiben('usce.ansicht', v);
@@ -1077,17 +1112,16 @@ function appZeigen(b) {
 
 // ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter ──
 // Je Ansicht: [Schlüssel, Übertitel, Reiter]. Nur sichtbare Reiter zählen; bleibt nur einer übrig, ist es eine normale Taste.
-// 0.9.46 (Basti 19.–22.12.): Fanshop und Kassa als eigene Stapel, „Updates“ als eigene Taste, Buffet bei den Spieltagen statt im Team.
-const SHOP_STAPEL = ['fanshop', 'Fanshop', SHOP_REITER.map((r) => r[0])];
+// 0.9.46 (Basti 19.–22.12.): Kassa als eigener Stapel, „Updates“ als eigene Taste, Buffet bei den Spieltagen statt im Team. Seit 0.9.86 ist auch der Fanshop eine einzelne Taste.
 const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live', 'instagram']];
 const STAPEL = {
-  spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']], SHOP_STAPEL],
+  spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']]],
   trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
-    ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'beleg']], SHOP_STAPEL],
-  obmann: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'ferien', 'hallen']],
-    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'gehalt'].concat(FIN_REITER.map((r) => r[0]))], SHOP_STAPEL],
-  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']], SHOP_STAPEL],
-  fan: [VEREIN_STAPEL, SHOP_STAPEL]   // 0.9.63: Fanshop, sobald er für Fans freigegeben ist (SHOP_FREI)
+    ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'beleg']]],
+  obmann: [['verein', 'Verein', ['start', 'events', 'instagram']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
+    ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'fin-beitrag']]],
+  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']]],
+  fan: [VEREIN_STAPEL]
 };
 
 // 0.9.46 (Basti 22.12.): Symbol je Stapel bzw. Einzeltaste – Lucide-Icons 1.95.0 (ISC-Lizenz, https://lucide.dev)
@@ -1112,9 +1146,6 @@ function stapelIkon(k) {
 // 0.9.52: ein Symbol je Reiter für das Karussell der oberen Leiste – Lucide-Icons 1.95.0 (ISC-Lizenz); Fanshop-Editionen zeigen ihr Emblem
 const REITER_BILD = {
   'badge-check': '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/>',
-  'banknote': '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
-  'building-2': '<path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>',
-  'bus': '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
   'calendar-days': '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
   'camera': '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
   'chart-column': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
@@ -1123,32 +1154,23 @@ const REITER_BILD = {
   'credit-card': '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><path d="M6 14h2"/>',
   'download': '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   'file-text': '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-  'gift': '<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>',
-  'graduation-cap': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
-  'handshake': '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
   'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   'id-card': '<path d="M13 19a4 4 0 0 0-8 0"/><path d="M16 10h2"/><path d="M16 14h2"/><circle cx="9" cy="12" r="3"/><rect x="2" y="5" width="20" height="14" rx="2"/>',
   'inbox': '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/>',
-  'landmark': '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
-  'layers': '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
   'notebook-pen': '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
-  'package': '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
   'party-popper': '<path d="M10 2.015a3 3 0 0 1 .836 3.216"/><path d="M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2"/><path d="M15 2h.01"/><path d="M21 16h.01"/><path d="M22 11.764a3 3 0 0 0-4.246.247"/><path d="M22 7h.01"/><path d="M3.828 15.828 8.13 20.13"/><path d="m5.46 11.462 7.001 7"/><path d="M6 3h.01"/><path d="M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z"/>',
-  'piggy-bank': '<path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/>',
   'radio': '<path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/><path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/>',
   'receipt': '<path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
-  'shield': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   'shirt': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
   'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   'tent': '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
-  'trophy': '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
   'user-check': '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
   'users-round': '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
   'volleyball': '<path d="M11 7a16 16 20 0 1 10.98 4.362"/><path d="M12 12a13 13 0 0 1-8.66 5"/><path d="M16.83 13.634a16 16 0 0 1-9.267 7.328"/><path d="M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10"/><path d="M8.17 15.366a16 16 0 0 1-1.713-11.69"/><circle cx="12" cy="12" r="10"/>',
   'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   'warehouse': '<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>'
 };
-const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'ferien': 'sun', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'gehalt': 'banknote', 'fin-beitrag': 'id-card', 'fin-sponsoren': 'handshake', 'fin-buffet': 'coffee', 'fin-events': 'bus', 'fin-foerderung': 'landmark', 'fin-halle': 'warehouse', 'fin-verband': 'building-2', 'fin-material': 'package', 'fin-turniere': 'trophy', 'fin-ausbildung': 'graduation-cap', 'fin-versicherung': 'shield', 'fin-spenden': 'gift', 'fin-ruecklagen': 'piggy-bank', 'fin-camp': 'tent', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent', 'kollektionen': 'layers'};
+const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'ferien': 'sun', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'fin-beitrag': 'id-card', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent'};
 function reiterBild(k) {
   const e = SHOP_EDITIONEN.find((x) => x[3] === k);
   if (e) return `<img src="${SHOP_BILD}embleme/${e[2]}" alt="" width="64" height="64">`;
@@ -1156,16 +1178,13 @@ function reiterBild(k) {
 }
 
 // Kurze Namen für die Taste unten (dort ist nur Platz für zwei Zeilen); oben in der Reiterleiste steht der volle Name
-const REITER_KURZ = { ferien: 'Ferien\u00adplan', finanzen: 'Gesamt\u00adübersicht', obmann: 'PRAE-Frei\u00adgabe', gehalt: 'Trainer\u00adgehalt', 'fin-beitrag': 'Mitglieds\u00adbeitrag', 'fin-sponsoren': 'Spon\u00adsoren',
-  'fin-buffet': 'Buffet', 'fin-events': 'Aus\u00adflüge', 'fin-foerderung': 'Förde\u00adrungen', 'fin-halle': 'Hallen\u00admiete', 'fin-verband': 'Verband', 'fin-material': 'Material', 'fin-turniere': 'Turniere',
-  'fin-ausbildung': 'Fort\u00adbildung', 'fin-versicherung': 'Versiche\u00adrung', 'fin-spenden': 'Spenden & Merch', 'fin-ruecklagen': 'Rück\u00adlagen', 'fin-camp': 'Camp 2027' };
+const REITER_KURZ = { obmann: 'PRAE & Gehalt', hallen: 'Hallen & Ferien', 'fin-beitrag': 'Beiträge & Camp' };
 function reiterName(k) { if (k === 'spieltage' && benutzer && istFan(benutzer)) return 'Kalender';   // 0.9.63
-  return REITER_KURZ[k] || SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings').replace('Weihnachten', 'Weih\u00adnachten').replace('Anwesenheit', 'Anwesen\u00adheit')
-  .replace('Maskottchen', 'Maskott\u00adchen').replace('Kollektionen', 'Kollek\u00adtionen'); }
+  return REITER_KURZ[k] || SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings').replace('Anwesenheit', 'Anwesen\u00adheit'); }
 
 /** Tasten der unteren Leiste: zuerst die Stapel (in ihrer Reihenfolge), dann die übrigen Reiter. */
 function naviEintraege(b) {
-  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b));
+  const reiter = Object.keys(SEITEN).filter((k) => !SEITEN[k].versteckt && SEITEN[k].sichtbar(b) && reiterVon(b, k) === k);
   const a = ansicht(b), genutzt = new Set(), liste = [];
   (STAPEL[a] || []).forEach(([id, titel, seiten]) => {
     const da = seiten.filter((k) => reiter.includes(k) && !genutzt.has(k));
@@ -1175,9 +1194,8 @@ function naviEintraege(b) {
     liste.push({ stapel: id, titel, seiten: da, seite: da.includes(zuletzt) ? zuletzt : da[0] });
   });
   const rest = reiter.filter((k) => !genutzt.has(k));
-  // 0.9.53 (Basti 22.12.): Updates ganz links, Buffet vor dem Fanshop
-  const vorne = rest.filter((k) => k !== 'updates'), shop = liste.findIndex((e) => e.stapel === 'fanshop');
-  liste.splice(shop < 0 ? liste.length : shop, 0, ...vorne.map((k) => ({ seite: k })));
+  // 0.9.53 (Basti 22.12.): Updates ganz links, der Fanshop ganz rechts
+  liste.push(...rest.filter((k) => k !== 'updates' && k !== 'fanshop').concat(rest.filter((k) => k === 'fanshop')).map((k) => ({ seite: k })));
   if (rest.includes('updates')) liste.unshift({ seite: 'updates' });
   return liste;
 }
@@ -1205,7 +1223,8 @@ function stapelSetzen(a, name) {
 }
 
 /** Aktive Taste markieren; bei Stapeln den gerade offenen Reiter merken und auf der Taste zeigen. */
-function naviAktiv(name) {
+function naviAktiv(seite) {
+  const name = reiterVon(benutzer, seite);   // 0.9.86: z. B. Ferienplan liegt im Reiter „Hallen & Ferien“
   $('navi').querySelectorAll('a').forEach((a) => {
     const im = a.dataset.mitglieder ? a.dataset.mitglieder.split(',').includes(name) : a.dataset.seite === name;
     if (im && a.dataset.stapel && a.dataset.seite !== name) stapelSetzen(a, name);
@@ -1593,6 +1612,10 @@ function seiteZeichnen() {
   if (benutzer.gesperrt) { inaktivZeigen(benutzer); return; }
   if (istGast(benutzer)) { gastSeite(); return; }
   let name = location.hash ? location.hash.slice(1) : (lesen('usce.startseite') || 'start');
+  if (FRUEHERE_REITER[name.split('/')[0]]) {   // 0.9.86
+    name = FRUEHERE_REITER[name.split('/')[0]];
+    history.replaceState(null, '', '#' + name);
+  }
   const schraeg = name.indexOf('/');
   seitenZusatz = schraeg >= 0 ? decodeURIComponent(name.slice(schraeg + 1)) : '';
   if (schraeg >= 0) name = name.slice(0, schraeg);
@@ -1616,7 +1639,8 @@ function seiteZeichnen() {
   naviRaender();
   $('seite').innerHTML = (nurLesendObmann(benutzer) && name !== 'start' && name !== 'termine' && name !== 'profil'
     ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
-    + SEITEN[name].zeichnen(benutzer);
+    + unterLeisteHtml(benutzer, name) + SEITEN[name].zeichnen(benutzer);
+  unterLeisteBinden();
   $('seite').dataset.seite = name;
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
@@ -3752,7 +3776,8 @@ const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiese
 /** 0.9.48: Reiter „PRAE-Freigabe“ – Anträge und Budget stehen in der Gesamtübersicht, Mitgliedsbeiträge im eigenen Reiter. */
 function seiteObmann() {
   return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
-    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
+    + seiteGehalt(seitenZusatz === 'saetze');
 }
 
 function obmannLaden() {
@@ -5477,7 +5502,7 @@ function beitraegeEntwuerfeZeigen(mails) {
   }));
 }
 
-// ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns – ein Reiter je Gruppe ──
+// ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns; seit 0.9.86 klappen alle Gruppen in der Übersicht auf ──
 // Quelle ist der Tab „Finanzen“ der Obmann-Datei (Aktion „finanzen“, eine Antwort für alle Reiter). Einträge aus der App landen dort,
 // Einträge aus dem Sheet erscheinen hier. Admin trägt direkt ein, der Obmann stellt einen Antrag an den Kassier (Regel vom 15.12.).
 // 0.9.53 (Basti 22.12.): kein Verweis mehr auf das Sheet; jede Zeile ist eine Karte, ändern und löschen (nur Admin) geht hier.
@@ -5497,14 +5522,13 @@ function finanzenLaden(k) {
     if (!r) { $('finKopf').innerHTML = fehlerKarte(fehler); return; }
     if (k === 'finanzen') finUebersicht(r, ausGeraet); else finGruppe(k, r, ausGeraet);
   });
-  if (!['finanzen', 'gehalt', 'fin-beitrag'].includes(k)) {
-    datenLaden('antraege', 'antraege', {}, (r) => { if (r && $('finAntraege')) finAntraegeZeigen(k, r); else finAntraegeStand = r; });
-  }
+  if (k === 'finanzen') datenLaden('antraege', 'antraege', {}, (r) => { if (r) finAntraegeZeigen(r); });
 }
 let finAntraegeStand = null;
 
-function finRegel(k) { return k === 'gehalt' ? /^trainergehalt/i : FIN_REITER.find((x) => x[0] === k)[2]; }
-function finReiterZu(gruppe) { return finRegel('gehalt').test(gruppe) ? 'gehalt' : (FIN_REITER.find((x) => x[2].test(gruppe)) || [''])[0]; }
+function finRegel(k) { return FIN_GRUPPEN.find((x) => x[0] === k)[2]; }
+function finSchluessel(gruppe) { return (FIN_GRUPPEN.find((x) => x[2].test(gruppe)) || [''])[0]; }
+function finBlock(gruppe) { return (FIN_GRUPPEN.find((x) => x[2].test(gruppe)) || ['', '', null, 'Weitere Gruppen'])[3]; }
 function finBetrag(x) { return `<span class="${x < 0 ? 'minus' : ''}">${x < 0 ? '−' : ''}${esc(euro(Math.abs(x)))}</span>`; }
 
 /** Drei Zahlen nebeneinander: Einnahmen, Ausgaben, Saldo (IST), darunter klein das SOLL. */
@@ -5517,25 +5541,38 @@ function finKacheln(s) {
 function finUebersicht(r, ausGeraet) {
   const mit = r.gruppen.filter((g) => g.summe), alle = { istEin: 0, istAus: 0, sollEin: 0, sollAus: 0 };
   mit.forEach((g) => Object.keys(alle).forEach((f) => { alle[f] += g.summe[f]; }));
-  $('finKopf').innerHTML = `<section class="karte"><h2>Gesamtübersicht</h2>
+  // 0.9.86: Link auf eine Gruppe (#finanzen/fin-sponsoren) – einmal aufklappen und hinscrollen
+  const wunsch = FIN_GRUPPEN.some((x) => x[0] === seitenZusatz) ? r.gruppen.find((g) => finRegel(seitenZusatz).test(g.gruppe)) : null;
+  if (wunsch) finOffen.add('g:' + wunsch.gruppe);
+  $('finKopf').innerHTML = `<section class="karte"><h2>Übersicht</h2>
       ${r.hinweis ? `<p class="meldung fehler">${esc(r.hinweis)}</p>` : ''}${finKacheln(alle)}
       <p class="hinweis klein">Plan = SOLL für die ganze Saison. Tippe auf eine Gruppe, um sie aufzuklappen.</p>${standZeile(r, ausGeraet)}</section>
-    <div class="fin-gruppen">${r.gruppen.map((g) => finGruppeKarte(g, r)).join('')}</div>`;
+    ${FIN_BLOECKE.map((block) => { const l = r.gruppen.filter((g) => finBlock(g.gruppe) === block); return l.length ? `<h2 class="fin-block">${block}</h2><div class="fin-gruppen">${l.map((g) => finGruppeKarte(g, r)).join('')}</div>` : ''; }).join('')}`;
   const bg = r.budget || {};
   $('finRest').innerHTML = kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe') + kassaTabelle(bg.monate, 'Budget je Monat (IST)');
   finBinden($('finKopf'), r, 'finanzen');
+  if (finAntraegeStand) finAntraegeZeigen(finAntraegeStand);
+  if (wunsch) {
+    seitenZusatz = ''; history.replaceState(null, '', '#finanzen');
+    const el = Array.from(document.querySelectorAll('.fin-gruppe')).find((d) => d.dataset.auf === 'g:' + wunsch.gruppe);
+    requestAnimationFrame(() => { if (el && el.isConnected) el.scrollIntoView({ block: 'center' }); });
+  }
 }
 
+// Was es außer den Einträgen noch gibt: [Adresse, Text]
+const FIN_ZUM = { gehalt: ['obmann/saetze', 'Sätze und Kader-Bonus'], 'fin-beitrag': ['fin-beitrag', 'Offene Beiträge ansehen und abhaken'], 'fin-camp': ['fin-camp', 'Camp-Zahlungen abhaken'] };
+
 function finGruppeKarte(g, r) {
-  const k = finReiterZu(g.gruppe), ist = g.summe ? g.summe.istEin - g.summe.istAus : null, soll = g.summe ? g.summe.sollEin - g.summe.sollAus : 0;
+  const k = finSchluessel(g.gruppe), ist = g.summe ? g.summe.istEin - g.summe.istAus : null, soll = g.summe ? g.summe.sollEin - g.summe.sollAus : 0;
   const prae = k === 'gehalt' ? r.prae.filter((x) => x.status !== 'überwiesen') : [], n = g.buchungen.length;
   const zahl = k === 'gehalt' ? `${prae.length} offene PRAE` : k === 'fin-beitrag' ? 'Beiträge der Mitglieder' : n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : 'noch kein Eintrag';
   return `<details class="karte tr-knoten tr-karte fin-gruppe" data-auf="g:${esc(g.gruppe)}"${finOffen.has('g:' + g.gruppe) ? ' open' : ''}>
     <summary><span class="fin-name">${esc(g.gruppe)}<small>${zahl}</small></span><span class="fin-werte">${ist === null ? '' : `<strong>${finBetrag(ist)}</strong><small>Plan ${finBetrag(soll)}</small>`}</span></summary>
     ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
+    ${g.text ? `<p class="hinweis klein">${esc(g.text)}</p>` : ''}<div data-fin-wartet="${esc(g.gruppe)}"></div>
     ${k === 'gehalt' ? `<h3>Offene PRAE (${prae.length})</h3>${finPraeKarten(prae)}` : k === 'fin-beitrag' ? '' : finEintraege(g, r)}
     ${finMonate(g)}
-    ${k ? `<a class="pb-knopf pb-knopf-umriss fin-zum" href="#${k}"><span>${k === 'gehalt' ? 'Sätze und Archiv' : k === 'fin-beitrag' ? 'Offene Beiträge ansehen und abhaken' : 'Reiter öffnen'}</span></a>` : ''}</details>`;
+    ${FIN_ZUM[k] ? `<a class="pb-knopf pb-knopf-umriss fin-zum" href="#${FIN_ZUM[k][0]}"><span>${FIN_ZUM[k][1]}</span></a>` : ''}</details>`;
 }
 
 const finOffen = new Set();   // aufgeklappte Karten bleiben beim Auffrischen offen
@@ -5727,33 +5764,26 @@ function finPraeArchiv(liste) {
     ${[...monate].map(([m, l]) => `<h3>${esc(m)}</h3><ul class="liste-zahlen">${l.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(betrag(x.summe))}</strong></li>`).join('')}</ul>`).join('')}</details></section>`;
 }
 
+/** Kopf der Seiten „Beiträge“ und „Camp“: Stand der Gruppe; darunter hakt man die Zahlungen je Mitglied ab. */
 function finGruppe(k, r, ausGeraet) {
-  const g = r.gruppen.find((x) => finRegel(k).test(x.gruppe)), titel = SEITEN[k].titel;
-  if (!g) { $('finKopf').innerHTML = `<section class="karte"><h2>${esc(titel)}</h2><p class="hinweis">Diese Gruppe gibt es im Tab „Finanzen“ nicht (mehr).</p></section>`; $('finRest').innerHTML = ''; return; }
+  const g = r.gruppen.find((x) => finRegel(k).test(x.gruppe)), titel = FIN_GRUPPEN.find((x) => x[0] === k)[1];
+  if (!g) { $('finKopf').innerHTML = `<section class="karte"><h2>${esc(titel)}</h2><p class="hinweis">Diese Gruppe gibt es im Tab „Finanzen“ nicht (mehr).</p></section>`; return; }
   $('finKopf').innerHTML = `<section class="karte"><h2>${esc(g.gruppe)}</h2>
-      ${r.hinweis && k !== 'gehalt' && k !== 'fin-beitrag' ? `<p class="meldung fehler">${esc(r.hinweis)}</p>` : ''}
       ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
       ${g.text ? `<p class="hinweis klein">${esc(g.text)}</p>` : ''}
-      ${k === 'fin-beitrag' ? '<p class="hinweis klein">Hier entsteht jeder Eintrag durch Abhaken: „bezahlt“ setzt den Haken beim Mitglied, noch einmal tippen nimmt ihn zurück.</p>' : ''}
-      ${k === 'gehalt' ? '<p class="hinweis klein">Einträge sind hier die PRAE der Trainer:innen. Sie kommen aus den Abrechnungen – prüfen und freigeben unter „PRAE-Freigabe“.</p>' : ''}
+      ${k === 'fin-beitrag' ? '<p class="hinweis klein">Hier entsteht jeder Eintrag durch Abhaken: „bezahlt“ setzt den Haken beim Mitglied, noch einmal tippen nimmt ihn zurück.</p>'
+    : '<p class="hinweis klein">Die Ausgaben fürs Camp trägst du in der <a href="#finanzen/fin-camp">Übersicht</a> ein.</p>'}
       ${finMonate(g)}${standZeile(r, ausGeraet)}</section>`;
-  if (k === 'gehalt') {
-    const offen = r.prae.filter((x) => x.status !== 'überwiesen');
-    $('finRest').innerHTML = `<section class="karte"><h2>Offene PRAE (${offen.length})</h2>${finPraeKarten(offen)}</section>${finPraeArchiv(r.prae)}`;
-  } else {
-    $('finRest').innerHTML = `<div id="finAntraege"></div>${k === 'fin-beitrag' ? '' : `<section class="karte">${finEintraege(g, r)}</section>`}`;
-    if (finAntraegeStand) finAntraegeZeigen(k, finAntraegeStand);
-  }
-  finBinden($('finRest'), r, k);
 }
 
-/** Eigene und fremde offene Anträge dieser Gruppe – sie sind noch nicht gebucht. */
-function finAntraegeZeigen(k, r) {
+/** Offene Anträge in der Karte ihrer Gruppe – sie sind noch nicht gebucht. */
+function finAntraegeZeigen(r) {
   finAntraegeStand = r;
-  const ziel = $('finAntraege'), offen = (r.liste || []).filter((x) => x.status === 'Offen' && finRegel(k).test(x.gruppe));
-  if (!ziel) return;
-  ziel.innerHTML = offen.length ? `<section class="karte"><h2>Wartet auf den Kassier (${offen.length})</h2><ul class="liste antraege">${offen.map((x) => antragZeile(x, r, '')).join('')}</ul>
-    <p class="hinweis klein">Zurückziehen kannst du eigene Anträge in der <a href="#finanzen">Gesamtübersicht</a>.</p></section>` : '';
+  document.querySelectorAll('[data-fin-wartet]').forEach((ziel) => {
+    const offen = (r.liste || []).filter((x) => x.status === 'Offen' && (x.gruppe === ziel.dataset.finWartet || (finSchluessel(x.gruppe) && finSchluessel(x.gruppe) === finSchluessel(ziel.dataset.finWartet))));
+    ziel.innerHTML = offen.length ? `<h3>Wartet auf den Kassier (${offen.length})</h3><ul class="liste antraege">${offen.map((x) => antragZeile(x, r, '')).join('')}</ul>
+      <p class="hinweis klein">Zurückziehen kannst du eigene Anträge ganz unten bei „Anträge an den Kassier“.</p>` : '';
+  });
 }
 
 function beitraegeOffenLaden() {
@@ -5807,12 +5837,11 @@ SEITEN.termine.laden = termineLaden;
 SEITEN.prae.laden = () => praeLaden();
 SEITEN.eingaben.laden = eingabenLaden;
 SEITEN.beleg.laden = eingabenLaden;
-SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); };
+SEITEN.obmann.laden = () => { praeFreigabenLaden(); obmannLaden(); gehaltLaden(); };
 Object.keys(KASSA_TABS).forEach((t) => { SEITEN[t === 'prae' ? 'kassa' : 'kassa-' + t].laden = () => kassaLaden(t); });
 SEITEN.hallen.laden = () => { jkLaden(); hallenLaden(); };
 SEITEN.kader.laden = (b) => { mitgliederLaden(b); probeLaden(); };
 SEITEN.mitglieder.laden = (b) => { mitgliederLaden(b); probeLaden(); };
-SEITEN.gehalt.laden = () => { finanzenLaden('gehalt'); gehaltLaden(); };
 SEITEN.anwesenheit.laden = () => anwesenheitLaden();
 SEITEN.buffet.laden = () => buffetLaden();
 SEITEN.profil.laden = profilLaden;
@@ -5942,8 +5971,10 @@ starten();
 
 // ═════════════════════════════ 0.9.6 Trainergehalt (Obmann-Ansicht, Tab Finanzen) ═════════════════════════════
 
-function seiteGehalt() {
-  return '<div id="finKopf"></div><div id="finRest"></div><div id="gehaltInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+/** 0.9.86: Sätze und Kader-Bonus stehen zugeklappt unter den PRAE-Freigaben; die Kosten selbst zeigt die Übersicht. */
+function seiteGehalt(offen) {
+  return `<details class="tr-knoten gehalt-klapp" id="gehaltKlapp"${offen ? ' open' : ''}><summary><strong>Trainergehalt: Sätze und Kader-Bonus</strong></summary>
+    <div id="gehaltInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div></details>`;
 }
 
 function gehaltBetrag(x) { return Number(x || 0).toFixed(2).replace('.', ','); }
