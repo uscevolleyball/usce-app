@@ -671,7 +671,34 @@ console.log('0.9.3 News/Veranstaltungen: alle Prüfungen bestanden');
   assert.strictEqual(call({ aktion: 'teameventLoeschen', token: toni, id: 'V|' + infoId }).fehler, 'EINGABE', 'nur Teamevents');
   assert.ok(call({ aktion: 'teameventLoeschen', token: toni, id: tid }).ok && call({ aktion: 'teameventLoeschen', token: basti, id: bid }).ok && !zeile());
   assert.ok(!termine(toni).termine.some(x => x.id === tid));
-  console.log('0.9.78 Teamevents: alle Prüfungen bestanden');
+  // 0.9.79: Einladung als Push – Mitglieder, Eltern mit mehreren Kindern, Haupttrainer:innen; nicht an Schnupperer, Gesperrte und die anlegende Person
+  B.appendRow([true, 'Einlade Eva', 'eva@example.org', 'Spieler', '', '', '', false, 'U18', '', '', '']);
+  B.appendRow([true, 'Einlade Gast', 'gastx@example.org', 'Gast', '', '', '', false, 'U18', '', '', '']);
+  B.appendRow([false, 'Einlade Weg', 'wegx@example.org', 'Spieler', '', '', '', false, 'U18', '', '', '']);
+  ML.appendRow(['Aktiv', true, 'Ida', 'Doppel', 2012, '07.07.2012', 'U18', '', 'doppel@example.org', '', '', '', '', false, false, false, false, false, 'M0901', '']);
+  ML.appendRow(['Aktiv', true, 'Ole', 'Doppel', 2017, '07.07.2017', 'Kleinfeld', '', 'doppel@example.org', '', '', '', '', false, false, false, false, false, 'M0902', '']);
+  B.appendRow([true, 'Doppel Ole', 'doppel@example.org', 'Spieler', '', '', '', false, 'Kleinfeld', 'M0902, M0901', '', '']);
+  const haupt = [...new Set(obmann.Termine.z.slice(2).filter(z => String(z[6]).split(', ').includes('U18')).map(z => z[9]))];
+  assert.ok(call({ aktion: 'neuLesen', token: basti }).ok);
+  pushes.length = 0;
+  assert.ok(!mit({ kader: ['U18'], beginn: '' }).ok && pushes.length === 0, 'Fehler → keine Einladung');
+  q = mit({ kader: ['U18'], ort: 'Gasthof Neuwirt', beschreibung: 'Weihnachtsfeier' });
+  const an = () => pushes.flatMap(p => p.an);
+  assert.ok(q.ok && ['eva@example.org', 'doppel@example.org'].every(e => pushes[0].an.includes(e)), JSON.stringify(pushes));
+  assert.ok(!an().includes('gastx@example.org') && !an().includes('wegx@example.org') && !an().includes('sepp@example.org') && new Set(an()).size === an().length, JSON.stringify(pushes));
+  const toniMail = B.z.find(z => z && z[1] === 'Trainer Toni')[2]; assert.ok(!an().includes(toniMail), 'nicht an sich selbst');
+  assert.strictEqual(pushes[0].titel, 'Einladung zum Teamevent: Weihnachtsfeier');
+  assert.ok(new RegExp('^(So|Mo|Di|Mi|Do|Fr|Sa), ' + de(plus(5)).slice(0, 6) + ' ab 18:00 · Gasthof Neuwirt · von Trainer Toni\\. Bitte in der App').test(pushes[0].text), pushes[0].text);
+  // Ändern: ohne neuen Kader still; neuer Kader → nur wer noch nicht eingeladen war
+  pushes.length = 0; assert.ok(mit({ id: q.id, kader: ['U18'], beginn: '19:00' }).ok && pushes.length === 0, 'Zeit geändert: keine neue Einladung');
+  assert.ok(mit({ id: q.id, kader: ['U18', 'Kleinfeld', seppK] }).ok && an().includes('sepp@example.org') && !an().includes('eva@example.org') && !an().includes('doppel@example.org'), JSON.stringify(pushes));
+  // Haupttrainer:in des Kaders wird eingeladen, wenn jemand anderes anlegt
+  pushes.length = 0; const bq = mit({ token: basti, kader: ['U18'] }), mails = haupt.map(n => (B.z.find(z => z && z[0] === true && z[1] === n) || [])[2]).filter(e => e && e !== 'basti@example.org');
+  assert.ok(bq.ok && mails.length && mails.every(e => an().includes(e)), JSON.stringify([haupt, pushes]));
+  const alt = ctx.pushAnPersonen_; ctx.pushAnPersonen_ = () => { throw new Error('FCM aus'); };
+  const fq = mit({ kader: ['U18'] }); assert.ok(fq.ok, 'Push-Fehler stört das Anlegen nicht'); ctx.pushAnPersonen_ = alt;
+  for (const id of [q.id, bq.id, fq.id]) assert.ok(call({ aktion: 'teameventLoeschen', token: basti, id }).ok);
+  console.log('0.9.78/0.9.79 Teamevents: alle Prüfungen bestanden');
 }
 
 // ── 0.9.37: Aufwärmen füllt die Zwischenspeicher der zuletzt aktiven Personen ──
