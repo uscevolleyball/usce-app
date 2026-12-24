@@ -56,7 +56,7 @@ const news = [
     // News zwischen Begrüßung und Nächste Termine
     await page.waitForSelector('.karte-news .news-eintrag');
     const reihenfolge = await page.$$eval('#seite > section, #seite > div', els => els.filter(e => e.id !== 'startUpdate').map(e => e.id || e.className));   // 0.9.18: Update-Karte (leer) steht davor
-    ok(reihenfolge.filter((x) => !['startAufgaben', 'startVertretung'].includes(x)).join().startsWith('story-platz,karte,startNews,') && reihenfolge.indexOf('startNaechste') > 2, name + ': News direkt unter der Begrüßung ' + reihenfolge.join(','));
+    ok(reihenfolge.filter((x) => !['startAufgaben', 'startVertretung'].includes(x)).join().startsWith('story-platz,startErstes,startNews,') && reihenfolge.indexOf('startNaechste') > 2, name + ': News direkt unter der Begrüßung ' + reihenfolge.join(','));
     const text = await page.$eval('.karte-news', e => e.textContent);
     ok(/Weihnachtsfeier Verein/.test(text) && /17:00 – 20:00/.test(text) && /Dorf 5, 5301 Eugendorf/.test(text), name + ': Weihnachtsfeier mit Zeit und Adresse');
     ok(/Halle gesperrt: VS Eugendorf/.test(text) && /Weihnachtsferien/.test(text), name + ': Hallensperre und Ferien');
