@@ -1954,8 +1954,7 @@ body .insta-knopf.insta-klein, body.mit-navi .insta-knopf.insta-klein { position
 .insta-mehr, .insta-tag { color: var(--gold); font-weight: 600; }
 .insta-text .insta-tags { font-size: .84rem; color: var(--gold); }
 .insta-hin { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gold) 26%, transparent); font-size: .88rem; font-weight: 600; color: var(--gold); text-decoration: none; }
-.news-eintrag.news-insta { display: block; margin: 0 -10px 0 -14px; padding: 0; border-top: 0; }
-.news-eintrag.news-insta + .news-eintrag, .news-eintrag + .news-eintrag.news-insta { margin-top: 1.5em; }
+.news-insta .social-insta { margin-left: 0; }
 .fan-liste li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--rand); }
 .fan-liste li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .fan-konto summary { cursor: pointer; font-weight: 600; }
@@ -2118,7 +2117,6 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fan-folge { list-style: none; padding: 0; margin: 0 0 14px; }
 .fan-folge li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rand); }
 .fan-folge li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.fan-news { display: grid; gap: 18px; }
 .fan-abo { border: 0; padding: 0; margin: 10px 0; }
 .fan-abo[open] > summary { margin-bottom: 10px; }
 #fanScan { margin-bottom: 8px; }
@@ -2257,3 +2255,41 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .zu-zoom input { flex: 1; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--gold); touch-action: none; }
 .zu-knoepfe { display: flex; gap: 10px; }
 .zu-knoepfe .pb-knopf { flex: 1; min-width: 0; padding: 0 12px; margin: 0; }
+
+/* 0.9.82 (Basti 24.12.): Instagram-Storys – Kreis mit Ring ganz oben, Vollbild */
+.story-platz:empty { display: none; }
+.story-platz { margin: 0 0 12px; }
+.story-kreis { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; min-width: 84px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-ring { display: block; width: 78px; height: 78px; padding: 3px; border-radius: 50%; background: var(--text-leise); box-shadow: var(--glas); transition: transform .15s ease; }
+.story-kreis.neu .story-ring { background: radial-gradient(circle at 28% 108%, #fdd36a 0 14%, #f56a3a 36%, #d82d7e 62%, #7a3bd0 100%); }
+.story-ring img { display: block; width: 100%; height: 100%; box-sizing: border-box; padding: 3px; border-radius: 50%; border: 3px solid var(--grund); background: #fff; object-fit: contain; }
+.story-kreis:active .story-ring { transform: scale(.95); }
+.story-kreis:focus-visible { outline: none; }
+.story-kreis:focus-visible .story-ring { outline: 2px solid var(--gold); outline-offset: 3px; }
+.story-name { font-size: .8rem; line-height: 1.2; }
+.story-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.story-dialog::backdrop { background: #000; }
+.story-buehne { position: absolute; inset: 0; display: grid; place-items: center; touch-action: manipulation; }
+.story-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.story-status { margin: 0; padding: 0 32px; text-align: center; color: #fff; }
+.story-seite { position: absolute; top: 0; bottom: 0; right: 0; width: 68%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-zurueck { right: auto; left: 0; width: 32%; }
+.story-seite:focus-visible { outline: 2px solid var(--gold); outline-offset: -6px; }
+.story-oben { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 26px; background: linear-gradient(rgba(0,0,0,.62), transparent); pointer-events: none; }
+.story-balken { display: flex; gap: 4px; }
+.story-balken i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+.story-balken b { display: block; width: 0; height: 100%; background: #fff; }
+.story-balken .fertig b { width: 100%; }
+.story-balken .jetzt b { animation: story-lauf 6s linear forwards; }
+.steht .story-balken .jetzt b { animation-play-state: paused; }
+@keyframes story-lauf { to { width: 100%; } }
+.story-kopf { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .92rem; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.story-kopf img { flex: none; width: 34px; height: 34px; padding: 2px; border-radius: 50%; background: #fff; object-fit: contain; }
+.story-kopf strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-zeit { flex: none; opacity: .85; }
+.story-zu { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border-radius: 50%; color: #fff; border: 1px solid rgba(255,255,255,.35); cursor: pointer; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.05) 48%, rgba(255,255,255,.16)), rgba(0,0,0,.4); box-shadow: var(--glas); }
+.story-zu:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.story-unten { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 30px 16px calc(env(safe-area-inset-bottom) + 18px); background: linear-gradient(transparent, rgba(0,0,0,.6)); pointer-events: none; }
+.story-unten a { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .story-ring { transition: none; } .story-balken .jetzt b { width: 100%; animation: none; } }
