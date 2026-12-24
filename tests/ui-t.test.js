@@ -139,8 +139,8 @@ async function seite(browser, opt, b, init) {
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
     // Reiter-Stapel (Obmann, 0.9.19): 4 Tasten mit Punkten; nach links wischen dreht zum nächsten Reiter und öffnet ihn, rechts zurück; kurzer Wisch federt zurück
     const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
-    ok(tasten.join('|') === '-:updates|verein:start events live instagram|kalender:termine spieltage buffet ferien hallen|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann gehalt fin-beitrag fin-sponsoren fin-buffet fin-events fin-foerderung fin-halle fin-verband fin-material fin-turniere fin-ausbildung fin-versicherung fin-spenden fin-ruecklagen fin-camp|fanshop:fanshop shop-fruehling shop-ostern shop-sommer shop-herbst shop-winter shop-weihnachten shop-sonder shop-maskottchen kollektionen', name + ': Obmann-Stapel ' + tasten.join('|'));
-    ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 5, name + ': Kalender-Stapel zeigt 5 Punkte');
+    ok(tasten.join('|') === '-:updates|verein:start events instagram|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann fin-beitrag|-:fanshop', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 3, name + ': Kalender-Stapel zeigt 3 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
     // 0.9.32: Taste unten wischt nicht mehr – gewischt wird in der Bildschirmmitte
     const wischTaste = async (von, bis) => {
@@ -155,7 +155,7 @@ async function seite(browser, opt, b, init) {
     await o.page.click('#navi a[data-stapel=kalender]');
     await o.page.waitForFunction(() => location.hash === '#termine');
     await o.page.waitForFunction(() => /Spieltage/.test((document.querySelector('#reiterLeiste') || {}).textContent || '') && document.querySelector('#reiterLeiste a.aktiv'), null, { timeout: 8000 }).catch(() => {});
-    ok((await o.page.$$eval('#reiterLeiste a', l => l.map(a => a.textContent.replace(/\u00ad/g, '')).join('|'))) === 'Termine|Spieltage|Buffet|Ferienplan|Hallen' && /Termine/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': Reiterleiste oben zeigt den Stapel');
+    ok((await o.page.$$eval('#reiterLeiste a', l => l.map(a => a.textContent.replace(/\u00ad/g, '')).join('|'))) === 'Termine|Spieltage|Hallen & Ferien' && /Termine/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': Reiterleiste oben zeigt den Stapel');
     const wisch = async (von, bis, dy = 0) => {
       const vp = o.page.viewportSize(), y = Math.min(vp.height - 160, 420);
       await o.page.mouse.move(vp.width * von, y); await o.page.mouse.down();

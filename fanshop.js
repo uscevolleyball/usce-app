@@ -183,7 +183,12 @@ function shopEditionHtml(k) {
     <div class="fs-raster" id="fsRaster">${liste.map(shopArtikelHtml).join('')}</div>`;
 }
 
-/** Reiter einer Edition; „Sonder-Editionen“ hat zwei Unterreiter. */
+/** 0.9.86: Auswahlfeld statt zehn Reitern. */
+function shopWahlHtml(seite) {
+  return `<section class="karte fs-wahl"><label>Edition <select id="shopWahl">${SHOP_REITER.map(([k, n]) => `<option value="${k}"${k === seite ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></section>`;
+}
+
+/** Seite einer Edition; „Sonder-Editionen“ hat zwei Unterreiter. */
 function seiteShop(reiter) {
   const editionen = SHOP_EDITIONEN.filter((e) => e[3] === reiter);
   let k = editionen[0][0];
@@ -191,7 +196,7 @@ function seiteShop(reiter) {
     const w = seitenZusatz || lesen('usce.shop.sonder');
     if (editionen.some((e) => e[0] === w)) k = w;
   }
-  return `${shopHinweis()}
+  return `${shopHinweis()}${shopWahlHtml(reiter)}
     ${editionen.length > 1 ? `<div class="fs-filter" id="fsUnter" role="tablist" aria-label="Sonder-Edition wählen">${editionen.map((e) => `<button type="button" role="tab" data-edition="${e[0]}" class="${e[0] === k ? 'aktiv' : ''}" aria-selected="${e[0] === k}">${esc(e[1])}</button>`).join('')}</div>` : ''}
     ${shopEditionHtml(k)}`;
 }
@@ -223,7 +228,7 @@ function shopLaden() {
 }
 
 function seiteKollektionen() {
-  return `${shopHinweis()}
+  return `${shopHinweis()}${shopWahlHtml('kollektionen')}
     <section class="karte"><h2>Kollektionen</h2>
       <p class="hinweis klein">Komplettpakete je Edition. Der Umfang steht noch nicht fest – die Bilder zeigen die Stimmung, nicht den genauen Inhalt.</p></section>
     <div class="fs-kollektionen" id="fkBilder">${SHOP_KOLLEKTIONEN.map((x) => {

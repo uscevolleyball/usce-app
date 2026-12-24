@@ -56,7 +56,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('.gehalt-feld');
     ok((await page.$$eval('.gehalt-tabelle tbody th', th => th.map(x => x.textContent)))[0] === 'Urgestein', name + ': Urgestein ganz oben');
     const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter).join(' ').split(' '));
-    ok(navi.includes('gehalt'), name + ': Reiter Gehalt in der Obmann-Ansicht ' + navi.join('|'));
+    ok(!navi.includes('gehalt') && await page.$eval('#seite', (e) => e.dataset.seite) === 'obmann' && await page.$eval('#gehaltKlapp', (d) => d.open), name + ': alter Link #gehalt öffnet die Sätze unter PRAE & Gehalt ' + navi.join('|'));
     await page.fill('input[data-feld="stundensatz"][data-zeile="4"]', '17,50');
     await page.press('input[data-feld="stundensatz"][data-zeile="4"]', 'Tab');
     await page.waitForFunction(() => /gespeichert/.test(document.querySelector('#gehaltMeldung').textContent));
