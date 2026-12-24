@@ -1041,7 +1041,7 @@ function appJkHalleSetzen_(b, a) {
   }
   var t = geaendert.length ? appSperrenAufTermineTage_(o, geaendert) : 0;
   appCacheNachSchreiben_(b);
-  return { ok: true, tage: geaendert.length, text: geaendert.length
+  return { ok: true, tage: geaendert.length, folgen: geaendert.length ? appSperrFolgenTage_(o, geaendert) : [], text: geaendert.length
     ? geaendert.length + ' Tag(e) ' + (wert ? 'gesperrt' : 'freigegeben') + ' (' + hallen.join(', ') + ').' + (t ? ' ' + t + ' Termin(e) angepasst.' : '')
     : 'Keine Änderung – war schon so.' };
 }
@@ -2091,11 +2091,14 @@ function appNews_(b, a) {
   if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
   try { liste = appKaderNeuNews_(o, b, modus).concat(liste); } catch (x) { console.error('Kader-News: ' + (x && x.stack || x)); }   // 0.9.47
   if (modus === 'obmann') { try { liste = appObmannInfoNews_().concat(liste); } catch (x) { console.error('Info-News: ' + (x && x.stack || x)); } }
-  if (modus === 'obmann') { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
-  if (modus === 'obmann') { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
-  if (modus === 'obmann') { try { liste = appTrikotNews_(o).concat(liste); } catch (x) { console.error('Trikot-News: ' + (x && x.stack || x)); } }   // 0.9.74
+  var aufgaben = modus === 'obmann' && a.aufgaben && !b.nurLesen;   // 0.9.83: stehen dann in „Zu erledigen“ statt in den News (ältere App-Versionen fragen nicht danach)
+  if (modus === 'obmann' && !aufgaben) { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann' && !aufgaben) { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann' && !aufgaben) { try { liste = appTrikotNews_(o).concat(liste); } catch (x) { console.error('Trikot-News: ' + (x && x.stack || x)); } }   // 0.9.74
   try { liste = appLiveNews_(o).concat(liste); } catch (x) { console.error('Live-News: ' + (x && x.stack || x)); }   // 0.9.16
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
+  if (aufgaben) r.aufgaben = appAufgaben_(o);
+  if (modus === 'trainer') { try { var vt = appVertretungFuer_(o, b); if (vt.length) r.vertretung = vt; } catch (x) { console.error('Vertretung: ' + (x && x.stack || x)); } }
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
 }
@@ -5011,7 +5014,7 @@ function appMixedLoeschen_(b, a) {
 
 /** Termin-IDs in den App-Tabs umstellen (Zusagen, Einsätze, Chat, Fahrgemeinschaften). */
 function appTerminIdsUmstellen_(o, neu) {
-  [[APP_TAB_ZUSAGEN, 1], [APP_TAB_EINSATZ, 1], [APP_TAB_CHAT, 1], [APP_TAB_FAHRT, 2]].forEach(function (t) {
+  [[APP_TAB_ZUSAGEN, 1], [APP_TAB_EINSATZ, 1], [APP_TAB_CHAT, 1], [APP_TAB_FAHRT, 2], [APP_TAB_VERTRETUNG, 1], [APP_TAB_SPERRINFO, 1]].forEach(function (t) {
     var s = o.getSheetByName(t[0]);
     if (!s || s.getLastRow() < APP.R0) return;
     var r = s.getRange(APP.R0, t[1], s.getLastRow() - APP.R0 + 1, 1), v = r.getValues(), n = 0;
@@ -6350,4 +6353,338 @@ function AppInstagramJetzt() {
   }
   Logger.log(t);
   return t;
+}
+
+
+// ═════════════════════════════ 0.9.83 (Basti 24.12.): Zu erledigen, Vertretung gesucht, Hallensperren mit Folgen ═════════════════════════════
+//
+// Vertretung: Die Haupttrainer:in (oder der Obmann) startet die Suche im Termin. Passende Trainer:innen bekommen eine Nachricht und
+// sehen die Anfrage auf Start. Die erste Zusage wird über appTerminErsatz_ eingetragen (samt Stunden). Tab „App-Vertretung“, eine Zeile je Termin.
+// Hallensperren: Nach dem Eintragen zeigt die App die betroffenen Trainings (appSperrFolgen_). Der Obmann verlegt sie in eine freie Halle
+// oder lässt sie entfallen, ein Tipp benachrichtigt alle Betroffenen. Wer was schon weiß, steht im Tab „App-Sperreninfo“, eine Zeile je Termin –
+// so gibt es keine doppelten Nachrichten, und Sperren aus E-Mails oder dem Sheet erscheinen unter „Zu erledigen“.
+
+var APP_TAB_VERTRETUNG = 'App-Vertretung';
+var APP_KOPF_VERTRETUNG = ['Termin-ID', 'Datum', 'Training', 'Gesucht von', 'Gesucht am', 'Nachricht', 'Status', 'Übernommen von', 'Übernommen am'];
+var APP_TAB_SPERRINFO = 'App-Sperreninfo';
+var APP_KOPF_SPERRINFO = ['Termin-ID', 'Datum', 'Training', 'Stand', 'Grund', 'Benachrichtigt am', 'Benachrichtigt von', 'Personen'];
+var APP_AUFGABEN_TAGE = 14;
+var APP_SPERRE_RE = /^(Sperre |Halle gesperrt \()/;
+var APP_SPERRFOLGEN_MAX = 60;
+
+function appTagKurz_(d) { return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ', ' + appDeText_(d).slice(0, 6); }
+
+/** Zeile mit dieser Termin-ID überschreiben oder anhängen. */
+function appIdZeileSchreiben_(o, tab, untertitel, kopf, breiten, werte) {
+  var s = o.getSheetByName(tab) || appBlatt_(o, tab, untertitel, kopf, breiten), n = s.getLastRow() - APP.R0 + 1, zeile = 0;
+  if (n > 0) s.getRange(APP.R0, 1, n, 1).getValues().forEach(function (z, i) { if (String(z[0]).trim() === String(werte[0])) zeile = APP.R0 + i; });
+  zeile = zeile || Math.max(s.getLastRow() + 1, APP.R0);
+  if (zeile > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 20);
+  s.getRange(zeile, 1, 1, werte.length).setValues([werte]);
+}
+
+// ── Vertretung gesucht ──
+
+/** Termin-ID → { von, am, text, status: 'offen' | 'übernommen' | 'zurückgezogen', wer }. */
+function appVertretungen_(o) {
+  var m = {};
+  appTabWerte_('vt', function () { return appZeilenWerte_(o, APP_TAB_VERTRETUNG, APP_KOPF_VERTRETUNG.length); }).forEach(function (z) {
+    var id = String(z[0]).trim();
+    if (id) m[id] = { von: String(z[3] || '').trim(), am: z[4], text: String(z[5] || '').trim(), status: String(z[6] || '').trim(), wer: String(z[7] || '').trim() };
+  });
+  return m;
+}
+function appVertretungSchreiben_(o, w, x) {
+  appIdZeileSchreiben_(o, APP_TAB_VERTRETUNG, 'Trainings, für die in der App eine Vertretung gesucht wurde', APP_KOPF_VERTRETUNG, [110, 95, 180, 180, 130, 300, 110, 180, 130],
+    [String(w[0]).trim(), w[1], w[5], x.von, x.am, x.text || '', x.status, x.wer || '', x.wer ? new Date() : '']);
+}
+
+/** Offene Suchen für kommende Trainings: [{ id, datum, beginn, ende, training, kader, ort, haupt, von, text }]. */
+function appVertretungOffen_(o) {
+  var v = appVertretungen_(o), ids = Object.keys(v).filter(function (id) { return v[id].status === 'offen'; });
+  if (!ids.length) return [];
+  var es = appBasis_('es', function () { return appEinsaetze_(o); });
+  return appTabZeilen_(o, 'Termine', 17).filter(function (z) {
+    return ids.indexOf(z[0]) >= 0 && (z[11] || 'geplant') === 'geplant' && !(es[z[0]] && es[z[0]].gefuehrtVon) && appIsoAusDe_(z[1]) && !appTerminBegonnen_({ datum: appIsoAusDe_(z[1]), beginn: z[3] });
+  }).map(function (z) {
+    return { id: z[0], datum: appIsoAusDe_(z[1]), beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], ort: z[7], haupt: z[9], von: v[z[0]].von, text: v[z[0]].text };
+  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+}
+
+/**
+ * Wer kann einspringen? → Funktion (t) → Namen. Nicht: die geplante Leitung, wer zur selben Zeit ein anderes Training leitet,
+ * reine Assistent:innen und Personen ohne Trainer-Rolle. t = { id, datum, beginn, ende, haupt }.
+ */
+function appVertretungPassend_(o) {
+  var g = appVorrat_('tg', function () { return appTrainerGruppen_(o); }), nicht = g.assistenten.concat(g.ohne).map(appNorm_);
+  var liste = appVorrat_('td', function () { return appTrainerDateien_(o).liste; }).filter(function (n) { return nicht.indexOf(appNorm_(n)) < 0; });
+  var belegt = appBelegtFunktion_(appTabZeilen_(o, 'Termine', 17), appVorrat_('fk', function () { return appTrainingsFunktionen_(o); }), appVorrat_('es', function () { return appEinsaetze_(o); }));
+  return function (t) {
+    var weg = Object.keys(belegt(t)).concat([t.haupt]).map(appNorm_);
+    return liste.filter(function (n) { return weg.indexOf(appNorm_(n)) < 0; });
+  };
+}
+
+/** „Ich kann nicht“ (a.id, a.text) bzw. Suche beenden (a.aus). Haupttrainer:in oder Obmann. */
+function appVertretungSuchen_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), w, t, text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  lock.waitLock(20000);
+  try {
+    var r = appTerminZeile_(o.getSheetByName('Termine'), a.id);
+    if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
+    w = r.werte; t = appTerminDaten_(w); t.haupt = String(w[9] || '').trim();
+    if (appNorm_(t.haupt) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen)) return appFehler_('ROLLE', 'Eine Vertretung sucht die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
+    var alt = appVertretungen_(o)[t.id];
+    if (a.aus) {
+      if (!alt || alt.status !== 'offen') return appFehler_('STATUS', 'Hier läuft keine Suche. Bitte neu laden.');
+      alt.status = 'zurückgezogen'; appVertretungSchreiben_(o, w, alt);
+      appCacheNachSchreiben_(b);
+      return { ok: true, text: 'Suche beendet. ' + (t.haupt || 'Niemand') + (t.haupt ? ' leitet wie geplant.' : ' ist eingetragen.') };
+    }
+    if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine Vertretung.');
+    if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
+    if (!t.datum || appTerminBegonnen_(t)) return appFehler_('STATUS', 'Dieses Training hat schon begonnen.');
+    if ((appEinsaetze_(o)[t.id] || {}).gefuehrtVon) return appFehler_('STATUS', 'Es ist schon eine Vertretung eingetragen.');
+    if (alt && alt.status === 'offen') return { ok: true, text: 'Die Suche läuft schon.' };
+    appVertretungSchreiben_(o, w, { von: b.name, am: new Date(), text: text, status: 'offen' });
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  var namen = appVertretungPassend_(o)(t).map(appNorm_), an = [], obmann = [];
+  appAlleBenutzer_().forEach(function (u) {
+    if (!u.aktiv || !u.email || u.email === b.email) return;
+    if (u.rollen.indexOf('trainer') >= 0 && namen.indexOf(appNorm_(u.name)) >= 0) an.push(u.email);
+    else if (u.rollen.indexOf('obmann') >= 0) obmann.push(u.email);
+  });
+  var wann = appTagKurz_(w[1]) + ' ' + t.beginn + '–' + t.ende, n = { titel: 'Vertretung gesucht: ' + t.training, url: './#start', tag: 'vertretung-' + t.id };
+  n.text = [wann, String(w[7] || ''), t.haupt ? 'für ' + t.haupt : ''].filter(String).join(' · ') + (text ? '. ' + text : '');
+  appPushAn_(an, { titel: n.titel, text: n.text + ' – in der App auf „Ich übernehme“ tippen.', url: n.url, tag: n.tag });
+  appPushAn_(obmann, n);
+  return { ok: true, gefragt: an.length, text: an.length ? 'Suche läuft. ' + an.length + (an.length === 1 ? ' Trainer:in wird gefragt.' : ' Trainer:innen werden gefragt.') + ' Bis jemand zusagt, bleibt das Training bei ' + (appNorm_(t.haupt) === appNorm_(b.name) ? 'dir' : t.haupt || 'niemandem') + '.'
+    : 'Suche gespeichert, aber gerade hat keine passende Trainer:in einen App-Zugang. Bitte direkt anrufen.' };
+}
+
+/** „Ich übernehme“: die erste Zusage gilt. Eingetragen wird wie jede Vertretung, geprüft wird unter der Sperre in appTerminErsatz_. */
+function appVertretungZusagen_(b, a) {
+  if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Einspringen können nur Trainer:innen.');
+  var info = {}, r = appTerminErsatz_(b, { id: a.id, ersatz: b.name }, info);
+  if (!r.ok || !info.w) return r;
+  var w = info.w, wann = appTagKurz_(w[1]) + ' ' + appZeitText_(w[3]) + '–' + appZeitText_(w[4]), an = appObmannMails_();
+  appAlleBenutzer_().forEach(function (u) { if (u.aktiv && [appNorm_(w[9]), appNorm_(info.von)].indexOf(appNorm_(u.name)) >= 0) an.push(u.email); });
+  appPushAn_(an.filter(function (e) { return e !== b.email; }), { titel: 'Vertretung gefunden: ' + w[5], text: b.name + ' übernimmt am ' + wann + '.', url: './#termine/' + encodeURIComponent(w[0]), tag: 'vertretung-' + w[0] });
+  return { ok: true, text: 'Danke, du übernimmst ' + w[5] + ' am ' + wann + '.' + (info.hinweise ? ' ' + info.hinweise : '') };
+}
+
+/** Darf b die offene Suche übernehmen? Nur innerhalb der Sperre von appTerminErsatz_ aufrufen. → Fehlerantwort oder null */
+function appVertretungPruefen_(o, b, t, einsatz) {
+  if (einsatz.gefuehrtVon) return appFehler_('STATUS', 'Schon erledigt: ' + einsatz.gefuehrtVon + ' übernimmt dieses Training.');
+  var v = appVertretungen_(o)[t.id];
+  if (!v || v.status !== 'offen') return appFehler_('STATUS', 'Diese Suche ist nicht mehr offen.');
+  if (appTerminBegonnen_(t)) return appFehler_('STATUS', 'Dieses Training hat schon begonnen.');
+  if (appVertretungPassend_(o)(t).map(appNorm_).indexOf(appNorm_(b.name)) < 0) return appFehler_('BELEGT', 'Das geht nicht: Du leitest zu dieser Zeit schon ein anderes Training oder bist nicht als Trainer:in eingetragen.');
+  return null;
+}
+
+/** Nach dem Eintragen einer Vertretung (egal auf welchem Weg) ist die Suche erledigt. → wer gesucht hat */
+function appVertretungErledigt_(o, w, wer) {
+  var v = appVertretungen_(o)[String(w[0]).trim()];
+  if (!v || v.status !== 'offen') return '';
+  v.status = 'übernommen'; v.wer = wer; appVertretungSchreiben_(o, w, v);
+  return v.von;
+}
+
+/** Wer über die Suche zugesagt hat, sagt wieder ab: Die Suche geht weiter, Haupttrainer:in und Obmann erfahren es. */
+function appVertretungWiederOffen_(o, b, w, ersatz) {
+  var v = appVertretungen_(o)[String(w[0]).trim()];
+  if (!v || v.status !== 'übernommen' || appNorm_(v.wer) !== appNorm_(ersatz) || appNorm_(ersatz) !== appNorm_(b.name) || appTerminBegonnen_(appTerminDaten_(w))) return '';
+  v.status = 'offen'; v.wer = ''; appVertretungSchreiben_(o, w, v);
+  var an = appObmannMails_();
+  appAlleBenutzer_().forEach(function (u) { if (u.aktiv && [appNorm_(w[9]), appNorm_(v.von)].indexOf(appNorm_(u.name)) >= 0) an.push(u.email); });
+  appPushAn_(an.filter(function (e) { return e !== b.email; }), { titel: 'Doch keine Vertretung: ' + w[5], text: b.name + ' kann am ' + appTagKurz_(w[1]) + ' ' + appZeitText_(w[3]) + ' doch nicht. Die Suche ist wieder offen.', url: './#termine/' + encodeURIComponent(w[0]), tag: 'vertretung-' + w[0] });
+  return ' Die Suche nach einer Vertretung ist wieder offen.';
+}
+
+/** Anfragen, die b annehmen kann (Start, Ansicht Trainer:in). */
+function appVertretungFuer_(o, b) {
+  if (b.nurLesen || !appHatRolle_(b, 'trainer')) return [];
+  var offen = appVertretungOffen_(o).filter(function (t) { return appNorm_(t.haupt) !== appNorm_(b.name); });
+  if (!offen.length) return [];
+  var passend = appVertretungPassend_(o);
+  return offen.filter(function (t) { return passend(t).map(appNorm_).indexOf(appNorm_(b.name)) >= 0; });
+}
+
+// ── Hallensperren mit Folgen ──
+
+function appSperrInfo_(o) {
+  var m = {};
+  appTabWerte_('si', function () { return appZeilenWerte_(o, APP_TAB_SPERRINFO, APP_KOPF_SPERRINFO.length); }).forEach(function (z) { if (String(z[0]).trim()) m[String(z[0]).trim()] = String(z[3] || '').trim(); });
+  return m;
+}
+
+/** Kommende Trainings, über die noch niemand Bescheid weiß. art 'aus' = entfällt wegen Sperre, 'an' = findet nach einer Absage-Nachricht doch statt. */
+function appSperrFolgenRoh_(o) {
+  var info = appSperrInfo_(o), hIso = appIso_(appHeute_());
+  return appTabZeilen_(o, 'Termine', 17).map(function (z) {
+    var iso = appIsoAusDe_(z[1]), st = z[11] || 'geplant';
+    if (!z[0] || !iso || iso < hIso || appTerminBegonnen_({ datum: iso, beginn: z[3] })) return null;
+    var art = st === 'entfällt' && APP_SPERRE_RE.test(z[12] || '') ? (info[z[0]] === 'entfällt' ? '' : 'aus') : st === 'geplant' && info[z[0]] === 'entfällt' ? 'an' : '';
+    return art ? { id: z[0], art: art, datum: iso, beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], ort: z[7], halle: String(z[8] || '').toUpperCase(), haupt: z[9], grund: z[12] || '' } : null;
+  }).filter(Boolean).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+}
+
+/** Welche Hallen sind für t frei (keine Sperre, kein anderes Training)? */
+function appFreieHallen_(o) {
+  var sperren = appSperrenZeilen_(o), jk = appJkDaten_(o), termine = appTabZeilen_(o, 'Termine', 17);
+  return function (t) {
+    var von = appMinuten_(t.beginn), bis = appMinuten_(t.ende);
+    return APP_HALLEN.filter(function (h) {
+      return h !== t.halle && !appHalleGesperrt_(sperren, jk, t.datum, h, von, bis) && !termine.some(function (z) {
+        return z[0] !== t.id && (z[11] || 'geplant') === 'geplant' && String(z[8]).toUpperCase() === h && appIsoAusDe_(z[1]) === t.datum && appMinuten_(z[3]) < bis && von < appMinuten_(z[4]);
+      });
+    });
+  };
+}
+
+/** Wie oben samt freien Hallen; tage (ISO → true) begrenzt auf die gerade geänderten Tage. */
+function appSperrFolgen_(o, tage) {
+  var l = appSperrFolgenRoh_(o).filter(function (t) { return !tage || tage[t.datum]; }), frei = l.length ? appFreieHallen_(o) : null;
+  return l.slice(0, APP_SPERRFOLGEN_MAX).map(function (t) { t.frei = t.art === 'aus' ? frei(t) : []; return t; });
+}
+function appSperrFolgenTage_(o, daten) {
+  var tage = {};
+  daten.forEach(function (d) { tage[appIso_(d)] = true; });
+  try { return appSperrFolgen_(o, tage); } catch (x) { console.error('Folgen der Sperre: ' + (x && x.stack || x)); return []; }
+}
+
+/**
+ * Obmann entscheidet über die Folgen: a.termine = [{ id, art, halle }] – halle gesetzt = dorthin verlegen, sonst bleibt es dabei.
+ * a.still = nur abhaken, ohne Nachricht. Jede Person bekommt eine Nachricht, auch wenn mehrere Trainings sie betreffen.
+ */
+function appSperrMelden_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var wunsch = {};
+  (Array.isArray(a.termine) ? a.termine : []).forEach(function (x) { if (x && x.id) wunsch[String(x.id)] = { art: String(x.art || ''), halle: String(x.halle || '').toUpperCase() }; });
+  if (!Object.keys(wunsch).length) return appFehler_('EINGABE', 'Kein Training ausgewählt.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), lock = LockService.getScriptLock(), arbeit = [], hinweise = [];
+  lock.waitLock(30000);
+  try {
+    appSperrFolgenRoh_(o).forEach(function (t) {
+      var x = wunsch[t.id];
+      if (!x || x.art !== t.art) return;   // inzwischen anders oder schon gemeldet
+      var r = appTerminZeile_(tm, t.id);
+      if (!r) return;
+      t.w = r.werte; t.stand = t.art === 'an' ? 'findet statt' : 'entfällt';
+      if (t.art === 'aus' && x.halle) {
+        if (appFreieHallen_(o)(t).indexOf(x.halle) < 0) { hinweise.push(t.training + ' am ' + appDeText_(appDatum_(t.datum)).slice(0, 6) + ' nicht verlegt: ' + (APP_HALLEN_NAME[x.halle] || x.halle) + ' ist nicht mehr frei.'); return; }
+        t.stand = 'verlegt'; t.nach = APP_HALLEN_NAME[x.halle];
+        tm.getRange(r.zeile, 8, 1, 2).setValues([[t.nach, x.halle]]);
+        tm.getRange(r.zeile, 12, 1, 2).setValues([['geplant', 'Verlegt wegen Hallensperre (statt ' + (t.ort || t.halle) + ')']]);
+        tm.getRange(r.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+        t.w = t.w.slice(); t.w[7] = t.nach; t.w[8] = x.halle;
+        SpreadsheetApp.flush();
+      }
+      arbeit.push(t);
+    });
+    if (!arbeit.length) return appFehler_('STATUS', hinweise.join(' ') || 'Hier ist nichts mehr offen. Bitte neu laden.');
+    var suche = appBetroffene_(o), es = appEinsaetze_(o), jetzt = new Date();
+    arbeit.forEach(function (t) {
+      var x = suche.termin(t.w, es[t.id]);
+      t.an = x.spieler.concat(x.trainer).filter(function (e) { return e !== b.email; });
+      appIdZeileSchreiben_(o, APP_TAB_SPERRINFO, 'Wer über Trainings mit Hallensperre schon Bescheid weiß (aus der App)', APP_KOPF_SPERRINFO, [110, 95, 180, 110, 260, 140, 180, 80],
+        [t.id, t.w[1], t.training, t.stand, t.grund, a.still ? 'ohne Nachricht' : jetzt, b.name, a.still ? 0 : t.an.length]);
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  appCacheNachSchreiben_(b);
+  // Trainerdateien sofort nachziehen; was nicht klappt, holt der Abgleich alle 15 Minuten nach (appPlanAbgleich_)
+  arbeit.forEach(function (t) { if (t.stand === 'verlegt' && (appJsonProp_('PLAN_STAND')[t.id] === 'x')) appPlanSofort_(o, t.w, es[t.id], 'an'); });
+  var personen = a.still ? 0 : appSperrPush_(arbeit), verlegt = arbeit.filter(function (t) { return t.stand === 'verlegt'; }).length;
+  return { ok: true, personen: personen, text: [verlegt ? verlegt + (verlegt === 1 ? ' Training verlegt.' : ' Trainings verlegt.') : '',
+    a.still ? 'Ohne Nachricht abgehakt.' : personen === 1 ? '1 Person wird benachrichtigt.' : personen + ' Personen werden benachrichtigt.'].concat(hinweise).filter(String).join(' ') };
+}
+
+/** Eine Nachricht je Person über alle betroffenen Trainings; gleiche Nachrichten gehen gemeinsam hinaus. → Anzahl Personen */
+function appSperrPush_(arbeit) {
+  var je = {}, gruppen = {};
+  arbeit.forEach(function (t, i) { t.an.forEach(function (e) { (je[e] = je[e] || []).push(i); }); });
+  Object.keys(je).forEach(function (e) { var k = je[e].join(','); (gruppen[k] = gruppen[k] || []).push(e); });
+  Object.keys(gruppen).forEach(function (k) {
+    var l = k.split(',').map(function (i) { return arbeit[Number(i)]; }), t = l[0], wann = function (x) { return appTagKurz_(appDatum_(x.datum)) + ' ' + x.beginn; };
+    var n = { url: './#termine', tag: 'sperre-' + t.id };
+    if (l.length === 1) {
+      n.url += '/' + encodeURIComponent(t.id);
+      n.titel = { 'entfällt': 'Training entfällt: ', verlegt: 'Training verlegt: ', 'findet statt': 'Training findet doch statt: ' }[t.stand] + t.training;
+      n.text = wann(t) + '–' + t.ende + (t.stand === 'verlegt' ? ' · jetzt ' + t.nach + ' statt ' + t.ort : t.stand === 'entfällt' ? ' · ' + (t.ort || t.halle) + ' ist gesperrt' : ' · ' + t.ort);
+    } else {
+      n.titel = l.length + ' Trainings geändert (Hallensperre)';
+      n.text = l.slice(0, 6).map(function (x) { return wann(x) + ' ' + x.training + (x.stand === 'verlegt' ? ' jetzt ' + x.nach : ' ' + x.stand); }).join(' · ') + (l.length > 6 ? ' · und ' + (l.length - 6) + ' weitere' : '');
+    }
+    appPushAn_(gruppen[k], n);
+  });
+  return Object.keys(je).length;
+}
+
+// ── Zu erledigen (Start, Ansicht Obmann) ──
+
+/**
+ * Offene PRAE: [{ name, jahr, monat }]. Übermittlungen aus der App stehen sofort in App-PRAE, solche aus dem Sheet (und Freigaben dort) nach dem
+ * „Aktualisieren“ im Tab Eingang (letzte Zeile je Monat gilt). Zurückgewiesen im Eingang und wieder übermittelt in App-PRAE = neu eingereicht.
+ */
+function appPraeOffen_(o) {
+  var m = {}, k = function (z) { return appNorm_(z[0]) + '|' + Number(z[1]) + '|' + Number(z[2]); };
+  appPraeEingang_(o).forEach(function (z) { if (String(z[0]).trim()) m[k(z)] = { name: String(z[0]).trim(), jahr: Number(z[1]), monat: Number(z[2]), offen: z[3] === APP_ST.UEB, zu: /^(freigegeben|überwiesen)/.test(z[3]) }; });
+  appPraeAusApp_(o).forEach(function (z) { var alt = m[k(z)]; m[k(z)] = { name: z[0], jahr: z[1], monat: z[2], offen: z[3] === APP_ST.UEB && !(alt && alt.zu) }; });
+  return Object.keys(m).map(function (x) { return m[x]; }).filter(function (x) { return x.offen; });
+}
+function appPraeEingang_(o) {
+  return appVorrat_('eg', function () {
+    var s = o.getSheetByName('Eingang');
+    return s && s.getLastRow() >= 2 ? s.getRange(2, 1, s.getLastRow() - 1, 4).getDisplayValues() : [];
+  });
+}
+function appPraeAusApp_(o) { return appVorrat_('ap', function () { return appPraeZeilen_(o).map(function (x) { return [x.name, x.jahr, x.monat, x.status]; }); }); }
+function appSperrenUngeprueft_(o) {
+  return appVorrat_('sq', function () {
+    return appSperrenZeilen_(o).filter(function (s) { return s.quelle.indexOf(APP_GEPRUEFT) !== 0; }).map(function (s) { return { d: appIso_(s.d), halle: s.halle }; });
+  });
+}
+
+/** → [{ art, anzahl, titel, text, link }], nur was wirklich offen ist. Ein Fehler in einem Punkt lässt die anderen stehen. */
+function appAufgaben_(o) {
+  var out = [], bis = appIso_(new Date(appHeute_().getTime() + APP_AUFGABEN_TAGE * 86400000)), hIso = appIso_(appHeute_());
+  var kurz = function (l) { return l.slice(0, 3).join(', ') + (l.length > 3 ? ' und ' + (l.length - 3) + ' weitere' : ''); };
+  var tag = function (t) { return t.training + ' (' + appTagKurz_(appDatum_(t.datum)) + ' ' + t.beginn + ')'; };
+  var punkt = function (art, eins, viele, link, holen) {
+    try {
+      var l = holen();
+      if (l.length) out.push({ art: art, anzahl: l.length, titel: l.length === 1 ? eins : l.length + ' ' + viele, text: kurz(l.map(function (x) { return x.text; })), link: l.length === 1 && l[0].link || link });
+    } catch (x) { console.error('Aufgaben ' + art + ': ' + (x && x.stack || x)); }
+  };
+  var offen = [];
+  punkt('vertretung', 'Vertretung gesucht', 'Vertretungen gesucht', '#termine', function () {
+    offen = appVertretungOffen_(o);
+    return offen.map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id) }; });
+  });
+  punkt('leitung', 'Training ohne Leitung', 'Trainings ohne Leitung', '#termine', function () {
+    var es = appBasis_('es', function () { return appEinsaetze_(o); });
+    return appTermineRoh_(o).filter(function (t) {
+      return t.datum >= hIso && t.datum <= bis && t.status === 'geplant' && !t.mixedApp && !t.haupt && !(es[t.id] && es[t.id].gefuehrtVon) && !appSpielerTraining_(t) && !appTerminBegonnen_(t) && !offen.some(function (x) { return x.id === t.id; });
+    }).map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id) }; });
+  });
+  punkt('sperre', 'Training wegen Hallensperre melden', 'Trainings wegen Hallensperre melden', '#hallen', function () {
+    return appSperrFolgenRoh_(o).filter(function (t) { return t.datum <= bis; }).map(function (t) { return { text: tag(t) }; });
+  });
+  punkt('mailsperre', 'Hallensperre prüfen', 'Hallensperren prüfen', '#hallen', function () {
+    return appSperrenUngeprueft_(o).filter(function (s) { return s.d >= hIso; }).map(function (s) { return { text: s.halle + ' am ' + appTagKurz_(appDatum_(s.d)) }; });
+  });
+  punkt('prae', 'PRAE freigeben', 'PRAE freigeben', '#obmann', function () { return appPraeOffen_(o).map(function (x) { return { text: x.name + ' (' + APP_MONATE[x.monat - 1] + ')' }; }); });
+  punkt('zahlung', 'Zahlung bestätigen', 'Zahlungen bestätigen', '#mitglieder', function () { return appZahlungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' ' + appEuro_(x.betrag) }; }); });
+  punkt('reaktiv', 'Reaktivierung abschließen', 'Reaktivierungen abschließen', '#mitglieder', function () { return appReaktiviert_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });
+  punkt('trikot', 'Trikot bestätigen', 'Trikots bestätigen', '#trikot', function () {
+    var w = appTrikotWahlen_(o);
+    return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')' }; }) : [];
+  });
+  return out;
 }
