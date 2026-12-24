@@ -1066,6 +1066,11 @@ details.extras > summary { font-weight: 700; cursor: pointer; }
 /* 0.9.18: Termin bearbeiten (Obmann) */
 .td-oben { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
 .td-oben .td-zurueck { margin: 0; }
+.td-rechts { display: flex; align-items: center; gap: 8px; }   /* 0.9.80 */
+.td-teilen, .ev-teilen { display: inline-flex; align-items: center; gap: 6px; width: auto; }
+.td-teilen { margin: 0; }
+.ev-teilen { margin: 6px 6px 0 0; }
+@media (max-width: 360px) { .td-oben .knopf { padding-left: 10px; padding-right: 10px; } .td-stift { min-width: 42px; } }
 .td-stift { width: auto; min-width: 48px; margin: 0; padding: 0 12px; font-size: 1.1rem; }
 .tb-dialog { width: min(92vw, 440px); max-height: 90dvh; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 14px; background: var(--flaeche); color: var(--text); padding: 18px; }
 .tb-dialog::backdrop { background: rgba(0,0,0,.6); }

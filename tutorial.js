@@ -82,7 +82,8 @@ const THEMEN = [
       { ziel: '.fb-bild-knopf', text: 'Bilder anhängen, damit man den Fehler gleich sieht.' },
       { ziel: '#fbSenden', text: 'Absenden – die Nachricht geht als E-Mail an den Verein.' }] },
   { id: 'events', kapitel: 'grund', titel: 'Events und Livestreams', seiten: ['events', 'live'],
-    text: ['Reiter <strong>Events</strong>: Heimspiele, Weihnachtsfeier, Grillfest.', 'Reiter <strong>Live</strong>: YouTube-Livestreams unserer Heimspiele und die Bibliothek vergangener Übertragungen.'],
+    text: ['Reiter <strong>Events</strong>: Heimspiele, Weihnachtsfeier, Grillfest.', 'Reiter <strong>Live</strong>: YouTube-Livestreams unserer Heimspiele und die Bibliothek vergangener Übertragungen.',
+      '<strong>Teilen</strong>: Bei jedem Event und oben im geöffneten Termin (Teamevent, Vereinsfest, Turnier). Danach WhatsApp und die Gruppe auswählen und abschicken. Mitgeschickt werden Titel, Tag, Uhrzeit und Ort, bei Teamevents und Vereinsfesten auch der Link zum Zu- oder Absagen. Den Link kann nur öffnen, wer in der App angemeldet ist.'],
     tour: [{ seite: 'events', ziel: '#evInhalt', text: 'Alle Events der nächsten Monate.' },
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
@@ -724,7 +725,9 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.79', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.80', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'grund', text: 'Events teilen: Mit „Teilen“ schickst du Teamevents, Vereinsfeste und Spieltage z. B. in eure WhatsApp-Gruppe.', thema: 'events' },
+    { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
     { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' }
   ] },
