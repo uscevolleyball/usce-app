@@ -2198,7 +2198,38 @@ function appTeameventSpeichern_(b, a) {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
+  var neue = alt ? kader.filter(function (k) { return alt.kader.indexOf(k) < 0; }) : kader;
+  if (neue.length) appTeameventEinladen_(o, b, { id: id, text: text, datum: datum, von: von, bis: bis, ort: ort }, neue, alt ? alt.kader : []);
   return { ok: true, id: 'V|' + id, text: 'Teamevent ' + (a.id ? 'geändert.' : 'angelegt.') };
+}
+
+/**
+ * 0.9.79 (Basti 24.12.): Einladung als Push an Mitglieder und Haupttrainer:innen der Kader. Wer über schonDa (Kader von vorher)
+ * bereits eingeladen ist, bekommt keine zweite Nachricht, die anlegende Person gar keine.
+ */
+function appTeameventEinladen_(o, b, t, kader, schonDa) {
+  try {
+    if (typeof pushKonto_ !== 'function' || !pushKonto_()) return;
+    var alle = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email && u.email !== b.email; }), haupt = appKaderHaupt_(o), jeId = {};
+    // Eltern-Zugang mit mehreren Kindern: Kader jedes Kindes aus der Memberlist
+    if (alle.some(function (u) { return appListe_(u.mitgliedsId).length > 1; })) appMitgliederAlle_(o).liste.forEach(function (m) { if (m.status !== 'Inaktiv') jeId[m.id] = m.kader; });
+    var mitglied = function (u, ks) {
+      if (u.rollen.length === 1 && u.rollen[0] === 'gast') return false;   // Schnupperer sehen nur Trainings
+      var ids = appListe_(u.mitgliedsId), meine = ids.length > 1 ? ids.reduce(function (l, id) { return l.concat(jeId[id] || []); }, u.spielt) : u.spielt;
+      return ks.some(function (k) { return meine.indexOf(k) >= 0; });
+    };
+    var leitet = function (u, ks) { return ks.some(function (k) { return (haupt[k] || []).some(function (n) { return appNorm_(n) === appNorm_(u.name); }); }); };
+    var an = { spieler: [], trainer: [] };
+    alle.forEach(function (u) {
+      if (mitglied(u, schonDa) || leitet(u, schonDa)) return;
+      if (mitglied(u, kader)) an.spieler.push(u.email); else if (leitet(u, kader)) an.trainer.push(u.email);
+    });
+    var wann = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][t.datum.getDay()] + ', ' + appDeText_(t.datum).slice(0, 6) + (t.bis ? ' ' + t.von + '–' + t.bis : ' ab ' + t.von);
+    var info = [wann, t.ort, 'von ' + b.name].filter(String).join(' · ');
+    var n = { titel: 'Einladung zum Teamevent: ' + t.text, url: './#termine/' + encodeURIComponent('V|' + t.id), tag: 'teamevent-' + t.id };
+    appPushAn_(an.spieler, { titel: n.titel, text: info + '. Bitte in der App zu- oder absagen.', url: n.url, tag: n.tag });
+    appPushAn_(an.trainer, { titel: n.titel, text: info + ' · für ' + kader.join(', '), url: n.url, tag: n.tag });
+  } catch (x) { console.error('Teamevent-Einladung: ' + (x && x.stack || x)); }
 }
 
 /** Darf diese Person das Teamevent noch ändern/löschen? → Fehlerantwort oder null. */
