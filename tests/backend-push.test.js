@@ -1,4 +1,4 @@
-// Aufruf: node tests/backend-push.test.js backend/App.gs backend/Push.gs
+// Aufruf: node tests/backend-push.test.js backend/App.gs backend/Push.gs backend/Verein.gs
 // Push-Nachrichten: Geräte an-/abmelden, Testnachricht, Empfänger bei Absage und PRAE, FCM-Fehler
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = fs.readFileSync(process.argv[2], 'utf8');
@@ -77,7 +77,7 @@ const ctx = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => props.set(k, String(v)),
     deleteProperty: k => props.delete(k), getProperties: () => Object.fromEntries(props) }) },
 };
-vm.createContext(ctx); vm.runInContext(src, ctx); vm.runInContext(pushSrc, ctx);
+vm.createContext(ctx); vm.runInContext(src, ctx); vm.runInContext(pushSrc, ctx); vm.runInContext(fs.readFileSync(process.argv[4], 'utf8'), ctx);
 const call = a => JSON.parse(JSON.stringify(ctx.appVerarbeiten_(a)));
 const sitzung = (email) => { const t = 'tok-' + email; obmann['App-Sitzungen'].appendRow([ctx.appHash_(t), email, new Date(), plus(10), new Date(), '']); return t; };
 const S = {}; ['basti', 'philipp', 'tom', 'klara', 'conny'].forEach(n => { S[n] = sitzung(n + '@example.org'); });
