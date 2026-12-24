@@ -3546,6 +3546,7 @@ function AppViertelstunde() {
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
   try { if (appInstaFaellig_()) r.instagram = appInstaAbholen_(); } catch (x) { console.error('Instagram: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.49
+  try { if (appInstaStorysFaellig_()) r.storys = appInstaStorysAbholen_(); } catch (x) { console.error('Instagram-Storys: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.82
   try { r.plan = appPlanAbgleich_(false); } catch (x) { console.error('Plan ↔ Trainerdateien: ' + (x && x.stack || x)); }   // 0.9.75
   // 0.9.44: einmal pro Stunde Mitgliederliste ↔ App-Benutzer abgleichen (Fehler stören die Mindest-Prüfung nicht)
   try { if (appAbgleichFaellig_()) r.abgleich = AppMitgliederAbgleich(); } catch (x) { console.error('Abgleich: ' + (x && x.stack || x)); }
@@ -6179,7 +6180,7 @@ function appFanStatus_(b, a) {
 
 var APP_TAB_INSTA = 'App-Instagram', APP_INSTA_ORDNER = 'App Instagram', APP_INSTA_API = 'https://graph.instagram.com/', APP_INSTA_API_NEU = 'https://graph.facebook.com/', APP_INSTA_KONTO = 'usc_eugendorf_volleyball', APP_INSTA_VERSION = 'v26.0';
 var APP_KOPF_INSTA = ['Zeigen', 'ID', 'Zeit', 'Art', 'Text', 'Link', 'Bild (Datei-ID)'];
-var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 7, NEWS_MAX: 3, ERNEUERN_TAGE: 7, WARNEN_TAGE: 10 };
+var APP_INSTA = { ANZAHL: 30, BILDER_JE_LAUF: 12, MINUTEN: 60, NEWS_TAGE: 3, ERNEUERN_TAGE: 7, WARNEN_TAGE: 10, STORYS: 20, STORY_MINUTEN: 15 };
 
 function appInstaToken_() { return String(PropertiesService.getScriptProperties().getProperty('INSTAGRAM_TOKEN') || '').trim(); }
 function appInstaUnified_() { return !/^IG/.test(appInstaToken_()); }
@@ -6305,6 +6306,48 @@ function appInstaBildSichern_(id, url) {
   var it = DriveApp.getFoldersByName(APP_INSTA_ORDNER), ordner = it.hasNext() ? it.next() : DriveApp.createFolder(APP_INSTA_ORDNER);
   return ordner.createFile(bl.setName('instagram-' + id + '.jpg')).getId();
 }
+// ── 0.9.82 Storys (Basti 24.12.) ──
+// Alle 15 Minuten die laufenden Storys des Vereinskontos. Sie gelten 24 Stunden, darum kein eigener Tab: die Liste steht in der Skripteigenschaft
+// INSTAGRAM_STORYS { versuch, am, fehler, liste }, die Bilder liegen bis zum Ablauf im Ordner „App Instagram“ und kommen dann in den Papierkorb.
+// Meta liefert keine Live-Videos und keine weitergeteilten Storys. Fehler hier (z. B. fehlende Berechtigung) stören die Beiträge nicht.
+var APP_STORY_MS = 24 * 3600000;
+function appInstaStorysFaellig_() {
+  if (!appInstaToken_()) return false;
+  var s = appJsonProp_('INSTAGRAM_STORYS');
+  return Date.now() - Number(s.versuch || 0) > ((s.fehler ? APP_INSTA.MINUTEN : APP_INSTA.STORY_MINUTEN) - 1) * 60000;   // nach einem Fehler nur stündlich
+}
+function appInstaStorysAbholen_() {
+  var alt = appJsonProp_('INSTAGRAM_STORYS'), st = appJsonProp_('INSTAGRAM_STAND'), jetzt = Date.now(), neu = appInstaUnified_(), bilder = 0;
+  var liste = Array.isArray(alt.liste) ? alt.liste : [], fehler = '';
+  if (neu && (!st.konto || st.kennung !== appHash_(appInstaToken_()).slice(0, 12))) return { gesamt: 0, wartet: true };   // Konto-ID kommt vom Abruf der Beiträge
+  var da = {}; liste.forEach(function (z) { da[z.id] = z; });
+  var frisch = liste;
+  try {
+    var d = appInstaHolen_(APP_INSTA_VERSION + '/' + (neu ? st.konto : 'me') + '/stories', { fields: 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp', limit: APP_INSTA.STORYS });
+    if (!Array.isArray(d.data)) throw new Error('Instagram: unerwartete Antwort');
+    frisch = d.data.filter(function (p) { return p && /^\d+$/.test(String(p.id)) && !isNaN(new Date(p.timestamp)); }).slice(0, APP_INSTA.STORYS).map(function (p) {
+      var a = da[p.id], bild = a ? a.bild : '', url = p.media_type === 'VIDEO' ? p.thumbnail_url : (p.media_url || p.thumbnail_url);
+      if (!bild && url && /^https:\/\//.test(url) && bilder < APP_INSTA.BILDER_JE_LAUF) {
+        bilder++;
+        try { bild = appInstaBildSichern_('story-' + p.id, url); } catch (x) { console.error('Instagram-Story ' + p.id + ': ' + appInstaOhneToken_(x && x.message || x)); }
+      }
+      return { id: String(p.id), zeit: new Date(p.timestamp).toISOString(), art: p.media_type === 'VIDEO' ? 'Video' : 'Bild', text: String(p.caption || '').slice(0, 120),
+        link: /^https:\/\/(www\.)?instagram\.com\//.test(String(p.permalink || '')) ? String(p.permalink) : 'https://www.instagram.com/stories/' + APP_INSTA_KONTO + '/', bild: bild };
+    });
+  } catch (x) { fehler = appInstaOhneToken_(x && x.message || x).slice(0, 200); }
+  var bleibt = frisch.filter(function (z) { return jetzt - Date.parse(z.zeit) < APP_STORY_MS; }), ids = bleibt.map(function (z) { return z.id; });
+  var stand = { versuch: jetzt, am: fehler ? alt.am || 0 : jetzt, liste: bleibt };
+  if (fehler) stand.fehler = fehler;
+  appJsonPropSetzen_('INSTAGRAM_STORYS', stand);
+  liste.concat(frisch).forEach(function (z) { if (z.bild && ids.indexOf(z.id) < 0) try { DriveApp.getFileById(z.bild).setTrashed(true); } catch (x) { /* schon weg */ } });
+  if (fehler) throw new Error(fehler);
+  return { gesamt: bleibt.length, bilder: bilder };
+}
+/** Laufende Storys, älteste zuerst (so spielt sie auch Instagram ab). */
+function appInstaStorys_() {
+  var l = appJsonProp_('INSTAGRAM_STORYS').liste;
+  return (Array.isArray(l) ? l : []).filter(function (z) { return Date.now() - Date.parse(z.zeit) < APP_STORY_MS; }).sort(function (x, y) { return x.zeit.localeCompare(y.zeit); });
+}
 /** Sichtbare Beiträge, neueste zuerst (10 Minuten zwischengespeichert). */
 function appInstaListe_(o) {
   var l = appCacheLesen_('insta:liste');
@@ -6316,16 +6359,17 @@ function appInstaListe_(o) {
 }
 function appInstagram_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
-  var r = { ok: true, beitraege: appInstaListe_().map(function (z) { return { id: z.id, zeit: z.zeit, art: z.art, text: z.text, link: z.link, bild: !!z.bild }; }), stand: new Date().toISOString() };
+  var r = { ok: true, beitraege: appInstaListe_().map(function (z) { return { id: z.id, zeit: z.zeit, art: z.art, text: z.text, link: z.link, bild: !!z.bild }; }), stand: new Date().toISOString(),
+    storys: appInstaStorys_().map(function (z) { return { id: z.id, zeit: z.zeit, art: z.art, text: z.text, link: z.link, bild: !!z.bild }; }) };   // 0.9.82
   if (a.ansicht === 'obmann' && appHatRolle_(b, 'obmann')) {
     var st = appJsonProp_('INSTAGRAM_STAND');
-    r.einrichtung = { token: !!appInstaToken_(), am: st.am ? new Date(st.am).toISOString() : '', fehler: st.fehler || '' };
+    r.einrichtung = { token: !!appInstaToken_(), am: st.am ? new Date(st.am).toISOString() : '', fehler: st.fehler || '', storys: appJsonProp_('INSTAGRAM_STORYS').fehler || '' };
   }
   return r;
 }
 function appInstaBild_(b, a) {
   if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
-  var z = appInstaListe_().filter(function (x) { return x.id === String(a.id || '') && x.bild; })[0];
+  var passt = function (x) { return x.id === String(a.id || '') && x.bild; }, z = appInstaStorys_().filter(passt)[0] || appInstaListe_().filter(passt)[0];
   if (!z) return appFehler_('EINGABE', 'Unbekanntes Bild.');
   try {
     var bl = DriveApp.getFileById(z.bild).getBlob(), by = bl.getBytes();
@@ -6333,13 +6377,11 @@ function appInstaBild_(b, a) {
     return { ok: true, id: z.id, bild: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(by) };
   } catch (x) { return appFehler_('DATEI', 'Bild nicht gefunden.'); }
 }
-/** Neue Beiträge (7 Tage, höchstens 3) für den News-Feed der Startseite. */
+/** 0.9.82 (Basti 24.12.): Auf Start nur noch EIN Hinweis auf den neuesten Beitrag, 3 Tage lang. Die Beiträge selbst stehen im Reiter Instagram. */
 function appInstaNews_(o) {
   var ab = new Date(Date.now() - APP_INSTA.NEWS_TAGE * 86400000).toISOString();
-  return appInstaListe_(o).filter(function (z) { return z.zeit >= ab; }).slice(0, APP_INSTA.NEWS_MAX).map(function (z) {
-    var t = z.text.trim();   // 0.9.58: ganzer Text mit Absätzen, die App klappt lange Texte ein
-    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neu auf Instagram', datum: appIso_(new Date(z.zeit)), text: t || z.art, url: z.link,
-      link: '#instagram', insta: z.bild ? z.id : '', sortierung: '' };
+  return appInstaListe_(o).filter(function (z) { return z.zeit >= ab; }).slice(0, 1).map(function (z) {
+    return { id: 'IG|' + z.id, art: 'insta', titel: 'Neuer Beitrag auf Instagram', datum: appIso_(new Date(z.zeit)), text: 'Im Reiter Instagram ansehen', url: z.link, link: '#instagram', sortierung: '' };   // url: für Geräte mit älterer App-Version
   });
 }
 /** Im Editor ausführen: holt sofort ab und schreibt das Ergebnis ins Protokoll (ohne Token). */
@@ -6350,6 +6392,10 @@ function AppInstagramJetzt() {
     try { var r = appInstaAbholen_(), st = appJsonProp_('INSTAGRAM_STAND'); t = 'Alles in Ordnung: ' + r.gesamt + ' Beiträge, davon ' + r.neu + ' neu. Ab jetzt läuft es stündlich von selbst.'
       + (st.bis ? ' Das Token gilt bis ' + Utilities.formatDate(new Date(st.bis), 'Europe/Vienna', 'dd.MM.yyyy') + '.' : st.bis === 0 ? ' Das Token läuft nicht ab.' : ''); }
     catch (x) { t = 'Fehler: ' + appInstaOhneToken_(x && x.message || x); }
+    if (!/^Fehler/.test(t)) {   // 0.9.82
+      try { t += ' Storys: ' + appInstaStorysAbholen_().gesamt + ' aktiv.'; }
+      catch (x) { t += ' Storys gehen noch nicht: ' + appInstaOhneToken_(x && x.message || x); }
+    }
   }
   Logger.log(t);
   return t;
