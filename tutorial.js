@@ -97,12 +97,12 @@ const THEMEN = [
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
     tour: [{ seite: ['profil', 'start'], ziel: '#fanNeu', text: 'Fan-QR für eine Person, 7 Tage gültig. Darunter stehen deine Fans.' }] },
   { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
-    text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
+    text: ['Im Reiter <strong>Fanshop</strong> wählst du oben die Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
-      'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition – der Umfang folgt.',
+      '<strong>Kollektionen</strong> (letzter Punkt der Auswahl): Komplettpakete je Edition – der Umfang folgt.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
     tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
-      { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition: antippen oder wischen.' },
+      { seite: 'fanshop', ziel: '#shopWahl', text: 'Hier wechselst du die Edition.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
   { id: 'zoom', kapitel: 'grund', titel: 'Kalender vergrößern (gedrückt halten)', seiten: [],
@@ -254,17 +254,17 @@ const THEMEN = [
 
   // ── Obmann ──
   { id: 'o-uebersicht', kapitel: 'obmann', titel: 'PRAE freigeben, News schreiben', seiten: ['obmann'],
-    text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
+    text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE & Gehalt</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' }] },
-  { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'],
-    text: ['<strong>Gesamtübersicht</strong>: Einnahmen, Ausgaben und Saldo aller Gruppen. Antippen öffnet die Gruppe. Unten stehen SOLL/IST, die Monate und deine Anträge an den Kassier.',
-      'Jede Gruppe aus dem Tab „Finanzen“ hat einen eigenen Reiter. Jeder Eintrag ist eine Karte: antippen zeigt alle Angaben. Der runde <strong>„+“-Knopf</strong> legt einen neuen Eintrag an. Er geht als Antrag an den Kassier und steht nach seiner Bestätigung in der App. Admins tragen direkt ein.',
-      'In der <strong>Gesamtübersicht</strong> klappt jede Gruppe nach unten auf: Summen, Einträge und Monate, auch dort mit „+“. Admins können auf der Karte „Bearbeiten“ und ganz unten „Löschen“ (der zweite Tipp löscht wirklich).',
-      'Bei „Turniere & Fahrten“ trägst du Startgeld, Fahrt und Übernachtung einzeln ein – die Ausgaben rechnen sich daraus. „Trainingscamp“ zeigt zusätzlich, wer angezahlt und fertig bezahlt hat.'],
-    tour: [{ seite: 'finanzen', ansicht: 'obmann', ziel: '#finKopf', text: 'Alle Gruppen auf einen Blick – antippen öffnet die Gruppe.' },
-      { seite: 'fin-sponsoren', ansicht: 'obmann', ziel: '.fin-plusknopf, #finKopf', text: 'Mit „+“ legst du eine Einnahme oder Ausgabe an.' }] },
+  { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen'],
+    text: ['Reiter <strong>Übersicht</strong> (Stapel Finanzen): Einnahmen, Ausgaben und Saldo, darunter alle Gruppen aus dem Tab „Finanzen“ in vier Blöcken (Einnahmen, Sportbetrieb, Veranstaltungen, Verwaltung). Ganz unten stehen deine Anträge, SOLL/IST und die Monate.',
+      'Gruppe antippen klappt sie auf: Summen, Einträge und Monate. Der runde <strong>„+“-Knopf</strong> legt einen neuen Eintrag an, z. B. einen Sponsor bei „Sponsoren“. Er geht als Antrag an den Kassier und steht nach seiner Bestätigung in der App. Bis dahin zeigt ihn die Karte unter „Wartet auf den Kassier“. Admins tragen direkt ein.',
+      'Jeder Eintrag ist eine Karte: antippen zeigt alle Angaben. Admins können dort „Bearbeiten“ und ganz unten „Löschen“ (der zweite Tipp löscht wirklich).',
+      'Bei „Turniere & Fahrten“ trägst du Startgeld, Fahrt und Übernachtung einzeln ein – die Ausgaben rechnen sich daraus.',
+      'Neue Gruppen im Tab „Finanzen“ erscheinen von selbst unter „Weitere Gruppen“.'],
+    tour: [{ seite: 'finanzen', ansicht: 'obmann', ziel: '.fin-gruppe, #finKopf', text: 'Alle Gruppen auf einen Blick. Antippen klappt sie auf, mit „+“ legst du darin eine Einnahme oder Ausgabe an.' }] },
   { id: 'o-ferien', kapitel: 'obmann', titel: 'Ferientrainings planen', seiten: ['ferien'],
-    text: ['Stapel <strong>Kalender</strong> → <strong>Ferienplan</strong>: oben die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
+    text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>, oben auf <strong>Ferienplan</strong> tippen: die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
       '<strong>„+“</strong> öffnet einen neuen Block mit 2 Stunden: Ferientraining, Tag, Beginn und Ende, Halle und Haupttrainer:in wählen, dann <strong>Eintragen</strong> – der Block fliegt an seinen Platz. Schneller geht es mit einem Tipp auf ein freies Feld, dann sind Tag und Uhrzeit schon gesetzt.',
       '<strong>Wiederholen</strong> legt eine Serie bis zum Ende der Ferien an: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst, mit gleicher Uhrzeit und Halle. Feiertage, gesperrte Hallen und belegte Zeiten lässt die App aus und zeigt sie vorher an. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Ferientrainings dürfen gleichzeitig stattfinden, aber nicht in derselben Halle und nicht mit derselben Trainerin bzw. demselben Trainer. 2. Trainer:in und Assistenz gibt die Haupttrainerin bzw. der Haupttrainer wie gewohnt im Termin an.',
@@ -275,7 +275,7 @@ const THEMEN = [
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig. „Wiederholen“ macht daraus eine Serie bis Ferienende.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
-    text: ['Reiter <strong>Hallen</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
+    text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
@@ -293,16 +293,18 @@ const THEMEN = [
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
       'Jeder Kader hat eine <strong>eigene Karte</strong>: antippen, dann „Trikot-Varianten“ oder „Nummernvergabe“. Teilen sich Kader ein Trikot, steht das dabei; „Trikot-Gruppe bearbeiten“ ist ganz unten in der Karte. Grüner Haken = Trikot aus Bestand. Die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
-  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: ['fin-beitrag'],
+  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge und Camp-Zahlungen', seiten: ['fin-beitrag', 'fin-camp'],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
-      'Stapel Finanzen → <strong>Mitgliedsbeitrag</strong>: alle offenen Beiträge. „✓ bezahlt“ setzt den Haken in der Memberlist, Erinnerungen siehst du zuerst als Vorschau, Versand erst nach „Wirklich senden?“.'],
-    tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Offene Beiträge abhaken oder Erinnerungen vorbereiten.' }] },
-  { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['gehalt'],
-    text: ['Reiter <strong>Trainergehalt</strong> (Stapel Finanzen): offene und ausbezahlte PRAE, Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen.'],
-    tour: [{ seite: 'gehalt', ansicht: 'obmann', ziel: '#gehaltInhalt', text: 'Sätze und berechnete Kosten je Trainer:in.' }] },
-  { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung und Buffet', seiten: ['spieltage', 'buffet'],
+      'Stapel Finanzen → <strong>Beiträge & Camp</strong>: alle offenen Beiträge. „✓ bezahlt“ setzt den Haken in der Memberlist, Erinnerungen siehst du zuerst als Vorschau, Versand erst nach „Wirklich senden?“.',
+      'Oben auf <strong>Camp</strong> tippen: Anzahlung und Restzahlung je angemeldetem Mitglied abhaken.'],
+    tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Offene Beiträge abhaken oder Erinnerungen vorbereiten.' },
+      { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
+  { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['obmann'],
+    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, ganz unten <strong>Trainergehalt: Sätze und Kader-Bonus</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
+    tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#gehaltKlapp', text: 'Hier klappst du Stundensätze, Kader-Bonus und die berechneten Sätze je Trainer:in auf.' }] },
+  { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung, Buffet und Streams', seiten: ['spieltage', 'buffet', 'live'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
-      'Reiter <strong>Buffet</strong>: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen.'],
+      'Oben auf <strong>Buffet</strong> tippen: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen. <strong>Streams</strong> zeigt alle Livestreams.'],
     tour: [{ seite: 'spieltage', ansicht: 'obmann', ziel: '#stNeu, .st-kopf', text: 'Alle Spieltage. Bei Heimspielen steht darunter „Buffetdienst einteilen“.' },
       { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
   { id: 'o-news', kapitel: 'obmann', titel: 'News schreiben und Vereinsfeste', seiten: [],
@@ -471,9 +473,15 @@ function tourWeg(s) {
     if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
       const bild = ort.seite === 'profil' && tourZiel('#profilKnopf');   // 0.9.66
       if (bild) return { el: bild, text: 'Tipp oben auf dein Profilbild.' };
-      const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${ort.seite}"]`);
+      // 0.9.86: Seite hinter einem Umschalter (z. B. Ferienplan) – erst in den Reiter, dann auf den Umschalter bzw. das Auswahlfeld
+      const reiter = reiterVon(benutzer, ort.seite);
+      if (ort.seite !== $('seite').dataset.seite && reiterVon(benutzer, $('seite').dataset.seite) === reiter) {
+        const um = tourZiel(`#unterLeiste [data-unter="${ort.seite}"], #shopWahl`);
+        if (um) return { el: um, text: um.id === 'shopWahl' ? `Wähl hier „${esc(tourWort(um.querySelector(`option[value="${ort.seite}"]`)))}“.` : `Tipp oben auf „${esc(tourWort(um))}“.` };
+      }
+      const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${reiter}"]`);
       if (oben) return { el: oben, text: `Tipp oben auf „${esc(tourWort(oben))}“.` };
-      const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(ort.seite));
+      const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(reiter));
       if (unten) return { el: unten, text: `Tipp unten auf „${esc(tourWort(unten.querySelector('.st-sub')))}“.` };
       if (!tour.gesprungen) { tour.gesprungen = true; location.hash = '#' + ort.seite; }   // Reiter ohne Taste
       return { el: null, text: '' };
@@ -754,7 +762,8 @@ function willkommenZeigen(b, erneut) {
 // FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
 const NEU_IN = [
   // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.81', titel: '✨ Update vom 24. Dezember', punkte: [
+  { version: '0.9.86', titel: '✨ Update vom 24. Dezember', punkte: [
+    { kapitel: 'obmann', text: 'Aufgeräumt: 14 statt 40 Reiter. Alle Finanzgruppen klappst du in der Übersicht auf, z. B. „Sponsoren“, und trägst dort mit „+“ ein. Sätze stehen bei „PRAE & Gehalt“, Camp-Zahlungen bei „Beiträge & Camp“, Buffet und Streams bei „Spieltage“, der Ferienplan bei „Hallen & Ferien“.', thema: 'o-finanzen' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },

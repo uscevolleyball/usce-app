@@ -22,9 +22,10 @@
     'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
     'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
     // 0.9.48: Finanzen je Gruppe
-    'Gesamtübersicht': 'Overview', 'Gesamt\u00adübersicht': 'Overview', 'PRAE-Freigabe': 'PRAE approval', 'PRAE-Frei\u00adgabe': 'PRAE approval', 'Trainergehalt': 'Coach pay', 'Trainer\u00adgehalt': 'Coach pay',
-    'Mitgliedsbeitrag': 'Membership fee', 'Mitglieds\u00adbeitrag': 'Membership fee', 'Sponsoren': 'Sponsors', 'Buffet-Heimspiele': 'Snack bar, home games',
-    'Ausflüge/Events': 'Trips/events', 'Aus\u00adflüge': 'Trips', 'Spon\u00adsoren': 'Sponsors', 'Verband': 'Federation', 'Material': 'Gear', 'Turniere': 'Tournaments', 'Fort\u00adbildung': 'Courses', 'Versiche\u00adrung': 'Insurance', 'Rück\u00adlagen': 'Reserves', 'Förderungen': 'Grants', 'Förde\u00adrungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Hallen\u00admiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
+    'Übersicht': 'Overview', 'PRAE & Gehalt': 'PRAE & pay', 'Beiträge & Camp': 'Fees & camp', 'Hallen & Ferien': 'Gyms & holidays', 'Beiträge': 'Fees', 'Streams': 'Streams',
+    'Sportbetrieb': 'Sports', 'Veranstaltungen': 'Events', 'Verwaltung': 'Administration', 'Weitere Gruppen': 'Other groups', 'Trainergehalt': 'Coach pay', 'Trainergehalt: Sätze und Kader-Bonus': 'Coach pay: rates and squad bonus',
+    'Mitgliedsbeitrag': 'Membership fee', 'Sponsoren': 'Sponsors', 'Buffet-Heimspiele': 'Snack bar, home games',
+    'Ausflüge/Events': 'Trips/events', 'Förderungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
     'Material & Dressen': 'Gear & jerseys', 'Turniere & Fahrten': 'Tournaments & travel', 'Aus- & Fortbildung': 'Training courses',
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
     // 0.9.67: Zusagen oder Absagen

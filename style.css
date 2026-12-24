@@ -1885,6 +1885,13 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 .fin-kachel:last-child { border-color: var(--gold); }
 @media (min-width: 700px) { .fin-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .fin-kachel small, .fin-werte small, .fin-name small { font-size: .76rem; color: var(--text-leise); font-weight: 400; }
+/* 0.9.86: Blöcke der Übersicht, Umschalter in zusammengelegten Reitern, zugeklappte Gehaltssätze */
+.fin-block { margin: 18px 4px 0; font-size: 1.05rem; }
+.unter-leiste button { flex: 1 1 0; min-width: 0; min-height: 44px; }
+.gehalt-klapp > summary { min-height: 44px; }
+.gehalt-klapp > #gehaltInhalt { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.fs-wahl label { display: flex; align-items: center; gap: 12px; }
+.fs-wahl select { flex: 1; min-width: 0; }
 .fin-gruppen { display: grid; gap: 12px; margin: 12px 0; }
 .fin-gruppen > .karte { margin: 0; }
 .fin-gruppe > summary { flex-wrap: nowrap; min-height: 44px; gap: 10px; }
