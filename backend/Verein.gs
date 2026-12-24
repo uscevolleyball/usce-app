@@ -2346,6 +2346,15 @@ function appAbsageNews_(o, b) {
   return out.sort(function (x, y) { return (x.datum + x.von).localeCompare(y.datum + y.von); });
 }
 
+/** Wird bei diesem Training an eine fehlende Antwort erinnert? → { pflicht, regel } oder null. Gilt für die Startseite und die Push-Erinnerung. */
+function appFragtNachAntwort_(o, t) {
+  if (t.status !== 'geplant' || appTerminBegonnen_(t)) return null;
+  var pflicht = appPflichtTraining_(t.training), regel = appRegelFuer_(t.training), standard = appStandardFuer_(o, t);
+  if (regel && regel.erinnerung === false && !pflicht) return null;   // 0.9.34: Haupttrainer:in will keine Erinnerung
+  if (standard === 'zu' || (!pflicht && !regel && !standard)) return null;   // 0.9.67: 'zu' gilt automatisch als zugesagt
+  return { pflicht: pflicht, regel: regel };
+}
+
 function appPflichtOffenNews_(o, b) {
   if (!b.spielt.length) return [];
   var hIso = appIso_(appHeute_()), grenze = appIso_(new Date(appHeute_().getTime() + APP_NEWS_PFLICHT_TAGE * 864e5));
@@ -2354,14 +2363,12 @@ function appPflichtOffenNews_(o, b) {
   appTermineRoh_(o).forEach(function (t) {
     // 0.9.14: auch Trainings mit Anmeldefrist (Trainingsregel), dort ab 2 Tage vorher
     if (t.datum < hIso || t.datum > grenze) return;   // 0.9.33: erst billig filtern
-    var pflicht = appPflichtTraining_(t.training), regel = typeof appRegelFuer_ === 'function' ? appRegelFuer_(t.training) : null;
-    var standard = appStandardFuer_(o, t);
-    if (regel && regel.erinnerung === false && !pflicht) return;   // 0.9.34: Haupttrainer:in will keine Erinnerung
-    if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || (!pflicht && !regel && !standard) || appTerminBegonnen_(t)) return;
+    var f = appFragtNachAntwort_(o, t);
+    if (!f) return;
+    var pflicht = f.pflicht, regel = f.regel;
     if (!pflicht && t.datum > grenze2) return;
     if (!appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
     if ((zusagen[t.id] || []).some(function (x) { return appMeineZeile_(x.email, x.name, b); })) return;
-    if (standard === 'zu') return;   // 0.9.67: gilt automatisch als zugesagt
     var frist = regel && Number(regel.frist) ? ' Anmeldefrist: ' + appMinText_(appWienMin_(t.datum, t.beginn) - Number(regel.frist) * 60) + ', danach zählt eine Zusage als Spätmeldung.' : '';
     out.push({ id: 'Z|' + t.id, art: 'pflicht', titel: 'Bitte zu- oder absagen: ' + t.training, datum: t.datum, von: t.beginn, bis: t.ende,
       text: (pflicht ? 'In deinem Kader gilt An-/Abmeldepflicht. Bei einer Absage bitte den Grund angeben.' : 'Damit das Training stattfindet, braucht es genug Anmeldungen.') + frist, termin: t.id, sortierung: '' });
@@ -3542,11 +3549,71 @@ function appZusageStandardSpeichern_(b, a) {
 function AppViertelstunde() {
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
+  try { r.erinnert = appZusageErinnern_(); } catch (x) { console.error('Zusage-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.82
   try { if (appInstaFaellig_()) r.instagram = appInstaAbholen_(); } catch (x) { console.error('Instagram: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.49
   try { r.plan = appPlanAbgleich_(false); } catch (x) { console.error('Plan ↔ Trainerdateien: ' + (x && x.stack || x)); }   // 0.9.75
   // 0.9.44: einmal pro Stunde Mitgliederliste ↔ App-Benutzer abgleichen (Fehler stören die Mindest-Prüfung nicht)
   try { if (appAbgleichFaellig_()) r.abgleich = AppMitgliederAbgleich(); } catch (x) { console.error('Abgleich: ' + (x && x.stack || x)); }
   return r;
+}
+
+// ───────────── 0.9.82 (Basti 24.12.): Push-Erinnerung an alle, die noch nicht geantwortet haben ─────────────
+// Einmal am Tag beim ersten Lauf ab 16 Uhr, nie nach 20 Uhr. Dran ist ein Training, wenn seine Anmeldefrist bis zum nächsten Tag 17 Uhr
+// abläuft (mindestens 12 Stunden vor Beginn, damit niemand erst kurz davor erinnert wird). Erinnert wird, wo auch die Startseite erinnert.
+// Skripteigenschaft ZUSAGE_ERINNERT: { tag: letzter Lauf, ids: { Termin-ID: Termindatum } } – je Termin nur eine Erinnerung.
+var APP_ERINNERN_AB = 16 * 60, APP_ERINNERN_BIS = 20 * 60, APP_ERINNERN_VORLAUF = 12;
+
+/** → Anzahl der erinnerten Zugänge. */
+function appZusageErinnern_() {
+  var hIso = appIso_(appHeute_()), tag = appWienMin_(hIso, '00:00'), jetzt = appJetztMin_();
+  if (jetzt < tag + APP_ERINNERN_AB || jetzt >= tag + APP_ERINNERN_BIS) return 0;
+  if (typeof pushKonto_ !== 'function' || !pushKonto_()) return 0;
+  var stand = appJsonProp_('ZUSAGE_ERINNERT'), ids = {};
+  if (stand.tag === hIso) return 0;
+  Object.keys(stand.ids || {}).forEach(function (id) { if (stand.ids[id] >= hIso) ids[id] = stand.ids[id]; });
+  var o = appDatei_(), zusagen = appZusagenLesen_(o), faellig = [];
+  appTermineRoh_(o).forEach(function (t) {
+    if (t.datum < hIso || ids[t.id]) return;
+    var beginn = appWienMin_(t.datum, t.beginn);
+    if (beginn > tag + 10 * 1440) return;   // die längste Frist sind 7 Tage: erst billig filtern
+    var f = appFragtNachAntwort_(o, t);
+    if (!f) return;
+    var frist = f.regel ? Number(f.regel.frist) || 0 : 0, ende = beginn - Math.max(frist, APP_ERINNERN_VORLAUF) * 60;
+    if (ende <= jetzt || ende > tag + 1440 + 17 * 60) return;
+    ids[t.id] = t.datum;
+    faellig.push({ t: t, beginn: beginn, bis: frist ? beginn - frist * 60 : 0 });
+  });
+  appJsonPropSetzen_('ZUSAGE_ERINNERT', { tag: hIso, ids: ids });   // vor dem Senden: lieber keine als zwei Erinnerungen
+  if (!faellig.length) return 0;
+  faellig.sort(function (x, y) { return x.beginn - y.beginn; });
+
+  // Wer fehlt: je Person (Geschwister getrennt), geschickt an jeden Zugang, der diese Person verwaltet
+  var jeMail = {}, zugaenge = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email; });
+  faellig.forEach(function (f) {
+    var gruppen = appListe_(f.t.kader).concat([String(f.t.training || '').trim()]), da = {};
+    (zusagen[f.t.id] || []).forEach(function (x) { if (x.antwort) da[appNamensSchluessel_(x.name)] = true; });
+    appStandardPersonen_(o).forEach(function (p) {
+      if (p.s.some(function (s) { return da[s]; })) return;
+      if (!p.kader.some(function (k) { var am = APP_MEMO._stdNeu[p.mid + '|' + k]; return gruppen.indexOf(k) >= 0 && (!am || am <= f.t.datum); })) return;
+      zugaenge.forEach(function (u) {
+        var meine = appListe_(u.mitgliedsId);
+        if (p.mid ? meine.indexOf(p.mid) < 0 : u.email !== p.email) return;
+        (jeMail[u.email] = jeMail[u.email] || []).push({ f: f, wer: meine.length > 1 ? p.vorname + ': ' : '' });
+      });
+    });
+  });
+  var gleiche = {};   // gleicher Text → eine Sendung
+  Object.keys(jeMail).forEach(function (mail) {
+    var l = jeMail[mail], zeile = function (x) { return x.wer + x.f.t.training + ', ' + appMinText_(x.f.beginn); }, erster = l[0].f, n;
+    if (l.length === 1) n = { titel: 'Kommst du zum Training?', url: './#termine/' + encodeURIComponent(erster.t.id),
+      text: zeile(l[0]) + '. Bitte ' + (erster.bis ? 'bis ' + appMinText_(erster.bis) + ' ' : '') + 'zu- oder absagen.' };
+    else n = { titel: 'Bitte noch antworten: ' + l.length + ' Trainings', text: l.map(zeile).join(' · '), url: './#start' };
+    n.tag = 'antwort-' + hIso;
+    var k = JSON.stringify(n);
+    (gleiche[k] = gleiche[k] || { n: n, an: [] }).an.push(mail);
+  });
+  Object.keys(gleiche).forEach(function (k) { appPushAn_(gleiche[k].an, gleiche[k].n); });
+  return Object.keys(jeMail).length;
 }
 
 // 0.9.30 (Basti 18.12.): automatische Absage AUS, solange nicht alle Kader in der App sind (nur Hobby Kraiwiesen live,

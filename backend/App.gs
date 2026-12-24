@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.81',
+  VERSION: '0.9.82',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1565,7 +1565,7 @@ function appTerminAbsagen_(b, a) {
   t = t.slice(); t[12] = grund;
   appPlanSofort_(o, t, es, 'aus');
   appCacheNachSchreiben_(b);
-  if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, grund: grund });   // Push.gs
+  if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, einsatz: es, grund: grund });   // Push.gs
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
 }
 
