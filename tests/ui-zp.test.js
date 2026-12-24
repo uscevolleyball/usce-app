@@ -135,7 +135,10 @@ async function durchgehen(page, id, handy, bild) {
     if (k !== alt) { gleich = 0; weg.push((l.art === 'weg' ? '→ ' : l.art === 'fehlt' ? '✗ ' : '• ') + l.text); l.probleme.forEach((x) => probleme.push(`Schritt ${l.i + 1} (${l.sel}): ${x}`)); if (bild) await bild(weg.length); }
     alt = k;
     if (l.art === 'fehlt') { probleme.push(`Schritt ${l.i + 1}: nichts zu sehen`); await page.click('#tourBlase [data-tour=weiter]'); continue; }
-    if (l.art === 'weg' || l.klick) { tipps++; if (handy) await page.touchscreen.tap(l.tipp.x, l.tipp.y); else await page.mouse.click(l.tipp.x, l.tipp.y); await page.waitForTimeout(450); continue; }
+    if (l.art === 'weg' || l.klick) { tipps++; if (handy) await page.touchscreen.tap(l.tipp.x, l.tipp.y); else await page.mouse.click(l.tipp.x, l.tipp.y);
+      const wahl = /Wähl hier „(.+?)“/.exec(await page.textContent('#tourBlase').catch(() => ''));   // 0.9.86: Auswahlfeld im Fanshop, die Liste zeichnet das Handy selbst
+      if (wahl) await page.selectOption('#shopWahl', { label: wahl[1] });
+      await page.waitForTimeout(450); continue; }
     if (l.bis) { tipps++; await page.mouse.move(l.tipp.x, l.tipp.y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); await page.waitForTimeout(300); continue; }
     await page.click('#tourBlase [data-tour=weiter]', { timeout: 3000 }).catch((e) => probleme.push('Weiter nicht antippbar: ' + String(e.message).slice(0, 300)));
   }

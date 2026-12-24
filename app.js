@@ -3854,9 +3854,10 @@ const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiese
 
 /** 0.9.48: Reiter „PRAE-Freigabe“ – Anträge und Budget stehen in der Gesamtübersicht, Mitgliedsbeiträge im eigenen Reiter. */
 function seiteObmann() {
-  return '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
+  const saetze = seitenZusatz === 'saetze', gehalt = seiteGehalt(saetze);   // über den Link „Sätze“: aufgeklappt und ganz oben
+  return (saetze ? gehalt : '') + '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
     + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
-    + seiteGehalt(seitenZusatz === 'saetze');
+    + (saetze ? '' : gehalt);
 }
 
 function obmannLaden() {
