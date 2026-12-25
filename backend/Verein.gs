@@ -755,7 +755,8 @@ function appMeinProfilLesen_(b) {
   var famIds = appListe_(b.mitgliedsId), eltern = appWer_(b.email) === 'eltern';
   if (famIds.length > 1) {
     var konto = appNorm_(b.kontoName || b.name), alleM = [m].concat(r.weitere || []).filter(Boolean);
-    p.kindQrIds = alleM.filter(function (x) { return x.id && appNorm_(x.nachname + ' ' + x.vorname) !== konto && appNorm_(x.vorname + ' ' + x.nachname) !== konto; })
+    var elt = appEltern_(b), eigene = elt ? elt.kinder.map(function (k) { return k.id; }) : [];   // 0.9.91: bestätigte Kinder immer, auch wenn der Zugang so heißt
+    p.kindQrIds = alleM.filter(function (x) { return x.id && (eigene.indexOf(x.id) >= 0 || appNorm_(x.nachname + ' ' + x.vorname) !== konto && appNorm_(x.vorname + ' ' + x.nachname) !== konto); })
       .map(function (x) { return x.id; });
   }
   // 0.9.18: Wer sich als Elternteil gemeldet hat, darf auch für ein einzelnes Kind (Zugang = Karte des Kindes) einen QR-Zugang erstellen
@@ -3054,27 +3055,193 @@ function appKindWechseln_(b, id) {
   b.kindAktiv = id;
 }
 
-/** 0.9.18: Erstanmeldung „Elternteil oder Kind?“ – je Zugang (E-Mail) gespeichert in ScriptProperty WER (JSON). */
+// ── Wem gehört der Zugang? (0.9.18, erweitert 0.9.91 Basti 25.12.: Mama, Papa oder ich selbst) ──
+// Je Zugang eine eigene Skripteigenschaft „EIN_<Hash der E-Mail>“ = { wer: mama|papa|eltern|kind, kinder: { Mitglieds-ID: Vorname }, am, fertig }.
+// Früher standen alle gemeinsam in WER; eine Eigenschaft fasst nur 9 KB, das reicht nicht für alle Mitglieder. WER wird nur noch gelesen.
+var APP_ELTERN_NAME = { mama: 'Mama', papa: 'Papa', eltern: 'Elternteil' };
+
+function appEinKey_(email) { return 'EIN_' + appHash_(appEmail_(email)).slice(0, 24); }
+/** Je Anfrage nur einmal lesen; frisch = am Vorrat vorbei. */
+function appEinLesen_(email, frisch) {
+  var k = appEinKey_(email), m = '#' + k;
+  if (frisch || !APP_MEMO[m]) APP_MEMO[m] = appJsonProp_(k);
+  return APP_MEMO[m];
+}
+/** Eintrag ändern (unter Sperre): f bekommt den alten Stand und ändert ihn. */
+function appEinAendern_(email, f) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var e = appEinLesen_(email, true);
+    f(e);
+    e.am = Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd');
+    appJsonPropSetzen_(appEinKey_(email), e);
+    return e;
+  } finally { lock.releaseLock(); }
+}
+
+/** 'eltern' | 'kind' | '' */
 function appWer_(email) {
-  try { return (JSON.parse(PropertiesService.getScriptProperties().getProperty('WER') || '{}')[appEmail_(email)] || {}).wer || ''; }
-  catch (x) { return ''; }
+  var wer = appEinLesen_(email).wer || (appJsonProp_('WER')[appEmail_(email)] || {}).wer || '';
+  return APP_ELTERN_NAME[wer] ? 'eltern' : wer;
+}
+
+/** Bestätigtes Elternteil: { wer, name, kinder: [{ id, vorname }] } oder null. Es zählen nur Kinder, die (noch) mit dem Zugang verknüpft sind. */
+function appEltern_(b) {
+  if (!b || b.fan || !b.email || !b.mitgliedsId) return null;
+  var e = appEinLesen_(b.email), ids = appListe_(b.mitgliedsId);
+  if (!APP_ELTERN_NAME[e.wer]) return null;
+  var kinder = Object.keys(e.kinder || {}).filter(function (id) { return ids.indexOf(id) >= 0; }).map(function (id) { return { id: id, vorname: e.kinder[id] }; });
+  return kinder.length ? { wer: e.wer, name: APP_ELTERN_NAME[e.wer], kinder: kinder } : null;
 }
 
 function appWerSetzen_(b, a) {
   var wer = String(a.wer || '');
-  if (['eltern', 'kind'].indexOf(wer) < 0) return appFehler_('EINGABE', 'Bitte Elternteil oder Kind wählen.');
+  if (wer !== 'kind' && !APP_ELTERN_NAME[wer]) return appFehler_('EINGABE', 'Bitte Elternteil oder Kind wählen.');
   if (String(b.email).indexOf('@' + APP_KIND_DOMAIN) > 0) wer = 'kind';
+  appEinAendern_(b.email, function (e) { e.wer = wer; if (wer === 'kind') delete e.kinder; });
+  return { ok: true, wer: appWer_(b.email), benutzer: appProfil_(b) };
+}
+
+// ── 0.9.91 (Basti 25.12.): Erster Einstieg – Elternteil nennt den Namen des Kindes ──
+// Geprüft wird nur gegen Mitglieder, die unter GENAU dieser E-Mail-Adresse stehen (oder schon mit dem Zugang verknüpft sind). Alles andere
+// bekommt immer dieselbe Antwort: So lässt sich weder ein fremdes Kind verknüpfen noch herausfinden, wer im Verein ist.
+
+var APP_EIN_ANFRAGEN = 'EIN_ANFRAGEN', APP_EIN_MAX = 30, APP_EIN_JE_ZUGANG = 3;
+
+/** Höchstens ein Buchstabe falsch, fehlend, zu viel oder zwei benachbarte vertauscht. */
+function appFastGleich_(x, y) {
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 4 || Math.abs(x.length - y.length) > 1) return false;
+  var i = 0; while (i < x.length && x[i] === y[i]) i++;
+  var rx = x.slice(i), ry = y.slice(i);
+  return rx.slice(1) === ry.slice(1) || rx.slice(1) === ry || rx === ry.slice(1) || (rx[0] === ry[1] && rx[1] === ry[0] && rx.slice(2) === ry.slice(2));
+}
+/** Mitglieder, zu denen der eingegebene Name passt: erst genau, sonst mit kleinem Tippfehler. Der Vorname muss dabei sein. */
+function appNamenTreffer_(liste, name) {
+  var worte = appShopWorte_(name);
+  if (!worte.length) return [];
+  var suche = function (gleich) {
+    return liste.filter(function (m) {
+      var vor = appShopWorte_(m.vorname), alle = vor.concat(appShopWorte_(m.nachname)), da = function (l) { return function (w) { return l.some(function (x) { return gleich(x, w); }); }; };
+      return worte.every(da(alle)) && worte.some(da(vor));
+    });
+  };
+  var genau = suche(function (x, y) { return x === y; });
+  return genau.length ? genau : suche(appFastGleich_);
+}
+
+/** Aktive Mitglieder, die zu diesem Zugang gehören: verknüpft oder mit derselben E-Mail in der Mitgliederliste. */
+function appEinKandidaten_(o, u) {
+  var ids = appListe_(u.mitgliedsId);
+  return appMitgliederAlle_(o).liste.filter(function (m) { return m.id && m.status === 'Aktiv' && (ids.indexOf(m.id) >= 0 || appEmail_(m.email) === u.email); });
+}
+function appEinZugang_(b) {
+  if (b.fan || !b.mitgliedsId || !appHatRolle_(b, 'spieler') || String(b.email).indexOf('@' + APP_KIND_DOMAIN) > 0) return null;
+  return appAlleBenutzer_(true).filter(function (x) { return x.aktiv && x.email === b.email; })[0] || null;
+}
+
+/** Kind fest mit dem Elternteil verknüpfen: Mitglieds-ID am Zugang, Vermerk als Elternteil, Fan des Kindes. → frisches Profil */
+function appElternVerknuepfen_(email, m, wer) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var pr = PropertiesService.getScriptProperties(), alle = {};
-    try { alle = JSON.parse(pr.getProperty('WER') || '{}'); } catch (x) { alle = {}; }
-    alle[appEmail_(b.email)] = { wer: wer, am: Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd') };
-    pr.setProperty('WER', JSON.stringify(alle));
-  } finally {
-    lock.releaseLock();
+    var u = appAlleBenutzer_(true).filter(function (x) { return x.aktiv && x.email === email; })[0];
+    if (!u) return null;
+    var ids = appListe_(u.mitgliedsId);
+    if (ids.indexOf(m.id) < 0) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 10).setValue(ids.concat([m.id]).join(', '));
+  } finally { lock.releaseLock(); }
+  appEinAendern_(email, function (e) { e.wer = wer; e.kinder = e.kinder || {}; e.kinder[m.id] = m.vorname; });
+  appZaehlerNeu_(['gen', 'bgen:bn']);
+  APP_MEMO = {};
+  var b = appBenutzerAus_(appBenutzerZeilenLesen_(), email);
+  if (b) appElternFan_(b, m);
+  return b;
+}
+/** Das Elternteil folgt seinem Kind als Fan (eigener Fan-Zugang entsteht dabei). */
+function appElternFan_(b, m) {
+  var fan = appFanSelbst_(b), name = m.nachname + ' ' + m.vorname, o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  if (!fan) return;   // vom Obmann gesperrt
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (appFanZeilen_(o).some(function (x) { return x.id === fan.fan.id && x.mail === b.email && appNorm_(x.von) === appNorm_(name); })) return;
+    var s = appFanTab_(o), jetzt = new Date();
+    s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FANS.length).setValues([['', fan.fan.id, appFanText_(fan.name), b.email, name, jetzt, jetzt, jetzt, APP_FAN_ST.FOLGT, '', '']]);
+  } finally { lock.releaseLock(); }
+}
+
+/** Elternteil nennt sein Kind (name) oder tippt ein Geschwister an (id). */
+function appEinstiegKind_(b, a) {
+  var wer = String(a.wer || ''), name = appText_(a.name, 60), id = String(a.id || '').trim().toUpperCase();
+  if (wer !== 'mama' && wer !== 'papa') return appFehler_('EINGABE', 'Bitte zuerst Mama oder Papa wählen.');
+  if (!name && !id) return appFehler_('EINGABE', 'Bitte den Namen deines Kindes eingeben.');
+  var u = appEinZugang_(b);
+  if (!u) return appFehler_('ROLLE', 'Das geht nur mit einem Mitgliederzugang.');
+  var kand = appEinKandidaten_(SpreadsheetApp.openById(APP.OBMANN_ID), u);
+  var m = id ? kand.filter(function (x) { return x.id === id; })[0] : appNamenTreffer_(kand, name)[0];
+  if (!m) return { ok: true, treffer: null, text: 'Unter deiner E-Mail-Adresse finde ich kein Mitglied mit diesem Namen.' };
+  var neu = appElternVerknuepfen_(b.email, m, wer);
+  if (!neu) return appFehler_('SITZUNG', 'Kein Zugang mehr. Bitte beim Vorstand melden.');
+  var el = appEltern_(neu), schon = el ? el.kinder.map(function (k) { return k.id; }) : [], konto = appNorm_(u.name);
+  return { ok: true, treffer: { id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader }, benutzer: appProfil_(neu),
+    weitere: kand.filter(function (x) { return schon.indexOf(x.id) < 0 && !(u.rollen.length > 1 && appNorm_(x.nachname + ' ' + x.vorname) === konto); }).map(function (x) { return { id: x.id, vorname: x.vorname }; }) };
+}
+
+/** Name passt zu keinem Mitglied unter dieser Adresse → der Obmann prüft und verknüpft von Hand. */
+function appEinstiegAnfrage_(b, a) {
+  var wer = String(a.wer || ''), name = appText_(a.name, 60);
+  if (wer !== 'mama' && wer !== 'papa') return appFehler_('EINGABE', 'Bitte zuerst Mama oder Papa wählen.');
+  if (appShopWorte_(name).length < 2) return appFehler_('EINGABE', 'Bitte Vor- und Nachnamen eingeben, damit der Obmann dein Kind findet.');
+  if (!appEinZugang_(b)) return appFehler_('ROLLE', 'Das geht nur mit einem Mitgliederzugang.');
+  var lock = LockService.getScriptLock(), neu = false;
+  lock.waitLock(20000);
+  try {
+    var alle = appJsonProp_(APP_EIN_ANFRAGEN), meine = Object.keys(alle).filter(function (k) { return alle[k].mail === b.email; });
+    if (!meine.some(function (k) { return appNorm_(alle[k].kind) === appNorm_(name); })) {
+      if (meine.length >= APP_EIN_JE_ZUGANG || Object.keys(alle).length >= APP_EIN_MAX) return appFehler_('ZU_OFT', 'Gerade sind zu viele Anfragen offen. Bitte melde dich direkt beim Obmann.');
+      alle[appZufallsToken_().slice(0, 12)] = { mail: b.email, konto: b.kontoName || b.name, wer: wer, kind: name, am: appIso_(new Date()) };
+      appJsonPropSetzen_(APP_EIN_ANFRAGEN, alle);
+      neu = true;
+    }
+  } finally { lock.releaseLock(); }
+  if (neu) appPushAn_(appObmannMails_(), { titel: 'Elternteil bestätigen', text: APP_ELTERN_NAME[wer] + ' möchte mit einem Kind verknüpft werden. Bitte prüfen.', url: './#mitglieder', tag: 'eltern-anfrage' });
+  return { ok: true, text: 'Deine Anfrage ist beim Obmann. Sobald er sie bestätigt, siehst du dein Kind in der App.' };
+}
+
+/** Offene Anfragen mit Vorschlägen aus der Mitgliederliste (nur Ansicht Obmann). */
+function appElternAnfragen_(o) {
+  var alle = appJsonProp_(APP_EIN_ANFRAGEN), ids = Object.keys(alle);
+  if (!ids.length) return [];
+  var aktiv = appMitgliederAlle_(o).liste.filter(function (m) { return m.id && m.status === 'Aktiv'; });
+  var kurz = function (m) { return { id: m.id, name: m.nachname + ' ' + m.vorname, kader: m.kader }; };
+  return ids.map(function (k) {
+    var x = alle[k];
+    return { id: k, mail: x.mail, konto: x.konto, wer: APP_ELTERN_NAME[x.wer] || '', kind: x.kind, am: x.am, vorschlaege: appNamenTreffer_(aktiv, x.kind).slice(0, 8).map(kurz) };
+  });
+}
+function appEinstiegEntscheiden_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var key = String(a.id || ''), x = appJsonProp_(APP_EIN_ANFRAGEN)[key], m = null;
+  if (!x) return appFehler_('STATUS', 'Diese Anfrage ist schon erledigt. Bitte neu laden.');
+  if (!a.ablehnen) {
+    var id = String(a.mitglied || '').trim().toUpperCase();
+    m = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste.filter(function (y) { return y.id && y.id === id && y.status === 'Aktiv'; })[0];
+    if (!m) return appFehler_('EINGABE', 'Bitte das Kind auswählen oder eine gültige Mitglieds-ID eingeben.');
+    if (!appElternVerknuepfen_(x.mail, m, x.wer)) return appFehler_('EINGABE', 'Der Zugang ' + x.mail + ' ist nicht mehr aktiv.');
   }
-  return { ok: true, wer: wer, benutzer: appProfil_(b) };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { var alle = appJsonProp_(APP_EIN_ANFRAGEN); delete alle[key]; appJsonPropSetzen_(APP_EIN_ANFRAGEN, alle); } finally { lock.releaseLock(); }
+  appPushAn_([x.mail], m ? { titel: m.vorname + ' ist verknüpft', text: 'Du siehst jetzt Termine und Spiele von ' + m.vorname + ' in der App.', url: './#start', tag: 'eltern-ok' }
+    : { titel: 'Verknüpfung nicht bestätigt', text: 'Bitte melde dich kurz beim Obmann, dann klärt ihr das direkt.', url: './#start', tag: 'eltern-ok' });
+  return { ok: true, text: m ? x.wer.charAt(0).toUpperCase() + x.wer.slice(1) + ' ist jetzt mit ' + m.vorname + ' ' + m.nachname + ' verknüpft.' : 'Anfrage abgelehnt.' };
+}
+
+/** Einführung abgeschlossen: Auf weiteren Geräten kommt sie nicht noch einmal. */
+function appEinstiegFertig_(b) {
+  appEinAendern_(b.email, function (e) { e.fertig = 1; });
+  return { ok: true };
 }
 
 /** Obmann / Trainer:in: einmaliger QR-Zugang für ein Kind (Mitglieds-ID). */
@@ -6240,7 +6407,8 @@ function appFanFolgeId_(x) { return appHash_(x.mail + '|' + x.von).slice(0, 12);
 function appFanKaderVon_(x) {
   var b = x.mail && !appIstFan_(x.mail) ? appBenutzer_(x.mail) : null;
   if (!b) return [];
-  var kind = appNorm_(b.name) === appNorm_(x.von) ? null : appKinderVon_(b).filter(function (k) { return appNorm_(k.name) === appNorm_(x.von); })[0];
+  // 0.9.91: reiner Eltern-Zugang heißt oft wie das erste Kind, „spielt“ enthält dann die Kader aller Geschwister → Kader aus der Mitgliederliste
+  var kind = appNorm_(b.name) === appNorm_(x.von) && !(b.rollen.length === 1 && appEltern_(b)) ? null : appKinderVon_(b).filter(function (k) { return appNorm_(k.name) === appNorm_(x.von); })[0];
   var l = kind ? kind.kader : b.spielt.concat(appHatRolle_(b, 'trainer') ? b.kader : []);
   return l.filter(function (k, i) { return k && l.indexOf(k) === i; });
 }
@@ -6273,7 +6441,9 @@ function appFanSelbst_(b) {
       f = finde();
       if (!f) {
         var s = appFanTab_(o), id = appFanNeueId_(), jetzt = new Date(), alle = appJsonProp_('FAN_SELBST');
-        s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(b.vorname || b.name), b.email, b.name, jetzt, jetzt, jetzt, APP_FAN_ST.AKTIV, '', '']]);
+        // 0.9.91: Mama/Papa folgt dem Kind, nicht sich selbst
+        var el = appEltern_(b), kind = el && appMitgliederAlle_(o).liste.filter(function (m) { return m.id === el.kinder[0].id; })[0];
+        s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FANS.length).setValues([['', id, appFanText_(el ? el.name : b.vorname || b.name), b.email, kind ? kind.nachname + ' ' + kind.vorname : b.name, jetzt, jetzt, jetzt, APP_FAN_ST.AKTIV, '', '']]);
         alle[key] = id; appJsonPropSetzen_('FAN_SELBST', alle);
         f = finde();
       }
@@ -7019,6 +7189,7 @@ function appAufgaben_(o) {
   punkt('prae', 'PRAE freigeben', 'PRAE freigeben', '#obmann', function () { return appPraeOffen_(o).map(function (x) { return { text: x.name + ' (' + APP_MONATE[x.monat - 1] + ')' }; }); });
   punkt('zahlung', 'Zahlung bestätigen', 'Zahlungen bestätigen', '#mitglieder', function () { return appZahlungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' ' + appEuro_(x.betrag) }; }); });
   punkt('reaktiv', 'Reaktivierung abschließen', 'Reaktivierungen abschließen', '#mitglieder', function () { return appReaktiviert_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });
+  punkt('eltern', 'Elternteil bestätigen', 'Eltern bestätigen', '#mitglieder', function () { return appElternAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kind }; }); });   // 0.9.91
   punkt('trikot', 'Trikot bestätigen', 'Trikots bestätigen', '#trikot', function () {
     var w = appTrikotWahlen_(o);
     return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')' }; }) : [];

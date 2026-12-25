@@ -33,6 +33,22 @@ const TOUR_TRAINING = '.tk[data-termin]:not(.tk-alt):not(.tk-aus), .wr-block:not
 
 const THEMEN = [
   // ── Grundlagen ──
+  // 0.9.91 (Basti 25.12.): Minitutorial der Einführung (einstieg.js). Kurz halten, zweisprachig mit ein(deutsch, englisch).
+  { id: 'einstieg', kapitel: 'grund', titel: 'Kurz durch die App', seiten: [],
+    text: ['Beim ersten Anmelden fragt die App, wem die E-Mail-Adresse gehört: <strong>Mama, Papa oder mir selbst</strong>. Eltern nennen dann ihr Kind. Die App prüft, ob es unter dieser Adresse angemeldet ist.',
+      'Mama und Papa haben zwei Ansichten: <strong>Fan</strong> (Spiele, Livestreams, Instagram) und die Ansicht mit dem <strong>Namen des Kindes</strong> (Termine, zu- und absagen, Beitrag, Trikot).',
+      'Ist dein Kind mit einer anderen Adresse angemeldet, geht eine Anfrage an den Obmann. Alles noch einmal: oben auf <strong>„Einführung nochmal starten“</strong>.'],
+    tour: [{ seite: 'termine', ziel: TOUR_TRAINING + ', [data-sicht="liste"]', text: () => ein('Hier stehen alle Termine. Antippen zeigt Ort, Zeit und wer kommt.', 'All dates are here. Tap one to see place, time and who is coming.') },
+      { seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: () => ein('Ein Tipp genügt: „Dabei“ oder „Nicht dabei“. Bei „Automatisch dabei“ musst du nur absagen.', 'One tap is enough: “I’m in” or “Can’t make it”. If it says you’re in automatically, you only need to decline.') },
+      { seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: () => ein('Bei „Nicht dabei“ tippst du noch auf den Grund. In den letzten 12 Stunden ist er Pflicht.', 'When you decline, also tap the reason. In the last 12 hours it is required.') },
+      { ziel: '#ansichtStapel, #ansichtLeiste .umschalter', wennDa: true, text: (b) => (elternRein(b) ? ein(`Hier wechselst du: „Fan“ bist du selbst, unter „${esc(ansichtName(b, 'spieler'))}“ sagst du zu oder ab.`, `Switch here: “Fan” is you, the other button is for accepting and declining for ${esc(b.eltern.kinder.map((k) => k.vorname).join(', '))}.`) : ein('Hier wechselst du die Ansicht.', 'Switch between your views here.')) },
+      { ziel: '#profilKnopf', text: (b) => (b.eltern ? ein('Das Profil. In der Ansicht deines Kindes findest du hier Mitgliedsbeitrag, Trikot, Foto und den QR-Zugang.', 'The profile. In your child’s view you find the membership fee, jersey, photo and QR access here.') : ein('Dein Profil: Mitgliedsbeitrag, Trikot, Foto und deine Daten.', 'Your profile: membership fee, jersey, photo and your details.')) },
+      { ziel: '#menueSprache', text: () => ein('Rechts oben im Menü: Sprache wählen, darüber hell oder dunkel.', 'In the menu at the top right: choose the language, and light or dark above it.') },
+      { ziel: '#menueStart', wennDa: true, text: () => ein('Womit soll die App aufgehen? Das stellst du hier ein.', 'Choose here what the app shows when it opens.') },
+      { ziel: '#menueKalender', wennDa: true, text: () => ein('Kalender-Abo: Alle Termine erscheinen kostenlos in deinem Handykalender.', 'Calendar subscription: all dates appear in your phone’s calendar, free of charge.') },
+      { ziel: '#menuePush', wennDa: true, text: () => ein('Wichtig: Schalte hier die Benachrichtigungen ein. Dann erfährst du sofort, wenn ein Training ausfällt.', 'Important: turn on notifications here. Then you know right away when a session is cancelled.') },
+      { ziel: '#installieren', wennDa: true, text: () => ein('Leg die App auf den Startbildschirm. Am iPhone kommen Benachrichtigungen nur so an.', 'Add the app to your home screen. On an iPhone, notifications only work that way.') },
+      { ziel: '#knopfAnleitung', text: () => ein('Hier kannst du alles nachlesen und dir jede Funktion zeigen lassen.', 'Look everything up here and let the app show you each feature.') }] },
   { id: 'startbildschirm', kapitel: 'grund', titel: 'App auf den Startbildschirm legen', seiten: [],
     text: ['iPhone/iPad: Seite in <strong>Safari</strong> öffnen → Teilen-Symbol (Quadrat mit Pfeil) → <strong>„Zum Home-Bildschirm“</strong>.',
       'Android: Seite in <strong>Chrome</strong> öffnen → Menü <strong>⋮</strong> oben rechts → <strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“.',
@@ -45,9 +61,9 @@ const THEMEN = [
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
     text: ['Wer mehrere Rollen hat, schaltet oben am Goldstrich die Ansicht um. Jede Ansicht hat ihre eigenen Reiter unten.',
       'Ab drei Ansichten liegen die Knöpfe <strong>übereinander</strong>: <strong>Nach links wischen</strong> schiebt den vordersten nach hinten, <strong>nach rechts wischen</strong> holt den hintersten nach vorne, endlos in beide Richtungen. <strong>Antippen</strong> zeigt alle Ansichten als Liste.',
-      'Die App öffnet sich in der Ansicht <strong>Mitglied</strong>. Ändern: Menü ☰ → <strong>Ansicht beim Öffnen</strong>.'],
+      'Die App öffnet sich in der Ansicht <strong>Mitglied</strong>, bei Mama und Papa als <strong>Fan</strong>. Ändern: Menü ☰ → <strong>Ansicht beim Öffnen</strong>.'],
     tour: [{ ziel: '#ansichtStapel, #ansichtLeiste .umschalter', text: (b) => (ANSICHTEN.filter((r) => ansichtMoeglich(b, r)).length > 2 ? 'Wisch hier nach links oder rechts, um die Ansicht zu wechseln. Antippen zeigt alle als Liste.' : 'Hier wechselst du die Ansicht.') },
-      { ziel: '#menueAnsichtWahl', text: 'Mit welcher Ansicht soll die App aufgehen? Standard ist „Mitglied“.' }] },
+      { ziel: '#menueAnsichtWahl', text: 'Mit welcher Ansicht soll die App aufgehen?' }] },
   { id: 'f-kalender', kapitel: 'fan', titel: 'Kalender und Kalender-Abo', seiten: [],
     text: ['Der Reiter <strong>Kalender</strong> zeigt die Spiele der Kader, denen du folgst. „Alle Teams“ zeigt alle Spiele des Vereins.', '<strong>Kalender-Abo</strong>: Die Spiele erscheinen kostenlos in deinem Handykalender und bleiben von selbst aktuell.'],
     tour: [{ seite: 'spieltage', ansicht: 'fan', ziel: '#fanAbo', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.' }] },
@@ -160,11 +176,11 @@ const THEMEN = [
     tour: [{ seite: 'profil', ziel: '.beitrag.trikot', text: 'Schon ein Trikot? Nummer eingeben und auf „Übermitteln“ tippen. Hier siehst du auch, ob der Obmann es bestätigt hat.' },
       { seite: 'profil', ziel: '.tr-profil', text: 'Variante wählen, Nummer und Größe eintragen – Speichern.' }] },
   { id: 'kindqr', kapitel: 'spieler', titel: 'Eltern: eigener Zugang fürs Kind (QR-Code)', seiten: [],
-    text: ['Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Bei der Erstanmeldung fragt die App deshalb: <strong>Elternteil oder Kind?</strong>',
-      'Als Elternteil: oben aufs <strong>Profilbild</strong> tippen → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
+    text: ['Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Bei der Erstanmeldung fragt die App deshalb: <strong>Wem gehöre ich?</strong> Mama, Papa oder mir selbst.',
+      'Als Elternteil: in die Ansicht deines Kindes wechseln, oben aufs <strong>Profilbild</strong> tippen → <strong>„Eigener QR-Zugang für …“</strong> → das Kind scannt den QR-Code mit der Kamera seines Handys.',
       'Der Code gilt einmal und 30 Tage. Danach ist dein Kind auf seinem Handy angemeldet und sagt selbst zu oder ab – du bleibst auf deinem angemeldet.',
-      'Siehst du den Knopf nicht? Dann bist du noch nicht als Elternteil eingetragen (unten „Abfrage Elternteil/Kind erneut“) oder dein Kind ist noch nicht mit deinem Zugang verknüpft – bitte beim Obmann melden.'],
-    tour: [{ seite: 'profil', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
+      'Siehst du den Knopf nicht? Dann bist du noch nicht als Elternteil eingetragen (ganz oben „Einführung nochmal starten“) oder dein Kind ist noch nicht mit deinem Zugang verknüpft – bitte beim Obmann melden.'],
+    tour: [{ seite: 'profil', ansicht: 'spieler', ziel: '[data-kind-qr]', text: 'Tipp auf „Eigener QR-Zugang für …“.', klick: true },
       { ziel: '.kind-qr-ziel .qr-box', text: 'Diesen QR-Code scannt dein Kind mit der Kamera seines Handys. Einmal gültig, 30 Tage lang.' }] },
   { id: 'zahlen', kapitel: 'spieler', titel: 'Mitgliedsbeitrag zahlen', seiten: [],
     text: ['Im Profil zeigt jede Karte ✓ (bezahlt) oder ✗ mit Fälligkeit.', '„Zahlen“ öffnet einen QR-Code für deine Banking-App (IBAN, Betrag, Verwendungszweck schon drin).',
@@ -373,8 +389,7 @@ function seiteHilfe(b) {
   return `<section class="karte"><h2>📖 Anleitung</h2>
       <p class="hinweis klein">Kurze Themen zum Durchklicken. Mit <strong>▶ Zeig's mir</strong> führt dich die App direkt hin und hebt hervor, was du tippen musst.</p>
       <ol class="tut-inhalt">${kap.map((k) => `<li><a href="#hilfe" data-tut-sprung="${k.id}">${esc(k.titel)}</a> <span class="leise klein">(${themen(k).length})</span></li>`).join('')}</ol>
-      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="tutWillkommen">Begrüßung nochmal zeigen</button>
-      ${elternFrageMoeglich(b) ? '<button type="button" class="knopf knopf-klein knopf-leise" id="tutWer">Abfrage Elternteil/Kind erneut</button>' : ''}
+      <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="tutWillkommen">Einführung nochmal starten</button>
       <button type="button" class="knopf knopf-klein knopf-leise" id="tutNeu">Was ist neu?</button></div></section>
     ${kap.map((k) => `<section class="karte tut-kapitel" id="tut-${k.id}"><h2>${esc(k.titel)}</h2>
       ${themen(k).map((t, i) => `<details class="tut-thema"${i === 0 && k.id === 'grund' ? ' open' : ''}><summary><span class="tut-nr">${i + 1}</span>${esc(t.titel)}</summary>
@@ -388,8 +403,7 @@ function hilfeBinden() {
   s.querySelectorAll('[data-tut-sprung]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault(); const z = $('tut-' + a.dataset.tutSprung); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
-  const w = $('tutWillkommen'); if (w) w.addEventListener('click', () => willkommenZeigen(benutzer, true));
-  const wer = $('tutWer'); if (wer) wer.addEventListener('click', () => elternFrageZeigen(benutzer, true));
+  const w = $('tutWillkommen'); if (w) w.addEventListener('click', () => einstiegZeigen(benutzer, true));
   const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => {
     localStorage.removeItem('usce.neu.weg');
     const e = neuJson('usce.neu.erst', {}); e[NEU_IN[0].version] = new Date().toISOString(); schreiben('usce.neu.erst', JSON.stringify(e));
@@ -409,11 +423,13 @@ let tour = null;
 const TOUR_TAKT = 200;       // ms: so oft schaut die Tour nach, wo man gerade ist
 const TOUR_GEDULD = 6000;    // ms: so lange darf eine Seite laden, bevor „gerade nicht zu sehen“ kommt
 
-function tourStarten(id) {
-  const t = THEMEN.find((x) => x.id === id);
+/** id = Thema aus THEMEN oder ein eigenes { id, titel, tour }. danach: wird nach dem Ende aufgerufen, auch wenn jemand vorher auf ✕ tippt (0.9.91). */
+function tourStarten(id, danach) {
+  const t = typeof id === 'object' ? id : THEMEN.find((x) => x.id === id);
   if (!t || !t.tour) return;
+  if (tour) tour.danach = null;
   tourEnde();
-  tour = { thema: t, i: 0, lage: '', seit: Date.now(), da: 0, el: null, art: '' };
+  tour = { thema: t, danach: danach || null, i: 0, lage: '', seit: Date.now(), da: 0, el: null, art: '' };
   document.body.classList.add('tour-laeuft');
   const ring = document.createElement('div'); ring.id = 'tourRing'; ring.className = 'tour-ring'; ring.hidden = true;
   const blase = document.createElement('div'); blase.id = 'tourBlase'; blase.className = 'tour-blase'; blase.setAttribute('role', 'dialog'); blase.setAttribute('aria-live', 'polite'); blase.hidden = true;
@@ -445,7 +461,9 @@ function tourEnde() {
   document.body.classList.remove('tour-laeuft');
   document.body.style.removeProperty('--tour-platz');
   clearInterval(tour.uhr);
+  const danach = tour.danach;
   tour = null;
+  if (danach) { if (typeof menueOeffnen === 'function') menueOeffnen(false); setTimeout(danach, 0); }   // erst nach dem Tastendruck: Esc würde sonst gleich das nächste Fenster schließen
 }
 
 /** Erstes sichtbares Element. Mehrere Selektoren (durch Komma getrennt) gelten der Reihe nach: der erste Treffer gewinnt. */
@@ -479,8 +497,8 @@ function tourWeg(s) {
   if (ort && ort.fehlt) return null;
   if (ort) {
     // 0.9.63: Stapel erst antippen, dann die Ansicht in der Liste
-    if (ansicht(benutzer) !== ort.ansicht && $('ansichtListe') && $('ansichtListe').hidden) return { el: tourZiel('#ansichtStapel'), text: `Tipp oben auf „${esc(ANSICHT_NAME[ansicht(benutzer)])}“.` };
-    if (ansicht(benutzer) !== ort.ansicht) return { el: tourZiel(`#ansichtLeiste [data-ansicht="${ort.ansicht}"]`), text: `Wechsle in die Ansicht „${esc(ANSICHT_NAME[ort.ansicht])}“.` };
+    if (ansicht(benutzer) !== ort.ansicht && $('ansichtListe') && $('ansichtListe').hidden) return { el: tourZiel('#ansichtStapel'), text: `Tipp oben auf „${esc(ansichtName(benutzer, ansicht(benutzer)))}“.` };
+    if (ansicht(benutzer) !== ort.ansicht) return { el: tourZiel(`#ansichtLeiste [data-ansicht="${ort.ansicht}"]`), text: `Wechsle in die Ansicht „${esc(ansichtName(benutzer, ort.ansicht))}“.` };
     if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
       const bild = ort.seite === 'profil' && tourZiel('#profilKnopf');   // 0.9.66
       if (bild) return { el: bild, text: 'Tipp oben auf dein Profilbild.' };
@@ -572,7 +590,8 @@ function tourWeiter(d) {
 }
 
 function tourFertig() {
-  const t = tour && tour.thema;
+  const t = tour && tour.thema, danach = tour && tour.danach;
+  if (danach) tour.danach = null;
   tourEnde();
   if (t) {
     const erledigt = lesenJson('usce.tutorial.erledigt') || [];
@@ -581,6 +600,7 @@ function tourFertig() {
   const d = document.querySelector('dialog[open]');
   if (d) { const zu = d.querySelector('.fb-zu'); if (zu) zu.click(); else d.close(); }
   if (typeof menueOeffnen === 'function') menueOeffnen(false);
+  if (danach) { danach(); return; }
   location.hash = '#hilfe';
 }
 
@@ -636,7 +656,8 @@ const tourFest = (el) => !!el.closest('#navi, .kopf, .fuss');
 
 function tourFrei(el) {
   if (tourFest(el)) return true;
-  const t = tourTipp(el), f = tourFlaeche(el), r = el.getBoundingClientRect();
+  const t = tourTipp(el), f = tourFlaeche(el), r = el.getBoundingClientRect(), menue = el.closest('#menue');
+  if (menue && r.height < menue.clientHeight && r.bottom > menue.getBoundingClientRect().bottom + 1) return false;   // 0.9.91: am unteren Rand des Menüs halb abgeschnitten
   return t.y > f.oben && t.y < f.unten && (r.width > window.innerWidth || (r.left >= 0 && r.right <= window.innerWidth)) && tourPlatz(el, r).frei;
 }
 
@@ -684,13 +705,13 @@ function tourLage() {
   ring.hidden = false;
   setzen(ring, r.left - p, r.top - p);
   ring.style.width = (r.width + 2 * p) + 'px'; ring.style.height = (r.height + 2 * p) + 'px';
-  hand.hidden = !tourFest(el) && (t.y < f.oben || t.y > f.unten);   // weggescrollt: kein Finger ins Leere
+  hand.hidden = !!tour.thema.tour[tour.i].ohneHand && tour.art === 'ziel' || !tourFest(el) && (t.y < f.oben || t.y > f.unten);   // weggescrollt: kein Finger ins Leere
   setzen(hand, Math.min(window.innerWidth - 30, Math.max(22, t.x)), t.y);
   const platz = tourPlatz(el, r);
   setzen(b, platz.x, platz.y);
 }
 
-// ── Begrüßung beim ersten Start ──
+// ── Startbildschirm (die Einführung beim ersten Start steht in einstieg.js) ──
 
 function tutIstInstalliert() {
   return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -701,13 +722,6 @@ function tutGeraet() {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
   if (/Android/.test(ua)) return 'android';
   return 'pc';
-}
-
-function tutUmfang(b) {
-  if (ansichtMoeglich(b, 'obmann')) return 'Als Obmann/Vorstand hast du die meisten Funktionen – die Anleitung hat ein eigenes, großes Kapitel für dich.';
-  if (ansichtMoeglich(b, 'trainer')) return 'Als Trainer:in verwaltest du hier Trainings, Absagen, Sondertrainings, Belege und PRAE.';
-  if (ansichtMoeglich(b, 'kassier')) return 'Als Kassier findest du alles im Reiter Kassa.';
-  return 'Hier sagst du zu Trainings zu oder ab, siehst News, Events und dein Profil.';
 }
 
 /** Schritte zum Ablegen auf dem Startbildschirm, je Gerät. */
@@ -742,32 +756,6 @@ function linkFrage() {
   d.showModal();
 }
 
-function willkommenZeigen(b, erneut) {
-  if (!b || istGast(b) || istFan(b) || b.gesperrt) return;
-  if (!erneut && lesen('usce.tutorial.start')) return;
-  if (document.querySelector('dialog[open]')) { setTimeout(() => willkommenZeigen(b, erneut), 2500); return; }   // z. B. Pflichtabfrage Trainingsregeln zuerst
-  schreiben('usce.tutorial.start', new Date().toISOString().slice(0, 10));
-  const geraet = tutGeraet(), installiert = tutIstInstalliert();
-  const anleitung = tutInstallAnleitung(geraet);
-  const d = document.createElement('dialog');
-  d.className = 'tut-willkommen';
-  d.innerHTML = `<h2>Willkommen in der Vereinsapp, ${esc(b.vorname || b.name || '')}!</h2>
-    <p>${esc(tutUmfang(b))}</p>
-    ${installiert ? '' : `<div class="tut-install"><h3>📲 Auf den Startbildschirm legen</h3>${anleitung}
-      ${typeof installAngebot !== 'undefined' && installAngebot ? '<button type="button" class="knopf knopf-klein" id="tutInstall">App installieren</button>' : ''}</div>`}
-    <p class="hinweis klein">Die Anleitung findest du jederzeit im Menü ☰ unter <strong>📖 Anleitung</strong>.</p>
-    <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button>
-      <button type="button" class="knopf knopf-klein" value="los">📖 Anleitung öffnen</button></div>`;
-  document.body.appendChild(d);
-  const zu = () => { d.close(); d.remove(); };
-  d.querySelector('[value="spaeter"]').addEventListener('click', zu);
-  d.querySelector('[value="los"]').addEventListener('click', () => { zu(); location.hash = '#hilfe'; });
-  const ik = d.querySelector('#tutInstall');
-  if (ik) ik.addEventListener('click', async () => { try { installAngebot.prompt(); await installAngebot.userChoice; } catch (x) { /* abgebrochen */ } zu(); });
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
-}
-
 // ── 0.9.18: „Neu in Version …“ als Karte (seit 0.9.46 im Stapel „Updates“) ──
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
 // Nur neue Funktionen, keine reinen Optik- oder Performance-Änderungen. Neueste Karte zuerst.
@@ -776,7 +764,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.90', woche: '2026-12-21', punkte: [
+  { version: '0.9.91', woche: '2026-12-21', punkte: [
+    { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'grund', text: 'Kontakte: Auf der Mitgliedskarte und im Profil einer Person gibt es neben der Telefonnummer einen Anruf-Knopf und darunter „Zu Kontakten hinzufügen“ mit fertig ausgefülltem Kontakt.', thema: 'kontakt' },
@@ -814,6 +803,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Camp anlegen: Unter „Beiträge & Camp“ → „Camp“ trägst du Zeitraum, Ort, Plätze und Anmeldeschluss ein, wählst Kader und Trainer:innen und schreibst deine Nachricht. „Camp ausschreiben“ öffnet die Anmeldung und verständigt alle Gewählten.', thema: 'o-camp' },
     { kapitel: 'obmann', text: 'Aufgeräumt: 14 statt 40 Reiter. Alle Finanzgruppen klappst du in der Übersicht auf, z. B. „Sponsoren“, und trägst dort mit „+“ ein. Sätze stehen bei „PRAE & Gehalt“, Camp-Zahlungen bei „Beiträge & Camp“, Buffet und Streams bei „Spieltage“, der Ferienplan bei „Hallen & Ferien“.', thema: 'o-finanzen' },
     { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
@@ -1069,63 +1059,6 @@ function versionNeuer(a, b) {
   const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
   return false;
-}
-
-// ── 0.9.18: Erstanmeldung „Elternteil oder Kind?“ ──
-// Viele Kids nutzen die E-Mail eines Elternteils. Eltern bekommen danach den Hinweis auf den eigenen Kind-Zugang (QR) mit geführter Tour.
-
-function elternFrageMoeglich(b) {
-  return !!b && !istGast(b) && !istFan(b) && !b.gesperrt && ansichtMoeglich(b, 'spieler') && !!b.mitgliedsId && !/@kind\.usce\.invalid$/i.test(b.email || '');
-}
-
-function elternFrageZeigen(b, erneut) {
-  if (!elternFrageMoeglich(b)) return;
-  if (!erneut && (b.wer || lesen('usce.wer'))) return;
-  if (document.querySelector('dialog[open]') || (typeof tour !== 'undefined' && tour)) { setTimeout(() => elternFrageZeigen(b, erneut), 2500); return; }
-  const d = document.createElement('dialog');
-  d.className = 'tut-willkommen tut-eltern';
-  const zu = () => { d.close(); d.remove(); };
-  const frage = () => {
-    d.innerHTML = `<h2>Wer nutzt diesen Zugang?</h2>
-      <p>Viele Kids sind mit der E-Mail-Adresse von Mama oder Papa angemeldet. Damit die App dir das Richtige zeigt:</p>
-      <div class="tut-wer"><button type="button" class="knopf" value="eltern">👪 Ich bin Elternteil</button>
-        <button type="button" class="knopf" value="kind">🏐 Ich bin selbst Mitglied</button></div>
-      <p class="meldung" role="status"></p>
-      <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button></div>`;
-    d.querySelector('[value="spaeter"]').addEventListener('click', zu);
-    d.querySelectorAll('.tut-wer button').forEach((k) => k.addEventListener('click', () => waehlen(k.value)));
-  };
-  const waehlen = async (wer) => {
-    d.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-    const r = await api('werSetzen', { token: lesen(SPEICHER.token), wer });
-    if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
-    if (!r.ok) {
-      d.querySelector('.meldung').textContent = r.text || 'Das hat nicht geklappt. Bitte später nochmal.';
-      d.querySelector('.meldung').classList.add('fehler');
-      d.querySelectorAll('button').forEach((x) => { x.disabled = false; });
-      return;
-    }
-    schreiben('usce.wer', r.wer);
-    if (r.benutzer) { benutzer = Object.assign({}, benutzer, r.benutzer); schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); }
-    cacheVerwerfen('profil');
-    if (r.wer !== 'eltern') {
-      d.innerHTML = `<h2>Alles klar!</h2><p>Du sagst selbst zu oder ab. Viel Spaß im Training! 🏐</p>
-        <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" value="ok">Los geht's</button></div>`;
-      d.querySelector('[value="ok"]').addEventListener('click', zu);
-      return;
-    }
-    d.innerHTML = `<h2>👪 Eigener Zugang fürs Kind</h2>
-      <p>Dein Kind kann einen <strong>eigenen Zugang</strong> auf seinem Handy bekommen und selbst zu- oder absagen. Du bleibst auf deinem Handy angemeldet.</p>
-      <ol><li>Oben auf dein <strong>Profilbild</strong> tippen.</li><li><strong>„Eigener QR-Zugang für …“</strong> tippen.</li><li>Dein Kind scannt den QR-Code mit der Handy-Kamera (gilt einmal, 30 Tage).</li></ol>
-      <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="spaeter">Später</button>
-        <button type="button" class="knopf knopf-klein" value="tour">▶ Zeig's mir</button></div>`;
-    d.querySelector('[value="spaeter"]').addEventListener('click', zu);
-    d.querySelector('[value="tour"]').addEventListener('click', () => { zu(); tourStarten('kindqr'); });
-  };
-  frage();
-  document.body.appendChild(d);
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
 }
 
 if (typeof benutzer !== 'undefined' && benutzer && /^#hilfe/.test(location.hash)) seiteZeichnen();
