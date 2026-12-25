@@ -1712,6 +1712,9 @@ body.mit-navi .fuss .version { position: absolute; right: 12px; line-height: 38p
 
 /* Glas-Linse beim Schieben */
 .reiter-leiste { position: relative; padding: 10px 10px 12px; margin: 0 -10px 2px; gap: 7px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-x; }
+/* 0.9.106 (Basti 25.12.): Kader-Auswahl (Anwesenheit, Kader, Mitglieder) wie die Reiter oben; Farben je Layout in layout.js */
+.chip, .kader-knopf { padding: 7px 14px; min-height: 36px; font-size: .82rem; font-weight: 600; line-height: 1.5; color: var(--text-leise); }
+.chip.aktiv, .kader-knopf.aktiv { border-color: var(--gold); }
 .reiter-leiste a { position: relative; z-index: 2; padding: 7px 14px; -webkit-touch-callout: none; transition: transform .16s ease, color .16s ease; }
 .glas-linse { --gross: 1.13; position: absolute; left: 0; width: 0; z-index: 1; pointer-events: none; will-change: transform; }
 .glas-linse > span { display: block; height: 100%; box-sizing: border-box; border-radius: 999px; transform: scale(var(--gross)); transition: width .12s ease-out, margin-left .12s ease-out, transform .16s ease; animation: linse-auf .16s ease-out;
