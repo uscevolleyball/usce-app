@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v120';
+const CACHE_NAME = 'usce-app-v121';
 const EMBLEM_CACHE = 'usce-emblem';   // bleibt bei einem App-Update erhalten
 const APP_DATEIEN = [
   './',
@@ -31,10 +31,10 @@ const APP_DATEIEN = [
 ];
 
 self.addEventListener('install', (event) => {
-  // cache: 'reload' umgeht den HTTP-Cache, damit wirklich die neue Version gespeichert wird
+  // 0.9.105: 'no-cache' fragt bei jeder Datei am Server nach und lädt nur, was sich wirklich geändert hat (Bilder und Bibliotheken bleiben meist gleich)
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(APP_DATEIEN.map((u) => new Request(u, { cache: 'reload' })))
+      cache.addAll(APP_DATEIEN.map((u) => new Request(u, { cache: 'no-cache' })))
     )
   );
   self.skipWaiting();
