@@ -225,10 +225,18 @@ function einTour() {
 }
 
 // ── Schritt 6: Willkommen ──
+/** 0.9.92 (Basti 25.12.): Papa und Herren begrüßt der Widder, Mama, Damen und alle Kinder die Widderdame. Nicht bekannt → beide. */
+function einWidder() {
+  const wer = einLauf.wer && einLauf.wer !== 'kind' ? einLauf.wer : einLauf.wer !== 'kind' && benutzer.eltern ? benutzer.eltern.wer : '';
+  const art = wer === 'papa' ? 'm' : wer === 'mama' ? 'w' : /@kind\.usce\.invalid$/i.test(benutzer.email || '') ? 'w' : benutzer.widder || '';
+  const bild = (datei, text) => `<img src="bilder/${datei}.webp" width="180" height="180" alt="${text}">`;
+  const mann = bild('widder-daumen', ein('Lächelnder Widder mit Daumen hoch', 'Smiling ram giving a thumbs up')), dame = bild('widder-dame', ein('Lächelnde Widderdame mit Daumen hoch', 'Smiling lady ram giving a thumbs up'));
+  return art === 'm' ? mann : art === 'w' ? dame : `<div class="ein-paar">${dame}${mann}</div>`;
+}
 function einEnde() {
   const installiert = tutIstInstalliert(), angebot = typeof installAngebot !== 'undefined' && installAngebot;
   const mehr = ansichtMoeglich(benutzer, 'trainer') || ansichtMoeglich(benutzer, 'obmann') || ansichtMoeglich(benutzer, 'kassier');
-  const d = einFenster(`<div class="ein-ende"><img src="bilder/widder-daumen.webp" width="180" height="180" alt="${ein('Lächelnder Widder mit Daumen hoch', 'Smiling ram giving a thumbs up')}">
+  const d = einFenster(`<div class="ein-ende">${einWidder()}
       <h2>${ein('Herzlich willkommen im USCE Volleyball!', 'Welcome to USCE Volleyball!')}</h2>
       <p>${ein('Schön, dass du dabei bist.', 'Great to have you with us.')}</p></div>
     ${installiert ? '' : `<div class="tut-install"><h3>📲 ${ein('Noch schnell auf den Startbildschirm', 'Add it to your home screen')}</h3>${ein(tutInstallAnleitung(tutGeraet()), einInstallEn(tutGeraet()))}
