@@ -158,7 +158,7 @@ const SHOP_KOLLEKTIONEN = [
 ].map(([id, edition, name, bild]) => ({ id, edition, name, bild: SHOP_BILD + 'kollektionen/' + bild }));
 
 const shopEdition = (k) => SHOP_EDITIONEN.find((e) => e[0] === k);
-function shopIntern(b) { const a = ansicht(b); return a === 'obmann' || a === 'kassier'; }
+function shopIntern(b) { return hatRolle(b, 'obmann') || hatRolle(b, 'kassier'); }   // 0.9.94: nach Rolle, der Shop liegt nur noch in den Ansichten Mitglied und Fan
 
 function shopHinweis() {
   return `<section class="karte fs-pin" id="fsHinweis" role="note">
