@@ -2453,7 +2453,7 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .ein-geraete { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .einstieg .ein-geraete .knopf { display: grid; justify-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; margin: 0; }
 .ein-geraete svg { width: 40px; height: 40px; fill: currentColor; }
-/* 0.9.98: Fanshop-Wunschliste */
+/* 0.9.99: Fanshop-Wunschliste */
 .fs-wl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 .fs-wl + h2 { margin-top: 18px; }
 .fs-wz { display: flex; align-items: center; gap: 12px; min-width: 0; }
