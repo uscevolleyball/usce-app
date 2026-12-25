@@ -27,6 +27,19 @@ const kaderDaten = (k, nr) => {
   }) };
 };
 const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
+// 0.9.106: Kader-Knöpfe sehen aus wie die Reiter oben, im Vereinslayout und in jeder Vorlage, hell und dunkel
+const layoutPruefen = (page, feld, knopf) => page.evaluate(async ([feld, knopf]) => {
+  const H = window.layoutHilfen, r = document.documentElement, war = r.dataset.thema, warte = () => new Promise((f) => setTimeout(f, 250)), schlecht = [];
+  const stil = (q) => { const c = getComputedStyle(document.querySelector(q)); return ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'fontSize', 'fontWeight', 'padding', 'lineHeight'].map((k) => c[k]).join('|'); };
+  if (!document.querySelector(feld + ' ' + knopf + '.aktiv')) document.querySelector(feld + ' ' + knopf).click();
+  for (const n of [''].concat(H.VORLAGEN.map((v) => v[0]))) for (const t of ['hell', 'dunkel']) {
+    n ? (localStorage.setItem('usce.layout', '{"grund":"#123456"}'), localStorage.setItem('usce.layout.name', n)) : (localStorage.removeItem('usce.layout'), localStorage.removeItem('usce.layout.name'));
+    r.dataset.thema = t === 'hell' ? 'dunkel' : 'hell'; await warte(); r.dataset.thema = t; await warte();
+    for (const z of ['.aktiv', ':not(.aktiv)']) if (stil('.reiter-leiste a' + z) !== stil(feld + ' ' + knopf + z)) schlecht.push((n || 'Verein') + ' ' + t + z);
+  }
+  localStorage.removeItem('usce.layout'); localStorage.removeItem('usce.layout.name'); r.dataset.thema = war === 'hell' ? 'dunkel' : 'hell'; await warte(); r.dataset.thema = war; await warte();
+  return schlecht;
+}, [feld, knopf]);
 (async () => {
   const browser = await chromium.launch();
   for (const [name, opt, thema] of [['promax', { ...devices['iPhone 14 Pro Max'], viewport: { width: 440, height: 860 } }, 'dunkel'], ['klein', { ...devices['iPhone SE'], viewport: { width: 320, height: 568 } }, 'hell'], ['pc', { viewport: { width: 1280, height: 900 } }, 'dunkel']]) {
@@ -39,7 +52,7 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
       await page.route(API, async (r) => {
         const a = JSON.parse(r.request().postData()); aufrufe.push(a);
         const liste = { ok: true, stand: new Date().toISOString(), seit: '2026-09-01', kaderListe: KADER.map((k) => ({ name: k, anzahl: 25, pflicht: k === 'U14' })) };
-        const antw = { ich: { ok: true, benutzer: ICH }, news: { ok: true, news }, instagram: { ok: true, beitraege: news.filter((n) => n.insta).map((n) => ({ id: n.insta, zeit: n.datum + 'T12:00:00.000Z', art: 'Bild', text: n.text, link: n.url, bild: true })) }, instaBild: { ok: true, id: a.id, bild: BILD },
+        const antw = { ich: { ok: true, benutzer: ICH }, news: { ok: true, news }, mitglieder: { ok: true, kaderListe: KADER.map((k) => ({ name: k, anzahl: 9 })), kader: a.kader, mitglieder: a.kader ? [] : undefined }, instagram: { ok: true, beitraege: news.filter((n) => n.insta).map((n) => ({ id: n.insta, zeit: n.datum + 'T12:00:00.000Z', art: 'Bild', text: n.text, link: n.url, bild: true })) }, instaBild: { ok: true, id: a.id, bild: BILD },
           anwesenheit: a.alle && server === 'neu' ? Object.assign({ alle: ALLE }, liste) : a.kader ? Object.assign({ kader: a.kader }, liste, ALLE[a.kader]) : liste };
         if (a.aktion === 'anwesenheit') await new Promise((w) => setTimeout(w, 500));
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw[a.aktion] || { ok: true, news: [], liste: [], personen: [], bilder: {}, termine: [], rueckblick: [], events: [], live: [], kaderListe: [] }) }).catch(() => {});
@@ -83,6 +96,8 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
       }
       await page.goto(URL0 + '#anwesenheit'); await page.reload(); await page.waitForSelector('[data-anw-kader="U14"]');
       ok(/Bitte einen Kader wählen/.test(await page.textContent('#anwErgebnis')), `${t}: erst Kader wählen`);
+      const anders = await layoutPruefen(page, '#anwKader', '.chip');
+      ok(anders.length === 0, `${t}: Anwesenheit: Kader-Knöpfe wie die Reiter oben ${anders.join(', ')}`);
       const vorher = aufrufe.filter((x) => x.aktion === 'anwesenheit').length;
       const ms = await page.evaluate(() => { const k = document.querySelector('[data-anw-kader="U14"]'), t0 = performance.now(); k.click(); return [performance.now() - t0, k.classList.contains('aktiv'), !!document.querySelector('.anw-balken')]; });
       ok(ms[1] && (server === 'alt' || (ms[2] && ms[0] < 200)), `${t}: Tipp sofort sichtbar${server === 'neu' ? ', Auswertung in ' + Math.round(ms[0]) + ' ms' : ''}`);
@@ -103,6 +118,24 @@ const ALLE = Object.fromEntries(KADER.map((k, i) => [k, kaderDaten(k, i)]));
         const b = await k.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
         await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 14, y + 1, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(100);
         ok(await page.$eval('.chip.aktiv', (e) => e.dataset.anwKader) === 'KF+', `${t}: verrutschter Tipp wählt trotzdem`);
+      }
+      if (server === 'neu') {   // 0.9.106: Kader und Mitglieder ebenso, dazu Feedback-Absender und Layout-Auswahl in den Tastenfarben
+        for (const [ansicht, seite] of [['trainer', 'kader'], ['obmann', 'mitglieder']]) {
+          await page.evaluate(([a, h]) => { localStorage.setItem('usce.ansicht', a); location.hash = '#' + h; }, [ansicht, seite]); await page.reload(); await page.waitForSelector('.kader-liste .kader-knopf');
+          const x = await layoutPruefen(page, '.kader-liste', '.kader-knopf'); ok(x.length === 0, `${t}: ${ansicht}/${seite}: Kader-Knöpfe wie die Reiter oben ${x.join(', ')}`);
+          await page.screenshot({ path: `${OUT}/zr-${name}-${seite}.png` });
+        }
+        await page.evaluate(() => { localStorage.setItem('usce.layout', '{"grund":"#123456"}'); localStorage.setItem('usce.layout.name', 'Kirschrot-Schwarz'); });
+        await page.reload(); await page.waitForSelector('.kader-liste .kader-knopf');
+        await page.waitForTimeout(400);   // Farbübergang der Reiter abwarten
+        const farben = (q) => page.evaluate((q) => { const c = getComputedStyle(document.querySelector(q)); return c.backgroundColor + ' ' + c.color; }, q), an = await farben('.reiter-leiste a.aktiv'), aus = await farben('.reiter-leiste a:not(.aktiv)');
+        await page.click('#menueKnopf'); await page.evaluate(() => { document.getElementById('menueLayout').open = true; }); await page.waitForSelector('.lo-vorlage.aktiv');
+        ok(await farben('.lo-vorlage.aktiv') === an && await farben('.lo-vorlage:not(.aktiv)') === aus, `${t}: Layout-Auswahl in den Tastenfarben`);
+        await page.screenshot({ path: `${OUT}/zr-${name}-layoutwahl.png` });
+        await page.reload(); await page.waitForSelector('.fb-knopf'); await page.click('.fb-knopf'); await page.waitForSelector('.fb-wahl input:checked + span');
+        ok(await farben('.fb-wahl input:checked + span') === an && await farben('.fb-wahl input:not(:checked) + span') === aus, `${t}: Feedback-Absender in den Tastenfarben`);
+        await page.screenshot({ path: `${OUT}/zr-${name}-feedback.png` });
+        await page.click('.fb-zu');
       }
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${t}: nicht zu breit`); ok(!fehler.length, `${t}: keine JS-Fehler ${fehler.join(' | ')}`);
       await ctx.close();
