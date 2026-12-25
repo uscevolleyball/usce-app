@@ -1181,6 +1181,7 @@ const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sof
   hemd: '<path d="M20.4 5.5 16 3a4 4 0 0 1-8 0L3.6 5.5a1 1 0 0 0-.5 1.2l1 3.3H7v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V10h2.9l1-3.3a1 1 0 0 0-.5-1.2Z"/>',
   raute: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
   pfeil: '<path d="m9 6 6 6-6 6"/>',
+  kopie: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 5.5v-.2A1.8 1.8 0 0 0 13.7 3.5H5.3a1.8 1.8 0 0 0-1.8 1.8v8.4a1.8 1.8 0 0 0 1.8 1.8h.2"/>',
   haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
   datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
@@ -5382,11 +5383,12 @@ async function kassaBankLaden() {
   const r = await kassaBankHolen();
   if (!ziel || $('seite').dataset.seite !== 'kassa-bank') return;
   if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
+  const konto = r.konto && { inhaber: r.konto.inhaber, iban: String(r.konto.iban || '').replace(/\s+/g, '') };   // steht im Sheet mit Leerzeichen
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
       <p class="hinweis klein">Name antippen, dann erscheinen die Bankdaten aus dem Profil. Die Trainer:innen tragen sie selbst ein. Sie erscheinen nur in der Kassier-Ansicht und werden nicht am Gerät gespeichert.</p>
-      ${r.konto ? `<p class="hinweis klein">Vereinskonto: ${esc(r.konto.inhaber)} · ${esc(ibanText(r.konto.iban))}</p>` : ''}
-      <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p></section>
-    <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), 'Bankdaten', '<div class="bank-inhalt"></div>', { klasse: 'bank-person' })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
+      ${konto ? `<h3>Vereinskonto</h3>${bankZeile('Kontoinhaber', konto.inhaber)}${bankZeile('IBAN', ibanText(konto.iban), konto.iban)}` : ''}</section>
+    <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), '', '<div class="bank-inhalt"></div>', { klasse: 'bank-person' })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
+  bankKopieBinden(ziel);
   ziel.querySelectorAll('.bank-person').forEach((d, i) => {
     d.addEventListener('toggle', () => { if (d.open) kassaBankPerson(d.querySelector('.bank-inhalt'), r.personen[i].name); });   // offen gezeichnete Karten melden sich auch
   });
@@ -5405,14 +5407,23 @@ async function kassaBankPerson(ziel, name) {
     return;
   }
   ziel.dataset.stand = 'da';
-  const zeile = (titel, wert) => `<div class="karte-zeile"><span>${titel}</span><span>${wert}</span></div>`, fehlt = '<span class="hinweis">fehlt</span>';
-  ziel.innerHTML = zeile('Kontoinhaber:in', esc(p.inhaber)) + zeile('Name der Bank', p.bank ? esc(p.bank) : fehlt) + zeile('IBAN', p.iban ? esc(ibanText(p.iban)) : fehlt) + (p.bic ? zeile('BIC', esc(p.bic)) : '')
-    + (p.iban ? '<p><button type="button" class="knopf knopf-klein kassa-kopie">IBAN kopieren</button></p><p class="meldung" role="status" aria-live="polite"></p>' : `<p class="hinweis klein">${esc(name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`);
-  const k = ziel.querySelector('.kassa-kopie');
-  if (k) k.addEventListener('click', async () => {
-    const m = ziel.querySelector('.meldung');
-    try { await navigator.clipboard.writeText(p.iban); m.textContent = 'IBAN kopiert.'; m.classList.remove('fehler'); } catch (e) { m.textContent = 'Kopieren nicht möglich.'; m.classList.add('fehler'); }
-  });
+  ziel.innerHTML = bankZeile('Kontoinhaber:in', p.inhaber) + bankZeile('Name der Bank', p.bank) + bankZeile('IBAN', ibanText(p.iban), p.iban) + (p.bic ? bankZeile('BIC', p.bic) : '')
+    + (p.iban ? '' : `<p class="hinweis klein">${esc(name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`);
+  bankKopieBinden(ziel);
+}
+
+/** 0.9.97 (Basti 25.12.): Feld mit rundem Kopier-Knopf (nur Symbol). kopie = was in die Zwischenablage kommt (IBAN ohne Leerzeichen). Leer = „fehlt“, ohne Knopf. */
+function bankZeile(titel, wert, kopie = wert) {
+  return `<div class="karte-zeile bank-zeile"><span>${titel}</span><span>${wert ? esc(wert) : '<span class="hinweis">fehlt</span>'}</span>${wert ? `<button type="button" class="kopie-knopf" data-kopie="${esc(kopie)}" data-feld="${esc(titel)}" aria-label="${esc(titel)} kopieren">${ikon('kopie', 18)}</button>` : ''}</div>`;
+}
+
+function bankKopieBinden(ziel) {
+  ziel.querySelectorAll('.kopie-knopf').forEach((k) => k.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(k.dataset.kopie); } catch (e) { kurzMeldung('Kopieren nicht möglich.', true); return; }
+    kurzMeldung(k.dataset.feld + ' kopiert.');
+    k.innerHTML = ikon('haken', 18); clearTimeout(k.zurueck);
+    k.zurueck = setTimeout(() => { k.innerHTML = ikon('kopie', 18); }, 1500);
+  }));
 }
 
 // ── Buchung erfassen ──
@@ -5711,7 +5722,7 @@ function seiteFinanzen(k) {
  */
 function finKlapp(schluessel, symbol, titel, info, inhalt, opt = {}) {
   return `<details class="karte tr-team fin-klapp${opt.gold ? ' karte-gold' : ''}${opt.klasse ? ' ' + opt.klasse : ''}"${opt.id ? ` id="${opt.id}"` : ''} data-auf="${esc(schluessel)}"${finOffen.has(schluessel) ? ' open' : ''}>
-    <summary class="tr-team-knopf">${ikon(symbol, 24)}<span class="fin-name">${titel}<small>${info}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></summary>
+    <summary class="tr-team-knopf">${ikon(symbol, 24)}<span class="fin-name">${titel}${info ? `<small>${info}</small>` : ''}</span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></summary>
     <div class="tr-unterkarte">${inhalt}</div></details>`;
 }
 
