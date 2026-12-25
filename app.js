@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.93';
+const APP_VERSION = '0.9.94';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -837,7 +837,11 @@ const SEITEN = {
   SEITEN[k] = { titel, nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen(k), laden: () => finanzenLaden(k) };
 });
 // 0.9.46: Fanshop – eine Seite je Edition, seit 0.9.86 hinter einem einzigen Reiter mit Auswahlfeld (Daten und Darstellung in fanshop.js); 0.9.52: nur für freigeschaltete Personen
-const shopFrei = (b) => !!(b && b.shop);
+// 0.9.94 (Basti 25.12.): nur noch in den Ansichten Mitglied und Fan – Trainer:in, Obmann und Kassier haben ihn über ihre Ansicht Mitglied
+const SHOP_ANSICHTEN = ['spieler', 'fan'];
+const shopFrei = (b) => !!(b && b.shop) && SHOP_ANSICHTEN.includes(ansicht(b));
+/** Hat die Person den Fanshop in irgendeiner ihrer Ansichten? (für Anleitung und Updates) */
+const shopMoeglich = (b) => !!(b && b.shop) && SHOP_ANSICHTEN.some((v) => ansichtMoeglich(b, v));
 SHOP_REITER.forEach(([k, titel]) => {
   SEITEN[k] = k === 'kollektionen' ? { titel, nichtAlsStart: true, sichtbar: shopFrei, zeichnen: seiteKollektionen, laden: kollektionenLaden }
     : { titel: k === 'fanshop' ? 'Fanshop' : titel, nichtAlsStart: k !== 'fanshop', sichtbar: shopFrei, zeichnen: () => seiteShop(k), laden: shopLaden };
@@ -850,7 +854,7 @@ const UNTERSEITEN = {
   obmann: [['spieltage', [['spieltage', 'Spieltage'], ['buffet', 'Buffet'], ['live', 'Streams']]], ['hallen', [['hallen', 'Hallen'], ['ferien', 'Ferienplan']]],
     ['fin-beitrag', [['fin-beitrag', 'Beiträge'], ['fin-camp', 'Camp']]]]
 };
-const SHOP_SEITEN = ['fanshop', SHOP_REITER];   // in jeder Ansicht
+const SHOP_SEITEN = ['fanshop', SHOP_REITER];   // Ansichten Mitglied und Fan
 
 /** Reiter mit mehreren Seiten, zu dem eine Seite gehört – oder null. */
 function unterGruppe(b, name) {

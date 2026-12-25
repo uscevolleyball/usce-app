@@ -114,7 +114,7 @@ const THEMEN = [
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
     tour: [{ seite: ['profil', 'start'], ziel: '#fanNeu', text: 'Fan-QR für eine Person, 7 Tage gültig. Darunter stehen deine Fans.' }] },
   { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
-    text: ['Im Reiter <strong>Fanshop</strong> wählst du oben die Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
+    text: ['Den Reiter <strong>Fanshop</strong> gibt es in der Ansicht <strong>Mitglied</strong> (und bei Fans). Oben wählst du die Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
       '<strong>Kollektionen</strong> (letzter Punkt der Auswahl): Komplettpakete je Edition – der Umfang folgt.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
@@ -385,7 +385,7 @@ function tutMehrereAnsichten(b) { return ANSICHTEN.filter((r) => ansichtMoeglich
 
 function seiteHilfe(b) {
   const kap = tutKapitelFuer(b);
-  const themen = (k) => THEMEN.filter((t) => t.kapitel === k.id && (!t.nurMehrere || tutMehrereAnsichten(b)) && (!t.nurShop || shopFrei(b)));
+  const themen = (k) => THEMEN.filter((t) => t.kapitel === k.id && (!t.nurMehrere || tutMehrereAnsichten(b)) && (!t.nurShop || shopMoeglich(b)));
   return `<section class="karte"><h2>📖 Anleitung</h2>
       <p class="hinweis klein">Kurze Themen zum Durchklicken. Mit <strong>▶ Zeig's mir</strong> führt dich die App direkt hin und hebt hervor, was du tippen musst.</p>
       <ol class="tut-inhalt">${kap.map((k) => `<li><a href="#hilfe" data-tut-sprung="${k.id}">${esc(k.titel)}</a> <span class="leise klein">(${themen(k).length})</span></li>`).join('')}</ol>
@@ -776,7 +776,7 @@ const NEU_IN = [
     { kapitel: 'grund', text: 'Deine Fans sehen jetzt genau die Spiele deiner Teams, können sie als Kalender abonnieren und auch anderen im Verein folgen.', thema: 'fans' },
     { kapitel: 'grund', text: 'Karussell neu: Gedrückt halten und ziehen blättert durch einen Kartenstapel, die vorderste Karte wandert nach hinten. Geht unten bei den Stapeln und oben bei den Reitern.', thema: 'stapel' },
     { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
-    { kapitel: 'grund', text: 'Fanshop neu: Alle Editionen in einem Reiter, oben wählst du die Edition aus (noch ohne Bestellung).', thema: 'fanshop' },
+    { kapitel: 'grund', text: 'Fanshop neu: Alle Editionen in einem Reiter in der Ansicht „Mitglied“, oben wählst du die Edition aus (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Kalender: Training in der Woche oder Tag im Monat gedrückt halten – die Details erscheinen groß.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
     { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Reiter „Updates“, gesammelt auf einer Karte je Woche.' },
@@ -907,7 +907,7 @@ function updateKarten(b) {
   const karten = [];
   NEU_IN.forEach((v) => {
     if (versionNeuer(v.version, APP_VERSION)) return;
-    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel) && (p.thema !== 'fanshop' || shopFrei(b)) && (!p.nurMehrere || ANSICHTEN.filter((r) => ansichtMoeglich(b, r)).length > 1));   // 0.9.52: Shop-Punkte nur für Freigeschaltete
+    const punkte = v.punkte.filter((p) => kap.includes(p.kapitel) && (p.thema !== 'fanshop' || shopMoeglich(b)) && (!p.nurMehrere || ANSICHTEN.filter((r) => ansichtMoeglich(b, r)).length > 1));   // 0.9.52: Shop-Punkte nur für Freigeschaltete
     if (!punkte.length) return;
     if (!erst[v.version]) {
       if (gesehen && !versionNeuer(v.version, gesehen)) return;   // schon vor dieser Regel gesehen
