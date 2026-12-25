@@ -19,6 +19,7 @@
     'Standard': 'Standard', 'Frühling': 'Spring', 'Ostern': 'Easter', 'Sommer': 'Summer', 'Herbst': 'Autumn', 'Winter': 'Winter', 'Weihnachten': 'Christmas',
     'Sonder-Editionen': 'Special editions', 'Maskottchen': 'Mascots', 'Maskott\u00adchen': 'Mascots', 'Kollek\u00adtionen': 'Collections', 'Zur Kollektion': 'To the collection',
     'Der Fanshop ist in Arbeit': 'The fan shop is a work in progress', '🚧 Der Fanshop ist in Arbeit': '🚧 The fan shop is a work in progress', 'Alles klar': 'Got it',
+    'Zahlungen': 'Payments', 'Belege & Export': 'Receipts & export', 'Sondertrainings & Beleg': 'Extra sessions & receipt', 'Zusatz & Beleg': 'Extra & receipt',
     'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
     'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
     // 0.9.48: Finanzen je Gruppe

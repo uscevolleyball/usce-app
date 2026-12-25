@@ -805,8 +805,8 @@ const SEITEN = {
   start: { titel: 'Start', sichtbar: () => true, zeichnen: seiteStart },
   termine: { titel: 'Termine', sichtbar: (b) => TERMIN_ROLLEN.some((r) => hatRolle(b, r)) && ansicht(b) !== 'kassier' && !istFan(b), zeichnen: seiteTermine },
   prae: { titel: 'PRAE', sichtbar: (b) => ansicht(b) === 'trainer', zeichnen: seitePrae },
-  eingaben: { titel: 'Sondertrainings', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
-  beleg: { titel: 'Beleg', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },   // 0.9.18: eigener Reiter
+  eingaben: { titel: 'Sondertrainings & Beleg', startTitel: 'Sondertrainings', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },
+  beleg: { titel: 'Beleg', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer') && b.hatTrainerdatei !== false, zeichnen: seiteEingaben },   // 0.9.18: eigene Seite, seit 0.9.105 im Reiter „Sondertrainings & Beleg“
   kader: { titel: 'Kader', sichtbar: (b) => ansicht(b) === 'trainer' && hatRolle(b, 'trainer'), zeichnen: seiteMitglieder },
   finanzen: { titel: 'Übersicht', startTitel: 'Finanzen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen('finanzen'), laden: () => finanzenLaden('finanzen') },
   obmann: { titel: 'PRAE & Gehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
@@ -822,11 +822,11 @@ const SEITEN = {
   instagram: { titel: 'Instagram', sichtbar: () => true, zeichnen: seiteInstagram, laden: instagramLaden },   // 0.9.49 (fans.js)
   events: { titel: 'Events', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('events') },
   live: { titel: 'Live', sichtbar: () => true, zeichnen: () => '<div id="evInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>', laden: () => eventsLaden('live') },
-  // 0.9.46 (Basti 19.12.): jeder Kassa-Bereich ist ein eigener Reiter im Stapel „Kassa“ (vorher Pillen innerhalb der Seite)
-  kassa: { titel: 'PRAE', startTitel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  // 0.9.46: jeder Kassa-Bereich hat eine eigene Adresse; seit 0.9.105 (Basti 25.12.) vier Reiter statt sieben, siehe UNTERSEITEN
+  kassa: { titel: 'Zahlungen', startTitel: 'Kassa', sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-antraege': { titel: 'Anträge', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-budget': { titel: 'Budget', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
-  'kassa-belege': { titel: 'Belege', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
+  'kassa-belege': { titel: 'Belege & Export', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-bank': { titel: 'Bankdaten', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier' && hatRolle(b, 'kassier'), /* 0.9.65: nicht für den Obmann */ zeichnen: seiteKassa },
   'kassa-export': { titel: 'Export', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
   'kassa-camp': { titel: 'Camp', nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'kassier', zeichnen: seiteKassa },
@@ -852,13 +852,19 @@ SHOP_REITER.forEach(([k, titel]) => {
 // [Reiter, [[Seite, Name im Umschalter], …]]
 const UNTERSEITEN = {
   obmann: [['spieltage', [['spieltage', 'Spieltage'], ['buffet', 'Buffet'], ['live', 'Streams']]], ['hallen', [['hallen', 'Hallen'], ['ferien', 'Ferienplan']]],
-    ['fin-beitrag', [['fin-beitrag', 'Beiträge'], ['fin-camp', 'Camp']]]]
+    ['fin-beitrag', [['fin-beitrag', 'Beiträge'], ['fin-camp', 'Camp']]]],
+  // 0.9.105 (Basti 25.12.): auch Trainer:innen und Kassier
+  trainer: [['spieltage', [['spieltage', 'Spieltage'], ['buffet', 'Buffet']]], ['eingaben', [['eingaben', 'Sondertrainings'], ['beleg', 'Beleg']]]],
+  kassier: [['kassa', [['kassa', 'PRAE'], ['kassa-antraege', 'Anträge'], ['kassa-bank', 'Bankdaten']]], ['kassa-belege', [['kassa-belege', 'Belege'], ['kassa-export', 'Export']]]]
 };
 const SHOP_SEITEN = ['fanshop', SHOP_REITER];   // Ansichten Mitglied und Fan
 
-/** Reiter mit mehreren Seiten, zu dem eine Seite gehört – oder null. */
+/** Reiter mit mehreren Seiten, zu dem eine Seite gehört – oder null. Nur Seiten, die die Person sehen darf (Bankdaten nur der Kassier, Buffet nur mit dieser Aufgabe). */
 function unterGruppe(b, name) {
-  return (UNTERSEITEN[ansicht(b)] || []).concat([SHOP_SEITEN]).find(([, seiten]) => seiten.some(([k]) => k === name)) || null;
+  const g = (UNTERSEITEN[ansicht(b)] || []).concat([SHOP_SEITEN]).find(([, seiten]) => seiten.some(([k]) => k === name));
+  if (!g || g === SHOP_SEITEN) return g || null;
+  const da = g[1].filter(([k]) => SEITEN[k].sichtbar(b));
+  return da.length > 1 ? [g[0], da] : null;
 }
 /** Unter welchem Reiter eine Seite liegt (meistens sie selbst). */
 function reiterVon(b, name) { const g = unterGruppe(b, name); return g ? g[0] : name; }
@@ -1139,11 +1145,11 @@ function appZeigen(b) {
 const VEREIN_STAPEL = ['verein', 'Verein', ['start', 'events', 'live', 'instagram']];
 const STAPEL = {
   spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']]],
-  trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'buffet', 'eingaben', 'anwesenheit']],
-    ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'beleg']]],
+  trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'anwesenheit']],
+    ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'eingaben']]],
   obmann: [['verein', 'Verein', ['start', 'events', 'instagram']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'fin-beitrag']]],
-  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp']]],
+  kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-budget', 'kassa-belege', 'kassa-camp']]],
   fan: [VEREIN_STAPEL]
 };
 
@@ -1248,9 +1254,9 @@ function reiterBild(k) {
 }
 
 // Kurze Namen für die Taste unten (dort ist nur Platz für zwei Zeilen); oben in der Reiterleiste steht der volle Name
-const REITER_KURZ = { obmann: 'PRAE & Gehalt', hallen: 'Hallen & Ferien', 'fin-beitrag': 'Beiträge & Camp' };
+const REITER_KURZ = { eingaben: 'Zusatz & Beleg', obmann: 'PRAE & Gehalt', hallen: 'Hallen & Ferien', 'fin-beitrag': 'Beiträge & Camp' };
 function reiterName(k) { if (k === 'spieltage' && benutzer && istFan(benutzer)) return 'Kalender';   // 0.9.63
-  return REITER_KURZ[k] || SEITEN[k].titel.replace('Sondertrainings', 'Sonder\u00adtrainings').replace('Anwesenheit', 'Anwesen\u00adheit'); }
+  return REITER_KURZ[k] || SEITEN[k].titel.replace('Anwesenheit', 'Anwesen\u00adheit'); }
 
 /** Tasten der unteren Leiste: zuerst die Stapel (in ihrer Reihenfolge), dann die übrigen Reiter. */
 function naviEintraege(b) {
@@ -5642,7 +5648,7 @@ function kassaExportLaden() {
         <p class="hinweis klein">CSV: PRAE (Trainergehalt) und alle Buchungen aus Finanzen, Trennzeichen „;“. ZIP: PRAE-Belege der Trainer:innen und Kassa-Belege.</p>
         <p class="meldung" role="status" aria-live="polite"></p>
       </form></section>`;
-  if (!monate.length) datenLaden('kassa', 'kassa', {}, (x) => { if (x && $('formExport') && !monate.length) { kassaDaten = x; kassaExportLaden(); } });
+  if (!r) datenLaden('kassa', 'kassa', {}, (x) => { if (x && $('formExport')) { kassaDaten = x; kassaExportLaden(); } });
   const f = $('formExport'), m = f.querySelector('.meldung');
   f.querySelectorAll('[data-export]').forEach((k) => k.addEventListener('click', async () => {
     const z = f.zeitraum.value, d = z === 'saison' ? { art: 'saison' } : { art: 'monat', jahr: Number(z.split('-')[0]), monat: Number(z.split('-')[1]) };

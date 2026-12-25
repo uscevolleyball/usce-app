@@ -240,11 +240,11 @@ const THEMEN = [
       'In der Anwesenheit zählt eine automatische Zusage als teilgenommen. War jemand doch nicht da, ziehst du das Bild im Termin zu „Absagen“.'],
     tour: [{ ziel: '#menueStandard', text: 'Schalter nach links: Dein Kader muss zusagen. Nach rechts: Dein Kader muss absagen.' }] },
   { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertrainings (Zusatztraining, Urlaub)', seiten: ['eingaben'],
-    text: ['Reiter <strong>Sondertrainings</strong>: Zusatztraining oder Urlaub/Ausfall eintragen – landet direkt in deiner Trainerdatei.',
+    text: ['Stapel Abrechnung → <strong>Sondertrainings & Beleg</strong>: Zusatztraining oder Urlaub/Ausfall eintragen – landet direkt in deiner Trainerdatei.',
       'Darunter: Trainings an Urlaubs- und Feiertagen („findet trotzdem statt“) und deine Sondertage der nächsten Wochen.'],
     tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
   { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
-    text: ['Reiter <strong>Beleg</strong>: <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF) oder eine <strong>Datei</strong> bzw. ein <strong>Foto</strong> wählen, dann Datum, Betrag, Beschreibung – hochladen.',
+    text: ['Stapel Abrechnung → <strong>Sondertrainings & Beleg</strong>, oben auf <strong>Beleg</strong> tippen: <strong>Dokument scannen</strong> (Kamera, wird automatisch zum PDF) oder eine <strong>Datei</strong> bzw. ein <strong>Foto</strong> wählen, dann Datum, Betrag, Beschreibung – hochladen.',
       'Der Beleg kommt mit der PRAE dieses Monats (höchstens 120 € je Tag, auf freie Tage verteilt).',
       'Darunter stehen die <strong>aktuell eingereichten Belege</strong> mit Status und das <strong>Archiv</strong> – dorthin wandert ein Beleg, sobald die PRAE des Monats überwiesen ist.'],
     tour: [{ seite: 'beleg', ansicht: 'trainer', ziel: '#formBeleg', text: 'Rechnung einfügen oder scannen, Betrag eintragen – fertig.' }] },
@@ -373,7 +373,7 @@ const THEMEN = [
 
   // ── Kassier ──
   { id: 'k-kassa', kapitel: 'kassier', titel: 'Überweisen, Belege, Budget', seiten: ['kassa', 'kassa-antraege', 'kassa-budget', 'kassa-belege', 'kassa-bank', 'kassa-export', 'kassa-camp'],
-    text: ['Der Stapel <strong>Kassa</strong> hat eigene Reiter: PRAE, Anträge, Budget, Belege, Bankdaten, Export, Camp.', 'Reiter <strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.', 'Reiter <strong>Bankdaten</strong>: Liste der Trainer:innen mit Profilbild. Name antippen, dann stehen dort Bank, IBAN und BIC, wie im Profil eingetragen. Das runde Symbol daneben kopiert das Feld. Der Obmann sieht sie nicht.'],
+    text: ['Der Stapel <strong>Kassa</strong> hat vier Reiter: <strong>Zahlungen</strong> (oben umschalten zwischen PRAE, Anträge und Bankdaten), <strong>Budget</strong>, <strong>Belege & Export</strong> und <strong>Camp</strong>.', '<strong>PRAE</strong>: freigegebene PRAE antippen = überwiesen (5 s rückgängig), Zahlungs-QR. <strong>Belege</strong> je Person, <strong>Budget</strong> SOLL/IST.', '<strong>Bankdaten</strong>: Liste der Trainer:innen mit Profilbild. Name antippen, dann stehen dort Bank, IBAN und BIC, wie im Profil eingetragen. Das runde Symbol daneben kopiert das Feld. Der Obmann sieht sie nicht.'],
     tour: [{ seite: 'kassa', ansicht: 'kassier', ziel: '#kassaInhalt', text: 'Alles, was zur Überweisung offen ist.' }] },
   { id: 'k-antraege', kapitel: 'kassier', titel: 'Anträge bestätigen', seiten: [],
     text: ['Der Obmann bucht Events, Camps und Turniere als Antrag. Du bestätigst oder lehnst ab (mit Begründung) – erst dann wird gebucht.'],
@@ -766,7 +766,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.104', woche: '2026-12-21', punkte: [
+  { version: '0.9.105', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -792,6 +792,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
     { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Termin siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },
+    { kapitel: 'trainer', text: 'Aufgeräumt: „Sondertrainings & Beleg“ ist jetzt ein Reiter im Stapel „Abrechnung“, oben schaltest du um. Bist du fürs Buffet zuständig, findest du es bei „Spieltage“.', thema: 't-beleg' },
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
     { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
@@ -819,8 +820,8 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
     { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader.', thema: 'o-trikot' },
-    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
-    { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' },
+    { kapitel: 'kassier', text: 'Kassa → Zahlungen → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
+    { kapitel: 'kassier', text: 'Aufgeräumt: vier Reiter im Stapel „Kassa“. Bei „Zahlungen“ wechselst du oben zwischen PRAE, Anträgen und Bankdaten, bei „Belege & Export“ zwischen Belegen und Export.', thema: 'k-kassa' },
     { kapitel: 'fan', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram.' },
     { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
     { kapitel: 'fan', text: 'Dein Profil öffnest du jetzt mit deinem Bild oben statt mit dem Reiter unten.', thema: 'f-folgen' },

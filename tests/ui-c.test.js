@@ -108,7 +108,7 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     await page.waitForTimeout(300);
     ok(aufrufe.some(a => a.aktion === 'sondertagEntfernen'), name + ': Eintrag entfernen');
     // Beleg (0.9.18: eigener Reiter „Beleg“, „Eingaben“ heißt jetzt „Sondertrainings“)
-    ok((await page.evaluate(() => SEITEN.eingaben.titel)) === 'Sondertrainings' && !(await page.$('#eingabenInhalt #formBeleg')), name + ': Reiter Sondertrainings ohne Beleg');
+    ok((await page.evaluate(() => SEITEN.eingaben.titel)) === 'Sondertrainings & Beleg' && !(await page.$('#eingabenInhalt #formBeleg')), name + ': Seite Sondertrainings ohne Beleg-Formular');
     await page.evaluate(() => { location.hash = '#beleg'; }); await page.waitForSelector('#formBeleg');
     ok(!(await page.$('#formSonder')), name + ': Reiter Beleg nur mit Beleg-Formular');
     await page.setInputFiles('#formBeleg input.einf-datei', { name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
