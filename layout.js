@@ -116,14 +116,14 @@
     }
     if (w.aktiv) {
       const t = schrift(w.aktiv);
-      s('.navi a.aktiv, .knopf:not(.knopf-leise):not(.knopf-warn), .pb-knopf:not(.pb-knopf-leise), .umschalter button.aktiv, .reiter-leiste a.aktiv, .fs-filter button.aktiv, .wr-spalte.heute .wr-kopf, .wr-spalte.heute .wr-kopf-knopf',
+      s('.navi a.aktiv, .knopf:not(.knopf-leise):not(.knopf-warn), .pb-knopf:not(.pb-knopf-leise), .chip.aktiv, .kader-knopf.aktiv, .lo-vorlage.aktiv, .fb-wahl input:checked + span, .umschalter button.aktiv, .reiter-leiste a.aktiv, .fs-filter button.aktiv, .wr-spalte.heute .wr-kopf, .wr-spalte.heute .wr-kopf-knopf',
         `background: ${w.aktiv} !important; color: ${t} !important; border-color: ${dunkler(w.aktiv, 0.25)} !important;`);
       s('.navi a.aktiv *, .knopf:not(.knopf-leise):not(.knopf-warn) *, .pb-knopf:not(.pb-knopf-leise) *', `color: ${t} !important;`);
       s('.st-punkte i.an', `background: ${t} !important;`);
     }
     if (w.inaktiv) {
       const t = schrift(w.inaktiv);
-      s('.navi a:not(.aktiv), :root:not([data-thema="hell"]) .navi a:not(.aktiv), .knopf-leise, .pb-knopf-leise, .knopf-mini, .umschalter button:not(.aktiv), .reiter-leiste a:not(.aktiv), .fs-filter button:not(.aktiv)',
+      s('.navi a:not(.aktiv), :root:not([data-thema="hell"]) .navi a:not(.aktiv), .knopf-leise, .pb-knopf-leise, .knopf-mini, .chip:not(.aktiv), .kader-knopf:not(.aktiv), .lo-vorlage:not(.aktiv), .fb-wahl input:not(:checked) + span, .umschalter button:not(.aktiv), .reiter-leiste a:not(.aktiv), .fs-filter button:not(.aktiv)',
         `background: ${w.inaktiv} !important; color: ${t} !important; border-color: ${mischen(w.inaktiv, t, 0.25)} !important;`);
       s('.navi a:not(.aktiv) *', `color: ${t} !important;`);
       s('.navi a:not(.aktiv) .st-punkte i', `background: ${mischen(w.inaktiv, t, 0.55)} !important;`);
