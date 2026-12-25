@@ -319,7 +319,7 @@ function appBankKopf_(x) {
   return x.zugang ? { name: x.name, k: appKeyHash_(appPersonKey_(x.email, x.zugang)) } : { name: x.name };
 }
 
-/** Wer in der Liste steht: aktive Zeilen im Tab „Trainer“ mit Trainerdatei und aktive Zugänge mit der Rolle Trainer. → [{ name, email, zugang, datei }] */
+/** Wer in der Liste steht: aktive Zeilen im Tab „Trainer“ mit Trainerdatei und aktive Zugänge mit der Rolle Trainer. 0.9.98 (Basti 25.12.): ohne Personen mit Trainer-Rolle „---“ (z. B. der Kassier). → [{ name, email, zugang, datei }] */
 function appBankLeute_(o) {
   var td = appTrainerDateien_(o), dabei = {}, liste = [];
   var leute = appAlleBenutzer_().filter(function (u) { return u.aktiv && (u.rollen.indexOf('trainer') >= 0 || u.trainerDatei); });
@@ -333,7 +333,8 @@ function appBankLeute_(o) {
     dabei[u.email] = true;
     liste.push({ name: u.name, email: u.email, zugang: u.name, datei: u.trainerDatei });
   });
-  return liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
+  var ohne = appTrainerGruppen_(o).ohne.map(appNorm_);
+  return liste.filter(function (x) { return ohne.indexOf(appNorm_(x.name)) < 0; }).sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
 }
 
 // ── Finanzen: Buchungstabellen (Sheets-Tabellen, gelesen über den erweiterten Dienst „Google Sheets API“) ──
