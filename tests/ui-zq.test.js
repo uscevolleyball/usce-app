@@ -12,8 +12,9 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const ICH = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind' };
-const BANK = { ok: true, stand: new Date().toISOString(), liste: [], personen: [{ name: 'Müßig Jörg' }, { name: 'Neu Nora' }], konto: { inhaber: 'USC Eugendorf, Sektion Volleyball', iban: 'AT09 3501 5000 0013 5293' } };
+const BANK = { ok: true, stand: new Date().toISOString(), liste: [], personen: [{ name: 'Müßig Jörg', k: 'a'.repeat(24) }, { name: 'Neu Nora', k: 'b'.repeat(24) }, { name: 'Ohne Otto' }], konto: { inhaber: 'USC Eugendorf, Sektion Volleyball', iban: 'AT09 3501 5000 0013 5293' } };
 const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank: 'Testbank', iban: 'AT611904300234573201', bic: '' };
+const BILD = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#6b8fb5"/><circle cx="50" cy="40" r="19" fill="#f0d2b4"/><ellipse cx="50" cy="96" rx="36" ry="32" fill="#2f5d3a"/></svg>').toString('base64');
 (async () => {
   const browser = await chromium.launch(), ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
@@ -27,6 +28,7 @@ const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank
       const a = JSON.parse(r.request().postData()), json = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
       if (a.aktion === 'feedback') { z.schreiben++; return r.abort(); }
       if (a.aktion === 'ich') return ichAb ? r.abort() : json({ ok: true, benutzer: ICH });
+      if (a.aktion === 'bilder' && !ichAb) return json({ ok: true, bilder: { ['a'.repeat(24)]: BILD } });
       if (a.aktion !== 'kassaBank') return ichAb ? r.abort() : json({ ok: true, news: [], liste: [], personen: [], bilder: {}, termine: [], rueckblick: [] });
       if (a.name) { z.person.push(a.name); const y = (z.artPerson || (() => ''))(z.person.length); return y === 'ab' ? r.abort('connectionreset') : json(a.name === 'Neu Nora' ? { ok: true, name: a.name, inhaber: 'Nora Neu', bank: '', iban: '', bic: '' } : PERSON); }
       const x = art(++z.bank);
@@ -47,7 +49,9 @@ const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank
   await page.waitForTimeout(300); ok(await page.evaluate(() => { const r = document.getElementById('offlineHinweis').getBoundingClientRect(); return [r.left + 5, r.left + r.width / 2, r.right - 5].every((x) => document.elementFromPoint(x, r.top + r.height / 2).id === 'offlineHinweis'); }), 'Offline-Leiste nicht verdeckt'); await page.screenshot({ path: `${OUT}/zq-offline.png` });
   heil = true; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForSelector('.kassa-bank'); ok(!(await page.isVisible('#offlineHinweis')), 'App wieder im Vordergrund: lädt von selbst, Leiste weg');
   await page.close(); ({ page, z } = await oeffnen(() => ''));   // 0.9.96: Liste, Bankdaten erst beim Aufklappen
-  await page.waitForSelector('.bank-person'); await page.waitForTimeout(300); ok(!z.person.length && (await page.$$('.bank-person')).length === 2, 'Liste der Trainer:innen, noch keine Bankdaten angefragt');
+  await page.waitForSelector('.bank-person'); await page.waitForTimeout(300); ok(!z.person.length && (await page.$$('.bank-person')).length === 3, 'Liste der Trainer:innen, noch keine Bankdaten angefragt');
+  ok(JSON.stringify(await page.$$eval('.bank-person summary', (l) => l.map((s) => { const a = s.querySelector('.ava'); return a ? (a.querySelector('img') ? 'bild' : a.textContent) : s.querySelector('svg') ? 'symbol' : ''; }))) === '["bild","N","symbol"]', 'Profilbild, sonst Anfangsbuchstabe, ohne Zugang das Symbol');
+  ok(await page.$$eval('.bank-person .ava', (l) => l.every((a) => a.offsetWidth === 44 && a.offsetHeight === 44)), 'Profilbild rund, 44 px');
   z.artPerson = (n) => (n <= 3 ? 'ab' : ''); await page.click('.bank-person >> nth=0 >> summary'); await page.waitForSelector('.bank-person .fehler', { timeout: 9000 });
   ok(await page.isVisible('.bank-person summary') && /unterbrochen/.test(await page.textContent('.bank-inhalt')), 'Fehler bei einer Person: nur in ihrer Karte, Liste bleibt');
   await page.click('.bank-inhalt button'); await page.waitForSelector('.bank-inhalt .karte-zeile'); ok(/Jörg Müßig.*Testbank.*AT61 1904 3002 3457 3201/s.test(await page.textContent('.bank-inhalt')) && z.person.every((n) => n === 'Müßig Jörg'), 'nochmal: Bankdaten nur dieser Person');
