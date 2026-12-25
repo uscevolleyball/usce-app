@@ -44,8 +44,8 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
         kassa: kassa(ich.rollen.includes('kassier') && a.aktion === 'kassa'),
         kassaUeberweisen: { ok: true, erledigt: a.liste || [], fehler: [], text: (a.liste || []).length + ' als überwiesen markiert.' },
         kassaPdfs: { ok: true, name: 'PRAE_2026-10_Oktober.zip', zip: 'UEsDBA==', anzahl: 2, fehler: [] },
-        kassaBank: { ok: true, liste: [{ name: 'Bammer Philipp', kontoinhaber: 'Philipp Bammer', iban: '', bic: '' },
-          { name: 'Brunthaler Marianne', kontoinhaber: 'Marianne Brunthaler', iban: 'AT611904300234573201', bic: 'BKAUATWW' }], fehler: [], konto: { inhaber: 'USC Eugendorf', iban: 'AT0935015000001352 93' } },
+        kassaBank: a.name ? (a.name === 'Bammer Philipp' ? { ok: true, name: a.name, inhaber: 'Philipp Bammer', bank: '', iban: '', bic: '' } : { ok: true, name: a.name, inhaber: 'Marianne Brunthaler', bank: 'Testbank', iban: 'AT611904300234573201', bic: 'BKAUATWW' })
+          : { ok: true, liste: [], personen: [{ name: 'Bammer Philipp' }, { name: 'Brunthaler Marianne' }], konto: { inhaber: 'USC Eugendorf', iban: 'AT0935015000001352 93' } },
         kassaBelege: { ok: true, personen: [{ name: 'Ibertsberger Sebastian', belege: [{ datum: '2026-11-20', betrag: 35.9, text: 'Bälle', url: 'https://drive.google.com/file/d/ABC/view', id: 'ABC' }] }, { name: 'Bammer Philipp', belege: [] }], fehler: [] },
         kassaBeleg: { ok: true, name: 'b.pdf', mime: 'application/pdf', daten: 'JVBERg==' },
         kassaGruppen: { ok: true, gruppen: [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }, { gruppe: 'Hallenmiete', bezeichnung: 'Halle (extern)', einnahmen: true, ausgaben: true }] },
@@ -107,7 +107,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.click('.kassa-qr[data-name="Brunthaler Marianne"]');
     await page.waitForSelector('.kassa-qr-box svg');
     ok(/AT61 1904 3002 3457 3201/.test(await page.$eval('.kassa-qr-box', e => e.textContent)), name + ': QR mit IBAN');
-    ok(aufrufe.filter(a => a.aktion === 'kassaBank').length <= 2, name + ': Bankdaten höchstens zweimal geladen (Vorladen, frisch nach dem Überweisen)');
+    ok(aufrufe.filter(a => a.aktion === 'kassaBank' && !a.name).length <= 2, name + ': Bankdaten höchstens zweimal geladen (Vorladen, frisch nach dem Überweisen)');
     await page.screenshot({ path: `${OUT}/j-${name}-qr.png`, fullPage: true });
     // Budget
     await page.evaluate(() => { location.hash = '#kassa-budget'; });
@@ -123,6 +123,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     // Bankdaten
     await page.evaluate(() => { location.hash = '#kassa-bank'; });
     await page.waitForSelector('.kassa-bank');
+    await page.click('.bank-person >> nth=0 >> summary'); await page.waitForSelector('.bank-person .karte-zeile');
     ok(/fehlt/.test(await page.$eval('.kassa-bank', e => e.textContent)), name + ': fehlende IBAN markiert');
     ok(!(await page.evaluate(() => Object.keys(localStorage).some(k => /bank/i.test(k)))), name + ': Bankdaten nicht am Gerät gespeichert');
     // Anträge prüfen

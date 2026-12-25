@@ -24,7 +24,7 @@ async function seite(browser, opt, rollen, ansicht, hash, thema) {
     if (a.aktion === 'bankdatenSpeichern') bank = { bank: a.bank, iban: a.iban, bic: a.bic };
     const jetzt = new Date().toISOString(), antw = { ich: { ok: true, benutzer: b }, bankdaten: { ok: true, inhaber: 'Max Muster', ...bank }, bankdatenSpeichern: { ok: true, text: 'Bankdaten gespeichert.' }, unterschrift: { ok: true, vorhanden: false },
       profil: { ok: true, mitglied: rollen.includes('spieler'), id: 'M1', vorname: 'Max', nachname: 'Muster', kader: ['U18'], sichtbar: 'vorstand', weitere: [], social: [] }, team: { ok: true, gruppen: [{ kader: 'U18', namen: ['Anna A.'] }] },
-      kassaBank: { ok: true, stand: jetzt, fehler: [], liste: [{ name: 'Muster Max', kontoinhaber: 'Max Muster', bank: 'Testbank', iban: IBAN, bic: '' }, { name: 'Neu Nora', kontoinhaber: 'Nora Neu', bank: '', iban: '', bic: '' }] },
+      kassaBank: a.name ? (a.name === 'Neu Nora' ? { ok: true, name: a.name, inhaber: 'Nora Neu', bank: '', iban: '', bic: '' } : { ok: true, name: a.name, inhaber: 'Max Muster', bank: 'Testbank', iban: IBAN, bic: '' }) : { ok: true, stand: jetzt, liste: [], personen: [{ name: 'Muster Max' }, { name: 'Neu Nora' }] },
       kassa: { ok: true, kannUeberweisen: rollen.includes('kassier'), stand: jetzt, monate: [{ jahr: 2026, monat: 10, key: '2026-10', name: 'Oktober' }], trainer: ['Muster Max', 'Neu Nora'].map((name) => ({ name, zellen: { '2026-10': { status: 'freigegeben', summe: 100 } } })), budget: { stand: '', gruppen: { kopf: ['Gruppe'], zeilen: [], summe: [] }, monate: { kopf: ['Monat'], zeilen: [], summe: [] } } } };
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], termine: [], news: [], spieltage: [], events: [], live: [], fehler: [], buffet: [], beitraege: [], gruppen: [], bilder: {} }) });
   });
@@ -62,8 +62,9 @@ async function variante(browser, t, opt, thema) {
   s = await seite(browser, opt, ['trainer', 'spieler'], 'trainer', 'prae', thema); await s.p.waitForSelector('#praeInhalt');
   ok(!(await s.p.$('#unterschriftKarte')) && !(await s.p.$$eval('#navi a', (l) => l.some((a) => a.dataset.seite === 'profil'))), t + ': PRAE ohne Unterschrift, Trainer-Leiste wie bisher'); await s.ctx.close();
   // Kassier sieht die Daten, Obmann in der Kassier-Ansicht nicht
-  s = await seite(browser, opt, ['kassier', 'spieler'], 'kassier', 'kassa-bank', thema); await s.p.waitForSelector('table.kassa-bank');
-  ok(/Testbank/.test(await s.p.textContent('table.kassa-bank')) && /fehlt/.test(await s.p.textContent('table.kassa-bank')), t + ': Kassier sieht Bank und fehlende IBAN'); await s.p.screenshot({ path: `${OUT}/zw-${t}-kassa.png` });
+  s = await seite(browser, opt, ['kassier', 'spieler'], 'kassier', 'kassa-bank', thema); await s.p.waitForSelector('.kassa-bank');
+  for (const i of [0, 1]) { await s.p.click(`.bank-person >> nth=${i} >> summary`); await s.p.waitForSelector(`.bank-person >> nth=${i} >> .karte-zeile`); }
+  ok(/Testbank/.test(await s.p.textContent('.kassa-bank')) && /fehlt/.test(await s.p.textContent('.kassa-bank')), t + ': Kassier sieht Bank und fehlende IBAN'); await s.p.screenshot({ path: `${OUT}/zw-${t}-kassa.png` });
   await s.p.evaluate(() => { location.hash = '#kassa'; }); await s.p.waitForSelector('.kassa-qr'); await s.p.click('.kassa-qr[data-name="Neu Nora"]'); await s.p.waitForSelector('.kassa-qr-ziel .fehler');
   ok(/Neu Nora trägt sie im Profil/.test(await s.p.textContent('.kassa-qr-ziel .fehler:visible')), t + ': QR ohne IBAN erklärt, was fehlt'); await s.ctx.close();
   s = await seite(browser, opt, ['obmann', 'trainer', 'spieler'], 'kassier', 'kassa', thema); await s.p.waitForSelector('.kassa-offen'); await s.p.waitForTimeout(3500);

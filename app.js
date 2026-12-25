@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.95';
+const APP_VERSION = '0.9.96';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -567,7 +567,7 @@ function vorladeAnfragen(b, seite) {
     'kassa-antraege': () => [['antraege']],
     'kassa-belege': () => [['kassaBelege']],
     'kassa-camp': () => [['kassaCamp']],
-    'kassa-bank': () => [['kassaBank', {}, 120000]]
+    'kassa-bank': () => [['kassaBank']]
   }[seite] || (() => []))();
 }
 
@@ -4099,7 +4099,7 @@ async function bankKarteLaden() {
       : d.bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(d.bic) ? ['bic', 'Der BIC hat 8 oder 11 Zeichen. Bitte noch einmal prüfen oder leer lassen.'] : '';
     if (falsch) { const m = f.querySelector('.meldung'); m.textContent = falsch[1]; m.classList.add('fehler'); f[falsch[0]].focus(); return; }
     const a = await schreibAnfrage(f, 'bankdatenSpeichern', d);
-    if (a.ok) { kassaBankCache = null; f.iban.value = ibanText(d.iban); f.bic.value = d.bic; }
+    if (a.ok) { f.iban.value = ibanText(d.iban); f.bic.value = d.bic; }
   });
 }
 
@@ -4922,7 +4922,6 @@ async function praeFreigabenLaden(neu) {
 const KASSA_TABS = { prae: 'PRAE', antraege: 'Anträge', budget: 'Budget', belege: 'Belege', bank: 'Bankdaten', export: 'Export', camp: 'Camp' };
 const KASSA_KLASSE = { übermittelt: 'kz-ueb', freigegeben: 'kz-frei', überwiesen: 'kz-ueberw', zurückgewiesen: 'kz-zurueck' };
 let kassaDaten = null;           // letzte Antwort „kassa“
-let kassaBankCache = null;       // Bankdaten nur im Speicher (nicht am Gerät ablegen)
 
 function euro(x) { return (Number(x) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
 
@@ -5089,15 +5088,11 @@ async function kassaPdfs(k) {
   kassaMeldung(`${r.anzahl} PDF${r.anzahl === 1 ? '' : 's'} heruntergeladen.` + ((r.fehler || []).length ? ' Fehlt: ' + r.fehler.join(', ') : ''), (r.fehler || []).length);
 }
 
-async function kassaBankHolen() {
-  if (kassaBankCache) return kassaBankCache;
-  let r = await api('kassaBank', { token: lesen(SPEICHER.token) }, 120000);
+/** 0.9.96 (Basti 25.12.): ohne Name die Liste der Trainer:innen, mit Name die Bankdaten dieser Person. Nur im Vorrat (Arbeitsspeicher), nie am Gerät. */
+async function kassaBankHolen(name) {
+  const r = await api('kassaBank', Object.assign({ token: lesen(SPEICHER.token) }, name ? { name } : {}), 60000);
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return null; }
-  if (r.ok && r.paket) {   // 0.9.95: Inhalt als Base64 (Kassa.gs appKassaBank_); ohne paket = älterer Server, Klartext
-    try { r = Object.assign({}, r, JSON.parse(new TextDecoder().decode(bytesAusB64(r.paket))), { paket: '' }); }
-    catch (e) { return { ok: false, fehler: 'PAKET', text: 'Die Bankdaten sind unvollständig angekommen. Bitte nochmals versuchen.' }; }
-  }
-  if (r.ok) kassaBankCache = r;
+  if (r.ok && !(name ? 'inhaber' in r : r.personen)) return { ok: false, fehler: 'VERSION', text: 'Der Server hat noch die alte Version. Bitte App.gs und Kassa.gs einspielen.' };
   return r;
 }
 
@@ -5116,14 +5111,13 @@ async function kassaQr(k) {
   const ziel = k.nextElementSibling;
   if (ziel.innerHTML) { ziel.innerHTML = ''; return; }
   ziel.innerHTML = '<p class="hinweis klein">Bankdaten werden geladen …</p>';
-  const bank = await kassaBankHolen();
-  if (!bank || !bank.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc((bank && bank.text) || 'Bankdaten nicht verfügbar.')}</p>`; return; }
-  const p = bank.liste.find((x) => x.name === k.dataset.name);
-  if (!p || !p.iban) { ziel.innerHTML = `<p class="meldung fehler">Noch keine IBAN eingetragen. ${esc(k.dataset.name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`; return; }
+  const p = await kassaBankHolen(k.dataset.name);
+  if (!p || !p.ok) { ziel.innerHTML = `<p class="meldung fehler">${esc((p && p.text) || 'Bankdaten nicht verfügbar.')}</p>`; return; }
+  if (!p.iban) { ziel.innerHTML = `<p class="meldung fehler">Noch keine IBAN eingetragen. ${esc(k.dataset.name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`; return; }
   const zweck = `PRAE ${MON[k.dataset.monat - 1]} ${k.dataset.jahr} ${k.dataset.name}`;
   let svg = '';
-  try { svg = await qrSvg(epcText(p.kontoinhaber || p.name, p.iban, p.bic, k.dataset.summe, zweck)); } catch (e) { svg = '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'; }
-  ziel.innerHTML = `<div class="kassa-qr-box">${svg}<p class="klein">${esc(p.kontoinhaber || p.name)}<br>${esc(ibanText(p.iban))}${p.bic ? ' · ' + esc(p.bic) : ''}<br>${esc(euro(k.dataset.summe))} · ${esc(zweck)}</p>
+  try { svg = await qrSvg(epcText(p.inhaber, p.iban, p.bic, k.dataset.summe, zweck)); } catch (e) { svg = '<p class="meldung fehler">QR-Code konnte nicht erzeugt werden.</p>'; }
+  ziel.innerHTML = `<div class="kassa-qr-box">${svg}<p class="klein">${esc(p.inhaber)}<br>${esc(ibanText(p.iban))}${p.bic ? ' · ' + esc(p.bic) : ''}<br>${esc(euro(k.dataset.summe))} · ${esc(zweck)}</p>
     <p class="hinweis klein">In der Banking-App „Zahlen mit Code“ / QR scannen.</p></div>`;
 }
 
@@ -5382,25 +5376,43 @@ function appVornameText(name) { const t = String(name).trim().split(/\s+/); retu
 
 // ── Bankdaten ──
 
+/** 0.9.96 (Basti 25.12.): Liste der aktiven Trainer:innen, je Person aufklappbar die Karte „Bankdaten“ aus dem Profil (nur lesen). Geladen erst beim Aufklappen. */
 async function kassaBankLaden() {
   const ziel = $('kassaInhalt');
   const r = await kassaBankHolen();
   if (!ziel || $('seite').dataset.seite !== 'kassa-bank') return;
   if (!r || !r.ok) { ziel.innerHTML = fehlerKarte((r && r.text) || 'Bankdaten nicht verfügbar.'); return; }
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
-      <p class="hinweis klein">Die Trainer:innen tragen ihre Bankdaten selbst im Profil ein. Sie erscheinen nur in der Kassier-Ansicht. Wird nicht am Gerät gespeichert.</p>
-      <div class="tabelle-scroll"><table class="tabelle kassa-bank">
-        <thead><tr><th>Trainer:in</th><th>Kontoinhaber:in</th><th>Bank</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
-        <tbody>${r.liste.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${esc(p.kontoinhaber)}</td><td>${esc(p.bank || '')}</td><td class="mono">${p.iban ? esc(ibanText(p.iban)) : '<span class="hinweis">fehlt</span>'}</td><td class="mono">${esc(p.bic)}</td>
-          <td>${p.iban ? `<button type="button" class="knopf-mini kassa-kopie" data-iban="${esc(p.iban)}">IBAN kopieren</button>` : ''}</td></tr>`).join('')}</tbody>
-      </table></div>
+      <p class="hinweis klein">Name antippen, dann erscheinen die Bankdaten aus dem Profil. Die Trainer:innen tragen sie selbst ein. Sie erscheinen nur in der Kassier-Ansicht und werden nicht am Gerät gespeichert.</p>
       ${r.konto ? `<p class="hinweis klein">Vereinskonto: ${esc(r.konto.inhaber)} · ${esc(ibanText(r.konto.iban))}</p>` : ''}
-      <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
-      ${(r.fehler || []).length ? `<p class="hinweis klein">Nicht lesbar: ${esc(r.fehler.join(', '))}</p>` : ''}
-      ${standZeile(r, false)}</section>`;
-  ziel.querySelectorAll('.kassa-kopie').forEach((k) => k.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(k.dataset.iban); kassaMeldung('IBAN kopiert.'); } catch (e) { kassaMeldung('Kopieren nicht möglich.', true); }
-  }));
+      <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p></section>
+    <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), 'Bankdaten', '<div class="bank-inhalt"></div>', { klasse: 'bank-person' })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
+  ziel.querySelectorAll('.bank-person').forEach((d, i) => {
+    d.addEventListener('toggle', () => { if (d.open) kassaBankPerson(d.querySelector('.bank-inhalt'), r.personen[i].name); });   // offen gezeichnete Karten melden sich auch
+  });
+}
+
+async function kassaBankPerson(ziel, name) {
+  if (ziel.dataset.stand) return;   // lädt gerade oder ist schon da
+  ziel.dataset.stand = 'laedt';
+  ziel.innerHTML = '<p class="hinweis">Wird geladen …</p>';
+  const p = await kassaBankHolen(name);
+  if (!p) return;
+  if (!p.ok) {
+    ziel.dataset.stand = '';
+    ziel.innerHTML = `<p class="meldung fehler">${esc(p.text || 'Bankdaten nicht verfügbar.')}</p><button type="button" class="knopf knopf-klein">Nochmal versuchen</button>`;
+    ziel.querySelector('button').addEventListener('click', () => kassaBankPerson(ziel, name));
+    return;
+  }
+  ziel.dataset.stand = 'da';
+  const zeile = (titel, wert) => `<div class="karte-zeile"><span>${titel}</span><span>${wert}</span></div>`, fehlt = '<span class="hinweis">fehlt</span>';
+  ziel.innerHTML = zeile('Kontoinhaber:in', esc(p.inhaber)) + zeile('Name der Bank', p.bank ? esc(p.bank) : fehlt) + zeile('IBAN', p.iban ? esc(ibanText(p.iban)) : fehlt) + (p.bic ? zeile('BIC', esc(p.bic)) : '')
+    + (p.iban ? '<p><button type="button" class="knopf knopf-klein kassa-kopie">IBAN kopieren</button></p><p class="meldung" role="status" aria-live="polite"></p>' : `<p class="hinweis klein">${esc(name)} trägt sie im Profil unter „Bankdaten“ ein.</p>`);
+  const k = ziel.querySelector('.kassa-kopie');
+  if (k) k.addEventListener('click', async () => {
+    const m = ziel.querySelector('.meldung');
+    try { await navigator.clipboard.writeText(p.iban); m.textContent = 'IBAN kopiert.'; m.classList.remove('fehler'); } catch (e) { m.textContent = 'Kopieren nicht möglich.'; m.classList.add('fehler'); }
+  });
 }
 
 // ── Buchung erfassen ──

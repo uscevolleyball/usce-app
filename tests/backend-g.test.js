@@ -201,11 +201,11 @@ const basti = sitzung('basti@example.org'), philipp = sitzung('philipp@example.o
 const B = obmann['App-Benutzer'], EIN = () => obmann['App-Einladungen'];
 const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
 
-// 0.9.95: Bankdaten kommen als Base64 – auspacken wie die App (kassaBankHolen)
+// 0.9.96: Liste nur mit Namen, Bankdaten je Person einzeln (wie die App beim Aufklappen)
 const bankAntwort = () => {
   const a = call({ aktion: 'kassaBank', token: karl });
-  assert.ok(a.ok && a.paket && a.liste.length === 0, JSON.stringify(a)); assert.ok(!/AT\d{18}|iban/i.test(JSON.stringify(Object.assign({}, a, { paket: '' }))), 'keine IBAN im Klartext');
-  const { paket, ...rest } = a; return Object.assign(rest, JSON.parse(Buffer.from(paket, 'base64').toString('utf8')));
+  assert.ok(a.ok && a.personen.length, JSON.stringify(a)); assert.ok(a.personen.every((p) => Object.keys(p).join() === 'name'), 'Liste ohne Bankdaten');
+  return { ok: true, liste: a.personen.map((p) => { const d = call({ aktion: 'kassaBank', token: karl, name: p.name }); assert.ok(d.ok, JSON.stringify(d)); return { name: d.name, kontoinhaber: d.inhaber, bank: d.bank, iban: d.iban, bic: d.bic }; }) };
 };
 const eingang = (n, m) => obmann['Eingang'].z.find(z => z[0] === n && z[2] === m);
 // Rollen
@@ -278,6 +278,7 @@ assert.strictEqual(bs.kontoinhaber, 'Sebastian Ibertsberger', 'Kontoinhaber = Na
   assert.strictEqual(call({ aktion: 'kassaBank', token: philipp }).fehler, 'ROLLE', 'Obmann sieht keine Bankdaten');
   assert.strictEqual(call({ aktion: 'kassaBank', token: basti }).fehler, 'ROLLE', 'Obmann/Trainer sieht keine fremden Bankdaten');
   assert.strictEqual(call({ aktion: 'kassaBank', token: basti, ansicht: 'kassier' }).fehler, 'ROLLE', 'auch nicht über die Kassier-Ansicht');
+  assert.strictEqual(call({ aktion: 'kassaBank', token: basti, ansicht: 'kassier', name: 'Bammer Philipp' }).fehler, 'ROLLE', 'auch nicht einzeln'); assert.strictEqual(call({ aktion: 'kassaBank', token: karl, name: 'Gibt Es Nicht' }).fehler, 'EINGABE');
   assert.strictEqual(call({ aktion: 'bankdaten', token: sepp }).fehler, 'ROLLE'); assert.strictEqual(call({ aktion: 'bankdatenSpeichern', token: sepp, bank: 'X', iban: 'AT611904300234573201' }).fehler, 'ROLLE', 'Spieler nicht');
   let x = call({ aktion: 'bankdaten', token: basti });
   assert.deepStrictEqual(x, { ok: true, inhaber: 'Sebastian Ibertsberger', bank: '', iban: 'AT611904300234573201', bic: 'BKAUATWW' }, 'bisherige Stammdaten vorausgefüllt');
@@ -326,13 +327,12 @@ function sheetsApi(ctx, nurFehler) {
 }
 const ohneStand = (r) => JSON.stringify(Object.assign({}, r, { stand: '' })).replace(/(T\d\d:\d\d:\d\d)\.\d{3}Z/g, '$1Z');
 {
-  const bankAlt = ohneStand(bankAntwort()), belegeAlt = ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true }));
+  const belegeAlt = ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true }));
   let z = sheetsApi(ctx);
-  assert.strictEqual(ohneStand(bankAntwort()), bankAlt, 'Bankdaten gleich wie beim Einzellesen');
   assert.strictEqual(ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true })), belegeAlt, 'Belege gleich wie beim Einzellesen');
-  assert.ok(z.aufrufe >= 2 && z.einzeln === 0, 'keine Trainerdatei einzeln geöffnet: ' + z.einzeln); z.zurueck();
+  assert.ok(z.aufrufe >= 1 && z.einzeln === 0, 'keine Trainerdatei einzeln geöffnet: ' + z.einzeln); z.zurueck();
   z = sheetsApi(ctx, true);
-  assert.strictEqual(ohneStand(bankAntwort()), bankAlt, 'Sheets API überlastet → wie früher');
+  assert.strictEqual(ohneStand(call({ aktion: 'kassaBelege', token: karl, neu: true })), belegeAlt, 'Sheets API überlastet → wie früher');
   assert.ok(z.einzeln > 0); z.zurueck();
 }
 

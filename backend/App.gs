@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.92',
+  VERSION: '0.9.96',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -277,7 +277,7 @@ function appAusfuehren_(a) {
     case 'kassaPdfs':     return appMitSitzung_(a.token, function (b) { return appKassaPdfs_(b, a); });
     case 'kassaBelege':   return appMitSitzung_(a.token, function (b) { return appKassaBelege_(b, a); });
     case 'kassaBeleg':    return appMitSitzung_(a.token, function (b) { return appKassaBeleg_(b, a); });
-    case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b); });
+    case 'kassaBank':     return appMitSitzung_(a.token, function (b) { return appKassaBank_(b, a); });
     case 'finanzen':      return appMitSitzung_(a.token, function (b) { return appFinanzen_(b); });   // 0.9.48
     case 'kassaGruppen':  return appMitSitzung_(a.token, function (b) { return appKassaGruppen_(b); });
     case 'kassaBuchungAendern': return appMitSitzung_(a.token, function (b) { return appKassaBuchungAendern_(b, a); });
