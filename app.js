@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.96';
+const APP_VERSION = '0.9.97';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -472,7 +472,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
-  'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
+  'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen']);
 let regelGeprueft = false;
 let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
 const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
