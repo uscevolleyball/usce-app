@@ -318,7 +318,10 @@ function appKassaBank_(b) {
     if (!dabei[u.email] && u.rollen.indexOf('trainer') >= 0) { dabei[u.email] = true; eintrag(u.name, u, appBankAblage_(u.email, alle) || {}); }
   });
   liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
-  return { ok: true, liste: liste, fehler: fehler, konto: appKonto_(o), stand: new Date().toISOString() };
+  // 0.9.95 (Basti 25.12.): Diese Antwort wurde am Server fertig, kam als Klartext aber nie am Handy an (alle anderen schon). Deshalb als Base64
+  // (nur andere Schreibweise, keine Verschlüsselung). Die App packt sie in kassaBankHolen aus. liste: [] = ältere App-Stände stürzen nicht ab.
+  var inhalt = { liste: liste, fehler: fehler, konto: appKonto_(o) };
+  return { ok: true, liste: [], paket: Utilities.base64Encode(JSON.stringify(inhalt), Utilities.Charset.UTF_8), stand: new Date().toISOString() };
 }
 
 // ── Finanzen: Buchungstabellen (Sheets-Tabellen, gelesen über den erweiterten Dienst „Google Sheets API“) ──
