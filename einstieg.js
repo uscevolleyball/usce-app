@@ -263,7 +263,7 @@ function einWidder() {
   const wer = einLauf.wer && einLauf.wer !== 'kind' ? einLauf.wer : einLauf.wer !== 'kind' && benutzer.eltern ? benutzer.eltern.wer : '';
   const art = wer === 'papa' ? 'm' : wer === 'mama' ? 'w' : /@kind\.usce\.invalid$/i.test(benutzer.email || '') ? 'w' : benutzer.widder || '';
   const bild = (datei, text) => `<img src="bilder/${datei}.webp" width="180" height="180" alt="${text}">`;
-  const mann = bild('widder-daumen', ein('Lächelnder Widder mit Daumen hoch', 'Smiling ram giving a thumbs up')), dame = bild('widder-dame', ein('Lächelnde Widderdame mit Daumen hoch', 'Smiling lady ram giving a thumbs up'));
+  const mann = bild('widder-herr', ein('Lächelnder Widder mit Daumen hoch', 'Smiling ram giving a thumbs up')), dame = bild('widder-dame', ein('Lächelnde Widderdame mit grüner Schleife', 'Smiling lady ram with a green bow'));
   return art === 'm' ? mann : art === 'w' ? dame : `<div class="ein-paar">${dame}${mann}</div>`;
 }
 function einEnde() {
