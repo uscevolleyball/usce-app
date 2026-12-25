@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.94';
+const APP_VERSION = '0.9.95';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -5091,8 +5091,12 @@ async function kassaPdfs(k) {
 
 async function kassaBankHolen() {
   if (kassaBankCache) return kassaBankCache;
-  const r = await api('kassaBank', { token: lesen(SPEICHER.token) }, 120000);
+  let r = await api('kassaBank', { token: lesen(SPEICHER.token) }, 120000);
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return null; }
+  if (r.ok && r.paket) {   // 0.9.95: Inhalt als Base64 (Kassa.gs appKassaBank_); ohne paket = älterer Server, Klartext
+    try { r = Object.assign({}, r, JSON.parse(new TextDecoder().decode(bytesAusB64(r.paket))), { paket: '' }); }
+    catch (e) { return { ok: false, fehler: 'PAKET', text: 'Die Bankdaten sind unvollständig angekommen. Bitte nochmals versuchen.' }; }
+  }
   if (r.ok) kassaBankCache = r;
   return r;
 }
