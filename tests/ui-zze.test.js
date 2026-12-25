@@ -21,7 +21,7 @@ const ANTW = {
   kassaCamp: { ok: true, freigegeben: true, plaetze: 40, eckdaten: {}, kannSetzen: true, liste: [], stand }, beitraegeOffen: { ok: true, liste: [], summe: 0, stand },
   obmann: { ok: true, stand, monate: [], trainer: [], budget: { monate: [], gruppen: [] } }, praeFreigaben: { ok: true, liste: [], stand }
 };
-const SOLL = 'updates start events instagram termine spieltage hallen mitglieder anwesenheit trikot finanzen obmann fin-beitrag fanshop';
+const SOLL = 'updates start events instagram termine spieltage hallen mitglieder anwesenheit trikot finanzen obmann fin-beitrag';
 
 async function variante(browser, name, opt) {
   const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), page = await ctx.newPage(), fehler = [];
@@ -34,7 +34,7 @@ async function variante(browser, name, opt) {
   const da = () => page.evaluate(() => ({ seite: document.querySelector('#seite').dataset.seite, hash: location.hash, taste: (document.querySelector('#navi a.aktiv') || { dataset: {} }).dataset.seite, oben: (document.querySelector('#reiterLeiste a.aktiv') || { dataset: {} }).dataset.reiterSprung, unter: (document.querySelector('#unterLeiste .aktiv') || { dataset: {} }).dataset.unter, breit: document.documentElement.scrollWidth <= document.documentElement.clientWidth }));
   await page.goto(URL0 + '#start'); await page.waitForSelector('#navi a');
   const reiter = await page.$$eval('#navi a', (l) => l.map((a) => a.dataset.reiter).join(' '));
-  ok(reiter === SOLL, `${name}: 14 Reiter ${reiter}`);
+  ok(reiter === SOLL, `${name}: 13 Reiter ${reiter}`);
   // Umschalter: Adresse bleibt, Taste unten und Reiter oben zeigen den Hauptreiter
   for (const [haupt, seiten] of [['spieltage', ['buffet', 'live', 'spieltage']], ['hallen', ['ferien', 'hallen']], ['fin-beitrag', ['fin-camp', 'fin-beitrag']]]) {
     await gehe(haupt);
