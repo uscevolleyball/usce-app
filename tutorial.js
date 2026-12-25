@@ -776,7 +776,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.86', woche: '2026-12-21', punkte: [
+  { version: '0.9.88', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'grund', text: 'Kontakte: Auf der Mitgliedskarte und im Profil einer Person gibt es neben der Telefonnummer einen Anruf-Knopf und darunter „Zu Kontakten hinzufügen“ mit fertig ausgefülltem Kontakt.', thema: 'kontakt' },
@@ -814,6 +814,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Camp anlegen: Unter „Beiträge & Camp“ → „Camp“ trägst du Zeitraum, Ort, Plätze und Anmeldeschluss ein, wählst Kader und Trainer:innen und schreibst deine Nachricht. „Camp ausschreiben“ öffnet die Anmeldung und verständigt alle Gewählten.', thema: 'o-camp' },
     { kapitel: 'obmann', text: 'Aufgeräumt: 14 statt 40 Reiter. Alle Finanzgruppen klappst du in der Übersicht auf, z. B. „Sponsoren“, und trägst dort mit „+“ ein. Sätze stehen bei „PRAE & Gehalt“, Camp-Zahlungen bei „Beiträge & Camp“, Buffet und Streams bei „Spieltage“, der Ferienplan bei „Hallen & Ferien“.', thema: 'o-finanzen' },
     { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
     { kapitel: 'obmann', text: 'Hallensperren: Nach dem Eintragen siehst du die betroffenen Trainings, verlegst sie in eine freie Halle oder lässt sie entfallen und benachrichtigst alle Betroffenen mit einem Tipp.', thema: 'o-hallen' },
