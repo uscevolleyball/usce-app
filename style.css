@@ -1905,18 +1905,39 @@ details.fin-unter { border: 0; padding: 0; }
 .bo-kader small { flex: none; font-size: .78rem; font-weight: 400; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 .bo-liste { list-style: none; margin: 0 0 14px; padding: 0; }
 .bo-liste > li { margin: 0; padding: 6px 0; border-top: 1px solid var(--rand); }
-.bo-zeile { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; align-items: center; }
+.bo-zeile { display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 8px; align-items: center; }
 .bo-zeile + .bo-zeile { margin-top: 4px; }
 .bo-knoepfe { display: flex; gap: 2px; }
 .bo-nur { justify-content: flex-end; }
 .pb-knopf.bo-knopf { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; margin: 0; }
 .pb-knopf.bo-knopf:disabled { opacity: .3; }
-.pb-knopf.bo-knopf[aria-pressed="true"] { background: var(--gruen); border-color: var(--gruen); color: #fff; }
 .bo-text { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .bo-text strong { display: block; font-size: .96rem; }
 .bo-text small { font-size: .78rem; color: var(--text-leise); }
 .bo-text small b { color: var(--text); font-variant-numeric: tabular-nums; }
-.bo-fertig .bo-text { opacity: .55; text-decoration: line-through; }
+/* 0.9.90: Schalter ✗ → ✓ (bezahlt), nur waagrecht ziehbar, senkrecht scrollt die Seite */
+.bo-x { color: #ff5a4f; } .bo-ok { color: var(--gruen); }
+.bo-schalter { position: relative; flex: none; width: 74px; height: 40px; margin: 0; padding: 0; border: 1px solid var(--rand); border-radius: 999px; background: color-mix(in srgb, #e5392f 14%, transparent); box-shadow: var(--glas);
+  cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: background .2s, border-color .2s; }
+.bo-schalter:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bo-schalter:disabled { cursor: default; }
+.bo-schalter:disabled:not(.bo-an) { opacity: .35; }
+.bo-ziel { position: absolute; right: 12px; top: 0; line-height: 38px; font-size: 1.1rem; font-weight: 700; color: var(--gruen); opacity: .55; }
+.bo-griff { position: absolute; left: 3px; top: 3px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 1.1rem; font-weight: 800; line-height: 1; color: #fff; background: linear-gradient(180deg, #f0584d, #c6281e); box-shadow: 0 2px 5px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4); transform: translateX(var(--zug, 0)); transition: transform .2s ease-out, background .2s; }
+.bo-griff::before { content: '✗'; }
+.bo-zieht .bo-griff { transition: none; }
+.bo-an { background: color-mix(in srgb, #2e9a4c 35%, transparent); border-color: #2e9a4c; }
+.bo-an .bo-griff { transform: translateX(34px); background: linear-gradient(180deg, #43b866, #23803c); }
+.bo-an .bo-griff::before { content: '✓'; }
+.bo-an .bo-ziel { opacity: 0; }
+.bo-speichert .bo-griff { animation: bo-puls .8s ease-in-out infinite alternate; }
+.bo-wackelt .bo-griff { animation: bo-wackeln .45s ease-in-out; }
+@keyframes bo-puls { to { opacity: .55; } }
+@keyframes bo-wackeln { 40% { transform: translateX(12px); } 70% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .bo-speichert .bo-griff, .bo-wackelt .bo-griff { animation: none; } .bo-griff { transition: none; } }
+@media (max-width: 359px) { .bo-zeile { grid-template-columns: minmax(0, 1fr); gap: 5px; } .bo-text { order: -1; } .bo-nur { justify-content: flex-start; } }
+.kurz-meldung.kurz-mit-knopf { display: flex; align-items: center; gap: 14px; text-align: left; }
+.kurz-mit-knopf button { flex: none; min-height: 36px; padding: 4px 14px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--gold); font: inherit; font-weight: 700; }
 .bo-entwurf:not(:empty) { padding: 8px 0 4px; }
 .fs-wahl label { display: flex; align-items: center; gap: 12px; }
 .fs-wahl label, .fs-wahl select { margin: 0; }
