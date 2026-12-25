@@ -13,13 +13,14 @@ const API = 'https://script.google.com/macros/s/TEST/exec';
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const OBMANN = { shop: true, name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: [], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'kind' };
 const MITGLIED = { shop: true, name: 'Huber Sepp', vorname: 'Sepp', email: 's@x.at', rollen: ['spieler'], kader: [], spielt: ['U13'], mitgliedsId: 'M0002', wer: 'kind' };
+const FAN = Object.assign({}, OBMANN, { vorname: 'Fanny', fanFrei: true });
 const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['U13'], termine: [], rueckblick: [] };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
-    for (const [wer, ans] of [[MITGLIED, 'spieler'], [OBMANN, 'obmann'], [OBMANN, 'kassier']]) {
+    for (const [wer, ans] of [[MITGLIED, 'spieler'], [OBMANN, 'spieler'], [FAN, 'fan']]) {
       const tag = name + '/' + wer.vorname + '/' + ans;
       const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
       await ctx.addInitScript((a) => { try { localStorage.setItem('usce.tutorial.start', 'test'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '9.9.9'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', a); localStorage.setItem('usce.mitgliedFrage', 'nein'); } catch (e) { /* leer */ } }, ans);
@@ -29,7 +30,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
       await page.route(API, r => {
         const a = JSON.parse(r.request().postData()); aufrufe.push(a.aktion);
-        const antw = { ich: { ok: true, benutzer: wer2 }, termine: basis, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} }, events: { ok: true, heute: '', events: [], live: [] }, kassa: { ok: true, trainer: [], monate: [] },
+        const antw = { ich: { ok: true, benutzer: wer2 }, termine: basis, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} }, fan: { ok: true, heute: '2026-12-25', spieltage: [], lieblinge: [], folge: [], kaderListe: ['U13'] }, events: { ok: true, heute: '', events: [], live: [] }, kassa: { ok: true, trainer: [], monate: [] },
           trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } } }[a.aktion];
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true }) });
       });
@@ -73,6 +74,24 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       ok(fehler.length === 0, tag + ': keine JS-Fehler ' + fehler.join(' | '));
       await ctx.close();
     }
+  }
+  // 0.9.94 (Basti 25.12.): nicht in den Ansichten Trainer:in, Obmann und Kassier; Anleitung bleibt; ein Link führt zur Ansicht Mitglied
+  for (const ans of ['trainer', 'obmann', 'kassier']) {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+    await ctx.addInitScript(([a, b]) => { if (location.protocol === 'about:') return; const l = localStorage; if (l.getItem('usce.token')) return; Object.entries({ 'usce.token': 'T', 'usce.benutzer': JSON.stringify(b), 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': a, 'usce.mitgliedFrage': 'nein' }).forEach(([k, v]) => l.setItem(k, v)); }, [ans, OBMANN]);
+    const page = await ctx.newPage(), fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
+    await page.route(API, r => { const a = JSON.parse(r.request().postData()).aktion; r.fulfill({ contentType: 'application/json', body: JSON.stringify(a === 'ich' ? { ok: true, benutzer: OBMANN } : a === 'termine' ? basis : { ok: false, text: 'Test' }) }); });
+    await page.goto('http://localhost:8782/#start'); await page.waitForSelector('#navi a');
+    ok(await page.evaluate(() => ansicht(benutzer)) === ans && !(await page.$('#navi a[data-seite=fanshop]')), ans + ': keine Taste Fanshop');
+    await page.screenshot({ path: `${OUT}/ohne-shop-${ans}.png` });
+    await page.evaluate(() => { location.hash = '#fanshop'; }); await page.waitForTimeout(200);
+    ok(await page.$eval('#seite', e => e.dataset.seite) === 'start' && !(await page.$('dialog')), ans + ': Seite Fanshop nicht erreichbar');
+    await page.evaluate(() => { location.hash = '#hilfe'; }); await page.waitForSelector('.tut-thema'); ok(/Fanshop \(Entwurf\)/.test(await page.textContent('#seite')), ans + ': Anleitung nennt den Fanshop weiter');
+    await page.evaluate(() => { location.hash = '#start'; ansichtWaehlen('spieler'); }); await page.waitForSelector('#navi a[data-seite=fanshop]'); ok(true, ans + ': nach Wechsel zu Mitglied ist er da');
+    await page.evaluate((a) => localStorage.setItem('usce.ansicht', a), ans); await page.goto('about:blank'); await page.goto('http://localhost:8782/#fanshop'); await page.waitForSelector('dialog.fs-arbeit[open]');
+    ok(await page.evaluate(() => ansicht(benutzer)) === 'spieler', ans + ': Link #fanshop öffnet die Ansicht Mitglied');
+    ok(!fehler.length, ans + ': keine JS-Fehler ' + fehler.join('|')); await ctx.close();
   }
   await browser.close(); srv.close();
 })();
