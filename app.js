@@ -454,7 +454,7 @@ async function apiLesen(aktion, daten, wartezeit) {
 // Jede schreibende Anfrage leert den Vorrat (danach wird er verzögert neu befüllt), damit nichts Veraltetes erscheint.
 const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe',
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
-  'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'kassaBank', 'fan', 'instagram']);
+  'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
@@ -489,7 +489,8 @@ const FOLGEN_TERMIN = ['termine', 'spieltage', 'events', 'anwesenheit', 'profil'
 const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'obmann', 'praeFreigaben', 'trainergehalt', 'news', 'ferienplan'];
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
-const FOLGEN = { ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
+const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -526,7 +527,7 @@ function vorladeAnfragen(b, seite) {
   const a = ansicht(b), monat = jkMonat || (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0'); })();
   const termine = () => (TERMIN_ROLLEN.some((r) => hatRolle(b, r)) ? [['termine', termineAnfrage(b, true).daten, 60000]] : []);
   return ({
-    start: () => (a === 'fan' ? [['fan'], ['instagram']] : a === 'kassier' ? [['kassa']] : [['news', newsAnfrage(a)]].concat(a === 'spieler' ? [['campHinweis']] : [], termine())),
+    start: () => (a === 'fan' ? [['fan'], ['instagram']] : a === 'kassier' ? [['kassa']] : [['news', newsAnfrage(a)]].concat(a === 'spieler' || a === 'trainer' ? [['campHinweis']] : [], termine())),
     termine,
     spieltage: () => [[a === 'fan' ? 'fan' : 'spieltage']],
     events: () => [[a === 'fan' ? 'fan' : 'events']],
@@ -540,7 +541,7 @@ function vorladeAnfragen(b, seite) {
     obmann: () => [['obmann'], ['praeFreigaben', { neu: false }, 90000], ['trainergehalt']],
     finanzen: () => [['finanzen', {}, 60000], ['antraege']],   // 0.9.48: eine Antwort für alle Finanz-Reiter
     'fin-beitrag': () => [['finanzen', {}, 60000], ['beitraegeOffen']],
-    'fin-camp': () => [['finanzen', {}, 60000], ['kassaCamp']],
+    'fin-camp': () => [['finanzen', {}, 60000], ['kassaCamp'], ['campPlan']],
     ferien: () => [['ferienplan']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
     anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
@@ -3042,7 +3043,7 @@ function termineLaden(b) {
   datenLaden(schluessel, 'termine', daten, zeichne);
 }
 
-// Camp-Hinweis auf der Startseite (nur wenn der Obmann freigegeben hat und eine Karte im Turnierkader ist)
+// Camp-Hinweis auf der Startseite: für Mitglieder der ausgeschriebenen Kader und (0.9.88) für Trainer:innen, die das Camp betreuen
 async function campHinweisLaden() {
   const r = await api('campHinweis', { token: lesen(SPEICHER.token) });
   const ziel = $('startCamp');
@@ -3050,9 +3051,11 @@ async function campHinweisLaden() {
   const c = r.camp;
   const offen = c.karten.filter((k) => !k.angemeldet).map((k) => k.vorname);
   const dabei = c.karten.filter((k) => k.angemeldet).map((k) => k.vorname);
-  ziel.innerHTML = `<section class="karte karte-hinweis camp-start"><h2>Camp 2027 – Anmeldung offen</h2>
+  ziel.innerHTML = `<section class="karte karte-hinweis camp-start"><h2>${esc(c.titel || 'Camp 2027')} – ${c.betreut ? 'du bist als Trainer:in dabei' : 'Anmeldung offen'}</h2>
     ${c.info ? `<p>${esc(c.info)}</p>` : ''}
+    ${c.text ? `<p class="camp-text">${esc(c.text)}</p>` : ''}
     <p><strong>${c.frei === null ? c.plaetze : c.frei} von ${c.plaetze} Plätzen frei</strong> · Anmeldung bis ${esc(kurzDatum(c.bis))}${c.vorbei ? ' (vorbei)' : ''}</p>
+    ${(c.trainer || []).length ? `<p class="hinweis klein">Trainer:innen: ${c.trainer.map(esc).join(', ')}</p>` : ''}
     ${dabei.length ? `<p class="hinweis klein">Angemeldet: ${dabei.map(esc).join(', ')}</p>` : ''}
     ${offen.length && !c.vorbei && c.frei !== 0 ? `<p><a class="knopf knopf-klein" href="#profil">${offen.length === 1 ? esc(offen[0]) + ' anmelden' : 'Jetzt anmelden'}</a></p>` : ''}</section>`;
 }
@@ -3082,7 +3085,7 @@ function startLaden(b) {
   if (istFan(b)) { fanStartLaden(b); return; }   // 0.9.49
   if (!startLaden.nurDaten) startKnoepfe();
   newsLaden(b);
-  if (ansicht(b) === 'spieler') campHinweisLaden();
+  if (['spieler', 'trainer'].includes(ansicht(b))) campHinweisLaden();
   if (ansicht(b) === 'kassier') { kassaStartLaden(); return; }
   startTermineLaden(b);
 }
@@ -3736,15 +3739,6 @@ async function mitgliederLaden(b) {
       <p class="hinweis klein">Der frühere Kader ist vorgeschlagen.${r.reaktiviert.some((x) => x.wartet) ? ' Bis du bestätigst, sieht das Mitglied nur die Startseite.' : ''} Der Eintrag bleibt hier stehen, bis er erledigt ist.</p></section>` : '';
   ziel.innerHTML = `${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
-      ${r.obmann ? `<section class="karte"><h2>Camp 2027</h2>
-        <form id="formCamp" class="formular">
-          <div class="zeile-2"><label>Plätze<input name="plaetze" type="number" min="0" max="500" inputmode="numeric" value="${(r.camp && r.camp.plaetze) || ''}"></label>
-          <label>Anmeldeschluss<input name="bis" type="date" value="${esc((r.camp && r.camp.bis) || '')}"></label></div>
-          <label>Kurzinfo für Mitglieder<input name="info" maxlength="300" placeholder="z. B. 6.–10.7.2027, Details folgen als Termin" value="${esc((r.camp && r.camp.info) || '')}"></label>
-          <label class="auswahl"><input type="checkbox" name="frei"${r.campFreigegeben ? ' checked' : ''}> Anmeldung für Mitglieder freigeben</label>
-          <button type="submit" class="knopf knopf-klein">Speichern</button>
-          <p class="hinweis klein">${r.campAngemeldet || 0} angemeldet. Solange nicht freigegeben, sehen Mitglieder der Turnierkader das Camp nur gesperrt im Profil; danach einen Hinweis auf der Startseite.</p>
-          <p class="meldung" role="status"></p></form></section>` : ''}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
         <button type="button" class="knopf knopf-leise knopf-klein" id="knopfZugaenge">Jetzt prüfen</button><div id="zugaengeErgebnis"></div></section>` : ''}
@@ -3803,11 +3797,6 @@ async function mitgliederLaden(b) {
     if (!a.ok) h.checked = !h.checked;
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
   }));
-  const fc = $('formCamp');
-  if (fc) fc.addEventListener('submit', (e) => {
-    e.preventDefault();
-    schreibAnfrage(fc, 'campFreigabe', { wert: fc.frei.checked, plaetze: Number(fc.plaetze.value) || 0, bis: fc.bis.value, info: fc.info.value.trim() });
-  });
   ziel.querySelectorAll('.familie-form').forEach((f) => {
     const los = async (trennen) => {
       const m = f.querySelector('.meldung'), id2 = f.id2.value.trim().toUpperCase();
@@ -4337,7 +4326,7 @@ async function profilLaden(b) {
     if (!c || !c.berechtigt || !id) return '';
     const frei = !!r.campFreigegeben;
     const zahl = (art, titel, bezahlt) => `<button type="button" class="knopf knopf-klein knopf-leise camp-qr" data-art="${art}"${frei && c.angemeldet && !bezahlt ? '' : ' disabled'}>${titel}${bezahlt ? ' ✓' : ''}</button>`;
-    return `<div class="camp${frei ? '' : ' camp-gesperrt'}" data-id="${esc(id)}"><h3 class="beitrag-titel">Camp 2027${frei ? '' : ' <span class="camp-schloss" aria-label="gesperrt">🔒</span>'}</h3>
+    return `<div class="camp${frei ? '' : ' camp-gesperrt'}" data-id="${esc(id)}"><h3 class="beitrag-titel">${esc((frei && r.campDaten && r.campDaten.titel) || 'Camp 2027')}${frei ? '' : ' <span class="camp-schloss" aria-label="gesperrt">🔒</span>'}</h3>
       ${frei ? (r.campDaten ? `<p class="hinweis klein">${r.campDaten.info ? esc(r.campDaten.info) + ' · ' : ''}${r.campDaten.plaetze} Plätze · Anmeldung bis ${esc(kurzDatum(r.campDaten.bis))}</p>` : '') : '<p class="hinweis klein">Die Anmeldung ist noch nicht freigegeben.</p>'}
       <label class="auswahl"><input type="checkbox" class="camp-haken"${c.angemeldet ? ' checked' : ''}${frei ? '' : ' disabled'}> ${esc(vor)} zum Camp anmelden</label>
       <div class="knopf-reihe">${zahl('anzahlung', 'Anzahlung', c.anzahlung)}${zahl('restbetrag', 'Restbetrag', c.rest)}</div>
@@ -5583,7 +5572,7 @@ function beitraegeEntwuerfeZeigen(mails) {
 // 0.9.53 (Basti 22.12.): kein Verweis mehr auf das Sheet; jede Zeile ist eine Karte, ändern und löschen (nur Admin) geht hier.
 
 function seiteFinanzen(k) {
-  return `<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div><div id="finRest"></div>`
+  return `${k === 'fin-camp' ? '<div id="campAnlegen"></div>' : ''}<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div><div id="finRest"></div>`
     + (k === 'finanzen' ? '<div id="antraegeObmann"></div>' : k === 'fin-beitrag' ? '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>'
       : k === 'fin-camp' ? '<div id="finCamp"></div>' : '');
 }
@@ -5591,7 +5580,7 @@ function seiteFinanzen(k) {
 function finanzenLaden(k) {
   if (k === 'finanzen') antraegeLaden($('antraegeObmann'), 'obmann');
   if (k === 'fin-beitrag') beitraegeOffenLaden();
-  if (k === 'fin-camp') kassaCampLaden('finCamp');
+  if (k === 'fin-camp') { kassaCampLaden('finCamp'); campAnlegenLaden(); }   // 0.9.88: camp.js
   datenLaden('finanzen', 'finanzen', {}, (r, ausGeraet, fehler) => {
     if (!$('finKopf')) return;
     if (!r) { $('finKopf').innerHTML = fehlerKarte(fehler); return; }

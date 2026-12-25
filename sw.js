@@ -13,6 +13,7 @@ const APP_DATEIEN = [
   './fans.js',
   './ferien.js',
   './zusage.js',
+  './camp.js',
   './app.js',
   './tutorial.js',
   './layout.js',
