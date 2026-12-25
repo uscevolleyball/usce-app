@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const ICH = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind' };
-const BANK = { ok: true, stand: new Date().toISOString(), liste: [], personen: [{ name: 'Müßig Jörg' }, { name: 'Neu Nora' }], konto: null };
+const BANK = { ok: true, stand: new Date().toISOString(), liste: [], personen: [{ name: 'Müßig Jörg' }, { name: 'Neu Nora' }], konto: { inhaber: 'USC Eugendorf, Sektion Volleyball', iban: 'AT09 3501 5000 0013 5293' } };
 const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank: 'Testbank', iban: 'AT611904300234573201', bic: '' };
 (async () => {
   const browser = await chromium.launch(), ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
@@ -52,7 +52,20 @@ const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank
   ok(await page.isVisible('.bank-person summary') && /unterbrochen/.test(await page.textContent('.bank-inhalt')), 'Fehler bei einer Person: nur in ihrer Karte, Liste bleibt');
   await page.click('.bank-inhalt button'); await page.waitForSelector('.bank-inhalt .karte-zeile'); ok(/Jörg Müßig.*Testbank.*AT61 1904 3002 3457 3201/s.test(await page.textContent('.bank-inhalt')) && z.person.every((n) => n === 'Müßig Jörg'), 'nochmal: Bankdaten nur dieser Person');
   await page.click('.bank-person >> nth=1 >> summary'); await page.waitForSelector('.bank-person >> nth=1 >> .karte-zeile'); ok(/fehlt/.test(await page.textContent('.bank-person >> nth=1')) && !(await page.$('.bank-person:nth-of-type(2) .kassa-kopie')), 'ohne Eintrag: „fehlt“');
-  await page.waitForTimeout(400); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/zq-bank.png` });
+  ok(!/Bankdaten/.test(await page.textContent('.bank-person summary')), 'unter dem Namen steht nichts mehr'); ok(/AT09 3501 5000 0013 5293/.test(await page.textContent('#kassaInhalt')), 'Vereinskonto in Vierergruppen');   // 0.9.97: Kopier-Knöpfe
+  await page.evaluate(() => { window.kopiert = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.kopiert.push(t); } } }); });
+  for (const k of await page.$$('#kassaInhalt .kopie-knopf')) await k.click();
+  ok(JSON.stringify(await page.evaluate(() => window.kopiert)) === JSON.stringify(['USC Eugendorf, Sektion Volleyball', 'AT093501500000135293', 'Jörg Müßig', 'Testbank', 'AT611904300234573201', 'Nora Neu']), 'jedes Feld einzeln kopiert, IBAN ohne Leerzeichen, „fehlt“ ohne Knopf');
+  ok(/kopiert/.test(await page.textContent('.kurz-meldung')) && await page.$$eval('.kopie-knopf', (l) => l.every((k) => !k.textContent.trim() && k.getAttribute('aria-label') && k.offsetWidth === k.offsetHeight)), 'runde Knöpfe nur mit Symbol, Rückmeldung');
+  await page.click('.kurz-meldung'); await page.waitForTimeout(1600);
+  for (const [b, thema] of [[390, 'hell'], [320, 'dunkel']]) {
+    await page.setViewportSize({ width: b, height: 844 });
+    await page.evaluate((x) => { document.documentElement.dataset.thema = x; scrollTo(0, 0); }, thema); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.kopie-knopf')].every((k) => k.getBoundingClientRect().right <= k.closest('.karte').getBoundingClientRect().right - 4)), b + ' px: Knöpfe in der Karte');
+    await page.screenshot({ path: `${OUT}/zq-bank-${thema}-oben.png` });
+    await page.evaluate(() => scrollBy(0, document.querySelector('.bank-person').getBoundingClientRect().top - 240)); await page.waitForTimeout(200);
+    await page.screenshot({ path: `${OUT}/zq-bank-${thema}.png` });
+  }
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nichts ragt hinaus'); ok(!(await page.evaluate(() => JSON.stringify(localStorage).includes('AT6119'))), 'IBAN nicht am Gerät');
   await page.close(); ({ page, z } = await oeffnen(() => 'alt')); await page.waitForSelector('#kassaInhalt .fehler'); ok(/alte Version/.test(await page.textContent('#kassaInhalt')), 'alter Server: klarer Hinweis');
   ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
