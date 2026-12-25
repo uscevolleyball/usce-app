@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.100';
+const APP_VERSION = '0.9.102';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -472,7 +472,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
-  'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
+  'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;
 let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
 const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
@@ -1810,7 +1810,7 @@ let newsDaten = null;
 /** 0.9.84: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
 function newsAnfrage(a) { return a === 'obmann' ? { ansicht: a, aufgaben: true } : { ansicht: a }; }
 
-const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕', eltern: '👪' };
+const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕', eltern: '👪', shop: '🛍️' };
 
 /** 0.9.84 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
 function aufgabenZeichnen(liste) {
@@ -3829,7 +3829,12 @@ async function mitgliederLaden(b) {
         ${x.vorschlaege.length ? x.vorschlaege.map((v, i) => `<label class="auswahl"><input type="radio" name="mitglied" value="${esc(v.id)}"${i === 0 && x.vorschlaege.length === 1 ? ' checked' : ''}> <span>${esc(v.name)} <span class="hinweis klein">${esc([v.id].concat(v.kader).join(' · '))}</span></span></label>`).join('')
     : '<label>Kein Mitglied mit diesem Namen gefunden. Mitglieds-ID eingeben:<input name="mitglied" maxlength="8" placeholder="z. B. M0012" autocomplete="off"></label>'}
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
-  ziel.innerHTML = `${eltern}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  // 0.9.102: Elternteil will zum ersten Mal im Fanshop einkaufen – der Obmann gibt einmal frei
+  const einkauf = r.obmann && (r.shopAnfragen || []).length ? `<section class="karte karte-hinweis" id="shopAnfragen"><h2>Einkauf freigeben</h2>
+      <p class="hinweis klein">Gehört die E-Mail-Adresse wirklich Mama oder Papa und nicht dem Kind? Dann darf die Person im Fanshop einkaufen. Du entscheidest nur einmal.</p>
+      ${r.shopAnfragen.map((x) => `<form class="shop-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.wer)} von ${esc(x.kinder.map((k) => k.name + (k.alter === null ? '' : ' (' + k.alter + ')')).join(', '))}</strong><br><span class="hinweis klein">${esc(x.mail)}${x.am ? ' · ' + esc(deDatum(x.am)) : ''}</span></p>
+        <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Ja, darf einkaufen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Nein</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
+  ziel.innerHTML = `${eltern}${einkauf}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
@@ -3872,6 +3877,18 @@ async function mitgliederLaden(b) {
     if (nein) nein.addEventListener('click', () => {
       if (nein.dataset.sicher) { senden({ ablehnen: true, kader: [] }); return; }
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
+    });
+  });
+  ziel.querySelectorAll('.shop-form').forEach((f) => {   // 0.9.102
+    const senden = async (ja) => {
+      const a = await schreibAnfrage(f, 'shopEntscheiden', { id: f.dataset.id, ja, ansicht: 'obmann' });
+      if (a && a.ok) f.querySelectorAll('button').forEach((k) => { k.disabled = true; });
+    };
+    f.addEventListener('submit', (e) => { e.preventDefault(); senden(true); });
+    const nein = f.querySelector('[data-ablehnen]');
+    nein.addEventListener('click', () => {
+      if (nein.dataset.sicher) { senden(false); return; }
+      nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich nicht?';
     });
   });
   ziel.querySelectorAll('.eltern-form').forEach((f) => {   // 0.9.91

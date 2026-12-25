@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.96',
+  VERSION: '0.9.102',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -112,7 +112,7 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
   'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
   'fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild',
-  'terminErsatz', 'ersatzEntfernen', 'vertretungSuchen', 'vertretungZusagen', 'sperrMelden', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'terminErsatz', 'ersatzEntfernen', 'vertretungSuchen', 'vertretungZusagen', 'sperrMelden', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden', 'wunschliste', 'wunschSetzen', 'shopFreigabe'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -122,12 +122,12 @@ function appProfilCacheVerwerfen_() {
 // Neue lesende Aktion → hier eintragen (sonst ist sie nur langsamer, nie falsch).
 var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe', 'praeFreigaben', 'obmann',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
-  'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast'];
+  'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
 var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
-  'beitraegeVorschau', 'zugaengePruefen', 'livestream'];
+  'beitraegeVorschau', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
 
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
@@ -325,6 +325,10 @@ function appAusfuehren_(a) {
     case 'reaktivieren':  return appMitSitzung_(a.token, function (b) { return appReaktivieren_(b, a); });
     case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
+    case 'wunschliste':   return appMitSitzung_(a.token, function (b) { return appWunschliste_(b); });   // 0.9.99
+    case 'wunschSetzen':  return appMitSitzung_(a.token, function (b) { return appWunschSetzen_(b, a); });
+    case 'shopFreigabe':  return appMitSitzung_(a.token, function (b) { return appShopFreigabe_(b); });   // 0.9.102
+    case 'shopEntscheiden': return appMitSitzung_(a.token, function (b) { return appShopEntscheiden_(b, a); });
     case 'einstiegKind':  return appMitSitzung_(a.token, function (b) { return appEinstiegKind_(b, a); });   // 0.9.91
     case 'einstiegAnfrage': return appMitSitzung_(a.token, function (b) { return appEinstiegAnfrage_(b, a); });
     case 'einstiegEntscheiden': return appMitSitzung_(a.token, function (b) { return appEinstiegEntscheiden_(b, a); });
@@ -572,7 +576,7 @@ function appBenutzerAus_(z, email) {
 function appProfil_(b) {
   if (b.fan) return { name: b.name, vorname: b.vorname, email: '', rollen: ['fan'], kader: [], spielt: [], kinder: [], fan: true, lieblinge: b.fan.lieblinge, shop: appShopFrei_(b) };   // 0.9.49
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
-    shop: appShopFrei_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
+    shop: appShopFrei_(b), shopArt: appShopArt_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
     wer: typeof appWer_ === 'function' ? appWer_(b.email) : '', eltern: appEltern_(b), einstiegFertig: !!appEinLesen_(b.email).fertig, widder: appWidder_(b),   // 0.9.91, 0.9.92
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
@@ -628,6 +632,11 @@ function appShopPasst_(eintrag, name) {
 
 /** Alle Namen, für die ein Zugang steht: Konto, gewähltes Kind, verknüpfte Kinder. */
 function appShopNamen_(b) {
+  // 0.9.99: Mama/Papa mit nur einem Kind – der Zugang darf anders heißen als das Kind
+  if (!b.fan && appListe_(b.mitgliedsId).length === 1 && appEltern_(b)) {
+    var m = appMitgliederAlle_(appDatei_()).liste.filter(function (x) { return x.id === appListe_(b.mitgliedsId)[0]; })[0];
+    return [b.kontoName, b.name, m ? m.nachname + ' ' + m.vorname : ''].filter(Boolean);
+  }
   return [b.kontoName, b.name].concat((typeof appKinderVon_ === 'function' ? appKinderVon_(b) : []).map(function (k) { return k.name; })).filter(Boolean);
 }
 
@@ -638,6 +647,147 @@ function appShopFrei_(b) {
   if (!liste.length) return false;
   var namen = appShopNamen_(b);
   return liste.some(function (e) { return namen.some(function (n) { return appShopPasst_(e, n); }); });
+}
+
+// ── 0.9.99 (Basti 25.12.): Kinder kaufen nichts, sie setzen Artikel auf die Wunschliste ──
+// Kaufen darf nur, wer eine eigene E-Mail-Adresse hat UND mindestens 16 ist, dazu Elternteile, die der Obmann einmal freigegeben hat
+// (0.9.102): „Mama“ oder „Papa“ könnte in der Einführung auch ein Kind mit eigener E-Mail-Adresse antippen. Kind-Zugänge per QR haben keine
+// E-Mail und kaufen deshalb nie. Ist das Alter unbekannt, darf nur kaufen, wer im Verein eine Funktion hat (Trainer:in, Kassier, Obmann, Vorstand).
+// WICHTIG: Bestellen gibt es noch nicht. Jede künftige Bestell-Aktion muss zuerst appShopKonto_(b).kauf prüfen, nicht nur die App.
+// Wünsche: je Kind eine Skripteigenschaft „WUNSCH_<Mitglieds-ID>“ = [Artikelnummer, …].
+var APP_SHOP_ALTER = 16, APP_WUNSCH_MAX = 30;
+
+/** Sicher erreichtes Alter in Jahren; steht nur der Jahrgang da, zählt der letzte Tag des Jahres. null = unbekannt. */
+function appAlterMindestens_(m, heute) {
+  var t = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(m && m.geburtsdatum || '').trim()), jg = /\d{4}/.exec(String(m && m.jahrgang || ''));
+  if (t) return heute.getFullYear() - Number(t[3]) - (heute.getMonth() + 1 < Number(t[2]) || heute.getMonth() + 1 === Number(t[2]) && heute.getDate() < Number(t[1]) ? 1 : 0);
+  return jg ? heute.getFullYear() - Number(jg[0]) - 1 : null;
+}
+
+/** Was darf dieser Zugang im Shop? { kauf, eltern: Elternteil, noch nicht freigegeben, selbst: Mitglieds-ID für die eigene Wunschliste, kinder: [{ id, vorname }] mit Wünschen für diesen Zugang } */
+function appShopKonto_(b) {
+  var r = { kauf: false, eltern: false, selbst: '', kinder: [] };
+  if (b.fan) return r;
+  var ids = appListe_(b.mitgliedsId), konto = appNorm_(b.kontoName || b.name);
+  var alle = ids.length ? appMitgliederAlle_(appDatei_()).liste.filter(function (m) { return ids.indexOf(m.id) >= 0; }) : [];
+  var ich = alle.filter(function (m) { return appNorm_(m.nachname + ' ' + m.vorname) === konto || appNorm_(m.vorname + ' ' + m.nachname) === konto; })[0] || null;
+  var funktion = ['admin', 'obmann', 'vorstand', 'kassier', 'trainer'].some(function (x) { return b.rollen.indexOf(x) >= 0; });
+  if (!ich && !funktion && ids.length === 1) ich = alle[0] || null;   // Zugang heißt anders als das Mitglied; bei Trainer:innen kann das ihr Kind sein
+  var eltern = appEltern_(b), eigene = eltern ? eltern.kinder.map(function (k) { return k.id; }) : [];
+  if (String(b.email).indexOf('@' + APP_KIND_DOMAIN) < 0) {
+    var alter = ich ? appAlterMindestens_(ich, new Date()) : null;
+    r.kauf = (alter === null ? funktion : alter >= APP_SHOP_ALTER && eigene.indexOf(ich.id) < 0) || !!eltern && appEinLesen_(b.email).kauf === 'ok';
+    r.eltern = !!eltern && !r.kauf;
+  }
+  if (r.kauf || r.eltern) r.kinder = alle.filter(function (m) { return eigene.indexOf(m.id) >= 0 || !ich || m.id !== ich.id; }).map(function (m) { return { id: m.id, vorname: m.vorname }; });
+  else r.selbst = b.kindAktiv || (ich && ich.id) || ids[0] || '';
+  return r;
+}
+
+var appShopArtVon_ = function (k) { return k.kauf ? 'kauf' : k.eltern ? 'eltern' : 'wunsch'; };
+/** Für die App: 'kauf' = Warenkorb, 'eltern' = Warenkorb erst nach Freigabe durch den Obmann, 'wunsch' = nur Wunschliste, '' = kein Shop oder Fan-Zugang. Entschieden wird immer hier am Server. */
+function appShopArt_(b) {
+  if (b.fan || !appShopFrei_(b)) return '';
+  var key = 'shopart:' + appHash_([b.email, b.kontoName || b.name, b.mitgliedsId, b.rollen.join(), JSON.stringify(appEltern_(b)), appEinLesen_(b.email).kauf || '', Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd'), appGen_()].join('|'));
+  var cache = CacheService.getScriptCache(), c = cache.get(key);
+  if (!c) { c = appShopArtVon_(appShopKonto_(b)); cache.put(key, c, 600); }
+  return c;
+}
+
+function appWunschLesen_(id) {
+  try { var l = JSON.parse(PropertiesService.getScriptProperties().getProperty('WUNSCH_' + id) || '[]'); return Array.isArray(l) ? l : []; } catch (x) { return []; }
+}
+/** Kind: die eigene Liste. Eltern und wer kaufen darf: die Listen der verknüpften Kinder. */
+function appWunschliste_(b, konto) {
+  if (b.fan || !appShopFrei_(b)) return appFehler_('ROLLE', 'Der Fanshop ist für dich noch nicht freigeschaltet.');
+  var k = konto || appShopKonto_(b);
+  return k.kauf || k.eltern ? { ok: true, art: appShopArtVon_(k), freigabe: k.eltern ? appShopFreigabeStand_(b) : '', kinder: k.kinder.map(function (x) { return { id: x.id, vorname: x.vorname, artikel: appWunschLesen_(x.id) }; }) }
+    : { ok: true, art: 'wunsch', artikel: k.selbst ? appWunschLesen_(k.selbst) : [] };
+}
+/** a.artikel auf die Wunschliste (a.an) oder herunter. Kinder nur auf der eigenen Liste; Elternteile (a.kind) können Wünsche nur entfernen. */
+function appWunschSetzen_(b, a) {
+  if (b.fan || !appShopFrei_(b)) return appFehler_('ROLLE', 'Der Fanshop ist für dich noch nicht freigeschaltet.');
+  var artikel = String(a.artikel || '').trim().toUpperCase(), an = a.an === true, k = appShopKonto_(b), id = k.selbst;
+  if (!/^[A-Z]{3}-\d{2}$/.test(artikel)) return appFehler_('EINGABE', 'Diesen Artikel gibt es nicht.');
+  if (k.kauf || k.eltern) {
+    id = String(a.kind || '').trim().toUpperCase();
+    if (an || !k.kinder.some(function (x) { return x.id === id; })) return appFehler_('ROLLE', 'Das geht nur auf der Wunschliste deines Kindes.');
+  }
+  if (!id) return appFehler_('EINGABE', 'Für deinen Zugang fehlt die Mitgliedsnummer. Bitte melde dich beim Obmann.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var l = appWunschLesen_(id).filter(function (x) { return x !== artikel; }), p = PropertiesService.getScriptProperties();
+    if (an && l.length >= APP_WUNSCH_MAX) return appFehler_('EINGABE', 'Deine Wunschliste ist voll (' + APP_WUNSCH_MAX + ' Artikel). Nimm zuerst etwas herunter.');
+    if (an) l.push(artikel);
+    if (l.length) p.setProperty('WUNSCH_' + id, JSON.stringify(l)); else p.deleteProperty('WUNSCH_' + id);
+  } finally { lock.releaseLock(); }
+  return appWunschliste_(b, k);
+}
+
+// ── 0.9.102 (Basti 25.12.): Der Obmann gibt jedes Elternteil einmal zum Einkaufen frei ──
+// Angefragt wird erst, wenn Mama oder Papa zum ersten Mal „In den Warenkorb“ tippt. Offene Anfragen stehen in der Skripteigenschaft
+// SHOP_ANFRAGEN, die Entscheidung dauerhaft am Zugang (EIN_…: kauf = 'ok' | 'nein', kaufAm). Nach einem Nein geht eine neue Anfrage erst nach einer Woche.
+var APP_SHOP_ANFRAGEN = 'SHOP_ANFRAGEN', APP_SHOP_ANFRAGEN_MAX = 40, APP_SHOP_NEIN_TAGE = 7;
+
+function appShopFreigabeStand_(b) {
+  var alle = appJsonProp_(APP_SHOP_ANFRAGEN), e = appEinLesen_(b.email);
+  if (Object.keys(alle).some(function (k) { return alle[k].mail === b.email; })) return 'offen';
+  return e.kauf === 'nein' && new Date() - new Date(e.kaufAm) < APP_SHOP_NEIN_TAGE * 864e5 ? 'nein' : '';
+}
+function appShopFreigabe_(b) {
+  if (b.fan || !appShopFrei_(b)) return appFehler_('ROLLE', 'Der Fanshop ist für dich noch nicht freigeschaltet.');
+  var k = appShopKonto_(b), eltern = appEltern_(b), neu = false;
+  if (k.kauf) return appWunschliste_(b, k);
+  if (!k.eltern) return appFehler_('ROLLE', 'Kaufen können nur Mama, Papa oder Mitglieder ab 16 mit eigener E-Mail-Adresse.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var stand = appShopFreigabeStand_(b), alle = appJsonProp_(APP_SHOP_ANFRAGEN);
+    if (stand === 'nein') return appFehler_('ROLLE', 'Der Obmann hat dich nicht freigegeben. Bitte melde dich direkt bei ihm.');
+    if (!stand) {
+      if (Object.keys(alle).length >= APP_SHOP_ANFRAGEN_MAX) return appFehler_('ZU_OFT', 'Gerade sind zu viele Anfragen offen. Bitte versuch es in ein paar Tagen nochmals.');
+      alle[appZufallsToken_().slice(0, 12)] = { mail: b.email, wer: eltern.wer, kinder: eltern.kinder.map(function (x) { return x.id; }), am: appIso_(new Date()) };
+      appJsonPropSetzen_(APP_SHOP_ANFRAGEN, alle);
+      neu = true;
+    }
+  } finally { lock.releaseLock(); }
+  if (neu) appPushAn_(appObmannMails_(), { titel: 'Einkauf freigeben', text: 'Ein Elternteil möchte im Fanshop einkaufen. Bitte prüfen.', url: './#mitglieder', tag: 'shop-anfrage' });
+  return appWunschliste_(b, k);
+}
+
+/** Offene Freigaben für den Obmann: wer, E-Mail-Adresse und die Kinder mit Alter (soweit bekannt). */
+function appShopAnfragen_(o) {
+  var alle = appJsonProp_(APP_SHOP_ANFRAGEN), ids = Object.keys(alle);
+  if (!ids.length) return [];
+  var liste = appMitgliederAlle_(o).liste, heute = new Date();
+  return ids.map(function (k) {
+    var x = alle[k];
+    return { id: k, mail: x.mail, wer: APP_ELTERN_NAME[x.wer] || 'Elternteil', am: x.am, kinder: (x.kinder || []).map(function (id) {
+      var m = liste.filter(function (y) { return y.id === id; })[0];
+      return m ? { name: m.vorname + ' ' + m.nachname, alter: /^\d/.test(String(m.geburtsdatum || '')) ? appAlterMindestens_(m, heute) : null } : { name: id, alter: null };
+    }) };
+  });
+}
+function appShopEntscheiden_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var key = String(a.id || ''), lock = LockService.getScriptLock(), x;
+  if (a.ja !== true && a.ja !== false) return appFehler_('EINGABE', 'Bitte Ja oder Nein wählen.');
+  lock.waitLock(20000);
+  try {
+    var alle = appJsonProp_(APP_SHOP_ANFRAGEN);
+    x = alle[key];
+    if (!x) return appFehler_('STATUS', 'Diese Anfrage ist schon erledigt. Bitte neu laden.');
+    var e = appEinLesen_(x.mail, true);
+    e.kauf = a.ja ? 'ok' : 'nein'; e.kaufAm = appIso_(new Date());
+    appJsonPropSetzen_(appEinKey_(x.mail), e);
+    delete alle[key];
+    appJsonPropSetzen_(APP_SHOP_ANFRAGEN, alle);
+  } finally { lock.releaseLock(); }
+  var wer = APP_ELTERN_NAME[x.wer] || 'Elternteil';
+  appPushAn_([x.mail], a.ja ? { titel: 'Fanshop freigegeben', text: 'Der Obmann hat dich zum Einkaufen freigegeben.', url: './#fanshop', tag: 'shop-ok' }
+    : { titel: 'Fanshop nicht freigegeben', text: 'Bitte melde dich kurz beim Obmann, dann klärt ihr das direkt.', url: './#fanshop', tag: 'shop-ok' });
+  return { ok: true, text: a.ja ? wer + ' darf jetzt einkaufen.' : 'Nicht freigegeben.' };
 }
 
 // 0.9.77 (Basti 23.12.): Fan-Ansicht zum Testen für einzelne Mitglieder. Die Namen stehen wie beim Fanshop in einer Skripteigenschaft (FAN_FREI).
@@ -3239,6 +3389,7 @@ function appMitglieder_(b, a) {
   if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.elternAnfragen = appElternAnfragen_(o); } catch (x) { r.elternAnfragen = []; } }   // 0.9.91
+  if (obmann) { try { r.shopAnfragen = appShopAnfragen_(o); } catch (x) { r.shopAnfragen = []; } }   // 0.9.102
   if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');
