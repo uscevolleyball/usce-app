@@ -129,7 +129,7 @@
     'Kontakt gespeichert. Öffne die Datei, um ihn anzulegen.': 'Contact saved. Open the file to create it.',
     'Meine Daten ändern': 'Change my details', 'Wer sieht mich?': 'Who can see me?', 'Nur Trainer:innen und Obmann': 'Only coaches and chair',
     'Auch andere Mitglieder meiner Gruppe (nur Name und Gruppe)': 'Also other members of my group (name and group only)',
-    'Pause vom Verein?': 'Taking a break?', 'Inaktiv setzen': 'Set inactive', 'Ja, inaktiv setzen': 'Yes, set inactive', 'Meine Gruppe': 'My group',
+    'Pause vom Verein?': 'Taking a break?', 'Inaktiv setzen': 'Set inactive', 'Ja, inaktiv setzen': 'Yes, set inactive', 'Wer ist noch in meiner Gruppe?': 'Who else is in my group?',
     'Familie': 'Family', 'Anmeldung': 'Registration', 'Anmeldung ausfüllen': 'Fill in registration', 'Probetraining': 'Trial session',
     'Reaktivieren': 'Reactivate', 'Trikotnummer': 'Jersey number', 'Größe': 'Size', '– noch keine –': '– none yet –',
     // Wischen

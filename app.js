@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.86';
+const APP_VERSION = '0.9.87';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -780,6 +780,9 @@ const FIN_GRUPPEN = [
   ['fin-ausbildung', 'Aus- & Fortbildung', /^aus- /i, 'Sportbetrieb'], ['fin-versicherung', 'Versicherung & Verwaltung', /^versicherung/i, 'Verwaltung'], ['fin-spenden', 'Spenden & Merch', /^spenden/i, 'Einnahmen'],
   ['fin-ruecklagen', 'Rücklagen', /^rücklage/i, 'Verwaltung'], ['fin-camp', 'Trainingscamp', /^trainingscamp/i, 'Veranstaltungen']
 ];
+const FIN_SYMBOL = { gehalt: 'person', 'fin-beitrag': 'euro', 'fin-sponsoren': 'stern', 'fin-buffet': 'tasse', 'fin-events': 'kalender', 'fin-foerderung': 'pdf', 'fin-halle': 'haus', 'fin-verband': 'pokal', 'fin-material': 'hemd',
+  'fin-turniere': 'bus', 'fin-ausbildung': 'hut', 'fin-versicherung': 'schild', 'fin-spenden': 'herz', 'fin-ruecklagen': 'tresor', 'fin-camp': 'zelt' };
+const finOffen = new Set();   // aufgeklappte Karten bleiben beim Auffrischen offen
 const FIN_BLOECKE = ['Einnahmen', 'Sportbetrieb', 'Veranstaltungen', 'Verwaltung', 'Weitere Gruppen'];   // neue Gruppen aus dem Sheet landen im letzten Block
 
 const SEITEN = {
@@ -1137,6 +1140,53 @@ const STAPEL_IKON = {
   profil: '<path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/>'
 };
 STAPEL_IKON.mitglieder = STAPEL_IKON.team;
+// 0.9.36 (Basti 19.12.): Knöpfe im Stil des Profilbild-Knopfs, schlanke Linien-Symbole statt Emojis
+const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sofort gezeichnet werden
+  euro: '<circle cx="12" cy="12" r="9"/><path d="M15.5 9.2a4 4 0 1 0 0 5.6M7 11h5.5M7 13.4h5"/>',
+  bezahlt: '<path d="M11 7.2a5 5 0 1 0 0 9.6M2.5 10.6H9M2.5 13.4h6M13.5 13l3 3 5.5-7"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/>',
+  blase: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
+  stern: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
+  tasse: STAPEL_IKON.buffet, schild: STAPEL_IKON.verein,
+  haus: '<path d="M3 11 12 4l9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
+  pokal: '<path d="M8 4h8v6a4 4 0 0 1-8 0ZM8 5H4v2a3 3 0 0 0 4 2.8M16 5h4v2a3 3 0 0 1-4 2.8M12 14v4M8 20h8M10 18h4"/>',
+  bus: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M3 11h18M12 5v6"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/>',
+  hut: '<path d="m12 5 10 4.5L12 14 2 9.5ZM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9.5V15"/>',
+  herz: '<path d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11Z"/>',
+  tresor: '<rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="12" cy="11.5" r="3.5"/><path d="M12 8v2M6 19v2M18 19v2"/>',
+  zelt: '<path d="M12 4 2.5 20h19ZM12 12l-4 8M12 12l4 8"/>',
+  diagramm: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  oeffnen: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  hemd: '<path d="M20.4 5.5 16 3a4 4 0 0 1-8 0L3.6 5.5a1 1 0 0 0-.5 1.2l1 3.3H7v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V10h2.9l1-3.3a1 1 0 0 0-.5-1.2Z"/>',
+  raute: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  pfeil: '<path d="m9 6 6 6-6 6"/>',
+  haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+  bild: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  stift: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 19 4 20ZM14 6.5l3.5 3.5"/>',
+  weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  telefon: '<path d="M21 16.4v2.8a1.8 1.8 0 0 1-2 1.8A17.6 17.6 0 0 1 3 5a1.8 1.8 0 0 1 1.8-2h2.8a1.5 1.5 0 0 1 1.5 1.3c.1.9.4 1.8.7 2.6a1.5 1.5 0 0 1-.4 1.6L8.2 9.7a14 14 0 0 0 6.1 6.1l1.2-1.2a1.5 1.5 0 0 1 1.6-.4c.8.3 1.7.6 2.6.7a1.5 1.5 0 0 1 1.3 1.5Z"/>',
+  kontakt: '<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/>',
+  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+  glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  feedback: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  teilen: '<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5.5v9h13v-9H17"/>',
+  senden: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
+  punkte: '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/>',
+  nummern: '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V8M4 8h3M4 10.5h2.5a.8.8 0 0 1 .5 1.4L4 14h3M4 16.5h2.7a.9.9 0 0 1 0 1.8H5.2h1.5a.9.9 0 0 1 0 1.8H4"/>',
+  einruecken: '<path d="M11 6h10M11 12h10M11 18h10M3 8l4 4-4 4"/>',
+  ausruecken: '<path d="M11 6h10M11 12h10M11 18h10M7 8l-4 4 4 4"/>',
+  zitat: '<path d="M5 8h5v5H7l-1 4M14 8h5v5h-3l-1 4"/>',
+  linie: '<path d="M3 12h18M7 7h10M7 17h10" opacity=".9"/>',
+  radieren: '<path d="M4 7V5h12v2M10 5 7 19M5 19h6M15 13l6 6M21 13l-6 6"/>',
+  rueck: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  vor: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'
+};
 const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', instagram: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
 function stapelIkon(k) {
   return `<svg class="st-ikon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${STAPEL_IKON[k] || STAPEL_IKON[REITER_IKON[k]] || STAPEL_IKON.verein}</svg>`;
@@ -3852,12 +3902,14 @@ async function verteilerLaden() {
 
 const PRAE_KURZ = { übermittelt: 'eingereicht', freigegeben: 'frei', überwiesen: 'bezahlt', zurückgewiesen: 'zurück' };
 
-/** 0.9.48: Reiter „PRAE-Freigabe“ – Anträge und Budget stehen in der Gesamtübersicht, Mitgliedsbeiträge im eigenen Reiter. */
+/** 0.9.87 (Basti 25.12.): „PRAE & Gehalt“ = zwei aufklappbare Karten im Layout der Trikots: PRAE und Trainergehalt. */
 function seiteObmann() {
-  const saetze = seitenZusatz === 'saetze', gehalt = seiteGehalt(saetze);   // über den Link „Sätze“: aufgeklappt und ganz oben
-  return (saetze ? gehalt : '') + '<section class="karte" id="praeFreigaben"><h2>PRAE-Freigaben</h2><p class="hinweis">Wird geladen …</p></section>'
-    + '<div id="obmannInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>'
-    + (saetze ? '' : gehalt);
+  const saetze = seitenZusatz === 'saetze';   // über den Link „Sätze“: aufgeklappt und ganz oben
+  if (saetze) finOffen.add('s:gehalt').add('u:rollen').add('u:bonus');
+  const prae = finKlapp('s:prae', 'pdf', 'PRAE', '<span id="praeInfo">Freigeben, Monate, Archiv</span>',
+    '<div id="praeFreigaben"><p class="hinweis">Wird geladen …</p></div><div id="obmannInhalt"><p class="hinweis">Wird geladen …</p></div>', { id: 'praeKlapp', gold: saetze });
+  const gehalt = finKlapp('s:gehalt', 'euro', 'Trainergehalt', 'Sätze und Kader-Bonus', '<div id="gehaltInhalt"><p class="hinweis">Wird geladen …</p></div>', { id: 'gehaltKlapp', gold: !saetze });
+  return `<div class="fin-gruppen">${saetze ? gehalt + prae : prae + gehalt}</div>`;
 }
 
 function obmannLaden() {
@@ -3872,12 +3924,10 @@ function obmannLaden() {
       const titel = [z.status, z.summe ? z.summe + ' €' : '', z.begruendung].filter(Boolean).join(' · ');
       return `<td class="zelle-${PRAE_KLASSE[z.status] || 'warn'}" data-info="${esc(t.name + ', ' + MON[m.monat - 1] + ' ' + m.jahr + ': ' + titel)}" tabindex="0">${esc(PRAE_KURZ[z.status] || z.status)}</td>`;
     }).join('')}</tr>`).join('');
-    ziel.innerHTML = `<section class="karte">
-        <h2>PRAE je Monat</h2>
+    ziel.innerHTML = finUnter('u:matrix', 'kalender', 'PRAE je Monat', `${r.trainer.length} Trainer:innen`, `
         <div class="tabelle-scroll"><table class="tabelle matrix"><thead><tr><th>Trainer:in</th>${kopf}</tr></thead><tbody>${zeilen}</tbody></table></div>
         <p class="hinweis" id="matrixInfo" aria-live="polite">Feld antippen zeigt Summe und Begründung. – = noch nicht eingereicht.</p>
-        ${standZeile(r, ausGeraet)}
-      </section>${finPraeArchiv(r.trainer.flatMap((t) => r.monate.filter((m) => t.zellen[m.key]).map((m) => ({ name: t.name, jahr: m.jahr, monat: m.monat, status: t.zellen[m.key].status, summe: t.zellen[m.key].summe }))))}`;
+        ${standZeile(r, ausGeraet)}`) + `${finPraeArchiv(r.trainer.flatMap((t) => r.monate.filter((m) => t.zellen[m.key]).map((m) => ({ name: t.name, jahr: m.jahr, monat: m.monat, status: t.zellen[m.key].status, summe: t.zellen[m.key].summe }))))}`;
     ziel.querySelectorAll('td[data-info]').forEach((td) => {
       const zeigen = () => { $('matrixInfo').textContent = td.dataset.info; };
       td.addEventListener('click', zeigen);
@@ -4409,7 +4459,7 @@ async function profilLaden(b) {
         <div class="knopf-reihe"><button type="button" class="knopf knopf-klein knopf-leise" id="inaktivAbbrechen">Abbrechen</button>
         <button type="button" class="knopf knopf-klein knopf-warn" id="inaktivJa">Ja, inaktiv setzen</button></div></div>
       <p class="meldung" role="status"></p></section>` : ''}
-    ${t.ok && t.gruppen.length ? `<section class="karte"><h2>Meine Gruppe</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
+    ${ansicht(benutzer) !== 'trainer' && t.ok && t.gruppen.length ? `<section class="karte"><h2>Wer ist noch in meiner Gruppe?</h2>${t.gruppen.map((g) => `<h3 class="tag">${esc(g.kader)}</h3><ul class="liste">${g.namen.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}
       <p class="hinweis klein">Hier stehen nur Mitglieder, die „Auch andere Mitglieder“ gewählt haben.</p></section>` : ''}
     ${mitUnterschrift(benutzer) ? unterschriftKarte() : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
@@ -4768,13 +4818,14 @@ async function jkLaden() {
 
 // ── Obmann: PRAE-Freigaben (Phase D) ──
 
+let praeVonSelbst = false;
 async function praeFreigabenLaden(neu) {
   const ziel = $('praeFreigaben');
   if (!ziel) return;
   const r = await api('praeFreigaben', { token: lesen(SPEICHER.token), neu: !!neu }, 90000);
   if (!$('praeFreigaben')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
-  if (!r.ok) { ziel.innerHTML = `<h2>PRAE-Freigaben</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
+  if (!r.ok) { ziel.innerHTML = `<p class="meldung fehler">PRAE-Freigaben: ${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const MONAT = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const offen = r.liste.filter((x) => x.status === 'übermittelt'), rest = r.liste.filter((x) => x.status !== 'übermittelt');
   const eintrag = (x) => `<li class="freigabe" data-name="${esc(x.name)}" data-jahr="${x.jahr}" data-monat="${x.monat}">
@@ -4793,14 +4844,17 @@ async function praeFreigabenLaden(neu) {
             <label>Begründung<textarea name="grund" rows="2" required maxlength="500"></textarea></label>
             <button type="submit" class="knopf knopf-warn knopf-klein">Zurückweisen</button><p class="meldung" role="status"></p></form></details>` : ''}
       </div></li>`;
-  ziel.innerHTML = `<h2>PRAE-Freigaben${offen.length ? ` · <span class="rot">${offen.length} offen</span>` : ''}</h2>
+  // 0.9.87: Wartet etwas auf Freigabe, klappt die Stelle einmal je Sitzung von selbst auf
+  if (offen.length && !praeVonSelbst && seitenZusatz !== 'saetze') { praeVonSelbst = true; finOffen.add('s:prae').add('u:frei'); if ($('praeKlapp')) $('praeKlapp').open = true; }
+  if ($('praeInfo')) { $('praeInfo').textContent = offen.length ? `${offen.length} ${offen.length === 1 ? 'wartet' : 'warten'} auf Freigabe` : 'Nichts zu prüfen'; $('praeInfo').classList.toggle('rot', !!offen.length); }
+  ziel.innerHTML = finUnter('u:frei', 'haken', 'PRAE-Freigaben', offen.length ? `<span class="rot">${offen.length} offen</span>` : 'nichts offen', `
     ${benutzer.hatUnterschrift ? '' : `<p class="meldung fehler">Du hast noch keine Unterschrift hinterlegt – sie kommt beim Freigeben als Unterschrift des Vereins aufs Formular. Anlegen: ${unterschriftWeg()}.</p>`}
     ${r.kassier ? '' : '<p class="meldung fehler">Im Tab „Trainer“ ist kein Kassier mit E-Mail eingetragen – freigegebene Formulare werden nur im Vereins-Drive abgelegt.</p>'}
     ${offen.length ? `<ul class="monate">${offen.map(eintrag).join('')}</ul>` : '<p class="hinweis">Nichts zu prüfen.</p>'}
     ${rest.length ? `<details><summary>Letzte 3 Monate (${rest.length})</summary><ul class="monate">${rest.map(eintrag).join('')}</ul></details>` : ''}
     ${r.fehler && r.fehler.length ? `<p class="hinweis klein">Nicht lesbar: ${esc(r.fehler.join(', '))}</p>` : ''}
     <p class="hinweis klein">Freigeben setzt deine Unterschrift aufs Formular und schickt es mit einem „erledigt“-Knopf an den Kassier. Trainer:in und du bekommen Bescheid, sobald überwiesen ist.</p>
-    ${standZeile(r)}`;
+    ${standZeile(r)}`);
   const daten = (f) => { const li = f.closest('li'); return { name: li.dataset.name, jahr: Number(li.dataset.jahr), monat: Number(li.dataset.monat) }; };
   const danach = () => { cacheVerwerfen('obmann'); setTimeout(() => praeFreigabenLaden(true), 1500); };
   ziel.querySelectorAll('form.prae-ansehen').forEach((f) => f.addEventListener('submit', async (e) => {
@@ -5228,15 +5282,15 @@ function ibanText(iban) { return String(iban || '').replace(/(.{4})/g, '$1 ').tr
 
 // ── Budget ──
 
-function kassaTabelle(t, titel) {
+function kassaTabelle(t, titel, klapp) {   // klapp = Schlüssel → aufklappbare Karte (Übersicht des Obmanns)
   if (!t || !t.kopf || !t.kopf.length) return '';
   const zelle = (v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td class="${/^-\d/.test(v) ? 'minus' : ''}">${esc(v)}</td>`);
-  return `<section class="karte"><h2>${esc(titel)}</h2>
-      <div class="tabelle-scroll"><table class="tabelle">
+  const tabelle = `<div class="tabelle-scroll"><table class="tabelle">
         <thead><tr>${t.kopf.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
         <tbody>${t.zeilen.map((z) => `<tr>${z.map(zelle).join('')}</tr>`).join('')}
         ${t.summe ? `<tr class="summe">${t.summe.map(zelle).join('')}</tr>` : ''}</tbody>
-      </table></div></section>`;
+      </table></div>`;
+  return klapp ? finKlapp(klapp, 'diagramm', esc(titel), `${t.zeilen.length} Zeilen`, tabelle) : `<section class="karte"><h2>${esc(titel)}</h2>${tabelle}</section>`;
 }
 
 function kassaBudgetZeichnen(ziel, r, ausGeraet) {
@@ -5436,14 +5490,15 @@ function antraegeLaden(ziel, modus) {
       ? (r.kannEntscheiden ? 'Der Obmann beantragt Buchungen (Events, Ausflüge, Turniere, Camps …). Erst mit „Bestätigen“ landet die Buchung im Tab Finanzen.'
         : 'Nur ansehen – bestätigen oder ablehnen kann nur der Kassier.')
       : 'Buchungen für Events, Ausflüge, Turniere, Camps usw. gehen als Antrag an den Kassier. Gebucht wird erst nach seiner Bestätigung.';
-    ziel.innerHTML = `<section class="karte"><h2>${modus === 'kassier' ? 'Anträge prüfen' : 'Anträge an den Kassier'}</h2>
+    const rahmen = (inhalt) => (modus === 'kassier' ? `<section class="karte"><h2>Anträge prüfen</h2>${inhalt}</section>` : finKlapp('t:antraege', 'senden', 'Anträge an den Kassier', offen.length ? `${offen.length} offen` : 'keine offen', inhalt));
+    ziel.innerHTML = rahmen(`
         <p class="hinweis klein">${hinweis}</p>
         ${modus === 'obmann' && r.kannStellen ? '<button type="button" class="knopf knopf-klein" id="knopfAntragNeu">Neuer Antrag</button><div id="antragFormZiel"></div>' : ''}
         <h3>Offen (${offen.length})</h3>
         ${offen.length ? `<ul class="liste antraege">${offen.map((x) => antragZeile(x, r, modus)).join('')}</ul>` : '<p class="hinweis">Keine offenen Anträge.</p>'}
         ${rest.length ? `<details><summary>Erledigt (letzte 90 Tage, ${rest.length})</summary><ul class="liste antraege">${rest.map((x) => antragZeile(x, r, modus)).join('')}</ul></details>` : ''}
         <p class="meldung" id="antragMeldung" role="status" aria-live="polite"></p>
-        ${standZeile(r, ausGeraet)}</section>`;
+        ${standZeile(r, ausGeraet)}`);
     const neu = $('knopfAntragNeu');
     if (neu) neu.addEventListener('click', async () => {
       neu.hidden = true;
@@ -5510,7 +5565,9 @@ function kassaCampLaden(zielId = 'kassaInhalt') {
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
     const e = r.eckdaten || {}, anz = r.liste.filter((x) => x.anzahlung).length, rest = r.liste.filter((x) => x.rest).length;
-    ziel.innerHTML = `<section class="karte"><h2>Camp-Zahlungen</h2>
+    const rahmen = (inhalt) => (zielId === 'kassaInhalt' ? `<section class="karte"><h2>Camp-Zahlungen</h2>${inhalt}</section>`
+      : finKlapp('s:campzahlungen', 'bezahlt', 'Camp-Zahlungen', `${r.liste.length} angemeldet · ${anz} Anzahlung${anz === 1 ? '' : 'en'}`, inhalt, { gold: true }));
+    ziel.innerHTML = rahmen(`
         ${r.freigegeben ? '' : '<p class="hinweis">Die Camp-Anmeldung ist noch nicht freigeschaltet.</p>'}
         ${r.kannSetzen ? '' : '<p class="hinweis klein">Nur ansehen – Camp-Zahlungen hakt der Obmann ab.</p>'}
         <ul class="liste-zahlen">
@@ -5525,7 +5582,7 @@ function kassaCampLaden(zielId = 'kassaInhalt') {
             <td><input type="checkbox" data-id="${esc(x.id)}" data-feld="rest" ${x.rest ? 'checked' : ''} ${r.kannSetzen ? '' : 'disabled'} aria-label="Restzahlung ${esc(x.name)}"></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="hinweis">Noch keine Anmeldungen.</p>'}
         <p class="meldung" id="kassaMeldung" role="status" aria-live="polite"></p>
-        ${standZeile(r, ausGeraet)}</section>`;
+        ${standZeile(r, ausGeraet)}`);
     ziel.querySelectorAll('input[data-feld]').forEach((c) => c.addEventListener('change', async () => {
       c.disabled = true;
       const a = await api('kassaCampSetzen', { token: lesen(SPEICHER.token), id: c.dataset.id, feld: c.dataset.feld, wert: c.checked }, 60000);
@@ -5555,8 +5612,7 @@ function kassaStartLaden() {
 // ── Obmann: offene Mitgliedsbeiträge ──
 
 /** Entwürfe anzeigen; jede Mail geht erst, wenn der Obmann bei ihr „Senden“ drückt (mit letztem Hinweis). */
-function beitraegeEntwuerfeZeigen(mails) {
-  const ziel = $('beitraegeEntwuerfe');
+function beitraegeEntwuerfeZeigen(mails, ziel = $('beitraegeEntwuerfe')) {
   if (!ziel) return;
   ziel.innerHTML = mails.map((m, i) => `<form class="formular beitrag-entwurf" data-i="${i}">
       <p><strong>An:</strong> ${esc(m.an)}<br><strong>Betreff:</strong> ${esc(m.betreff)}${m.zuletzt ? `<br><span class="hinweis klein">Zuletzt erinnert am ${esc(m.zuletzt)}</span>` : ''}</p>
@@ -5583,9 +5639,28 @@ function beitraegeEntwuerfeZeigen(mails) {
 // 0.9.53 (Basti 22.12.): kein Verweis mehr auf das Sheet; jede Zeile ist eine Karte, ändern und löschen (nur Admin) geht hier.
 
 function seiteFinanzen(k) {
-  return `<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div><div id="finRest"></div>`
-    + (k === 'finanzen' ? '<div id="antraegeObmann"></div>' : k === 'fin-beitrag' ? '<section class="karte" id="beitraegeOffen"><h2>Offene Mitgliedsbeiträge</h2><p class="hinweis">Wird geladen …</p></section>'
-      : k === 'fin-camp' ? '<div id="finCamp"></div>' : '');
+  const kopf = '<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
+  if (k === 'fin-camp') return `<div id="campAnlegen"></div>${kopf}<div id="finCamp"></div>`;   // campAnlegen: Platz fürs Anlegen und Ausschreiben des Camps
+  if (k === 'fin-beitrag') return `${kopf}<div id="beitraegeOffen"></div>`;
+  return `${kopf}<div id="finRest"></div><div id="antraegeObmann"></div>`;
+}
+
+/**
+ * 0.9.87 (Basti 25.12.): aufklappbare Karte im Layout der Trikots – großer Glasknopf mit Symbol, Titel, Info und Pfeil, darunter der Inhalt.
+ * schluessel merkt sich „offen“ über das Auffrischen hinweg (finOffen). titel und info sind HTML, also vorher esc().
+ * opt: id, klasse, gold (goldene statt grüner Kante, wo Karten nicht direkt untereinander liegen).
+ */
+function finKlapp(schluessel, symbol, titel, info, inhalt, opt = {}) {
+  return `<details class="karte tr-team fin-klapp${opt.gold ? ' karte-gold' : ''}${opt.klasse ? ' ' + opt.klasse : ''}"${opt.id ? ` id="${opt.id}"` : ''} data-auf="${esc(schluessel)}"${finOffen.has(schluessel) ? ' open' : ''}>
+    <summary class="tr-team-knopf">${ikon(symbol, 24)}<span class="fin-name">${titel}<small>${info}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></summary>
+    <div class="tr-unterkarte">${inhalt}</div></details>`;
+}
+
+/** Kleinerer Knopf innerhalb einer finKlapp-Karte (wie „Trikot-Varianten“ und „Nummernvergabe“). */
+function finUnter(schluessel, symbol, titel, info, inhalt) {
+  return `<details class="fin-unter" data-auf="${esc(schluessel)}"${finOffen.has(schluessel) ? ' open' : ''}>
+    <summary class="tr-klapp">${ikon(symbol, 20)}<span>${titel}<small>${info}</small></span><span class="tr-pfeil">${ikon('pfeil', 18)}</span></summary>
+    <div class="tr-klapp-inhalt">${inhalt}</div></details>`;
 }
 
 function finanzenLaden(k) {
@@ -5624,7 +5699,7 @@ function finUebersicht(r, ausGeraet) {
       <p class="hinweis klein">Plan = SOLL für die ganze Saison. Tippe auf eine Gruppe, um sie aufzuklappen.</p>${standZeile(r, ausGeraet)}</section>
     ${FIN_BLOECKE.map((block) => { const l = r.gruppen.filter((g) => finBlock(g.gruppe) === block); return l.length ? `<h2 class="fin-block">${block}</h2><div class="fin-gruppen">${l.map((g) => finGruppeKarte(g, r)).join('')}</div>` : ''; }).join('')}`;
   const bg = r.budget || {};
-  $('finRest').innerHTML = kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe') + kassaTabelle(bg.monate, 'Budget je Monat (IST)');
+  $('finRest').innerHTML = kassaTabelle(bg.gruppen, 'SOLL / IST je Gruppe', 't:gruppen') + kassaTabelle(bg.monate, 'Budget je Monat (IST)', 't:monate');
   finBinden($('finKopf'), r, 'finanzen');
   if (finAntraegeStand) finAntraegeZeigen(finAntraegeStand);
   if (wunsch) {
@@ -5635,22 +5710,27 @@ function finUebersicht(r, ausGeraet) {
 }
 
 // Was es außer den Einträgen noch gibt: [Adresse, Text]
-const FIN_ZUM = { gehalt: ['obmann/saetze', 'Sätze und Kader-Bonus'], 'fin-beitrag': ['fin-beitrag', 'Offene Beiträge ansehen und abhaken'], 'fin-camp': ['fin-camp', 'Camp-Zahlungen abhaken'] };
+const FIN_ZUM = { gehalt: ['obmann/saetze', 'Sätze und Kader-Bonus', 's:gehalt'], 'fin-beitrag': ['fin-beitrag', 'Offene Beiträge ansehen und abhaken', 's:offen'], 'fin-camp': ['fin-camp', 'Camp-Zahlungen abhaken', 's:campzahlungen'] };
 
 function finGruppeKarte(g, r) {
-  const k = finSchluessel(g.gruppe), ist = g.summe ? g.summe.istEin - g.summe.istAus : null, soll = g.summe ? g.summe.sollEin - g.summe.sollAus : 0;
+  const k = finSchluessel(g.gruppe);
   const prae = k === 'gehalt' ? r.prae.filter((x) => x.status !== 'überwiesen') : [], n = g.buchungen.length;
   const zahl = k === 'gehalt' ? `${prae.length} offene PRAE` : k === 'fin-beitrag' ? 'Beiträge der Mitglieder' : n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : 'noch kein Eintrag';
-  return `<details class="karte tr-knoten tr-karte fin-gruppe" data-auf="g:${esc(g.gruppe)}"${finOffen.has('g:' + g.gruppe) ? ' open' : ''}>
-    <summary><span class="fin-name">${esc(g.gruppe)}<small>${zahl}</small></span><span class="fin-werte">${ist === null ? '' : `<strong>${finBetrag(ist)}</strong><small>Plan ${finBetrag(soll)}</small>`}</span></summary>
+  return finKlapp('g:' + g.gruppe, FIN_SYMBOL[k] || 'datei', esc(g.gruppe), [zahl].concat(finKurz(g)).join(' · '), `
     ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
     ${g.text ? `<p class="hinweis klein">${esc(g.text)}</p>` : ''}<div data-fin-wartet="${esc(g.gruppe)}"></div>
     ${k === 'gehalt' ? `<h3>Offene PRAE (${prae.length})</h3>${finPraeKarten(prae)}` : k === 'fin-beitrag' ? '' : finEintraege(g, r)}
     ${finMonate(g)}
-    ${FIN_ZUM[k] ? `<a class="pb-knopf pb-knopf-umriss fin-zum" href="#${FIN_ZUM[k][0]}"><span>${FIN_ZUM[k][1]}</span></a>` : ''}</details>`;
+    ${FIN_ZUM[k] ? `<a class="pb-knopf pb-knopf-umriss fin-zum" href="#${FIN_ZUM[k][0]}" data-oeffnet="${FIN_ZUM[k][2]}"><span>${FIN_ZUM[k][1]}</span></a>` : ''}`, { klasse: 'fin-gruppe' });
 }
 
-const finOffen = new Set();   // aufgeklappte Karten bleiben beim Auffrischen offen
+/** Saldo und Plan in Kurzform für die zugeklappte Karte; Nullen bleiben weg. */
+function finKurz(g) {
+  if (!g.summe) return [];
+  const ist = g.summe.istEin - g.summe.istAus, soll = g.summe.sollEin - g.summe.sollAus;
+  return [ist ? finBetrag(ist) : '', soll ? `Plan ${finBetrag(soll)}` : ''].filter(Boolean);
+}
+
 
 function finStand(g) {
   return g.stand ? `<ul class="liste-zahlen">${g.stand.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(typeof x.wert === 'number' && !/Anzahl|Teilnehmer/i.test(x.name) ? euro(x.wert) : x.wert)}</strong></li>`).join('')}</ul>` : '';
@@ -5690,14 +5770,13 @@ function finPraeKarten(liste) {
   return `<div class="fin-buchungen">${liste.map((x) => { const auf = `p:${x.name}:${x.jahr}-${x.monat}`; return `<details class="fin-eintrag" data-auf="${esc(auf)}"${finOffen.has(auf) ? ' open' : ''}>
     <summary><span class="fin-name">${esc(x.name)}<small>${esc(MON[x.monat - 1])} ${x.jahr}</small></span><span class="fin-werte"><strong>${esc(euro(x.summe))}</strong><small>${esc(x.status)}</small></span></summary>
     <dl><div><dt>Trainer:in</dt><dd>${esc(x.name)}</dd></div><div><dt>Monat</dt><dd>${esc(MON[x.monat - 1])} ${x.jahr}</dd></div><div><dt>Status</dt><dd>${esc(x.status)}</dd></div><div><dt>Summe</dt><dd>${esc(euro(x.summe))}</dd></div></dl>
-    <a class="pb-knopf pb-knopf-umriss fin-zum" href="#obmann"><span>Zur PRAE-Freigabe</span></a></details>`; }).join('')}</div>`;
+    <a class="pb-knopf pb-knopf-umriss fin-zum" href="#obmann" data-oeffnet="s:prae u:frei"><span>Zur PRAE-Freigabe</span></a></details>`; }).join('')}</div>`;
 }
 
 /** „+“, „Bearbeiten“, „Löschen“ und das Merken der offenen Karten. k = Reiter, der danach neu lädt. */
 function finBinden(wurzel, r, k) {
   const neuLaden = () => { cacheVerwerfen('antraege', 'finanzen', 'kassa'); if ($('seite').dataset.seite === k) finanzenLaden(k); };
   const finden = (el) => { const d = el.closest('.fin-aktionen').dataset, g = r.gruppen.find((x) => x.gruppe === d.gruppe); return { g, x: g.buchungen.find((y) => y.zeile === Number(d.zeile)) }; };
-  wurzel.querySelectorAll('details[data-auf]').forEach((d) => d.addEventListener('toggle', () => { if (d.isConnected) finOffen[d.open ? 'add' : 'delete'](d.dataset.auf); }));
   wurzel.querySelectorAll('[data-fin-neu]').forEach((b) => b.addEventListener('click', () => {
     const d = finDialog(`Neuer Eintrag: ${b.dataset.finNeu}`);
     const g = r.gruppen.find((x) => x.gruppe === b.dataset.finNeu);
@@ -5835,20 +5914,21 @@ function finPraeArchiv(liste) {
   const monate = new Map();
   zu.sort((a, b) => b.jahr - a.jahr || b.monat - a.monat || a.name.localeCompare(b.name, 'de')).forEach((x) => { const k = `${MON[x.monat - 1]} ${x.jahr}`; monate.set(k, (monate.get(k) || []).concat(x)); });
   const betrag = (x) => (typeof x === 'number' ? euro(x) : /€/.test(x) ? x : x + ' €');
-  return `<section class="karte"><details class="fin-archiv"><summary><strong>Archiv: ausbezahlte PRAE (${zu.length})</strong></summary>
-    ${[...monate].map(([m, l]) => `<h3>${esc(m)}</h3><ul class="liste-zahlen">${l.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(betrag(x.summe))}</strong></li>`).join('')}</ul>`).join('')}</details></section>`;
+  return finUnter('u:archiv', 'datei', `Archiv: ausbezahlte PRAE (${zu.length})`, `${monate.size} ${monate.size === 1 ? 'Monat' : 'Monate'}`, `
+    ${[...monate].map(([m, l]) => `<h3>${esc(m)}</h3><ul class="liste-zahlen">${l.map((x) => `<li><span>${esc(x.name)}</span><span></span><strong>${esc(betrag(x.summe))}</strong></li>`).join('')}</ul>`).join('')}`);
 }
 
 /** Kopf der Seiten „Beiträge“ und „Camp“: Stand der Gruppe; darunter hakt man die Zahlungen je Mitglied ab. */
 function finGruppe(k, r, ausGeraet) {
   const g = r.gruppen.find((x) => finRegel(k).test(x.gruppe)), titel = FIN_GRUPPEN.find((x) => x[0] === k)[1];
   if (!g) { $('finKopf').innerHTML = `<section class="karte"><h2>${esc(titel)}</h2><p class="hinweis">Diese Gruppe gibt es im Tab „Finanzen“ nicht (mehr).</p></section>`; return; }
-  $('finKopf').innerHTML = `<section class="karte"><h2>${esc(g.gruppe)}</h2>
+  const leute = (g.stand || []).find((x) => /^Teilnehmer/i.test(x.name));
+  const info = k === 'fin-beitrag' ? finKurz(g).join(' · ') || 'Stand der Saison' : leute ? `${esc(leute.wert)} Teilnehmer:innen` : 'Stand';
+  $('finKopf').innerHTML = finKlapp('s:' + k, FIN_SYMBOL[k], esc(g.gruppe), info, `
       ${g.summe ? finKacheln(g.summe) : ''}${finStand(g)}
       ${g.text ? `<p class="hinweis klein">${esc(g.text)}</p>` : ''}
-      ${k === 'fin-beitrag' ? '<p class="hinweis klein">Hier entsteht jeder Eintrag durch Abhaken: „bezahlt“ setzt den Haken beim Mitglied, noch einmal tippen nimmt ihn zurück.</p>'
-    : '<p class="hinweis klein">Die Ausgaben fürs Camp trägst du in der <a href="#finanzen/fin-camp">Übersicht</a> ein.</p>'}
-      ${finMonate(g)}${standZeile(r, ausGeraet)}</section>`;
+      ${k === 'fin-beitrag' ? '' : '<p class="hinweis klein">Die Ausgaben fürs Camp trägst du in der <a href="#finanzen/fin-camp">Übersicht</a> ein.</p>'}
+      ${finMonate(g)}${standZeile(r, ausGeraet)}`);
 }
 
 /** Offene Anträge in der Karte ihrer Gruppe – sie sind noch nicht gebucht. */
@@ -5861,45 +5941,75 @@ function finAntraegeZeigen(r) {
   });
 }
 
+/** 0.9.87: vorbereiteter Text für „Nachricht senden“ (öffnet die Nachrichten-App, gesendet wird erst dort). */
+function beitragSmsLink(x) {
+  const t = telNummer(x.mobil);
+  if (!t) return '';
+  const text = `Hallo! Laut unserer Mitgliederliste ist für ${x.name} noch offen: ${x.posten.map((p) => `${p.text} ${euro(p.betrag)}`).join(', ')}. Falls schon überwiesen, bitte einfach ignorieren. Liebe Grüße, USC Eugendorf Volleyball`;
+  return `sms:${t}?&body=${encodeURIComponent(text)}`;   // „?&“ verstehen iPhone und Android
+}
+
+/** 0.9.87 (Basti 25.12.): schmale Zeile, links drei Symbol-Knöpfe (E-Mail, Nachricht, bezahlt). Jeder weitere offene Posten hat eine eigene Zeile mit eigenem Haken. */
+function beitragZeile(x, darf) {
+  const sms = beitragSmsLink(x), kurz = (t) => esc(t.replace(/\s*\([^)]*\)/g, '').replace(/\s*Semester/, '\u00a0Sem.')), mehr = x.posten.length > 1;
+  const knopf = (symbol, text, rest) => `<button type="button" class="pb-knopf pb-knopf-umriss bo-knopf" aria-label="${esc(text)}" title="${esc(text)}" ${rest}>${ikon(symbol, 20)}</button>`;
+  const haken = (p) => knopf('bezahlt', `${p.text} von ${x.name} als bezahlt abhaken`, p.feld && darf ? `data-bezahlt="${esc(p.feld)}" aria-pressed="false"` : 'disabled');
+  return `<li data-id="${esc(x.id)}"><div class="bo-zeile"><div class="bo-knoepfe">
+        ${knopf('mail', x.hatEmail ? `E-Mail an ${x.name} vorbereiten` : `${x.name}: keine E-Mail eingetragen`, x.hatEmail ? 'data-mail' : 'disabled')}
+        ${sms ? `<a class="pb-knopf pb-knopf-umriss bo-knopf" data-sms href="${esc(sms)}" aria-label="Nachricht an ${esc(x.name)}" title="Nachricht senden">${ikon('blase', 20)}</a>` : knopf('blase', `${x.name}: keine Telefonnummer eingetragen`, 'disabled')}
+        ${haken(x.posten[0])}</div>
+      <div class="bo-text"><strong>${esc(x.name)}</strong><small><b>${esc(euro(mehr ? x.posten[0].betrag : x.offen))}</b> · ${esc(x.kader)} · ${kurz(x.posten[0].text)}</small></div></div>
+    ${x.posten.slice(1).map((p) => `<div class="bo-zeile"><div class="bo-knoepfe bo-nur">${haken(p)}</div><div class="bo-text"><small><b>${esc(euro(p.betrag))}</b> · ${kurz(p.text)}</small></div></div>`).join('')}
+    <div class="bo-entwurf"></div></li>`;
+}
+
 function beitraegeOffenLaden() {
   datenLaden('beitraegeoffen', 'beitraegeOffen', {}, (r, ausGeraet, fehler) => {
     const ziel = $('beitraegeOffen');
     if (!ziel) return;
-    if (!r) { ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2><p class="meldung fehler">${esc(fehler)}</p>`; return; }
-    ziel.innerHTML = `<h2>Offene Mitgliedsbeiträge</h2>
-      ${r.liste.length ? `<p><strong>${r.liste.length} Mitglieder · ${esc(euro(r.summe))}</strong></p>
-      <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>
-      <p class="hinweis klein">Angehakt = bekommt eine Erinnerung (nur mit E-Mail). Abwählen, wer keine bekommen soll. Bezahlt wird in der Mitgliederliste abgehakt.</p>
-      <form id="formBeitraege" class="formular">
-        <ul class="liste beitraege-liste">${r.liste.map((x) => `<li><label class="check"><input type="checkbox" name="id" value="${esc(x.id)}" ${x.hatEmail ? 'checked' : 'disabled'}>
-          <span><strong>${esc(x.name)}</strong> · ${esc(x.kader)}<br><span class="hinweis klein">${x.posten.map((p) => esc(p.text) + ' ' + esc(euro(p.betrag))).join(' · ')}${x.hatEmail ? '' : ' · keine E-Mail'}</span></span>
-          <strong>${esc(euro(x.offen))}</strong></label>${r.kannAbhaken ? `<div class="knopf-reihe">${x.posten.filter((p) => p.feld).map((p) => `<button type="button" class="knopf-mini beitrag-bezahlt" data-id="${esc(x.id)}" data-feld="${esc(p.feld)}">✓ ${x.posten.length > 1 ? esc(p.text) + ' ' : ''}bezahlt</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>
-        <button type="submit" class="knopf knopf-klein">Erinnerungen vorbereiten</button>
-        <p class="hinweis klein">Du siehst danach jede Mail als Entwurf und schickst sie selbst mit „Senden“ ab. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
-        <p class="meldung" role="status" aria-live="polite"></p>
-      </form>
-      <div id="beitraegeEntwuerfe"></div>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
-      ${standZeile(r, ausGeraet)}`;
-    const f = $('formBeitraege');
-    // 0.9.48: gleich hier abhaken (Haken in der Memberlist); ein zweiter Tipp nimmt ihn zurück
-    if (f) f.querySelectorAll('.beitrag-bezahlt').forEach((k) => k.addEventListener('click', async () => {
-      const x = r.liste.find((y) => y.id === k.dataset.id), wert = !k.classList.contains('an'), m = f.querySelector('.meldung'), text = k.textContent;
-      k.disabled = true; k.textContent = 'Wird gespeichert …';
-      const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: x.zeile, id: x.id, vorname: x.vorname, nachname: x.nachname, feld: k.dataset.feld, wert }, 60000);
+    if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
+    const mitMail = r.liste.filter((x) => x.hatEmail);
+    ziel.innerHTML = finKlapp('s:offen', 'bezahlt', 'Offene Mitgliedsbeiträge', r.liste.length ? `${r.liste.length} ${r.liste.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${esc(euro(r.summe))}` : 'nichts offen', `
+      ${r.liste.length ? `<p class="hinweis klein bo-legende"><span>${ikon('mail', 16)} E-Mail</span><span>${ikon('blase', 16)} Nachricht</span><span>${ikon('bezahlt', 16)} bezahlt</span></p>
+      <ul class="bo-liste">${r.liste.map((x) => beitragZeile(x, r.kannAbhaken)).join('')}</ul>
+      ${mitMail.length ? `<form id="formBeitraege" class="formular"><button type="submit" class="knopf knopf-klein">Alle per E-Mail erinnern (${mitMail.length})</button>
+        <p class="hinweis klein">Du siehst zuerst jede Mail als Entwurf und schickst sie einzeln mit „Senden“ ab. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
+        <p class="meldung" role="status" aria-live="polite"></p></form>
+      <div id="beitraegeEntwuerfe"></div>` : ''}
+      <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
+      ${standZeile(r, ausGeraet)}`, { gold: true });
+    const von = (k) => r.liste.find((y) => y.id === k.closest('li').dataset.id);
+    // Haken in der Memberlist; ein zweiter Tipp nimmt ihn zurück
+    ziel.querySelectorAll('[data-bezahlt]').forEach((k) => k.addEventListener('click', async () => {
+      const x = von(k), wert = k.getAttribute('aria-pressed') !== 'true', p = x.posten.find((y) => y.feld === k.dataset.bezahlt);
+      k.disabled = true;
+      const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: x.zeile, id: x.id, vorname: x.vorname, nachname: x.nachname, feld: p.feld, wert }, 60000);
       k.disabled = false;
       if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
-      m.textContent = a.ok ? `${x.name}: ${a.text}` : a.text || 'Das hat nicht geklappt.'; m.classList.toggle('fehler', !a.ok);
-      if (!a.ok) { k.textContent = text; return; }
-      if (wert) { k.dataset.text = text; k.textContent = '↺ rückgängig'; } else k.textContent = k.dataset.text;
-      k.classList.toggle('an', wert);
+      kurzMeldung(a.ok ? `${x.name}: ${a.text}${wert ? ' Noch einmal tippen macht es rückgängig.' : ''}` : a.text || 'Das hat nicht geklappt.', !a.ok);
+      if (!a.ok) return;
+      k.setAttribute('aria-pressed', String(wert));
+      k.title = wert ? 'rückgängig' : 'als bezahlt abhaken'; k.setAttribute('aria-label', `${p.text} von ${x.name} ${wert ? 'ist bezahlt, rückgängig machen' : 'als bezahlt abhaken'}`);
+      k.closest('.bo-zeile').classList.toggle('bo-fertig', wert);
       cacheVerwerfen('beitraegeoffen', 'finanzen', 'mitglieder');
     }));
+    ziel.querySelectorAll('[data-mail]').forEach((k) => k.addEventListener('click', async () => {
+      const box = k.closest('li').querySelector('.bo-entwurf');
+      if (box.innerHTML) { box.innerHTML = ''; return; }   // zweiter Tipp schließt den Entwurf
+      k.disabled = true; box.innerHTML = '<p class="hinweis klein">Entwurf wird vorbereitet …</p>';
+      const v = await api('beitraegeVorschau', { token: lesen(SPEICHER.token), ids: [von(k).id] }, 180000);
+      k.disabled = false;
+      if (v.fehler === 'SITZUNG') { sitzungBeenden(v.text); return; }
+      if (v.ok && v.mails.length) beitraegeEntwuerfeZeigen(v.mails, box);
+      else { box.innerHTML = ''; kurzMeldung(v.text || 'Hier ist nichts mehr offen.', true); }
+    }));
+    const f = $('formBeitraege');
     if (f) f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const ids = [...f.querySelectorAll('input[name=id]:checked')].map((c) => c.value);
-      if (!ids.length) { f.querySelector('.meldung').textContent = 'Niemand ausgewählt.'; return; }
+      const ids = mitMail.filter((x) => { const h = [...ziel.querySelectorAll(`li[data-id="${CSS.escape(x.id)}"] [data-bezahlt]`)]; return !h.length || h.some((k) => k.getAttribute('aria-pressed') !== 'true'); }).map((x) => x.id);
+      if (!ids.length) { f.querySelector('.meldung').textContent = 'Niemand mehr offen.'; return; }
       schreibAnfrage(f, 'beitraegeVorschau', { ids }, (v) => {
-        f.querySelector('.meldung').textContent = `${v.mails.length} Entwurf${v.mails.length === 1 ? '' : 'e'} bereit – bitte prüfen und einzeln senden.` + ((v.ohneEmail || []).length ? ' Ohne E-Mail: ' + v.ohneEmail.join(', ') : '');
+        f.querySelector('.meldung').textContent = `${v.mails.length} Entwurf${v.mails.length === 1 ? '' : 'e'} bereit – bitte prüfen und einzeln senden.`.replace('Entwurfe', 'Entwürfe');
         beitraegeEntwuerfeZeigen(v.mails);
       }, 180000);
     });
@@ -6039,18 +6149,15 @@ async function starten() {
   }
 }
 
+// Finanzkarten: merken, was offen ist („toggle“ steigt nicht auf, daher in der Einfangphase); Links öffnen ihr Ziel gleich mit
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details[data-auf]')) finOffen[d.open ? 'add' : 'delete'](d.dataset.auf); }, true);
+document.addEventListener('click', (e) => { const a = e.target.closest('a[data-oeffnet]'); if (a) a.dataset.oeffnet.split(' ').forEach((x) => finOffen.add(x)); }, true);
 window.addEventListener('online', () => { offlineAnzeigen(false); nochmalLaden(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) nochmalLaden(); });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-nochmal]')) nochmalLaden(); });
 starten();
 
 // ═════════════════════════════ 0.9.6 Trainergehalt (Obmann-Ansicht, Tab Finanzen) ═════════════════════════════
-
-/** 0.9.86: Sätze und Kader-Bonus stehen zugeklappt unter den PRAE-Freigaben; die Kosten selbst zeigt die Übersicht. */
-function seiteGehalt(offen) {
-  return `<details class="tr-knoten gehalt-klapp" id="gehaltKlapp"${offen ? ' open' : ''}><summary><strong>Trainergehalt: Sätze und Kader-Bonus</strong></summary>
-    <div id="gehaltInhalt"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div></details>`;
-}
 
 function gehaltBetrag(x) { return Number(x || 0).toFixed(2).replace('.', ','); }
 
@@ -6062,20 +6169,19 @@ function gehaltLaden() {
     const aus = r.kannAendern ? '' : ' disabled';
     const feld = (art, x, name, f, wert) => `<input class="gehalt-feld" inputmode="decimal" data-art="${art}" data-zeile="${x.zeile}" data-name="${esc(name)}" data-feld="${f}" value="${esc(gehaltBetrag(wert))}" aria-label="${esc(name)} ${f}"${aus}>`;
     const tr = r.trainer;
-    ziel.innerHTML = `<section class="karte"><h2>Stundensatz je Trainer-Rolle</h2>
+    ziel.innerHTML = finUnter('u:rollen', 'person', 'Stundensätze je Rolle', `${r.rollen.length} ${r.rollen.length === 1 ? 'Rolle' : 'Rollen'}`, `
         <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Trainer-Rolle</th><th>€ / Std.</th><th>Turniertag €</th></tr></thead>
-        <tbody>${r.rollen.slice().sort((x, y) => (/urgestein/i.test(y.rolle) ? 1 : 0) - (/urgestein/i.test(x.rolle) ? 1 : 0)).map((x) => `<tr><th scope="row">${esc(x.rolle)}</th><td>${feld('rolle', x, x.rolle, 'stundensatz', x.stundensatz)}</td><td>${feld('rolle', x, x.rolle, 'turniertag', x.turniertag)}</td></tr>`).join('')}</tbody></table></div></section>
-      <section class="karte"><h2>Bonus je Kader</h2>
+        <tbody>${r.rollen.slice().sort((x, y) => (/urgestein/i.test(y.rolle) ? 1 : 0) - (/urgestein/i.test(x.rolle) ? 1 : 0)).map((x) => `<tr><th scope="row">${esc(x.rolle)}</th><td>${feld('rolle', x, x.rolle, 'stundensatz', x.stundensatz)}</td><td>${feld('rolle', x, x.rolle, 'turniertag', x.turniertag)}</td></tr>`).join('')}</tbody></table></div>`)
+      + finUnter('u:bonus', 'plus', 'Bonus je Kader', `${r.kader.length} Kader`, `
         <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Kader</th><th>Bonus / h €</th><th>bezahlt</th></tr></thead>
         <tbody>${r.kader.map((x) => `<tr><th scope="row">${esc(x.kader)}</th><td>${feld('kader', x, x.kader, 'bonus', x.bonus)}</td>
           <td class="mitte"><input type="checkbox" class="gehalt-feld" data-art="kader" data-zeile="${x.zeile}" data-name="${esc(x.kader)}" data-feld="bezahlt" ${x.bezahlt ? 'checked' : ''} aria-label="${esc(x.kader)} bezahlt"${aus}></td></tr>`).join('')}</tbody></table></div>
-        <p class="hinweis klein">${r.kannAendern ? 'Änderung speichert sofort im Tab Finanzen; die Trainerdateien übernehmen die Sätze automatisch. „bezahlt“ aus = Trainer:innen spielen dort selbst, kein Stundensatz.' : 'Nur ansehen – ändern kann der Obmann.'}</p>
-        <p class="meldung" id="gehaltMeldung" role="status" aria-live="polite"></p></section>
-      ${tr && tr.zeilen.length ? `<section class="karte"><h2>Sätze je Trainer:in (berechnet)</h2>
+        <p class="hinweis klein">${r.kannAendern ? 'Änderung speichert sofort im Tab Finanzen; die Trainerdateien übernehmen die Sätze automatisch. „bezahlt“ aus = Trainer:innen spielen dort selbst, kein Stundensatz.' : 'Nur ansehen – ändern kann der Obmann.'}</p>`)
+      + (tr && tr.zeilen.length ? finUnter('u:saetze', 'diagramm', 'Sätze je Trainer:in', `${tr.zeilen.length} Trainer:innen, berechnet`, `
         <div class="tabelle-scroll"><table class="tabelle"><thead><tr>${tr.kopf.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
         <tbody>${tr.zeilen.map((z) => `<tr>${z.map((v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>
-        <p class="hinweis klein">Nur lesen – rechnet das Sheet aus Rolle und Kader-Bonus.</p></section>` : ''}
-      <section class="karte">${standZeile(r, ausGeraet)}</section>`;
+        <p class="hinweis klein">Nur lesen – rechnet das Sheet aus Rolle und Kader-Bonus.</p>`) : '')
+      + `<p class="meldung" id="gehaltMeldung" role="status" aria-live="polite"></p>${standZeile(r, ausGeraet)}`;
     if (!r.kannAendern) return;
     ziel.querySelectorAll('.gehalt-feld').forEach((el) => el.addEventListener('change', async () => {
       const m = $('gehaltMeldung');
@@ -7241,39 +7347,6 @@ function alertMeldung(ziel, text) {
 
 // ── 0.9.16: „Einfügen“ wie in WhatsApp: Datei, Bild oder Dokument scannen (Kamera → PDF, mehrere Seiten) ──
 
-// 0.9.36 (Basti 19.12.): Knöpfe im Stil des Profilbild-Knopfs, schlanke Linien-Symbole statt Emojis
-const IKON = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  oeffnen: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-  hemd: '<path d="M20.4 5.5 16 3a4 4 0 0 1-8 0L3.6 5.5a1 1 0 0 0-.5 1.2l1 3.3H7v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V10h2.9l1-3.3a1 1 0 0 0-.5-1.2Z"/>',
-  raute: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
-  pfeil: '<path d="m9 6 6 6-6 6"/>',
-  haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
-  datei: '<path d="M21 11.5 12.6 19.9a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
-  bild: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
-  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-  stift: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 19 4 20ZM14 6.5l3.5 3.5"/>',
-  weg: '<path d="M5 7h14M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
-  telefon: '<path d="M21 16.4v2.8a1.8 1.8 0 0 1-2 1.8A17.6 17.6 0 0 1 3 5a1.8 1.8 0 0 1 1.8-2h2.8a1.5 1.5 0 0 1 1.5 1.3c.1.9.4 1.8.7 2.6a1.5 1.5 0 0 1-.4 1.6L8.2 9.7a14 14 0 0 0 6.1 6.1l1.2-1.2a1.5 1.5 0 0 1 1.6-.4c.8.3 1.7.6 2.6.7a1.5 1.5 0 0 1 1.3 1.5Z"/>',
-  kontakt: '<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/>',
-  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
-  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  kalender: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
-  glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-  feedback: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 9.5h8M8 12.5h5"/>',
-  teilen: '<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5.5v9h13v-9H17"/>',
-  senden: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/>',
-  punkte: '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/>',
-  nummern: '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V8M4 8h3M4 10.5h2.5a.8.8 0 0 1 .5 1.4L4 14h3M4 16.5h2.7a.9.9 0 0 1 0 1.8H5.2h1.5a.9.9 0 0 1 0 1.8H4"/>',
-  einruecken: '<path d="M11 6h10M11 12h10M11 18h10M3 8l4 4-4 4"/>',
-  ausruecken: '<path d="M11 6h10M11 12h10M11 18h10M7 8l-4 4 4 4"/>',
-  zitat: '<path d="M5 8h5v5H7l-1 4M14 8h5v5h-3l-1 4"/>',
-  linie: '<path d="M3 12h18M7 7h10M7 17h10" opacity=".9"/>',
-  radieren: '<path d="M4 7V5h12v2M10 5 7 19M5 19h6M15 13l6 6M21 13l-6 6"/>',
-  rueck: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-  vor: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'
-};
 function ikon(name, gr) {
   return `<svg viewBox="0 0 24 24" width="${gr || 18}" height="${gr || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IKON[name]}</svg>`;
 }
