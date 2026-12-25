@@ -100,9 +100,9 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
-## Update auf 0.9.100 (Obmann gibt Eltern zum Einkaufen frei) – enthält 0.9.99
+## Update auf 0.9.102 (Obmann gibt Eltern zum Einkaufen frei) – enthält die Wunschliste (0.9.99)
 
-Geändert: **App.gs** und **Verein.gs**. Ersetzen, speichern, neue Version bereitstellen. Die Web-App-Adresse zeigt danach `"version":"0.9.100"`.
+Geändert: **App.gs** und **Verein.gs**. Ersetzen, speichern, neue Version bereitstellen. Die Web-App-Adresse zeigt danach `"version":"0.9.102"`.
 
 ## Update auf 0.9.99 (Fanshop-Wunschliste) – setzt 0.9.92 voraus
 

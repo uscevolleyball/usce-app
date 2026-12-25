@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.100',
+  VERSION: '0.9.102',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -327,7 +327,7 @@ function appAusfuehren_(a) {
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
     case 'wunschliste':   return appMitSitzung_(a.token, function (b) { return appWunschliste_(b); });   // 0.9.99
     case 'wunschSetzen':  return appMitSitzung_(a.token, function (b) { return appWunschSetzen_(b, a); });
-    case 'shopFreigabe':  return appMitSitzung_(a.token, function (b) { return appShopFreigabe_(b); });   // 0.9.100
+    case 'shopFreigabe':  return appMitSitzung_(a.token, function (b) { return appShopFreigabe_(b); });   // 0.9.102
     case 'shopEntscheiden': return appMitSitzung_(a.token, function (b) { return appShopEntscheiden_(b, a); });
     case 'einstiegKind':  return appMitSitzung_(a.token, function (b) { return appEinstiegKind_(b, a); });   // 0.9.91
     case 'einstiegAnfrage': return appMitSitzung_(a.token, function (b) { return appEinstiegAnfrage_(b, a); });
@@ -651,7 +651,7 @@ function appShopFrei_(b) {
 
 // ── 0.9.99 (Basti 25.12.): Kinder kaufen nichts, sie setzen Artikel auf die Wunschliste ──
 // Kaufen darf nur, wer eine eigene E-Mail-Adresse hat UND mindestens 16 ist, dazu Elternteile, die der Obmann einmal freigegeben hat
-// (0.9.100): „Mama“ oder „Papa“ könnte in der Einführung auch ein Kind mit eigener E-Mail-Adresse antippen. Kind-Zugänge per QR haben keine
+// (0.9.102): „Mama“ oder „Papa“ könnte in der Einführung auch ein Kind mit eigener E-Mail-Adresse antippen. Kind-Zugänge per QR haben keine
 // E-Mail und kaufen deshalb nie. Ist das Alter unbekannt, darf nur kaufen, wer im Verein eine Funktion hat (Trainer:in, Kassier, Obmann, Vorstand).
 // WICHTIG: Bestellen gibt es noch nicht. Jede künftige Bestell-Aktion muss zuerst appShopKonto_(b).kauf prüfen, nicht nur die App.
 // Wünsche: je Kind eine Skripteigenschaft „WUNSCH_<Mitglieds-ID>“ = [Artikelnummer, …].
@@ -725,7 +725,7 @@ function appWunschSetzen_(b, a) {
   return appWunschliste_(b, k);
 }
 
-// ── 0.9.100 (Basti 25.12.): Der Obmann gibt jedes Elternteil einmal zum Einkaufen frei ──
+// ── 0.9.102 (Basti 25.12.): Der Obmann gibt jedes Elternteil einmal zum Einkaufen frei ──
 // Angefragt wird erst, wenn Mama oder Papa zum ersten Mal „In den Warenkorb“ tippt. Offene Anfragen stehen in der Skripteigenschaft
 // SHOP_ANFRAGEN, die Entscheidung dauerhaft am Zugang (EIN_…: kauf = 'ok' | 'nein', kaufAm). Nach einem Nein geht eine neue Anfrage erst nach einer Woche.
 var APP_SHOP_ANFRAGEN = 'SHOP_ANFRAGEN', APP_SHOP_ANFRAGEN_MAX = 40, APP_SHOP_NEIN_TAGE = 7;
@@ -3389,7 +3389,7 @@ function appMitglieder_(b, a) {
   if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.elternAnfragen = appElternAnfragen_(o); } catch (x) { r.elternAnfragen = []; } }   // 0.9.91
-  if (obmann) { try { r.shopAnfragen = appShopAnfragen_(o); } catch (x) { r.shopAnfragen = []; } }   // 0.9.100
+  if (obmann) { try { r.shopAnfragen = appShopAnfragen_(o); } catch (x) { r.shopAnfragen = []; } }   // 0.9.102
   if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');

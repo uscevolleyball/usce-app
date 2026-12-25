@@ -98,7 +98,7 @@ const OBMANN = { name: 'Muster Olga', vorname: 'Olga', email: 'o@x.at', rollen: 
     ok(!p.fehler.length, `Mama/${ans}: keine JS-Fehler ` + p.fehler.join('|')); await p.context().close();
   }
 
-  // 0.9.100: Freigabe durch den Obmann
+  // 0.9.102: Freigabe durch den Obmann
   wuensche.M0201 = ['STD-02']; stand = '';
   p = await oeffnen(Object.assign({}, MAMA, { shopArt: 'eltern' }), 'fan'); await p.waitForSelector('#fsWunsch [data-freigabe]');
   await p.click('#fsWunsch [data-wz="STD-02"]'); await p.click('dialog.fs-dialog [data-freigabe]'); await p.waitForSelector('dialog.fs-dialog .fs-freigabe');
