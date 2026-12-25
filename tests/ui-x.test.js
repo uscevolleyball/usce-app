@@ -133,6 +133,16 @@ async function seite(browser, opt, b, init) {
       }
       document.querySelector('[data-vorlage="4"]').click(); return schlecht;
     });
+    // 0.9.105: Stapelkarten folgen dem Layout, sind einzeln einstellbar und immer lesbar
+    const sk = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('#layoutStapel .sk-karte.vorne')), z = (x) => '#' + x.match(/\d+/g).slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join(''); return [z(c.backgroundColor), z(c.color), z(getComputedStyle(document.querySelector('#layoutStapel i.an')).color)]; });
+    await page.click('[data-vorlage="1"]'); ok((await sk())[0] === '#650a25', name + ': Stapelkarten in der Farbe der Vorlage ' + await sk());
+    for (const f of ['#ffffff', '#0b5d2a', '#d5ae49']) {
+      await page.evaluate((v) => { const i = document.querySelector('#lo-stapel'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, f);
+      const w = await sk(), k = await page.evaluate(([a, b, c]) => [layoutHilfen.kontrast(a, b), layoutHilfen.kontrast(a, c)], w); ok(w[0] === f && k[0] >= 4.5 && k[1] >= 3, name + ': Stapelkarten ' + f + ' eingestellt und lesbar ' + k.map((x) => x.toFixed(1)));
+    }
+    ok(await page.evaluate(() => JSON.parse(localStorage.getItem('usce.layout')).karte) === '#650a25', name + ': übrige Farben bleiben');
+    await page.evaluate(() => document.getElementById('layoutStapel').scrollIntoView({ block: 'center' })); await page.screenshot({ path: `${OUT}/${name}-stapelfarbe.png` });
+    await page.click('[data-zurueck-feld="stapel"]'); ok((await sk())[0] === '#650a25', name + ': zurückgesetzt = wieder Kartenfarbe'); await page.click('[data-vorlage="4"]');
     ok(vorl.length === 0, name + ': jede Vorlage hell und dunkel passend und lesbar ' + vorl.join(', '));
     await page.evaluate(() => { const i = document.querySelector('#lo-karte'); i.value = '#2a1840'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForSelector('#layoutSpeichern:not([hidden]) #layoutName');

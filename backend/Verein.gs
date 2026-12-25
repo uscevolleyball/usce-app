@@ -3037,7 +3037,7 @@ function appKinderVon_(b) {
     var m = liste.filter(function (x) { return x.id === id; })[0];
     return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader, status: m.status } : null;
   }).filter(Boolean);
-  CacheService.getScriptCache().put(key, JSON.stringify(r), 600);
+  CacheService.getScriptCache().put(key, JSON.stringify(r), 180);   // 0.9.105: kurz, die Memberlist dahinter ist selbst schon bis zu 10 Minuten vorgehalten
   return r;
 }
 
@@ -3509,7 +3509,7 @@ function appKontoStatus_(b) {
   if (c) return c === '-' ? '' : c;
   var m = appMitgliederAlle_(appDatei_()).liste.filter(function (x) { return x.id === id; })[0];
   var st = m ? m.status : '';
-  CacheService.getScriptCache().put(key, st || '-', 600);
+  CacheService.getScriptCache().put(key, st || '-', 180);   // 0.9.105: kurz, die Memberlist dahinter ist selbst schon bis zu 10 Minuten vorgehalten
   return st;
 }
 
@@ -3889,21 +3889,44 @@ function appStandardPersonen_(o) {
   return (APP_MEMO._stdP = out);
 }
 
+/** Alle aus dem Kader dieses Termins, die nicht selbst geantwortet haben (Einträge aus appStandardPersonen_). */
+function appOhneAntwort_(o, t, zs) {
+  var ks = appListe_(t.kader);
+  if (!/^T\|/.test(String(t.id))) ks = ks.concat([String(t.training || '').trim()]);
+  var alle = appStandardPersonen_(o), merk = APP_MEMO._stdJe = APP_MEMO._stdJe || {}, key = ks.join('|'), da = {};
+  // Neu im Kader: erst ab dem Tag, an dem die Person dazugekommen ist (ab = '' heißt: war immer dabei)
+  if (!merk[key]) merk[key] = alle.map(function (p) {
+    var ab = p.kader.filter(function (k) { return ks.indexOf(k) >= 0; }).map(function (k) { return APP_MEMO._stdNeu[p.mid + '|' + k] || ''; }).sort();
+    return ab.length ? { p: p, ab: ab[0] } : null;
+  }).filter(Boolean);
+  zs.forEach(function (x) { da[appNamensSchluessel_(x.name)] = true; });
+  return merk[key].filter(function (x) { return x.ab <= t.datum && !x.p.s.some(function (s) { return da[s]; }); }).map(function (x) { return x.p; });
+}
+
+/**
+ * 0.9.104 (Basti 25.12.): Wer aus dem Kader hat noch nicht geantwortet? Nur für Trainer:innen dieses Termins und den Obmann, die von dort aus
+ * eintragen können. Jede Person steht einmal in pool ({ k, n } wie bei den Köpfen), zurück kommen nur die Nummern – sonst würde die Antwort riesig.
+ * null = es gilt automatisch „zugesagt“, dann stehen alle schon bei den Zusagen.
+ */
+function appPool_(o, t, zs, std, pool) {
+  if (std === 'zu' || pool.aus) return null;
+  var nr = pool.nr = pool.nr || {}, spitz = appSpitznamenAlle_(), l;
+  try { l = appOhneAntwort_(o, t, zs); } catch (x) {   // Memberlist nicht lesbar: Termine trotzdem zeigen, nur ohne diese Liste
+    console.error('Kader ohne Antwort: ' + (x && x.message || x)); pool.aus = true; return null;
+  }
+  return l.map(function (p) {
+    if (!(p.h in nr)) nr[p.h] = pool.push({ k: p.h, n: spitz[p.h] || p.vorname || appVorname_(p.name) }) - 1;
+    return nr[p.h];
+  });
+}
+
 /** Zu-/Absagen eines Termins samt automatischer Antworten ({ …, auto: true, h }) für alle, die nicht selbst geantwortet haben. */
 function appZusagenVoll_(o, t, zs) {
   if (t.status && t.status !== 'geplant') return zs;
   var std = appStandardFuer_(o, t);
   if (std !== 'zu') return zs;
-  var ks = appListe_(t.kader);
-  if (!/^T\|/.test(String(t.id))) ks = ks.concat([String(t.training || '').trim()]);
-  var da = {};
-  zs.forEach(function (x) { da[appNamensSchluessel_(x.name)] = x; });
   var out = zs.slice();
-  appStandardPersonen_(o).forEach(function (p) {
-    var treffer = p.kader.filter(function (k) { return ks.indexOf(k) >= 0; });
-    // Neu im Kader: erst ab dem Tag, an dem die Person dazugekommen ist
-    if (!treffer.some(function (k) { var am = APP_MEMO._stdNeu[p.mid + '|' + k]; return !am || am <= t.datum; })) return;
-    if (p.s.some(function (s) { return da[s]; })) return;
+  appOhneAntwort_(o, t, zs).forEach(function (p) {
     out.push({ zeile: 0, name: p.name, vorname: p.vorname, email: p.email, antwort: 'zu', kommentar: '', grund: '', zeit: '', training: String(t.training || ''), spaet: false, auto: true, h: p.h, mid: p.mid });
   });
   return out;
@@ -6267,12 +6290,14 @@ function appDarfUmtragen_(o, w, b) {
 
 /**
  * Trainer:in oder Obmann zieht eine Person von „Zusagen“ nach „Absagen“ oder zurück (Basti 21.12.).
- * a = { id, k (Personen-Schlüssel aus koepfe), antwort: 'zu' | 'ab', grund }. Geht auch nach Trainingsbeginn (bis 14 Tage zurück),
+ * 0.9.104 (Basti 25.12.): auch für Personen aus dem Kader, die noch nicht geantwortet haben (z. B. weil ein Elternteil Bescheid gibt),
+ * und mit antwort 'offen' wieder zurück auf „noch keine Antwort“.
+ * a = { id, k (Personen-Schlüssel aus koepfe bzw. pool), antwort: 'zu' | 'ab' | 'offen', grund }. Geht auch nach Trainingsbeginn (bis 14 Tage zurück),
  * weil oft erst in der Halle klar ist, wer da ist. Jede Änderung landet im Tab „App-Protokoll“ und die Person bekommt eine Nachricht.
  */
 function appZusageSetzen_(b, a) {
-  var antwort = a.antwort === 'zu' || a.antwort === 'ab' ? a.antwort : '', id = String(a.id || '').trim(), k = String(a.k || '');
-  if (!antwort || !id || !/^[0-9a-f]{24}$/.test(k)) return appFehler_('EINGABE', 'Ungültige Angaben. Bitte neu laden.');
+  var antwort = a.antwort === 'zu' || a.antwort === 'ab' ? a.antwort : '', offen = a.antwort === 'offen', id = String(a.id || '').trim(), k = String(a.k || '');
+  if ((!antwort && !offen) || !id || !/^[0-9a-f]{24}$/.test(k)) return appFehler_('EINGABE', 'Ungültige Angaben. Bitte neu laden.');
   var grund = antwort === 'ab' && APP_ABSAGE_GRUENDE[a.grund] ? String(a.grund) : '';
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), iso, titel, datumText, termin;
   if (/^T\|/.test(id)) {
@@ -6291,7 +6316,7 @@ function appZusageSetzen_(b, a) {
   }
   if (!iso || iso < appIso_(new Date(appHeute_().getTime() - APP_RUECKBLICK_TAGE * 86400000))) return appFehler_('STATUS', 'Umtragen geht bis ' + APP_RUECKBLICK_TAGE + ' Tage nach dem Termin.');
   datumText = appDeText_(appDatum_(iso));
-  var lock = LockService.getScriptLock(), z = null, zeile = 0;
+  var lock = LockService.getScriptLock(), z = null, zeile = 0, wort = { zu: 'Zusage', ab: 'Absage', '': 'keine Antwort' };
   lock.waitLock(20000);
   try {
     var s = appZusagenTab_(o);
@@ -6299,25 +6324,34 @@ function appZusageSetzen_(b, a) {
       if (String(x[0]).trim() === id && appKeyHash_(appPersonKey_(x[4], String(x[3]).trim())) === k) { z = x; zeile = APP.R0 + i; }
     });
     var auto = !z || (z[5] !== 'zu' && z[5] !== 'ab');
-    if (auto) {   // 0.9.67: noch keine eigene Antwort – die Person steht nur automatisch in der Liste
-      var x = appZusagenVoll_(o, termin, appZusagenLesen_(o)[id] || []).filter(function (y) { return y.auto && y.h === k; })[0];
-      if (!x) return appFehler_('EINGABE', 'Antwort nicht gefunden. Bitte neu laden.');
-      z = [id, datumText, titel, x.name, x.email, x.antwort, '', '', '', false];
+    var std = appStandardFuer_(o, termin), zs = appZusagenLesen_(o)[id] || [];
+    if (auto) {   // noch keine eigene Antwort: automatisch zugesagt (0.9.67) oder uneingetragen (0.9.104)
+      var x = appOhneAntwort_(o, termin, zs).filter(function (y) { return y.h === k; })[0];
+      if (!x) return appFehler_('EINGABE', 'Diese Person ist hier nicht (mehr) in der Liste. Bitte neu laden.');
+      z = [id, datumText, titel, x.name, x.email, std === 'zu' ? 'zu' : '', '', '', '', false];
       if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
+    }
+    if (offen) {
+      if (std === 'zu') return appFehler_('STATUS', 'Hier gilt jede:r ohne eigene Antwort automatisch als zugesagt.');
+      if (!z[5]) return { ok: true, antwort: '', text: String(z[3]) + ' hat noch keine Antwort.' };
+      // Schnuppergäste und Ehemalige stehen nicht im Kader: Ohne Antwort wären sie aus der Liste verschwunden
+      if (!appOhneAntwort_(o, termin, zs.filter(function (y) { return y.zeile !== zeile; })).some(function (y) { return y.h === k; }))
+        return appFehler_('STATUS', String(z[3]) + ' gehört nicht zum Kader und kann nur zu- oder abgesagt sein.');
     }
     if (z[5] === antwort) return { ok: true, antwort: antwort, text: String(z[3]) + ' steht schon bei den ' + (antwort === 'zu' ? 'Zusagen.' : 'Absagen.') };
     if (auto) s.getRange(zeile, 1, 1, 5).setValues([z.slice(0, 5)]);
-    s.getRange(zeile, 6, 1, 5).setValues([[antwort, 'umgetragen von ' + b.name, new Date(), grund, antwort === 'zu' && z[9] === true]]);
+    s.getRange(zeile, 6, 1, 5).setValues([[antwort, offen ? '' : (z[5] ? 'umgetragen' : 'eingetragen') + ' von ' + b.name, new Date(), grund, antwort === 'zu' && z[9] === true]]);
     var p = o.getSheetByName(APP_TAB_PROTOKOLL) || appBlatt_(o, APP_TAB_PROTOKOLL, 'Von Trainer:innen oder Obmann umgetragene Zu- und Absagen (aus der App)', APP_KOPF_PROTOKOLL, [130, 110, 95, 180, 180, 80, 80, 130, 180]);
     p.getRange(Math.max(p.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_PROTOKOLL.length).setValues([[new Date(), id, datumText, titel, String(z[3]),
-      (z[5] === 'zu' ? 'Zusage' : 'Absage') + (auto ? ' (automatisch)' : ''), antwort === 'zu' ? 'Zusage' : 'Absage', grund ? APP_ABSAGE_GRUENDE[grund] : '', b.name]]);
+      wort[z[5]] + (auto && z[5] ? ' (automatisch)' : ''), wort[antwort], grund ? APP_ABSAGE_GRUENDE[grund] : '', b.name]]);
   } finally {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
-  if (appEmail_(z[4]) !== b.email) appPushAn_([z[4]], { titel: titel + ' am ' + datumText, text: String(z[3]) + ' wurde von ' + b.name + ' auf „' + (antwort === 'zu' ? 'zugesagt' : 'abgesagt') + '“ gestellt' + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '.',
+  var stand = { zu: 'zugesagt', ab: 'abgesagt', '': 'noch keine Antwort' }[antwort];
+  if (z[4] && appEmail_(z[4]) !== b.email) appPushAn_([z[4]], { titel: titel + ' am ' + datumText, text: String(z[3]) + ' wurde von ' + b.name + ' auf „' + stand + '“ gestellt' + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '.',
     url: './#termine', tag: 'umtragen-' + id });
-  return { ok: true, antwort: antwort, text: String(z[3]) + ': ' + (antwort === 'zu' ? 'zugesagt' : 'abgesagt') + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '. Im Protokoll vermerkt.' };
+  return { ok: true, antwort: antwort, text: String(z[3]) + ': ' + stand + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '. Im Protokoll vermerkt.' };
 }
 
 // Social Media (Basti 21.12.): freiwillige Links im eigenen Profil. Nur bekannte Plattformen, ohne Tracking-Parameter; gespeichert je
