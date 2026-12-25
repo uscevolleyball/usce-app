@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.89';
+const APP_VERSION = '0.9.90';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1144,7 +1144,6 @@ STAPEL_IKON.mitglieder = STAPEL_IKON.team;
 // 0.9.36 (Basti 19.12.): Knöpfe im Stil des Profilbild-Knopfs, schlanke Linien-Symbole statt Emojis
 const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sofort gezeichnet werden
   euro: '<circle cx="12" cy="12" r="9"/><path d="M15.5 9.2a4 4 0 1 0 0 5.6M7 11h5.5M7 13.4h5"/>',
-  bezahlt: '<path d="M11 7.2a5 5 0 1 0 0 9.6M2.5 10.6H9M2.5 13.4h6M13.5 13l3 3 5.5-7"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/>',
   blase: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
   stern: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
@@ -1351,7 +1350,7 @@ function naviStapel(n) {
 // Waagrecht wischen auf der Seite = nächster/voriger Reiter im aktiven Stapel. Was selbst seitlich wischt, hat Vorrang:
 // Update-Karten, Wochenraster, Bildergalerien, Filterleisten, Eingabefelder, alles mit eigener waagrechter Scrollleiste.
 // Senkrecht scrollt die Seite wie gewohnt (Richtung wird nach den ersten Pixeln festgelegt).
-const EIGENES_WISCHEN = '[data-eigenes-wischen], .um-kopf, .neu-bahn, .wr-wisch, .fs-galerie, .fs-filter, .reiter-leiste, input, textarea, select, canvas, dialog, .zeichenfeld, .tabelle-scroll';
+const EIGENES_WISCHEN = '.bo-schalter, [data-eigenes-wischen], .um-kopf, .neu-bahn, .wr-wisch, .fs-galerie, .fs-filter, .reiter-leiste, input, textarea, select, canvas, dialog, .zeichenfeld, .tabelle-scroll';
 
 function aktiverStapel() {
   return Array.from($('navi').querySelectorAll('a.stapel')).find((a) => a.classList.contains('aktiv')) || null;
@@ -2317,6 +2316,17 @@ function kurzMeldung(text, fehler) {
   m.addEventListener('click', () => m.remove());
   document.body.appendChild(m);
   setTimeout(() => m.remove(), fehler ? 12000 : 5000);
+}
+
+/** 0.9.90: Meldung mit „Rückgängig“ (8 Sekunden). */
+function meldungRueckgaengig(text, tun) {
+  document.querySelectorAll('.kurz-meldung').forEach((x) => x.remove());
+  const m = document.createElement('div');
+  m.className = 'kurz-meldung kurz-mit-knopf'; m.setAttribute('role', 'status');
+  m.innerHTML = `<span>${esc(text)}</span><button type="button">Rückgängig</button>`;
+  m.querySelector('button').addEventListener('click', () => { m.remove(); tun(); });
+  document.body.appendChild(m);
+  setTimeout(() => m.remove(), 8000);
 }
 
 function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => ['', '-voll'].forEach((z) => schreiben(DATEN_PREFIX + k + z, null))); }
@@ -3845,6 +3855,7 @@ async function mitgliederLaden(b) {
       vorname: h.dataset.vorname, nachname: h.dataset.nachname, feld: h.dataset.feld, wert: h.checked });
     h.disabled = false;
     if (!a.ok) h.checked = !h.checked;
+    else beitragWeg.delete(h.dataset.id + '|' + h.dataset.feld);   // 0.9.90
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
   }));
   ziel.querySelectorAll('.familie-form').forEach((f) => {
@@ -5555,7 +5566,7 @@ function kassaCampLaden(zielId = 'kassaInhalt') {
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
     const e = r.eckdaten || {}, anz = r.liste.filter((x) => x.anzahlung).length, rest = r.liste.filter((x) => x.rest).length;
     const rahmen = (inhalt) => (zielId === 'kassaInhalt' ? `<section class="karte"><h2>Camp-Zahlungen</h2>${inhalt}</section>`
-      : finKlapp('s:campzahlungen', 'bezahlt', 'Camp-Zahlungen', `${r.liste.length} angemeldet · ${anz} Anzahlung${anz === 1 ? '' : 'en'}`, inhalt, { gold: true }));
+      : finKlapp('s:campzahlungen', 'euro', 'Camp-Zahlungen', `${r.liste.length} angemeldet · ${anz} Anzahlung${anz === 1 ? '' : 'en'}`, inhalt, { gold: true }));
     ziel.innerHTML = rahmen(`
         ${r.freigegeben ? '' : '<p class="hinweis">Die Camp-Anmeldung ist noch nicht freigeschaltet.</p>'}
         ${r.kannSetzen ? '' : '<p class="hinweis klein">Nur ansehen – Camp-Zahlungen hakt der Obmann ab.</p>'}
@@ -5947,18 +5958,65 @@ function beitragGruppen(liste) {
     .map(([k, leute]) => ({ name: k || 'Ohne Kader', leute, summe: leute.reduce((s, x) => s + x.offen, 0) }));
 }
 
-/** 0.9.87 (Basti 25.12.): schmale Zeile, links drei Symbol-Knöpfe (E-Mail, Nachricht, bezahlt). Jeder weitere offene Posten hat eine eigene Zeile mit eigenem Haken. */
+/** Schmale Zeile, links E-Mail, Nachricht und (0.9.90, Basti 25.12.) der Schalter ✗ → ✓ für „bezahlt“. Jeder weitere offene Posten hat eine eigene Zeile mit eigenem Schalter. */
 function beitragZeile(x, darf) {
-  const sms = beitragSmsLink(x), kurz = (t) => esc(t.replace(/\s*\([^)]*\)/g, '').replace(/\s*Semester/, '\u00a0Sem.')), mehr = x.posten.length > 1, auch = String(x.kader || '').split(',').slice(1).map((k) => k.trim()).filter(Boolean).join(', ');   // der erste Kader steht in der Überschrift
+  const sms = beitragSmsLink(x), kurz = (t) => esc(t.replace(/\s*\([^)]*\)/g, '').replace(/\s*Semester/, '\u00a0Sem.')), auch = String(x.kader || '').split(',').slice(1).map((k) => k.trim()).filter(Boolean).join(', ');   // der erste Kader steht in der Überschrift
   const knopf = (symbol, text, rest) => `<button type="button" class="pb-knopf pb-knopf-umriss bo-knopf" aria-label="${esc(text)}" title="${esc(text)}" ${rest}>${ikon(symbol, 20)}</button>`;
-  const haken = (p) => knopf('bezahlt', `${p.text} von ${x.name} als bezahlt abhaken`, p.feld && darf ? `data-bezahlt="${esc(p.feld)}" aria-pressed="false"` : 'disabled');
+  const schalter = (p) => `<button type="button" class="bo-schalter" role="switch" aria-checked="false" aria-label="${esc(`${p.text} von ${x.name} bezahlt`)}" ${p.feld && darf ? `data-bezahlt="${esc(p.feld)}"` : 'disabled'}><span class="bo-ziel" aria-hidden="true">✓</span><span class="bo-griff" aria-hidden="true"></span></button>`;
   return `<li data-id="${esc(x.id)}"><div class="bo-zeile"><div class="bo-knoepfe">
         ${knopf('mail', x.hatEmail ? `E-Mail an ${x.name} vorbereiten` : `${x.name}: keine E-Mail eingetragen`, x.hatEmail ? 'data-mail' : 'disabled')}
         ${sms ? `<a class="pb-knopf pb-knopf-umriss bo-knopf" data-sms href="${esc(sms)}" aria-label="Nachricht an ${esc(x.name)}" title="Nachricht senden">${ikon('blase', 20)}</a>` : knopf('blase', `${x.name}: keine Telefonnummer eingetragen`, 'disabled')}
-        ${haken(x.posten[0])}</div>
-      <div class="bo-text"><strong>${esc(x.name)}</strong><small><b>${esc(euro(mehr ? x.posten[0].betrag : x.offen))}</b> · ${kurz(x.posten[0].text)}${auch ? ` · auch ${esc(auch)}` : ''}</small></div></div>
-    ${x.posten.slice(1).map((p) => `<div class="bo-zeile"><div class="bo-knoepfe bo-nur">${haken(p)}</div><div class="bo-text"><small><b>${esc(euro(p.betrag))}</b> · ${kurz(p.text)}</small></div></div>`).join('')}
+        ${schalter(x.posten[0])}</div>
+      <div class="bo-text"><strong>${esc(x.name)}</strong><small><b>${esc(euro(x.posten[0].betrag))}</b> · ${kurz(x.posten[0].text)}${auch ? ` · auch ${esc(auch)}` : ''}</small></div></div>
+    ${x.posten.slice(1).map((p) => `<div class="bo-zeile"><div class="bo-knoepfe bo-nur">${schalter(p)}</div><div class="bo-text"><small><b>${esc(euro(p.betrag))}</b> · ${kurz(p.text)}</small></div></div>`).join('')}
     <div class="bo-entwurf"></div></li>`;
+}
+
+/** 0.9.90: eben bezahlt gemeldete Posten (id|feld → Zeit). Kommt gleich danach noch eine ältere Antwort vom Server, taucht die Zeile nicht wieder auf. */
+const beitragWeg = new Map();
+function beitraegeAktuell(liste) {
+  beitragWeg.forEach((zeit, k) => { if (Date.now() - zeit > 120000) beitragWeg.delete(k); });
+  return liste.map((x) => {
+    const posten = x.posten.filter((p) => !beitragWeg.has(x.id + '|' + p.feld));
+    return posten.length === x.posten.length ? x : Object.assign({}, x, { posten, offen: posten.reduce((s, p) => s + p.betrag, 0) });
+  }).filter((x) => x.posten.length);
+}
+
+/** 0.9.90: Schalter ziehen. Umgelegt wird erst ab der Mitte, bloßes Antippen wackelt nur (sonst wäre ein Fehltipp gleich eine Zahlung). Tastatur und Vorlesehilfe lösen direkt aus. */
+function beitragSchalter(ziel, umgelegt) {
+  let zug = null;
+  const weite = (k) => k.clientWidth - k.querySelector('.bo-griff').offsetWidth - 6;
+  ziel.onpointerdown = (e) => {
+    const k = e.target.closest('.bo-schalter');
+    if (!k || k.disabled || e.button || !e.isPrimary || k.classList.contains('bo-an')) return;
+    zug = { k, x: e.clientX, id: e.pointerId, dx: 0 };
+    try { k.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+    k.classList.add('bo-zieht');
+  };
+  ziel.onpointermove = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    zug.dx = Math.max(0, Math.min(weite(zug.k), e.clientX - zug.x));
+    zug.k.style.setProperty('--zug', zug.dx + 'px');
+  };
+  const ende = (e, gilt) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const { k, dx } = zug; zug = null;
+    k.classList.remove('bo-zieht'); k.style.removeProperty('--zug');
+    if (gilt && dx > weite(k) / 2) umgelegt(k);
+    else if (gilt && dx < 4) { k.classList.remove('bo-wackelt'); void k.offsetWidth; k.classList.add('bo-wackelt'); }
+  };
+  ziel.onpointerup = (e) => ende(e, true);
+  ziel.onpointercancel = (e) => ende(e, false);
+}
+
+/** Zoomt Elemente immer kleiner, bis sie verschwinden; danach schließt sich die Lücke. */
+async function wegzoomen(teile, zeile) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !zeile.animate) return;
+  const warten = (a) => Promise.race([a.finished.catch(() => {}), new Promise((f) => setTimeout(f, 1200))]);
+  await Promise.all(teile.map((t) => warten(t.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.35)', opacity: .8, offset: .7 }, { transform: 'scale(0)', opacity: 0 }], { duration: 750, easing: 'ease-in', fill: 'forwards' }))));
+  if (teile[0] !== zeile) return;
+  zeile.style.overflow = 'hidden';
+  await warten(zeile.animate([{ height: zeile.offsetHeight + 'px' }, { height: 0, paddingTop: 0, paddingBottom: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }));
 }
 
 function beitraegeOffenLaden() {
@@ -5966,52 +6024,77 @@ function beitraegeOffenLaden() {
     const ziel = $('beitraegeOffen');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    const mitMail = r.liste.filter((x) => x.hatEmail);
-    ziel.innerHTML = finKlapp('s:offen', 'bezahlt', 'Offene Mitgliedsbeiträge', r.liste.length ? `${r.liste.length} ${r.liste.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${esc(euro(r.summe))}` : 'nichts offen', `
-      ${r.liste.length ? `<p class="hinweis klein bo-legende"><span>${ikon('mail', 16)} E-Mail</span><span>${ikon('blase', 16)} Nachricht</span><span>${ikon('bezahlt', 16)} bezahlt</span></p>
-      ${beitragGruppen(r.liste).map((g) => `<h3 class="bo-kader"><span>${esc(g.name)}</span><small>${g.leute.length} · ${esc(euro(g.summe))}</small></h3>
+    const aktuell = () => beitraegeAktuell(r.liste);
+    const kopfText = (l) => (l.length ? `${l.length} ${l.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${esc(euro(l.reduce((s, x) => s + x.offen, 0)))}` : 'nichts offen');
+    const gruppenText = (g) => `${g.leute.length} · ${esc(euro(g.summe))}`, mailText = (n) => `Alle per E-Mail erinnern (${n})`;
+    const zeichnen = () => {
+      const liste = aktuell(), mitMail = liste.filter((x) => x.hatEmail);
+      ziel.innerHTML = finKlapp('s:offen', 'euro', 'Offene Mitgliedsbeiträge', kopfText(liste), `
+      ${liste.length ? `<p class="hinweis klein bo-legende"><span>${ikon('mail', 16)} E-Mail</span><span>${ikon('blase', 16)} Nachricht</span><span><b class="bo-x">✗</b> nach rechts wischen = <b class="bo-ok">✓</b> bezahlt</span></p>
+      ${beitragGruppen(liste).map((g) => `<h3 class="bo-kader"><span>${esc(g.name)}</span><small>${gruppenText(g)}</small></h3>
       <ul class="bo-liste">${g.leute.map((x) => beitragZeile(x, r.kannAbhaken)).join('')}</ul>`).join('')}
-      ${mitMail.length ? `<form id="formBeitraege" class="formular"><button type="submit" class="knopf knopf-klein">Alle per E-Mail erinnern (${mitMail.length})</button>
+      ${mitMail.length ? `<form id="formBeitraege" class="formular"><button type="submit" class="knopf knopf-klein">${mailText(mitMail.length)}</button>
         <p class="hinweis klein">Du siehst zuerst jede Mail als Entwurf und schickst sie einzeln mit „Senden“ ab. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
         <p class="meldung" role="status" aria-live="polite"></p></form>
       <div id="beitraegeEntwuerfe"></div>` : ''}
       <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
       ${standZeile(r, ausGeraet)}`, { gold: true });
-    const von = (k) => r.liste.find((y) => y.id === k.closest('li').dataset.id);
-    // Haken in der Memberlist; ein zweiter Tipp nimmt ihn zurück
-    ziel.querySelectorAll('[data-bezahlt]').forEach((k) => k.addEventListener('click', async () => {
-      const x = von(k), wert = k.getAttribute('aria-pressed') !== 'true', p = x.posten.find((y) => y.feld === k.dataset.bezahlt);
-      k.disabled = true;
+      const f = $('formBeitraege');
+      if (f) f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        schreibAnfrage(f, 'beitraegeVorschau', { ids: aktuell().filter((x) => x.hatEmail).map((x) => x.id) }, (v) => {
+          f.querySelector('.meldung').textContent = `${v.mails.length} Entwurf${v.mails.length === 1 ? '' : 'e'} bereit – bitte prüfen und einzeln senden.`.replace('Entwurfe', 'Entwürfe');
+          beitraegeEntwuerfeZeigen(v.mails);
+        }, 180000);
+      });
+    };
+    /** Nach dem Wegzoomen nur das Nötige ändern, damit offene Entwürfe und die Scrollposition bleiben. */
+    const nachziehen = (li, id) => {
+      const liste = aktuell(), x = liste.find((y) => y.id === id), mails = liste.filter((y) => y.hatEmail).length, f = $('formBeitraege');
+      if (!li.isConnected) return;
+      if (!liste.length || (f && !mails)) { zeichnen(); return; }
+      const ul = li.parentElement, kopf = ul.previousElementSibling;
+      if (x) li.outerHTML = beitragZeile(x, r.kannAbhaken); else li.remove();
+      const g = beitragGruppen(liste).find((y) => y.name === kopf.querySelector('span').textContent);
+      if (g) kopf.querySelector('small').innerHTML = gruppenText(g); else { kopf.remove(); ul.remove(); }
+      ziel.querySelector('.fin-name small').innerHTML = kopfText(liste);
+      if (f && !f.querySelector('button').disabled) f.querySelector('button').textContent = mailText(mails);
+    };
+    const speichern = async (x, p, wert) => {
       const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: x.zeile, id: x.id, vorname: x.vorname, nachname: x.nachname, feld: p.feld, wert }, 60000);
-      k.disabled = false;
-      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
-      kurzMeldung(a.ok ? `${x.name}: ${a.text}${wert ? ' Noch einmal tippen macht es rückgängig.' : ''}` : a.text || 'Das hat nicht geklappt.', !a.ok);
-      if (!a.ok) return;
-      k.setAttribute('aria-pressed', String(wert));
-      k.title = wert ? 'rückgängig' : 'als bezahlt abhaken'; k.setAttribute('aria-label', `${p.text} von ${x.name} ${wert ? 'ist bezahlt, rückgängig machen' : 'als bezahlt abhaken'}`);
-      k.closest('.bo-zeile').classList.toggle('bo-fertig', wert);
-      cacheVerwerfen('beitraegeoffen', 'finanzen', 'mitglieder');
-    }));
-    ziel.querySelectorAll('[data-mail]').forEach((k) => k.addEventListener('click', async () => {
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return false; }
+      if (!a.ok) { kurzMeldung(a.text || 'Das hat nicht geklappt.', true); return false; }
+      if (wert) beitragWeg.set(x.id + '|' + p.feld, Date.now()); else beitragWeg.delete(x.id + '|' + p.feld);
+      cacheVerwerfen('beitraegeoffen', 'finanzen', 'mitglieder', 'profil');
+      return true;
+    };
+    const umgelegt = async (k) => {
+      const li = k.closest('li'), x = r.liste.find((y) => y.id === li.dataset.id), p = x.posten.find((y) => y.feld === k.dataset.bezahlt), stand = (an) => { k.classList.toggle('bo-an', an); k.setAttribute('aria-checked', String(an)); };
+      stand(true); k.classList.add('bo-speichert'); k.disabled = true;
+      const ok = await speichern(x, p, true);   // erst wenn der Haken in der Mitgliederliste steht, verschwindet die Zeile
+      k.classList.remove('bo-speichert');
+      if (!ok) { stand(false); k.disabled = false; return; }
+      meldungRueckgaengig(`${x.name}: ${p.text} ist bezahlt.`, async () => { if (await speichern(x, p, false)) { kurzMeldung(`${x.name}: ${p.text} ist wieder offen.`); if (ziel.isConnected) zeichnen(); } });
+      const zeile = k.closest('.bo-zeile'), rest = li.querySelectorAll('.bo-schalter:not(.bo-an)').length;
+      await wegzoomen(!rest ? [li] : zeile.querySelector('strong') ? [k, zeile.querySelector('small')] : [zeile], rest ? zeile : li);
+      if (beitragWeg.has(x.id + '|' + p.feld)) nachziehen(li, x.id);
+    };
+    zeichnen();
+    beitragSchalter(ziel, umgelegt);
+    ziel.onclick = async (e) => {
+      const s = e.target.closest('.bo-schalter');
+      if (s) { if (e.detail === 0 && !s.disabled && !s.classList.contains('bo-an')) umgelegt(s); return; }
+      const k = e.target.closest('[data-mail]');
+      if (!k) return;
       const box = k.closest('li').querySelector('.bo-entwurf');
       if (box.innerHTML) { box.innerHTML = ''; return; }   // zweiter Tipp schließt den Entwurf
       k.disabled = true; box.innerHTML = '<p class="hinweis klein">Entwurf wird vorbereitet …</p>';
-      const v = await api('beitraegeVorschau', { token: lesen(SPEICHER.token), ids: [von(k).id] }, 180000);
+      const v = await api('beitraegeVorschau', { token: lesen(SPEICHER.token), ids: [k.closest('li').dataset.id] }, 180000);
       k.disabled = false;
       if (v.fehler === 'SITZUNG') { sitzungBeenden(v.text); return; }
       if (v.ok && v.mails.length) beitraegeEntwuerfeZeigen(v.mails, box);
       else { box.innerHTML = ''; kurzMeldung(v.text || 'Hier ist nichts mehr offen.', true); }
-    }));
-    const f = $('formBeitraege');
-    if (f) f.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const ids = mitMail.filter((x) => { const h = [...ziel.querySelectorAll(`li[data-id="${CSS.escape(x.id)}"] [data-bezahlt]`)]; return !h.length || h.some((k) => k.getAttribute('aria-pressed') !== 'true'); }).map((x) => x.id);
-      if (!ids.length) { f.querySelector('.meldung').textContent = 'Niemand mehr offen.'; return; }
-      schreibAnfrage(f, 'beitraegeVorschau', { ids }, (v) => {
-        f.querySelector('.meldung').textContent = `${v.mails.length} Entwurf${v.mails.length === 1 ? '' : 'e'} bereit – bitte prüfen und einzeln senden.`.replace('Entwurfe', 'Entwürfe');
-        beitraegeEntwuerfeZeigen(v.mails);
-      }, 180000);
-    });
+    };
   });
 }
 
