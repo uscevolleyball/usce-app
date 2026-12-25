@@ -2,7 +2,7 @@
 // Daten aus Bastis Paket „USCV_Fanshop_Gesamt_V2“ (shop-katalog.json, Revision 2), Bilder unverändert in bilder/shop/.
 // Alles ist nur Vorschau: Bestellen ist bewusst nicht möglich („In den Warenkorb“ bleibt grau und ohne Funktion).
 // 0.9.52 (Basti 22.12.): keine Preise in der App; sichtbar nur für freigeschaltete Personen (b.shop, siehe appShopFrei_ in App.gs).
-// 0.9.97 (Basti 25.12.): Kinder haben statt „In den Warenkorb“ „Auf die Wunschliste“ (b.shopArt = 'wunsch'). Die Wünsche stehen im Fanshop
+// 0.9.98 (Basti 25.12.): Kinder haben statt „In den Warenkorb“ „Auf die Wunschliste“ (b.shopArt = 'wunsch'). Die Wünsche stehen im Fanshop
 // von Mama oder Papa (b.shopArt = 'kauf'). Wer kaufen darf, entscheidet der Server: appShopKonto_ in App.gs.
 // Lädt VOR app.js (app.js braucht die Reiter schon beim ersten Zeichnen); Hilfsfunktionen (esc, $, ikon …) kommen aus app.js.
 'use strict';
@@ -169,7 +169,7 @@ function shopHinweis() {
     </section>`;
 }
 
-// ── 0.9.97: Wunschliste ──
+// ── 0.9.98: Wunschliste ──
 let shopWuensche = null;       // { wem, art, artikel | kinder } – gilt nur für den Zugang (und das gewählte Kind), für den geladen wurde
 const shopWem = () => (benutzer ? [benutzer.email, benutzer.mitgliedsId, kindAktiv(benutzer), benutzer.shopArt].join('|') : '');
 const shopWunschStand = () => (shopWuensche && shopWuensche.wem === shopWem() ? shopWuensche : null);
