@@ -68,7 +68,7 @@ async function variante(browser, t, opt, thema) {
   await s.p.evaluate(() => { location.hash = '#kassa'; }); await s.p.waitForSelector('.kassa-qr'); await s.p.click('.kassa-qr[data-name="Neu Nora"]'); await s.p.waitForSelector('.kassa-qr-ziel .fehler');
   ok(/Neu Nora trägt sie im Profil/.test(await s.p.textContent('.kassa-qr-ziel .fehler:visible')), t + ': QR ohne IBAN erklärt, was fehlt'); await s.ctx.close();
   s = await seite(browser, opt, ['obmann', 'trainer', 'spieler'], 'kassier', 'kassa', thema); await s.p.waitForSelector('.kassa-offen'); await s.p.waitForTimeout(3500);
-  ok(!(await s.p.$('.kassa-qr')) && !(await s.p.$('[data-reiter-sprung="kassa-bank"]')) && !s.aufrufe.some((a) => a.aktion === 'kassaBank') && !s.fehler.length, t + ': Obmann ohne Bankdaten und Zahlungs-QR'); await s.ctx.close();
+  ok(!(await s.p.$('.kassa-qr')) && !(await s.p.$('[data-unter="kassa-bank"]')) && !!(await s.p.$('[data-unter="kassa-antraege"]')) && !s.aufrufe.some((a) => a.aktion === 'kassaBank') && !s.fehler.length, t + ': Obmann ohne Bankdaten und Zahlungs-QR'); await s.ctx.close();
 }
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

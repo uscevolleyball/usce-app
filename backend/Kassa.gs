@@ -298,7 +298,7 @@ function appKassaBeleg_(b, a) {
  */
 function appKassaBank_(b, a) {
   if (!appHatRolle_(b, 'kassier')) return appFehler_('ROLLE', 'Bankdaten sieht nur der Kassier.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), leute = appBankLeute_(o);
+  var o = appDatei_(), leute = appBankLeute_(o);   // 0.9.105: Datei nur öffnen, wenn der Vorrat nicht reicht
   if (!a || !a.name) return { ok: true, liste: [], personen: leute.map(appBankKopf_), konto: appKonto_(o), stand: new Date().toISOString() };   // liste: [] = ältere App-Stände stürzen nicht ab
   var p = leute.filter(function (x) { return appNorm_(x.name) === appNorm_(a.name); })[0];
   if (!p) return appFehler_('EINGABE', 'Person nicht gefunden.');

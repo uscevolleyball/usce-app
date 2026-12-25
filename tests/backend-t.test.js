@@ -35,6 +35,12 @@ function pruefen() {
   ANFRAGEN.forEach((a, i) => { const l = lese(a); pruef(l.summe <= 1, `${a.ansicht} ${a.aktion} nach dem Aufwärmen: ${JSON.stringify(l.je)}`);
     pruef(ohne(l.x) === frisch[i], `${a.ansicht} ${a.aktion}: aus dem Speicher gleich wie aus dem Sheet`); });
 
+  // 2b. 0.9.105: App-Start („ich“) liest nach dem Aufwärmen nur noch App-Benutzer frisch, auch wenn inzwischen jemand etwas gespeichert hat
+  [basti, sepp, rita].forEach((t) => { ctx.AppAufwaermen(); cache.set('gen', 'neu-' + t); const l = lese({ aktion: 'ich', token: t });
+    pruef(l.x.ok && Object.keys(l.je).every((n) => n === 'App-Benutzer' || n === 'App-Sitzungen') && l.je['App-Benutzer'] <= 1, 'ich nach dem Aufwärmen: ' + JSON.stringify(l.je));
+    kalt(); const f = lese({ aktion: 'ich', token: t }); pruef(ohne(f.x) === ohne(l.x), 'ich: gleich wie frisch'); pruef((f.je['Memberlist Saison 26/27'] || 0) <= 3, 'ich kalt: ' + JSON.stringify(f.je)); });
+
+  kalt(); ctx.AppAufwaermen();
   // 3. Direkt im Sheet geändert: erst nach dem nächsten Aufwärmen oder nach „Daten neu laden“ (nur Obmann / Vorstand)
   const anna = () => JSON.stringify(call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', kader: 'Kleinfeld' })), zAnna = ML2.z.find((z) => z[18] === 'M0001');
   zAnna[2] = 'Direktanna'; pruef(!/Direktanna/.test(anna()), 'Sheet-Änderung erscheint verzögert');

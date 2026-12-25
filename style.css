@@ -591,6 +591,7 @@ form.prae-eigen { margin-top: .3rem; }
 /* ── 0.9.0: Termine wie Klubraum ── */
 .tk-monat { margin: 18px 0 6px; font-size: 0.95rem; color: var(--gold); }
 .tk-tag { display: flex; gap: 10px; margin-bottom: 8px; scroll-margin-top: 90px; }
+#termineListe.rasch > .tk-tag:nth-of-type(n+10) { content-visibility: auto; contain-intrinsic-size: auto 120px; }   /* 0.9.105: app.js listeFertig */
 .tk-datum { width: 34px; flex: none; text-align: center; padding-top: 4px; color: var(--text-leise); line-height: 1.1; }
 .tk-datum span { display: block; font-size: 0.75rem; }
 .tk-datum strong { display: block; font-size: 1.15rem; color: var(--text); }
@@ -1748,6 +1749,11 @@ body .reiter-leiste.schiebt.schiebt a.unter-linse { transform: scale(1.12); colo
 .sk-liste { display: grid; gap: 1px; font-size: .74rem; line-height: 1.28; opacity: .85; }
 .sk-liste i { font-style: normal; }
 .sk-liste i.an { color: #e6c15a; font-weight: 700; }
+/* 0.9.105: kleine Vorschau der Stapelkarten im Menü „Layout“ */
+.lo-stapel { position: relative; height: 92px; margin: 2px 0 12px; }
+.lo-stapel .sk-karte { width: 96px; height: 80px; margin-left: -48px; padding: 14px 6px 6px; border-radius: 16px; box-shadow: 0 6px 14px rgba(0,0,0,.35); transform: translate(20px, 0) scale(.9); --dunkel: .3; }
+.lo-stapel .sk-karte:nth-child(2) { transform: translate(10px, 4px) scale(.95); --dunkel: .15; }
+.lo-stapel .sk-karte.vorne { transform: translate(0, 8px); --dunkel: 0; }
 /* 0.9.52: Karussell innerhalb eines Stapels – unter der oberen Reiterleiste */
 .stapel-karussell.sk-innen { bottom: auto; height: 186px; transform: translateY(-40px) scale(.8); transform-origin: 50% 0; }
 .stapel-karussell.sk-innen.an { transform: none; }

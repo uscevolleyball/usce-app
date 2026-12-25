@@ -11,6 +11,7 @@
     ['aktiv', 'Taste aktiv', 'gewählte Reiter, Hauptknöpfe'],
     ['inaktiv', 'Taste inaktiv', 'übrige Reiter und Knöpfe'],
     ['karte', 'Kartenhintergrund', 'Flächen der Karten'],
+    ['stapel', 'Stapelkarten', 'die Karten beim Ziehen der Tasten und Reiter'],   // 0.9.105 (Basti 25.12.); ohne eigene Farbe wie „karte“
     ['grund', 'Hintergrund', 'ganze Seite hinter den Karten']
   ];
   const VEREIN = 'Vereinslayout', LISTE = 'usce.layout.liste', NAME = 'usce.layout.name';
@@ -77,7 +78,7 @@
     const cs = getComputedStyle(document.documentElement);
     const v = (n) => cs.getPropertyValue(n).trim();
     const hell = document.documentElement.dataset.thema === 'hell';
-    const std = { linie: hell ? '#2e7d32' : v('--gold'), aktiv: v('--gold'), inaktiv: hell ? '#ffffff' : '#17301a', karte: v('--flaeche'), grund: v('--grund') };
+    const std = { linie: hell ? '#2e7d32' : v('--gold'), aktiv: v('--gold'), inaktiv: hell ? '#ffffff' : '#17301a', karte: v('--flaeche'), grund: v('--grund'), stapel: lesen().karte || '#10261a' };
     const w = lesen()[feld] || std[feld] || '#000000';
     return /^#[0-9a-f]{6}$/i.test(w) ? w : /^#[0-9a-f]{3}$/i.test(w) ? hex(rgb(w)) : '#000000';
   }
@@ -127,6 +128,13 @@
       s('.navi a:not(.aktiv) *', `color: ${t} !important;`);
       s('.navi a:not(.aktiv) .st-punkte i', `background: ${mischen(w.inaktiv, t, 0.55)} !important;`);
     }
+    const stapel = w.stapel || w.karte;
+    if (stapel) {   // Kartenstapel beim Ziehen (untere Tasten und obere Reiter), deckend, damit nichts durchscheint
+      const t = schrift(stapel), g = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d5ae49', ak = akzent(w.linie || g, stapel), hell = t === DUNKEL;
+      s(':root .sk-karte', `color: ${t}; border-color: ${mischen(stapel, t, 0.28)}; background: linear-gradient(165deg, rgba(255,255,255,${hell ? '.5' : '.14'}), rgba(255,255,255,0) 40%, rgba(255,255,255,${hell ? '.3' : '.06'})), ${stapel};`);
+      s(':root .sk-karte.vorne', `border-color: ${ak};`);
+      s(':root .sk-ikon, :root .sk-liste i.an', `color: ${ak};`);
+    }
     if (w.leiste) {   // nur Vorlagen: auch die grünen Vereinstöne an Leiste und Kartenrand ersetzen
       const rand = mischen(w.karte, schrift(w.karte), 0.18);
       s(WURZEL, `--rand: ${rand}; --glas-rand: ${rand};`);
@@ -145,6 +153,9 @@
     document.documentElement.classList.toggle('layout-eigen', Object.keys(w).length > 0);
   }
 
+  /** Vorschau der Stapelkarten im Menü – man sieht sie sonst nur beim Ziehen. */
+  const MUSTER = `<div class="lo-stapel" id="layoutStapel" aria-hidden="true"><span class="sk-karte"></span><span class="sk-karte"></span><span class="sk-karte vorne"><strong>Team</strong><span class="sk-liste"><i>Kader</i><i class="an">Trikot</i></span></span></div>`;
+
   function menueZeichnen() {
     const ziel = document.getElementById('layoutInhalt');
     if (!ziel) return;
@@ -161,7 +172,7 @@
       <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Vorlage wählen oder Farbe unten ändern = eigenes Layout.' : istVorlage(n) ? 'Vorlage „' + escH(n) + '“ – hell oder dunkel stellst du oben unter „Darstellung“ ein. Farbe ändern = eigenes Layout, das du unter einem Namen speichern kannst.' : 'Farben ändern und unter einem Namen speichern.'}</p>
       ${FELDER.map(([k, titel, info]) => `<div class="lo-zeile"><label for="lo-${k}"><strong>${titel}</strong><span>${info}</span></label>
         <span class="lo-wahl"><input type="color" id="lo-${k}" data-feld="${k}" value="${aktuelleFarbe(k)}">
-        <button type="button" class="lo-zurueck" data-zurueck-feld="${k}" aria-label="${titel} zurücksetzen"${w[k] ? '' : ' hidden'}>↺</button></span></div>`).join('')}
+        <button type="button" class="lo-zurueck" data-zurueck-feld="${k}" aria-label="${titel} zurücksetzen"${w[k] ? '' : ' hidden'}>↺</button></span></div>${k === 'stapel' ? MUSTER : ''}`).join('')}
       <form class="lo-speichern" id="layoutSpeichern"${verein ? ' hidden' : ''}>
         <label for="layoutName">Name für dein Layout</label>
         <input type="text" id="layoutName" maxlength="30" placeholder="z. B. Mein Grün" value="${istVorlage(n) ? '' : escH(n)}" required>
