@@ -1820,7 +1820,7 @@ button.mb-zelle.kz-druck { transform: scale(1.08); }
 .tr-team-knopf { min-height: 64px; padding: 8px 18px; border-radius: 22px; font-size: 1.1rem; }
 .tr-klapp { min-height: 54px; padding: 6px 16px; border-radius: 18px; margin-top: 10px; }
 .tr-team-knopf > svg, .tr-klapp > svg { color: var(--gold); flex: none; }
-.tr-team-knopf > span:not(.tr-pfeil), .tr-klapp > span:not(.tr-pfeil) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.tr-team-knopf > span:not(.tr-pfeil):not(.ava), .tr-klapp > span:not(.tr-pfeil) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .tr-team-knopf small, .tr-klapp small { display: block; font-weight: 500; font-size: .8rem; color: var(--text-leise); }
 .tr-pfeil { color: var(--gold); line-height: 0; flex: none; transition: transform .18s ease; }
 [data-tr-klapp][aria-expanded="true"] > .tr-pfeil { transform: rotate(90deg); }
