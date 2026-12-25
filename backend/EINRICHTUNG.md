@@ -100,6 +100,13 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.95 (Bankdaten beim Kassier) – setzt 0.9.92 voraus
+
+Geändert: nur **Kassa.gs** (App.gs, Verein.gs und Push.gs bleiben, die Server-Version zeigt weiter 0.9.92).
+
+1. Im Skript „USCE App API“ (Vereinskonto) den Inhalt von `Kassa.gs` durch die Datei aus `backend/` ersetzen und speichern.
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+
 ## Update auf 0.9.44 (Memberlist → App-Benutzer automatisch) – setzt 0.9.39–0.9.43 voraus
 
 1. `App.gs` und `Verein.gs` im Editor „USCE App API“ ersetzen, speichern.
