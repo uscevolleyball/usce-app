@@ -12,7 +12,8 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const ICH = { name: 'Kassa Karl', vorname: 'Karl', email: 'k@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind' };
-const BANK = { ok: true, stand: new Date().toISOString(), fehler: [], liste: [{ name: 'Müßig Jörg', kontoinhaber: 'Jörg Müßig', iban: 'AT611904300234573201', bic: 'XXXXATWW' }] };
+const BANK = { ok: true, stand: new Date().toISOString(), liste: [], personen: [{ name: 'Müßig Jörg' }, { name: 'Neu Nora' }], konto: null };
+const PERSON = { ok: true, name: 'Müßig Jörg', inhaber: 'Jörg Müßig', bank: 'Testbank', iban: 'AT611904300234573201', bic: '' };
 (async () => {
   const browser = await chromium.launch(), ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
@@ -20,15 +21,16 @@ const BANK = { ok: true, stand: new Date().toISOString(), fehler: [], liste: [{ 
   const fehler = [];
   /** art(n) sagt, was mit der n-ten Bank-Anfrage passiert: 'ab' = Verbindung reißt ab, 'html' = Fehlerseite statt Daten, sonst Antwort. */
   const oeffnen = async (art, ichAb) => {
-    const page = await ctx.newPage(), z = { bank: 0, schreiben: 0 }; page.on('pageerror', (e) => fehler.push(e.message));
+    const page = await ctx.newPage(), z = { bank: 0, schreiben: 0, person: [], artPerson: null }; page.on('pageerror', (e) => fehler.push(e.message));
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, (r) => {
       const a = JSON.parse(r.request().postData()), json = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
       if (a.aktion === 'feedback') { z.schreiben++; return r.abort(); }
       if (a.aktion === 'ich') return ichAb ? r.abort() : json({ ok: true, benutzer: ICH });
       if (a.aktion !== 'kassaBank') return ichAb ? r.abort() : json({ ok: true, news: [], liste: [], personen: [], bilder: {}, termine: [], rueckblick: [] });
+      if (a.name) { z.person.push(a.name); const y = (z.artPerson || (() => ''))(z.person.length); return y === 'ab' ? r.abort('connectionreset') : json(a.name === 'Neu Nora' ? { ok: true, name: a.name, inhaber: 'Nora Neu', bank: '', iban: '', bic: '' } : PERSON); }
       const x = art(++z.bank);
-      return x === 'ab' ? r.abort('connectionreset') : x === 'html' ? r.fulfill({ status: 500, contentType: 'text/html', body: '<html>Fehler</html>' }) : json(x === 'paket' ? { ok: true, stand: BANK.stand, liste: [], paket: Buffer.from(JSON.stringify({ liste: BANK.liste, fehler: [], konto: null })).toString('base64') } : x === 'kaputt' ? { ok: true, stand: BANK.stand, liste: [], paket: 'e30x' } : BANK);
+      return x === 'ab' ? r.abort('connectionreset') : x === 'html' ? r.fulfill({ status: 500, contentType: 'text/html', body: '<html>Fehler</html>' }) : json(x === 'alt' ? { ok: true, stand: BANK.stand, liste: [], paket: 'e30=' } : BANK);
     });
     await page.goto(URL0 + '#kassa-bank');
     return { page, z };
@@ -44,10 +46,15 @@ const BANK = { ok: true, stand: new Date().toISOString(), fehler: [], liste: [{ 
   await page.waitForSelector('[data-nochmal]', { timeout: 9000 }); ok(await page.isVisible('#offlineHinweis'), 'Offline-Leiste da');
   await page.waitForTimeout(300); ok(await page.evaluate(() => { const r = document.getElementById('offlineHinweis').getBoundingClientRect(); return [r.left + 5, r.left + r.width / 2, r.right - 5].every((x) => document.elementFromPoint(x, r.top + r.height / 2).id === 'offlineHinweis'); }), 'Offline-Leiste nicht verdeckt'); await page.screenshot({ path: `${OUT}/zq-offline.png` });
   heil = true; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForSelector('.kassa-bank'); ok(!(await page.isVisible('#offlineHinweis')), 'App wieder im Vordergrund: lädt von selbst, Leiste weg');
-  await page.close(); ({ page, z } = await oeffnen(() => 'paket'));   // 0.9.95: Bankdaten als Base64
-  await page.waitForSelector('.kassa-bank'); ok(/Müßig Jörg/.test(await page.textContent('.kassa-bank')) && /AT61 1904/.test(await page.textContent('.kassa-bank')), 'Paket ausgepackt, Umlaute richtig');
-  await page.close(); ({ page, z } = await oeffnen(() => 'kaputt'));
-  await page.waitForSelector('[data-nochmal]'); ok(/unvollständig/.test(await page.textContent('#kassaInhalt')), 'beschädigtes Paket: Meldung statt leerer Liste');
+  await page.close(); ({ page, z } = await oeffnen(() => ''));   // 0.9.96: Liste, Bankdaten erst beim Aufklappen
+  await page.waitForSelector('.bank-person'); await page.waitForTimeout(300); ok(!z.person.length && (await page.$$('.bank-person')).length === 2, 'Liste der Trainer:innen, noch keine Bankdaten angefragt');
+  z.artPerson = (n) => (n <= 3 ? 'ab' : ''); await page.click('.bank-person >> nth=0 >> summary'); await page.waitForSelector('.bank-person .fehler', { timeout: 9000 });
+  ok(await page.isVisible('.bank-person summary') && /unterbrochen/.test(await page.textContent('.bank-inhalt')), 'Fehler bei einer Person: nur in ihrer Karte, Liste bleibt');
+  await page.click('.bank-inhalt button'); await page.waitForSelector('.bank-inhalt .karte-zeile'); ok(/Jörg Müßig.*Testbank.*AT61 1904 3002 3457 3201/s.test(await page.textContent('.bank-inhalt')) && z.person.every((n) => n === 'Müßig Jörg'), 'nochmal: Bankdaten nur dieser Person');
+  await page.click('.bank-person >> nth=1 >> summary'); await page.waitForSelector('.bank-person >> nth=1 >> .karte-zeile'); ok(/fehlt/.test(await page.textContent('.bank-person >> nth=1')) && !(await page.$('.bank-person:nth-of-type(2) .kassa-kopie')), 'ohne Eintrag: „fehlt“');
+  await page.waitForTimeout(400); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/zq-bank.png` });
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nichts ragt hinaus'); ok(!(await page.evaluate(() => JSON.stringify(localStorage).includes('AT6119'))), 'IBAN nicht am Gerät');
+  await page.close(); ({ page, z } = await oeffnen(() => 'alt')); await page.waitForSelector('#kassaInhalt .fehler'); ok(/alte Version/.test(await page.textContent('#kassaInhalt')), 'alter Server: klarer Hinweis');
   ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
   await browser.close(); srv.close();
 })().catch((e) => { console.error(e); process.exit(1); });

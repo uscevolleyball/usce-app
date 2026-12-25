@@ -292,36 +292,43 @@ function appKassaBeleg_(b, a) {
 }
 
 /**
- * Bankdaten der Trainer:innen: aus dem Profil bzw. den Stammdaten der Trainerdateien (nicht gecacht; 0.9.55: alle Dateien gleichzeitig gelesen).
- * 0.9.65 (Basti 23.12.): nur noch für den Kassier, nicht mehr für den Obmann. Kontoinhaber:in = Name des Zugangs. Auch wer noch keine Trainerdatei hat, steht dabei.
+ * Bankdaten der Trainer:innen, nur für den Kassier (0.9.65), nie gecacht.
+ * 0.9.96 (Basti 25.12.): Ohne a.name nur die Liste der aktiven Trainer:innen, mit a.name die Karte „Bankdaten“ dieser einen Person – gelesen auf demselben
+ * Weg wie im Profil (appBankdaten_). Die frühere Sammelabfrage über alle Trainerdateien wurde am Server fertig, kam aber nie am Handy an.
  */
-function appKassaBank_(b) {
+function appKassaBank_(b, a) {
   if (!appHatRolle_(b, 'kassier')) return appFehler_('ROLLE', 'Bankdaten sieht nur der Kassier.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), td = appTrainerDateien_(o), liste = [], fehler = [], dabei = {};
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), leute = appBankLeute_(o);
+  if (!a || !a.name) return { ok: true, liste: [], personen: leute.map(function (x) { return { name: x.name }; }), konto: appKonto_(o), stand: new Date().toISOString() };   // liste: [] = ältere App-Stände stürzen nicht ab
+  var p = leute.filter(function (x) { return appNorm_(x.name) === appNorm_(a.name); })[0];
+  if (!p) return appFehler_('EINGABE', 'Person nicht gefunden.');
+  var d = p.email ? appBankAblage_(p.email) : null, stammName = '';
+  if (p.datei && (!d || !p.zugang)) {
+    var zeilen;
+    try { zeilen = appBankZeilen_(SpreadsheetApp.openById(p.datei).getSheetByName('Stammdaten')); }
+    catch (x) { return appFehler_('DATEI', 'Die Trainerdatei ist nicht erreichbar.'); }
+    d = d || appBankAusZeilen_(zeilen);
+    stammName = (zeilen.filter(function (x) { return String(x[0]).trim() === APP_STAMM.name; })[0] || [])[1];
+  }
+  d = d || {};
+  return { ok: true, name: p.name, inhaber: p.zugang ? appKontoinhaber_(p.zugang) : String(stammName || p.name).trim(), bank: d.bank || '', iban: d.iban || '', bic: d.bic || '' };
+}
+
+/** Wer in der Liste steht: aktive Zeilen im Tab „Trainer“ mit Trainerdatei und aktive Zugänge mit der Rolle Trainer. → [{ name, email, zugang, datei }] */
+function appBankLeute_(o) {
+  var td = appTrainerDateien_(o), dabei = {}, liste = [];
   var leute = appAlleBenutzer_().filter(function (u) { return u.aktiv && (u.rollen.indexOf('trainer') >= 0 || u.trainerDatei); });
-  var pr = PropertiesService.getScriptProperties(), alle = typeof pr.getProperties === 'function' ? pr.getProperties() : null;
-  var gelesen = appDateienLesen_(td.dateien, 'Stammdaten!A1:B30', 2);
-  var eintrag = function (name, u, d, stammName) {
-    liste.push({ name: name, kontoinhaber: u ? appKontoinhaber_(u.name) : String(stammName || name).trim(), bank: d.bank || '', iban: d.iban || '', bic: d.bic || '' });
-  };
   Object.keys(td.dateien).forEach(function (k) {
     var u = leute.filter(function (x) { return appNorm_(x.name) === k || x.trainerDatei === td.dateien[k]; })[0];
     if (u) dabei[u.email] = true;
-    try {
-      var ablage = u ? appBankAblage_(u.email, alle) : null, zeilen = null;
-      if (gelesen[k]) zeilen = gelesen[k].map(function (x) { return [x[0].v, x[1].v]; });
-      else zeilen = appBankZeilen_(SpreadsheetApp.openById(td.dateien[k]).getSheetByName('Stammdaten'));
-      eintrag(td.namen[k], u, ablage || appBankAusZeilen_(zeilen), (zeilen.filter(function (x) { return String(x[0]).trim() === APP_STAMM.name; })[0] || [])[1]);
-    } catch (x) { fehler.push(td.namen[k]); }
+    liste.push({ name: td.namen[k], email: u ? u.email : '', zugang: u ? u.name : '', datei: td.dateien[k] });
   });
   leute.forEach(function (u) {
-    if (!dabei[u.email] && u.rollen.indexOf('trainer') >= 0) { dabei[u.email] = true; eintrag(u.name, u, appBankAblage_(u.email, alle) || {}); }
+    if (dabei[u.email] || u.rollen.indexOf('trainer') < 0) return;
+    dabei[u.email] = true;
+    liste.push({ name: u.name, email: u.email, zugang: u.name, datei: u.trainerDatei });
   });
-  liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
-  // 0.9.95 (Basti 25.12.): Diese Antwort wurde am Server fertig, kam als Klartext aber nie am Handy an (alle anderen schon). Deshalb als Base64
-  // (nur andere Schreibweise, keine Verschlüsselung). Die App packt sie in kassaBankHolen aus. liste: [] = ältere App-Stände stürzen nicht ab.
-  var inhalt = { liste: liste, fehler: fehler, konto: appKonto_(o) };
-  return { ok: true, liste: [], paket: Utilities.base64Encode(JSON.stringify(inhalt), Utilities.Charset.UTF_8), stand: new Date().toISOString() };
+  return liste.sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
 }
 
 // ── Finanzen: Buchungstabellen (Sheets-Tabellen, gelesen über den erweiterten Dienst „Google Sheets API“) ──
