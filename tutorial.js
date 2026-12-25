@@ -118,7 +118,7 @@ const THEMEN = [
       'Tipp auf ein Bild öffnet den Artikel groß.',
       '<strong>Kollektionen</strong> (letzter Punkt der Auswahl): Komplettpakete je Edition – der Umfang folgt.',
       'Für Kinder: Statt „In den Warenkorb“ steht im Artikel <strong>„Auf die Wunschliste“</strong>. Selbst kaufen geht erst ab 16 und mit eigener E-Mail-Adresse.',
-      'Für Mama und Papa: Die Wünsche deines Kindes stehen in <strong>deinem Fanshop</strong> oben, je Kind eine Liste. Dort legst du sie später in den Warenkorb oder nimmst sie mit ✕ herunter. Siehst du stattdessen selbst nur „Auf die Wunschliste“, bist du noch nicht als Elternteil eingetragen: Anleitung ganz oben, „Einführung nochmal starten“.',
+      'Für Mama und Papa: Die Wünsche deines Kindes stehen in <strong>deinem Fanshop</strong> oben, je Kind eine Liste. Dort legst du sie später in den Warenkorb oder nimmst sie mit ✕ herunter. Beim ersten Tipp auf „In den Warenkorb“ bestätigt dich der Obmann, das ist nur einmal nötig. Siehst du stattdessen selbst nur „Auf die Wunschliste“, bist du noch nicht als Elternteil eingetragen: Anleitung ganz oben, „Einführung nochmal starten“.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
     tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
       { seite: 'fanshop', ziel: '#shopWahl', text: 'Hier wechselst du die Edition.' },
@@ -766,7 +766,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.99', woche: '2026-12-21', punkte: [
+  { version: '0.9.100', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -806,6 +806,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Einkauf freigeben: Will Mama oder Papa zum ersten Mal im Fanshop einkaufen, steht das bei „Zu erledigen“. Unter „Mitglieder“ tippst du einmal auf Ja oder Nein.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Camp anlegen: Unter „Beiträge & Camp“ → „Camp“ trägst du Zeitraum, Ort, Plätze und Anmeldeschluss ein, wählst Kader und Trainer:innen und schreibst deine Nachricht. „Camp ausschreiben“ öffnet die Anmeldung und verständigt alle Gewählten.', thema: 'o-camp' },
     { kapitel: 'obmann', text: 'Aufgeräumt: 14 statt 40 Reiter. Alle Finanzgruppen klappst du in der Übersicht auf, z. B. „Sponsoren“, und trägst dort mit „+“ ein. Sätze stehen bei „PRAE & Gehalt“, Camp-Zahlungen bei „Beiträge & Camp“, Buffet und Streams bei „Spieltage“, der Ferienplan bei „Hallen & Ferien“.', thema: 'o-finanzen' },

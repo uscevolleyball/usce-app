@@ -237,7 +237,28 @@ pruef(art('nicht') === '' && !liste('nicht').ok && !setz('nicht', 'STD-01', true
 pruef(art('mutter') !== 'kauf', 'nicht bestätigter Eltern-Zugang kauft nicht');
 call({ aktion: 'werSetzen', token: T_.mutter, wer: 'mama' });
 pruef(art('mutter') !== 'kauf', 'nur „Mama“ antippen reicht nicht');
-pruef(call({ aktion: 'einstiegKind', token: T_.mutter, wer: 'mama', name: 'Lena Größl' }).ok && art('mutter') === 'kauf', 'mit einem bestätigten Kind: Shop da und Kauf erlaubt');
+pruef(call({ aktion: 'einstiegKind', token: T_.mutter, wer: 'mama', name: 'Lena Größl' }).ok && art('mutter') === 'eltern', 'mit einem bestätigten Kind: Shop da, Kauf erst nach Freigabe');
+bn('Obfrau Olga', 'olga@example.org', 'Obmann', ''); T_.olga = sitzung('olga@example.org');
+const anfr = () => call({ aktion: 'mitglieder', token: T_.olga, ansicht: 'obmann' }).shopAnfragen, frei = (x) => call({ aktion: 'shopFreigabe', token: T_[x] });
+const entsch = (x, id, ja) => call({ aktion: 'shopEntscheiden', token: T_[x], ansicht: 'obmann', id, ja });
+pruef(!anfr().length && liste('mutter').art === 'eltern' && liste('mutter').freigabe === '', 'ohne Tipp auf den Warenkorb keine Anfrage');
+pruef(!frei('lena').ok && !frei('kim').ok && !anfr().length, 'Kinder können keine Freigabe anfragen');
+pushes.length = 0;
+let q = frei('mutter'); frei('mutter');
+pruef(q.ok && q.freigabe === 'offen' && q.art === 'eltern' && anfr().length === 1 && pushes.length === 1 && pushes[0].an.includes('olga@example.org') && !/Lena/.test(pushes[0].text), 'eine Anfrage, eine Nachricht ohne Namen');
+pruef(anfr()[0].wer === 'Mama' && anfr()[0].mail === 'mutter@example.org' && anfr()[0].kinder[0].name === 'Lena Größl' && anfr()[0].kinder[0].alter === 10, 'Obmann sieht E-Mail, Kind und Alter');
+pruef(call({ aktion: 'news', token: T_.olga, ansicht: 'obmann', aufgaben: true }).aufgaben.some((x) => x.art === 'shop' && x.anzahl === 1), 'steht in „Zu erledigen“');
+pruef(!entsch('mutter', anfr()[0].id, true).ok && !entsch('eva', anfr()[0].id, true).ok && art('mutter') === 'eltern', 'nur der Obmann gibt frei');
+pruef(!call({ aktion: 'mitglieder', token: T_.eva, ansicht: 'trainer' }).shopAnfragen, 'Trainer:in sieht keine Anfragen');
+pruef(entsch('olga', anfr()[0].id, false).ok && !anfr().length && liste('mutter').freigabe === 'nein' && !frei('mutter').ok && art('mutter') === 'eltern', 'Nein: gesperrt, nicht gleich wieder anfragen');
+const ek = ctx.appEinKey_('mutter@example.org'); props[ek] = JSON.stringify(Object.assign(JSON.parse(props[ek]), { kaufAm: iso(plus(-8)) }));
+pruef(frei('mutter').ok && anfr().length === 1, 'nach einer Woche geht eine neue Anfrage');
+const aid = anfr()[0].id; pushes.length = 0;
+pruef(entsch('olga', aid, true).ok && art('mutter') === 'kauf' && pushes[0].an.join() === 'mutter@example.org' && entsch('olga', aid, true).fehler === 'STATUS', 'Ja: Kauf erlaubt, Mama verständigt, zweimal geht nicht');
+// Kind mit eigener E-Mail gibt sich als Mama aus
+call({ aktion: 'einstiegKind', token: T_.kim, wer: 'mama', name: 'Kim Knapp' });
+pruef(art('kim') === 'eltern' && !liste('kim').freigabe, 'Lücke zu: Kind als „Mama“ kauft nicht ohne den Obmann');
+call({ aktion: 'werSetzen', token: T_.kim, wer: 'kind' }); pruef(art('kim') === 'wunsch', 'zurück auf „Mir selbst“: wieder Wunschliste');
 // Kind wünscht, Mama sieht es
 let r = setz('lena', 'std-02', true);
 pruef(r.ok && r.art === 'wunsch' && r.artikel.join() === 'STD-02', 'Lena wünscht sich den Hoodie');
