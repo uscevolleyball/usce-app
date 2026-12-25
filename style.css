@@ -529,6 +529,16 @@ fieldset.hallen-wahl legend { font-weight: 600; margin-bottom: 4px; padding: 0; 
 .karte-zeile span:first-child { color: var(--text-leise); flex-shrink: 0; }
 .karte-zeile span:last-child { text-align: right; overflow-wrap: anywhere; }
 .karte-zeile a { color: var(--gold); }
+/* 0.9.97 (Basti 25.12.): Bankdaten beim Kassier – je Feld ein runder Kopier-Knopf aus Glas, nur mit Symbol */
+.karte-zeile.bank-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 56px; }
+.karte-zeile.bank-zeile > span { grid-column: 1; text-align: left; }
+.karte-zeile.bank-zeile > span:first-child { font-size: .85rem; align-self: end; }
+.karte-zeile.bank-zeile > span:nth-child(2) { align-self: start; }
+.bank-zeile > .kopie-knopf { grid-column: 2; grid-row: 1 / span 2; }
+.kopie-knopf { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, var(--glas-rand)); box-shadow: var(--glas); background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.03) 48%, rgba(255,255,255,.09)), color-mix(in srgb, var(--gold) 10%, transparent); }
+.kopie-knopf:active { transform: scale(.94); }
+.kopie-knopf:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .bezahlt { margin-top: 8px; }
 
 /* ── 0.8.0: Unterschrift, QR-Einladung, Probetrainings, Mitgliedskarte, Hallen-Kalender, PRAE-Freigaben ── */
