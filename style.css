@@ -2466,3 +2466,4 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .fs-wz-weg { flex: none; width: 44px; height: 44px; padding: 0; margin: 0; }
 .fs-herz { fill: currentColor; }
 .fs-wunsch.pb-knopf-umriss .fs-herz { fill: none; stroke: currentColor; stroke-width: 2; }
+.fs-freigabe { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 10px; background: var(--gold-flaeche); font-size: .92rem; }

@@ -256,6 +256,7 @@ pruef(!call({ aktion: 'einstiegEntscheiden', token: olga, ansicht: 'obmann', id:
 pushes.length = 0;
 pruef(call({ aktion: 'einstiegEntscheiden', token: olga, ansicht: 'obmann', id: an.id, mitglied: 'M0201' }).ok && zeile('vater@example.org')[9] === 'M0203, M0201' && pushes[0].an.join() === 'vater@example.org', 'bestätigt: verknüpft und verständigt');
 r = call({ aktion: 'ich', token: vater });
+pruef(ctx.appEinLesen_('vater@example.org', true).kauf === 'ok', 'vom Obmann bestätigt: darf auch einkaufen (0.9.100)');
 pruef(r.benutzer.eltern.name === 'Papa' && r.benutzer.eltern.kinder.length === 1 && r.benutzer.fanFrei, 'Papa hat jetzt die Fan-Ansicht');
 const rest = call({ aktion: 'mitglieder', token: olga, ansicht: 'obmann' }).elternAnfragen;
 pruef(rest.length === 2 && call({ aktion: 'einstiegEntscheiden', token: olga, ansicht: 'obmann', id: rest[0].id, ablehnen: true }).ok && call({ aktion: 'einstiegEntscheiden', token: olga, ansicht: 'obmann', id: rest[0].id, ablehnen: true }).fehler === 'STATUS', 'ablehnen, zweimal geht nicht');

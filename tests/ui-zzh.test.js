@@ -17,12 +17,13 @@ const MAMA = { shop: true, shopArt: 'kauf', fanFrei: true, name: 'Muster Maria',
   eltern: { wer: 'mama', name: 'Mama', kinder: [{ id: 'M0201', vorname: 'Lena' }, { id: 'M0202', vorname: 'Paul' }] } };
 const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['U13'], termine: [], rueckblick: [] };
 const wuensche = { M0201: [], M0202: [] };   // gemeinsamer „Server“ für Kind und Mama
-let kaputt = false;
+let kaputt = false, stand = '';
+const OBMANN = { name: 'Muster Olga', vorname: 'Olga', email: 'o@x.at', rollen: ['obmann'], kader: [], spielt: [], kinder: [], mitgliedsId: '', wer: 'kind' };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  const oeffnen = async (wer, ans, extra = {}) => {
+  const oeffnen = async (wer, ans, extra = {}, seite = 'fanshop') => {
     const c = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
     await c.addInitScript(([a, b, x]) => {
       if (location.protocol === 'about:' || localStorage.getItem('usce.token')) return;
@@ -31,14 +32,19 @@ let kaputt = false;
     }, [ans, wer, extra]);
     const page = await c.newPage();
     page.fehler = []; page.rufe = [];
-    page.on('pageerror', (e) => page.fehler.push(e.message));
+    page.on('pageerror', (e) => page.fehler.push(e.message + (e.stack || '').split('\n')[1]));
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, (r) => {
       const a = JSON.parse(r.request().postData()); page.rufe.push(a);
-      const liste = () => (wer.shopArt === 'kauf' ? { ok: true, art: 'kauf', kinder: wer.kinder.map((k) => ({ id: k.id, vorname: k.vorname, artikel: wuensche[k.id] })) } : { ok: true, art: 'wunsch', artikel: wuensche.M0201 });
+      const liste = () => (wer.shopArt !== 'wunsch' ? { ok: true, art: wer.shopArt, freigabe: stand, kinder: wer.kinder.map((k) => ({ id: k.id, vorname: k.vorname, artikel: wuensche[k.id] })) } : { ok: true, art: 'wunsch', artikel: wuensche.M0201 });
       const fest = { ich: { ok: true, benutzer: wer }, termine: basis, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} }, fan: { ok: true, heute: '2026-12-25', spieltage: [], lieblinge: [], folge: [], kaderListe: ['U13'] } };
       let antw = fest[a.aktion] || { ok: true };
-      if (a.aktion === 'wunschliste') antw = liste();
+      if (a.aktion === 'shopFreigabe') stand = 'offen';
+      if (a.aktion === 'wunschliste' || a.aktion === 'shopFreigabe') antw = liste();
+      if (a.aktion === 'mitglieder') antw = { ok: true, obmann: true, kaderListe: [], mitglieder: [], shopAnfragen: [{ id: 'S1', mail: 'mama@x.at', wer: 'Mama', am: '2026-12-25', kinder: [{ name: 'Lena Muster', alter: 10 }] }] };
+      if (a.aktion === 'probeListe') antw = { ok: true, probe: [], liste: [], kaderListe: [], kader: [] };
+      if (a.aktion === 'verteiler') antw = { ok: true, verteiler: [], gruppen: [], liste: [], kader: [] };
+      if (a.aktion === 'shopEntscheiden') antw = { ok: true, text: 'Mama darf jetzt einkaufen.' };
       if (a.aktion === 'wunschSetzen' && kaputt) antw = { ok: false, fehler: 'EINGABE', text: 'Deine Wunschliste ist voll.' };
       else if (a.aktion === 'wunschSetzen') {
         const id = a.kind || 'M0201';
@@ -47,7 +53,8 @@ let kaputt = false;
       }
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
-    await page.goto(`http://localhost:${PORT}/#fanshop`);
+    await page.goto(`http://localhost:${PORT}/#${seite}`);
+    if (seite !== 'fanshop') return page;
     await page.waitForSelector('dialog.fs-arbeit[open]'); await page.click('dialog.fs-arbeit [data-zu]');
     return page;
   };
@@ -90,6 +97,21 @@ let kaputt = false;
     }
     ok(!p.fehler.length, `Mama/${ans}: keine JS-Fehler ` + p.fehler.join('|')); await p.context().close();
   }
+
+  // 0.9.100: Freigabe durch den Obmann
+  wuensche.M0201 = ['STD-02']; stand = '';
+  p = await oeffnen(Object.assign({}, MAMA, { shopArt: 'eltern' }), 'fan'); await p.waitForSelector('#fsWunsch [data-freigabe]');
+  await p.click('#fsWunsch [data-wz="STD-02"]'); await p.click('dialog.fs-dialog [data-freigabe]'); await p.waitForSelector('dialog.fs-dialog .fs-freigabe');
+  ok(/bestätigt dich noch/.test(await p.textContent('dialog.fs-dialog .fs-freigabe')) && await p.$eval('dialog.fs-dialog .fs-korb', (x) => x.disabled) && p.rufe.filter((a) => a.aktion === 'shopFreigabe').length === 1, 'Mama ohne Freigabe: erster Tipp fragt den Obmann, danach gesperrt mit Hinweis');
+  await p.screenshot({ path: OUT + '/w-freigabe-mama.png' });
+  await p.click('dialog.fs-dialog [data-zu]');
+  ok(!!(await p.$('#fsWunsch .fs-freigabe')) && !(await p.$('[data-freigabe]')) && await schmal(p) && !p.fehler.length, 'Hinweis steht auch bei der Wunschliste ' + p.fehler.join('|')); await p.context().close();
+  p = await oeffnen(Object.assign({}, OBMANN), 'obmann', {}, 'mitglieder'); await p.waitForSelector('.shop-form');
+  ok(/Mama von Lena Muster \(10\)/.test(await p.textContent('.shop-form')) && /mama@x\.at/.test(await p.textContent('.shop-form')) && await schmal(p), 'Obmann: Karte „Einkauf freigeben“');
+  await p.$eval('#shopAnfragen', (x) => x.scrollIntoView({ block: 'center' })); await p.screenshot({ path: OUT + '/w-freigabe-obmann.png' });
+  await p.click('.shop-form [data-ablehnen]'); ok(!p.rufe.some((a) => a.aktion === 'shopEntscheiden'), 'Nein braucht zwei Tipps');
+  await p.click('.shop-form [type=submit]'); await p.waitForFunction(() => /darf jetzt/.test(document.querySelector('.shop-form .meldung').textContent));
+  ok(p.rufe.some((a) => a.aktion === 'shopEntscheiden' && a.ja === true && a.id === 'S1') && !p.fehler.length, 'Ja wird gespeichert ' + p.fehler.join('|')); await p.context().close();
 
   // Backend noch ohne shopArt: wie bisher grauer Warenkorb, keine Anfrage
   const alt = Object.assign({}, LENA, { shopArt: undefined });
