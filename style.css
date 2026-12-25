@@ -2438,3 +2438,6 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 @media (prefers-reduced-motion: reduce) { .ein-haken, .ein-haken svg, .ein-ende img { animation: none; } }
 /* Während der Anleitung kleiner, damit das Fenster den Code nicht verdeckt */
 .tour-laeuft .kind-qr-ziel .qr-box { width: min(200px, 100%); }
+.ein-paar { display: flex; justify-content: center; }
+.ein-paar img { width: min(140px, 44%); height: auto; aspect-ratio: 1; }
+.ein-paar img + img { margin-left: -10px; }

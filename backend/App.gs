@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.91',
+  VERSION: '0.9.92',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -574,10 +574,36 @@ function appProfil_(b) {
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
     shop: appShopFrei_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
-    wer: typeof appWer_ === 'function' ? appWer_(b.email) : '', eltern: appEltern_(b), einstiegFertig: !!appEinLesen_(b.email).fertig,   // 0.9.91
+    wer: typeof appWer_ === 'function' ? appWer_(b.email) : '', eltern: appEltern_(b), einstiegFertig: !!appEinLesen_(b.email).fertig, widder: appWidder_(b),   // 0.9.91, 0.9.92
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
     gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false,
     reaktivWartet: typeof appReaktivWartet_ === 'function' && b.mitgliedsId ? appReaktivWartet_(b) : false };   // 0.9.47
+}
+
+/**
+ * 0.9.92 (Basti 25.12.): Wer begrüßt am Ende der Einführung? Kinder und Damen die Widderdame ('w'), Herren der Widder ('m').
+ * Geschlecht aus der Mitgliederliste (Spalte „Geschlecht“), sonst zählen reine Damenkader als weiblich. '' = nicht bekannt, die App zeigt beide.
+ * Mama und Papa entscheidet die App selbst (Feld eltern).
+ */
+function appWidder_(b) {
+  if (b.fan || !b.mitgliedsId || typeof appListe_ !== 'function') return '';
+  var ids = appListe_(b.mitgliedsId), konto = appNorm_(b.kontoName || b.name), key = 'wid:' + appHash_(ids.join() + '|' + konto + '|' + appGen_()), cache = CacheService.getScriptCache(), c = cache.get(key);
+  if (c) return c === '-' ? '' : c;
+  var alle = appMitgliederAlle_(appDatei_()).liste.filter(function (m) { return ids.indexOf(m.id) >= 0; });
+  var m = alle.filter(function (x) { return appNorm_(x.nachname + ' ' + x.vorname) === konto || appNorm_(x.vorname + ' ' + x.nachname) === konto; })[0] || alle[0];
+  var w = m ? appWidderVon_(m, new Date()) : '';
+  cache.put(key, w || '-', 600);
+  return w;
+}
+function appWidderVon_(m, heute) {
+  var t = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(m.geburtsdatum || '').trim()), jg = /\d{4}/.exec(String(m.jahrgang || '')), alter = null;
+  if (t) alter = heute.getFullYear() - Number(t[3]) - (heute.getMonth() + 1 < Number(t[2]) || heute.getMonth() + 1 === Number(t[2]) && heute.getDate() < Number(t[1]) ? 1 : 0);
+  else if (jg) alter = heute.getFullYear() - Number(jg[0]);
+  if (alter === null ? (m.kader || []).some(function (k) { return /^(u\s*\d|mini|kleinfeld|kf)/i.test(k); }) : alter < 18) return 'w';
+  var g = String(m.geschlecht || '').trim();
+  if (/^(m|männlich|maennlich|male|mann|herr|bub|junge)(?![a-zäöü])/i.test(g)) return 'm';
+  if (/^(w|f|weiblich|female|frau|dame|mädchen|maedchen)(?![a-zäöü])/i.test(g)) return 'w';
+  return (m.kader || []).some(function (k) { return /^(2\s*ll\s*d|3\s*(ll\s*d|d\s*ll))/i.test(k); }) ? 'w' : '';
 }
 
 // 0.9.52 (Basti 22.12.): Der Fanshop ist nur für einzelne Personen freigeschaltet. Die Namen stehen in der Skripteigenschaft
