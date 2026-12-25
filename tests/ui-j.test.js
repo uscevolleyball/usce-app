@@ -179,7 +179,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(an.join('|') === 'Mitglied|Trainer:in|Obmann|Kassier', name + ': Ansichten ' + an.join('|'));
     ok(!(await page.$('#navi a[data-reiter~=kassa]')), name + ': Kassa nicht mehr als Reiter in der Obmann-Ansicht');
     // Antrag stellen (Obmann-Seite)
-    await page.waitForSelector('#knopfAntragNeu');
+    await page.waitForSelector('#knopfAntragNeu', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     ok(!!(await page.$('.antrag-zurueck')), name + ': eigener offener Antrag kann zurückgezogen werden');
     ok(!(await page.$('#antraegeObmann .antrag-ja')), name + ': in der Obmann-Ansicht kein Bestätigen');
     await page.click('#knopfAntragNeu');
@@ -194,9 +194,9 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ok(st.gruppe === 'Hallenmiete' && st.art === 'ausgabe' && st.betrag === '20' && st.bezeichnung === 'Turnhalle Seekirchen', name + ': Antrag schickt die Felder');
     await page.screenshot({ path: `${OUT}/j-${name}-antrag.png`, fullPage: true });
     await page.evaluate(() => { location.hash = '#fin-beitrag'; });   // 0.9.48: eigener Reiter
-    await page.waitForSelector('#formBeitraege');
+    await page.waitForSelector('#formBeitraege', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     await page.screenshot({ path: `${OUT}/j-${name}-obmann-navi.png` });
-    ok(await page.$eval('#formBeitraege input[value="M0003"]', c => c.disabled && !c.checked), name + ': ohne E-Mail nicht wählbar');
+    ok(await page.$eval('li[data-id=M0003] .bo-knopf', c => c.disabled), name + ': ohne E-Mail ist der Knopf gesperrt');
     await page.click('#formBeitraege button[type=submit]');
     await page.waitForSelector('form.beitrag-entwurf');
     ok(aufrufe.filter(a => a.aktion === 'beitraegeVorschau').pop().ids.join() === 'M0002', name + ': Vorschau für Ausgewählte');
@@ -216,7 +216,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForSelector('#ansichtLeiste:not([hidden])');
     const anM = await page.$$eval('#ansichtLeiste [data-ansicht]', bs => bs.map(b => b.textContent.trim()));
     ok(anM.join('|') === 'Mitglied|Trainer:in|Obmann', name + ': Vorstand-Ansichten ' + anM.join('|'));
-    await page.waitForSelector('#praeFreigaben');
+    await page.waitForSelector('#praeFreigaben', { state: 'attached' });
     ok(/Nur ansehen – Änderungen in der Obmann-Ansicht/.test(await page.textContent('#seite')), name + ': Hinweis nur ansehen');
     ok(aufrufe.filter(a => a.aktion === 'obmann').pop().ansicht === 'obmann', name + ': Anfrage nennt die Ansicht');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
