@@ -100,12 +100,12 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
-## Update auf 0.9.98 (Fanshop-Wunschliste) – setzt 0.9.92 voraus
+## Update auf 0.9.99 (Fanshop-Wunschliste) – setzt 0.9.92 voraus
 
 Geändert gegenüber 0.9.96: nur **App.gs**. Wer 0.9.96 noch nicht eingespielt hat, ersetzt zusätzlich **Kassa.gs** (Verein.gs und Push.gs bleiben).
 
 1. Im Skript „USCE App API“ (Vereinskonto) die genannten Dateien durch die aus `backend/` ersetzen und speichern.
-2. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen. Die Web-App-Adresse zeigt danach `"version":"0.9.98"`.
+2. Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen. Die Web-App-Adresse zeigt danach `"version":"0.9.99"`.
 
 Die Wünsche stehen in den Skripteigenschaften (`WUNSCH_<Mitglieds-ID>`), es kommt kein neuer Tab dazu.
 

@@ -1,5 +1,5 @@
 // Aufruf: node tests/backend-z.test.js backend/App.gs backend/Verein.gs backend/Kassa.gs
-// 0.9.98 (Basti 25.12.): Fanshop – Kinder kaufen nichts, ihre Wunschliste erscheint im Shop von Mama/Papa
+// 0.9.99 (Basti 25.12.): Fanshop – Kinder kaufen nichts, ihre Wunschliste erscheint im Shop von Mama/Papa
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), assert = require('assert');
 const src = process.argv.slice(2).map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
