@@ -27,6 +27,7 @@ const HEIM = { ok: true, heute: iso(0), events: [{ art: 'heimspiel', termin: 'T|
 const antwort = (a) => ({ ich: { ok: true, benutzer: OB }, news: { ok: true, news: [{ id: 'n1', art: 'absage', termin: 't1_0', titel: 'Training abgesagt', datum: iso(1), text: '' }] }, events: HEIM,
   termine: { ok: true, stand: new Date().toISOString(), von: iso(0), bis: a.saison ? '2099-01-01' : iso(70), saison: !!a.saison, ferien: [], sperren: [], kaderListe: [], auswahl: { kader: [], coTrainings: false }, trainerListe: [], rueckblick: [], termine: TERMINE },
   terminExtras: { ok: true, chat: [], fahrten: [] },
+  kassa: { ok: true, saison: '2026/27', monate: [], trainer: [], personen: [], budget: [], stand: new Date().toISOString() }, kassaBank: { ok: true, liste: [], personen: [{ name: 'Trainer Toni' }], stand: new Date().toISOString() },
 }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], termine: [], fehler: [] });
 async function seite(browser, ansicht, sw, hash) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: sw });
@@ -74,8 +75,24 @@ async function seite(browser, ansicht, sw, hash) {
     ok(await p.$$eval('.ev-eintrag a[href^="#termine/"]', (l) => l.length) === soll, `${an}: Heimspiel ${soll ? 'mit' : 'ohne'} Link zum Termin`);
     await p.evaluate(() => { location.hash = '#start'; }); await p.waitForSelector('.news-eintrag');
     ok(await p.$$eval('.news-eintrag a[href^="#termine/"]', (l) => l.length) === soll, `${an}: News ${soll ? 'mit' : 'ohne'} Link zum Termin`);
-    ok(!p.fehler.filter((f) => !/kassaOffene/.test(f)).length, an + ': keine JS-Fehler ' + p.fehler.join());   // Kassadaten sind hier nicht nachgebaut
+    ok(!p.fehler.length, an + ': keine JS-Fehler ' + p.fehler.join());
     await p.context().close();
   }
+  // 4. Reiter zusammengelegt: vier in der Kassa, Beleg und Buffet hinter Umschaltern, jede Adresse bleibt
+  const leiste = (q) => q.$$eval('#unterLeiste [data-unter]', (l) => l.map((k) => k.dataset.unter + (k.classList.contains('aktiv') ? '*' : '')).join());
+  const gehe = async (q, h) => { await q.evaluate((x) => { location.hash = '#' + x; }, h); await q.waitForTimeout(250); };
+  p = await seite(browser, 'kassier', 'block', '#kassa');
+  ok(await p.$eval('#navi [data-stapel=kassa]', (a) => a.dataset.mitglieder) === 'kassa,kassa-budget,kassa-belege,kassa-camp', 'Kassier: vier Reiter');
+  for (const [h, soll] of [['kassa', 'kassa*,kassa-antraege,kassa-bank'], ['kassa-bank', 'kassa,kassa-antraege,kassa-bank*'], ['kassa/antraege', 'kassa,kassa-antraege*,kassa-bank'], ['kassa-export', 'kassa-belege,kassa-export*'], ['kassa-budget', ''], ['kassa-camp', '']]) { await gehe(p, h); ok(await leiste(p) === soll, `Kassier #${h}: ${await leiste(p) || 'kein Umschalter'}`); }
+  await gehe(p, 'kassa-belege'); await p.click('[data-unter=kassa-export]'); await p.waitForSelector('#formExport'); ok(await p.evaluate(() => location.hash === '#kassa-export' && document.documentElement.scrollWidth <= innerWidth), 'Kassier: Umschalter führt zum Export');
+  if (process.argv[3]) { await gehe(p, 'kassa-bank'); await p.screenshot({ path: process.argv[3] + '/zzj-kassier.png' }); } await p.context().close();
+  p = await seite(browser, 'trainer', 'block', '#beleg'); await p.waitForSelector('#formBeleg');
+  ok(await leiste(p) === 'eingaben,beleg*' && await p.$eval('#navi a.aktiv', (a) => a.dataset.mitglieder) === 'prae,eingaben', 'Trainer: Beleg im Reiter „Sondertrainings & Beleg“ (Abrechnung)');
+  if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '/zzj-trainer.png' });
+  const ab = await p.$$eval('#navi .st-sub', (l) => l.filter((x) => x.scrollHeight > x.clientHeight + 1).map((x) => x.textContent)); ok(!ab.length, 'untere Leiste: kein Name abgeschnitten ' + ab.join());
+  await p.click('[data-unter=eingaben]'); await p.waitForSelector('#formSonder'); ok(!(await p.$('#formBeleg')), 'Trainer: Umschalter führt zu den Sondertrainings');
+  await gehe(p, 'spieltage'); ok(await leiste(p) === '', 'Trainer ohne Buffet-Aufgabe: Spieltage ohne Umschalter');
+  await p.evaluate(() => { benutzer.rollen.push('buffet'); }); await gehe(p, 'buffet'); ok(await leiste(p) === 'spieltage,buffet*', 'mit Buffet-Aufgabe: Umschalter bei Spieltage'); await p.context().close();
+
   await browser.close(); srv.close();
 })().catch((e) => { console.error(e); process.exit(1); });
