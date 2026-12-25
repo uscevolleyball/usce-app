@@ -19,7 +19,7 @@ function campAnlegenLaden(meldungText) {
 /** Aufklappbare Karte wie die Kader im Reiter Trikot. */
 let campOffen = false;
 function campKarte(titel, info, inhalt) {
-  return `<section class="karte tr-team"><button type="button" class="tr-team-knopf" data-tr-klapp="camp" aria-expanded="${campOffen}">${ikon('plus', 24)}<span>${esc(titel)}<small>${esc(info)}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></button>
+  return `<section class="karte tr-team karte-gold"><button type="button" class="tr-team-knopf" data-tr-klapp="camp" aria-expanded="${campOffen}">${ikon('plus', 24)}<span>${esc(titel)}<small>${esc(info)}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></button>
     <div class="tr-unterkarte"${campOffen ? '' : ' hidden'}>${inhalt}</div></section>`;
 }
 
