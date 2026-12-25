@@ -117,6 +117,8 @@ const THEMEN = [
     text: ['Den Reiter <strong>Fanshop</strong> gibt es in der Ansicht <strong>Mitglied</strong> (und bei Fans). Oben wählst du die Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
       '<strong>Kollektionen</strong> (letzter Punkt der Auswahl): Komplettpakete je Edition – der Umfang folgt.',
+      'Für Kinder: Statt „In den Warenkorb“ steht im Artikel <strong>„Auf die Wunschliste“</strong>. Selbst kaufen geht erst ab 16 und mit eigener E-Mail-Adresse.',
+      'Für Mama und Papa: Die Wünsche deines Kindes stehen in <strong>deinem Fanshop</strong> oben, je Kind eine Liste. Dort legst du sie später in den Warenkorb oder nimmst sie mit ✕ herunter. Siehst du stattdessen selbst nur „Auf die Wunschliste“, bist du noch nicht als Elternteil eingetragen: Anleitung ganz oben, „Einführung nochmal starten“.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
     tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
       { seite: 'fanshop', ziel: '#shopWahl', text: 'Hier wechselst du die Edition.' },
@@ -764,7 +766,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.91', woche: '2026-12-21', punkte: [
+  { version: '0.9.97', woche: '2026-12-21', punkte: [
+    { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },

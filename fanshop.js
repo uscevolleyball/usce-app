@@ -2,6 +2,8 @@
 // Daten aus Bastis Paket „USCV_Fanshop_Gesamt_V2“ (shop-katalog.json, Revision 2), Bilder unverändert in bilder/shop/.
 // Alles ist nur Vorschau: Bestellen ist bewusst nicht möglich („In den Warenkorb“ bleibt grau und ohne Funktion).
 // 0.9.52 (Basti 22.12.): keine Preise in der App; sichtbar nur für freigeschaltete Personen (b.shop, siehe appShopFrei_ in App.gs).
+// 0.9.97 (Basti 25.12.): Kinder haben statt „In den Warenkorb“ „Auf die Wunschliste“ (b.shopArt = 'wunsch'). Die Wünsche stehen im Fanshop
+// von Mama oder Papa (b.shopArt = 'kauf'). Wer kaufen darf, entscheidet der Server: appShopKonto_ in App.gs.
 // Lädt VOR app.js (app.js braucht die Reiter schon beim ersten Zeichnen); Hilfsfunktionen (esc, $, ikon …) kommen aus app.js.
 'use strict';
 
@@ -167,6 +169,94 @@ function shopHinweis() {
     </section>`;
 }
 
+// ── 0.9.97: Wunschliste ──
+let shopWuensche = null;       // { wem, art, artikel | kinder } – gilt nur für den Zugang (und das gewählte Kind), für den geladen wurde
+const shopWem = () => (benutzer ? [benutzer.email, benutzer.mitgliedsId, kindAktiv(benutzer), benutzer.shopArt].join('|') : '');
+const shopWunschStand = () => (shopWuensche && shopWuensche.wem === shopWem() ? shopWuensche : null);
+const SHOP_HERZ = '<svg class="fs-herz" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.5 2.9c0 6.1-8.5 11.2-8.5 11.2z"/></svg>';
+
+/** Knopf im Artikel: Kinder → Wunschliste, alle anderen → Warenkorb (grau, solange der Shop in Arbeit ist). */
+function shopKaufKnopf(id) {
+  if (!benutzer || benutzer.shopArt !== 'wunsch') return '<button type="button" class="pb-knopf fs-korb fs-korb-gross" disabled aria-disabled="true">In den Warenkorb</button>';
+  const s = shopWunschStand(), drauf = !!s && (s.artikel || []).includes(id);
+  return `<button type="button" class="pb-knopf fs-korb-gross fs-wunsch${drauf ? ' pb-knopf-umriss' : ''}" data-wunsch="${esc(id)}" aria-pressed="${drauf}">${SHOP_HERZ}<span>${drauf ? 'Von der Wunschliste nehmen' : 'Auf die Wunschliste'}</span></button>
+    <p class="meldung" role="status" aria-live="polite"></p>`;
+}
+
+function shopWunschZeile(id, kind) {
+  const a = SHOP_ARTIKEL.find((x) => x.id === id);
+  if (!a) return '';   // Artikel gibt es nicht mehr
+  return `<li class="fs-wz"><button type="button" class="fs-wz-bild" data-wz="${esc(id)}" aria-label="${esc(a.name)} ansehen"><img src="${esc(a.bild)}" alt="" width="64" height="64" loading="lazy"></button>
+      <div class="fs-wz-text"><strong>${esc(a.name)}</strong><span class="hinweis klein">${esc(shopEdition(a.edition)[1])}</span>
+      ${kind ? '<button type="button" class="pb-knopf fs-korb" disabled aria-disabled="true">In den Warenkorb</button>' : ''}</div>
+      <button type="button" class="knopf-mini fs-wz-weg" data-weg="${esc(id)}" data-kind="${esc(kind || '')}" aria-label="${esc(a.name)} von der Wunschliste nehmen">✕</button></li>`;
+}
+
+/** Karte im Fanshop: beim Kind die eigene Liste, bei Mama/Papa je Kind eine. */
+function shopWunschHtml() {
+  const s = shopWunschStand();
+  if (!s) return '';
+  if (s.art === 'wunsch') {
+    const l = s.artikel.map((id) => shopWunschZeile(id)).join('');
+    return `<h2>Meine Wunschliste</h2>${l ? `<ul class="fs-wl">${l}</ul>` : '<p class="hinweis">Noch leer. Tipp auf einen Artikel und dann auf „Auf die Wunschliste“.</p>'}
+      <p class="hinweis klein">Mama oder Papa sehen deine Wünsche in ihrem Fanshop und können sie für dich kaufen. Selbst kaufen kannst du ab 16 mit eigener E-Mail-Adresse.</p>`;
+  }
+  return s.kinder.map((k) => [k, k.artikel.map((id) => shopWunschZeile(id, k.id)).join('')]).filter((x) => x[1])
+    .map(([k, l]) => `<h2><span>Wunschliste von</span> <span data-nicht-uebersetzen>${esc(k.vorname)}</span></h2><ul class="fs-wl">${l}</ul>`).join('');
+}
+
+function shopWunschZeichnen() {
+  const f = $('fsWunsch');
+  if (!f) return;
+  f.innerHTML = shopWunschHtml() + '<p class="meldung" role="status" aria-live="polite"></p>';
+  f.hidden = !shopWunschHtml();
+  f.querySelectorAll('[data-wz]').forEach((k) => k.addEventListener('click', () => shopDetail(k.dataset.wz)));
+  f.querySelectorAll('[data-weg]').forEach((k) => k.addEventListener('click', () => shopWunschSetzen(k.dataset.weg, false, k.dataset.kind, k, f.querySelector('.meldung'))));
+}
+
+function shopWunschUebernehmen(r, wem) {
+  if (wem !== shopWem()) return;   // inzwischen anderes Kind oder anderer Zugang
+  shopWuensche = Object.assign({ artikel: [], kinder: [] }, r, { wem });
+  shopWunschZeichnen();
+  document.querySelectorAll('dialog.fs-dialog [data-wunsch]').forEach((k) => shopWunschKnopfNeu(k.closest('dialog'), k.dataset.wunsch));
+}
+
+async function shopWunschLaden() {
+  shopWunschZeichnen();   // was schon da ist, sofort
+  if (!benutzer || !['wunsch', 'kauf'].includes(benutzer.shopArt)) return;
+  const wem = shopWem(), r = await api('wunschliste', { token: lesen(SPEICHER.token) });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (r.ok) shopWunschUebernehmen(r, wem);
+  else if (wem === shopWem() && !shopWunschStand() && $('fsWunsch')) {
+    $('fsWunsch').hidden = false;
+    $('fsWunsch').innerHTML = `<h2>Wunschliste</h2><p class="meldung fehler" role="status">${esc(r.text || 'Die Wunschliste konnte nicht geladen werden.')}</p>`;
+  }
+}
+
+/** Speichern; der Knopf ist solange gesperrt, ein Fehler steht daneben. */
+async function shopWunschSetzen(artikel, an, kind, knopf, m) {
+  const wem = shopWem();
+  knopf.disabled = true;
+  if (m) { m.classList.remove('fehler'); m.textContent = 'Einen Moment …'; }
+  const r = await api('wunschSetzen', { token: lesen(SPEICHER.token), artikel, an, kind: kind || '' });
+  if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  knopf.disabled = false;
+  if (m) { m.textContent = r.ok ? '' : r.text || 'Das hat nicht geklappt. Bitte nochmals versuchen.'; m.classList.toggle('fehler', !r.ok); }
+  if (r.ok) shopWunschUebernehmen(r, wem);
+}
+
+/** Knopf im offenen Artikel nach dem Speichern neu zeichnen und wieder verbinden. */
+function shopWunschKnopfNeu(d, id) {
+  const f = d.querySelector('.fs-kaufen');
+  if (!f) return;
+  const hatte = f.contains(document.activeElement);
+  f.innerHTML = shopKaufKnopf(id);
+  const k = f.querySelector('[data-wunsch]');
+  if (!k) return;
+  k.addEventListener('click', () => shopWunschSetzen(id, k.getAttribute('aria-pressed') !== 'true', '', k, f.querySelector('.meldung')));
+  if (hatte) k.focus();
+}
+
 function shopArtikelHtml(a) {
   return `<article class="fs-artikel" data-artikel="${esc(a.id)}">
         <button type="button" class="fs-oeffnen" data-artikel="${esc(a.id)}" aria-label="${esc(a.name)} ansehen"><img src="${esc(a.bild)}" alt="${esc(a.name)}" width="510" height="510" loading="lazy" decoding="async"></button>
@@ -197,6 +287,7 @@ function seiteShop(reiter) {
     if (editionen.some((e) => e[0] === w)) k = w;
   }
   return `${shopHinweis()}${shopWahlHtml(reiter)}
+    <section class="karte" id="fsWunsch" hidden></section>
     ${editionen.length > 1 ? `<div class="fs-filter" id="fsUnter" role="tablist" aria-label="Sonder-Edition wählen">${editionen.map((e) => `<button type="button" role="tab" data-edition="${e[0]}" class="${e[0] === k ? 'aktiv' : ''}" aria-selected="${e[0] === k}">${esc(e[1])}</button>`).join('')}</div>` : ''}
     ${shopEditionHtml(k)}`;
 }
@@ -220,6 +311,7 @@ function shopInArbeit() {
 
 function shopLaden() {
   shopInArbeit();
+  shopWunschLaden();
   document.querySelectorAll('#fsUnter button').forEach((k) => k.addEventListener('click', () => {
     schreiben('usce.shop.sonder', k.dataset.edition);
     if (seitenZusatz) location.hash = '#shop-sonder'; else seiteZeichnen();
@@ -261,16 +353,18 @@ function shopDialog(klasse, inhalt, knopf) {
   d.addEventListener('click', (e) => { if (e.target === d) zu(); });
   d.addEventListener('cancel', () => d.remove());
   d.showModal();
+  return d;
 }
 
 function shopDetail(id) {
   const a = SHOP_ARTIKEL.find((x) => x.id === id);
   if (!a) return;
   const intern = shopIntern(benutzer);
-  shopDialog('', `<div class="fs-dialog-bild"><img src="${esc(a.bild)}" alt="${esc(a.name)}"></div>
+  const d = shopDialog('', `<div class="fs-dialog-bild"><img src="${esc(a.bild)}" alt="${esc(a.name)}"></div>
     <h2>${esc(a.name)}</h2>
     <p class="fs-kat">${esc(shopEdition(a.edition)[1])} · Art.-Nr. ${esc(a.id)}</p>
     ${intern && a.wappen ? '<p class="hinweis klein">Nur Obmann/Kassier: Wappen höchstens 12 × 12 cm, empfohlen 8–10 cm links auf der Brust (Shorts 5–7 cm).</p>' : ''}
-    <button type="button" class="pb-knopf fs-korb fs-korb-gross" disabled aria-disabled="true">In den Warenkorb</button>
-    <p class="hinweis klein">Bestellen ist noch nicht möglich – der Fanshop ist in Arbeit.</p>`);
+    <div class="fs-kaufen">${shopKaufKnopf(a.id)}</div>
+    <p class="hinweis klein">${benutzer.shopArt === 'wunsch' ? 'Mama oder Papa sehen deine Wünsche in ihrem Fanshop.' : 'Bestellen ist noch nicht möglich – der Fanshop ist in Arbeit.'}</p>`);
+  shopWunschKnopfNeu(d, a.id);
 }

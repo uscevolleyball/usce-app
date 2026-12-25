@@ -2443,3 +2443,16 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .ein-geraete { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .einstieg .ein-geraete .knopf { display: grid; justify-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; margin: 0; }
 .ein-geraete svg { width: 40px; height: 40px; fill: currentColor; }
+/* 0.9.97: Fanshop-Wunschliste */
+.fs-wl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.fs-wl + h2 { margin-top: 18px; }
+.fs-wz { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fs-wz-bild { flex: none; width: 64px; height: 64px; padding: 0; border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #111; cursor: pointer; }
+.fs-wz-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fs-wz-bild:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fs-wz-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow-wrap: anywhere; }
+.fs-wz-text .hinweis { margin: 0; }
+.fs-wz-text .fs-korb { min-height: 36px; padding: 0 14px; font-size: .84rem; margin-top: 4px; }
+.fs-wz-weg { flex: none; width: 44px; height: 44px; padding: 0; margin: 0; }
+.fs-herz { fill: currentColor; }
+.fs-wunsch.pb-knopf-umriss .fs-herz { fill: none; stroke: currentColor; stroke-width: 2; }
