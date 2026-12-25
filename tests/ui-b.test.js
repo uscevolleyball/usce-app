@@ -98,13 +98,13 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.click('.monat details summary');
     await page.screenshot({ path: `${OUT}/${name}-b2-prae.png`, fullPage: true });
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]');
-    await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('.matrix');
+    await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('.matrix', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     ok((await page.$$('.matrix tbody tr')).length === 3, name + ': Matrix mit 3 Trainer:innen');
     await page.click('.matrix td.zelle-aus');
     ok((await page.textContent('#matrixInfo')).includes('Turnier fehlt'), name + ': Antippen zeigt Begründung');
     ok(!(await page.textContent('#obmannInhalt')).includes('Sponsoren'), name + ': Nullzeilen im Budget ausgeblendet');
     await page.screenshot({ path: `${OUT}/${name}-b3-obmann.png`, fullPage: true });
-    offline = true; await page.reload(); await page.waitForSelector('.matrix');
+    offline = true; await page.reload(); await page.waitForSelector('.matrix', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     await page.waitForTimeout(300);
     ok(await page.isVisible('#offlineHinweis') && (await page.textContent('#obmannInhalt')).includes('Gespeichert'), name + ': offline aus dem Gerät');
     offline = false; await page.evaluate(() => { location.hash = '#start'; }); await page.click('#menueKnopf'); await page.click('#knopfAbmelden');

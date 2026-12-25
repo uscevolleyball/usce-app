@@ -1813,7 +1813,7 @@ button.mb-zelle.kz-druck { transform: scale(1.08); }
 .tr-team-knopf > svg, .tr-klapp > svg { color: var(--gold); flex: none; }
 .tr-team-knopf > span:not(.tr-pfeil), .tr-klapp > span:not(.tr-pfeil) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .tr-team-knopf small, .tr-klapp small { display: block; font-weight: 500; font-size: .8rem; color: var(--text-leise); }
-.tr-pfeil { color: var(--gold); line-height: 0; transition: transform .18s ease; }
+.tr-pfeil { color: var(--gold); line-height: 0; flex: none; transition: transform .18s ease; }
 [data-tr-klapp][aria-expanded="true"] > .tr-pfeil { transform: rotate(90deg); }
 [data-tr-klapp]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .tr-unterkarte { margin: 10px 10px 6px; padding: 12px; border-radius: 18px; border: 1px solid var(--rand); background: var(--grund-2); }
@@ -1881,15 +1881,46 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 /* 0.9.86: Blöcke der Übersicht, Umschalter in zusammengelegten Reitern, zugeklappte Gehaltssätze */
 .fin-block { margin: 18px 4px 0; font-size: 1.05rem; }
 .unter-leiste button { flex: 1 1 0; min-width: 0; min-height: 44px; }
-.tr-knoten.gehalt-klapp > summary { min-height: 44px; flex-wrap: nowrap; }
-.gehalt-klapp > #gehaltInhalt { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+/* 0.9.87 (Basti 25.12.): Finanz-Reiter im Layout der Trikots – Karte mit großem Glasknopf, darin kleinere Knöpfe */
+details.fin-klapp { padding: 8px; }
+.fin-klapp > summary, .fin-unter > summary { list-style: none; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+.fin-klapp > summary::-webkit-details-marker, .fin-unter > summary::-webkit-details-marker { display: none; }
+.fin-klapp > summary:focus-visible, .fin-unter > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fin-klapp[open] > summary > .tr-pfeil, .fin-unter[open] > summary > .tr-pfeil { transform: rotate(90deg); }
+.fin-klapp > .tr-unterkarte { margin: 10px 2px 2px; padding: 12px 10px; }
+.fin-klapp > .tr-unterkarte > p { margin: 0 0 10px; }
+.fin-klapp > .tr-unterkarte > p:last-child { margin-bottom: 0; }
+details.fin-unter { border: 0; padding: 0; }
+.fin-unter > .tr-klapp { margin-top: 0; }
+.fin-unter + .fin-unter, #praeFreigaben + #obmannInhalt { margin-top: 10px; }
+.fin-klapp small .minus { color: inherit; }
+:root:not([data-thema="hell"]) .karte.karte-gold { border-left-color: var(--gold); }
+:root[data-thema="hell"] .karte.karte-gold { border-top-color: var(--gold); }
+/* Offene Mitgliedsbeiträge: schmale Zeilen, links E-Mail, Nachricht, bezahlt */
+.bo-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.bo-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.bo-legende svg { color: var(--gold); }
+.bo-liste { list-style: none; margin: 0 0 14px; padding: 0; }
+.bo-liste > li { margin: 0; padding: 6px 0; border-top: 1px solid var(--rand); }
+.bo-zeile { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; align-items: center; }
+.bo-zeile + .bo-zeile { margin-top: 4px; }
+.bo-knoepfe { display: flex; gap: 2px; }
+.bo-nur { justify-content: flex-end; }
+.pb-knopf.bo-knopf { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; margin: 0; }
+.pb-knopf.bo-knopf:disabled { opacity: .3; }
+.pb-knopf.bo-knopf[aria-pressed="true"] { background: var(--gruen); border-color: var(--gruen); color: #fff; }
+.bo-text { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.bo-text strong { display: block; font-size: .96rem; }
+.bo-text small { font-size: .78rem; color: var(--text-leise); }
+.bo-text small b { color: var(--text); font-variant-numeric: tabular-nums; }
+.bo-fertig .bo-text { opacity: .55; text-decoration: line-through; }
+.bo-entwurf:not(:empty) { padding: 8px 0 4px; }
 .fs-wahl label { display: flex; align-items: center; gap: 12px; }
 .fs-wahl label, .fs-wahl select { margin: 0; }
 .fs-wahl select { flex: 1; min-width: 0; }
 .fin-gruppen { display: grid; gap: 12px; margin: 12px 0; }
 .fin-gruppen > .karte { margin: 0; }
-.fin-gruppe > summary { flex-wrap: nowrap; min-height: 44px; gap: 10px; }
-.fin-gruppe > summary .fin-werte, .fin-eintrag > summary .fin-werte { margin-left: auto; }
+.fin-eintrag > summary .fin-werte { margin-left: auto; }
 .fin-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .fin-name small { display: block; }
 .fin-werte { display: grid; justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
@@ -1914,14 +1945,12 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 .fin-aktionen .knopf-warn.knopf-warn { background: linear-gradient(180deg, #e53935, #b71c1c) !important; color: #fff !important; border-color: #ff8a80 !important; }
 .fin-dialog .kz-kopf h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 .fin-dialog .pb-knopf[type=submit] { width: 100%; justify-content: center; }
-.beitraege-liste { list-style: none; padding: 0; }
-.beitraege-liste li { border: 1px solid var(--rand); border-radius: 16px; box-shadow: var(--glas); padding: 9px 12px; margin: 0 0 9px; }
-@media (prefers-reduced-motion: reduce) { .fin-eintrag > summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fin-eintrag > summary::after, .fin-klapp .tr-pfeil { transition: none; } }
 .fin-plus { color: var(--gruen); }
 .fin-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 8px; }
 .fin-felder[hidden], #antragBetrag[hidden] { display: none; }
-.fin-monate, .fin-archiv { margin: 12px 0; }
-.fin-archiv h3 { margin: 12px 0 2px; font-size: 1rem; }
+.fin-monate { margin: 12px 0; }
+#obmannInhalt h3 { margin: 12px 0 2px; font-size: 1rem; }
 #finZu { margin-top: 12px; }
 
 /* ── 0.9.49: Fan-Zugang und Instagram ── */
