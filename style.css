@@ -1900,6 +1900,9 @@ details.fin-unter { border: 0; padding: 0; }
 .bo-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .bo-legende span { display: inline-flex; align-items: center; gap: 5px; }
 .bo-legende svg { color: var(--gold); }
+.bo-kader { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 14px 0 4px; font-size: 1rem; color: var(--gold); }
+.bo-kader span { min-width: 0; overflow-wrap: anywhere; }
+.bo-kader small { flex: none; font-size: .78rem; font-weight: 400; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 .bo-liste { list-style: none; margin: 0 0 14px; padding: 0; }
 .bo-liste > li { margin: 0; padding: 6px 0; border-top: 1px solid var(--rand); }
 .bo-zeile { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; align-items: center; }
