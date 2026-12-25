@@ -727,9 +727,9 @@ function tutGeraet() {
 /** Schritte zum Ablegen auf dem Startbildschirm, je Gerät. */
 function tutInstallAnleitung(geraet) {
   return geraet === 'ios'
-    ? '<ol><li>Unten auf das <strong>Teilen-Symbol</strong> tippen (Quadrat mit Pfeil).</li><li><strong>„Zum Home-Bildschirm“</strong> wählen.</li><li>Oben rechts <strong>„Hinzufügen“</strong>.</li></ol><p class="hinweis klein">Nur in Safari möglich. Erst dann gehen auch Benachrichtigungen.</p>'
+    ? '<ol><li>Auf das <strong>Teilen-Symbol</strong> tippen (Quadrat mit Pfeil). Nicht zu sehen? Zuerst auf <strong>•••</strong> tippen.</li><li><strong>„Zum Home-Bildschirm“</strong> wählen.</li><li>Oben rechts <strong>„Hinzufügen“</strong>.</li></ol><p class="hinweis klein">Am einfachsten in Safari. Erst dann gehen auch Benachrichtigungen.</p>'
     : geraet === 'android'
-      ? '<ol><li>Oben rechts auf <strong>⋮</strong> tippen.</li><li><strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</li></ol>'
+      ? '<ol><li>Diese Seite in <strong>Chrome</strong> öffnen.</li><li>Oben rechts auf <strong>⋮</strong> tippen.</li><li><strong>„App installieren“</strong> bzw. <strong>„Zum Startbildschirm hinzufügen“</strong> wählen.</li></ol>'
       : '<p class="hinweis klein">Am Handy: iPhone in Safari über Teilen → „Zum Home-Bildschirm“, Android in Chrome über ⋮ → „App installieren“. Die Anleitung steht auch im Menü ☰.</p>';
 }
 

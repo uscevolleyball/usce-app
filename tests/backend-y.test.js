@@ -267,4 +267,10 @@ r = call({ aktion: 'werSetzen', token: mutter, wer: 'kind' });
 pruef(r.wer === 'kind' && !r.benutzer.eltern && !r.benutzer.fanFrei && r.benutzer.einstiegFertig, '„Mir selbst“ nimmt die Fan-Ansicht zurück');
 props.WER = JSON.stringify({ 'uwe@example.org': { wer: 'eltern' } });
 pruef(ctx.appWer_('uwe@example.org') === 'eltern', 'frühere Antworten gelten weiter');
+// 0.9.92: Kinder und Damen → Widderdame, Herren → Widder, sonst beide
+const wv = (m) => ctx.appWidderVon_(m, new Date(2026, 11, 25));
+pruef(wv({ geburtsdatum: '26.12.2008', geschlecht: 'm' }) === 'w' && wv({ geburtsdatum: '25.12.2008', geschlecht: 'm' }) === 'm', 'Bub unter 18 → Widderdame, ab dem 18. Geburtstag Widder');
+pruef(wv({ jahrgang: '1990', geschlecht: 'männlich', kader: ['2LL Mixed'] }) === 'm' && wv({ jahrgang: '1990', geschlecht: 'Frau', kader: ['2LL Mixed'] }) === 'w' && wv({ jahrgang: '1990', geschlecht: 'Mädchen' }) === 'w', 'Erwachsene nach Geschlecht');
+pruef(wv({ jahrgang: '1990', kader: ['2LLD'] }) === 'w' && wv({ jahrgang: '1990', kader: ['2LL Mixed'] }) === '' && wv({ kader: ['U13'] }) === 'w' && wv({}) === '', 'ohne Geschlecht: Damenkader weiblich, Mixed offen');
+pruef(typeof call({ aktion: 'ich', token: mutter }).benutzer.widder === 'string', 'Profil liefert den Widder mit');
 console.log('backend-y: ' + ok + ' Prüfungen ok');
