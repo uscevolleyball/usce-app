@@ -461,13 +461,10 @@ input[type="file"] { padding: 10px; font-size: 0.95rem; }
 .zusagen .zu { color: #43a047; font-weight: 600; }
 .zusagen .ab { color: #e53935; font-weight: 600; margin-left: 6px; }
 .zusagen p { margin: 4px 0 0; }
-.zusage-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
-.zusage-knoepfe { flex-wrap: nowrap; }
-.zusage-knoepfe .knopf { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
 .knopf.gewaehlt { box-shadow: 0 0 0 2px var(--gold) inset; }
 .antwort-zu { background: #2e7d32; color: #fff; border-color: #2e7d32; }
 .antwort-ab { background: #c62828; color: #fff; border-color: #c62828; }
-.termin form.zusage, .termin form.ersatz-weg { flex-basis: 100%; margin: 8px 0 0 62px; }
+.termin form.ersatz-weg { flex-basis: 100%; margin: 8px 0 0 62px; }
 .termin .aktion-neutral summary { color: var(--gold); }
 form.assistenz .auswahl-gitter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 form.assistenz input:disabled + * , form.assistenz label:has(input:disabled) { opacity: 0.5; }
@@ -753,9 +750,6 @@ form.prae-eigen { margin-top: .3rem; }
 @media (prefers-reduced-motion: reduce) { .laeuft h2::before { animation: none; } .laeuft-balken span { transition: none; } }
 
 /* 0.9.8 Absage mit Grund */
-.absage-grund { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 10px; }
-.absage-grund[hidden] { display: none; }
-.absage-grund select, .absage-grund input { width: 100%; }
 
 /* 0.9.8 Anwesenheit */
 .chip-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
@@ -950,7 +944,6 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 #inaktivKarte p { margin: 8px 0; }
 
 /* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */
-.zusage-knoepfe .knopf[value="krank"] { flex: 0.9 1 0; }
 .knopf:disabled { opacity: .45; cursor: not-allowed; }
 .regel-zeile { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .warn-text { color: var(--gold-hell); }
@@ -1885,6 +1878,14 @@ body.um-zieht .td-koepfe[data-zone] { border-radius: 14px; outline: 2px dashed c
 .fin-kachel:last-child { border-color: var(--gold); }
 @media (min-width: 700px) { .fin-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .fin-kachel small, .fin-werte small, .fin-name small { font-size: .76rem; color: var(--text-leise); font-weight: 400; }
+/* 0.9.86: Blöcke der Übersicht, Umschalter in zusammengelegten Reitern, zugeklappte Gehaltssätze */
+.fin-block { margin: 18px 4px 0; font-size: 1.05rem; }
+.unter-leiste button { flex: 1 1 0; min-width: 0; min-height: 44px; }
+.tr-knoten.gehalt-klapp > summary { min-height: 44px; flex-wrap: nowrap; }
+.gehalt-klapp > #gehaltInhalt { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.fs-wahl label { display: flex; align-items: center; gap: 12px; }
+.fs-wahl label, .fs-wahl select { margin: 0; }
+.fs-wahl select { flex: 1; min-width: 0; }
 .fin-gruppen { display: grid; gap: 12px; margin: 12px 0; }
 .fin-gruppen > .karte { margin: 0; }
 .fin-gruppe > summary { flex-wrap: nowrap; min-height: 44px; gap: 10px; }
@@ -1954,8 +1955,7 @@ body .insta-knopf.insta-klein, body.mit-navi .insta-knopf.insta-klein { position
 .insta-mehr, .insta-tag { color: var(--gold); font-weight: 600; }
 .insta-text .insta-tags { font-size: .84rem; color: var(--gold); }
 .insta-hin { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gold) 26%, transparent); font-size: .88rem; font-weight: 600; color: var(--gold); text-decoration: none; }
-.news-eintrag.news-insta { display: block; margin: 0 -10px 0 -14px; padding: 0; border-top: 0; }
-.news-eintrag.news-insta + .news-eintrag, .news-eintrag + .news-eintrag.news-insta { margin-top: 1.5em; }
+.news-insta .social-insta { margin-left: 0; }
 .fan-liste li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--rand); }
 .fan-liste li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .fan-konto summary { cursor: pointer; font-weight: 600; }
@@ -2118,7 +2118,6 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fan-folge { list-style: none; padding: 0; margin: 0 0 14px; }
 .fan-folge li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rand); }
 .fan-folge li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.fan-news { display: grid; gap: 18px; }
 .fan-abo { border: 0; padding: 0; margin: 10px 0; }
 .fan-abo[open] > summary { margin-bottom: 10px; }
 #fanScan { margin-bottom: 8px; }
@@ -2257,3 +2256,86 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .zu-zoom input { flex: 1; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--gold); touch-action: none; }
 .zu-knoepfe { display: flex; gap: 10px; }
 .zu-knoepfe .pb-knopf { flex: 1; min-width: 0; padding: 0 12px; margin: 0; }
+
+/* 0.9.85 (Basti 24.12.): „Dabei“/„Nicht dabei“ direkt auf der Terminkarte (zusage.js) */
+.tk-mit { border-radius: 12px; border: 1px solid color-mix(in srgb, var(--farbe) 55%, var(--rand)); background: color-mix(in srgb, var(--farbe) 9%, var(--flaeche)); margin-bottom: 4px; }
+.tk-mit > .tk { margin: -1px -1px 0; }
+.zl { padding: 10px; }
+.zl-zeile { display: flex; gap: 8px; align-items: center; }
+.zl .knopf { margin: 0; min-height: 44px; min-width: 0; width: auto; padding: 0 8px; font-size: .92rem; }
+.zl-zeile .knopf { flex: 1 1 0; }
+.zl-zeile .zl-stand { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.zl-zeile .zl-stand + .knopf { flex: 0 0 auto; padding: 0 16px; }
+.zl-zu { color: var(--gruen); } .zl-ab { color: var(--rot); }
+.zl-frage { margin: 0 0 8px; font-weight: 700; }
+.zl-gruende { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.zl-gruende .knopf:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 700px) { .zl-gruende { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } .zl-gruende .knopf:last-child:nth-child(odd) { grid-column: auto; } }
+.zl-text { display: flex; gap: 8px; margin: 8px 0 0; flex-wrap: wrap; }
+.zl-text input { flex: 1 1 160px; min-width: 0; margin: 0; }
+.zl-text .knopf { flex: 1 0 auto; }
+.zl-klein { background: none; border: 0; color: var(--text-leise); font: inherit; font-size: .86rem; min-height: 40px; padding: 0 6px; margin-top: 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.zl-neben { display: flex; justify-content: space-between; }
+.zl .hinweis { margin: 8px 0 0; } .zl .regel-zeile { margin: 10px 0 0; }
+.zl .meldung { margin: 6px 0 0; } .zl .meldung:empty { display: none; }
+.zl-gross { margin: 4px 0 12px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--rand)); border-radius: 12px; }
+.termin > .zl { flex-basis: 100%; padding: 8px 0 0; }
+.erstes-titel { margin: 10px 0 8px; font-size: 1.05rem; } .erstes-titel span { display: block; color: var(--gold); font-size: .95rem; }
+/* 0.9.84: Zu erledigen, Vertretung gesucht, Folgen einer Hallensperre */
+.karte-aufgaben { border-color: var(--gold); }
+.aufgaben, .sf-liste { list-style: none; margin: 0; padding: 0; }
+.aufgaben li + li { border-top: 1px solid var(--rand); }
+.aufgabe { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; padding: 9px 0; color: inherit; text-decoration: none; }
+.aufgabe-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.aufgabe-text .hinweis { margin: 0; }
+.aufgabe-pfeil { font-size: 1.5rem; line-height: 1; color: var(--text-leise); }
+.vt-anfrage { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 0; }
+.vt-anfrage + .vt-anfrage { border-top: 1px solid var(--rand); }
+.vt-anfrage .pb-knopf { margin-top: 8px; }
+.vt-anfrage .meldung:empty { display: none; }
+.vt-text { font-style: italic; overflow-wrap: anywhere; }
+.vt-laeuft p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.sf-liste li { padding: 10px 0; }
+.sf-liste li + li { border-top: 1px solid var(--rand); }
+.sf-liste label > span { display: flex; flex-direction: column; min-width: 0; }
+.sf-liste select { width: 100%; margin-top: 6px; }
+.sf-liste p { margin: 4px 0 0 39px; }
+.sf-dialog .pb-knopf + .pb-knopf { margin-top: 10px; }
+.sf-an { font-weight: 700; }
+/* 0.9.82 (Basti 24.12.): Instagram-Storys – Kreis mit Ring ganz oben, Vollbild */
+.story-platz:empty { display: none; }
+.story-platz { margin: 0 0 12px; }
+.story-kreis { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; min-width: 84px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-ring { display: block; width: 78px; height: 78px; padding: 3px; border-radius: 50%; background: var(--text-leise); box-shadow: var(--glas); transition: transform .15s ease; }
+.story-kreis.neu .story-ring { background: radial-gradient(circle at 28% 108%, #fdd36a 0 14%, #f56a3a 36%, #d82d7e 62%, #7a3bd0 100%); }
+.story-ring img { display: block; width: 100%; height: 100%; box-sizing: border-box; padding: 3px; border-radius: 50%; border: 3px solid var(--grund); background: #fff; object-fit: contain; }
+.story-kreis:active .story-ring { transform: scale(.95); }
+.story-kreis:focus-visible { outline: none; }
+.story-kreis:focus-visible .story-ring { outline: 2px solid var(--gold); outline-offset: 3px; }
+.story-name { font-size: .8rem; line-height: 1.2; }
+.story-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.story-dialog::backdrop { background: #000; }
+.story-buehne { position: absolute; inset: 0; display: grid; place-items: center; touch-action: manipulation; }
+.story-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.story-status { margin: 0; padding: 0 32px; text-align: center; color: #fff; }
+.story-seite { position: absolute; top: 0; bottom: 0; right: 0; width: 68%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-zurueck { right: auto; left: 0; width: 32%; }
+.story-seite:focus-visible { outline: 2px solid var(--gold); outline-offset: -6px; }
+.story-oben { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 26px; background: linear-gradient(rgba(0,0,0,.62), transparent); pointer-events: none; }
+.story-balken { display: flex; gap: 4px; }
+.story-balken i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+.story-balken b { display: block; width: 0; height: 100%; background: #fff; }
+.story-balken .fertig b { width: 100%; }
+.story-balken .jetzt b { animation: story-lauf 6s linear forwards; }
+.steht .story-balken .jetzt b { animation-play-state: paused; }
+@keyframes story-lauf { to { width: 100%; } }
+.story-kopf { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .92rem; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.story-kopf img { flex: none; width: 34px; height: 34px; padding: 2px; border-radius: 50%; background: #fff; object-fit: contain; }
+.story-kopf strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-zeit { flex: none; opacity: .85; }
+.story-zu { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border-radius: 50%; color: #fff; border: 1px solid rgba(255,255,255,.35); cursor: pointer; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.05) 48%, rgba(255,255,255,.16)), rgba(0,0,0,.4); box-shadow: var(--glas); }
+.story-zu:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.story-unten { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 30px 16px calc(env(safe-area-inset-bottom) + 18px); background: linear-gradient(transparent, rgba(0,0,0,.6)); pointer-events: none; }
+.story-unten a { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .story-ring { transition: none; } .story-balken .jetzt b { width: 100%; animation: none; } }

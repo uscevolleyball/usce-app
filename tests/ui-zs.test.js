@@ -62,7 +62,7 @@ async function variante(browser, t, opt) {
   await p.keyboard.press('Escape'); ok(await p.isHidden('#ansichtListe'), t + ': Esc schließt'); await p.click('#ansichtStapel'); await p.mouse.click(20, 420); ok(await p.isHidden('#ansichtListe'), t + ': daneben tippen schließt');
   await p.focus('#ansichtStapel'); await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => ansicht(benutzer) === 'fan'); ok(await p.evaluate(() => document.activeElement.id) === 'ansichtStapel', t + ': Pfeiltaste, Fokus bleibt');
   // Fan-Ansicht
-  await p.waitForSelector('#navi a[data-stapel=fanshop]'); ok((await p.$$eval('#navi .st-titel .nur-vorlesen, #navi a.einzel .st-sub', (l) => l.map((x) => x.textContent).join())) === 'Updates,Verein,Kalender,Fanshop', t + ': Fan-Reiter');
+  await p.waitForSelector('#navi a[data-seite=fanshop]'); ok((await p.$$eval('#navi .st-titel .nur-vorlesen, #navi a.einzel .st-sub', (l) => l.map((x) => x.textContent).join())) === 'Updates,Verein,Kalender,Fanshop', t + ': Fan-Reiter');
   await p.evaluate(() => { location.hash = '#start'; }); await p.waitForSelector('#fanNaechste li'); await bild('3-fan'); aufrufe.length = 0;
   await p.evaluate(() => { location.hash = '#profil'; }); await p.waitForSelector('.fan-folge li'); ok(/mit deinem Mitgliedsprofil verknüpft/.test(await p.textContent('#fanKontoPlatz')) && !(await p.$('#formFanWeg, #fanBildDatei')), t + ': eigener Fan-Zugang, nicht löschbar'); await bild('4-fanprofil');
   await p.evaluate(() => { location.hash = '#spieltage'; }); await p.waitForSelector('#fanAbo summary'); await p.click('#fanAbo summary'); await p.waitForSelector('#fanAboLinks a'); ok(aufrufe.find((x) => x.aktion === 'kalenderAbo').ansicht === 'fan', t + ': Abo über den Fan-Zugang');

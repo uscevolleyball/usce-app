@@ -36,7 +36,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       await page.goto('http://localhost:8782/');
       await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); }, wer);
       await page.goto('http://localhost:8782/#start'); await page.reload(); await page.waitForSelector('#navi a');
-      ok(await page.$('#navi a[data-stapel=fanshop][data-reiter~=fanshop][data-reiter~=kollektionen]'), tag + ': eigener Stapel Fanshop');
+      ok(await page.$('#navi a.einzel[data-seite=fanshop]') && !(await page.$('#navi a[data-reiter~=kollektionen]')), tag + ': Fanshop ist eine einzelne Taste');
       const soll = { fanshop: 30, 'shop-fruehling': 9, 'shop-ostern': 9, 'shop-sommer': 9, 'shop-herbst': 9, 'shop-winter': 9, 'shop-weihnachten': 9, 'shop-sonder': 9, 'shop-maskottchen': 14, kollektionen: 10 };
       // 0.9.52: Fenster „in Arbeit“ beim Öffnen, nicht beim Wechsel zwischen den Editionen, nach dem Verlassen wieder
       await page.evaluate(() => { location.hash = '#fanshop'; }); await page.waitForSelector('dialog.fs-arbeit[open]'); await page.waitForTimeout(250);
@@ -47,6 +47,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
         await page.evaluate((h) => { location.hash = '#' + h; }, k);
         await page.waitForSelector(k === 'kollektionen' ? '.fs-kollektion' : '#fsRaster .fs-artikel'); await page.waitForTimeout(150);
         ok(await page.$eval('#seite', e => (e.querySelector('.karte') || {}).id) === 'fsHinweis' && /nicht möglich/.test(await page.textContent('#fsHinweis')), `${tag}: ${k}: Hinweis „in Arbeit“ ganz oben`);
+        ok(await page.inputValue('#shopWahl') === k && (await page.$$('#shopWahl option')).length === 10 && !!(await page.$('#navi a.aktiv[data-seite=fanshop]')), `${tag}: ${k}: Auswahlfeld zeigt die Edition`);
         ok(!(await page.$('dialog')), `${tag}: ${k}: kein Fenster beim Editionswechsel`);
         ok(!/€|Preis|Vorschlag/.test(await page.textContent('#seite')), `${tag}: ${k}: keine Preise`);
         const n = await page.$$eval(k === 'kollektionen' ? '.fs-kollektion' : '#fsRaster .fs-artikel', l => l.length);
@@ -66,7 +67,7 @@ const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: 
       // nicht freigeschaltet: kein Stapel, keine Seite, keine Anleitung
       await page.evaluate(() => { delete benutzer.shop; localStorage.setItem('usce.benutzer', JSON.stringify(benutzer)); }); delete wer2.shop;
       await page.goto('http://localhost:8782/#fanshop'); await page.reload(); await page.waitForSelector('#navi a'); await page.waitForTimeout(300);
-      ok(!(await page.$('#navi a[data-stapel=fanshop], #navi a[data-reiter~=kollektionen], .fs-artikel, dialog')) && await page.$eval('#seite', e => e.dataset.seite) === 'start', tag + ': ohne Freigabe kein Fanshop');
+      ok(!(await page.$('#navi a[data-seite=fanshop], .fs-artikel, dialog')) && await page.$eval('#seite', e => e.dataset.seite) === 'start', tag + ': ohne Freigabe kein Fanshop');
       await page.evaluate(() => { location.hash = '#hilfe'; }); await page.waitForSelector('.tut-thema'); ok(!/Fanshop/.test(await page.textContent('#seite')), tag + ': Anleitung ohne Fanshop');
       ok(!aufrufe.some(a => /fanshop/i.test(a)), tag + ': kein Serveraufruf für den Fanshop');
       ok(fehler.length === 0, tag + ': keine JS-Fehler ' + fehler.join(' | '));

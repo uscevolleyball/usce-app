@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-zg.test.js . /tmp/shots  (0.9.48: Finanz-Reiter des Obmanns, neuer Eintrag, Archiv)
+// Aufruf: node tests/ui-zg.test.js . /tmp/shots  (0.9.48/0.9.86: Finanzen des Obmanns, Gruppen in der Übersicht, neuer Eintrag, Archiv)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp';
@@ -15,7 +15,7 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
 const OB = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'kassier', 'trainer', 'spieler'], kader: [], spielt: ['Kleinfeld'], hatTrainerdatei: true, mitgliedsId: 'M0001', wer: 'kind' };
 const PHILIPP = Object.assign({}, OB, { name: 'Bammer Philipp', rollen: ['obmann', 'trainer', 'spieler'] });
 const NAMEN = ['Trainergehalt', 'Mitgliedsbeitrag', 'Sponsoren', 'Buffet-Heimspiele', 'Ausflüge / Events', 'Förderungen', 'Hallenmiete', 'Verband & Spielbetrieb', 'Material & Dressen', 'Turniere & Fahrten', 'Aus- & Fortbildung', 'Versicherung & Verwaltung', 'Spenden & Merch', 'Rücklagen'];
-const REITER = ['finanzen', 'obmann', 'gehalt', 'fin-beitrag', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'];
+const REITER = ['finanzen', 'obmann', 'fin-beitrag'], SEITEN_FIN = REITER.concat('fin-camp');
 const monate = ['Sep 26', 'Okt 26', 'Nov 26'].map((name, i) => ({ name, sollEin: i ? 0 : 23860, sollAus: 0, istEin: i ? 0 : 21350, istAus: 0 }));
 const leer = { sollEin: 0, sollAus: 0, istEin: 0, istAus: 0 };
 const B = (zeile, datum, bez, ein, aus, extras, notiz, beleg, roh) => ({ pruef: ich === OB ? 'p' + zeile : '', roh: roh || {}, zeile, datum, bez, ein, aus, extras: extras || [], notiz: notiz || '', beleg: beleg || '' });
@@ -53,26 +53,33 @@ async function variante(browser, name, opt, dunkel) {
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
   await page.route(API, (r) => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); r.fulfill({ contentType: 'application/json', body: JSON.stringify(ANTW(a)) }); });
   const gehe = async (h, w) => { await page.evaluate((x) => { location.hash = '#' + x; }, h); await page.waitForSelector(w || '#seite'); await page.waitForTimeout(150); };
+  const auf = async (k, n) => { await gehe('finanzen/' + k); const g = page.locator('details.fin-gruppe[open]', { has: page.locator('> summary', { hasText: n }) }); await g.waitFor(); return g; };
   const bild = (n) => page.screenshot({ path: `${OUT}/zg-${name}-${n}.png` });
   await page.goto(URL0 + '#finanzen'); await page.waitForSelector('.fin-gruppen .fin-gruppe');
-  ok(await page.$eval('#navi a[data-stapel=finanzen]', (a) => a.dataset.mitglieder) === REITER.join(','), t + ': 17 Finanz-Reiter in Bastis Reihenfolge');
+  ok(await page.$eval('#navi a[data-stapel=finanzen]', (a) => a.dataset.mitglieder) === REITER.join(','), t + ': 3 Finanz-Reiter');
+  ok(await page.$$eval('.fin-block', (l) => l.map((x) => x.textContent + ':' + x.nextElementSibling.children.length).join()) === 'Einnahmen:4,Sportbetrieb:6,Veranstaltungen:3,Verwaltung:2', t + ': vier Blöcke');
+  ok(/Wartet auf den Kassier \(1\)/.test(await page.locator('details.fin-gruppe', { hasText: 'Turniere & Fahrten' }).textContent()) && (await page.$$('[data-fin-wartet] .antrag')).length === 1, t + ': offener Antrag in seiner Gruppe');
+  ok(/Dauerhafte und einmalige Sponsoren/.test(await page.locator('details.fin-gruppe', { hasText: 'Sponsoren' }).first().textContent()), t + ': Beschreibung aus dem Sheet');
   ok((await page.$$('details.fin-gruppe')).length === 15 && !(await page.$('details.fin-gruppe[open]')), t + ': jede Gruppe ist eine eigene zugeklappte Karte');
   ok(!/docs\.google|Im Sheet öffnen/.test(await page.innerHTML('#seite')), t + ': kein Verweis auf das Sheet in der Übersicht'); await bild('1-uebersicht');
-  { const gr = page.locator('details.fin-gruppe', { hasText: 'Material & Dressen' }); await gr.locator('> summary').click(); ok(await gr.locator('[data-fin-neu="Material & Dressen"]').isVisible() && await gr.locator('a[href="#fin-material"]').isVisible() && location0(page) === '#finanzen', t + ': Material & Dressen klappt nach unten auf');
+  { const gr = page.locator('details.fin-gruppe', { hasText: 'Material & Dressen' }); await gr.locator('> summary').click(); ok(await gr.locator('[data-fin-neu="Material & Dressen"]').isVisible() && !(await gr.locator('a.fin-zum').count()) && location0(page) === '#finanzen', t + ': Material & Dressen klappt nach unten auf');
     const sp = page.locator('details.fin-gruppe', { hasText: 'Sponsoren' }).first(); await sp.locator('> summary').click(); await sp.locator('.fin-eintrag > summary').first().click(); ok(await sp.locator('[data-fin-weg]').first().isVisible(), t + ': Eintrag in der Übersicht öffnen'); await sp.scrollIntoViewIfNeeded(); await bild('1b-aufgeklappt');
     await gr.locator('[data-fin-neu]').click(); await page.waitForSelector('.fin-dialog #formAntrag'); ok(await page.inputValue('.fin-dialog [name=gruppe]') === 'Material & Dressen', t + ': + in der Übersicht'); await page.click('.fin-dialog [data-zu]');
     await page.evaluate(() => finanzenLaden('finanzen')); await page.waitForTimeout(200); ok((await page.$$('details.fin-gruppe[open]')).length === 2, t + ': Auffrischen lässt Karten offen'); }
   ok(/20\.195,00 €/.test(await page.textContent('.fin-kacheln')), t + ': Saldo gerechnet ' + (await page.textContent('.fin-kacheln')));
-  ok(!!(await page.$('#antraegeObmann .antrag')), t + ': Anträge in der Übersicht')
+  ok(!!(await page.$('#antraegeObmann .antrag')), t + ': Anträge in der Übersicht');
   let breit = [], namen = [];
-  for (const k of REITER) { await gehe(k, k === 'obmann' ? '.matrix' : '#finKopf .karte h2'); if (!(await passt(page))) breit.push(k); if (/docs\.google|im Sheet/i.test(await page.innerHTML('#seite'))) breit.push(k + ' (Sheet)'); namen.push(await page.$eval('#navi a[data-stapel=finanzen]', (a) => (a.querySelector('.st-sub').scrollWidth > a.clientWidth + 1 ? a.textContent : ''))); }
+  for (const k of SEITEN_FIN) { await gehe(k, k === 'obmann' ? '.matrix' : '#finKopf .karte h2'); if (!(await passt(page))) breit.push(k); if (/docs\.google|im Sheet/i.test(await page.innerHTML('#seite'))) breit.push(k + ' (Sheet)'); namen.push(await page.$eval('#navi a[data-stapel=finanzen]', (a) => (a.querySelector('.st-sub').scrollWidth > a.clientWidth + 1 ? a.textContent : ''))); }
   ok(!breit.length, t + ': nirgends waagrecht zu breit ' + breit); ok(!namen.filter(Boolean).length, t + ': Reiternamen passen in die Taste ' + namen.filter(Boolean));
   await gehe('obmann', '.matrix'); ok(/Archiv: ausbezahlte PRAE \(1\)/.test(await page.textContent('#obmannInhalt')) && !(await page.$('#beitraegeOffen')), t + ': PRAE-Freigabe mit Archiv, ohne Beiträge'); await bild('2-prae');
-  await gehe('gehalt', '.gehalt-tabelle'); ok(/Offene PRAE \(1\)/.test(await page.textContent('#finRest')) && /Archiv: ausbezahlte PRAE \(1\)/.test(await page.textContent('#finRest')), t + ': Trainergehalt offen/Archiv');
+  ok(!(await page.isVisible('.gehalt-tabelle')), t + ': Sätze zugeklappt'); await gehe('gehalt', '.gehalt-tabelle'); ok(await page.isVisible('.gehalt-tabelle') && location0(page) === '#obmann/saetze', t + ': alter Link #gehalt klappt die Sätze auf'); await bild('2b-saetze');
+  { const g = await auf('gehalt', 'Trainergehalt'); ok(/Offene PRAE \(1\)/.test(await g.textContent()) && await g.locator('a[href="#obmann/saetze"]').isVisible(), t + ': Trainergehalt mit offenen PRAE und Link zu den Sätzen'); }
   await gehe('fin-beitrag', '.beitrag-bezahlt'); await page.click('.beitrag-bezahlt'); await page.waitForFunction(() => /rückgängig/.test(document.querySelector('.beitrag-bezahlt').textContent));
   const bz = aufrufe.filter((a) => a.aktion === 'mitgliedBezahlt').pop(); ok(bz.zeile === 12 && bz.id === 'M0002' && bz.feld === 'sem1' && bz.wert === true, t + ': Beitrag abgehakt'); await bild('3-beitrag');
   await page.click('.beitrag-bezahlt'); await page.waitForFunction(() => /bezahlt/.test(document.querySelector('.beitrag-bezahlt').textContent)); ok(aufrufe.filter((a) => a.aktion === 'mitgliedBezahlt').pop().wert === false, t + ': und zurück');
-  await gehe('fin-sponsoren', '.fin-buchungen'); ok((await page.$$('.fin-buchungen .fin-eintrag')).length === 2 && !(await page.$('.fin-buchungen b')) && !!(await page.$('.fin-buchungen a[href^="https://drive"]')), t + ': Einträge aus dem Sheet, sicher dargestellt'); await bild('4-sponsoren');
+  await gehe('fin-sponsoren', 'details.fin-gruppe[open] [data-fin-neu=Sponsoren]'); ok(location0(page) === '#finanzen', t + ': alter Link #fin-sponsoren klappt die Gruppe in der Übersicht auf');
+  const sp = page.locator('details.fin-gruppe', { has: page.locator('[data-fin-neu=Sponsoren]') });
+  ok(await sp.locator('.fin-eintrag').count() === 2 && !(await page.$('.fin-buchungen b')) && !!(await page.$('.fin-buchungen a[href^="https://drive"]')), t + ': Einträge aus dem Sheet, sicher dargestellt'); await bild('4-sponsoren');
   { const e1 = page.locator('.fin-eintrag', { hasText: 'Raiffeisenbank' }); if (!(await e1.evaluate((d) => d.open))) await e1.locator('summary').click(); const tx = await e1.textContent();
     ok(/Sponsor \/ Firma/.test(tx) && /Datum/.test(tx) && /Art/.test(tx) && /Kontakt–/.test(tx) && /Einnahmen/.test(tx) && /Notiz/.test(tx), t + ': Karte zeigt alle Kriterien, auch leere'); await e1.scrollIntoViewIfNeeded(); await bild('4b-karte');
     ok(await e1.evaluate((d) => { const k = [...d.querySelectorAll('button')]; return /Löschen/.test(k[k.length - 1].textContent) && k[k.length - 1].getBoundingClientRect().bottom > d.getBoundingClientRect().bottom - 30; }), t + ': Löschen ganz unten');
@@ -81,23 +88,23 @@ async function variante(browser, name, opt, dunkel) {
     const ae = aufrufe.filter((a) => a.aktion === 'kassaBuchungAendern').pop(); ok(ae.zeile === 100 && ae.pruef === 'p100' && ae.ein === '1300' && ae.extras.Art === 'dauerhaft' && ae.notiz === 'Dressen <b>x</b>', t + ': Ändern geschickt');
     const e2 = page.locator('.fin-eintrag', { hasText: 'Bäcker' }); await page.waitForTimeout(200); if (!(await e2.evaluate((d) => d.open))) await e2.locator('summary').click(); await e2.locator('[data-fin-weg]').click();
     ok(!aufrufe.some((a) => a.aktion === 'kassaBuchungLoeschen') && /Wirklich löschen/.test(await e2.textContent()), t + ': Löschen fragt nach'); await bild('4d-loeschen'); buchungen.Sponsoren.splice(1, 1);
-    await e2.locator('[data-fin-weg]').click(); await page.waitForFunction(() => !/Bäcker/.test(document.querySelector('#finRest').textContent)); ok(aufrufe.filter((a) => a.aktion === 'kassaBuchungLoeschen').pop().zeile === 101, t + ': Eintrag gelöscht'); }
-  await page.click('[data-fin-neu]'); await page.waitForSelector('#formAntrag');
+    await e2.locator('[data-fin-weg]').click(); await page.waitForFunction(() => !/Bäcker/.test(document.querySelector('#finKopf').textContent)); ok(aufrufe.filter((a) => a.aktion === 'kassaBuchungLoeschen').pop().zeile === 101, t + ': Eintrag gelöscht'); }
+  await sp.locator('[data-fin-neu]').click(); await page.waitForSelector('#formAntrag');
   await page.click('#formAntrag [data-art=einnahme]'); await page.fill('#formAntrag [name=betrag]', '300'); await page.fill('#formAntrag [name=bezeichnung]', 'Tischlerei');
   await page.click('#antragMehr summary'); await page.selectOption('[data-extra=Art]', 'einmalig');
-  await page.evaluate(() => finanzenLaden('fin-sponsoren')); await page.waitForTimeout(200);
+  await page.evaluate(() => finanzenLaden('finanzen')); await page.waitForTimeout(200);
   ok(await page.inputValue('#formAntrag [name=bezeichnung]') === 'Tischlerei', t + ': Auffrischen löscht das Formular nicht');  await bild('5-formular');
   buchungen.Sponsoren.push(B(102, '2026-12-22', 'Tischlerei', 300, 0));
   await page.click('#formAntrag button[type=submit]'); await page.waitForFunction(() => /Tischlerei/.test(document.querySelector('.fin-buchungen').textContent));
   let e = aufrufe.filter((a) => a.aktion === 'kassaBuchung').pop(); ok(e && e.gruppe === 'Sponsoren' && e.art === 'einnahme' && e.betrag === '300' && e.extras.Art === 'einmalig' && !('Kontakt' in e.extras), t + ': Admin trägt direkt ein, danach in der Liste');
-  await gehe('fin-turniere', '#finAntraege .antrag'); ok(/Startgeld: 30,00 €/.test(await page.textContent('#finAntraege')), t + ': offener Antrag mit Aufteilung');
-  await page.click('[data-fin-neu]'); await page.waitForSelector('#formAntrag'); ok(!(await page.isVisible('[name=betrag]')) && await page.isVisible('[data-extra="Fahrt €"]'), t + ': Teilbeträge statt Betrag');
+  const tu = await auf('fin-turniere', 'Turniere & Fahrten'); ok(/Startgeld: 30,00 €/.test(await tu.locator('[data-fin-wartet]').textContent()), t + ': offener Antrag mit Aufteilung');
+  await tu.locator('[data-fin-neu]').click(); await page.waitForSelector('#formAntrag'); ok(!(await page.isVisible('[name=betrag]')) && await page.isVisible('[data-extra="Fahrt €"]'), t + ': Teilbeträge statt Betrag');
   await page.fill('[data-extra="Fahrt €"]', '55'); await page.fill('#formAntrag [name=bezeichnung]', 'Linz'); await bild('6-turnier'); await page.click('#formAntrag button[type=submit]');
-  await page.waitForFunction(() => /Eingetragen/.test((document.querySelector('.kurz-meldung') || {}).textContent)); e = aufrufe.filter((a) => a.aktion === 'kassaBuchung').pop(); ok(e.extras['Fahrt €'] === '55' && e.betrag === '', t + ': Teilbeträge geschickt'); await page.waitForSelector('#formAntrag', { state: 'detached' }); await page.click('[data-fin-neu]'); await page.waitForSelector('#formAntrag');
+  await page.waitForFunction(() => /Eingetragen/.test((document.querySelector('.kurz-meldung') || {}).textContent)); e = aufrufe.filter((a) => a.aktion === 'kassaBuchung').pop(); ok(e.extras['Fahrt €'] === '55' && e.betrag === '', t + ': Teilbeträge geschickt'); await page.waitForSelector('#formAntrag', { state: 'detached' }); await tu.locator('[data-fin-neu]').click(); await page.waitForSelector('#formAntrag');
   await page.click('#formAntrag [data-art=einnahme]'); ok(await page.isVisible('[name=betrag]') && !(await page.isDisabled('[name=betrag]')), t + ': Einnahme mit Betrag');
-  await gehe('fin-camp', '#finCamp .kassa-camp'); ok(!(await page.$('.fin-dialog')), t + ': Reiterwechsel schließt das Fenster'); await page.click('[data-fin-neu]'); await page.waitForSelector('#formAntrag'); ok(!(await page.isVisible('#formAntrag [data-art=einnahme]')), t + ': Camp nur Ausgaben'); await bild('7-camp'); await page.click('.fin-dialog [data-zu]');
-  ich = PHILIPP; buchungen.Hallenmiete = [B(200, '2026-11-02', 'VS Eugendorf', 0, 80)]; await page.evaluate((b) => { localStorage.setItem('usce.benutzer', JSON.stringify(b)); location.hash = '#fin-halle'; }, PHILIPP); await page.reload(); await page.waitForSelector('[data-fin-neu]'); await page.click('.fin-eintrag summary'); ok(!(await page.$('[data-fin-weg], [data-fin-aendern]')), t + ': Obmann ohne Admin sieht kein Löschen/Bearbeiten');
-  await page.click('[data-fin-neu]'); await page.waitForSelector('#formAntrag'); await page.click('#antragMehr summary'); await page.check('[data-extra=bezahlt]'); await page.fill('[name=betrag]', '80'); await page.fill('#formAntrag [name=bezeichnung]', 'Halle'); await page.click('#formAntrag button[type=submit]');
+  await gehe('fin-camp', '#finCamp .kassa-camp'); ok(!(await page.$('.fin-dialog')), t + ': Reiterwechsel schließt das Fenster'); await bild('7-camp'); await page.click('#finKopf a[href="#finanzen/fin-camp"]'); await page.click('details.fin-gruppe[open] [data-fin-neu="Trainingscamp 2027"]'); await page.waitForSelector('#formAntrag'); ok(!(await page.isVisible('#formAntrag [data-art=einnahme]')), t + ': Camp nur Ausgaben'); await page.click('.fin-dialog [data-zu]');
+  ich = PHILIPP; buchungen.Hallenmiete = [B(200, '2026-11-02', 'VS Eugendorf', 0, 80)]; await page.evaluate((b) => { localStorage.setItem('usce.benutzer', JSON.stringify(b)); location.hash = '#fin-halle'; }, PHILIPP); await page.reload(); await page.waitForSelector('details.fin-gruppe[open] [data-fin-neu]'); await page.click('details.fin-gruppe[open] .fin-eintrag summary'); ok(!(await page.$('[data-fin-weg], [data-fin-aendern]')), t + ': Obmann ohne Admin sieht kein Löschen/Bearbeiten');
+  await page.click('details.fin-gruppe[open] [data-fin-neu]'); await page.waitForSelector('#formAntrag'); await page.click('#antragMehr summary'); await page.check('[data-extra=bezahlt]'); await page.fill('[name=betrag]', '80'); await page.fill('#formAntrag [name=bezeichnung]', 'Halle'); await page.click('#formAntrag button[type=submit]');
   await page.waitForFunction(() => /A0009/.test(document.querySelector('#formAntrag .meldung').textContent)); e = aufrufe.filter((a) => a.aktion === 'antragStellen').pop(); ok(e.extras.bezahlt === true && !aufrufe.slice(-3).some((a) => a.aktion === 'kassaBuchung'), t + ': Obmann stellt Antrag');
   ok(!fehler.length, t + ': keine JS-Fehler ' + fehler.join(' | '));
   await ctx.close();

@@ -52,7 +52,7 @@ const tom = JSON.stringify({ vorname: 'Tom', name: 'Trainer Tom', email: 't@x.at
     await page.click('#formCode button[type=submit]');
     await page.waitForSelector('#navi:not([hidden])');
     ok((await page.textContent('#seite')).includes('Hallo Sebastian'), name + ': Startseite mit Name');
-    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 23 && await page.isVisible('#profilKnopf') && await page.isVisible('#ansichtLeiste'), name + ': 23 Reiter in Stapeln (Profil oben, inkl. Fanshop-Editionen, Updates, Beleg, Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer ' + await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' | ')));
+    ok((await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '))).length === 14 && await page.isVisible('#profilKnopf') && await page.isVisible('#ansichtLeiste'), name + ': 14 Reiter in Stapeln (Profil oben, Fanshop als eine Taste, Updates, Beleg, Spieltage, Events, Live) und Ansicht-Umschalter für Obmann+Trainer ' + await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' | ')));
     await page.screenshot({ path: `${OUT}/${name}-2-start.png`, fullPage: true });
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]'); await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('#navi a.aktiv[data-seite=obmann]');
     ok(!!(await page.$('#obmannInhalt')), name + ': Reiter Obmann');
