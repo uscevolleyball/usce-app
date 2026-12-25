@@ -81,7 +81,7 @@ const obmann = {
   'App-Sitzungen': blatt([T, K]),
   'Trainer': blatt([['Status', 'Funktion', 'Rolle', 'Name', 'E-Mail', 'Datei-ID', 'Vereinsvorstand-Rolle', 'Trainer:in'],
     ['Aktiv', '', '', 'Ibertsberger Sebastian', '', 'DATEI-S', '', ''], ['Aktiv', '', '', 'Bammer Philipp', '', 'DATEI-P', '', ''],
-    ['Aktiv', '', '', 'Kassa Karl', 'karl@example.org', '', 'Kassier', 'Kassa Karl']]),
+    ['Aktiv', 'Kassier', '---', 'Kassa Karl', 'karl@example.org', '', 'Kassier', 'Kassa Karl']]),
   'Termine': blatt([T, K,
     ['k1', plus(-9), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
     ['k2', plus(-7), 'Mo', '19:00', '21:00', 'Hobby Kraiwiesn', 'Hobby Kraiwiesn', 'VS Kraiwiesen', 'VSK', '', '', 'geplant', '', '', 'Regel', '', ''],
@@ -203,8 +203,10 @@ const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
 
 // 0.9.96: Liste nur mit Namen, Bankdaten je Person einzeln (wie die App beim Aufklappen)
 const bankAntwort = () => {
+  const kz = obmann['Trainer'].z.find((z) => z[3] === 'Kassa Karl'); kz[5] = 'DATEI-K';   // auch mit Trainerdatei gehört der Kassier nicht in die Liste
   const a = call({ aktion: 'kassaBank', token: karl });
-  assert.ok(a.ok && a.personen.length, JSON.stringify(a)); assert.ok(a.personen.every((p) => Object.keys(p).join() === 'name'), 'Liste ohne Bankdaten');
+  assert.ok(a.ok && a.personen.length, JSON.stringify(a)); assert.ok(a.personen.every((p) => /^name(,k)?$/.test(Object.keys(p).join()) && (!p.k || /^[0-9a-f]{24}$/.test(p.k))), 'Liste ohne Bankdaten'); assert.ok(a.personen.some((p) => p.k), 'Schlüssel zum Profilbild (0.9.98)'); assert.ok(!a.personen.some((p) => p.name === 'Kassa Karl') && call({ aktion: 'kassaBank', token: karl, name: 'Kassa Karl' }).fehler === 'EINGABE', 'Kassier ohne Trainer-Rolle steht nicht in der Liste (0.9.98)');
+  kz[5] = '';
   return { ok: true, liste: a.personen.map((p) => { const d = call({ aktion: 'kassaBank', token: karl, name: p.name }); assert.ok(d.ok, JSON.stringify(d)); return { name: d.name, kontoinhaber: d.inhaber, bank: d.bank, iban: d.iban, bic: d.bic }; }) };
 };
 const eingang = (n, m) => obmann['Eingang'].z.find(z => z[0] === n && z[2] === m);
