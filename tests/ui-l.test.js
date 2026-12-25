@@ -53,7 +53,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.goto('http://localhost:8776/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, BASTI);
     await page.reload();
-    await page.waitForSelector('.gehalt-feld');
+    await page.waitForSelector('.gehalt-feld', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     ok((await page.$$eval('.gehalt-tabelle tbody th', th => th.map(x => x.textContent)))[0] === 'Urgestein', name + ': Urgestein ganz oben');
     const navi = await page.$$eval('#navi a', as => as.map(a => a.dataset.reiter).join(' ').split(' '));
     ok(!navi.includes('gehalt') && await page.$eval('#seite', (e) => e.dataset.seite) === 'obmann' && await page.$eval('#gehaltKlapp', (d) => d.open), name + ': alter Link #gehalt öffnet die Sätze unter PRAE & Gehalt ' + navi.join('|'));
@@ -85,7 +85,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     ich = MARI;
     await page.evaluate((b) => { localStorage.clear(); localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann'); location.hash = '#gehalt'; }, MARI);
     await page.reload();
-    await page.waitForSelector('.gehalt-feld');
+    await page.waitForSelector('.gehalt-feld', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     ok(await page.$$eval('.gehalt-feld', els => els.every(e => e.disabled)), name + ': Vorstand: alle Felder gesperrt');
     ok(/Nur ansehen/.test(await page.textContent('#seite')), name + ': Vorstand: Hinweis');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));

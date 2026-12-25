@@ -734,7 +734,7 @@ function appMeinProfilLesen_(b) {
   if (m) p.trikotInfo = appTrikotInfo_(m.id, trWahlen, appTrikotGruppenVon_(trEinst, m.kader));   // 0.9.32
   var ce = appCampEinstellungen_();
   p.campFreigegeben = ce.freigegeben;
-  if (ce.freigegeben) p.campDaten = { plaetze: ce.plaetze, bis: ce.bis, info: ce.info };
+  if (ce.freigegeben) p.campDaten = { titel: appCampTitel_(ce), plaetze: ce.plaetze, bis: ce.bis, info: appCampZeile_(ce) };
   if (m) {
     ['id', 'vorname', 'nachname', 'geburtsdatum', 'jahrgang', 'mobil', 'strasse', 'plz', 'ort', 'kader', 'sem1', 'sem2'].forEach(function (k) { p[k] = m[k]; });
     p.email = m.email || b.email;
@@ -1877,13 +1877,30 @@ function appFamilieVerknuepfen_(b, a) {
 // 0.9.47 (Basti 21.12.): alle Turnierkader dürfen mitfahren (Minis, Kleinfeld, alle U-Kader, 2LLD, 3LLD) – Hobby, Mixed und das Fördertraining KF+ nicht
 var APP_CAMP_RE = /^(?!.*(hobby|mixed))(mini|kleinfeld|u\s*\d{2}|[23]\s*(ll\s*d|d\s*ll))/i;
 
-/** Camp-Einstellungen (Skripteigenschaft CAMP, JSON): freigegeben, plaetze, bis (JJJJ-MM-TT), info. */
+/**
+ * Camp-Einstellungen (Skripteigenschaft CAMP, JSON): freigegeben, plaetze, bis (Anmeldeschluss), info (alt, bis 0.9.87) und seit 0.9.88
+ * von/tagBis (erster/letzter Tag), ort, kader, trainer (Namen), anKader/anTrainer (schon benachrichtigt), am (ausgeschrieben am).
+ * Die Nachricht steht wegen der Größengrenze je Eigenschaft extra in CAMP_TEXT. Alle Tage als JJJJ-MM-TT.
+ */
 function appCampEinstellungen_() {
   var p = PropertiesService.getScriptProperties(), roh = p.getProperty('CAMP'), e = {};
   try { e = roh ? JSON.parse(roh) : {}; } catch (err) { e = {}; }
   if (e.freigegeben === undefined) e.freigegeben = p.getProperty('CAMP_FREIGABE') === 'ja';
-  return { freigegeben: !!e.freigegeben, plaetze: Number(e.plaetze) || 0, bis: String(e.bis || ''), info: String(e.info || '') };
+  var l = function (x) { return Array.isArray(x) ? x.map(String) : []; }, t = function (x) { return String(x || ''); };
+  return { freigegeben: !!e.freigegeben, plaetze: Number(e.plaetze) || 0, bis: t(e.bis), info: t(e.info), von: t(e.von), tagBis: t(e.tagBis), ort: t(e.ort),
+    kader: l(e.kader), trainer: l(e.trainer), anKader: l(e.anKader), anTrainer: l(e.anTrainer), am: t(e.am) };
 }
+
+function appCampText_() { return PropertiesService.getScriptProperties().getProperty('CAMP_TEXT') || ''; }
+function appCampTitel_(e) { return 'Camp ' + (e.von ? e.von.slice(0, 4) : '2027'); }
+/** „Di 06.07.2027 – Sa 10.07.2027“ */
+function appCampWann_(e) {
+  if (!e.von) return '';
+  var tag = function (iso) { var d = appDatum_(iso); return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ' ' + appDeText_(d); };
+  return tag(e.von) + (e.tagBis && e.tagBis !== e.von ? ' – ' + tag(e.tagBis) : '');
+}
+/** Eine Zeile für Profil und Startseite; ohne Zeitraum gilt die alte Kurzinfo. */
+function appCampZeile_(e) { return [appCampWann_(e), e.ort].filter(String).join(' · ') || e.info; }
 
 function appCampFreigegeben_() { return appCampEinstellungen_().freigegeben; }
 
@@ -1894,7 +1911,9 @@ function appCampStand_(o, e) {
 }
 
 function appCampInfo_(m) {
-  return { berechtigt: m.kader.some(function (k) { return APP_CAMP_RE.test(String(k).trim()); }),
+  if (!APP_MEMO._campKader) APP_MEMO._campKader = appCampEinstellungen_().kader;   // 0.9.88: vom Obmann gewählte Kader, sonst alle Turnierkader
+  var wahl = APP_MEMO._campKader;
+  return { berechtigt: m.kader.some(function (k) { k = String(k).trim(); return wahl.length ? wahl.indexOf(k) >= 0 : APP_CAMP_RE.test(k); }),
     angemeldet: !!m.camp, anzahlung: !!m.campAnz, rest: !!m.campRest };
 }
 
@@ -1911,16 +1930,220 @@ function appCampFreigabe_(b, a) {
   return { ok: true, freigegeben: e.freigegeben, camp: e, text: e.freigegeben ? 'Camp-Anmeldung ist für Mitglieder freigegeben.' : 'Gespeichert. Camp-Anmeldung ist gesperrt.' };
 }
 
-/** Hinweis für die Startseite: nur wenn freigegeben und eine eigene/verknüpfte Karte in einem Turnierkader ist. */
+/** Hinweis für die Startseite: nur wenn freigegeben und eine eigene/verknüpfte Karte in einem gewählten Kader ist – oder man das Camp betreut. */
 function appCampHinweis_(b) {
-  var e = appCampEinstellungen_();
-  if (!e.freigegeben) return { ok: true, camp: null };
-  var o = appDatei_(), r = appMeinMitglied_(o, b);
-  var karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && appCampInfo_(x).berechtigt; })
-    .map(function (x) { return { id: x.id, vorname: x.vorname, angemeldet: !!x.camp }; });
-  if (!karten.length) return { ok: true, camp: null };
+  var e = appCampEinstellungen_(), nichts = { ok: true, camp: null };
+  if (!e.freigegeben || (e.tagBis && e.tagBis < appIso_(appHeute_()))) return nichts;
+  var trainer = APP_ANSICHT === 'trainer', karten = [], o = appDatei_();
+  if (trainer) {
+    if (!appHatRolle_(b, 'trainer') || !e.trainer.some(function (n) { return appNorm_(n) === appNorm_(b.name); })) return nichts;
+  } else {
+    var r = appMeinMitglied_(o, b);
+    karten = [r.m].concat(r.weitere || []).filter(function (x) { return x && appCampInfo_(x).berechtigt; })
+      .map(function (x) { return { id: x.id, vorname: x.vorname, angemeldet: !!x.camp }; });
+    if (!karten.length) return nichts;
+  }
   var st = appCampStand_(o, e);
-  return { ok: true, camp: { plaetze: e.plaetze, frei: st.frei, bis: e.bis, info: e.info, vorbei: st.vorbei, karten: karten } };
+  return { ok: true, camp: { titel: appCampTitel_(e), plaetze: e.plaetze, frei: st.frei, bis: e.bis, info: appCampZeile_(e), text: appCampText_(), trainer: e.trainer,
+    betreut: trainer, vorbei: st.vorbei, karten: karten } };
+}
+
+// ── 0.9.88 (Basti 25.12.): Der Obmann legt das Camp in der App an und schreibt es aus ──
+// Obmann → Beiträge & Camp → Camp. Die gewählten Kader ergeben den Verteiler (aktive Mitglieder der Memberlist), Trainer:innen wählt er extra.
+// „Ausschreiben“ öffnet die Anmeldung und verständigt per E-Mail (Vereinspostfach, Mitglieder in BCC) und Push. Jede Person nur einmal:
+// Kommen später Kader oder Trainer:innen dazu, geht die Nachricht nur an sie.
+// Google erlaubt im kostenlosen Konto rund 100 Empfänger am Tag, und die Anmeldecodes der App zählen mit. Was heute nicht mehr geht,
+// wartet in der Skripteigenschaft CAMP_POST und geht über AppViertelstunde von selbst raus, sobald wieder Platz ist.
+
+var APP_CAMP_RESERVE = 25;   // so viele E-Mails am Tag bleiben für Anmeldecodes frei
+
+function appCampDarf_(b) { return appHatRolle_(b, 'obmann') && !b.nurLesen; }
+
+function appCampTrainer_() {
+  return appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email && u.name && u.rollen.indexOf('trainer') >= 0; });
+}
+
+/** Aktive Mitglieder je Kader: { Kader: { E-Mail oder „–Zeile“: hat Adresse } } */
+function appCampVerteiler_(o) {
+  var v = appVerteilerAdressen_(o), r = {};
+  Object.keys(v).forEach(function (k) { if (k !== 'all Members' && !APP_KEIN_KADER_RE.test(k)) r[k] = v[k]; });
+  return r;
+}
+
+/** Alles für das Erstellen-Feld. Adressen verlassen den Server nicht: je Kader nur Nummern, damit die App doppelte Personen einmal zählt. */
+function appCampPlan_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = appDatei_(), e = appCampEinstellungen_(), v = appCampVerteiler_(o), nr = {}, n = 0;
+  var nummer = function (x) { if (nr[x] === undefined) nr[x] = n++; return nr[x]; };
+  e.text = appCampText_();
+  return { ok: true, camp: e, titel: appCampTitel_(e), kannSchreiben: appCampDarf_(b), angemeldet: appCampStand_(o, e).angemeldet, wartet: appCampPostLesen_().length,
+    kaderListe: Object.keys(v).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }).map(function (k) {
+      var alle = Object.keys(v[k]);
+      return { name: k, vorschlag: APP_CAMP_RE.test(k), mail: alle.filter(function (x) { return v[k][x]; }).map(nummer), ohne: alle.filter(function (x) { return !v[k][x]; }).map(nummer) };
+    }),
+    trainerListe: appCampTrainer_().map(function (u) { return u.name; }).sort(function (x, y) { return x.localeCompare(y, 'de'); }), stand: new Date().toISOString() };
+}
+
+/** Eingaben prüfen und speichern. → Fehlerantwort oder { e } */
+function appCampSetzen_(o, a, ausschreiben) {
+  var e = appCampEinstellungen_(), heute = appIso_(appHeute_()), tag = function (x) { var d = x ? appIsoDatum_(x) : null; return d ? appIso_(d) : ''; };
+  var f = function (t) { return appFehler_('EINGABE', t); };
+  var von = tag(a.von), tagBis = tag(a.tagBis) || von, bis = tag(a.bis), text = String(a.text || '').replace(/\r\n?/g, '\n').trim();
+  if ((a.von && !von) || (a.tagBis && !tag(a.tagBis)) || (a.bis && !bis)) return f('Ein Datum ist ungültig.');
+  if (von && tagBis < von) return f('Der letzte Tag liegt vor dem ersten Tag.');
+  if (von && bis && bis > von) return f('Der Anmeldeschluss muss vor dem Camp liegen.');
+  if (text.length > 2500) return f('Die Nachricht ist zu lang (höchstens 2500 Zeichen).');
+  var v = appCampVerteiler_(o), namen = {}, einmal = function (x, i, l) { return l.indexOf(x) === i; };
+  appCampTrainer_().forEach(function (u) { namen[u.name] = true; });
+  // Ein neues Camp nach dem Ende des alten: Anmeldung zu, alle dürfen wieder verständigt werden
+  if (e.tagBis && e.tagBis < heute && von > e.tagBis) { e.freigegeben = false; e.anKader = []; e.anTrainer = []; e.am = ''; }
+  e.von = von; e.tagBis = tagBis; e.bis = bis; e.info = '';
+  e.ort = appText_(a.ort, 120); e.plaetze = Math.max(0, Math.min(500, Math.floor(Number(a.plaetze) || 0)));
+  e.kader = (Array.isArray(a.kader) ? a.kader : []).map(String).filter(function (k) { return Object.prototype.hasOwnProperty.call(v, k); }).filter(einmal);
+  e.trainer = (Array.isArray(a.trainer) ? a.trainer : []).map(String).filter(function (n) { return namen[n] === true; }).filter(einmal);
+  if (ausschreiben || e.freigegeben) {
+    if (!von) return f('Bitte angeben, wann das Camp ist.');
+    if (von < heute && ausschreiben) return f('Das Camp liegt in der Vergangenheit.');
+    if (!e.ort) return f('Bitte angeben, wo das Camp ist.');
+    if (!e.plaetze) return f('Bitte angeben, wie viele sich anmelden können.');
+    if (!bis) return f('Bitte den Anmeldeschluss angeben.');
+    if (bis < heute && ausschreiben) return f('Der Anmeldeschluss ist schon vorbei.');
+    if (!e.kader.length) return f('Bitte mindestens einen Kader wählen.');
+    if (!text) return f('Bitte eine Nachricht schreiben.');
+  }
+  return { e: e, text: text, v: v };
+}
+function appCampSichern_(e, text) {
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('CAMP', JSON.stringify(e));
+  if (text !== undefined) p.setProperty('CAMP_TEXT', text);
+  delete APP_MEMO._campKader;
+}
+
+/** Speichern ohne Nachricht; a.offen = false schließt die Anmeldung, true öffnet sie wieder (nur nach dem Ausschreiben). */
+function appCampSpeichern_(b, a) {
+  if (!appCampDarf_(b)) return appFehler_('ROLLE', 'Das Camp legt der Obmann an.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), r;
+  lock.waitLock(20000);
+  try {
+    if (a.offen !== undefined) {
+      var e = appCampEinstellungen_();
+      if (a.offen && !e.am) return appFehler_('STATUS', 'Das Camp ist noch nicht ausgeschrieben.');
+      e.freigegeben = !!a.offen;
+      appCampSichern_(e);
+      return { ok: true, text: e.freigegeben ? 'Die Anmeldung ist wieder offen.' : 'Die Anmeldung ist geschlossen. Bestehende Anmeldungen bleiben.' };
+    }
+    r = appCampSetzen_(o, a, false);
+    if (!r.e) return r;
+    appCampSichern_(r.e, r.text);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, text: r.e.freigegeben ? 'Gespeichert. In der App sehen es alle sofort, eine neue Nachricht geht nicht raus.' : 'Entwurf gespeichert. Noch sieht ihn niemand.' };
+}
+
+/** Speichern, Anmeldung öffnen und alle verständigen, die noch keine Nachricht haben. */
+function appCampAusschreiben_(b, a) {
+  if (!appCampDarf_(b)) return appFehler_('ROLLE', 'Das Camp schreibt der Obmann aus.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), e, schon, neu, post, n = { m: 0, t: 0 };
+  lock.waitLock(20000);
+  try {
+    var r = appCampSetzen_(o, a, true);
+    if (!r.e) return r;
+    e = r.e; schon = { kader: e.anKader, trainer: e.anTrainer };
+    neu = { kader: e.kader.filter(function (k) { return schon.kader.indexOf(k) < 0; }), trainer: e.trainer.filter(function (x) { return schon.trainer.indexOf(x) < 0; }) };
+    var hat = {}, liste = [], trainer = appCampTrainer_();
+    var dazu = function (art, mail) { if (!mail || hat[mail]) return; hat[mail] = true; liste.push([art, mail]); n[art]++; };
+    trainer.forEach(function (u) { if (schon.trainer.indexOf(u.name) >= 0) hat[u.email] = true; });
+    trainer.forEach(function (u) { if (neu.trainer.indexOf(u.name) >= 0) dazu('t', u.email); });
+    schon.kader.forEach(function (k) { Object.keys(r.v[k] || {}).forEach(function (x) { hat[x] = true; }); });
+    neu.kader.forEach(function (k) { Object.keys(r.v[k]).forEach(function (x) { if (r.v[k][x]) dazu('m', x); }); });
+    // Erst vormerken, dann senden: Bricht etwas ab oder tippt jemand doppelt, bekommt trotzdem niemand zwei Nachrichten
+    post = appCampPostLesen_().concat(liste);
+    appCampPostSetzen_(post);
+    e.freigegeben = true; e.am = e.am || new Date().toISOString();
+    e.anKader = schon.kader.concat(neu.kader); e.anTrainer = schon.trainer.concat(neu.trainer);
+    appCampSichern_(e, r.text);
+  } finally {
+    lock.releaseLock();
+  }
+  if (!neu.kader.length && !neu.trainer.length) return { ok: true, text: 'Gespeichert, die Anmeldung ist offen. Alle Gewählten haben die Nachricht schon bekommen.' };
+  var rest = post.length;
+  try { rest = appCampPostSenden_().offen; } catch (x) { console.error('Camp-Mails: ' + (x && x.stack || x)); }
+  appCampPush_(o, b, e, neu, schon);
+  return { ok: true, wartet: rest, text: 'Das Camp ist ausgeschrieben, die Anmeldung ist offen. Verteiler: ' + n.m + ' Mitglieder-Adressen, ' + n.t + ' Trainer:innen.' +
+    (rest ? ' ' + rest + ' E-Mails warten noch, weil Google nur eine begrenzte Zahl am Tag erlaubt. Sie gehen von selbst raus, sobald wieder Platz ist.' : '') };
+}
+
+/** Push an Mitglieder der neuen Kader und an neu gewählte Trainer:innen; Fehler stören das Ausschreiben nie. */
+function appCampPush_(o, b, e, neu, schon) {
+  try {
+    if (typeof pushKonto_ !== 'function' || !pushKonto_()) return;
+    var suche = appBetroffene_(o), an = { m: [], t: [] };
+    suche.alle.forEach(function (u) {
+      if (u.email === b.email) return;
+      if (u.rollen.indexOf('trainer') >= 0 && neu.trainer.indexOf(u.name) >= 0) { an.t.push(u.email); return; }
+      if (u.rollen.length === 1 && (u.rollen[0] === 'gast' || u.rollen[0] === 'fan')) return;
+      if (suche.spielt(u, neu.kader) && !suche.spielt(u, schon.kader)) an.m.push(u.email);
+    });
+    var titel = appCampTitel_(e), zeile = appCampZeile_(e), n = { url: './#start', tag: 'camp-' + e.von };
+    appPushAn_(an.m, { titel: titel + ': Anmeldung offen', text: zeile + '. Anmeldung bis ' + appDeText_(appDatum_(e.bis)) + '.', url: n.url, tag: n.tag });
+    appPushAn_(an.t, { titel: 'Du betreust das ' + titel, text: zeile, url: n.url, tag: n.tag });
+  } catch (x) { console.error('Camp-Push: ' + (x && x.stack || x)); }
+}
+
+// Warteschlange: Liste aus [Art, E-Mail], Art 'm' = Mitglied, 't' = Trainer:in; auf mehrere Eigenschaften verteilt (Grenze 9 KB je Eigenschaft)
+function appCampPostLesen_() {
+  var p = PropertiesService.getScriptProperties(), l = [];
+  for (var i = 0; i < 10; i++) {
+    var roh = p.getProperty('CAMP_POST' + i);
+    if (!roh) break;
+    try { l = l.concat(JSON.parse(roh)); } catch (x) { console.error('CAMP_POST' + i + ' unlesbar'); }
+  }
+  return l;
+}
+function appCampPostSetzen_(l) {
+  var p = PropertiesService.getScriptProperties();
+  for (var i = 0; i < 10; i++) {
+    var teil = l.slice(i * 100, i * 100 + 100);
+    if (teil.length) p.setProperty('CAMP_POST' + i, JSON.stringify(teil)); else p.deleteProperty('CAMP_POST' + i);
+  }
+}
+
+function appCampMailText_(e, art) {
+  return (art === 't' ? 'Du bist als Trainer:in für das ' + appCampTitel_(e) + ' eingetragen. Diese Nachricht ging an die Mitglieder:\n\n' : '') + appCampText_() +
+    '\n\nWann: ' + appCampWann_(e) + '\nWo: ' + e.ort + '\nPlätze: ' + e.plaetze + '\nAnmeldung bis: ' + appDeText_(appDatum_(e.bis)) + '\nFür: ' + e.kader.join(', ') +
+    (e.trainer.length ? '\nTrainer:innen: ' + e.trainer.join(', ') : '') +
+    (art === 't' ? '' : '\n\nAnmelden kannst du dich bzw. dein Kind in der Vereinsapp unter Profil:\n' + APP.APP_URL + '#profil');
+}
+
+/** Sendet, was wartet, soweit das Tageskontingent reicht. → { gesendet, offen } */
+function appCampPostSenden_() {
+  var lock = LockService.getScriptLock(), gesendet = 0;
+  lock.waitLock(20000);
+  try {
+    var post = appCampPostLesen_(), e = appCampEinstellungen_();
+    if (!post.length) return { gesendet: 0, offen: 0 };
+    if (e.bis && e.bis < appIso_(appHeute_())) { appCampPostSetzen_([]); return { gesendet: 0, offen: 0 }; }   // Anmeldeschluss vorbei: nichts mehr nachschicken
+    if (!e.freigegeben) return { gesendet: 0, offen: post.length };   // geschlossen: wartet, bis der Obmann wieder öffnet
+    var platz = MailApp.getRemainingDailyQuota() - APP_CAMP_RESERVE, an = Session.getEffectiveUser().getEmail();
+    while (post.length && platz >= 2) {
+      var art = post[0][0], bcc = [], rest = [];   // eine Mail = Vereinsadresse + höchstens 49 in BCC, je Art getrennt
+      post.forEach(function (x) { if (x[0] === art && bcc.length < Math.min(49, platz - 1)) bcc.push(x[1]); else rest.push(x); });
+      appCampPostSetzen_(rest);
+      try {
+        MailApp.sendEmail({ to: an, bcc: bcc.join(','), subject: appCampTitel_(e) + ': ' + (art === 't' ? 'Du bist als Trainer:in dabei' : 'Anmeldung offen'), body: appCampMailText_(e, art), name: APP.ABSENDER });
+      } catch (x) {
+        appCampPostSetzen_(post);
+        console.error('Camp-Mail: ' + (x && x.stack || x));
+        break;
+      }
+      post = rest; gesendet += bcc.length; platz -= bcc.length + 1;
+    }
+    return { gesendet: gesendet, offen: post.length };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Mitglied meldet sich (oder ein Familienmitglied) zum Camp an bzw. ab: Spalte „Camp angemeldet“. */
@@ -1929,7 +2152,7 @@ function appCampAnmelden_(b, a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), r = appMeinMitglied_(o, b);
   var x = [r.m].concat(r.weitere || []).filter(function (y) { return y && y.id && y.id === String(a.id || ''); })[0];
   if (!x) return appFehler_('ROLLE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
-  if (!appCampInfo_(x).berechtigt) return appFehler_('ROLLE', 'Das Camp ist für die Turnierkader (Minis, Kleinfeld, U16, U18, U20, 2LLD, 3LLD).');
+  if (!appCampInfo_(x).berechtigt) return appFehler_('ROLLE', 'Das Camp ist für diesen Kader nicht ausgeschrieben.');
   if (x.campAnz && !a.wert) return appFehler_('STATUS', 'Die Anzahlung ist schon verbucht. Abmelden bitte beim Obmann.');
   var e = appCampEinstellungen_(), st = appCampStand_(o, e);
   if (a.wert && !x.camp) {
@@ -3553,6 +3776,7 @@ function AppViertelstunde() {
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
   try { r.erinnert = appZusageErinnern_(); } catch (x) { console.error('Zusage-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.85
+  try { if (PropertiesService.getScriptProperties().getProperty('CAMP_POST0')) r.camp = appCampPostSenden_(); } catch (x) { console.error('Camp-Mails: ' + (x && x.stack || x)); }   // 0.9.88
   try { if (appInstaFaellig_()) r.instagram = appInstaAbholen_(); } catch (x) { console.error('Instagram: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.49
   try { if (appInstaStorysFaellig_()) r.storys = appInstaStorysAbholen_(); } catch (x) { console.error('Instagram-Storys: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.82
   try { r.plan = appPlanAbgleich_(false); } catch (x) { console.error('Plan ↔ Trainerdateien: ' + (x && x.stack || x)); }   // 0.9.75

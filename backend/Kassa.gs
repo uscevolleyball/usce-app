@@ -57,16 +57,17 @@ function appKassaBudget_(o) {
   if (!g) return r;
   var w = g.getRange(1, 1, Math.min(Math.max(g.getLastRow(), 1), 70), Math.min(Math.max(g.getLastColumn(), 2), 30)).getDisplayValues();
   var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  // 0.9.87: „Monat“ steht in Spalte B, „Gruppe“ (A:B verbunden) in Spalte A – beide Spalten absuchen
   var tabelle = function (kopfText) {
-    var z = -1;
-    for (var i = 0; i < w.length; i++) if (norm(w[i][1]) === kopfText) { z = i; break; }
+    var z = -1, s0 = 1;
+    for (var i = 0; i < w.length && z < 0; i++) for (var q = 0; q < 2; q++) if (norm(w[i][q]) === kopfText) { z = i; s0 = q; break; }
     if (z < 0) return null;
     var sp = [];
-    for (var c = 1; c < w[z].length; c++) { if (norm(w[z][c])) sp.push(c); else if (sp.length && c > sp[sp.length - 1] + 1) break; }
+    for (var c = s0; c < w[z].length; c++) { if (norm(w[z][c])) sp.push(c); else if (sp.length && c > sp[sp.length - 1] + 1) break; }
     var t = { kopf: sp.map(function (c) { return norm(w[z][c]); }), zeilen: [], summe: null };
-    for (var a = z + 1; a < w.length && norm(w[a][1]); a++) {
+    for (var a = z + 1; a < w.length && norm(w[a][s0]); a++) {
       var zeile = sp.map(function (c) { return norm(w[a][c]); });
-      if (/^Summe/i.test(norm(w[a][1]))) { t.summe = zeile; break; }
+      if (/^Summe/i.test(norm(w[a][s0]))) { t.summe = zeile; break; }
       t.zeilen.push(zeile);
     }
     return t;
@@ -897,7 +898,7 @@ function appBeitraegeOffenListe_(o) {
     var posten = k.zeilen.filter(function (z) { return z.bezahlt === false && z.betrag > 0 && (z.feld !== 'sem2' || sem2Faellig); })
       .map(function (z) { return { text: k.art === 'saison' && z.text === 'Ganze Saison' ? k.tarif : z.text, betrag: z.betrag, feld: z.feld }; });
     if (!posten.length) return null;
-    return { id: x.id, zeile: x.zeile, name: x.vorname + ' ' + x.nachname, vorname: x.vorname, nachname: x.nachname, kader: x.kader.join(', '), email: appEmail_(x.email),
+    return { id: x.id, zeile: x.zeile, name: x.vorname + ' ' + x.nachname, vorname: x.vorname, nachname: x.nachname, kader: x.kader.join(', '), email: appEmail_(x.email), mobil: x.mobil || '',   // 0.9.87: für „Nachricht senden“
       posten: posten, offen: Math.round(posten.reduce(function (s, p) { return s + p.betrag; }, 0) * 100) / 100 };
   }).filter(Boolean).sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
 }
