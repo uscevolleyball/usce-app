@@ -54,7 +54,6 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
           { zeile: 10, id: 'M0002', vorname: 'Lisa', nachname: 'Rainer', kader: ['Kleinfeld'], zeilen: [{ feld: 'liga', text: 'Ligagebühr', betrag: 20, bezahlt: false }] }] },
         campHinweis: { ok: true, camp: profil.campFreigegeben ? { plaetze: 40, frei: 37, bis: '2027-03-31', info: '6.–10.7.2027', vorbei: false, karten: [{ id: 'M0070', vorname: 'Hannah', angemeldet: false }] } : null },
         campAnmelden: { ok: true, text: 'Hannah ist fürs Camp angemeldet.' },
-        campFreigabe: { ok: true, freigegeben: a.wert, text: 'Camp-Anmeldung ist für Mitglieder freigegeben.' },
         verteiler: { ok: true, verteiler: [] },
         kindQr: { ok: true, art: 'kind', link: 'https://x/#kind=abc', gueltigBis: '15.01.2027', text: 'QR für Hannah' },
         familieVerknuepfen: { ok: true, geaendert: 1, text: 'Verknüpft: Hannah Kelnreiter ↔ Sebastian Ibertsberger. Geändert bei: Ibertsberger Sebastian.' } }[a.aktion];
@@ -134,13 +133,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.waitForFunction(() => /2 bestätigt/.test(document.querySelector('#abgleichErgebnis .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'mitgliedBezahlt' && a.id === 'M0070' && a.feld === 'sem2' && a.zeile === 9), name + ': Abgleich bestätigt Hannah 2. Semester');
     await page.screenshot({ path: `${OUT}/h-${name}-abgleich.png`, fullPage: true });
-    await page.fill('#formCamp [name=plaetze]', '40');
-    await page.fill('#formCamp [name=bis]', '2027-03-31');
-    await page.fill('#formCamp [name=info]', '6.–10.7.2027');
-    await page.check('#formCamp [name=frei]');
-    await page.click('#formCamp button[type=submit]');
-    await page.waitForFunction(() => /freigegeben/.test(document.querySelector('#formCamp .meldung').textContent));
-    ok(aufrufe.some(a => a.aktion === 'campFreigabe' && a.wert === true && a.plaetze === 40 && a.bis === '2027-03-31' && a.info === '6.–10.7.2027'), name + ': Camp freigeben mit Plätzen und Anmeldeschluss');
+    ok(!(await page.$('#formCamp')), name + ': Camp steht nicht mehr bei den Mitgliedern (seit 0.9.88 unter Beiträge & Camp, Test ui-zzf)');
     const ueber = await page.evaluate(() => [...document.querySelectorAll('#seite *')].filter(e => e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.tagName + '.' + e.className).slice(0, 5));
     ok(!ueber.length && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': Mitglieder-Seite ohne Überlauf ' + ueber.join(' '));
     await page.screenshot({ path: `${OUT}/h-${name}-familie.png`, fullPage: true });

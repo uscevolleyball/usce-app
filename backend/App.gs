@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.85',
+  VERSION: '0.9.88',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -100,13 +100,13 @@ var APP_FAN_SELBST = ['fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'kalenderA
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'ferienplan', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'ferienplan', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'campPlan', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -122,7 +122,7 @@ function appProfilCacheVerwerfen_() {
 // Neue lesende Aktion → hier eintragen (sonst ist sie nur langsamer, nie falsch).
 var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe', 'praeFreigaben', 'obmann',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
-  'kassaCamp', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast'];
+  'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
 var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
@@ -263,6 +263,9 @@ function appAusfuehren_(a) {
     case 'spielerRolle':  return appMitSitzung_(a.token, function (b) { return appSpielerRolle_(b, a); });
     case 'familieVerknuepfen': return appMitSitzung_(a.token, function (b) { return appFamilieVerknuepfen_(b, a); });
     case 'campFreigabe':  return appMitSitzung_(a.token, function (b) { return appCampFreigabe_(b, a); });
+    case 'campPlan':      return appMitSitzung_(a.token, function (b) { return appCampPlan_(b); });   // 0.9.88
+    case 'campSpeichern': return appMitSitzung_(a.token, function (b) { return appCampSpeichern_(b, a); });
+    case 'campAusschreiben': return appMitSitzung_(a.token, function (b) { return appCampAusschreiben_(b, a); });
     case 'campHinweis':   return appMitSitzung_(a.token, function (b) { return appCampHinweis_(b); });
     case 'campAnmelden':  return appMitSitzung_(a.token, function (b) { return appCampAnmelden_(b, a); });
     case 'news':          return appMitSitzung_(a.token, function (b) { return appNews_(b, a); });
@@ -1197,7 +1200,7 @@ var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fah
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
 var APP_BASIS_NUR = { terminErsatz: ['es', 'tm', 'vt'], ersatzEntfernen: ['es', 'tm', 'vt'], vertretungZusagen: ['es', 'tm', 'vt'], vertretungSuchen: ['vt'], praeUebermitteln: ['ap'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
   zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
-  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], zahlungMelden: ['zm'] };
+  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], campSpeichern: [], campAusschreiben: [], zahlungMelden: ['zm'] };
 var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm', 'vt', 'ap'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve
 
