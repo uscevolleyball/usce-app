@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.88',
+  VERSION: '0.9.91',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -325,6 +325,10 @@ function appAusfuehren_(a) {
     case 'reaktivieren':  return appMitSitzung_(a.token, function (b) { return appReaktivieren_(b, a); });
     case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
+    case 'einstiegKind':  return appMitSitzung_(a.token, function (b) { return appEinstiegKind_(b, a); });   // 0.9.91
+    case 'einstiegAnfrage': return appMitSitzung_(a.token, function (b) { return appEinstiegAnfrage_(b, a); });
+    case 'einstiegEntscheiden': return appMitSitzung_(a.token, function (b) { return appEinstiegEntscheiden_(b, a); });
+    case 'einstiegFertig': return appMitSitzung_(a.token, function (b) { return appEinstiegFertig_(b); });
     case 'werSetzen':     return appMitSitzung_(a.token, function (b) { return appWerSetzen_(b, a); });
     case 'trikot':        return appMitSitzung_(a.token, function (b) { return appTrikot2_(b, a); });
     case 'trikotBild':    return appMitSitzung_(a.token, function (b) { return appTrikotBild_(b, a); });
@@ -570,7 +574,7 @@ function appProfil_(b) {
   return { name: b.name, vorname: b.vorname, email: b.email, rollen: b.rollen, kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt,
     shop: appShopFrei_(b), fanFrei: appFanFrei_(b), hatTrainerdatei: !!b.trainerDatei, mitgliedsId: b.mitgliedsId || '', sichtbar: b.sichtbar || 'vorstand', hatUnterschrift: !!b.unterschrift,
     kinder: typeof appKinderVon_ === 'function' ? appKinderVon_(b) : [],
-    wer: typeof appWer_ === 'function' ? appWer_(b.email) : '',
+    wer: typeof appWer_ === 'function' ? appWer_(b.email) : '', eltern: appEltern_(b), einstiegFertig: !!appEinLesen_(b.email).fertig,   // 0.9.91
     inaktiv: typeof appKontoStatus_ === 'function' && b.mitgliedsId ? appKontoStatus_(b) === 'Inaktiv' : false,
     gesperrt: typeof appGesperrtInaktiv_ === 'function' && b.mitgliedsId ? appGesperrtInaktiv_(b) : false,
     reaktivWartet: typeof appReaktivWartet_ === 'function' && b.mitgliedsId ? appReaktivWartet_(b) : false };   // 0.9.47
@@ -614,7 +618,7 @@ function appShopFrei_(b) {
 // Der eigene Fan-Zugang entsteht beim ersten Öffnen und folgt der Person selbst (appFanSelbst_ in Verein.gs).
 function appFanFrei_(b) {
   if (b.fan) return false;
-  return b.rollen.indexOf('admin') >= 0 || appFreiListe_('FAN_FREI').some(function (e) { return appShopPasst_(e, b.kontoName || b.name); });
+  return b.rollen.indexOf('admin') >= 0 || !!appEltern_(b) || appFreiListe_('FAN_FREI').some(function (e) { return appShopPasst_(e, b.kontoName || b.name); });
 }
 
 /** Im Editor ausführen, nachdem FAN_FREI eingetragen oder geändert wurde: zeigt im Protokoll, wer die Fan-Ansicht sieht, und übernimmt es sofort. */
@@ -1195,12 +1199,12 @@ function appCacheSchreiben_(key, obj, sek) {
 var APP_MEMO = {};
 var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fahrtMitfahren', 'fahrtLoeschen', 'profilBild', 'bildZustimmung', 'spitzname',
   'pushAnmelden', 'pushAbmelden', 'trikotWahl', 'trikotNummer', 'trikotBezahlt', 'trikotMelden', 'trikotBestand', 'trikotVariante', 'trikotBild',
-  'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'werSetzen'];
+  'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'werSetzen', 'einstiegAnfrage', 'einstiegFertig'];
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
 var APP_BASIS_NUR = { terminErsatz: ['es', 'tm', 'vt'], ersatzEntfernen: ['es', 'tm', 'vt'], vertretungZusagen: ['es', 'tm', 'vt'], vertretungSuchen: ['vt'], praeUebermitteln: ['ap'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
   zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
-  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], campSpeichern: [], campAusschreiben: [], zahlungMelden: ['zm'] };
+  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], campSpeichern: [], campAusschreiben: [], zahlungMelden: ['zm'], einstiegKind: ['bn'], einstiegEntscheiden: ['bn'] };
 var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm', 'vt', 'ap'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve
 
@@ -3208,6 +3212,7 @@ function appMitglieder_(b, a) {
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
   if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
+  if (obmann) { try { r.elternAnfragen = appElternAnfragen_(o); } catch (x) { r.elternAnfragen = []; } }   // 0.9.91
   if (obmann) { try { r.zahlungenOffen = appZahlungenOffen_(o, alle); } catch (x) { console.error('zahlungenOffen: ' + (x && x.stack || x)); r.zahlungenOffen = []; } }
   if (obmann) { r.camp = appCampEinstellungen_(); r.campFreigegeben = r.camp.freigegeben; r.campAngemeldet = aktiv.filter(function (x) { return x.camp; }).length; }
   var kader = String(a.kader || '');

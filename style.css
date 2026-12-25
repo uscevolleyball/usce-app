@@ -2403,3 +2403,38 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .camp-knoepfe .pb-knopf { width: 100%; box-sizing: border-box; }
 .camp-knoepfe [hidden] { display: none; }
 .camp-text { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* 0.9.91: Erster Einstieg (einstieg.js) */
+.einstieg { text-align: center; }
+.einstieg h2:focus { outline: none; }
+.einstieg .knopf { width: 100%; }
+.einstieg .tour-knoepfe .knopf, .ein-reihe .knopf { width: auto; }
+.ein-punkte { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; }
+.ein-punkte i { width: 7px; height: 7px; border-radius: 99px; background: var(--rand); transition: width .25s; }
+.ein-punkte i.da { background: var(--gold); opacity: .55; }
+.ein-punkte i.an { background: var(--gold); width: 20px; }
+.ein-mail { font-weight: 700; overflow-wrap: anywhere; margin: 0 0 4px; }
+.ein-spaeter { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--text-leise); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.ein-form { display: grid; gap: 10px; text-align: left; margin-top: 10px; }
+.ein-reihe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
+.fan-kinder { justify-content: flex-start; margin-bottom: 0; }
+.ein-frage { margin: 14px 0 4px; }
+.ein-anfrage { border: 1px solid var(--rand); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.ein-anfrage p { margin: 0 0 8px; }
+.ein-kinder { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ein-kinder li, .ein-profil { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--rand); border-radius: 14px; padding: 10px 12px; }
+.ein-kinder li > span:last-child { display: grid; }
+.ein-haken { flex: 0 0 44px; height: 44px; border-radius: 50%; background: #1f9d4d; display: grid; place-items: center; animation: einPlopp .45s cubic-bezier(.3,1.6,.6,1) both; }
+.ein-haken svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; animation: einStrich .4s .25s ease-out both; }
+.ein-profile { display: grid; gap: 10px; margin: 12px 0; }
+.ein-profil .ava { flex: 0 0 44px; }
+.ein-profil .marke { margin-left: 8px; }
+.ein-profil p { margin: 2px 0 0; }
+.ein-ende img { width: 180px; height: 180px; border-radius: 50%; border: 3px solid var(--gold); object-fit: cover; animation: einPlopp .6s cubic-bezier(.3,1.5,.6,1) both; }
+.ein-ende h2 { margin: 12px 0 4px; }
+.einstieg .tut-install { text-align: left; }
+@keyframes einPlopp { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes einStrich { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .ein-haken, .ein-haken svg, .ein-ende img { animation: none; } }
+/* Während der Anleitung kleiner, damit das Fenster den Code nicht verdeckt */
+.tour-laeuft .kind-qr-ziel .qr-box { width: min(200px, 100%); }

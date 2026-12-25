@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.90';
+const APP_VERSION = '0.9.91';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -156,9 +156,23 @@ function startseitenFuer(b) {
   return Object.keys(SEITEN).filter((k) => sichtbar.has(k));
 }
 
+/** 0.9.91 (Basti 25.12.): Zugang, der nur einem Elternteil gehört – alle verknüpften Mitglieder sind bestätigte Kinder, keine weitere Rolle. */
+function elternRein(b) {
+  const el = b && b.eltern;
+  if (!el || (b.rollen || []).length !== 1) return false;
+  return String(b.mitgliedsId || '').split(',').map((x) => x.trim()).filter(Boolean).every((id) => el.kinder.some((k) => k.id === id));
+}
+/** Name einer Ansicht: Bei Mama und Papa heißt „Mitglied“ wie das Kind. */
+function ansichtName(b, v) {
+  if (v !== 'spieler' || !elternRein(b)) return ANSICHT_NAMEN[v];
+  return b.eltern.kinder.length === 1 ? b.eltern.kinder[0].vorname : 'Kinder';
+}
+/** Ansicht beim Öffnen ohne eigene Wahl: Mama und Papa starten als Fan, alle anderen als Mitglied. */
+function startStandard(b) { return elternRein(b) ? 'fan' : 'spieler'; }
+
 /** Beim App-Start: gewählte Ansicht einmal setzen ('zuletzt' = nichts ändern). 0.9.63 (Basti 23.12.): ohne eigene Wahl „Mitglied“. */
 function startansichtAnwenden(b) {
-  const w = lesen('usce.startansicht') || 'spieler';
+  const w = lesen('usce.startansicht') || startStandard(b);
   if (w !== 'zuletzt' && ansichtMoeglich(b, w)) schreiben('usce.ansicht', w);
 }
 
@@ -176,9 +190,9 @@ function menueBenutzer(b) {
   wahlS.innerHTML = seiten.map((k) => `<option value="${k}"${k === aktS ? ' selected' : ''}>${esc(SEITEN[k].startTitel || SEITEN[k].titel)}</option>`).join('');
   const ansichten = Object.keys(ANSICHT_NAMEN).filter((a) => ansichtMoeglich(b, a));
   document.getElementById('menueAnsichtWahl').hidden = ansichten.length < 2;
-  const aktA = lesen('usce.startansicht') || (ansichten.includes('spieler') ? 'spieler' : 'zuletzt');
+  const aktA = lesen('usce.startansicht') || (ansichten.includes(startStandard(b)) ? startStandard(b) : 'zuletzt');
   document.getElementById('wahlStartansicht').innerHTML = ['zuletzt'].concat(ansichten)
-    .map((a) => `<option value="${a}"${a === aktA ? ' selected' : ''}>${a === 'zuletzt' ? 'Zuletzt verwendet' : ANSICHT_NAMEN[a]}</option>`).join('');
+    .map((a) => `<option value="${a}"${a === aktA ? ' selected' : ''}>${a === 'zuletzt' ? 'Zuletzt verwendet' : esc(ansichtName(b, a))}</option>`).join('');
 }
 document.getElementById('wahlStartseite').addEventListener('change', (e) => schreiben('usce.startseite', e.target.value));
 document.getElementById('wahlStartansicht').addEventListener('change', (e) => schreiben('usce.startansicht', e.target.value));
@@ -458,7 +472,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
-  'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
+  'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild']);
 let regelGeprueft = false;
 let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
 const KOPFBILD = 'usce.daten.kopfbild.';   // 0.9.66: eigenes Profilbild für die Kopfzeile
@@ -674,6 +688,7 @@ $('formCode').addEventListener('submit', async (e) => {
   schreiben(SPEICHER.token, r.token);
   schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
   schreiben(UEB_SPEICHER, null);
+  startansichtAnwenden(r.benutzer);   // 0.9.91
   if (/^#termine\/./.test(location.hash)) ansichtZumLink(r.benutzer);   // 0.9.81: über einen geteilten Link gekommen, gleich zum Termin
   else location.hash = '#start';
   appZeigen(r.benutzer);
@@ -863,7 +878,6 @@ FIN_GRUPPEN.forEach(([k]) => { if (k !== 'gehalt' && !SEITEN[k]) FRUEHERE_REITER
 
 const ANSICHTEN = ['fan', 'spieler', 'trainer', 'obmann', 'kassier'];   // Reihenfolge im Umschalter; Standard ist die erste mögliche außer „Fan“
 const TERMIN_ROLLEN = ['spieler', 'trainer', 'obmann'];   // wer Termine sieht (Kassier allein nicht)
-const ANSICHT_NAME = ANSICHT_NAMEN;
 
 let ansichtProbe = '';   // 0.9.56: „Gibt es den Reiter in dieser Ansicht?“ fragen, ohne umzuschalten
 function seiteSichtbarIn(b, seite, v) {
@@ -892,7 +906,7 @@ function ansichtLeiste(b) {
   bar.hidden = false;
   if (stapel) { ansichtStapel(bar, moeglich, a); return; }
   bar.innerHTML = `<div class="umschalter" role="group" aria-label="Ansicht wählen">
-      ${moeglich.map((r) => `<button type="button" data-ansicht="${r}" class="${a === r ? 'aktiv' : ''}" aria-pressed="${a === r}">${ANSICHT_NAME[r]}</button>`).join('')}
+      ${moeglich.map((r) => `<button type="button" data-ansicht="${r}" class="${a === r ? 'aktiv' : ''}" aria-pressed="${a === r}">${esc(ansichtName(b, r))}</button>`).join('')}
     </div>`;
   bar.querySelectorAll('button').forEach((k) => k.addEventListener('click', () => ansichtWaehlen(k.dataset.ansicht)));
 }
@@ -922,8 +936,9 @@ function kopfBildSetzen(platz, bild) {
 function kopfBildZeigen(b) {
   const a = $('profilKnopf');
   if (!a) return;
-  const { bild } = kopfBildLesen(b);
-  if (bild) a.innerHTML = `<img src="${esc(bild)}" alt="">`;
+  const { bild } = kopfBildLesen(b), fan = b.eltern && ansicht(b) === 'fan';   // 0.9.91: Als Fan ist man Mama/Papa, nicht das Kind
+  if (fan) a.textContent = b.eltern.name.charAt(0);
+  else if (bild) a.innerHTML = `<img src="${esc(bild)}" alt="">`;
   else a.textContent = (kindVorname(b) || b.vorname || b.name || '?').charAt(0).toUpperCase();
 }
 
@@ -944,6 +959,8 @@ function profilKnopf(b) {
 function ansichtWaehlen(v) {
   if (v === ansicht(benutzer)) return;
   schreiben('usce.ansicht', v);
+  const seite = (location.hash || '').slice(1).split('/')[0];   // 0.9.91: Als Fan gibt es die Seite nicht → Start, sonst spränge der Link gleich zurück zum Kind
+  if (v === 'fan' && benutzer.eltern && SEITEN[seite] && !SEITEN[seite].sichtbar(benutzer)) history.replaceState(null, '', '#start');
   appZeigen(benutzer);
 }
 
@@ -955,10 +972,10 @@ function ansichtWaehlen(v) {
  */
 function ansichtStapel(bar, liste, jetzt) {
   const zahl = liste.length, mod = (x) => ((x % zahl) + zahl) % zahl;
-  bar.innerHTML = `<div class="as-stapel"><button type="button" id="ansichtStapel" class="as-taste" aria-haspopup="true" aria-expanded="false" aria-controls="ansichtListe" aria-label="Ansicht ${esc(ANSICHT_NAME[jetzt])} – wechseln">
-      ${liste.map((v) => `<span class="as-karte" data-karte="${v}" aria-hidden="true"><b>${ANSICHT_NAME[v]}</b><span class="st-punkte">${liste.map((x) => `<i${x === v ? ' class="an"' : ''}></i>`).join('')}</span></span>`).join('')}</button></div>
+  bar.innerHTML = `<div class="as-stapel"><button type="button" id="ansichtStapel" class="as-taste" aria-haspopup="true" aria-expanded="false" aria-controls="ansichtListe" aria-label="Ansicht ${esc(ansichtName(benutzer, jetzt))} – wechseln">
+      ${liste.map((v) => `<span class="as-karte" data-karte="${v}" aria-hidden="true"><b>${esc(ansichtName(benutzer, v))}</b><span class="st-punkte">${liste.map((x) => `<i${x === v ? ' class="an"' : ''}></i>`).join('')}</span></span>`).join('')}</button></div>
     <div class="as-liste" id="ansichtListe" role="group" aria-label="Ansicht wählen" hidden>
-      ${liste.map((v, i) => `<button type="button" data-ansicht="${v}" class="${v === jetzt ? 'aktiv' : ''}" aria-pressed="${v === jetzt}" style="--i:${i}">${ANSICHT_NAME[v]}</button>`).join('')}</div>`;
+      ${liste.map((v, i) => `<button type="button" data-ansicht="${v}" class="${v === jetzt ? 'aktiv' : ''}" aria-pressed="${v === jetzt}" style="--i:${i}">${esc(ansichtName(benutzer, v))}</button>`).join('')}</div>`;
   // 0.9.64 (Basti 23.12.): Pfeile links und rechts zeigen, dass man seitlich wischt
   bar.querySelectorAll('.as-karte').forEach((k) => ['M15 5l-7 7 7 7', 'M9 5l7 7-7 7'].forEach((d, i) => k.insertAdjacentHTML('beforeend', `<svg class="as-pfeil ${i ? 'rechts' : 'links'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`)));
   const taste = $('ansichtStapel'), auswahl = $('ansichtListe'), karten = Array.from(taste.querySelectorAll('.as-karte'));
@@ -989,7 +1006,7 @@ function ansichtStapel(bar, liste, jetzt) {
     const fertig = () => {
       stelle = ziel; zeichnen();
       const v = liste[mod(ziel)];
-      taste.setAttribute('aria-label', `Ansicht ${ANSICHT_NAME[v]} – wechseln`);
+      taste.setAttribute('aria-label', `Ansicht ${ansichtName(benutzer, v)} – wechseln`);
       if (v !== jetzt) uhr = setTimeout(() => { if (taste.isConnected && benutzer) { const fokus = document.activeElement === taste; ansichtWaehlen(v); if (fokus && $('ansichtStapel')) $('ansichtStapel').focus(); } }, 220);
     };
     const schritt = (z) => {
@@ -1109,8 +1126,7 @@ function appZeigen(b) {
   setTimeout(uebergabeVorbereiten, 2500);   // 0.9.32
   vorladenStand = { zeit: 0, stapel: '' }; vorladenLauf++;
   setTimeout(() => vorladenStarten(b), 2000);   // 0.9.35: alle Reiter (Obmann: aktueller Stapel) vorab laden
-  setTimeout(() => { if (typeof willkommenZeigen === 'function') willkommenZeigen(benutzer); }, 1800);   // 0.9.17: Begrüßung beim ersten Start (tutorial.js lädt nach app.js)
-  setTimeout(() => { if (typeof elternFrageZeigen === 'function') elternFrageZeigen(benutzer); }, 2600);   // 0.9.18: Elternteil oder Kind?
+  setTimeout(() => { if (typeof einstiegZeigen === 'function') einstiegZeigen(benutzer); }, 1200);   // 0.9.91: Einführung beim ersten Start (einstieg.js lädt nach app.js)
 }
 
 // ── 0.9.18/0.9.19: Reiter-Stapel – kurz tippen öffnet den zuletzt genutzten Reiter ──
@@ -1672,6 +1688,10 @@ function seiteZeichnen() {
     name = seitenZusatz !== 'prae' && KASSA_TABS[seitenZusatz] ? 'kassa-' + seitenZusatz : 'kassa'; seitenZusatz = '';
     history.replaceState(null, '', '#' + name);
   }
+  // 0.9.91: Mama/Papa ist gerade Fan und tippt auf einen Link zum Kind (z. B. Nachricht zu einem Training) → Ansicht des Kindes
+  if (location.hash && benutzer.eltern && SEITEN[name] && ansicht(benutzer) === 'fan' && !SEITEN[name].sichtbar(benutzer) && seiteSichtbarIn(benutzer, name, 'spieler')) {
+    schreiben('usce.ansicht', 'spieler'); appZeigen(benutzer); return;
+  }
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
   if ($('profilKnopf')) { $('profilKnopf').classList.toggle('aktiv', name === 'profil'); if (name === 'profil') $('profilKnopf').setAttribute('aria-current', 'page'); else $('profilKnopf').removeAttribute('aria-current'); }
@@ -1785,7 +1805,7 @@ let newsDaten = null;
 /** 0.9.84: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
 function newsAnfrage(a) { return a === 'obmann' ? { ansicht: a, aufgaben: true } : { ansicht: a }; }
 
-const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕' };
+const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕', eltern: '👪' };
 
 /** 0.9.84 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
 function aufgabenZeichnen(liste) {
@@ -3797,7 +3817,14 @@ async function mitgliederLaden(b) {
         <div class="kader-wahl">${(r.kaderAlle || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kaderAlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>${x.wartet ? 'Bestätigen' : 'Kader speichern'}</span></button>${x.wartet ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button>' : ''}</div><p class="meldung" role="status"></p></form>`).join('')}
       <p class="hinweis klein">Der frühere Kader ist vorgeschlagen.${r.reaktiviert.some((x) => x.wartet) ? ' Bis du bestätigst, sieht das Mitglied nur die Startseite.' : ''} Der Eintrag bleibt hier stehen, bis er erledigt ist.</p></section>` : '';
-  ziel.innerHTML = `${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  // 0.9.91: Mama/Papa hat ein Kind genannt, das nicht unter ihrer E-Mail-Adresse steht
+  const eltern = r.obmann && (r.elternAnfragen || []).length ? `<section class="karte karte-hinweis" id="elternAnfragen"><h2>Elternteil bestätigen</h2>
+      <p class="hinweis klein">Diese Kinder stehen nicht unter der E-Mail-Adresse des Zugangs. Bestätige nur, wenn du die Person kennst: Sie sieht danach das ganze Profil des Kindes und kann zu- und absagen.</p>
+      ${r.elternAnfragen.map((x) => `<form class="eltern-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.wer)} von „${esc(x.kind)}“?</strong><br><span class="hinweis klein">${esc(x.mail)} · Zugang ${esc(x.konto)}${x.am ? ' · ' + esc(deDatum(x.am)) : ''}</span></p>
+        ${x.vorschlaege.length ? x.vorschlaege.map((v, i) => `<label class="auswahl"><input type="radio" name="mitglied" value="${esc(v.id)}"${i === 0 && x.vorschlaege.length === 1 ? ' checked' : ''}> <span>${esc(v.name)} <span class="hinweis klein">${esc([v.id].concat(v.kader).join(' · '))}</span></span></label>`).join('')
+    : '<label>Kein Mitglied mit diesem Namen gefunden. Mitglieds-ID eingeben:<input name="mitglied" maxlength="8" placeholder="z. B. M0012" autocomplete="off"></label>'}
+        <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
+  ziel.innerHTML = `${eltern}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
@@ -3839,6 +3866,18 @@ async function mitgliederLaden(b) {
     const nein = f.querySelector('[data-ablehnen]');   // 0.9.47: zweimal tippen, damit es nicht versehentlich passiert
     if (nein) nein.addEventListener('click', () => {
       if (nein.dataset.sicher) { senden({ ablehnen: true, kader: [] }); return; }
+      nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
+    });
+  });
+  ziel.querySelectorAll('.eltern-form').forEach((f) => {   // 0.9.91
+    const senden = async (daten) => {
+      const a = await schreibAnfrage(f, 'einstiegEntscheiden', Object.assign({ id: f.dataset.id, ansicht: 'obmann' }, daten));
+      if (a && a.ok) f.querySelectorAll('button, input').forEach((k) => { k.disabled = true; });
+    };
+    f.addEventListener('submit', (e) => { e.preventDefault(); const w = new FormData(f).get('mitglied'); if (!w) { f.querySelector('.meldung').textContent = 'Bitte das Kind auswählen.'; return; } senden({ mitglied: w }); });
+    const nein = f.querySelector('[data-ablehnen]');
+    nein.addEventListener('click', () => {
+      if (nein.dataset.sicher) { senden({ ablehnen: true }); return; }
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
     });
   });
