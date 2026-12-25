@@ -109,9 +109,18 @@ async function seite(browser, opt, b, init) {
     await page.click('#menueKnopf');
     await page.click('#menueLayout summary');
     await page.waitForSelector('[data-vorlage]');
-    ok(await page.$$eval('[data-vorlage]', l => l.map(b => b.textContent.trim()).join('|')) === 'Schwarz-Rot|Blau-Weiß|Orange-Schwarz|Lila-Gold|Lila-Weiß|Petrol-Anthrazit', name + ': 6 Vorlagen');
-    await page.click('[data-vorlage="3"]');
+    ok(await page.$$eval('[data-vorlage]', l => l.map(b => b.textContent.trim()).join('|')) === 'Schwarz-Kirschrot|Kirschrot-Schwarz|Blau-Weiß|Orange-Schwarz|Lila-Gold|Lila-Weiß|Petrol-Anthrazit', name + ': 7 Vorlagen');
+    await page.click('[data-vorlage="4"]');
     ok(/#d5ae49/i.test(await page.evaluate(() => document.getElementById('layoutStil').textContent)) && await page.evaluate(() => localStorage.getItem('usce.layout.name')) === 'Lila-Gold', name + ': Vorlage Lila-Gold angewendet');
+    // 0.9.100: Schwarz-Rot entfällt → Schwarz-Kirschrot; ein eigenes Layout gleichen Namens bleibt
+    for (const eigen of [false, true]) {
+      await page.evaluate((e) => { const w = { karte: '#151515', grund: '#000000' }; localStorage.setItem('usce.layout', JSON.stringify(w)); localStorage.setItem('usce.layout.name', 'Schwarz-Rot'); e ? localStorage.setItem('usce.layout.liste', JSON.stringify([{ name: 'Schwarz-Rot', werte: w }])) : localStorage.removeItem('usce.layout.liste'); }, eigen);
+      await page.reload(); await page.waitForFunction(() => window.layoutHilfen);
+      const nm = await page.evaluate(() => localStorage.getItem('usce.layout.name')), fl = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--flaeche').trim());
+      ok(eigen ? nm === 'Schwarz-Rot' && fl === '#151515' : nm === 'Schwarz-Kirschrot' && fl === '#151314', name + (eigen ? ': eigenes Layout „Schwarz-Rot“ bleibt' : ': Schwarz-Rot wird zu Schwarz-Kirschrot'));
+    }
+    await page.evaluate(() => localStorage.removeItem('usce.layout.liste')); await page.reload(); await page.waitForFunction(() => window.layoutHilfen);
+    await page.click('#menueKnopf'); await page.evaluate(() => { document.getElementById('menueLayout').open = true; }); await page.waitForSelector('[data-vorlage]');
     // 0.9.93: Vorlagen folgen „Darstellung“ – auch wenn am Gerät noch der alte feste Farbsatz gespeichert ist
     const vorl = await page.evaluate(async () => {
       const H = window.layoutHilfen, r = document.documentElement, warte = () => new Promise((f) => setTimeout(f, 30)), schlecht = [];
@@ -122,7 +131,7 @@ async function seite(browser, opt, b, init) {
         if (farbe('--grund') !== f[t].grund || farbe('--flaeche') !== f[t].karte || H.schrift(farbe('--flaeche')) !== (t === 'hell' ? '#141414' : '#f4f4f2')) schlecht.push(n + ' ' + t);
         for (const k of ['aktiv', 'inaktiv', 'karte', 'grund']) if (H.kontrast(H.schrift(f[t][k]), f[t][k]) < 4.5) schlecht.push(n + ' ' + t + ' ' + k);
       }
-      document.querySelector('[data-vorlage="3"]').click(); return schlecht;
+      document.querySelector('[data-vorlage="4"]').click(); return schlecht;
     });
     ok(vorl.length === 0, name + ': jede Vorlage hell und dunkel passend und lesbar ' + vorl.join(', '));
     await page.evaluate(() => { const i = document.querySelector('#lo-karte'); i.value = '#2a1840'; i.dispatchEvent(new Event('input', { bubbles: true })); });
