@@ -41,6 +41,7 @@
     'Weitere Angaben (wie im Sheet)': 'More details (as in the sheet)', 'Antrag an den Kassier senden': 'Send request to the treasurer', 'Noch keine Einträge in dieser Saison.': 'No entries this season yet.', 'Zur PRAE-Freigabe': 'Go to PRAE approval',
     // 0.9.47: PRAE-Vorschau, Umtragen, Social Media, Reaktivierung, Buffet am Spieltag
     'Vorschau': 'Preview', 'Vorschau schließen': 'Close preview', 'Übermitteln': 'Submit', 'Erneut übermitteln': 'Submit again', 'Bisher gehalten': 'Held so far', 'Monat gesamt': 'Whole month',
+    'Eintragen: Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen, zurück genauso.': 'To enter an answer: hold the picture and drag it to “Zusagen” (accepted) or “Absagen” (declined), or back again.', 'Entfernen': 'Remove',   // 0.9.104
     'Umtragen': 'Move', 'Umtragen: Bild gedrückt halten und auf „Absagen“ bzw. „Zusagen“ ziehen.': 'To move someone: hold the picture and drag it to “Absagen” (declined) or “Zusagen” (accepted).',
     'Social Media': 'Social media', 'Hinzufügen': 'Add', 'Link zum Profil': 'Link to the profile', 'Buffetdienst einteilen': 'Assign snack bar duty',
     'Schon bestätigt? Neu laden': 'Already confirmed? Reload', 'Reaktivierung bestätigen': 'Confirm reactivation', 'Bestätigen': 'Confirm', 'Ablehnen': 'Decline', 'Noch nicht bestätigt.': 'Not confirmed yet.',
@@ -143,7 +144,7 @@
     // 0.9.56: Wegweiser der Anleitungen
     [/^👆 Wechsle in die Ansicht „(.+)“\.$/, (m, x) => `👆 Switch to the “${EN[x] || x}” view.`], [/^👆 Tipp (oben|unten) auf „(.+)“\.$/, (m, w, x) => `👆 Tap “${EN[x] || x}” ${w === 'oben' ? 'at the top' : 'at the bottom'}.`],
     [/^👆 Stell oben auf „(.+)“ um\.$/, (m, x) => `👆 Switch to “${EN[x] || x}” at the top.`], [/^👆 Öffne das Menü\.$/, '👆 Open the menu.'], [/^👆 Schließ das Menü wieder\.$/, '👆 Close the menu again.'],
-    [/^Trainings von (.+)$/, '$1’s sessions'], [/^Hallo (.+)$/, 'Hello $1'], [/^Stand (.+)$/, 'As of $1'], [/^Gespeichert (\d.+)$/, 'Saved $1'], [/^(\d+) Zusagen$/, '$1 accepted'], [/^(\d+) Absagen$/, '$1 declined'],
+    [/^Trainings von (.+)$/, '$1’s sessions'], [/^Hallo (.+)$/, 'Hello $1'], [/^Stand (.+)$/, 'As of $1'], [/^Gespeichert (\d.+)$/, 'Saved $1'], [/^(\d+) Zusagen$/, '$1 accepted'], [/^(\d+) Absagen$/, '$1 declined'], [/^(\d+) ohne Antwort$/, '$1 without an answer'],
     [/^Version (.+)$/, 'Version $1'], [/^‹ (.+)$/, (m, x) => '‹ ' + (EN[x] || x)], [/^(.+) ›$/, (m, x) => (EN[x] || x) + ' ›'],
     [/^Wirklich (.+) inaktiv setzen\?$/, 'Really set $1 inactive?'], [/^Tagesansicht (.+)$/, 'Day view $1']
   ];
