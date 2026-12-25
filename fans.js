@@ -40,7 +40,10 @@ function fanFilterZeigen(ziel, neu) {
 }
 
 function fanStart(b) {
-  return `${STORY_PLATZ}<section class="karte"><h2 class="hallo">Hallo ${esc(b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt!</p></section>
+  // 0.9.91: Mama/Papa kommt von hier mit einem Tipp zum Kind (dort wird zu- und abgesagt)
+  const kinder = b.eltern ? b.eltern.kinder : [];
+  return `${STORY_PLATZ}<section class="karte"><h2 class="hallo">Hallo ${esc(b.eltern ? b.eltern.name : b.vorname || b.name)}</h2><p class="hinweis">Schön, dass du uns unterstützt!</p>
+      ${kinder.length ? `<div class="ein-reihe fan-kinder">${kinder.map((k) => `<button type="button" class="pb-knopf" data-zum-kind="${esc(k.id)}">Trainings von ${esc(k.vorname)}</button>`).join('')}</div>` : ''}</section>
     <div id="fanNews"></div>
     <section class="karte" id="fanNaechste"><h2>Nächste Spiele</h2><p class="hinweis">Wird geladen …</p></section>`;
 }
@@ -51,7 +54,18 @@ function fanSpielHtml(x) {
         ${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}${liveKnoepfe(x, false).trim()}</div></li>`;
 }
 
+/** Vom Fan zum Kind: Ansicht Mitglied, das richtige Kind, gewünschte Seite. */
+function zumKind(id, seite) {
+  if (lesen('usce.kind') !== id && (benutzer.kinder || []).length > 1) {
+    schreiben('usce.kind', id);
+    Object.keys(localStorage).filter((x) => x.indexOf(DATEN_PREFIX) === 0).forEach((x) => localStorage.removeItem(x));   // gespeicherte Daten gehören zum anderen Kind
+  }
+  schreiben('usce.ansicht', 'spieler');
+  history.pushState(null, '', '#' + seite);
+  appZeigen(benutzer);
+}
 async function fanStartLaden() {
+  document.querySelectorAll('[data-zum-kind]').forEach((k) => k.addEventListener('click', () => zumKind(k.dataset.zumKind, 'termine')));
   fanNewsLaden();
   const r = await api('fan', { token: lesen(SPEICHER.token) });
   if (!$('fanNaechste')) return;
@@ -139,14 +153,16 @@ async function fanProfilLaden() {
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = `<h2>Wem ich folge</h2><p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const folgt = r.folgt || []; fanKaderMein = r.lieblinge || [];
+  const mein = (f) => ((benutzer.eltern || {}).kinder || []).find((k) => k.vorname.split(/\s+/).pop() === f.name);   // 0.9.91: das eigene Kind (Server schickt den letzten Vornamen)
   ziel.innerHTML = `<h2>Wem ich folge</h2>
     <ul class="liste fan-folge">${folgt.map((f) => `<li><span class="ava" aria-hidden="true">${esc((f.name || '?').charAt(0).toUpperCase())}</span>
       <div><strong>${esc(f.name)}</strong><span class="hinweis klein">${f.kader.length ? esc(f.kader.join(', ')) : 'derzeit in keinem Kader'}</span></div>
-      ${f.erste ? '<span></span>' : `<button type="button" class="pb-knopf pb-knopf-umriss" data-entfolgen="${esc(f.id)}" data-name="${esc(f.name)}">Entfolgen</button>`}</li>`).join('')}</ul>
+      ${mein(f) ? `<button type="button" class="pb-knopf" data-profil-kind="${esc(mein(f).id)}">Profil</button>` : f.erste ? '<span></span>' : `<button type="button" class="pb-knopf pb-knopf-umriss" data-entfolgen="${esc(f.id)}" data-name="${esc(f.name)}">Entfolgen</button>`}</li>`).join('')}</ul>
     <button type="button" class="pb-knopf" id="fanScan">Weiteren Fan-Code scannen</button>
     <p class="hinweis klein">Kennst du noch jemanden bei uns? Lass dir einen Fan-Code zeigen, dann siehst du auch diese Spiele.</p>
     <p class="meldung" id="fanFolgeMeldung" role="status" aria-live="polite"></p>`;
   $('fanScan').addEventListener('click', fanScannen);
+  ziel.querySelectorAll('[data-profil-kind]').forEach((k) => k.addEventListener('click', () => zumKind(k.dataset.profilKind, 'profil')));
   ziel.querySelectorAll('[data-entfolgen]').forEach((k) => k.addEventListener('click', async () => {
     if (!window.confirm(`${k.dataset.name} nicht mehr folgen? Zum Wieder-Folgen brauchst du einen neuen Code.`)) return;
     k.disabled = true;
@@ -162,7 +178,8 @@ async function fanProfilLaden() {
     $('formFanTeams').addEventListener('submit', (e) => { e.preventDefault(); schreibAnfrage(e.target, 'fanKader', { kader: fanGewaehlt(e.target) }, (a) => { fanKaderMein = a.lieblinge || []; }); });
   } else $('fanTeams').hidden = true;
   if (r.selbst) {
-    $('fanKontoPlatz').innerHTML = '<section class="karte"><p class="hinweis klein">Das ist dein eigener Fan-Zugang. Er ist mit deinem Mitgliedsprofil verknüpft, deshalb folgst du dir selbst. Alles andere siehst du hier genau wie ein Fan.</p></section>';
+    $('fanKontoPlatz').innerHTML = benutzer.eltern ? '<section class="karte"><p class="hinweis klein">Das ist dein Fan-Zugang. Er ist mit deinem Kind verknüpft. Mitgliedsbeitrag, Trikot und Termine findest du im Profil deines Kindes.</p></section>'
+      : '<section class="karte"><p class="hinweis klein">Das ist dein eigener Fan-Zugang. Er ist mit deinem Mitgliedsprofil verknüpft, deshalb folgst du dir selbst. Alles andere siehst du hier genau wie ein Fan.</p></section>';
     return;
   }
   fanBildZeigen(r);
