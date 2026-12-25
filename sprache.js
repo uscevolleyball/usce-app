@@ -61,6 +61,7 @@
     'in Vorbereitung': 'in preparation', 'Abmelden': 'Log out', '🎨 Layout': '🎨 Layout', '🌐 Sprache / Language': '🌐 Language / Sprache',
     'Begrenzung (Strich)': 'Border (line)', 'Linien an Karten und Leisten': 'lines on cards and bars', 'Taste aktiv': 'Button active',
     'gewählte Reiter, Hauptknöpfe': 'selected tabs, main buttons', 'Taste inaktiv': 'Button inactive', 'übrige Reiter und Knöpfe': 'other tabs and buttons',
+    'Stapelkarten': 'Stacked cards', 'die Karten beim Ziehen der Tasten und Reiter': 'the cards shown when dragging buttons and tabs',
     'Kartenhintergrund': 'Card background', 'Flächen der Karten': 'card surfaces', 'Hintergrund': 'Background',
     'ganze Seite hinter den Karten': 'whole page behind the cards', 'Alles zurücksetzen': 'Reset all',
     'Vereinslayout': 'Club layout', 'Heute': 'Today', 'Updates': 'Updates', 'Einrichtung für Trainer:innen': 'Coach setup', 'Deine Trainings': 'Your trainings',
