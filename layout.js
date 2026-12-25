@@ -14,21 +14,41 @@
     ['grund', 'Hintergrund', 'ganze Seite hinter den Karten']
   ];
   const VEREIN = 'Vereinslayout', LISTE = 'usce.layout.liste', NAME = 'usce.layout.name';
-  // 0.9.34: fertige Farbkombinationen (Basti 18.12.: Schwarz-Rot, Blau-Weiß mit Goldstrich, Orange-Schwarz + Lila-Gold, Petrol-Anthrazit)
+  // 0.9.34: fertige Farbkombinationen (Basti 18.12.). 0.9.93 (Basti 25.12.): jede Vorlage hat einen dunklen und einen hellen
+  // Farbsatz und folgt damit „Darstellung“ (Dunkel / Hell / Wie Gerät); neu: Lila-Weiß. „leiste“ = Fläche hinter den Stapeln unten.
   const VORLAGEN = [
-    ['Schwarz-Rot', { linie: '#d32f2f', aktiv: '#d32f2f', inaktiv: '#232323', karte: '#151515', grund: '#000000' }],
-    ['Blau-Weiß', { linie: '#d5ae49', aktiv: '#1f5fbf', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e6edf8' }],
-    ['Orange-Schwarz', { linie: '#f57c00', aktiv: '#f57c00', inaktiv: '#202020', karte: '#161616', grund: '#050505' }],
-    ['Lila-Gold', { linie: '#d5ae49', aktiv: '#d5ae49', inaktiv: '#3d2260', karte: '#24123a', grund: '#130822' }],
-    ['Petrol-Anthrazit', { linie: '#4fd1c5', aktiv: '#0f8a8f', inaktiv: '#2c3337', karte: '#262c30', grund: '#15191b' }]
+    ['Schwarz-Rot', {
+      dunkel: { linie: '#d32f2f', aktiv: '#d32f2f', inaktiv: '#232323', karte: '#151515', grund: '#000000', leiste: '#000000' },
+      hell: { linie: '#c62828', aktiv: '#c62828', inaktiv: '#ffffff', karte: '#ffffff', grund: '#f1eeee', leiste: '#1c1c1c' } }],
+    ['Blau-Weiß', {
+      dunkel: { linie: '#d5ae49', aktiv: '#2a69c9', inaktiv: '#1c2c48', karte: '#111d31', grund: '#080f1c', leiste: '#050a14' },
+      hell: { linie: '#d5ae49', aktiv: '#1f5fbf', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e6edf8', leiste: '#17407f' } }],
+    ['Orange-Schwarz', {
+      dunkel: { linie: '#f57c00', aktiv: '#f57c00', inaktiv: '#202020', karte: '#161616', grund: '#050505', leiste: '#000000' },
+      hell: { linie: '#d96500', aktiv: '#f57c00', inaktiv: '#ffffff', karte: '#ffffff', grund: '#faf2ea', leiste: '#1c1c1c' } }],
+    ['Lila-Gold', {
+      dunkel: { linie: '#d5ae49', aktiv: '#d5ae49', inaktiv: '#3d2260', karte: '#24123a', grund: '#130822', leiste: '#0d0518' },
+      hell: { linie: '#a07a1c', aktiv: '#d5ae49', inaktiv: '#ffffff', karte: '#ffffff', grund: '#f0e9f8', leiste: '#3d2260' } }],
+    ['Lila-Weiß', {
+      dunkel: { linie: '#b388f5', aktiv: '#7b3fe4', inaktiv: '#28222f', karte: '#18151d', grund: '#08070a', leiste: '#000000' },
+      hell: { linie: '#7b3fe4', aktiv: '#7b3fe4', inaktiv: '#ffffff', karte: '#ffffff', grund: '#f6f4fa', leiste: '#5a2bb0' } }],
+    ['Petrol-Anthrazit', {
+      dunkel: { linie: '#4fd1c5', aktiv: '#0b7a7f', inaktiv: '#2c3337', karte: '#262c30', grund: '#15191b', leiste: '#0e1112' },
+      hell: { linie: '#0b7a7f', aktiv: '#0b7a7f', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e8eef0', leiste: '#262c30' } }]
   ];
+  const thema = () => (document.documentElement.dataset.thema === 'hell' ? 'hell' : 'dunkel');
   const istVorlage = (n) => VORLAGEN.some(([v]) => v === n);
 
-  const lesen = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (e) { return {}; } };
+  /** Aktive Farben. Ist eine Vorlage gewählt, zählt ihr Farbsatz zum aktuellen Thema – nicht der gespeicherte (auch für Geräte mit altem Stand). */
+  const lesen = () => {
+    let w; try { w = JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (e) { return {}; }
+    const v = Object.keys(w).length && VORLAGEN.find(([n]) => n === name());
+    return v ? Object.assign({}, v[1][thema()]) : w;
+  };
   const speichern = (w) => { try { Object.keys(w).length ? localStorage.setItem(SPEICHER, JSON.stringify(w)) : localStorage.removeItem(SPEICHER); } catch (e) { /* privat */ } };
   const liste = () => { try { const l = JSON.parse(localStorage.getItem(LISTE) || '[]'); return Array.isArray(l) ? l.filter((x) => x && x.name && x.werte) : []; } catch (e) { return []; } };
   const listeSpeichern = (l) => { try { l.length ? localStorage.setItem(LISTE, JSON.stringify(l)) : localStorage.removeItem(LISTE); } catch (e) { /* privat */ } };
-  const name = () => localStorage.getItem(NAME) || '';
+  const name = () => { try { return localStorage.getItem(NAME) || ''; } catch (e) { return ''; } };
   const nameSetzen = (n) => { try { n ? localStorage.setItem(NAME, n) : localStorage.removeItem(NAME); } catch (e) { /* privat */ } };
   const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -57,12 +77,14 @@
   }
 
   function css(w) {
+    // [data-thema]: sonst gewinnen die hellen/dunklen Grundfarben in style.css (dort :root[data-thema="hell"] bzw. :not) gegen das Layout
+    const WURZEL = ':root[data-thema]';
     const r = [];
     const s = (sel, regeln) => r.push(`${sel} { ${regeln} }`);
     // Alles unterhalb der Kopfzeile – .kopf und .ansicht-leiste bleiben unverändert
     if (w.grund) {
       const t = schrift(w.grund), l = leise(w.grund);
-      s(':root', `--grund: ${w.grund}; --grund-2: ${mischen(w.grund, t, 0.05)};`);
+      s(WURZEL, `--grund: ${w.grund}; --grund-2: ${mischen(w.grund, t, 0.05)};`);
       s('html, body', `background: ${w.grund} !important;`);
       s('main, .fuss', `color: ${t};`);
       s('main > *:not(.karte), #seite > :not(.karte) > :is(h2, h3, p), .fuss, .fuss *', `color: ${t};`);
@@ -71,9 +93,9 @@
     if (w.karte) {
       const t = schrift(w.karte), l = leise(w.karte), g = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d5ae49';
       const rand = mischen(w.karte, t, 0.18);
-      s(':root', `--flaeche: ${w.karte};`);
+      s(WURZEL, `--flaeche: ${w.karte};`);
       s('.karte, .menue, dialog, .tb-dialog, .fs-dialog, .tk, .mb-zelle, .pb-fortschritt',
-        `--text: ${t}; --text-leise: ${l}; --rand: ${rand}; --grund-2: ${mischen(w.karte, t, 0.06)}; --gold: ${akzent(g, w.karte)}; --gold-hell: ${akzent(g, w.karte)}; color: ${t};`);
+        `--text: ${t}; --text-leise: ${l}; --rand: ${rand}; --grund-2: ${mischen(w.karte, t, 0.06)}; --gold: ${akzent(g, w.karte)}; --gold-hell: ${akzent(g, w.karte)}; --auf-gold: ${schrift(akzent(g, w.karte))}; color: ${t};`);
       s('.karte, .menue', `background: ${w.karte} !important;`);
       s('.karte h2, .karte h3', `color: ${akzent(w.linie || g, w.karte)} !important;`);
       s('.karte input, .karte select, .karte textarea', `color: ${t}; background: ${mischen(w.karte, t, 0.06)}; border-color: ${rand};`);
@@ -87,10 +109,9 @@
     }
     if (w.aktiv) {
       const t = schrift(w.aktiv);
-      s(':root', `--auf-gold: ${t};`);
       s('.navi a.aktiv, .knopf:not(.knopf-leise):not(.knopf-warn), .pb-knopf:not(.pb-knopf-leise), .umschalter button.aktiv, .reiter-leiste a.aktiv, .fs-filter button.aktiv, .wr-spalte.heute .wr-kopf, .wr-spalte.heute .wr-kopf-knopf',
         `background: ${w.aktiv} !important; color: ${t} !important; border-color: ${dunkler(w.aktiv, 0.25)} !important;`);
-      s('.navi a.aktiv *, .knopf:not(.knopf-leise):not(.knopf-warn) *', `color: ${t} !important;`);
+      s('.navi a.aktiv *, .knopf:not(.knopf-leise):not(.knopf-warn) *, .pb-knopf:not(.pb-knopf-leise) *', `color: ${t} !important;`);
       s('.st-punkte i.an', `background: ${t} !important;`);
     }
     if (w.inaktiv) {
@@ -99,6 +120,13 @@
         `background: ${w.inaktiv} !important; color: ${t} !important; border-color: ${mischen(w.inaktiv, t, 0.25)} !important;`);
       s('.navi a:not(.aktiv) *', `color: ${t} !important;`);
       s('.navi a:not(.aktiv) .st-punkte i', `background: ${mischen(w.inaktiv, t, 0.55)} !important;`);
+    }
+    if (w.leiste) {   // nur Vorlagen: auch die grünen Vereinstöne an Leiste und Kartenrand ersetzen
+      const rand = mischen(w.karte, schrift(w.karte), 0.18);
+      s(WURZEL, `--rand: ${rand}; --glas-rand: ${rand};`);
+      s(':root .navi, :root[data-thema] .navi', `background: ${w.leiste};`);
+      s('body.mit-navi .fuss', `background: ${w.grund};`);
+      s(':root .karte, :root .karte:nth-of-type(even)', `border-right-color: ${rand} !important; border-bottom-color: ${rand} !important;`);
     }
     return r.join('\n');
   }
@@ -120,11 +148,11 @@
     ziel.innerHTML = `<p class="hinweis klein">Die Kopfzeile bleibt gleich. Die Schrift passt sich automatisch an, damit sie gut lesbar bleibt.</p>
       <div class="lo-vorlagen" role="group" aria-label="Layouts">
         ${chip(VEREIN, verein, `<button type="button" class="lo-vorlage${verein ? ' aktiv' : ''}" data-layout-verein aria-pressed="${verein}">${VEREIN}</button>`)}
-        ${VORLAGEN.map(([v, f], i) => chip(v, !verein && n === v, `<button type="button" class="lo-vorlage${!verein && n === v ? ' aktiv' : ''}" data-vorlage="${i}" aria-pressed="${!verein && n === v}"><i class="lo-muster" style="background:linear-gradient(135deg, ${f.aktiv} 50%, ${f.karte} 50%);border-color:${f.linie}"></i>${v}</button>`)).join('')}
+        ${VORLAGEN.map(([v, f], i) => chip(v, !verein && n === v, `<button type="button" class="lo-vorlage${!verein && n === v ? ' aktiv' : ''}" data-vorlage="${i}" aria-pressed="${!verein && n === v}"><i class="lo-muster" style="background:linear-gradient(135deg, ${f[thema()].aktiv} 50%, ${f[thema()].karte} 50%);border-color:${f[thema()].linie}"></i>${v}</button>`)).join('')}
         ${l.map((x, i) => chip(x.name, !verein && x.name === n, `<button type="button" class="lo-vorlage${!verein && x.name === n ? ' aktiv' : ''}" data-layout-wahl="${i}" aria-pressed="${!verein && x.name === n}">${escH(x.name)}</button><button type="button" class="lo-loeschen" data-layout-loeschen="${i}" aria-label="${escH(x.name)} löschen">×</button>`)).join('')}
         ${ungespeichert ? '<span class="lo-chip aktiv"><span class="lo-vorlage aktiv lo-entwurf">Eigenes (nicht gespeichert)</span></span>' : ''}
       </div>
-      <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Vorlage wählen oder Farbe unten ändern = eigenes Layout.' : istVorlage(n) ? 'Vorlage „' + escH(n) + '“. Farbe ändern = eigenes Layout, das du unter einem Namen speichern kannst.' : 'Farben ändern und unter einem Namen speichern.'}</p>
+      <p class="hinweis klein">${verein ? 'Vereinslayout – hell oder dunkel stellst du wie gewohnt unter „Darstellung“ ein. Vorlage wählen oder Farbe unten ändern = eigenes Layout.' : istVorlage(n) ? 'Vorlage „' + escH(n) + '“ – hell oder dunkel stellst du oben unter „Darstellung“ ein. Farbe ändern = eigenes Layout, das du unter einem Namen speichern kannst.' : 'Farben ändern und unter einem Namen speichern.'}</p>
       ${FELDER.map(([k, titel, info]) => `<div class="lo-zeile"><label for="lo-${k}"><strong>${titel}</strong><span>${info}</span></label>
         <span class="lo-wahl"><input type="color" id="lo-${k}" data-feld="${k}" value="${aktuelleFarbe(k)}">
         <button type="button" class="lo-zurueck" data-zurueck-feld="${k}" aria-label="${titel} zurücksetzen"${w[k] ? '' : ' hidden'}>↺</button></span></div>`).join('')}
@@ -137,15 +165,18 @@
     const meldung = (t) => { const m = ziel.querySelector('.lo-meldung'); if (m) m.textContent = t; };
     ziel.querySelectorAll('input[type=color]').forEach((i) => i.addEventListener('input', () => {
       const neu = lesen(), warVerein = !Object.keys(neu).length;
+      const loesen = warVerein || istVorlage(name());
+      // Name zuerst lösen: solange eine Vorlage gewählt ist, liest lesen() deren Farben statt der eigenen.
+      if (loesen) nameSetzen('');
       neu[i.dataset.feld] = i.value; speichern(neu); anwenden();
       // Ein gespeichertes Layout bleibt gewählt (Name steht im Feld) – erst „Speichern“ überschreibt es.
-      if (warVerein || istVorlage(name())) { nameSetzen(''); menueZeichnen(); const f = document.getElementById('lo-' + i.dataset.feld); if (f) f.focus(); return; }
+      if (loesen) { menueZeichnen(); const f = document.getElementById('lo-' + i.dataset.feld); if (f) f.focus(); return; }
       const z = ziel.querySelector(`[data-zurueck-feld="${i.dataset.feld}"]`); if (z) z.hidden = false;
     }));
-    ziel.querySelectorAll('[data-zurueck-feld]').forEach((b) => b.addEventListener('click', () => { const neu = lesen(); delete neu[b.dataset.zurueckFeld]; speichern(neu); if (!Object.keys(neu).length) nameSetzen(''); anwenden(); menueZeichnen(); }));
+    ziel.querySelectorAll('[data-zurueck-feld]').forEach((b) => b.addEventListener('click', () => { const neu = lesen(); delete neu[b.dataset.zurueckFeld]; speichern(neu); if (!Object.keys(neu).length || istVorlage(name())) nameSetzen(''); anwenden(); menueZeichnen(); }));
     ziel.querySelector('[data-layout-verein]').addEventListener('click', () => { speichern({}); nameSetzen(''); anwenden(); menueZeichnen(); });
     ziel.querySelectorAll('[data-vorlage]').forEach((b) => b.addEventListener('click', () => {
-      const [v, f] = VORLAGEN[Number(b.dataset.vorlage)]; speichern(Object.assign({}, f)); nameSetzen(v); anwenden(); menueZeichnen();
+      const [v, f] = VORLAGEN[Number(b.dataset.vorlage)]; speichern(Object.assign({}, f[thema()])); nameSetzen(v); anwenden(); menueZeichnen();
     }));
     ziel.querySelectorAll('[data-layout-wahl]').forEach((b) => b.addEventListener('click', () => {
       const x = liste()[Number(b.dataset.layoutWahl)]; if (!x) return;
@@ -176,5 +207,5 @@
   if (d) d.addEventListener('toggle', () => { if (d.open) menueZeichnen(); });
   // Thema (hell/dunkel) gewechselt → Standardwerte der Farbwähler neu lesen
   new MutationObserver(() => { anwenden(); if (d && d.open) menueZeichnen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-thema'] });
-  window.layoutHilfen = { schrift, kontrast, leise, css };   // für Tests
+  window.layoutHilfen = { schrift, kontrast, leise, css, VORLAGEN };   // für Tests
 })();
