@@ -17,9 +17,12 @@
   // 0.9.34: fertige Farbkombinationen (Basti 18.12.). 0.9.93 (Basti 25.12.): jede Vorlage hat einen dunklen und einen hellen
   // Farbsatz und folgt damit „Darstellung“ (Dunkel / Hell / Wie Gerät); neu: Lila-Weiß. „leiste“ = Fläche hinter den Stapeln unten.
   const VORLAGEN = [
-    ['Schwarz-Rot', {
-      dunkel: { linie: '#d32f2f', aktiv: '#d32f2f', inaktiv: '#232323', karte: '#151515', grund: '#000000', leiste: '#000000' },
-      hell: { linie: '#c62828', aktiv: '#c62828', inaktiv: '#ffffff', karte: '#ffffff', grund: '#f1eeee', leiste: '#1c1c1c' } }],
+    ['Schwarz-Kirschrot', {
+      dunkel: { linie: '#c4204a', aktiv: '#a01238', inaktiv: '#232022', karte: '#151314', grund: '#000000', leiste: '#000000' },
+      hell: { linie: '#8f0f32', aktiv: '#8f0f32', inaktiv: '#ffffff', karte: '#ffffff', grund: '#f4eef0', leiste: '#1c1a1b' } }],
+    ['Kirschrot-Schwarz', {
+      dunkel: { linie: '#000000', aktiv: '#000000', inaktiv: '#8a1535', karte: '#650a25', grund: '#3a0414', leiste: '#1d020a' },
+      hell: { linie: '#141213', aktiv: '#141213', inaktiv: '#f6e3e8', karte: '#ffffff', grund: '#a01238', leiste: '#6d0a26' } }],
     ['Blau-Weiß', {
       dunkel: { linie: '#d5ae49', aktiv: '#2a69c9', inaktiv: '#1c2c48', karte: '#111d31', grund: '#080f1c', leiste: '#050a14' },
       hell: { linie: '#d5ae49', aktiv: '#1f5fbf', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e6edf8', leiste: '#17407f' } }],
@@ -36,6 +39,8 @@
       dunkel: { linie: '#4fd1c5', aktiv: '#0b7a7f', inaktiv: '#2c3337', karte: '#262c30', grund: '#15191b', leiste: '#0e1112' },
       hell: { linie: '#0b7a7f', aktiv: '#0b7a7f', inaktiv: '#ffffff', karte: '#ffffff', grund: '#e8eef0', leiste: '#262c30' } }]
   ];
+  // 0.9.100 (Basti 25.12.): Schwarz-Rot entfällt, dafür Schwarz-Kirschrot und umgedreht Kirschrot-Schwarz. Wer Schwarz-Rot gewählt hatte, bekommt Schwarz-Kirschrot.
+  const ERSETZT = { 'Schwarz-Rot': 'Schwarz-Kirschrot' };
   const thema = () => (document.documentElement.dataset.thema === 'hell' ? 'hell' : 'dunkel');
   const istVorlage = (n) => VORLAGEN.some(([v]) => v === n);
 
@@ -50,6 +55,7 @@
   const listeSpeichern = (l) => { try { l.length ? localStorage.setItem(LISTE, JSON.stringify(l)) : localStorage.removeItem(LISTE); } catch (e) { /* privat */ } };
   const name = () => { try { return localStorage.getItem(NAME) || ''; } catch (e) { return ''; } };
   const nameSetzen = (n) => { try { n ? localStorage.setItem(NAME, n) : localStorage.removeItem(NAME); } catch (e) { /* privat */ } };
+  if (ERSETZT[name()] && !liste().some((x) => x.name === name())) nameSetzen(ERSETZT[name()]);
   const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ── Farbrechnung ──
@@ -148,7 +154,7 @@
     ziel.innerHTML = `<p class="hinweis klein">Die Kopfzeile bleibt gleich. Die Schrift passt sich automatisch an, damit sie gut lesbar bleibt.</p>
       <div class="lo-vorlagen" role="group" aria-label="Layouts">
         ${chip(VEREIN, verein, `<button type="button" class="lo-vorlage${verein ? ' aktiv' : ''}" data-layout-verein aria-pressed="${verein}">${VEREIN}</button>`)}
-        ${VORLAGEN.map(([v, f], i) => chip(v, !verein && n === v, `<button type="button" class="lo-vorlage${!verein && n === v ? ' aktiv' : ''}" data-vorlage="${i}" aria-pressed="${!verein && n === v}"><i class="lo-muster" style="background:linear-gradient(135deg, ${f[thema()].aktiv} 50%, ${f[thema()].karte} 50%);border-color:${f[thema()].linie}"></i>${v}</button>`)).join('')}
+        ${VORLAGEN.map(([v, f], i) => chip(v, !verein && n === v, `<button type="button" class="lo-vorlage${!verein && n === v ? ' aktiv' : ''}" data-vorlage="${i}" aria-pressed="${!verein && n === v}"><i class="lo-muster" style="background:linear-gradient(135deg, ${f[thema()].aktiv} 50%, ${thema() === 'hell' ? f.hell.grund : f.dunkel.karte} 50%);border-color:${f[thema()].linie}"></i>${v}</button>`)).join('')}
         ${l.map((x, i) => chip(x.name, !verein && x.name === n, `<button type="button" class="lo-vorlage${!verein && x.name === n ? ' aktiv' : ''}" data-layout-wahl="${i}" aria-pressed="${!verein && x.name === n}">${escH(x.name)}</button><button type="button" class="lo-loeschen" data-layout-loeschen="${i}" aria-label="${escH(x.name)} löschen">×</button>`)).join('')}
         ${ungespeichert ? '<span class="lo-chip aktiv"><span class="lo-vorlage aktiv lo-entwurf">Eigenes (nicht gespeichert)</span></span>' : ''}
       </div>
