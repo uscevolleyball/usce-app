@@ -708,7 +708,6 @@ form.prae-eigen { margin-top: .3rem; }
 .kassa-person { border-top: 1px solid var(--rand); padding: 8px 0; }
 .kassa-person summary { cursor: pointer; min-height: 36px; }
 .kassa-beleg { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; padding: 6px 0; font-size: 0.9rem; }
-.kassa-bank .mono { font-family: ui-monospace, Menlo, Consolas, monospace; text-align: left; }
 .kassa-camp td { text-align: center; }
 .beitraege-liste li { padding: 6px 0; border-top: 1px solid var(--rand); }
 .beitraege-liste .check { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
