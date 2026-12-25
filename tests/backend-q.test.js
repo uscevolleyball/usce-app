@@ -237,8 +237,8 @@ FIN.getRange = function (r, c, nr, nc) {
   return g;
 };
 FIN.insertRowBefore = function (z) { this.z.splice(z - 1, 0, []); TAB.forEach(t => { if (z > t.kopf && z <= t.ende) t.ende++; else if (z <= t.kopf) { t.kopf++; t.ende++; } }); };
-obmann['Obmann-Gesamtübersicht'] = blatt([['2026/27'], [], ['', 'Gruppe', 'SOLL Einnahmen', 'SOLL Ausgaben', 'Saldo SOLL', 'IST Einnahmen', 'IST Ausgaben', 'Saldo IST', 'Abweichung IST – SOLL']]
-  .concat(['Trainergehalt', 'Sponsoren', 'Förderungen', 'Turniere & Fahrten', 'Summe Verein'].map(n => ['', n, '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €'])));
+obmann['Obmann-Gesamtübersicht'] = blatt([['2026/27'], [], ['Gruppe', '', 'SOLL Einnahmen', 'SOLL Ausgaben', 'Saldo SOLL', 'IST Einnahmen', 'IST Ausgaben', 'Saldo IST', 'Abweichung IST – SOLL']]
+  .concat(['Trainergehalt', 'Sponsoren', 'Förderungen', 'Turniere & Fahrten', 'Summe Verein'].map(n => [n, '', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €', '0,00 €'])));
 ctx.Sheets.Spreadsheets.get = () => ({ sheets: [{ properties: { sheetId: 5, title: 'Finanzen' }, tables: TAB.map((t, i) => ({ tableId: 't' + i, name: 'Buchungen_' + i,
   range: { startRowIndex: t.kopf - 1, endRowIndex: t.ende, startColumnIndex: 0 }, columnProperties: t.spalten.map((n, j) => ({ columnIndex: j, columnName: n })) })) }] });
 let ok = 0;

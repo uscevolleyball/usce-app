@@ -53,9 +53,11 @@ async function variante(browser, t, opt, thema) {
   ok(await passt(p) && !s.fehler.length, t + ': kein Überlaufen, keine Skriptfehler ' + s.fehler); await s.ctx.close();
   // nur Mitglied
   s = await seite(browser, opt, ['spieler'], 'spieler', 'profil', thema); await s.p.waitForSelector('#formProfil');
+  ok(/Wer ist noch in meiner Gruppe\?/.test(await s.p.textContent('#profilInhalt')), t + ': Mitglied sieht „Wer ist noch in meiner Gruppe?“');
   ok(!(await s.p.$('#bankKarte')) && !(await s.p.$('#unterschriftKarte')) && !s.aufrufe.some((a) => /bankdaten|unterschrift/.test(a.aktion)), t + ': Mitglied ohne Trainerrolle sieht beides nicht'); await s.ctx.close();
   // Trainer:in ohne Mitgliedschaft: Profil in der Trainer-Ansicht
   s = await seite(browser, opt, ['trainer'], 'trainer', 'profil', thema); await s.p.waitForSelector('#formBank');
+  ok(!(await s.p.$$eval('#profilInhalt h2', (l) => l.some((h) => /Gruppe/.test(h.textContent)))), t + ': Gruppenkarte fehlt in der Trainer-Ansicht');
   ok(await s.p.isVisible('#profilKnopf') && await passt(s.p), t + ': Trainer ohne Mitgliedschaft öffnet das Profil mit dem Bild oben'); await s.ctx.close();
   s = await seite(browser, opt, ['trainer', 'spieler'], 'trainer', 'prae', thema); await s.p.waitForSelector('#praeInhalt');
   ok(!(await s.p.$('#unterschriftKarte')) && !(await s.p.$$eval('#navi a', (l) => l.some((a) => a.dataset.seite === 'profil'))), t + ': PRAE ohne Unterschrift, Trainer-Leiste wie bisher'); await s.ctx.close();
