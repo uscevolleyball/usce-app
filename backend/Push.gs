@@ -9,7 +9,8 @@
  *
  * Gerätetokens liegen in den Skripteigenschaften unter "push:<email>" (JSON-Liste).
  * Gesendet wird bei:
- *   - Training abgesagt  → Obmann-Rollen + Trainer:innen des Termins + Personen mit diesem Kader
+ *   - Training abgesagt  → Obmann-Rollen + Trainer:innen des Termins + alle, die in dieser Gruppe spielen (samt Eltern und Schnupperern)
+ *   - Antwort fehlt      → Mitglieder ohne Zu-/Absage, am Nachmittag vor der Anmeldefrist (appZusageErinnern_ in Verein.gs)
  *   - PRAE übermittelt   → Obmann-Rollen
  * Die auslösende Person selbst bekommt keine Nachricht.
  */
@@ -64,7 +65,7 @@ function appPushTest_(b) {
 
 /**
  * Wird aus App.gs aufgerufen. Fehler dürfen die eigentliche Aktion nie stören.
- * art 'absage': d = { b, t (Zeile aus Tab Termine), grund }
+ * art 'absage': d = { b, t (Zeile aus Tab Termine), einsatz (optional), grund }
  * art 'prae':   d = { b, titel, summe }
  */
 function appPushEreignis_(art, d) {
@@ -74,13 +75,10 @@ function appPushEreignis_(art, d) {
     var obmann = function () { alle.forEach(function (u) { if (u.rollen.indexOf('obmann') >= 0) an[u.email] = true; }); };
 
     if (art === 'absage') {
-      var t = d.t, trainer = [t[9]].concat(appListe_(t[10])).map(appNorm_);
-      var kader = appListe_(t[6]);
+      // 0.9.85: Mitglieder stehen in „Spielt in“, nicht in „Kader“ – gemeinsame Suche in Verein.gs
+      var t = d.t, wen = appBetroffene_(appDatei_()).termin(t, d.einsatz);
       obmann();
-      alle.forEach(function (u) {
-        if (trainer.indexOf(appNorm_(u.name)) >= 0) an[u.email] = true;
-        if (u.kader.some(function (k) { return kader.indexOf(k) >= 0; })) an[u.email] = true;
-      });
+      wen.trainer.concat(wen.spieler).forEach(function (e) { an[e] = true; });
       delete an[ich];
       var datum = t[1] instanceof Date ? Utilities.formatDate(t[1], 'Europe/Vienna', 'dd.MM.') : String(t[1]);
       pushAnPersonen_(Object.keys(an), {

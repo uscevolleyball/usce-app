@@ -33,6 +33,7 @@ const ANTW = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TERMINE(), prae
   events: { ok: true, heute: iso(0), events: [], live: [] }, spieltage: { ok: true, spieltage: [], darfEintragen: false, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } },
   kassa: { ok: true, kannUeberweisen: true, monate, stand: new Date().toISOString(), trainer: [], budget: { stand: '', gruppen: { kopf: ['Gruppe'], zeilen: [], summe: [] }, monate: { kopf: ['Monat'], zeilen: [], summe: [] } } },
+  trainergehalt: { ok: true, kannAendern: true, rollen: [], kader: [], trainer: null },
   trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
 
 async function seite(browser, opt, ansicht, extra) {
@@ -95,13 +96,11 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     ok(await page.$('.reiter-leiste .glas-linse') && await page.$('.stapel-karussell.sk-innen'), 'Pillen: Glaslinse mit Karussell der Reiter'); await page.waitForTimeout(250); await page.bild('pillen');
     ok(await page.$$eval('.sk-karte', (l) => l.length === document.querySelectorAll('.reiter-leiste a').length && l.findIndex((x) => x.classList.contains('vorne')) === 1), 'Pillen: eine Karte je Reiter, die unter dem Finger vorne');
     ok(await page.evaluate(() => document.querySelector('.sk-innen .vorne').getBoundingClientRect().top >= document.querySelector('.reiter-leiste').getBoundingClientRect().bottom), 'Pillen: Karussell liegt unter der Leiste');
-    ok(await page.evaluate(() => Object.values(STAPEL).flat().flatMap((s) => s[2]).every((k) => SHOP_EDITIONEN.some((e) => e[3] === k) || REITER_BILD[REITER_BILD_VON[k]])), 'Pillen: jeder Stapel-Reiter hat ein Symbol');
+    ok(await page.evaluate(() => Object.values(STAPEL).flat().flatMap((s) => s[2]).every((k) => REITER_BILD[REITER_BILD_VON[k]])), 'Pillen: jeder Stapel-Reiter hat ein Symbol');
     const h = await p[1].getAttribute('href'); await page.mouse.up(); await page.waitForTimeout(550);
     ok(await page.evaluate((x) => location.hash === x, h) && !(await page.$('.stapel-karussell')), 'Pillen: Loslassen öffnet ' + h);
-    await page.gehe('kollektionen', '.fs-arbeit'); await page.click('.fs-arbeit [data-zu]'); await page.gehe('fanshop', '#fsRaster'); await page.waitForTimeout(200);
-    { const q = await page.$$('.reiter-leiste a'), s = await q[0].boundingBox(), e = await q[2].boundingBox();   // Embleme, lange rollende Leiste
-      await page.mouse.move(s.x + 20, s.y + 12); await page.mouse.down(); await page.waitForTimeout(330); await page.mouse.move(e.x + e.width / 2, e.y + 12, { steps: 6 }); await page.waitForTimeout(450);
-      ok(await page.$('.sk-innen .vorne img'), 'Karussell im Fanshop zeigt die Embleme'); await page.bild('karussell-fanshop'); await page.mouse.up(); await page.waitForTimeout(500); }
+    await page.gehe('kollektionen', '.fs-arbeit'); await page.click('.fs-arbeit [data-zu]'); await page.selectOption('#shopWahl', 'shop-winter'); await page.waitForSelector('#fsRaster');
+    ok(await page.evaluate(() => location.hash === '#shop-winter' && document.querySelector('.reiter-leiste').hidden), 'Fanshop: Auswahlfeld statt Reiterleiste'); await page.bild('fanshop-auswahl');
 
     // ── Kopf, Fuß, Menü ──
     ok(!(await page.$eval('.kopf', (k) => /Vereinsapp/.test(k.innerText))), 'Kopfzeile ohne sichtbaren Text');
@@ -119,7 +118,7 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
   // ── Updates mit Karten ──
   { const page = await seite(browser, IP, 'trainer', { 'usce.neu.gesehen': '0.9.45', 'usce.neu.erst': '{}' });
     ok(!(await page.$('#seite .karte-update')), 'Start: keine Update-Karte mehr im Verein-Stapel');
-    await page.gehe('updates', '#updatesInhalt .karte-update'); ok(/0\.9\.51/.test(await page.textContent('#updatesInhalt')) && (await page.$$('.karte-update')).length === 3, 'Updates zeigt je eine Karte für 22.12., 23.12. und 24.12.'); await page.bild('updates'); await page.context().close(); }
+    await page.gehe('updates', '#updatesInhalt .karte-update'); ok(/Updates der Woche vom 21\. Dezember/.test(await page.textContent('#updatesInhalt')) && (await page.$$('.karte-update')).length === 1, 'Updates zeigt eine Karte für die ganze Woche'); await page.bild('updates'); await page.context().close(); }
 
   // ── Fanshop ──
   { const page = await seite(browser, IP, 'spieler'); let gesamt = 0; const alle = new Set();

@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.81',
+  VERSION: '0.9.85',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -112,7 +112,7 @@ var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingab
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
   'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
   'fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild',
-  'terminErsatz', 'ersatzEntfernen', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
+  'terminErsatz', 'ersatzEntfernen', 'vertretungSuchen', 'vertretungZusagen', 'sperrMelden', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
   try { CacheService.getScriptCache().put('pfgen', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (x) { /* Cache nicht erreichbar */ }
 }
@@ -190,6 +190,9 @@ function appAusfuehren_(a) {
     case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appTerminBearbeiten_(b, a); });
     case 'terminDurchgefuehrt': return appMitSitzung_(a.token, function (b) { return appTerminDurchgefuehrt_(b, a); });   // 0.9.32
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
+    case 'vertretungSuchen': return appMitSitzung_(a.token, function (b) { return appVertretungSuchen_(b, a); });   // 0.9.84
+    case 'vertretungZusagen': return appMitSitzung_(a.token, function (b) { return appVertretungZusagen_(b, a); });
+    case 'sperrMelden':   return appMitSitzung_(a.token, function (b) { return appSperrMelden_(b, a); });
     case 'zweitTrainer':  return appMitSitzung_(a.token, function (b) { return appZweitTrainer_(b, a); });
     case 'assistenz':     return appMitSitzung_(a.token, function (b) { return appAssistenz_(b, a); });
     case 'zusageSetzen':  return appMitSitzung_(a.token, function (b) { return appZusageSetzen_(b, a); });   // 0.9.47
@@ -678,6 +681,7 @@ function appTermine_(b, a) {
   var rueckblick = [];
   var tmZeilen = appTabZeilen_(o, 'Termine', 17);
   var belegt = appBelegtFunktion_(tmZeilen, funktionen, einsaetze);
+  var vertretung = !spieler && typeof appVertretungen_ === 'function' ? appVertretungen_(o) : null;   // 0.9.84
   var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appFerienVorlagenVorrat_(o) : [];   // 0.9.59: Farbe aus dem Tab Trainings
   var mixedDarf = !alle && !spieler && typeof appMixedDarf_ === 'function' && appMixedDarf_(b);   // 0.9.60
   var archivZ = saison && typeof appArchivZeilen_ === 'function' ? appArchivZeilen_('Termine') : [];
@@ -748,6 +752,11 @@ function appTermine_(b, a) {
     t.kannDurchfuehren = !spieler && (t.status === 'abgesagt' || t.status === 'entfällt') && d <= heute && (obmannDarf || binHaupt || (sp && ich.length > 0));
     t.kannErsatz = geplant && !spieler && !sp && (binHaupt || obmannDarf);
     t.kannZweit = t.kannErsatz;   // 0.9.53
+    if (vertretung && !spieler && geplant && !t.gefuehrtVon && !sp && !vergangen && !appTerminBegonnen_(t)) {   // 0.9.84
+      var vs = vertretung[t.id];
+      if (vs && vs.status === 'offen') t.vertretungGesucht = { von: vs.von, text: vs.text };
+      t.kannVertretung = binHaupt || obmannDarf;
+    }
     t.kannBearbeiten = !!t.ferientraining && offen && (binHaupt || (sp && ich.length > 0));   // 0.9.75 (Basti 23.12.): Zeit und Ort des eigenen Ferientrainings
     t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
@@ -764,6 +773,8 @@ function appTermine_(b, a) {
       t.meinGrund = meine ? meine.grund : '';
       t.kannZusagen = !vergangen && t.status === 'geplant' && !appTerminBegonnen_(t);
       if (typeof appRegelInfo_ === 'function') appRegelInfo_(t, b, zs, zusagen);   // 0.9.14: Frist, Ampel, Min/Max
+      // Ab diesem Zeitpunkt (ms) braucht die Absage einer angemeldeten Person einen Grund; die App prüft beim Tippen, der Server beim Speichern
+      if (t.kannZusagen && t.beginn && !appIstNurGast_(b)) t.grundAb = Math.floor(Date.now() / 60000 + appAbsageGrundAb_(t) - appJetztMin_()) * 60000;
     }
     t.pflicht = appPflichtTraining_(t.training);   // 0.9.34
     if (zs.length && (alle || spieler || t.grundAnzeige)) t.zusagen = appZusagenListe_(zs, !spieler);
@@ -1184,10 +1195,10 @@ var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fah
   'praeVorschau', 'praeUebermitteln', 'belegHochladen', 'werSetzen'];
 // 0.9.55 (Basti 22.12., Ladezeiten): Diese Aktionen ändern nur einen Teil der Grunddaten – alles andere bleibt im Cache.
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
-var APP_BASIS_NUR = { terminErsatz: ['es', 'tm'], ersatzEntfernen: ['es', 'tm'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
+var APP_BASIS_NUR = { terminErsatz: ['es', 'tm', 'vt'], ersatzEntfernen: ['es', 'tm', 'vt'], vertretungZusagen: ['es', 'tm', 'vt'], vertretungSuchen: ['vt'], praeUebermitteln: ['ap'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
   zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
   unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], zahlungMelden: ['zm'] };
-var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
+var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm', 'vt', 'ap'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve
 
 /** Alle Zähler mit einem Zugriff, VOR dem Lesen der Daten: Ändert sich dazwischen etwas, landet das Gelesene unter dem alten Stand. */
@@ -1328,6 +1339,7 @@ function appGrunddaten_() {
   if (typeof appNewsLesen_ === 'function') {   // Verein.gs
     appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appMixedTeam_(); appFerienVorlagenVorrat_(o);
     appArchivZeilen_('Termine'); appArchivZeilen_('Zusagen');
+    appVertretungen_(o); appSperrInfo_(o); appSperrenUngeprueft_(o); appPraeEingang_(o); appPraeAusApp_(o);   // 0.9.84
   }
   appBasis_('td', function () { return appTrainerDateien_(o).liste; });
   appBasis_('tg', function () { return appTrainerGruppen_(o); });
@@ -1565,7 +1577,7 @@ function appTerminAbsagen_(b, a) {
   t = t.slice(); t[12] = grund;
   appPlanSofort_(o, t, es, 'aus');
   appCacheNachSchreiben_(b);
-  if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, grund: grund });   // Push.gs
+  if (typeof appPushEreignis_ === 'function') appPushEreignis_('absage', { b: b, t: t, einsatz: es, grund: grund });   // Push.gs
   return { ok: true, text: 'Training abgesagt.' + (hinweis ? ' ' + hinweis : '') };
 }
 
@@ -2465,7 +2477,7 @@ function appTerminDaten_(w) {
 }
 
 /** Haupttrainer:in trägt eine Vertretung ein (oder ändert sie). Termin bleibt geplant. */
-function appTerminErsatz_(b, a) {
+function appTerminErsatz_(b, a, uebernahme) {   // uebernahme (0.9.84): nur aus appVertretungZusagen_, bekommt { w, von, hinweise } zurück
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), td = appTrainerDateien_(o);
   var ersatz = td.namen[appNorm_(a.ersatz)];
   if (!ersatz) return appFehler_('EINGABE', 'Bitte eine Person aus der Liste wählen.');
@@ -2478,12 +2490,17 @@ function appTerminErsatz_(b, a) {
     w = r.werte;
     var t = appTerminDaten_(w);
     var obmannDarf = appHatRolle_(b, 'obmann') && !b.nurLesen;
-    if (appNorm_(w[9]) !== appNorm_(b.name) && !obmannDarf) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
+    if (!uebernahme && appNorm_(w[9]) !== appNorm_(b.name) && !obmannDarf) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
     if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine Vertretung.');
     if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
     if (!t.datum) return appFehler_('STATUS', 'Termin ohne Datum.');
     if (appNorm_(ersatz) === appNorm_(w[9])) return appFehler_('EINGABE', 'Das ist die geplante Haupttrainerin bzw. der geplante Haupttrainer.');
     alt = appEinsaetze_(o)[t.id] || { assistenz: [], stunden: [] };
+    if (uebernahme) {
+      t.haupt = String(w[9] || '').trim();
+      var nein = appVertretungPruefen_(o, b, t, alt);
+      if (nein) return nein;
+    }
     if (appNorm_(alt.gefuehrtVon) === appNorm_(ersatz)) return { ok: true, text: ersatz + ' ist bereits als Vertretung eingetragen.' };
     var belegt = appFerienKonflikt_(o, w, [ersatz], true);
     if (belegt) return appFehler_('BELEGT', belegt);
@@ -2495,6 +2512,8 @@ function appTerminErsatz_(b, a) {
     var zweit = alt.zweit && appNorm_(alt.zweit) === appNorm_(ersatz) ? '' : alt.zweit || '';
     appEinsatzSchreiben_(o, t.id, w, { gefuehrtVon: ersatz, assistenz: alt.assistenz.filter(function (n) { return appNorm_(n) !== appNorm_(ersatz); }), stunden: stunden, zweit: zweit }, b.name);
     tm.getRange(r.zeile, 16, 1, 2).setValues([[b.name, new Date()]]);
+    var gesucht = typeof appVertretungErledigt_ === 'function' ? appVertretungErledigt_(o, w, ersatz) : '';   // 0.9.84
+    if (uebernahme) { uebernahme.w = w; uebernahme.von = gesucht; }
   } finally {
     lock.releaseLock();
   }
@@ -2507,6 +2526,7 @@ function appTerminErsatz_(b, a) {
     if (h) hinweise.unshift(appNorm_(w[9]) === appNorm_(b.name) ? h : h.replace('deiner Trainerdatei', 'der Trainerdatei von ' + w[9]));
   }
   appCacheNachSchreiben_(b);
+  if (uebernahme) uebernahme.hinweise = hinweise.join(' ');
   return { ok: true, text: ersatz + ' als Vertretung eingetragen (statt ' + w[9] + ').' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
@@ -2534,8 +2554,9 @@ function appErsatzEntfernen_(b, a) {
   }
   var hauptDatei = td.dateien[appNorm_(w[9])];
   if (hauptDatei) appAusfallEntfernen_({ trainerDatei: hauptDatei }, w[1], 'Vertretung: ' + w[5], w);
+  var wieder = typeof appVertretungWiederOffen_ === 'function' ? appVertretungWiederOffen_(o, b, w, alt.gefuehrtVon) : '';   // 0.9.84
   appCacheNachSchreiben_(b);
-  return { ok: true, text: 'Vertretung entfernt.' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
+  return { ok: true, text: 'Vertretung entfernt.' + wieder + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
 /** 2. Trainer:in laut Tab „Trainings“ für eine Termin-Zeile (w = Werte). */
@@ -2693,6 +2714,10 @@ function appZusage_(b, a) {
       if (String(z[0]).trim() === id && appMeineZeile_(z[4], z[3], b)) { zeile = APP.R0 + i; alteZeile = z; }
     });
     var alteAntwort = alteZeile ? String(alteZeile[5]) : '';
+    if (termin && !appIstNurGast_(b) && appSpaeteAbsage_(termin, antwort, alteAntwort, alteZeile ? String(alteZeile[8] || '').trim() : '', standard)) {
+      if (!grund) return appFehler_('GRUND', 'In den letzten ' + APP_ABSAGE_GRUND_STUNDEN + ' Stunden vor dem Training brauchen wir eine Begründung. Bitte sag mit Grund ab.');
+      if (grund === 'sonstiges' && !kommentar) return appFehler_('GRUND', 'Bitte kurz schreiben, warum du nicht kommen kannst (Absage in den letzten ' + APP_ABSAGE_GRUND_STUNDEN + ' Stunden).');
+    }
     if (!antwort && standard === 'zu' && alteAntwort === 'ab') antwort = 'zu';
     // 0.9.14: Trainingsregeln der Haupttrainer:in (Anmeldefrist/Ampel, Maximum)
     var warAuto = standard === 'zu' && alteAntwort !== 'zu' && alteAntwort !== 'ab';   // schon automatisch dabei: weder Spätmeldung noch „voll“
@@ -2782,6 +2807,20 @@ function appPflichtKader_(kader, o) {
   });
 }
 
+/**
+ * Basti 24.12.: Wer für ein Training angemeldet war (selbst oder automatisch) und in den letzten 12 Stunden davor absagt, braucht einen
+ * Grund – in allen Kadern, zusätzlich zur Trainingsregel „grund“. Eine Zusage still zurückzunehmen zählt als Absage, außer sie gilt
+ * danach automatisch weiter. Der Grund einer Absage lässt sich ändern, aber nicht mehr löschen.
+ */
+var APP_ABSAGE_GRUND_STUNDEN = 12;
+function appAbsageGrundAb_(t) { return appWienMin_(t.datum, t.beginn) - APP_ABSAGE_GRUND_STUNDEN * 60; }
+function appSpaeteAbsage_(t, antwort, alteAntwort, alterGrund, standard) {
+  if (antwort === 'zu' || !t.beginn || appJetztMin_() < appAbsageGrundAb_(t)) return false;
+  if (alteAntwort === 'ab') return antwort === 'ab' && !!alterGrund;
+  if (standard === 'zu') return antwort === 'ab';
+  return alteAntwort === 'zu';
+}
+
 /** Darf absagen: Haupttrainer:in; bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
 function appDarfAbsagen_(o, w, b) {
   if (appNorm_(w[9]) === appNorm_(b.name)) return true;
@@ -2812,7 +2851,7 @@ function appSperrenListe_(b) {
   });
   var jk = appJkDaten_(o).filter(function (j) { return j.hallen.length && j.d >= heute && j.d <= bis; })
     .map(function (j) { return { datum: appIso_(j.d), hallen: j.hallen }; });
-  return { ok: true, sperren: sperren, jahreskalender: jk, hallen: APP_HALLEN, stand: new Date().toISOString() };
+  return { ok: true, folgen: !b.nurLesen && typeof appSperrFolgen_ === 'function' ? appSperrFolgen_(o) : [], sperren: sperren, jahreskalender: jk, hallen: APP_HALLEN, stand: new Date().toISOString() };
 }
 
 function appSperrenZeilen_(o) {
@@ -2880,7 +2919,7 @@ function appSperreSpeichern_(b, a) {
   }
   var n = appSperrenAufTermineTage_(o, tage);
   appCacheNachSchreiben_(b);
-  return { ok: true, text: (a.zeile ? 'Sperre geändert.' : hallen.length + ' Sperre(n) eingetragen.') + (n ? ' ' + n + ' Termin(e) angepasst.' : '') };
+  return { ok: true, folgen: typeof appSperrFolgenTage_ === 'function' ? appSperrFolgenTage_(o, tage) : [], text: (a.zeile ? 'Sperre geändert.' : hallen.length + ' Sperre(n) eingetragen.') + (n ? ' ' + n + ' Termin(e) angepasst.' : '') };
 }
 
 function appSperreLoeschen_(b, a) {
@@ -2898,7 +2937,7 @@ function appSperreLoeschen_(b, a) {
   }
   var n = appSperrenAufTermine_(o, alt.d);
   appCacheNachSchreiben_(b);
-  return { ok: true, text: 'Sperre entfernt.' + (n ? ' ' + n + ' Termin(e) wieder geplant.' : '') };
+  return { ok: true, folgen: typeof appSperrFolgenTage_ === 'function' ? appSperrFolgenTage_(o, [alt.d]) : [], text: 'Sperre entfernt.' + (n ? ' ' + n + ' Termin(e) wieder geplant.' : '') };
 }
 
 /** Abhaken: Sperre als geprüft markieren (oder wieder offen). */

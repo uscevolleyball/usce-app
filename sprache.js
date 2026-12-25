@@ -22,15 +22,18 @@
     'Anträge': 'Requests', 'Budget': 'Budget', 'Belege': 'Receipts', 'Bankdaten': 'Bank details', 'Export': 'Export', 'Camp': 'Camp',
     'Bisher geleistet': 'Done so far', 'Stunden': 'Hours', 'Ertrag': 'Earnings', 'Beleg hochladen': 'Upload receipt', 'Aktuell eingereichte Belege': 'Current receipts', 'Archiv': 'Archive',
     // 0.9.48: Finanzen je Gruppe
-    'Gesamtübersicht': 'Overview', 'Gesamt\u00adübersicht': 'Overview', 'PRAE-Freigabe': 'PRAE approval', 'PRAE-Frei\u00adgabe': 'PRAE approval', 'Trainergehalt': 'Coach pay', 'Trainer\u00adgehalt': 'Coach pay',
-    'Mitgliedsbeitrag': 'Membership fee', 'Mitglieds\u00adbeitrag': 'Membership fee', 'Sponsoren': 'Sponsors', 'Buffet-Heimspiele': 'Snack bar, home games',
-    'Ausflüge/Events': 'Trips/events', 'Aus\u00adflüge': 'Trips', 'Spon\u00adsoren': 'Sponsors', 'Verband': 'Federation', 'Material': 'Gear', 'Turniere': 'Tournaments', 'Fort\u00adbildung': 'Courses', 'Versiche\u00adrung': 'Insurance', 'Rück\u00adlagen': 'Reserves', 'Förderungen': 'Grants', 'Förde\u00adrungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Hallen\u00admiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
+    'Übersicht': 'Overview', 'PRAE & Gehalt': 'PRAE & pay', 'Beiträge & Camp': 'Fees & camp', 'Hallen & Ferien': 'Gyms & holidays', 'Beiträge': 'Fees', 'Streams': 'Streams',
+    'Sportbetrieb': 'Sports', 'Veranstaltungen': 'Events', 'Verwaltung': 'Administration', 'Weitere Gruppen': 'Other groups', 'Trainergehalt': 'Coach pay', 'Trainergehalt: Sätze und Kader-Bonus': 'Coach pay: rates and squad bonus',
+    'Mitgliedsbeitrag': 'Membership fee', 'Sponsoren': 'Sponsors', 'Buffet-Heimspiele': 'Snack bar, home games',
+    'Ausflüge/Events': 'Trips/events', 'Förderungen': 'Grants', 'Hallenmiete': 'Gym rent', 'Verband & Spielbetrieb': 'Federation & matches',
     'Material & Dressen': 'Gear & jerseys', 'Turniere & Fahrten': 'Tournaments & travel', 'Aus- & Fortbildung': 'Training courses',
     'Versicherung & Verwaltung': 'Insurance & admin', 'Spenden & Merch': 'Donations & merch', 'Rücklagen': 'Reserves', 'Trainingscamp 2027': 'Training camp 2027',
     // 0.9.67: Zusagen oder Absagen
     'Mein Kader muss aktiv …': 'My squad has to actively …', 'Umschalten': 'Switch', 'Ohne eigene Antwort': 'Without an answer', 'gilt automatisch als zugesagt': 'counts as accepted', 'bleibt uneingetragen': 'stays unanswered',
-    'Du bist automatisch zugesagt. Nur wenn du nicht kommst, tippst du auf „Absagen“ oder „Krank“.': 'You are accepted automatically. Only if you are not coming, tap decline or sick.',
+    'Weniger als 12 Stunden bis zum Training: Absagen geht nur mehr mit Begründung.': 'Less than 12 hours until the session: you can only decline with a reason.',
     // 0.9.49: Fans, Instagram
+    'Neuer Beitrag auf Instagram': 'New post on Instagram', 'Im Reiter Instagram ansehen': 'View it in the Instagram tab',
+    'Neue Story': 'New story', 'Neue Story ansehen': 'View new story', 'Story ansehen': 'View story', 'Auf Instagram ansehen': 'View on Instagram', '▶ Video auf Instagram ansehen': '▶ Watch video on Instagram', 'Vorherige Story': 'Previous story', 'Nächste Story': 'Next story',   // 0.9.82
     'Instagram': 'Instagram', 'Fans': 'Fans', 'Fan einladen': 'Invite a fan', 'Meine Fans': 'My fans', 'Alle Fans': 'All fans', 'Nächste Spiele': 'Next matches', 'Meine Teams': 'My teams', 'Alle Teams': 'All teams', 'Alle Spieltage': 'All match days',
     'Mein Foto': 'My photo',
     'Sperren': 'Block', 'Freigeben': 'Unblock', 'Zurückziehen': 'Withdraw', 'Auf Instagram folgen': 'Follow on Instagram', 'Mein Fan-Zugang': 'My fan access', 'Zugang löschen': 'Delete access', 'Welche Teams interessieren dich?': 'Which teams are you interested in?', 'Dein Name': 'Your name',
@@ -94,7 +97,8 @@
     'Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht': 'Swipe sideways for more days · tap a day for the day view',
     'Vergangenes ausblenden': 'Hide past dates', 'Letzte 14 Tage: Assistenz oder Turnier nachtragen': 'Last 14 days: add assistants or confirm a tournament',
     'Wo ich spiele': 'Where I play', 'Was ich sehe': 'What I see', 'Wähle oben, wo du spielst.': 'Choose above where you play.',
-    'Zusagen': 'Accept', 'Absagen': 'Decline', '🤒 Krank': '🤒 Sick', 'Voll': 'Full', 'Absage senden': 'Send decline',
+    'Zusagen': 'Accept', 'Absagen': 'Decline', 'Dabei': 'I’m in', 'Nicht dabei': 'Can’t make it', '✓ Du bist dabei': '✓ You’re in', '✓ Automatisch dabei': '✓ In automatically', '✗ Nicht dabei': '✗ Not coming', 'Antwort zurücknehmen': 'Undo answer',
+    'Warum kommst du nicht?': 'Why can’t you come?', '🤒 Krank': '🤒 Sick', '🩹 Verletzt': '🩹 Injured', '📚 Schule': '📚 School', '🏖️ Urlaub': '🏖️ Holiday', '✏️ Sonstiges': '✏️ Other', 'Ohne Angabe': 'No reason', 'Dein nächstes Training': 'Your next practice', 'Dein nächster Termin': 'Your next event', 'Voll': 'Full', 'Absage senden': 'Send decline',
     '✓ zugesagt': '✓ accepted', '✗ abgesagt': '✗ declined', 'zugesagt': 'accepted', 'abgesagt': 'cancelled', 'entfällt': 'cancelled', 'geplant': 'planned',
     'Meine Antwort': 'My answer', 'Entfällt': 'Cancelled', 'Hinweis': 'Note', 'Trainer:innen': 'Coaches', 'Haupttrainer:in': 'Head coach',
 'Zugesagt:': 'Accepted:', 'Abgesagt:': 'Declined:', 'Training absagen': 'Cancel session',

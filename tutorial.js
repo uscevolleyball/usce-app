@@ -39,7 +39,7 @@ const THEMEN = [
       'Danach startet die App wie jede andere – und nur so kommen Benachrichtigungen aufs iPhone.'],
     tour: [{ ziel: '#installieren', text: 'Tipp drauf: Hier steht die Anleitung für iPhone und Android.' }] },
   { id: 'start', kapitel: 'grund', titel: 'Die Startseite', seiten: ['start'],
-    text: ['Oben stehen die News: neue Termine, Absagen, Erinnerungen, Livestreams.', 'Darunter siehst du deine nächsten Trainings.'],
+    text: ['Als Mitglied siehst du ganz oben dein nächstes Training und sagst dort gleich mit <strong>Dabei</strong> oder <strong>Nicht dabei</strong> Bescheid.', 'Dann kommen die News: neue Termine, Absagen, Erinnerungen, Livestreams.', 'Darunter stehen die weiteren Termine.'],
     tour: [{ seite: 'start', ziel: '#startNews > *', wennDa: true, text: 'Die News: alles Neue für dich, mit Link direkt zum Termin.' },
       { seite: 'start', ziel: '#startNaechste, #startKassa', text: (b) => (ansicht(b) === 'kassier' ? 'Was in der Kassa gerade offen ist.' : 'Deine nächsten Trainings auf einen Blick.') }] },
   { id: 'ansicht', kapitel: 'grund', titel: 'Ansicht wechseln (Mitglied, Trainer:in, Obmann, Kassier)', seiten: [], nurMehrere: true,
@@ -89,7 +89,8 @@ const THEMEN = [
       { seite: 'live', ziel: '#evInhalt', text: 'Livestreams: 🔴 Live führt direkt zu YouTube, darunter die Bibliothek.' }] },
 
   { id: 'instagram', kapitel: 'grund', titel: 'Instagram', seiten: ['instagram'],
-    text: ['Reiter <strong>Instagram</strong>: die letzten Beiträge von @usc_eugendorf_volleyball. Ein Tipp auf das Bild öffnet den Beitrag auf Instagram.', 'Ganz neue Beiträge stehen eine Woche lang auch in den <strong>News</strong> auf der Startseite.'],
+    text: ['Reiter <strong>Instagram</strong>: die letzten Beiträge von @usc_eugendorf_volleyball. Ein Tipp auf das Bild öffnet den Beitrag auf Instagram.', 'Bei einem neuen Beitrag steht 3 Tage lang ein Hinweis in den <strong>News</strong> auf Start.',
+      '<strong>Storys</strong>: Hat der Verein gerade eine Story, steht ganz oben auf Start und hier ein runder Kreis. Der bunte Ring heißt: noch nicht gesehen. Tipp drauf, rechts tippen blättert weiter, gedrückt halten hält an. Videos laufen auf Instagram.'],
     tour: [{ seite: 'instagram', ziel: '#instaInhalt', text: 'Die neuesten Beiträge des Vereins – Tipp aufs Bild öffnet Instagram.' }] },
   { id: 'fans', kapitel: 'grund', titel: 'Meine Fans', seiten: [],
     text: ['Profil, Karte <strong>Meine Fans</strong> → <strong>Fan einladen</strong> (Trainer:in, Kassier und Obmann auch auf der Startseite): Familie und Freunde scannen den QR-Code oder bekommen den Link. Ein Code gilt für eine Person und 7 Tage, einladen kannst du beliebig viele.',
@@ -97,12 +98,12 @@ const THEMEN = [
       'Darunter siehst du deine Fans mit Foto und Namen. Das Foto lädt der Fan freiwillig selbst hoch, sichtbar ist es nur für dich und den Vorstand. Ein Tipp auf einen Fan zeigt <strong>Sperren</strong>, offene Codes ziehst du darunter zurück. Der Obmann sieht alle Fans und kann sie wieder freigeben oder löschen.'],
     tour: [{ seite: ['profil', 'start'], ziel: '#fanNeu', text: 'Fan-QR für eine Person, 7 Tage gültig. Darunter stehen deine Fans.' }] },
   { id: 'fanshop', kapitel: 'grund', nurShop: true, titel: 'Fanshop (Entwurf)', seiten: ['fanshop', 'shop-fruehling', 'shop-ostern', 'shop-sommer', 'shop-herbst', 'shop-winter', 'shop-weihnachten', 'shop-sonder', 'shop-maskottchen', 'kollektionen'],
-    text: ['Der Stapel <strong>Fanshop</strong> hat einen Reiter je Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
+    text: ['Im Reiter <strong>Fanshop</strong> wählst du oben die Edition: Standard, Frühling, Ostern, Sommer, Herbst, Winter, Weihnachten, Sonder-Editionen (Japan / Sakura und Anime / RAM SPIKE), Maskottchen – oben steht das Emblem der Edition.',
       'Tipp auf ein Bild öffnet den Artikel groß.',
-      'Reiter <strong>Kollektionen</strong>: Komplettpakete je Edition – der Umfang folgt.',
+      '<strong>Kollektionen</strong> (letzter Punkt der Auswahl): Komplettpakete je Edition – der Umfang folgt.',
       'Der Shop ist <strong>in Arbeit</strong> und nur für ausgewählte Personen freigeschaltet. Bestellen geht noch nicht.'],
     tour: [{ seite: 'fanshop', ziel: '#fsHinweis', text: 'Der angepinnte Hinweis: Der Fanshop ist noch in Arbeit, nur ein Entwurf.' },
-      { seite: 'fanshop', ziel: '#reiterLeiste', text: 'Hier wechselst du die Edition: antippen oder wischen.' },
+      { seite: 'fanshop', ziel: '#shopWahl', text: 'Hier wechselst du die Edition.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
   { id: 'zoom', kapitel: 'grund', titel: 'Kalender vergrößern (gedrückt halten)', seiten: [],
@@ -125,13 +126,14 @@ const THEMEN = [
       { ziel: '.person-karte [data-zurueck]', text: '‹ Zurück bringt dich wieder in den Termin.' }] },
 
   // ── Mitglied ──
-  { id: 'zusagen', kapitel: 'spieler', titel: 'Zu- und Absagen, Krank melden', seiten: ['termine'],
-    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. <strong>Termine</strong> → Training antippen → <strong>Zusagen</strong>, <strong>Absagen</strong> oder <strong>🤒 Krank</strong>. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
+  { id: 'zusagen', kapitel: 'spieler', titel: 'Dabei oder nicht dabei', seiten: ['termine'],
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
+      'Fehlt deine Antwort, erinnert dich die App am Nachmittag vor der Anmeldefrist mit einer Nachricht, wenn deine Haupttrainer:in das eingeschaltet hat. Dafür müssen im Menü ☰ die Benachrichtigungen an sein.',
+      'Warst du angemeldet und sagst in den letzten <strong>12 Stunden</strong> vor dem Training ab, gib bitte einen Grund an. Ein Tipp auf den Grund reicht.',
       'Sind 1 h vor Beginn zu wenige angemeldet, fällt das Training automatisch aus – du bekommst eine Nachricht.'],
-    tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
-      { ziel: '.zusage-knoepfe', text: 'Hier sagst du zu, ab oder meldest dich krank. Nochmal tippen nimmt es zurück.' }] },
+    tour: [{ seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: 'Hier sagst du mit einem Tipp, ob du dabei bist. Mit „Ändern“ nimmst du es zurück.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
     text: ['Im Termin unten: <strong>🚗 Fahrgemeinschaft</strong> → „+ Ich fahre“ (Abfahrt, Hin/Rück, freie Plätze, Treffpunkt) oder bei einer bestehenden Fahrt „Mitfahren“.',
       '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin.'],
@@ -184,8 +186,10 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Absagen“ ziehen – oder von dort zurück.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
-    text: ['Im Termin: <strong>Absagen</strong> (mit Grund) – alle Angemeldeten bekommen eine Nachricht. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
+    text: ['Im Termin: <strong>Training absagen</strong> (mit Grund). Alle aus der Gruppe bekommen eine Nachricht, wenn sie die Benachrichtigungen eingeschaltet haben. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
       'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
+      'Du kannst nicht und weißt niemanden? Im Termin auf <strong>„Ich kann nicht: Vertretung suchen“</strong> tippen. Alle Trainer:innen, die zu dieser Zeit frei sind, bekommen eine Benachrichtigung. Wer zuerst auf <strong>„Ich übernehme“</strong> tippt, wird eingetragen, und du bekommst Bescheid. Bis dahin bleibt das Training bei dir.',
+      'Sucht jemand anderes eine Vertretung, steht die Anfrage bei dir auf <strong>Start</strong>. Kannst du nach deiner Zusage doch nicht, tippst du im Termin auf „Ersatz entfernen“ – dann läuft die Suche wieder.',
       '<strong>Assistenz</strong>: ab Trainingsbeginn (bis 14 Tage danach) zur Wahl stehen die Assistent:innen, auch mehrere gleichzeitig. Bei 2. Trainer und Assistenz gleich: Bild antippen, und es wandert ins Feld darüber, nochmals antippen holt es zurück. Oder das Bild gedrückt halten und hinziehen wie bei den Zu- und Absagen. Mit dem Knopf <strong>„… eintragen“</strong> speichern. Die Stunden landen jeweils in deren Trainerdatei.',
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
@@ -207,12 +211,13 @@ const THEMEN = [
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab, dazu, ob dein Kader zusagen oder absagen muss – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
+      'Unabhängig davon gilt für alle Kader: Wer angemeldet war und in den letzten 12 Stunden vor dem Training absagt, muss einen Grund angeben. Den Grund siehst du im Termin bei den Absagen.',
       'Mit Haken sagt die App 1 h vor Beginn ab, wenn zu wenige zugesagt haben.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#regelnDetails', text: 'Hier stellst du die Regeln je Training ein.' }] },
   { id: 't-standard', kapitel: 'trainer', titel: 'Muss mein Kader zusagen oder absagen?', seiten: [],
     text: ['Als Haupttrainer:in legst du fest, was gilt, wenn jemand nicht antwortet. Die App fragt dich beim ersten Anmelden, ändern kannst du es jederzeit im Menü ☰ mit dem Schalter <strong>„Mein Kader muss aktiv …“</strong>.',
-      '<strong>Zusagen</strong>: Alle bleiben uneingetragen, bis sie selbst zu- oder absagen. Die Startseite erinnert daran. Verlangst du bei Absagen eine Begründung, gilt das wie bisher.',
-      '<strong>Absagen</strong>: Alle gelten als zugesagt, bis sie selbst auf „Absagen“ oder „Krank“ tippen.',
+      '<strong>Zusagen</strong>: Alle bleiben uneingetragen, bis sie selbst zu- oder absagen. Die Startseite erinnert daran, dazu kommt am Nachmittag vor der Anmeldefrist eine Nachricht an alle ohne Antwort. Verlangst du bei Absagen eine Begründung, gilt das wie bisher.',
+      '<strong>Absagen</strong>: Alle gelten als zugesagt, bis sie selbst auf „Nicht dabei“ tippen.',
       'Das gilt für alle kommenden Trainings, bei denen du Haupttrainer:in bist, und für die Turniere deines Kaders, auch für neu erstellte. Eigene Antworten und vergangene Termine ändern sich beim Umschalten nicht. Vereinsfeste und Buffetdienste sind nicht betroffen.',
       'In der Anwesenheit zählt eine automatische Zusage als teilgenommen. War jemand doch nicht da, ziehst du das Bild im Termin zu „Absagen“.'],
     tour: [{ ziel: '#menueStandard', text: 'Schalter nach links: Dein Kader muss zusagen. Nach rechts: Dein Kader muss absagen.' }] },
@@ -253,18 +258,19 @@ const THEMEN = [
       { ziel: '#formSpieltag', text: 'Datum, Kader, Bezeichnung und Ort ausfüllen, dann Speichern.' }] },
 
   // ── Obmann ──
-  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'PRAE freigeben, News schreiben', seiten: ['obmann'],
-    text: ['Stapel <strong>Finanzen</strong> → <strong>PRAE-Freigabe</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
+  { id: 'o-uebersicht', kapitel: 'obmann', titel: 'Zu erledigen, PRAE freigeben', seiten: ['obmann'],
+    text: ['Auf <strong>Start</strong> steht ganz oben <strong>Zu erledigen</strong>: gesuchte Vertretungen und Trainings ohne Leitung (nächste 14 Tage), Hallensperren, PRAE, gemeldete Zahlungen, Reaktivierungen und Trikots. Ein Tipp führt direkt hin. Erledigtes verschwindet von selbst.',
+      'Stapel <strong>Finanzen</strong> → <strong>PRAE & Gehalt</strong>: PRAE prüfen und freigeben (geht dann an den Kassier) oder zurückweisen. Ausbezahlte PRAE liegen darunter im Archiv.', 'News schreibst du auf der Startseite in der Obmann-Ansicht.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#obmannInhalt', text: 'Übermittelte PRAE: ansehen, freigeben oder zurückweisen.' }] },
-  { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen', 'fin-sponsoren', 'fin-buffet', 'fin-events', 'fin-foerderung', 'fin-halle', 'fin-verband', 'fin-material', 'fin-turniere', 'fin-ausbildung', 'fin-versicherung', 'fin-spenden', 'fin-ruecklagen', 'fin-camp'],
-    text: ['<strong>Gesamtübersicht</strong>: Einnahmen, Ausgaben und Saldo aller Gruppen. Antippen öffnet die Gruppe. Unten stehen SOLL/IST, die Monate und deine Anträge an den Kassier.',
-      'Jede Gruppe aus dem Tab „Finanzen“ hat einen eigenen Reiter. Jeder Eintrag ist eine Karte: antippen zeigt alle Angaben. Der runde <strong>„+“-Knopf</strong> legt einen neuen Eintrag an. Er geht als Antrag an den Kassier und steht nach seiner Bestätigung in der App. Admins tragen direkt ein.',
-      'In der <strong>Gesamtübersicht</strong> klappt jede Gruppe nach unten auf: Summen, Einträge und Monate, auch dort mit „+“. Admins können auf der Karte „Bearbeiten“ und ganz unten „Löschen“ (der zweite Tipp löscht wirklich).',
-      'Bei „Turniere & Fahrten“ trägst du Startgeld, Fahrt und Übernachtung einzeln ein – die Ausgaben rechnen sich daraus. „Trainingscamp“ zeigt zusätzlich, wer angezahlt und fertig bezahlt hat.'],
-    tour: [{ seite: 'finanzen', ansicht: 'obmann', ziel: '#finKopf', text: 'Alle Gruppen auf einen Blick – antippen öffnet die Gruppe.' },
-      { seite: 'fin-sponsoren', ansicht: 'obmann', ziel: '.fin-plusknopf, #finKopf', text: 'Mit „+“ legst du eine Einnahme oder Ausgabe an.' }] },
+  { id: 'o-finanzen', kapitel: 'obmann', titel: 'Finanzen: Übersicht und Einträge', seiten: ['finanzen'],
+    text: ['Reiter <strong>Übersicht</strong> (Stapel Finanzen): Einnahmen, Ausgaben und Saldo, darunter alle Gruppen aus dem Tab „Finanzen“ in vier Blöcken (Einnahmen, Sportbetrieb, Veranstaltungen, Verwaltung). Ganz unten stehen deine Anträge, SOLL/IST und die Monate.',
+      'Gruppe antippen klappt sie auf: Summen, Einträge und Monate. Der runde <strong>„+“-Knopf</strong> legt einen neuen Eintrag an, z. B. einen Sponsor bei „Sponsoren“. Er geht als Antrag an den Kassier und steht nach seiner Bestätigung in der App. Bis dahin zeigt ihn die Karte unter „Wartet auf den Kassier“. Admins tragen direkt ein.',
+      'Jeder Eintrag ist eine Karte: antippen zeigt alle Angaben. Admins können dort „Bearbeiten“ und ganz unten „Löschen“ (der zweite Tipp löscht wirklich).',
+      'Bei „Turniere & Fahrten“ trägst du Startgeld, Fahrt und Übernachtung einzeln ein – die Ausgaben rechnen sich daraus.',
+      'Neue Gruppen im Tab „Finanzen“ erscheinen von selbst unter „Weitere Gruppen“.'],
+    tour: [{ seite: 'finanzen', ansicht: 'obmann', ziel: '.fin-gruppe, #finKopf', text: 'Alle Gruppen auf einen Blick. Antippen klappt sie auf, mit „+“ legst du darin eine Einnahme oder Ausgabe an.' }] },
   { id: 'o-ferien', kapitel: 'obmann', titel: 'Ferientrainings planen', seiten: ['ferien'],
-    text: ['Stapel <strong>Kalender</strong> → <strong>Ferienplan</strong>: oben die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
+    text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>, oben auf <strong>Ferienplan</strong> tippen: die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
       '<strong>„+“</strong> öffnet einen neuen Block mit 2 Stunden: Ferientraining, Tag, Beginn und Ende, Halle und Haupttrainer:in wählen, dann <strong>Eintragen</strong> – der Block fliegt an seinen Platz. Schneller geht es mit einem Tipp auf ein freies Feld, dann sind Tag und Uhrzeit schon gesetzt.',
       '<strong>Wiederholen</strong> legt eine Serie bis zum Ende der Ferien an: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst, mit gleicher Uhrzeit und Halle. Feiertage, gesperrte Hallen und belegte Zeiten lässt die App aus und zeigt sie vorher an. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Ferientrainings dürfen gleichzeitig stattfinden, aber nicht in derselben Halle und nicht mit derselben Trainerin bzw. demselben Trainer. 2. Trainer:in und Assistenz gibt die Haupttrainerin bzw. der Haupttrainer wie gewohnt im Termin an.',
@@ -275,7 +281,8 @@ const THEMEN = [
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig. „Wiederholen“ macht daraus eine Serie bis Ferienende.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
-    text: ['Reiter <strong>Hallen</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
+    text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
+      'Nach dem Eintragen zeigt ein Fenster die betroffenen Trainings. Ist eine andere Halle frei, kannst du gleich dorthin <strong>verlegen</strong>. Mit <strong>„Betroffene benachrichtigen“</strong> bekommen Spieler:innen, Eltern und Trainer:innen eine Benachrichtigung, jede Person nur eine. Was offen bleibt, steht oben bei „Hallen & Ferien“ und auf Start unter „Zu erledigen“. Hebst du eine Sperre wieder auf, kannst du „findet doch statt“ melden.',
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
@@ -293,16 +300,18 @@ const THEMEN = [
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
       'Jeder Kader hat eine <strong>eigene Karte</strong>: antippen, dann „Trikot-Varianten“ oder „Nummernvergabe“. Teilen sich Kader ein Trikot, steht das dabei; „Trikot-Gruppe bearbeiten“ ist ganz unten in der Karte. Grüner Haken = Trikot aus Bestand. Die App merkt sich, was offen war. Kader ohne Trikot-Gruppe stehen ganz unten – „+ Gruppe“ legt direkt eine an, „ausblenden“ nimmt Kader ohne eigenes Trikot (z. B. Mixed) aus der Liste; darunter holst du sie mit ↺ wieder zurück.'],
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
-  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge bestätigen', seiten: ['fin-beitrag'],
+  { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge und Camp-Zahlungen', seiten: ['fin-beitrag', 'fin-camp'],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
-      'Stapel Finanzen → <strong>Mitgliedsbeitrag</strong>: alle offenen Beiträge. „✓ bezahlt“ setzt den Haken in der Memberlist, Erinnerungen siehst du zuerst als Vorschau, Versand erst nach „Wirklich senden?“.'],
-    tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Offene Beiträge abhaken oder Erinnerungen vorbereiten.' }] },
-  { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['gehalt'],
-    text: ['Reiter <strong>Trainergehalt</strong> (Stapel Finanzen): offene und ausbezahlte PRAE, Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen.'],
-    tour: [{ seite: 'gehalt', ansicht: 'obmann', ziel: '#gehaltInhalt', text: 'Sätze und berechnete Kosten je Trainer:in.' }] },
-  { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung und Buffet', seiten: ['spieltage', 'buffet'],
+      'Stapel Finanzen → <strong>Beiträge & Camp</strong>: alle offenen Beiträge. „✓ bezahlt“ setzt den Haken in der Memberlist, Erinnerungen siehst du zuerst als Vorschau, Versand erst nach „Wirklich senden?“.',
+      'Oben auf <strong>Camp</strong> tippen: Anzahlung und Restzahlung je angemeldetem Mitglied abhaken.'],
+    tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Offene Beiträge abhaken oder Erinnerungen vorbereiten.' },
+      { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
+  { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['obmann'],
+    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, ganz unten <strong>Trainergehalt: Sätze und Kader-Bonus</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
+    tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#gehaltKlapp', text: 'Hier klappst du Stundensätze, Kader-Bonus und die berechneten Sätze je Trainer:in auf.' }] },
+  { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung, Buffet und Streams', seiten: ['spieltage', 'buffet', 'live'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
-      'Reiter <strong>Buffet</strong>: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen.'],
+      'Oben auf <strong>Buffet</strong> tippen: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen. <strong>Streams</strong> zeigt alle Livestreams.'],
     tour: [{ seite: 'spieltage', ansicht: 'obmann', ziel: '#stNeu, .st-kopf', text: 'Alle Spieltage. Bei Heimspielen steht darunter „Buffetdienst einteilen“.' },
       { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
   { id: 'o-news', kapitel: 'obmann', titel: 'News schreiben und Vereinsfeste', seiten: [],
@@ -326,6 +335,7 @@ const THEMEN = [
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
   { id: 'o-trainings', kapitel: 'obmann', titel: 'Trainings aller Kader: absagen, Vertretung, Regeln', seiten: [],
     text: ['In der Obmann-Ansicht darfst du bei jedem Training die Haupttrainer:in ändern, absagen oder zurücknehmen.',
+      'Fehlt jemand, tippst du im Termin auf <strong>„Vertretung suchen“</strong>: Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.',
       'Die Trainerdateien laufen mit dem Plan mit: Sagst du ab, sperrst eine Halle oder änderst den Status direkt im Tab „Termine“, fällt das Training dort bei allen Beteiligten weg. Änderungen im Sheet kommen spätestens nach 15 Minuten an. Vergangene Tage bleiben, wie sie sind.',
       'Trainingsregeln (Mindestteilnehmer, Frist, Ampel) siehst du für alle Trainings; eingestellt werden sie von den Haupttrainer:innen.'] },
   { id: 'o-camp', kapitel: 'obmann', titel: 'Camp', seiten: [],
@@ -379,7 +389,7 @@ function hilfeBinden() {
   const wer = $('tutWer'); if (wer) wer.addEventListener('click', () => elternFrageZeigen(benutzer, true));
   const neu = $('tutNeu'); if (neu) neu.addEventListener('click', () => {
     localStorage.removeItem('usce.neu.weg');
-    const e = neuJson('usce.neu.erst', {}); e[APP_VERSION] = new Date().toISOString(); schreiben('usce.neu.erst', JSON.stringify(e));
+    const e = neuJson('usce.neu.erst', {}); e[NEU_IN[0].version] = new Date().toISOString(); schreiben('usce.neu.erst', JSON.stringify(e));
     location.hash = '#updates';
   });
 }
@@ -471,9 +481,15 @@ function tourWeg(s) {
     if ($('seite').dataset.seite !== ort.seite || seitenZusatz) {
       const bild = ort.seite === 'profil' && tourZiel('#profilKnopf');   // 0.9.66
       if (bild) return { el: bild, text: 'Tipp oben auf dein Profilbild.' };
-      const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${ort.seite}"]`);
+      // 0.9.86: Seite hinter einem Umschalter (z. B. Ferienplan) – erst in den Reiter, dann auf den Umschalter bzw. das Auswahlfeld
+      const reiter = reiterVon(benutzer, ort.seite);
+      if (ort.seite !== $('seite').dataset.seite && reiterVon(benutzer, $('seite').dataset.seite) === reiter) {
+        const um = tourZiel(`#unterLeiste [data-unter="${ort.seite}"], #shopWahl`);
+        if (um) return { el: um, text: um.id === 'shopWahl' ? `Wähl hier „${esc(tourWort(um.querySelector(`option[value="${ort.seite}"]`)))}“.` : `Tipp oben auf „${esc(tourWort(um))}“.` };
+      }
+      const oben = tourZiel(`#reiterLeiste [data-reiter-sprung="${reiter}"]`);
       if (oben) return { el: oben, text: `Tipp oben auf „${esc(tourWort(oben))}“.` };
-      const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(ort.seite));
+      const unten = [...$('navi').querySelectorAll('a')].find((a) => (a.dataset.mitglieder || a.dataset.seite).split(',').includes(reiter));
       if (unten) return { el: unten, text: `Tipp unten auf „${esc(tourWort(unten.querySelector('.st-sub')))}“.` };
       if (!tour.gesprungen) { tour.gesprungen = true; location.hash = '#' + ort.seite; }   // Reiter ohne Taste
       return { el: null, text: '' };
@@ -751,63 +767,68 @@ function willkommenZeigen(b, erneut) {
 
 // ── 0.9.18: „Neu in Version …“ als Karte (seit 0.9.46 im Stapel „Updates“) ──
 // Pro Version: Punkte je Kapitel (wie TUT_KAPITEL) und optional das passende Tutorial-Thema zum direkten Anklicken.
-// FESTE REGEL: Bei jeder Version hier einen Eintrag ergänzen (neueste zuerst).
+// Nur neue Funktionen, keine reinen Optik- oder Performance-Änderungen. Neueste Karte zuerst.
 const NEU_IN = [
-  // Alle Updates vom 24. Dezember kommen auf diese Karte.
-  { version: '0.9.81', titel: '✨ Update vom 24. Dezember', punkte: [
+  // FESTE REGEL (Basti 24.12.2026): EINE Karte je Woche. Die Woche läuft von Montag 5:00 bis zum nächsten Montag 5:00 (Wiener Zeit);
+  // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
+  // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
+  // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
+  { version: '0.9.86', woche: '2026-12-21', punkte: [
+    { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
-    { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
-    { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
-    { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort im geöffneten Termin.', thema: 't-teamevent' },
-    { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' }
-  ] },
-  // Basti 23.12.: alle Updates dieses Tages auf EINER Karte. Kommt heute noch etwas dazu: Punkt hier ergänzen und die Version der
-  // Karte auf die neue App-Version setzen (dann sehen sie auch alle, die sie schon ausgeblendet haben). Keine zweite Karte anlegen.
-  { version: '0.9.75', titel: '✨ Update vom 23. Dezember', punkte: [
-    { kapitel: 'spieler', text: 'Du hast schon ein Trikot? Gib im Profil deine Nummer ein und tippe auf „Übermitteln“. Der Obmann bestätigt es dir.', thema: 'trikot' },
-    { kapitel: 'obmann', text: 'Trikot: Gemeldete vorhandene Trikots bestätigst du jetzt oben im Reiter Trikot.', thema: 'o-trikot' },
     { kapitel: 'grund', text: 'Kontakte: Auf der Mitgliedskarte und im Profil einer Person gibt es neben der Telefonnummer einen Anruf-Knopf und darunter „Zu Kontakten hinzufügen“ mit fertig ausgefülltem Kontakt.', thema: 'kontakt' },
-    { kapitel: 'trainer', text: 'Ferientrainings: Bist du Haupttrainer:in, änderst du Ort und Uhrzeit jetzt selbst. Termin öffnen und oben rechts auf ✏️ tippen.', thema: 't-ferien' },
-    { kapitel: 'obmann', text: 'Du kannst jetzt jedes Training absagen und die Absage zurücknehmen. Die Trainerdateien aller Beteiligten laufen automatisch mit, auch bei Änderungen im Sheet.', thema: 'o-trainings' },
     { kapitel: 'grund', text: 'Termine: Über der Liste zeigt ein Zeitstrahl die ganze Saison. Zieh den Regler „Heute“ nach links oder rechts, die Liste läuft mit. Die Knöpfe an den Enden springen zum 1. September oder zum 31. August.', thema: 'zeitstrahl' },
-    { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
-    { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'grund', text: 'Profilbild: Beim Hochladen kannst du das Foto jetzt zoomen und verschieben, bis der Ausschnitt passt.', thema: 'profil' },
     { kapitel: 'grund', text: 'Dein Profil öffnest du jetzt mit deinem Profilbild oben, in jeder Ansicht. Den Reiter Profil unten gibt es nicht mehr.', thema: 'profil' },
-    { kapitel: 'fan', text: 'Dein Profil öffnest du jetzt mit deinem Bild oben statt mit dem Reiter unten.', thema: 'f-folgen' },
-    { kapitel: 'spieler', text: 'Social Media: Bei verknüpften Konten steht jetzt der Kontoname, bei Instagram mit dem bunten Logo.', thema: 'profil' },
-    { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. Die Daten erscheinen nur in der Kassier-Ansicht.', thema: 't-bank' },
-    { kapitel: 'trainer', text: 'Deine Unterschrift findest du jetzt ganz unten im Profil statt im Reiter PRAE.', thema: 't-bank' },
-    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
-    { kapitel: 'fan', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.', thema: 'f-kalender' },
-    { kapitel: 'fan', text: 'Profil: Hier siehst du, wem du folgst, und scannst weitere Fan-Codes.', thema: 'f-folgen' },
     { kapitel: 'grund', text: 'Ansicht wechseln: Ab drei Ansichten liegen die Knöpfe oben als Stapel übereinander. Nach links oder rechts wischen blättert endlos weiter, antippen zeigt alle. Beim Öffnen startet die App in „Mitglied“, ändern kannst du das im Menü ☰.', thema: 'ansicht', nurMehrere: true },
     { kapitel: 'grund', text: 'Deine Fans sehen jetzt genau die Spiele deiner Teams, können sie als Kalender abonnieren und auch anderen im Verein folgen.', thema: 'fans' },
-    { kapitel: 'grund', text: 'Instagram-Beiträge stehen mit großem Bild und ganzem Text direkt in den News und im Reiter Instagram.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Karussell neu: Gedrückt halten und ziehen blättert durch einen Kartenstapel, die vorderste Karte wandert nach hinten. Geht unten bei den Stapeln und oben bei den Reitern.', thema: 'stapel' },
-    { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
-    { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
-    { kapitel: 'obmann', text: 'Neuer Reiter Ferienplan im Stapel Kalender: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' }] },
-  // Basti 22.12.: alle Updates dieses Tages (0.9.46–0.9.54) auf einer einzigen Karte
-  { version: '0.9.51', titel: '✨ Großes Dezember-Update', punkte: [
     { kapitel: 'grund', text: 'Meine Fans: Familie und Freunde per QR-Code einladen, beliebig viele. Im Profil siehst du sie mit Foto und Namen. Fans sehen Spieltage, Livestreams und Instagram, aber keine Namen oder Bilder von Mitgliedern.', thema: 'fans' },
-    { kapitel: 'grund', text: 'Neuer Reiter Instagram mit den Beiträgen des Vereins, neue Beiträge stehen auch in den News.', thema: 'instagram' },
-    { kapitel: 'grund', text: 'Fanshop neu: eigener Stapel mit einem Reiter je Edition (noch ohne Bestellung).', thema: 'fanshop' },
-    { kapitel: 'grund', text: 'Untere Leiste: gedrückt halten und ziehen dreht durch die Stapel – loslassen öffnet. Geht auch bei den Reitern oben, mit eigenem Karussell.', thema: 'stapel' },
+    { kapitel: 'grund', text: 'Fanshop neu: Alle Editionen in einem Reiter, oben wählst du die Edition aus (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Kalender: Training in der Woche oder Tag im Monat gedrückt halten – die Details erscheinen groß.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Neu im Kader: Kommt jemand in deine Gruppe dazu, erfährst du es auf der Startseite und als Nachricht.' },
-    { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Stapel „Updates“.' },
-    { kapitel: 'spieler', text: 'Profil: Social-Media-Links eintragen – freiwillig, die App zeigt nur Symbol und Namen.', thema: 'profil' },
+    { kapitel: 'grund', text: 'Neuheiten wie diese liegen jetzt im eigenen Reiter „Updates“, gesammelt auf einer Karte je Woche.' },
+    { kapitel: 'spieler', text: 'Zu- und Absagen mit einem Tipp: „Dabei“ und „Nicht dabei“ stehen jetzt direkt auf jeder Terminkarte. Bei einer Absage tippst du nur noch auf den Grund, dann ist sie verschickt.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Startseite: Dein nächstes Training steht jetzt ganz oben, gleich mit den Knöpfen.', thema: 'start' },
+    { kapitel: 'spieler', text: 'Fehlt deine Antwort, erinnert dich eine Nachricht am Nachmittag vor der Anmeldefrist. Fällt ein Training aus, erfährst du es jetzt auch als Nachricht. Benachrichtigungen schaltest du im Menü ☰ ein.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Späte Absagen: Warst du angemeldet und sagst in den letzten 12 Stunden vor dem Training ab, gib bitte einen Grund an. Der Tipp auf den Grund reicht.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Du hast schon ein Trikot? Gib im Profil deine Nummer ein und tippe auf „Übermitteln“. Der Obmann bestätigt es dir.', thema: 'trikot' },
+    { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
+    { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
+    { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
+    { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
+    { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort.', thema: 't-teamevent' },
+    { kapitel: 'trainer', text: 'Ferientrainings: Bist du Haupttrainer:in, änderst du Ort und Uhrzeit jetzt selbst. Termin öffnen und oben rechts auf ✏️ tippen.', thema: 't-ferien' },
+    { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },
+    { kapitel: 'trainer', text: 'Neu im Profil: Karte „Bankdaten“ für die Auszahlung deiner PRAE. Die Daten erscheinen nur in der Kassier-Ansicht.', thema: 't-bank' },
+    { kapitel: 'trainer', text: 'Deine Unterschrift findest du jetzt ganz unten im Profil statt im Reiter PRAE.', thema: 't-bank' },
+    { kapitel: 'trainer', text: 'Ferientrainings, die der Obmann einteilt, stehen automatisch in deinem Kalender und in deinen Stunden. Die normalen Trainingszeiten zählen in den Ferien nicht.' },
+    { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
     { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
-    { kapitel: 'obmann', text: 'Finanzen neu: Gesamtübersicht zum Aufklappen und ein eigener Reiter je Gruppe. Jeder Eintrag ist eine Karte mit allen Angaben, „+“ legt einen neuen an.', thema: 'o-finanzen' },
-    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge haben einen eigenen Reiter und lassen sich dort gleich abhaken.', thema: 'o-beitraege' },
+    { kapitel: 'obmann', text: 'Aufgeräumt: 14 statt 40 Reiter. Alle Finanzgruppen klappst du in der Übersicht auf, z. B. „Sponsoren“, und trägst dort mit „+“ ein. Sätze stehen bei „PRAE & Gehalt“, Camp-Zahlungen bei „Beiträge & Camp“, Buffet und Streams bei „Spieltage“, der Ferienplan bei „Hallen & Ferien“.', thema: 'o-finanzen' },
+    { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
+    { kapitel: 'obmann', text: 'Hallensperren: Nach dem Eintragen siehst du die betroffenen Trainings, verlegst sie in eine freie Halle oder lässt sie entfallen und benachrichtigst alle Betroffenen mit einem Tipp.', thema: 'o-hallen' },
+    { kapitel: 'obmann', text: 'Trikot: Gemeldete vorhandene Trikots bestätigst du jetzt oben im Reiter Trikot.', thema: 'o-trikot' },
+    { kapitel: 'obmann', text: 'Du kannst jetzt jedes Training absagen und die Absage zurücknehmen. Die Trainerdateien aller Beteiligten laufen automatisch mit, auch bei Änderungen im Sheet.', thema: 'o-trainings' },
+    { kapitel: 'obmann', text: 'Ferienplan unter Kalender → „Hallen & Ferien“: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' },
+    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge hakst du gleich unter „Beiträge & Camp“ ab.', thema: 'o-beitraege' },
     { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
     { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader.', thema: 'o-trikot' },
-    { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' }] },
+    { kapitel: 'kassier', text: 'Kassa → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
+    { kapitel: 'kassier', text: 'Kassa: PRAE, Anträge, Budget, Belege, Bankdaten, Export und Camp sind jetzt eigene Reiter im Stapel „Kassa“.', thema: 'k-kassa' },
+    { kapitel: 'fan', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram.' },
+    { kapitel: 'fan', text: 'Heimspiele teilen: Tippe im Reiter Events auf „Teilen“ und schick das Spiel z. B. per WhatsApp weiter.' },
+    { kapitel: 'fan', text: 'Dein Profil öffnest du jetzt mit deinem Bild oben statt mit dem Reiter unten.', thema: 'f-folgen' },
+    { kapitel: 'fan', text: 'Kalender-Abo: Die Spiele deiner Teams landen automatisch in deinem Handykalender.', thema: 'f-kalender' },
+    { kapitel: 'fan', text: 'Profil: Hier siehst du, wem du folgst, und scannst weitere Fan-Codes.', thema: 'f-folgen' }
+  ] },
   { version: '0.9.43', punkte: [
     { kapitel: 'grund', text: 'Neu ganz unten: Feedback-Knopf. Fehler, Wünsche und Ideen direkt an den Verein schicken – mit Namen oder anonym, formatiertem Text und Bildern.', thema: 'feedback' }] },
   { version: '0.9.40', punkte: [
@@ -877,6 +898,11 @@ const NEU_KAPITEL = { fan: 'Fans', grund: 'Für alle', spieler: 'Mitglieder', tr
 
 function neuJson(k, leer) { try { const v = JSON.parse(lesen(k) || ''); return v && typeof v === 'object' ? v : leer; } catch (e) { return leer; } }
 
+/** „2026-12-21“ → „✨ Updates der Woche vom 21. Dezember“. */
+function neuWochenTitel(montag) {
+  return `✨ Updates der Woche vom ${new Date(montag + 'T12:00:00').toLocaleDateString('de-AT', { day: 'numeric', month: 'long' })}`;
+}
+
 /** Welche Neuheiten-Karten gerade gelten (3 Tage ab dem ersten Start mit dieser Version, ohne ausgeblendete). */
 function updateKarten(b) {
   if (!b || istGast(b) || b.gesperrt) return [];
@@ -894,7 +920,7 @@ function updateKarten(b) {
       erst[v.version] = new Date(jetzt).toISOString();
     }
     if (jetzt - Date.parse(erst[v.version]) > NEU_TAGE * 864e5 || weg.includes(v.version)) return;
-    karten.push({ version: v.version, titel: v.titel, punkte, seit: erst[v.version] });
+    karten.push({ version: v.version, titel: v.woche ? neuWochenTitel(v.woche) : v.titel, punkte, seit: erst[v.version] });
   });
   schreiben('usce.neu.erst', JSON.stringify(erst));
   schreiben('usce.neu.gesehen', APP_VERSION);
