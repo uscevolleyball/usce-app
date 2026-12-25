@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.97',
+  VERSION: '0.9.98',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -325,7 +325,7 @@ function appAusfuehren_(a) {
     case 'reaktivieren':  return appMitSitzung_(a.token, function (b) { return appReaktivieren_(b, a); });
     case 'reaktivZuweisen': return appMitSitzung_(a.token, function (b) { return appReaktivZuweisen_(b, a); });
     case 'kindQr':        return appMitSitzung_(a.token, function (b) { return appKindQr_(b, a); });
-    case 'wunschliste':   return appMitSitzung_(a.token, function (b) { return appWunschliste_(b); });   // 0.9.97
+    case 'wunschliste':   return appMitSitzung_(a.token, function (b) { return appWunschliste_(b); });   // 0.9.98
     case 'wunschSetzen':  return appMitSitzung_(a.token, function (b) { return appWunschSetzen_(b, a); });
     case 'einstiegKind':  return appMitSitzung_(a.token, function (b) { return appEinstiegKind_(b, a); });   // 0.9.91
     case 'einstiegAnfrage': return appMitSitzung_(a.token, function (b) { return appEinstiegAnfrage_(b, a); });
@@ -630,7 +630,7 @@ function appShopPasst_(eintrag, name) {
 
 /** Alle Namen, für die ein Zugang steht: Konto, gewähltes Kind, verknüpfte Kinder. */
 function appShopNamen_(b) {
-  // 0.9.97: Mama/Papa mit nur einem Kind – der Zugang darf anders heißen als das Kind
+  // 0.9.98: Mama/Papa mit nur einem Kind – der Zugang darf anders heißen als das Kind
   if (!b.fan && appListe_(b.mitgliedsId).length === 1 && appEltern_(b)) {
     var m = appMitgliederAlle_(appDatei_()).liste.filter(function (x) { return x.id === appListe_(b.mitgliedsId)[0]; })[0];
     return [b.kontoName, b.name, m ? m.nachname + ' ' + m.vorname : ''].filter(Boolean);
@@ -647,7 +647,7 @@ function appShopFrei_(b) {
   return liste.some(function (e) { return namen.some(function (n) { return appShopPasst_(e, n); }); });
 }
 
-// ── 0.9.97 (Basti 25.12.): Kinder kaufen nichts, sie setzen Artikel auf die Wunschliste ──
+// ── 0.9.98 (Basti 25.12.): Kinder kaufen nichts, sie setzen Artikel auf die Wunschliste ──
 // Kaufen darf nur, wer eine eigene E-Mail-Adresse hat UND mindestens 16 ist, dazu bestätigte Elternteile. Kind-Zugänge per QR haben keine
 // E-Mail und kaufen deshalb nie. Ist das Alter unbekannt, darf nur kaufen, wer im Verein eine Funktion hat (Trainer:in, Kassier, Obmann, Vorstand).
 // WICHTIG: Bestellen gibt es noch nicht. Jede künftige Bestell-Aktion muss zuerst appShopKonto_(b).kauf prüfen, nicht nur die App.
