@@ -374,6 +374,17 @@ Neu:
 - **News auf der Startseite** (unter der Begrüßung): Veranstaltungen der nächsten 30 Tage, Infos, Hallensperren und Ferien der nächsten 14 Tage. In der Obmann-Ansicht: anlegen, bearbeiten, löschen.
 - **Ansichten**: Reihenfolge Mitglied – Trainer:in – Obmann, „Mitglied“ ist die Standardansicht. Die Karte zum Dazunehmen der Mitgliederansicht verschwindet, sobald sie aktiv ist; Trainer:innen ohne Mitgliederansicht werden einmal gefragt (Ja/Nein).
 
+## Update auf 0.9.88 (Camp anlegen und ausschreiben)
+
+1. `App.gs` und `Verein.gs` je in die gleichnamige Datei kopieren, dazu alle Dateien, die der Pull Request sonst nennt. Speichern, neue Version bereitstellen.
+2. Es kommen keine neuen Berechtigungen, Tabs oder Trigger dazu.
+
+| Aktion | Wer | Ziel |
+|---|---|---|
+| Camp speichern | Obmann | Skripteigenschaften `CAMP` und `CAMP_TEXT`. **Es wird nichts gesendet.** |
+| Camp ausschreiben | Obmann | Anmeldung offen, **E-Mail** vom Vereinspostfach (Mitglieder der gewählten Kader in BCC, gewählte Trainer:innen getrennt) und Push. Jede Person nur einmal. |
+| E-Mails über der Tagesgrenze | AppViertelstunde | warten in `CAMP_POST0` … und gehen von selbst raus; 25 E-Mails am Tag bleiben für Anmeldecodes frei |
+
 ## Update auf 0.9.2 (Tarife, Sonderregelung, Camp 2027) – enthält 0.9.1
 
 1. **App.gs** und **Verein.gs** ersetzen, bestehende Bereitstellung → „Neue Version“, prüfen: `"version":"0.9.2"`. Danach mergen.
