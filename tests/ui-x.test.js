@@ -109,11 +109,25 @@ async function seite(browser, opt, b, init) {
     await page.click('#menueKnopf');
     await page.click('#menueLayout summary');
     await page.waitForSelector('[data-vorlage]');
-    ok(await page.$$eval('[data-vorlage]', l => l.map(b => b.textContent.trim()).join('|')) === 'Schwarz-Rot|Blau-Weiß|Orange-Schwarz|Lila-Gold|Petrol-Anthrazit', name + ': 5 Vorlagen');
+    ok(await page.$$eval('[data-vorlage]', l => l.map(b => b.textContent.trim()).join('|')) === 'Schwarz-Rot|Blau-Weiß|Orange-Schwarz|Lila-Gold|Lila-Weiß|Petrol-Anthrazit', name + ': 6 Vorlagen');
     await page.click('[data-vorlage="3"]');
     ok(/#d5ae49/i.test(await page.evaluate(() => document.getElementById('layoutStil').textContent)) && await page.evaluate(() => localStorage.getItem('usce.layout.name')) === 'Lila-Gold', name + ': Vorlage Lila-Gold angewendet');
+    // 0.9.93: Vorlagen folgen „Darstellung“ – auch wenn am Gerät noch der alte feste Farbsatz gespeichert ist
+    const vorl = await page.evaluate(async () => {
+      const H = window.layoutHilfen, r = document.documentElement, warte = () => new Promise((f) => setTimeout(f, 30)), schlecht = [];
+      const farbe = (n) => getComputedStyle(r).getPropertyValue(n).trim();
+      for (const [n, f] of H.VORLAGEN) for (const t of ['hell', 'dunkel']) {
+        localStorage.setItem('usce.layout', JSON.stringify({ grund: '#123456' })); localStorage.setItem('usce.layout.name', n);
+        r.dataset.thema = t === 'hell' ? 'dunkel' : 'hell'; await warte(); r.dataset.thema = t; await warte();
+        if (farbe('--grund') !== f[t].grund || farbe('--flaeche') !== f[t].karte || H.schrift(farbe('--flaeche')) !== (t === 'hell' ? '#141414' : '#f4f4f2')) schlecht.push(n + ' ' + t);
+        for (const k of ['aktiv', 'inaktiv', 'karte', 'grund']) if (H.kontrast(H.schrift(f[t][k]), f[t][k]) < 4.5) schlecht.push(n + ' ' + t + ' ' + k);
+      }
+      document.querySelector('[data-vorlage="3"]').click(); return schlecht;
+    });
+    ok(vorl.length === 0, name + ': jede Vorlage hell und dunkel passend und lesbar ' + vorl.join(', '));
     await page.evaluate(() => { const i = document.querySelector('#lo-karte'); i.value = '#2a1840'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForSelector('#layoutSpeichern:not([hidden]) #layoutName');
+    ok(await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('usce.layout')); return w.karte === '#2a1840' && w.grund === '#130822' && !localStorage.getItem('usce.layout.name'); }), name + ': Vorlage geändert = eigenes Layout mit den übrigen Farben');
     const pos = await page.evaluate(() => { const i = document.getElementById('layoutName').getBoundingClientRect(), k = document.querySelector('#layoutSpeichern button').getBoundingClientRect(); return { ueber: i.bottom <= k.top + 1, breit: i.width >= k.width - 2 }; });
     ok(pos.ueber && pos.breit, name + ': Namensfeld groß über dem Speichern-Knopf');
     await page.screenshot({ path: `${OUT}/${name}-layout-vorlagen.png` });
