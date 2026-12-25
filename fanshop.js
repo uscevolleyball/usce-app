@@ -178,7 +178,7 @@ const SHOP_HERZ = '<svg class="fs-herz" viewBox="0 0 24 24" width="20" height="2
 /** 'kauf' | 'eltern' (Freigabe durch den Obmann fehlt noch) | 'wunsch' – was der Server zuletzt gesagt hat. */
 const shopArtJetzt = () => (shopWunschStand() || benutzer || {}).art || (benutzer && benutzer.shopArt) || '';
 
-/** Warenkorb: grau, solange der Shop in Arbeit ist. 0.9.100: Mama und Papa bitten mit dem ersten Tipp den Obmann um die Freigabe. */
+/** Warenkorb: grau, solange der Shop in Arbeit ist. 0.9.102: Mama und Papa bitten mit dem ersten Tipp den Obmann um die Freigabe. */
 function shopKorbKnopf(klasse) {
   const s = shopWunschStand(), fragen = shopArtJetzt() === 'eltern' && !!s && !s.freigabe;
   return `<button type="button" class="pb-knopf fs-korb${klasse}"${fragen ? ' data-freigabe' : ' disabled aria-disabled="true"'}>In den Warenkorb</button>`;

@@ -3230,7 +3230,7 @@ function appEinstiegEntscheiden_(b, a) {
     if (!m) return appFehler_('EINGABE', 'Bitte das Kind auswählen oder eine gültige Mitglieds-ID eingeben.');
     if (!appElternVerknuepfen_(x.mail, m, x.wer)) return appFehler_('EINGABE', 'Der Zugang ' + x.mail + ' ist nicht mehr aktiv.');
   }
-  if (m) appEinAendern_(x.mail, function (e) { e.kauf = 'ok'; e.kaufAm = appIso_(new Date()); });   // 0.9.100: vom Obmann geprüft, darf auch im Fanshop einkaufen
+  if (m) appEinAendern_(x.mail, function (e) { e.kauf = 'ok'; e.kaufAm = appIso_(new Date()); });   // 0.9.102: vom Obmann geprüft, darf auch im Fanshop einkaufen
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try { var alle = appJsonProp_(APP_EIN_ANFRAGEN); delete alle[key]; appJsonPropSetzen_(APP_EIN_ANFRAGEN, alle); } finally { lock.releaseLock(); }
@@ -7191,7 +7191,7 @@ function appAufgaben_(o) {
   punkt('zahlung', 'Zahlung bestätigen', 'Zahlungen bestätigen', '#mitglieder', function () { return appZahlungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' ' + appEuro_(x.betrag) }; }); });
   punkt('reaktiv', 'Reaktivierung abschließen', 'Reaktivierungen abschließen', '#mitglieder', function () { return appReaktiviert_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });
   punkt('eltern', 'Elternteil bestätigen', 'Eltern bestätigen', '#mitglieder', function () { return appElternAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kind }; }); });   // 0.9.91
-  punkt('shop', 'Einkauf freigeben', 'Eltern zum Einkaufen freigeben', '#mitglieder', function () { return appShopAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kinder.map(function (k) { return k.name; }).join(', ') }; }); });   // 0.9.100
+  punkt('shop', 'Einkauf freigeben', 'Eltern zum Einkaufen freigeben', '#mitglieder', function () { return appShopAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kinder.map(function (k) { return k.name; }).join(', ') }; }); });   // 0.9.102
   punkt('trikot', 'Trikot bestätigen', 'Trikots bestätigen', '#trikot', function () {
     var w = appTrikotWahlen_(o);
     return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')' }; }) : [];

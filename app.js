@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.100';
+const APP_VERSION = '0.9.102';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3829,7 +3829,7 @@ async function mitgliederLaden(b) {
         ${x.vorschlaege.length ? x.vorschlaege.map((v, i) => `<label class="auswahl"><input type="radio" name="mitglied" value="${esc(v.id)}"${i === 0 && x.vorschlaege.length === 1 ? ' checked' : ''}> <span>${esc(v.name)} <span class="hinweis klein">${esc([v.id].concat(v.kader).join(' · '))}</span></span></label>`).join('')
     : '<label>Kein Mitglied mit diesem Namen gefunden. Mitglieds-ID eingeben:<input name="mitglied" maxlength="8" placeholder="z. B. M0012" autocomplete="off"></label>'}
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
-  // 0.9.100: Elternteil will zum ersten Mal im Fanshop einkaufen – der Obmann gibt einmal frei
+  // 0.9.102: Elternteil will zum ersten Mal im Fanshop einkaufen – der Obmann gibt einmal frei
   const einkauf = r.obmann && (r.shopAnfragen || []).length ? `<section class="karte karte-hinweis" id="shopAnfragen"><h2>Einkauf freigeben</h2>
       <p class="hinweis klein">Gehört die E-Mail-Adresse wirklich Mama oder Papa und nicht dem Kind? Dann darf die Person im Fanshop einkaufen. Du entscheidest nur einmal.</p>
       ${r.shopAnfragen.map((x) => `<form class="shop-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.wer)} von ${esc(x.kinder.map((k) => k.name + (k.alter === null ? '' : ' (' + k.alter + ')')).join(', '))}</strong><br><span class="hinweis klein">${esc(x.mail)}${x.am ? ' · ' + esc(deDatum(x.am)) : ''}</span></p>
@@ -3879,7 +3879,7 @@ async function mitgliederLaden(b) {
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
     });
   });
-  ziel.querySelectorAll('.shop-form').forEach((f) => {   // 0.9.100
+  ziel.querySelectorAll('.shop-form').forEach((f) => {   // 0.9.102
     const senden = async (ja) => {
       const a = await schreibAnfrage(f, 'shopEntscheiden', { id: f.dataset.id, ja, ansicht: 'obmann' });
       if (a && a.ok) f.querySelectorAll('button').forEach((k) => { k.disabled = true; });
