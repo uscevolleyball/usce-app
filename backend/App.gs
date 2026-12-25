@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.104',
+  VERSION: '0.9.105',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -170,7 +170,10 @@ function appAusfuehren_(a) {
   switch (a.aktion) {
     case 'codeAnfordern': return appCodeAnfordern_(a.email);
     case 'codePruefen':   return appCodePruefen_(a.email, a.code, a.geraet);
-    case 'ich':           return appMitSitzung_(a.token, function (b) { return { ok: true, benutzer: appProfil_(b) }; });
+    case 'ich':           return appMitSitzung_(a.token, function (b) {
+      APP_MEMO['#lesen'] = true;   // 0.9.105: Der Zugang ist hier schon frisch geprüft, der Rest (Memberlist …) darf aus den Grunddaten kommen
+      return { ok: true, benutzer: appProfil_(b) };
+    });
     case 'abmelden':      return appAbmelden_(a.token);
     case 'uebergabe':     return appMitSitzung_(a.token, function (b) { return appUebergabeErstellen_(b); });   // 0.9.32
     case 'uebergabeEinloesen': return appUebergabeEinloesen_(a.code, a.geraet);   // 0.9.32
@@ -1418,7 +1421,7 @@ function appBasis_(name, fn) {
 // ── 0.9.62 (Basti 23.12., Ladezeiten): Grunddaten für lesende Aktionen ──
 // Benutzer, Memberlist, Jahreskalender, Buffet, Zu-/Absagen, News … werden je Anfrage höchstens einmal und meist gar nicht mehr aus dem
 // Sheet gelesen. Änderungen aus der App gelten sofort (appNachAktion_), direkt im Sheet geänderte Daten nach spätestens etwa 10 Minuten.
-function appVorratAn_() { return APP_AKTION === 'aufwaermen' || APP_VORRAT_LESEN.indexOf(APP_AKTION) >= 0; }
+function appVorratAn_() { return APP_AKTION === 'aufwaermen' || APP_VORRAT_LESEN.indexOf(APP_AKTION) >= 0 || APP_MEMO['#lesen'] === true; }   // #lesen: „ich“ nach der Zugangsprüfung
 
 /** Grunddaten „name“ (nur JSON-taugliche Werte). Schreibende Aktionen lesen immer frisch. Liefert eine eigene Kopie, die verändert werden darf. */
 function appVorrat_(name, fn) {
@@ -1618,6 +1621,10 @@ var APP_STAMM = { name: 'Familien- und Vorname', iban: 'IBAN', obmannMails: 'Obm
 
 /** Übersicht für die Seite "Eingaben": Gruppen, Sondertage rund um heute, Belege, gesperrte Monate. */
 function appEingaben_(b) {
+  // 0.9.105: 5 Minuten gemerkt; jede Änderung aus der App setzt „gen“ hoch und verwirft es. Gesperrte Monate prüft das Speichern immer frisch.
+  var key = 'ein:' + appHash_([appGen_(), b.email, b.trainerDatei, appIso_(appHeute_())].join('|'));
+  var c = appHatRolle_(b, 'trainer') && b.trainerDatei ? appCacheLesen_(key) : null;
+  if (c) return c;
   var t = appTrainerdatei_(b);
   if (!t.ok) return t;
   var ss = t.ss, heute = appHeute_();
@@ -1655,8 +1662,10 @@ function appEingaben_(b) {
     belege.sort(function (x, y) { return y.datum.localeCompare(x.datum); });
     belege = belege.slice(0, 30);
   }
-  return { ok: true, gruppen: Object.keys(gk), sondertage: sondertage, freiTage: freiTage, belege: belege,
+  var erg = { ok: true, gruppen: Object.keys(gk), sondertage: sondertage, freiTage: freiTage, belege: belege,
     gesperrt: appGesperrteMonate_(ss), stand: new Date().toISOString() };
+  appCacheSchreiben_(key, erg);
+  return erg;
 }
 
 /** Sondertag in den Personal Calender eintragen; Zusatztraining auch mit Zeiten ins Gruppenblatt. */
@@ -1923,12 +1932,31 @@ function appTagTrainings_(ss, datum) {
   return out;
 }
 
-/** Alle Gruppenblätter auf einmal lesen (für die Übersicht): Gruppe → { r0Datum, werte, anzeige }. */
+/** Alle Gruppenblätter lesen (für die Übersicht): Gruppe → { werte, anzeige }. 0.9.105: ein Abruf über die Sheets API statt zwei je Gruppe; klappt der nicht, wie früher. */
 function appGruppenKalender_(ss) {
-  var m = {};
-  appGruppen_(ss).forEach(function (g) {
+  var m = {}, gruppen = appGruppen_(ss);
+  if (!gruppen.length) return m;
+  try { return appGruppenKalenderApi_(ss.getId(), gruppen); } catch (x) { console.log('Gruppenblätter einzeln: ' + (x && x.message || x)); }
+  gruppen.forEach(function (g) {
     var gb = ss.getSheetByName(g);
     m[g] = { werte: gb.getRange(APP_GR_R0, 1, 366, 10).getValues(), anzeige: gb.getRange(APP_GR_R0, 2, 366, 2).getDisplayValues() };
+  });
+  return m;
+}
+function appGruppenKalenderApi_(id, gruppen) {
+  var antwort = Sheets.Spreadsheets.Values.batchGet(id, { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER',
+    ranges: gruppen.map(function (g) { return "'" + g.replace(/'/g, "''") + "'!A" + APP_GR_R0 + ':J' + (APP_GR_R0 + 365); }) }).valueRanges;
+  if (!antwort || antwort.length !== gruppen.length) throw new Error('unvollständig');
+  var zeit = function (v) {   // Tagesanteil → „18:30“, Text bleibt Text
+    if (typeof v !== 'number') return v === undefined || v === null ? '' : String(v);
+    var min = Math.round((v - Math.floor(v)) * 1440) % 1440;
+    return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + min % 60).slice(-2);
+  };
+  var m = {};
+  gruppen.forEach(function (g, i) {
+    var zeilen = antwort[i].values || [];
+    if (!zeilen.some(function (z) { return appSerienDatum_(z[0]); })) throw new Error('kein Datum in ' + g);
+    m[g] = { werte: zeilen.map(function (z) { return [appSerienDatum_(z[0]) || ''].concat(z.slice(1)); }), anzeige: zeilen.map(function (z) { return [zeit(z[1]), zeit(z[2])]; }) };
   });
   return m;
 }
@@ -2416,10 +2444,18 @@ function appTerminBegonnen_(t) {
   return Utilities.formatDate(new Date(), 'Europe/Vienna', 'HH:mm') >= appZeitText_(t.beginn);
 }
 
+/** 0.9.105: Tab „Trainer“ nur einmal lesen, und nur die Spalten A bis F (die übrigen Angaben kommen nicht in den Zwischenspeicher). */
+function appTrainerZeilen_(o) {
+  return appVorrat_('tr', function () {
+    var s = o.getSheetByName(APP.TAB_TRAINER);
+    return s ? s.getDataRange().getDisplayValues().slice(1).map(function (z) { return z.slice(0, 6); }) : [];
+  });
+}
+
 /** Aktive Trainer:innen aus dem Tab "Trainer": Name (Spalte D) und Trainerdatei-ID (Spalte F). */
 function appTrainerDateien_(o) {
-  var s = o.getSheetByName(APP.TAB_TRAINER), namen = {}, dateien = {};
-  if (s) s.getDataRange().getDisplayValues().slice(1).forEach(function (r) {
+  var namen = {}, dateien = {};
+  appTrainerZeilen_(o).forEach(function (r) {
     var n = String(r[3] || '').trim();
     if (r[0] !== 'Aktiv' || !n) return;
     namen[appNorm_(n)] = n;
@@ -2434,8 +2470,8 @@ function appTrainerDateien_(o) {
  * Trainer-Rolle „Assistent“ (im Sheet auch „Assitent“ geschrieben). „ohne“ = aktiv, aber ohne Trainer-Rolle („---“, z. B. Kassier).
  */
 function appTrainerGruppen_(o) {
-  var s = o.getSheetByName(APP.TAB_TRAINER), r = { assistenten: [], ohne: [] };
-  if (s) s.getDataRange().getDisplayValues().slice(1).forEach(function (z) {
+  var r = { assistenten: [], ohne: [] };
+  appTrainerZeilen_(o).forEach(function (z) {
     var n = String(z[3] || '').trim(), rolle = String(z[2] || '').trim();
     if (z[0] !== 'Aktiv' || !n) return;
     if (/^ass?is?tent/i.test(rolle)) r.assistenten.push(n);

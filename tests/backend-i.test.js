@@ -427,10 +427,10 @@ pruef(/Inaktiv gemeldet: Max Moser/.test(pushes[pushes.length - 1].titel) && pus
 pruef(call({ aktion: 'news', token: basti, ansicht: 'obmann' }).news.some(n => n.art === 'inaktiv' && /Max Moser/.test(n.titel)), '0.9.47: Inaktiv-Meldung auf der Startseite');
 r = call({ aktion: 'ich', token: max });
 pruef(r.benutzer.inaktiv && !r.benutzer.gesperrt, 'Familie mit aktiver Mia: Zugang nicht gesperrt: ' + JSON.stringify([r.benutzer.inaktiv, r.benutzer.gesperrt]));
-ML.z.find(z => z[18] === 'M0012')[0] = 'Inaktiv'; ctx.CacheService.getScriptCache().put('gen', 'x' + Date.now(), 1);
+ML.z.find(z => z[18] === 'M0012')[0] = 'Inaktiv'; ctx.CacheService.getScriptCache().put('gen', 'x' + Date.now(), 1); ctx.CacheService.getScriptCache().put('bgen', 'x' + Date.now(), 1);
 r = call({ aktion: 'ich', token: max });
 pruef(r.benutzer.gesperrt, 'alle Karten inaktiv → gesperrt');
-ML.z.find(z => z[18] === 'M0012')[0] = 'Aktiv'; ctx.CacheService.getScriptCache().put('gen', 'y' + Date.now(), 1);
+ML.z.find(z => z[18] === 'M0012')[0] = 'Aktiv'; ctx.CacheService.getScriptCache().put('gen', 'y' + Date.now(), 1); ctx.CacheService.getScriptCache().put('bgen', 'y' + Date.now(), 1);
 r = call({ aktion: 'reaktivieren', token: max, ansicht: 'spieler' });
 pruef(r.ok && r.wartet && ML.z.find(z => z[18] === 'M0011')[0] === 'Inaktiv', '0.9.47: bleibt inaktiv, bis der Obmann bestätigt');
 pruef(call({ aktion: 'ich', token: max }).benutzer.reaktivWartet === true, 'App weiß: wartet auf Bestätigung');

@@ -3037,7 +3037,7 @@ function appKinderVon_(b) {
     var m = liste.filter(function (x) { return x.id === id; })[0];
     return m ? { id: id, name: m.nachname + ' ' + m.vorname, vorname: m.vorname, kader: m.kader, status: m.status } : null;
   }).filter(Boolean);
-  CacheService.getScriptCache().put(key, JSON.stringify(r), 600);
+  CacheService.getScriptCache().put(key, JSON.stringify(r), 180);   // 0.9.105: kurz, die Memberlist dahinter ist selbst schon bis zu 10 Minuten vorgehalten
   return r;
 }
 
@@ -3509,7 +3509,7 @@ function appKontoStatus_(b) {
   if (c) return c === '-' ? '' : c;
   var m = appMitgliederAlle_(appDatei_()).liste.filter(function (x) { return x.id === id; })[0];
   var st = m ? m.status : '';
-  CacheService.getScriptCache().put(key, st || '-', 600);
+  CacheService.getScriptCache().put(key, st || '-', 180);   // 0.9.105: kurz, die Memberlist dahinter ist selbst schon bis zu 10 Minuten vorgehalten
   return st;
 }
 

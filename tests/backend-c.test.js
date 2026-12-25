@@ -85,7 +85,7 @@ const cache = new Map();
 const ctx = {
   console, JSON, Date, Math, String, Number, parseInt, isNaN, Object, Array,
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
-  SpreadsheetApp: { flush() {}, openById: id => { const d = id === 'DATEI-S' ? trainer : obmann; return { getSheetByName: n => d[n] || null, insertSheet: n => (d[n] = blatt([])) }; } },
+  SpreadsheetApp: { flush() {}, openById: id => { const d = id === 'DATEI-S' ? trainer : obmann; return { getId: () => id, getSheetByName: n => d[n] || null, insertSheet: n => (d[n] = blatt([])) }; } },
   DriveApp: { getFoldersByName: () => ({ hasNext: () => false }), createFolder: n => ordner(n), getFileById: id => ({ addViewer: e => viewer.push(id + ':' + e) }) },
   Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
     computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
@@ -176,6 +176,25 @@ r = call({ aktion: 'eingaben', token: basti });
 const ft = r.freiTage.find(f => f.datum === iso(tagF));
 assert.ok(ft && ft.grund === 'Feiertag: Christtag', JSON.stringify(r.freiTage));
 assert.deepStrictEqual(ft.trainings, [{ gruppe: 'Kleinfeld', beginn: '18:00', ende: '20:00', trotzdem: false }]);
+
+// ── 0.9.105: Gruppenblätter in einem Abruf (Sheets API) – gleiches Ergebnis wie einzeln gelesen, bei Fehlern der alte Weg ──
+{
+  const blaetter = { Kleinfeld: kleinfeld, U18: u18 }, abrufe = [], ohne = x => JSON.stringify(Object.assign({}, x, { stand: '' }));
+  const serie = v => v instanceof Date ? Math.round((Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) - Date.UTC(1899, 11, 30)) / 86400000) : v;
+  const api = (id, o) => { abrufe.push(o); return { valueRanges: o.ranges.map(b => { const s = blaetter[/^'(.+)'!A15:J380$/.exec(b)[1]], zeilen = [];
+    for (let z = 15; z <= 380; z++) { const w = []; for (let c = 1; c <= 10; c++) w.push(serie(s.zelle(z, c))); while (w.length && (w[w.length - 1] === '' || w[w.length - 1] == null)) w.pop(); zeilen.push(w); }
+    return { values: zeilen }; }) }; };
+  const lesen = () => { [...cache.keys()].filter(k => /^ein:/.test(k)).forEach(k => cache.delete(k)); return call({ aktion: 'eingaben', token: basti }); };
+  const alt = ohne(lesen());
+  ctx.Sheets = { Spreadsheets: { Values: { batchGet: api } } };
+  assert.strictEqual(ohne(lesen()), alt, 'API liefert dasselbe'); assert.strictEqual(abrufe.length, 1, 'ein Abruf für alle Gruppen');
+  call({ aktion: 'eingaben', token: basti }); assert.strictEqual(abrufe.length, 1, 'zweiter Aufruf aus dem Zwischenspeicher');
+  ctx.Sheets = { Spreadsheets: { Values: { batchGet: () => { throw new Error('Quota'); } } } };
+  assert.strictEqual(ohne(lesen()), alt, 'API gestört: wie früher');
+  ctx.Sheets = { Spreadsheets: { Values: { batchGet: () => ({ valueRanges: [{ values: [] }, { values: [] }] }) } } };
+  assert.strictEqual(ohne(lesen()), alt, 'API leer: wie früher');
+  delete ctx.Sheets;
+}
 r = call({ aktion: 'termine', token: basti });
 assert.strictEqual(r.termine.find(t => t.id === 't5').kannTrotzdem, true);
 assert.strictEqual(call({ aktion: 'trotzdem', token: basti, id: 't2', wert: true }).fehler, 'ROLLE');

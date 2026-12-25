@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.104';
+const APP_VERSION = '0.9.105';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1770,7 +1770,7 @@ function newsZeit(n) {
 function newsEintrag(n, darf) {
   if (n.art === 'insta') return instaHinweis(newsZeit(n));   // 0.9.82
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
-  const titel = n.termin ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
+  const titel = n.termin && SEITEN.termine.sichtbar(benutzer) ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
     : n.art === 'buffet' ? `<a href="#buffet/${encodeURIComponent(n.buffet)}">${esc(n.titel)}</a>` : n.link ? `<a href="${esc(n.link)}">${esc(n.titel)}</a>` : esc(n.titel);
   return `<li class="news-eintrag news-${esc(n.art)}"${n.art === 'pflicht' && n.termin ? ` data-antwort="${esc(n.termin)}"` : ''}>
       <span class="news-icon" aria-hidden="true">${NEWS_ICON[n.art] || '📣'}</span>
@@ -2431,9 +2431,15 @@ function zeitstrahl() {
 function kopfUnten() {
   return Math.max(...Array.from(document.querySelectorAll('.kopf, .kopf > .ansicht-leiste:not([hidden])')).map((x) => x.getBoundingClientRect().bottom), 0);
 }
+/**
+ * 0.9.105 (Ladezeiten): Beim Öffnen legt der Browser nur die sichtbaren Tage aus, den Rest kurz danach (Klasse „rasch“, style.css).
+ * Nur wenn die Liste oben beginnt; vor jedem Sprung wird erst alles ausgelegt, damit die Höhen stimmen.
+ */
+function listeFertig() { const l = $('termineListe'); if (l && l.classList.contains('rasch')) l.classList.remove('rasch'); }
 const listenTage = () => Array.from(document.querySelectorAll('#termineListe .tk-tag'));
 /** Tag in der Liste, der iso am nächsten liegt (bei Gleichstand der spätere). Heute = der nächste Termin ab heute. */
 function naechsterTag(iso) {
+  listeFertig();
   if (iso === isoVon(new Date()) && $('heuteAnker')) return $('heuteAnker');
   const z = tagZahl(iso);
   return listenTage().reduce((x, el) => (!x || Math.abs(tagZahl(el.dataset.tag) - z) <= Math.abs(tagZahl(x.dataset.tag) - z) ? el : x), null);
@@ -2989,13 +2995,15 @@ function termineLaden(b) {
       };
       const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r) : sicht === 'tag' ? tagesAnsicht(r)
         : `<h2>${titel}</h2>`;
+      const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
+      if (rasch) setTimeout(listeFertig, 600);
       ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
           ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed-Training</button>` : ''}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
           ${inhalt}
-          ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe">${letzteTermine.listeHtml()}</div>` : ''}
+          ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
         </section>`;
       if (sicht !== 'liste') ziel.querySelectorAll('a[data-termin]').forEach((k) => k.addEventListener('click', () => { listenScroll = window.scrollY; }));
@@ -3010,7 +3018,7 @@ function termineLaden(b) {
         $('termineListe').style.setProperty('--navi-hoehe', Math.max(0, Math.round(window.innerHeight - navi.getBoundingClientRect().top)) + 'px');
         reglerBinden(zs);
       }
-      if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
+      if (listenScroll != null) { const y = listenScroll; listenScroll = null; requestAnimationFrame(() => { listeFertig(); window.scrollTo(0, y); }); }
       else if (sicht === 'liste' && vergangenesDa && !gestellt) requestAnimationFrame(() => zumTag(isoVon(new Date())));
       gestellt = true;
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
@@ -7471,7 +7479,7 @@ async function eventsLaden(art) {
     return;
   }
   const ev = (x, i) => `<li class="ev-eintrag ev-${esc(x.art)}"><span class="news-icon" aria-hidden="true">${x.art === 'heimspiel' ? '🏐' : '🎉'}</span>
-      <div><strong>${x.termin ? `<a href="#termine/${encodeURIComponent(x.termin)}">${esc(x.titel)}</a>` : esc(x.titel)}</strong>
+      <div><strong>${x.termin && SEITEN.termine.sichtbar(benutzer) ? `<a href="#termine/${encodeURIComponent(x.termin)}">${esc(x.titel)}</a>` : esc(x.titel)}</strong>
         <span class="news-zeit">${esc(datumText(x.datum))}${x.beginn ? ' · ' + esc(x.beginn) : ''}</span>${x.ort ? `<span class="hinweis klein">📍 ${esc(x.ort)}</span>` : ''}
         ${x.text ? `<span class="news-text">${esc(x.text)}</span>` : ''}
         ${Object.keys(x.live || {}).map((k) => `<a class="knopf knopf-klein live-knopf" href="${esc(x.live[k])}" target="_blank" rel="noopener">🔴 Live ${esc(k)}</a>`).join('')}<button type="button" class="knopf knopf-leise knopf-klein ev-teilen" data-ev="${i}" aria-label="${esc(x.titel)} teilen">${ikon('teilen', 16)} Teilen</button>${x.art === 'heimspiel' ? buffetAmSpieltag(x, r.buffetOrga, r.heute) : ''}</div></li>`;
