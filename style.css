@@ -2441,3 +2441,6 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .ein-paar { display: flex; justify-content: center; }
 .ein-paar img { width: min(140px, 44%); height: auto; aspect-ratio: 1; }
 .ein-paar img + img { margin-left: -10px; }
+.ein-geraete { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.einstieg .ein-geraete .knopf { display: grid; justify-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; margin: 0; }
+.ein-geraete svg { width: 40px; height: 40px; fill: currentColor; }

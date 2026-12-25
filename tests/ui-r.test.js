@@ -40,9 +40,10 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       await page.reload();
       // Begrüßung beim ersten Start
       await page.waitForSelector('dialog.tut-willkommen[open]', { timeout: 6000 });
-      await page.click('#einstieg [data-ein=nein]'); await page.waitForSelector('.ein-ende');   // 0.9.91: Einführung (ausführlich in ui-zzg)
+      await page.click('#einstieg [data-ein=nein]'); await page.click('#einstieg [data-geraet=ios]');   // 0.9.91: Einführung (ausführlich in ui-zzg)
       const wt = await page.textContent('dialog.tut-willkommen');
-      ok(wt.includes('Startbildschirm') && wt.includes('Anleitung'), tag + ': Begrüßung mit Startbildschirm-Hinweis');
+      await page.click('#einstieg [data-ein=weiter]'); await page.waitForSelector('.ein-ende');
+      ok(wt.includes('Startbildschirm') && wt.includes('Teilen-Symbol'), tag + ': Begrüßung mit Startbildschirm-Hinweis');
       await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-willkommen.png` });
       await page.click('#einstieg [data-ein=fertig]'); await page.evaluate(() => { location.hash = '#hilfe'; });
       await page.waitForSelector('.tut-kapitel');
