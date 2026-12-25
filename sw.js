@@ -24,7 +24,7 @@ const APP_DATEIEN = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './bilder/kopf-widder.jpg',
-  './bilder/widder-daumen.webp',
+  './bilder/widder-herr.webp',
   './bilder/widder-dame.webp',
   './vendor/qrcode/qrcode.js',
   './vendor/jsqr/jsQR.js'
