@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.103';
+const APP_VERSION = '0.9.104';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2920,7 +2920,8 @@ const kannTeilen = (t) => !t.vergangen && t.datum >= heuteIso() && t.typ !== 'bu
 function terminDetail(t, mitAktionen) {
   const aus = terminAus(t);
   const zeile = (icon, titel, text) => (text ? `<div class="td-zeile"><span class="td-icon" aria-hidden="true">${icon}</span><div><strong>${titel}</strong><span>${text}</span></div></div>` : '');
-  const z = t.zusagen || { zu: [], ab: [] };
+  const umtragen = mitAktionen && t.kannUmtragen;
+  const z = t.zusagen || Object.assign({ zu: [], ab: [] }, umtragen ? { koepfe: [] } : {});
   const kaderText = t.kader && t.kader !== t.training ? t.kader : '';
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><span class="td-rechts">
@@ -2936,7 +2937,7 @@ function terminDetail(t, mitAktionen) {
       ${t.meineAntwort && !zusageMoeglich(t) ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'bleibt uneingetragen') : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
-      ${z.koepfe ? koepfeZeilen(z, mitAktionen && t.kannUmtragen) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
+      ${z.koepfe ? koepfeZeilen(z, umtragen, umtragen && poolZeigen(t) ? poolKoepfe(t) : null) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
       ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
@@ -2972,10 +2973,8 @@ function termineLaden(b) {
         bilderLaden(ziel); if (e && e !== extrasAlt) extrasLaden(e.dataset.id);
       }, 0);
       ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">${sucht ? 'Termin wird geladen …' : 'Dieser Termin ist nicht (mehr) in der Liste. Vielleicht betrifft er einen anderen Kader.'}</p></section>`;
-      if (t && mitAktionen && t.kannUmtragen && t.zusagen && t.zusagen.koepfe) umtragenBinden(ziel, t, (p, antwort, grund) => terminSpeichern(t, 'um', () => {
-        p.a = antwort;
-        delete t.zusagen.abText;   // Namen und Gründe kommen frisch vom Server
-      }, 'zusageSetzen', { k: p.k, antwort, grund }));
+      if (t && mitAktionen && t.kannUmtragen && (!t.zusagen || t.zusagen.koepfe)) umtragenBinden(ziel, t, (p, antwort, grund) => terminSpeichern(t, 'um', () => antwortSetzen(t, p, antwort),
+        'zusageSetzen', { k: p.k, antwort, grund }));
       if (extrasAlt && $('terminExtras') && extrasAlt.dataset.id === detailId && extrasAlt.querySelector('#formChat')) $('terminExtras').replaceWith(extrasAlt);
     } else {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
@@ -6961,30 +6960,54 @@ async function personLaden() {
   bilderLaden(ziel);
 }
 
-function koepfeZeilen(z, umtragen) {
+// ── 0.9.104 (Basti 25.12.): alle aus dem Kader, die noch nicht geantwortet haben – von dort zu „Zusagen“ oder „Absagen“ ziehen ──
+
+/** Feld „Noch keine Antwort“ zeigen? Nicht, wenn ohne eigene Antwort automatisch zugesagt gilt (dann stehen alle oben) oder der Server die Liste nicht kennt. */
+const poolZeigen = (t) => t.standard !== 'zu' && !!letzteTermine && Array.isArray(letzteTermine.r.pool);
+/** t.pool enthält nur Nummern, die Personen { k, n } stehen einmal in der Antwort. */
+const poolKoepfe = (t) => (t.pool || []).map((i) => letzteTermine.r.pool[i]).filter(Boolean).sort((a, b) => a.n.localeCompare(b.n, 'de'));
+
+/** Antwort sofort in den geladenen Termin eintragen; antwort: 'zu' | 'ab' | 'offen'. Namen und Gründe kommen danach frisch vom Server. */
+function antwortSetzen(t, p, antwort) {
+  const z = t.zusagen = t.zusagen || { zu: [], ab: [], koepfe: [] }, pool = letzteTermine.r.pool || [];
+  z.koepfe = z.koepfe.filter((x) => x.k !== p.k);
+  t.pool = (t.pool || []).filter((i) => !pool[i] || pool[i].k !== p.k);
+  if (antwort === 'offen') {
+    let i = pool.findIndex((x) => x.k === p.k);
+    if (i < 0) i = pool.push({ k: p.k, n: p.n }) - 1;
+    t.pool.push(i);
+  } else z.koepfe.push({ k: p.k, n: p.n, a: antwort });
+  delete z.abText;
+}
+
+function koepfeZeilen(z, umtragen, pool) {
   const zu = z.koepfe.filter((p) => p.a === 'zu'), ab = z.koepfe.filter((p) => p.a === 'ab');
-  return `<div class="td-zeile td-koepfe" data-zone="zu"><span class="td-icon" aria-hidden="true">👥</span><div><strong>${zu.length} Zusagen</strong>
-      ${zu.length ? `<div class="koepfe">${zu.map(kopfHtml).join('')}</div>` : '<span>–</span>'}</div></div>
-    ${ab.length || umtragen ? `<div class="td-zeile td-koepfe" data-zone="ab"><span class="td-icon" aria-hidden="true">🚫</span><div><strong>${ab.length} Absagen</strong>
-      ${ab.length ? `<div class="koepfe">${ab.map(kopfHtml).join('')}</div>` : '<span>–</span>'}${z.abText && z.abText.length ? `<span class="hinweis klein">${z.abText.map(esc).join(', ')}</span>` : ''}</div></div>` : ''}
-    ${umtragen ? '<p class="hinweis klein um-hinweis">Umtragen: Bild gedrückt halten und auf „Absagen“ bzw. „Zusagen“ ziehen.</p><p class="meldung um-meldung" role="status" aria-live="polite"></p>' : ''}`;
+  const zeile = (zone, icon, titel, liste, mehr) => `<div class="td-zeile td-koepfe" data-zone="${zone}"><span class="td-icon" aria-hidden="true">${icon}</span><div><strong>${titel}</strong>
+      ${liste.length ? `<div class="koepfe">${liste.map(kopfHtml).join('')}</div>` : '<span>–</span>'}${mehr || ''}</div></div>`;
+  return `${zeile('zu', '👥', `${zu.length} Zusagen`, zu)}
+    ${ab.length || umtragen ? zeile('ab', '🚫', `${ab.length} Absagen`, ab, z.abText && z.abText.length ? `<span class="hinweis klein">${z.abText.map(esc).join(', ')}</span>` : '') : ''}
+    ${pool ? zeile('offen', '⏳', `${pool.length} ohne Antwort`, pool) : ''}
+    ${umtragen ? `<p class="hinweis klein um-hinweis">${pool ? 'Eintragen: Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen, zurück genauso.' : 'Umtragen: Bild gedrückt halten und auf „Absagen“ bzw. „Zusagen“ ziehen.'}</p><p class="meldung um-meldung" role="status" aria-live="polite"></p>` : ''}`;
 }
 
 /**
- * 0.9.47 (Basti 21.12.): Trainer:in bzw. Obmann zieht eine Person zwischen Zusagen und Absagen. Am Handy erst gedrückt halten
- * (damit normales Scrollen bleibt), mit der Maus direkt ziehen. Gedrückt halten und ohne Ziehen loslassen öffnet dieselbe Frage.
+ * 0.9.47 (Basti 21.12.): Trainer:in bzw. Obmann zieht eine Person zwischen Zusagen, Absagen und (0.9.104) „ohne Antwort“. Am Handy erst gedrückt
+ * halten (damit normales Scrollen bleibt), mit der Maus direkt ziehen. Gedrückt halten und ohne Ziehen loslassen öffnet dieselbe Frage.
  */
 function umtragenBinden(ziel, t, fertig) {
   const zonen = [...ziel.querySelectorAll('.td-koepfe[data-zone]')];
   if (zonen.length < 2) return;
   koepfeZiehen(zonen, zonen.flatMap((zone) => [...zone.querySelectorAll('.pkopf-link')].map((el) => ({ el, von: zone.dataset.zone }))),
-    (el, z, von) => umtragenFragen(t, el.querySelector('[data-pk]').dataset.pk, von === 'zu' ? 'ab' : 'zu', fertig));
+    (el, z, von) => umtragenFragen(t, el.querySelector('[data-pk]').dataset.pk, z ? z.dataset.zone : { zu: 'ab', ab: 'zu' }[von] || '', fertig));
 }
 
 /** Köpfe zwischen Ablagezonen ziehen. griffe = [{ el, von }], von auch als Funktion; ablegen(el, zone | null, von) – null = gehalten, aber nicht gezogen. */
 function koepfeZiehen(zonen, griffe, ablegen) {
   let zug = null, zuletzt = 0, letztes = null;
-  const zoneBei = (x, y) => zonen.find((z) => { const r = z.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 6 && y <= r.bottom + 6; });
+  // 0.9.104: sichtbarer Bereich zwischen Kopfzeile und Fußleiste
+  const rahmen = () => { const n = $('navi') && $('navi').getBoundingClientRect(); return { oben: kopfUnten(), unten: n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight }; };
+  // Finger auf Kopfzeile oder Fußleiste: es zählt das Feld, das dort gerade am Rand liegt
+  const zoneBei = (x, yRoh) => { const b = rahmen(), y = Math.max(b.oben + 12, Math.min(b.unten - 12, yRoh)); return zonen.find((z) => { const r = z.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 6 && y <= r.bottom + 6; }); };
   const haltTouch = (e) => { if (zug && zug.an) e.preventDefault(); };
   const setzen = () => {
     zug.geist.style.transform = `translate(${zug.x - zug.dx}px, ${zug.y - zug.dy}px) scale(1.12)`;
@@ -6994,7 +7017,9 @@ function koepfeZiehen(zonen, griffe, ablegen) {
   // Am oberen/unteren Rand mitscrollen, falls die andere Liste nicht im Bild ist
   const rollen = () => {
     if (!zug || !zug.an) return;
-    const v = zug.y < 90 ? -9 : zug.y > window.innerHeight - 120 ? 9 : 0;
+    // 0.9.104: Rand ab Kopfzeile bzw. Fußleiste gerechnet, und nur solange dort noch ein Feld verdeckt ist
+    const b = rahmen();
+    const v = zug.y < b.oben + 22 && zonen[0].getBoundingClientRect().top < b.oben + 8 ? -9 : zug.y > b.unten - 22 && zonen[zonen.length - 1].getBoundingClientRect().bottom > b.unten - 8 ? 9 : 0;
     if (v) { window.scrollBy(0, v); setzen(); }
     zug.bild = requestAnimationFrame(rollen);
   };
@@ -7045,24 +7070,30 @@ function koepfeZiehen(zonen, griffe, ablegen) {
   });
 }
 
-/** Rückfrage beim Umtragen: bei „Absagen“ mit Grund. */
+/** Rückfrage beim Umtragen: bei „Absagen“ mit Grund. Ohne antwort (Bild nur gehalten, noch keine Antwort) wird zuerst gefragt, wohin. */
 function umtragenFragen(t, k, antwort, fertig) {
-  const p = t.zusagen.koepfe.find((x) => x.k === k);
+  const p = ((t.zusagen && t.zusagen.koepfe) || []).concat(poolKoepfe(t)).find((x) => x.k === k);
   if (!p) return;
   const d = document.createElement('dialog');
   d.className = 'kz-dialog um-dialog'; d.setAttribute('aria-label', 'Antwort umtragen');
-  d.innerHTML = `<form class="formular"><h2>${esc(p.n)} auf „${antwort === 'ab' ? 'Absagen' : 'Zusagen'}“ setzen?</h2>
+  const knopf = (icon, text, mehr, umriss) => `<button class="pb-knopf${umriss ? ' pb-knopf-umriss' : ''}" ${mehr}>${icon ? ikon(icon, 16) : ''}<span>${text}</span></button>`;
+  const abbrechen = knopf('', 'Abbrechen', 'type="button" data-zu', true);
+  d.innerHTML = !antwort ? `<form class="formular"><h2>${esc(p.n)} eintragen</h2>
+      <div class="knopf-reihe">${knopf('', 'Zusagen', 'type="button" data-wohin="zu"')}${knopf('', 'Absagen', 'type="button" data-wohin="ab"')}${abbrechen}</div></form>`
+    : `<form class="formular"><h2>${antwort === 'offen' ? `Antwort von ${esc(p.n)} entfernen?` : `${esc(p.n)} auf „${antwort === 'ab' ? 'Absagen' : 'Zusagen'}“ setzen?`}</h2>
       ${antwort === 'ab' ? `<label>Grund<select name="grund"><option value="">ohne Angabe</option>${Object.keys(ABSAGE_GRUENDE).map((g) => `<option value="${g}">${ABSAGE_GRUENDE[g]}</option>`).join('')}</select></label>` : ''}
       <p class="hinweis klein">${esc(p.n)} bekommt eine Nachricht. Die Änderung wird mit deinem Namen protokolliert.</p>
-      <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Umtragen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-zu><span>Abbrechen</span></button></div>
+      <div class="knopf-reihe">${knopf('haken', antwort === 'offen' ? 'Entfernen' : p.a ? 'Umtragen' : 'Eintragen', 'type="submit"')}${abbrechen}</div>
       <p class="meldung" role="status" aria-live="polite"></p></form>`;
   document.body.appendChild(d);
   const zu = () => { if (d.open) d.close(); d.remove(); };
   d.addEventListener('cancel', () => d.remove());
   d.querySelector('[data-zu]').addEventListener('click', zu);
+  d.querySelectorAll('[data-wohin]').forEach((w) => w.addEventListener('click', () => { zu(); umtragenFragen(t, k, w.dataset.wohin, fertig); }));
   const f = d.querySelector('form');
   f.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!antwort) return;
     const grund = f.grund ? f.grund.value : '';
     zu(); fertig(p, antwort, grund);   // 0.9.55: Bild wechselt sofort, gespeichert wird dahinter
   });

@@ -198,11 +198,11 @@ const THEMEN = [
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
       'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Tag, Woche oder Monat – wie du magst.' }] },
-  { id: 't-umtragen', kapitel: 'trainer', titel: 'Zusagen umtragen (ziehen)', seiten: [],
-    text: ['Termin öffnen → Bild einer Person <strong>gedrückt halten</strong> und von „Zusagen“ auf <strong>„Absagen“</strong> ziehen (oder zurück). Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
+  { id: 't-umtragen', kapitel: 'trainer', titel: 'Zu- und Absagen eintragen (ziehen)', seiten: [],
+    text: ['Im Termin stehen unter den Zusagen die Absagen und darunter alle aus dem Kader, die noch <strong>ohne Antwort</strong> sind. Gibt dir z. B. ein Elternteil Bescheid, trägst du es selbst ein: Bild <strong>gedrückt halten</strong> und zu <strong>„Zusagen“</strong> oder <strong>„Absagen“</strong> ziehen, zurück genauso. Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
       'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
-      { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Absagen“ ziehen – oder von dort zurück.' }] },
+      { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen. Darunter stehen alle, die noch nicht geantwortet haben.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
     text: ['Im Termin: <strong>Training absagen</strong> (mit Grund). Alle aus der Gruppe bekommen eine Nachricht, wenn sie die Benachrichtigungen eingeschaltet haben. In den Trainerdateien fällt das Training von selbst weg, auch wenn es wegen einer Hallensperre ausfällt.',
       'Im Termin steht oben der <strong>Haupttrainer</strong>. Mit <strong>„Ersatz“</strong> wählst du, wer übernimmt. Mit dem Haken <strong>„2. Trainer“</strong> kommt eine zweite Person dazu: Zur Wahl stehen alle Trainer:innen, „zeitgleich“ heißt, die Person leitet zur selben Zeit ein anderes Training.',
@@ -766,7 +766,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.102', woche: '2026-12-21', punkte: [
+  { version: '0.9.104', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -791,6 +791,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Du hast schon ein Trikot? Gib im Profil deine Nummer ein und tippe auf „Übermitteln“. Der Obmann bestätigt es dir.', thema: 'trikot' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Termin siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
     { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
@@ -804,7 +805,6 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Mixed: Die Mixed-Trainer:innen legen Trainings jetzt selbst an, mit „+ Mixed-Training“ im Reiter Termine.', thema: 't-mixed' },
     { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
-    { kapitel: 'trainer', text: 'Zu- und Absagen umtragen: Bild gedrückt halten und auf „Absagen“ oder „Zusagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
     { kapitel: 'obmann', text: 'Einkauf freigeben: Will Mama oder Papa zum ersten Mal im Fanshop einkaufen, steht das bei „Zu erledigen“. Unter „Mitglieder“ tippst du einmal auf Ja oder Nein.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },

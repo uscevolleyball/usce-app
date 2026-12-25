@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.102',
+  VERSION: '0.9.104',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -861,7 +861,7 @@ function appTermine_(b, a) {
   var funktionen = appBasis_('fk', function () { return appTrainingsFunktionen_(o); });   // 0.9.32: gemeinsam zwischengespeichert
   var einsaetze = appBasis_('es', function () { return appEinsaetze_(o); }), zusagen = appZusagenLesen_(o, saison);
   var kaderAlle = {};
-  var rueckblick = [];
+  var rueckblick = [], pool = [];   // pool (0.9.104): alle, die irgendwo noch nicht geantwortet haben, je Person einmal
   var tmZeilen = appTabZeilen_(o, 'Termine', 17);
   var belegt = appBelegtFunktion_(tmZeilen, funktionen, einsaetze);
   var vertretung = !spieler && typeof appVertretungen_ === 'function' ? appVertretungen_(o) : null;   // 0.9.84
@@ -962,7 +962,11 @@ function appTermine_(b, a) {
     t.pflicht = appPflichtTraining_(t.training);   // 0.9.34
     if (zs.length && (alle || spieler || t.grundAnzeige)) t.zusagen = appZusagenListe_(zs, !spieler);
     // 0.9.47: Trainer:in dieses Trainings bzw. Obmann darf Zu-/Absagen umtragen (ab dem Rückblick von 14 Tagen)
-    if (zs.length && !spieler && geplant && d >= ab14 && (obmannDarf || binHaupt || binErsatz || binAssistenz || ich.length)) t.kannUmtragen = true;
+    if (!spieler && geplant && d >= ab14 && (obmannDarf || binHaupt || binErsatz || binAssistenz || ich.length)) {
+      var frei = appPool_(o, t, zs, t.standard, pool);   // 0.9.104
+      if (frei && frei.length) t.pool = frei;
+      if (zs.length || t.pool) t.kannUmtragen = true;
+    }
     t.vergangen = vergangen;
     delete t.weitere;
     delete t.geaendertVon;
@@ -989,7 +993,11 @@ function appTermine_(b, a) {
       t.kannZusagen = !t.vergangen && b.spielt.indexOf(t.kader) >= 0;
     }
     if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');
-    if (zs.length && modus !== 'spieler' && appDatum_(t.datum) >= ab14 && ((modus === 'obmann' && !b.nurLesen) || t.grundAnzeige === 'haupt' || t.grundAnzeige === 'assistenz' || appNorm_(t.gefuehrtVon) === name)) t.kannUmtragen = true;   // 0.9.47
+    if (modus !== 'spieler' && appDatum_(t.datum) >= ab14 && ((modus === 'obmann' && !b.nurLesen) || t.grundAnzeige === 'haupt' || t.grundAnzeige === 'assistenz' || appNorm_(t.gefuehrtVon) === name)) {   // 0.9.47
+      var frei = appPool_(o, t, zs, t.standard, pool);   // 0.9.104
+      if (frei && frei.length) t.pool = frei;
+      if (zs.length || t.pool) t.kannUmtragen = true;
+    }
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
   });
@@ -1019,6 +1027,7 @@ function appTermine_(b, a) {
     sperren: sperren, ferien: ferien,
     kaderListe: Object.keys(kaderAlle).sort(function (x, y) { return x.localeCompare(y, 'de'); }),
     auswahl: { kader: b.kader, coTrainings: b.coTrainings, spielt: b.spielt }, stand: new Date().toISOString() };
+  if (pool.length) r.pool = pool.map(function (p) { return { k: p.k, n: p.n }; });
   if (!spieler && (appHatRolle_(b, 'trainer') || alle)) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
