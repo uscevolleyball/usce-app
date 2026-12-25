@@ -299,7 +299,7 @@ function appKassaBeleg_(b, a) {
 function appKassaBank_(b, a) {
   if (!appHatRolle_(b, 'kassier')) return appFehler_('ROLLE', 'Bankdaten sieht nur der Kassier.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), leute = appBankLeute_(o);
-  if (!a || !a.name) return { ok: true, liste: [], personen: leute.map(function (x) { return { name: x.name }; }), konto: appKonto_(o), stand: new Date().toISOString() };   // liste: [] = ältere App-Stände stürzen nicht ab
+  if (!a || !a.name) return { ok: true, liste: [], personen: leute.map(appBankKopf_), konto: appKonto_(o), stand: new Date().toISOString() };   // liste: [] = ältere App-Stände stürzen nicht ab
   var p = leute.filter(function (x) { return appNorm_(x.name) === appNorm_(a.name); })[0];
   if (!p) return appFehler_('EINGABE', 'Person nicht gefunden.');
   var d = p.email ? appBankAblage_(p.email) : null, stammName = '';
@@ -312,6 +312,11 @@ function appKassaBank_(b, a) {
   }
   d = d || {};
   return { ok: true, name: p.name, inhaber: p.zugang ? appKontoinhaber_(p.zugang) : String(stammName || p.name).trim(), bank: d.bank || '', iban: d.iban || '', bic: d.bic || '' };
+}
+
+/** 0.9.98 (Basti 25.12.): Listeneintrag mit Schlüssel zum Profilbild (k, nur mit App-Zugang); das Bild selbst holt die App über die Aktion „bilder“. */
+function appBankKopf_(x) {
+  return x.zugang ? { name: x.name, k: appKeyHash_(appPersonKey_(x.email, x.zugang)) } : { name: x.name };
 }
 
 /** Wer in der Liste steht: aktive Zeilen im Tab „Trainer“ mit Trainerdatei und aktive Zugänge mit der Rolle Trainer. → [{ name, email, zugang, datei }] */

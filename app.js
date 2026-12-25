@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.97';
+const APP_VERSION = '0.9.98';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -5387,11 +5387,18 @@ async function kassaBankLaden() {
   ziel.innerHTML = `<section class="karte"><h2>Bankdaten Trainer:innen</h2>
       <p class="hinweis klein">Name antippen, dann erscheinen die Bankdaten aus dem Profil. Die Trainer:innen tragen sie selbst ein. Sie erscheinen nur in der Kassier-Ansicht und werden nicht am Gerät gespeichert.</p>
       ${konto ? `<h3>Vereinskonto</h3>${bankZeile('Kontoinhaber', konto.inhaber)}${bankZeile('IBAN', ibanText(konto.iban), konto.iban)}` : ''}</section>
-    <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), '', '<div class="bank-inhalt"></div>', { klasse: 'bank-person' })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
+    <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), '', '<div class="bank-inhalt"></div>', { klasse: 'bank-person', kopf: bankKopf(p) })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
   bankKopieBinden(ziel);
+  bilderLaden(ziel);   // 0.9.98: Profilbilder, die Liste steht schon da
   ziel.querySelectorAll('.bank-person').forEach((d, i) => {
     d.addEventListener('toggle', () => { if (d.open) kassaBankPerson(d.querySelector('.bank-inhalt'), r.personen[i].name); });   // offen gezeichnete Karten melden sich auch
   });
+}
+
+/** 0.9.98 (Basti 25.12.): Profilbild neben dem Namen, ohne Bild der Anfangsbuchstabe des Vornamens. Ohne Schlüssel (kein Zugang, älterer Server) bleibt das Symbol. */
+function bankKopf(p) {
+  if (!p.k) return '';
+  return `<span class="ava" data-pk="${esc(p.k)}" aria-hidden="true">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : esc(appVornameText(p.name).charAt(0).toUpperCase())}</span>`;
 }
 
 async function kassaBankPerson(ziel, name) {
@@ -5718,11 +5725,11 @@ function seiteFinanzen(k) {
 /**
  * 0.9.87 (Basti 25.12.): aufklappbare Karte im Layout der Trikots – großer Glasknopf mit Symbol, Titel, Info und Pfeil, darunter der Inhalt.
  * schluessel merkt sich „offen“ über das Auffrischen hinweg (finOffen). titel und info sind HTML, also vorher esc().
- * opt: id, klasse, gold (goldene statt grüner Kante, wo Karten nicht direkt untereinander liegen).
+ * opt: id, klasse, kopf (HTML statt des Symbols, z. B. ein Profilbild), gold (goldene statt grüner Kante, wo Karten nicht direkt untereinander liegen).
  */
 function finKlapp(schluessel, symbol, titel, info, inhalt, opt = {}) {
   return `<details class="karte tr-team fin-klapp${opt.gold ? ' karte-gold' : ''}${opt.klasse ? ' ' + opt.klasse : ''}"${opt.id ? ` id="${opt.id}"` : ''} data-auf="${esc(schluessel)}"${finOffen.has(schluessel) ? ' open' : ''}>
-    <summary class="tr-team-knopf">${ikon(symbol, 24)}<span class="fin-name">${titel}${info ? `<small>${info}</small>` : ''}</span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></summary>
+    <summary class="tr-team-knopf">${opt.kopf || ikon(symbol, 24)}<span class="fin-name">${titel}${info ? `<small>${info}</small>` : ''}</span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></summary>
     <div class="tr-unterkarte">${inhalt}</div></details>`;
 }
 
