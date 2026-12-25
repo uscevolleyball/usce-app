@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v106';
+const CACHE_NAME = 'usce-app-v107';
 const EMBLEM_CACHE = 'usce-emblem';   // bleibt bei einem App-Update erhalten
 const APP_DATEIEN = [
   './',
@@ -16,6 +16,7 @@ const APP_DATEIEN = [
   './camp.js',
   './app.js',
   './tutorial.js',
+  './einstieg.js',
   './layout.js',
   './sprache.js',
   './manifest.webmanifest',
@@ -23,6 +24,7 @@ const APP_DATEIEN = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './bilder/kopf-widder.jpg',
+  './bilder/widder-daumen.webp',
   './vendor/qrcode/qrcode.js',
   './vendor/jsqr/jsQR.js'
 ];

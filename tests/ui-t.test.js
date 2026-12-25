@@ -41,52 +41,18 @@ async function seite(browser, opt, b, init) {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
-    // 1) Erstanmeldung Elternteil: Begrüßung → Abfrage → Hinweis → Tour zum Kind-QR
+    // 1) Erstanmeldung
     const { ctx, page, fehler, aufrufe } = await seite(browser, opt, ELTERN);
     await page.goto('http://localhost:8780/#start'); await page.reload();
-    await page.waitForSelector('dialog.tut-willkommen[open]');
-    await page.click('dialog.tut-willkommen [value="spaeter"]');
-    await page.waitForSelector('dialog.tut-eltern[open]', { timeout: 8000 });
-    ok(/Wer nutzt diesen Zugang/.test(await page.textContent('dialog.tut-eltern')), name + ': Abfrage Elternteil oder Kind nach der Begrüßung');
+    // 0.9.91: Den Ablauf prüft ui-zzg; hier nur, dass eine neue Installation keine Update-Karte bekommt
+    await page.waitForSelector('#einstieg[open]');
     ok(await page.evaluate(() => updateKarten(benutzer).length === 0), name + ': neue Installation → keine Update-Karte');
-    await page.screenshot({ path: `${OUT}/${name}-eltern-frage.png` });
-    await page.click('dialog.tut-eltern [value="eltern"]');
-    await page.waitForSelector('dialog.tut-eltern [value="tour"]');
-    ok(aufrufe.some(a => a.aktion === 'werSetzen' && a.wer === 'eltern'), name + ': Elternteil gespeichert');
-    ok(/Eigener Zugang fürs Kind/.test(await page.textContent('dialog.tut-eltern')), name + ': Hinweis Kind-Zugang');
-    await page.screenshot({ path: `${OUT}/${name}-eltern-hinweis.png` });
-    await page.click('dialog.tut-eltern [value="tour"]');
-    await page.waitForSelector('#tourBlase');
-    await page.waitForFunction(() => /Tipp oben auf dein Profilbild/.test(document.querySelector('#tourBlase').textContent), null, { timeout: 8000 });   // 0.9.56: der Finger führt hin, die App springt nicht selbst
-    await page.waitForTimeout(400); await page.click('#profilKnopf');
-    await page.waitForFunction(() => /QR-Zugang/.test(document.querySelector('#tourBlase').textContent) && location.hash === '#profil', null, { timeout: 8000 });
-    await page.waitForSelector('[data-kind-qr]');
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${OUT}/${name}-eltern-tour1.png` });
-    await page.click('[data-kind-qr]');
-    await page.waitForFunction(() => /scannt dein Kind/.test(document.querySelector('#tourBlase').textContent), null, { timeout: 8000 });
-    ok(aufrufe.some(a => a.aktion === 'kindQr' && a.id === 'M0070'), name + ': Tour führt zum Kind-QR (Learning by doing)');
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${OUT}/${name}-eltern-tour2.png` });
-    ok(await page.evaluate(() => localStorage.getItem('usce.wer') === 'eltern'), name + ': Wahl am Gerät gemerkt');
-    await page.goto('http://localhost:8780/#start'); await page.reload(); await page.waitForTimeout(3500);
-    ok(!(await page.$('dialog.tut-eltern[open]')), name + ': Abfrage kommt nur einmal');
-    // Anleitung: Thema + erneut fragen
-    await page.evaluate(() => { location.hash = '#hilfe'; });
-    await page.waitForSelector('#tutWer');
-    ok(/eigener Zugang fürs Kind/i.test(await page.textContent('#tut-spieler')), name + ': Tutorial-Thema Kind-QR');
-    await page.click('#tutWer');
-    await page.waitForSelector('dialog.tut-eltern[open]');
-    await page.click('dialog.tut-eltern [value="kind"]');
-    await page.waitForSelector('dialog.tut-eltern [value="ok"]');
-    ok(aufrufe.some(a => a.aktion === 'werSetzen' && a.wer === 'kind'), name + ': Abfrage erneut → Kind gespeichert');
-    await page.click('dialog.tut-eltern [value="ok"]');
     ok(fehler.length === 0, name + ': keine JS-Fehler (Eltern) ' + fehler.join(' | '));
     await ctx.close();
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.90', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.91', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#updates'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));

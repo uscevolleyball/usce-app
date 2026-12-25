@@ -282,7 +282,7 @@ ok(!r.ok && /einzeln/.test(r.text), '0.9.32: vergangener Termin nicht für alle 
 r = call({ aktion: 'werSetzen', token: basti, wer: 'chef' });
 ok(!r.ok, 'werSetzen: ungültige Wahl abgelehnt');
 r = call({ aktion: 'werSetzen', token: basti, wer: 'eltern' });
-ok(r.ok && r.wer === 'eltern' && r.benutzer.wer === 'eltern' && /eltern/.test(props.WER), 'werSetzen: Elternteil gespeichert (ScriptProperty WER)');
+ok(r.ok && r.wer === 'eltern' && r.benutzer.wer === 'eltern' && Object.keys(props).some(k => /^EIN_/.test(k) && /eltern/.test(props[k])), 'werSetzen: Elternteil gespeichert (ScriptProperty EIN_…)');
 r = call({ aktion: 'ich', token: basti });
 ok(r.ok && r.benutzer.wer === 'eltern', 'ich liefert die Wahl mit');
 
