@@ -192,7 +192,9 @@ assert.strictEqual(r.mitglieder[1].email, 'anna@example.org'); assert.strictEqua
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer' });
 assert.ok(!r.obmann); assert.deepStrictEqual(r.kaderListe.map(k => k.name), ['Kleinfeld']);
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', kader: 'Kleinfeld' });
-assert.deepStrictEqual(Object.keys(r.mitglieder[0]).sort(), ['geburtsdatum', 'id', 'jahrgang', 'kader', 'kopf', 'mobil', 'nachname', 'vorname']);   // 0.9.34: kopf (Profilbild)
+r.mitglieder.forEach(m => assert.strictEqual('ohneMail' in m, !m.kopf, 'ohneMail nur ohne Zugang'));   // 0.9.107
+assert.ok(r.mitglieder.every(m => !('email' in m)), 'Trainer:innen sehen die E-Mail nicht');
+assert.deepStrictEqual(Object.keys(r.mitglieder[0]).filter(k => k !== 'ohneMail').sort(), ['geburtsdatum', 'id', 'jahrgang', 'kader', 'kopf', 'mobil', 'nachname', 'vorname']);   // 0.9.34: kopf (Profilbild)
 assert.strictEqual(call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', kader: 'U18' }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'mitglieder', token: sepp }).fehler, 'ROLLE');
 // bezahlt

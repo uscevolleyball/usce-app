@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.105',
+  VERSION: '0.9.107',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -3448,6 +3448,7 @@ function appMitglieder_(b, a) {
         var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
         if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; return x; }
         var t = { kopf: kopf };
+        if (!kopf) t.ohneMail = !appEmail_(x.email);   // 0.9.107: nur ob die E-Mail fehlt, nicht die Adresse
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
         return t;
       });
