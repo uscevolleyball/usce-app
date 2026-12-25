@@ -1489,6 +1489,7 @@ li.mit-kopf .pkopf { margin: 0; }
 li.mit-kopf .pkopf figcaption { font-size: .68rem; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li.mit-kopf > details, li.mit-kopf > .tr-name, li.mit-kopf > .anw-name { flex: 1; min-width: 0; }
 .pkopf-ohne .ava { opacity: .55; }
+.marke-ohne-zugang { display: table; margin: 4px 0 0; color: inherit; border-color: currentColor; opacity: .85; white-space: nowrap; }   /* 0.9.107: Farbe der Karte, passt so zu jedem Layout */
 /* Trainer-Ersteinrichtung */
 .te-liste { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 8px; }
 .te-punkt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--grund-2); }

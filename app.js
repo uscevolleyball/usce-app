@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.106';
+const APP_VERSION = '0.9.107';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3817,10 +3817,11 @@ async function mitgliederLaden(b) {
         ${m.id ? `<form class="familie-form formular" data-id="${esc(m.id)}"><label>Familie verknüpfen mit Mitglieds-ID<input name="id2" placeholder="z. B. M0012" maxlength="8" autocapitalize="characters"></label>
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
-    const marken = r.obmann ? mitgliedZahlMarke(m) : '';
+    const ohneZugang = !(m.kopf && m.kopf.k);
+    const marken = (r.obmann ? mitgliedZahlMarke(m) : '') + (ohneZugang ? '<span class="marke marke-klein marke-ohne-zugang">kein App-Zugang</span>' : '');
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
     return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
-        <div class="mitglied-karte">${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
+        <div class="mitglied-karte">${ohneZugang ? ohneZugangHtml(m, r.obmann, !!kindQr) : ''}${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
   };
   const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
@@ -6863,6 +6864,15 @@ function regelDialog(liste, standard, pflicht, fertig, frage) {
 const bildSpeicher = {};   // Schlüssel → data-URL ('' = kein Bild), nur im Speicher dieser Sitzung
 
 /** 0.9.34: Mitglied als Kopf (Profilbild, darunter Spitz-/Vorname) – mit App-Zugang antippbar (→ Profil, „‹ Zurück“ kommt hierher zurück). */
+/** 0.9.107 (Basti 26.12.): Warum der Kopf grau ist. ohneMail kommt vom Server (Trainer:innen sehen die E-Mail selbst nicht), fehlt es, bleibt der Satz allgemein. */
+function ohneZugangHtml(m, obmann, mitQr) {
+  const ohneMail = obmann ? !m.email : m.ohneMail;
+  const grund = ohneMail === false ? 'Der Zugang ist abgeschaltet oder noch nicht angelegt.'
+    : (ohneMail ? 'In der Mitgliederliste fehlt die E-Mail-Adresse.' : 'Meist fehlt in der Mitgliederliste die E-Mail-Adresse.')
+      + (obmann ? ' Sobald sie eingetragen ist, legt die App den Zugang innerhalb etwa einer Stunde an.' : ' Der Obmann kann sie nachtragen.');
+  return `<p class="hinweis klein ohne-zugang"><strong>Noch kein App-Zugang.</strong> ${grund}${mitQr ? ' Alternativ geht der eigene QR-Zugang unten.' : ''}</p>`;
+}
+
 function mitgliedKopf(kopf, vorname) {
   if (kopf && kopf.k) return kopfHtml({ k: kopf.k, n: kopf.n || vorname });
   const n = String(vorname || '?').trim();

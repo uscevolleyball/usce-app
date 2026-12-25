@@ -264,7 +264,7 @@ const THEMEN = [
     tour: [{ seite: 'profil', ziel: '#formBank', text: 'Bank und IBAN eintragen, dann „Bankdaten speichern“.' },
       { seite: 'profil', ziel: '#unterschriftKarte', text: 'Hier unterschreibst du einmal mit dem Finger.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
-    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
+    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück. Ist der Kreis grau und steht <strong>„kein App-Zugang“</strong> daneben, kann das Mitglied noch nicht selbst zu- oder absagen. Name antippen zeigt den Grund.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
     text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren). Trainings in den Ferien zählen nicht.', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],

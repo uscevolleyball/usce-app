@@ -39,7 +39,7 @@ async function seite(browser, opt, b, init) {
     if (a.aktion === 'profilBild') await new Promise((res) => setTimeout(res, 1500));
     const antw = { ich: { ok: true, benutzer: b }, termine: termine(), news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} },
       mitglieder: { ok: true, obmann: false, kaderListe: [{ name: 'Kleinfeld', anzahl: 2 }], stand: '', kader: a.kader || undefined,
-        mitglieder: a.kader ? [{ vorname: 'Anna', nachname: 'Berger', jahrgang: '2014', kader: ['Kleinfeld'], kopf: { k: 'b'.repeat(24), n: 'Anni' } }, { vorname: 'Ben', nachname: 'Huber', jahrgang: '2013', kader: ['Kleinfeld'], kopf: null }] : undefined },
+        mitglieder: a.kader ? [{ vorname: 'Anna', nachname: 'Berger', jahrgang: '2014', kader: ['Kleinfeld'], kopf: { k: 'b'.repeat(24), n: 'Anni' } }, { vorname: 'Ben', nachname: 'Huber', jahrgang: '2013', kader: ['Kleinfeld'], id: 'M0002', kopf: null, ohneMail: true }] : undefined },
       trainingsRegelSpeichern: { ok: true, text: 'Gespeichert.' }, einladungen: { ok: true, kaderListe: ['Kleinfeld'], personen: [] }, probeListe: { ok: true, kaderListe: ['Kleinfeld'], liste: [] },
       person: { ok: true, k: 'b'.repeat(24), anzeige: 'Anni', stufe: 'trainer', vorname: 'Anna', nachname: 'Berger', kader: ['Kleinfeld'] },
       spieltage: { ok: true, spieltage: [{ id: 'S0000', quelle: 'app', datum: iso(-20), kader: ['Kleinfeld'], bezeichnung: 'Turnier Hallein', ort: 'Hallein', beginn: '10:00', heim: false, live: {}, darfAendern: false, darfLive: false }, { id: 'S0001', quelle: 'app', datum: iso(5), kader: ['Kleinfeld'], bezeichnung: 'Turnier Seekirchen', ort: 'BG Seekirchen', beginn: '10:00', heim: false, live: {}, darfAendern: false, darfLive: false }], darfEintragen: false, kaderWahl: [], orte: [] },
@@ -100,6 +100,12 @@ async function seite(browser, opt, b, init) {
     await page.waitForSelector('li.mit-kopf');
     ok(await page.$$eval('li.mit-kopf', l => l.length) === 2, name + ': Mitglieder mit Kopf');
     ok(/Anni/.test(await page.textContent('li.mit-kopf a.pkopf-link')) && !!(await page.$('li.mit-kopf .pkopf-ohne')), name + ': Spitzname unter dem Bild, ohne Zugang kein Link');
+    // 0.9.107: grauer Kopf wird erklärt
+    const marken = await page.$$eval('li.mit-kopf', (l) => l.map((x) => !!x.querySelector('summary .marke-ohne-zugang')));
+    ok(marken.length === 2 && !marken[0] && marken[1], name + ': Marke „kein App-Zugang“ nur beim grauen Kopf');
+    await page.click('li.mit-kopf:nth-child(2) summary');
+    ok(/fehlt die E-Mail-Adresse.*Obmann.*QR-Zugang/.test(await page.textContent('li.mit-kopf:nth-child(2) .ohne-zugang')) && await page.isVisible('li.mit-kopf:nth-child(2) [data-kind-qr]'), name + ': Grund und QR-Zugang beim Aufklappen');
+    await page.screenshot({ path: `${OUT}/${name}-ohne-zugang.png` });
     await page.screenshot({ path: `${OUT}/${name}-koepfe.png` });
     await page.click('li.mit-kopf a.pkopf-link');
     await page.waitForFunction(() => location.hash.startsWith('#person/'));
