@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.98';
+const APP_VERSION = '0.9.101';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -5389,13 +5389,13 @@ async function kassaBankLaden() {
       ${konto ? `<h3>Vereinskonto</h3>${bankZeile('Kontoinhaber', konto.inhaber)}${bankZeile('IBAN', ibanText(konto.iban), konto.iban)}` : ''}</section>
     <div class="kassa-bank">${r.personen.map((p) => finKlapp('b:' + p.name, 'person', esc(p.name), '', '<div class="bank-inhalt"></div>', { klasse: 'bank-person', kopf: bankKopf(p) })).join('') || '<p class="hinweis">Keine aktiven Trainer:innen.</p>'}</div>`;
   bankKopieBinden(ziel);
-  bilderLaden(ziel);   // 0.9.98: Profilbilder, die Liste steht schon da
+  bilderLaden(ziel);   // 0.9.101: Profilbilder, die Liste steht schon da
   ziel.querySelectorAll('.bank-person').forEach((d, i) => {
     d.addEventListener('toggle', () => { if (d.open) kassaBankPerson(d.querySelector('.bank-inhalt'), r.personen[i].name); });   // offen gezeichnete Karten melden sich auch
   });
 }
 
-/** 0.9.98 (Basti 25.12.): Profilbild neben dem Namen, ohne Bild der Anfangsbuchstabe des Vornamens. Ohne Schlüssel (kein Zugang, älterer Server) bleibt das Symbol. */
+/** 0.9.101 (Basti 25.12.): Profilbild neben dem Namen, ohne Bild der Anfangsbuchstabe des Vornamens. Ohne Schlüssel (kein Zugang, älterer Server) bleibt das Symbol. */
 function bankKopf(p) {
   if (!p.k) return '';
   return `<span class="ava" data-pk="${esc(p.k)}" aria-hidden="true">${bildSpeicher[p.k] ? `<img src="${esc(bildSpeicher[p.k])}" alt="">` : esc(appVornameText(p.name).charAt(0).toUpperCase())}</span>`;
