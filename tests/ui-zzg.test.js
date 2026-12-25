@@ -100,7 +100,13 @@ async function mama(browser, t, opt) {
   await p.click('[data-ein=nein]'); await s.titel('Kurz durch die App'); await p.click('[data-ein=los]');
   const w = await tourDurch(p, (n) => bild('7-' + n)), verdeckt = w.filter((x) => !x.frei).map((x) => x.i), alles = w.map((x) => x.text).join('\n'); ok(!verdeckt.length, t + ': kein Schritt verdeckt sein Ziel ' + verdeckt);
   ok(!w.some((x) => x.fehlt) && /alle Termine/.test(alles) && /Ein Tipp genügt/.test(alles) && /12 Stunden/.test(alles) && /hier wechselst du/i.test(alles) && /Benachrichtigungen/.test(alles) && /nachlesen/.test(alles), t + ': Minitutorial zeigt Termine, Zusage, Absagegrund, Ansichten, Menü');
-  await s.titel('Herzlich willkommen im USCE Volleyball!'); await p.waitForTimeout(900); await bild('8-ende');
+  await s.titel('Welches Handy hast du?'); await p.waitForTimeout(400); await bild('8-handy');
+  const inst = () => p.textContent('#einstieg .tut-install'), an = () => p.$$eval('[data-geraet][aria-pressed=true]', (l) => l.map((x) => x.dataset.geraet).join());
+  ok(await an() === (t === 'iphone' ? 'ios' : '') && s.gab('einstiegFertig') && await passt(p), t + ': erkanntes Gerät ist vorausgewählt, am PC keines');
+  await p.click('[data-geraet=android]'); ok(/Chrome/.test(await inst()) && !/Safari/.test(await inst()) && await an() === 'android', t + ': Android → Chrome'); await bild('8-android');
+  await p.click('[data-geraet=ios]'); ok(/Teilen-Symbol/.test(await inst()) && !/Chrome|Nur in/.test(await inst()), t + ': iPhone → Teilen-Symbol');
+  await p.reload(); await s.titel('Welches Handy hast du?'); ok(true, t + ': auch hier geht es nach dem Schließen weiter');
+  await p.click('[data-ein=weiter]'); await s.titel('Herzlich willkommen im USCE Volleyball!'); await p.waitForTimeout(900); await bild('9-ende');
   ok(await p.$eval('.ein-ende img', (i) => i.complete && i.naturalWidth > 0) && await passt(p), t + ': Widder mit Daumen hoch');
   ok(await widder(p) === 'dame', t + ': Mama begrüßt die Widderdame');
   await p.click('[data-ein=fertig]'); await p.waitForSelector('[data-zum-kind]'); await p.waitForTimeout(500); await bild('9-fan-start');
@@ -126,7 +132,7 @@ async function rest(browser, t, opt) {
   await p.fill('#einKindName', 'Uli Unbekannt'); await p.keyboard.press('Enter'); await p.click('[data-ein=anfrage]'); await p.waitForSelector('[data-ein=danach]'); ok(s.gab('einstiegAnfrage', (a) => a.name === 'Uli Unbekannt' && a.wer === 'papa'), t + ': Anfrage an den Obmann (EN)');
   await p.click('[data-ein=danach]'); await s.titel('A quick tour'); await p.click('[data-ein=spaeter]'); ok(!(await p.$('#einstieg')), t + ': „Später“ schließt');
   await p.reload(); await s.titel('A quick tour'); await p.click('[data-ein=los]'); const w = await tourDurch(p); ok(w.length >= 8 && /All dates are here/.test(w[0].text) && !/Hier |Wichtig/.test(w.map((x) => x.text).join()), t + ': Minitutorial auf Englisch, ' + w.length + ' Schritte');
-  await s.titel('Welcome to USCE Volleyball!'); ok(await widder(p) === 'daumen', t + ': Papa begrüßt der Widder'); await p.screenshot({ path: `${OUT}/zzg-${t}-en-ende.png` }); ok(!s.fehler.length, t + ': keine JS-Fehler (EN) ' + s.fehler.join(' | ')); await s.ctx.close();
+  await s.titel('Which phone do you have?'); await p.click('[data-geraet=android]'); ok(/Open this page in Chrome/.test(await p.textContent('.tut-install')), t + ': Anleitung auf Englisch'); await p.click('[data-ein=weiter]'); await s.titel('Welcome to USCE Volleyball!'); ok(await widder(p) === 'daumen', t + ': Papa begrüßt der Widder'); await p.screenshot({ path: `${OUT}/zzg-${t}-en-ende.png` }); ok(!s.fehler.length, t + ': keine JS-Fehler (EN) ' + s.fehler.join(' | ')); await s.ctx.close();
   // Papa mit einem Kind: Ansicht heißt wie das Kind
   s = await seite(browser, opt, KONTO); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=papa]'); await s.titel('Wie heißt'); await p.fill('#einKindName', 'Lena'); await p.keyboard.press('Enter'); await p.waitForSelector('.ein-haken'); await p.click('[data-ein=weiter]'); await s.titel('Eure Profile');
   ok(/zwischen „Fan“ und „Lena“/.test(await p.textContent('#einstieg')) && (await p.$$eval('#ansichtLeiste button', (l) => l.map((x) => x.textContent.trim()).join())) === 'Fan,Lena', t + ': Ansichten Fan und Lena');
@@ -134,11 +140,11 @@ async function rest(browser, t, opt) {
   await p.click('[data-ein=weiter]'); await s.titel('Hat Lena ein eigenes Handy?'); await p.click('[data-qr]'); await p.waitForFunction(() => typeof tour !== 'undefined' && tour); await p.keyboard.press('Escape'); await s.titel('Kurz durch die App'); ok(true, t + ': Anleitung abgebrochen → Einführung geht weiter'); await s.ctx.close();
   // Welcher Widder? Kinder und Damen 'w', Herren 'm', nicht bekannt beide
   for (const [w, soll] of [['w', 'dame'], ['m', 'daumen'], ['', 'dame,daumen']]) {
-    s = await seite(browser, opt, { ...KONTO, widder: w }); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=kind]'); await s.titel('Kurz durch'); await p.click('[data-ein=nein]'); await s.titel('Herzlich'); await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/zzg-${t}-widder-${w || 'beide'}.png` });
+    s = await seite(browser, opt, { ...KONTO, widder: w }); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=kind]'); await s.titel('Kurz durch'); await p.click('[data-ein=nein]'); await s.titel('Welches Handy'); await p.click('[data-ein=weiter]'); await s.titel('Herzlich'); await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/zzg-${t}-widder-${w || 'beide'}.png` });
     ok(await widder(p) === soll && await passt(p) && await p.$$eval('.ein-ende img', (l) => l.every((i) => i.naturalWidth > 0)), t + ': Widder ' + (w || 'unbekannt') + ' → ' + soll); await s.ctx.close();
   }
   // Mir selbst
-  s = await seite(browser, opt, KONTO); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=kind]'); await s.titel('Kurz durch die App'); await p.click('[data-ein=nein]'); await s.titel('Herzlich willkommen'); await p.click('[data-ein=fertig]'); await p.waitForTimeout(300);
+  s = await seite(browser, opt, KONTO); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=kind]'); await s.titel('Kurz durch die App'); await p.click('[data-ein=nein]'); await s.titel('Welches Handy'); await p.click('[data-ein=weiter]'); await s.titel('Herzlich willkommen'); await p.click('[data-ein=fertig]'); await p.waitForTimeout(300);
   ok(await s.sicht() === 'spieler' && !(await p.$('#einstieg')), t + ': „Mir selbst“ → normale Mitgliederansicht'); await s.ctx.close();
   // Trainerin und Mama
   s = await seite(browser, opt, TRAINERIN); p = s.p; await s.titel('Wem gehöre ich?'); await p.click('#einstieg [value=mama]'); await s.titel('Wie heißt'); await p.fill('#einKindName', 'Lena'); await p.keyboard.press('Enter'); await p.waitForSelector('.ein-haken'); await p.click('[data-ein=weiter]'); await s.titel('Eure Profile');
