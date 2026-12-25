@@ -302,7 +302,7 @@ const THEMEN = [
     tour: [{ seite: 'trikot', ansicht: 'obmann', ziel: '#trInhalt', text: 'Trikot-Gruppen, Varianten, Sponsoren und Nummern.' }] },
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge und Camp-Zahlungen', seiten: ['fin-beitrag', 'fin-camp'],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
-      'Stapel Finanzen → <strong>Beiträge & Camp</strong>: Karte <strong>Offene Mitgliedsbeiträge</strong> aufklappen. Die Liste ist nach Kadern gegliedert; wer in mehreren ist, steht nur beim ersten. Links hat jede Zeile drei Knöpfe: <strong>E-Mail</strong> (Erinnerung als Entwurf, Versand erst nach „Wirklich senden?“), <strong>Nachricht</strong> (öffnet deine Nachrichten-App mit fertigem Text) und <strong>bezahlt</strong> (setzt den Haken in der Memberlist, noch einmal tippen nimmt ihn zurück). Ein grauer Knopf heißt: keine E-Mail oder Telefonnummer eingetragen. Unter der Liste erinnerst du alle auf einmal per E-Mail.',
+      'Stapel Finanzen → <strong>Beiträge & Camp</strong>: Karte <strong>Offene Mitgliedsbeiträge</strong> aufklappen. Die Liste ist nach Kadern gegliedert; wer in mehreren ist, steht nur beim ersten. Links hat jede Zeile: <strong>E-Mail</strong> (Erinnerung als Entwurf, Versand erst nach „Wirklich senden?“), <strong>Nachricht</strong> (öffnet deine Nachrichten-App mit fertigem Text) und den Schalter <strong>✗ → ✓</strong>. Nach rechts wischen heißt bezahlt: Der Haken wird beim Mitglied eingetragen und die Zeile verschwindet. Vertippt? Gleich danach auf „Rückgängig“ tippen, später nimmst du den Haken im Reiter Mitglieder zurück. Ein grauer Knopf heißt: keine E-Mail oder Telefonnummer eingetragen. Unter der Liste erinnerst du alle auf einmal per E-Mail.',
       'Oben auf <strong>Camp</strong> tippen, dann Karte <strong>Camp-Zahlungen</strong>: Anzahlung und Restzahlung je angemeldetem Mitglied abhaken.'],
     tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Karte antippen: offene Beiträge abhaken, per E-Mail oder Nachricht erinnern.' },
       { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
@@ -776,7 +776,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.88', woche: '2026-12-21', punkte: [
+  { version: '0.9.90', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
     { kapitel: 'grund', text: 'Termine teilen: Öffne einen Termin und tippe auf „Teilen“, um ihn z. B. in eure WhatsApp-Gruppe zu schicken. Das geht bei Trainings, Turnieren, Teamevents und Vereinsfesten.', thema: 'events' },
     { kapitel: 'grund', text: 'Kontakte: Auf der Mitgliedskarte und im Profil einer Person gibt es neben der Telefonnummer einen Anruf-Knopf und darunter „Zu Kontakten hinzufügen“ mit fertig ausgefülltem Kontakt.', thema: 'kontakt' },
@@ -821,7 +821,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Trikot: Gemeldete vorhandene Trikots bestätigst du jetzt oben im Reiter Trikot.', thema: 'o-trikot' },
     { kapitel: 'obmann', text: 'Du kannst jetzt jedes Training absagen und die Absage zurücknehmen. Die Trainerdateien aller Beteiligten laufen automatisch mit, auch bei Änderungen im Sheet.', thema: 'o-trainings' },
     { kapitel: 'obmann', text: 'Ferienplan unter Kalender → „Hallen & Ferien“: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' },
-    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge unter „Beiträge & Camp“: Jede Zeile hat links drei Knöpfe. Erinnerung per E-Mail, Nachricht ans Handy oder gleich als bezahlt abhaken.', thema: 'o-beitraege' },
+    { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge unter „Beiträge & Camp“, nach Kadern gegliedert: Erinnern per E-Mail oder Nachricht ans Handy. Bezahlt? Schalter von ✗ auf ✓ wischen, und die Zeile verschwindet.', thema: 'o-beitraege' },
     { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
     { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader.', thema: 'o-trikot' },

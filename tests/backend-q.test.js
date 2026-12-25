@@ -307,7 +307,9 @@ s = G(fin(), 'Turniere & Fahrten').buchungen.find(x => x.bez === 'Salzburg'); pr
 const sp = ctx.Sheets; ctx.Sheets = undefined; r = fin(); pruef(r.ok && /Google Sheets API/.test(r.hinweis) && G(r, 'Sponsoren').monate.length === 12, 'ohne Dienst'); ctx.Sheets = sp;
 // Offene Beiträge mit Zeile und Feld zum Abhaken
 r = call({ aktion: 'beitraegeOffen', token: philipp }); pruef(r.kannAbhaken && r.liste[0].zeile > 0 && r.liste[0].posten[0].feld === 'sem1', JSON.stringify(r.liste[0]));
-const o0 = r.liste.length; pruef(call(Object.assign({ aktion: 'mitgliedBezahlt', token: philipp, feld: 'sem1', wert: true }, r.liste[0])).ok, 'abhaken'); cache.clear();
+const o0 = r.liste.length; pruef(call(Object.assign({ aktion: 'mitgliedBezahlt', token: philipp, feld: 'sem1', wert: true }, r.liste[0])).ok, 'abhaken');
+{ const m0 = r.liste[0], k = ctx.appMeinProfil_({ mitgliedsId: m0.id, email: 'x@x.at', name: m0.name, rollen: ['spieler'], kader: [] }).karte; pruef(k && k.zeilen.find(x => x.feld === 'sem1').bezahlt === true, 'steht im Profil des Mitglieds als bezahlt: ' + JSON.stringify(k)); }
+cache.clear();
 pruef(call({ aktion: 'beitraegeOffen', token: philipp }).liste.length === o0 - 1, 'danach nicht mehr offen');
 // ── 0.9.53: Einträge ändern und löschen ──
 const ein = (g, bez) => G(fin(), g).buchungen.find(x => x.bez === bez);
