@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.88';
+const APP_VERSION = '0.9.89';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -5938,16 +5938,25 @@ function beitragSmsLink(x) {
   return `sms:${t}?&body=${encodeURIComponent(text)}`;   // „?&“ verstehen iPhone und Android
 }
 
+/** 0.9.89 (Basti 25.12.): offene Beiträge nach Kadern, von den Jüngsten zu den Erwachsenen. Wer mehrere Kader hat, steht nur beim ersten eingetragenen, damit niemand doppelt zählt. */
+const BEITRAG_REIHE = [/anfänger/i, /minivolley/i, /kleinfeld/i, /kf\s*\+/i, /^u\d/i, /leistung/i, /\dd?\s*ll(?!\s*mixed)/i, /mixed|hobby|kraiwies/i];
+function beitragGruppen(liste) {
+  const rang = (k) => { if (!k) return 99; const i = BEITRAG_REIHE.findIndex((re) => re.test(k)); return i < 0 ? 98 : i; }, je = new Map();
+  liste.forEach((x) => { const k = String(x.kader || '').split(',')[0].trim(); if (!je.has(k)) je.set(k, []); je.get(k).push(x); });
+  return [...je].sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, 'de', { numeric: true }))
+    .map(([k, leute]) => ({ name: k || 'Ohne Kader', leute, summe: leute.reduce((s, x) => s + x.offen, 0) }));
+}
+
 /** 0.9.87 (Basti 25.12.): schmale Zeile, links drei Symbol-Knöpfe (E-Mail, Nachricht, bezahlt). Jeder weitere offene Posten hat eine eigene Zeile mit eigenem Haken. */
 function beitragZeile(x, darf) {
-  const sms = beitragSmsLink(x), kurz = (t) => esc(t.replace(/\s*\([^)]*\)/g, '').replace(/\s*Semester/, '\u00a0Sem.')), mehr = x.posten.length > 1;
+  const sms = beitragSmsLink(x), kurz = (t) => esc(t.replace(/\s*\([^)]*\)/g, '').replace(/\s*Semester/, '\u00a0Sem.')), mehr = x.posten.length > 1, auch = String(x.kader || '').split(',').slice(1).map((k) => k.trim()).filter(Boolean).join(', ');   // der erste Kader steht in der Überschrift
   const knopf = (symbol, text, rest) => `<button type="button" class="pb-knopf pb-knopf-umriss bo-knopf" aria-label="${esc(text)}" title="${esc(text)}" ${rest}>${ikon(symbol, 20)}</button>`;
   const haken = (p) => knopf('bezahlt', `${p.text} von ${x.name} als bezahlt abhaken`, p.feld && darf ? `data-bezahlt="${esc(p.feld)}" aria-pressed="false"` : 'disabled');
   return `<li data-id="${esc(x.id)}"><div class="bo-zeile"><div class="bo-knoepfe">
         ${knopf('mail', x.hatEmail ? `E-Mail an ${x.name} vorbereiten` : `${x.name}: keine E-Mail eingetragen`, x.hatEmail ? 'data-mail' : 'disabled')}
         ${sms ? `<a class="pb-knopf pb-knopf-umriss bo-knopf" data-sms href="${esc(sms)}" aria-label="Nachricht an ${esc(x.name)}" title="Nachricht senden">${ikon('blase', 20)}</a>` : knopf('blase', `${x.name}: keine Telefonnummer eingetragen`, 'disabled')}
         ${haken(x.posten[0])}</div>
-      <div class="bo-text"><strong>${esc(x.name)}</strong><small><b>${esc(euro(mehr ? x.posten[0].betrag : x.offen))}</b> · ${esc(x.kader)} · ${kurz(x.posten[0].text)}</small></div></div>
+      <div class="bo-text"><strong>${esc(x.name)}</strong><small><b>${esc(euro(mehr ? x.posten[0].betrag : x.offen))}</b> · ${kurz(x.posten[0].text)}${auch ? ` · auch ${esc(auch)}` : ''}</small></div></div>
     ${x.posten.slice(1).map((p) => `<div class="bo-zeile"><div class="bo-knoepfe bo-nur">${haken(p)}</div><div class="bo-text"><small><b>${esc(euro(p.betrag))}</b> · ${kurz(p.text)}</small></div></div>`).join('')}
     <div class="bo-entwurf"></div></li>`;
 }
@@ -5960,7 +5969,8 @@ function beitraegeOffenLaden() {
     const mitMail = r.liste.filter((x) => x.hatEmail);
     ziel.innerHTML = finKlapp('s:offen', 'bezahlt', 'Offene Mitgliedsbeiträge', r.liste.length ? `${r.liste.length} ${r.liste.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${esc(euro(r.summe))}` : 'nichts offen', `
       ${r.liste.length ? `<p class="hinweis klein bo-legende"><span>${ikon('mail', 16)} E-Mail</span><span>${ikon('blase', 16)} Nachricht</span><span>${ikon('bezahlt', 16)} bezahlt</span></p>
-      <ul class="bo-liste">${r.liste.map((x) => beitragZeile(x, r.kannAbhaken)).join('')}</ul>
+      ${beitragGruppen(r.liste).map((g) => `<h3 class="bo-kader"><span>${esc(g.name)}</span><small>${g.leute.length} · ${esc(euro(g.summe))}</small></h3>
+      <ul class="bo-liste">${g.leute.map((x) => beitragZeile(x, r.kannAbhaken)).join('')}</ul>`).join('')}
       ${mitMail.length ? `<form id="formBeitraege" class="formular"><button type="submit" class="knopf knopf-klein">Alle per E-Mail erinnern (${mitMail.length})</button>
         <p class="hinweis klein">Du siehst zuerst jede Mail als Entwurf und schickst sie einzeln mit „Senden“ ab. Geschwister mit gleicher E-Mail bekommen eine gemeinsame Mail.</p>
         <p class="meldung" role="status" aria-live="polite"></p></form>
