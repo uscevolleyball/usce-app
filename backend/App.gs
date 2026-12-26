@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.108',
+  VERSION: '0.9.109',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1006,7 +1006,7 @@ function appTermine_(b, a) {
     else if (modus === 'obmann' || (modus === 'trainer' && (t.kannAbsolviert || t.grundAnzeige === 'assistenz')) || (saison && t.meins)) rueckblick.push(t);
   });
   // Vereins-Veranstaltungen (Tab „App-News“, Art Veranstaltung) – für alle bzw. die genannten Kader
-  appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen).forEach(function (t) {
+  appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen, pool).forEach(function (t) {
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || saison) rueckblick.push(t);
   });

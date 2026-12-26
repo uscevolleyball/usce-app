@@ -14,12 +14,15 @@ const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const OB = { name: 'Trainer Toni', vorname: 'Toni', email: 't@x.at', rollen: ['trainer'], kader: [], spielt: [], hatTrainerdatei: true, wer: 'kind' };
 const NAMEN = ['Anna', 'Ben', 'Cleo', 'Dora', 'Emil', 'Fritz', 'Greta', 'Hanna', 'Ida', 'Jonas', 'Klara', 'Leo-Maximilian'], KEY = (n) => (NAMEN.indexOf(n) + 1).toString(16).repeat(24).slice(0, 24);
-let STAND, STANDARD, ALT, FEHLER, aufrufe, gerollt = 0;
+let EVENT = false, STAND, STANDARD, ALT, FEHLER, aufrufe, gerollt = 0;
 /** Antwort wie vom Server: Personen einmal in pool, je Termin nur Nummern; ohne Antworten gibt es kein t.zusagen. */
 function termine() {
   const pool = NAMEN.map((n) => ({ k: KEY(n), n })), k = NAMEN.filter((n) => STAND[n]).map((n) => ({ k: KEY(n), n, a: STAND[n] })), offen = NAMEN.map((n, i) => i).filter((i) => !STAND[NAMEN[i]]);
   const t = { id: 't1', datum: iso(5), beginn: '18:00', ende: '20:00', training: 'Hobby Kids', kader: 'Hobby Kids', ort: 'MS Eugendorf', haupt: OB.name, leitung: OB.name, gefuehrtVon: '', zweit: '', status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt',
     trainer: [{ funktion: 'Haupttrainer:in', name: OB.name }], assistenz: [], standard: STANDARD, kannUmtragen: true, kannErsatz: true, kannZweit: true, kannAbsagen: true, kannVertretung: true, belegt: {} };
+  // 0.9.109: Teamevent – ohne Trainer:in, ohne Automatik, mehrere Kader
+  if (EVENT) { Object.assign(t, { id: 'V|N1', typ: 'verein', training: 'Teamevent: Mixed-Training', teamevent: 'Mixed-Training', kannTeamevent: true, kader: '1LL Mixed, 2LL Mixed', ort: '', haupt: '', leitung: '', trainer: [], meins: true });
+    ['standard', 'kannErsatz', 'kannZweit', 'kannAbsagen', 'kannVertretung', 'belegt'].forEach((x) => delete t[x]); }
   if (k.length) t.zusagen = { zu: k.filter((x) => x.a === 'zu').map((x) => x.n), ab: k.filter((x) => x.a === 'ab').map((x) => x.n), koepfe: k };
   const r = { ok: true, stand: new Date().toISOString(), von: iso(0), bis: iso(42), ferien: [], sperren: [], kaderListe: ['Hobby Kids'], auswahl: { kader: [], coTrainings: false }, trainerListe: [OB.name, 'Trainer Tina'], rueckblick: [], termine: [t] };
   if (!ALT && STANDARD !== 'zu') { r.pool = pool; if (offen.length) t.pool = offen; }
@@ -42,7 +45,7 @@ async function seite(browser, opt, thema) {
   const page = await ctx.newPage(); page.fehler = []; page.on('pageerror', (e) => page.fehler.push(e.message));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
   await page.route(API, (r) => { const a = JSON.parse(r.request().postData()); aufrufe.push(a); r.fulfill({ contentType: 'application/json', body: JSON.stringify(antwort(a)) }); });
-  await page.goto(`http://localhost:${PORT}/#termine/t1`); await page.waitForSelector('.um-hinweis'); await page.waitForTimeout(300);
+  await page.goto(`http://localhost:${PORT}/#termine/${EVENT ? 'V%7CN1' : 't1'}`); await page.waitForSelector('.um-hinweis'); await page.waitForTimeout(300);
   return page;
 }
 const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 40) }; });
@@ -112,6 +115,18 @@ const senden = async (page) => { const n = aufrufe.filter((a) => a.aktion === 'z
   STAND = { Anna: 'zu' }; STANDARD = 'offen'; ALT = true;
   page = await seite(browser, devices['iPhone 13'], 'dunkel'); ok(Object.keys(await zonen(page)).join() === 'zu,ab' && /auf „Absagen“ bzw/.test(await page.textContent('.um-hinweis')), 'älterer Server: wie bisher');
   ok(!page.fehler.length, 'keine Skriptfehler ' + page.fehler.join('|'));
+  await page.context().close();
+  // 0.9.109: Teamevent mit zwei Kadern
+  EVENT = true; ALT = false; for (const [n, g, touch] of [['iphone', devices['iPhone 13'], true], ['pc', { viewport: { width: 1280, height: 900 } }, false]]) {
+    STAND = { Anna: 'zu' }; page = await seite(browser, g, 'dunkel'); let z = await zonen(page);
+    ok(Object.keys(z).join() === 'zu,ab,offen' && z.zu.join() === 'Anna' && z.offen.length === 11, `Teamevent ${n}: Zusagen, Absagen, ohne Antwort`);
+    await ziehen(page, touch, 'Ben', 'ab'); await page.selectOption('.um-dialog select', 'urlaub'); let a = await senden(page); ok(a && a.id === 'V|N1' && a.antwort === 'ab' && a.grund === 'urlaub', `Teamevent ${n}: Absage eingetragen`);
+    await ziehen(page, touch, 'Cleo', 'zu'); a = await senden(page); ok(a && a.k === KEY('Cleo') && a.antwort === 'zu', `Teamevent ${n}: Zusage eingetragen`);
+    await ziehen(page, touch, 'Ben', 'offen'); a = await senden(page); ok(a && a.antwort === 'offen', `Teamevent ${n}: zurück auf ohne Antwort`);
+    await ziehen(page, touch, 'Dora', 'ab'); await senden(page); z = await zonen(page); ok(z.zu.join() === 'Anna,Cleo' && z.ab.join() === 'Dora' && z.offen.length === 9, `Teamevent ${n}: jede Person genau einmal`);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/zzi-teamevent-${n}.png` });
+    ok(!page.fehler.length, `Teamevent ${n}: keine Skriptfehler ${page.fehler.join('|')}`); if (n === 'iphone') await page.context().close();
+  }
   ok(gerollt > 0, 'Mitrollen kam im Test vor (' + gerollt + ')');
   await browser.close(); srv.close();
 })().catch((e) => { console.error('FEHLER: ' + e.stack); process.exit(1); });
