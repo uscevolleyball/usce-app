@@ -2151,7 +2151,7 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .mx-unten { grid-template-columns: 1fr; }
 .te-kader { border: 0; margin: 0; padding: 0; min-width: 0; }   /* 0.9.78 Teamevent */
 .te-kader legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
-#formTeamevent .feld-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#formTeamevent .feld-reihe, #formMixed .feld-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .te-kader .auswahl-gitter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin-bottom: 4px; }
 .te-kader .auswahl { gap: 8px; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }
 .mx-plus { display: flex; width: 100%; box-sizing: border-box; justify-content: center; margin: 10px 0; }

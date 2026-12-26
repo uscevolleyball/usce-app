@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.107',
+  VERSION: '0.9.108',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -869,7 +869,7 @@ function appTermine_(b, a) {
   var belegt = appBelegtFunktion_(tmZeilen, funktionen, einsaetze);
   var vertretung = !spieler && typeof appVertretungen_ === 'function' ? appVertretungen_(o) : null;   // 0.9.84
   var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appFerienVorlagenVorrat_(o) : [];   // 0.9.59: Farbe aus dem Tab Trainings
-  var mixedDarf = !alle && !spieler && typeof appMixedDarf_ === 'function' && appMixedDarf_(b);   // 0.9.60
+  var mixedDarf = !spieler && typeof appMixedDarf_ === 'function' && appMixedDarf_(b);   // 0.9.108 (Basti 26.12.): alle Trainer:innen und der Obmann
   var archivZ = saison && typeof appArchivZeilen_ === 'function' ? appArchivZeilen_('Termine') : [];
   if (archivZ.length) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
     var archivIds = {};
@@ -882,7 +882,7 @@ function appTermine_(b, a) {
   }).filter(function (t) {
     if (!t.datum) return false;
     if (/^Ferientraining/i.test(t.quelle)) { t.ferientraining = true; t.farbe = appFerienFarbe_(ferienVorlagen, t.training, t.kader); }   // 0.9.59
-    var mixedApp = mixedDarf && APP_MIXED_RE.test(t.quelle);   // 0.9.60: in der App angelegt, die Mixed-Trainer:innen sehen und ändern es gemeinsam
+    var mixedApp = mixedDarf && APP_MIXED_RE.test(t.quelle), mixedMein = mixedApp && appMixedMeins_(b, t);   // in der App angelegt: selbst oder (Mixed) vom Mixed-Team
     delete t.quelle;
     appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
@@ -922,8 +922,9 @@ function appTermine_(b, a) {
     var kaderTreffer = appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
     var spielTreffer = appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
     t.grundAnzeige = sp && ich.length ? 'verantwortlich' : binHaupt ? 'haupt' : binErsatz ? 'ersatz' : binAssistenz ? 'assistenz'
-      : ich.length && b.coTrainings ? 'co' : kaderTreffer || mixedApp ? 'kader' : '';
-    if (mixedApp && !vergangen) t.kannMixed = true;
+      : ich.length && b.coTrainings ? 'co' : kaderTreffer || mixedMein ? 'kader' : '';
+    // Obmann: alle; ist schon jemand dazu eingeteilt, bleibt ihm „Termin bearbeiten“
+    if (mixedApp && !vergangen && (mixedMein || binHaupt || (appHatRolle_(b, 'obmann') && !appFerienFest_(e, t.haupt)))) t.kannMixed = true;
     t.meineFunktion = ich.join(', ');
     t.meins = spieler ? spielTreffer : !!t.grundAnzeige;
     var geplant = t.status === 'geplant';
@@ -1034,7 +1035,7 @@ function appTermine_(b, a) {
   if (!spieler && (appHatRolle_(b, 'trainer') || alle)) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
-    if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // 0.9.60: „+ Mixed-Training“
+    if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // „+ Mixed / Hobby-Training“
     if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
     r.assistentenListe = gruppen.assistenten;
     r.ohneTraining = gruppen.ohne;
@@ -1532,7 +1533,7 @@ function appGrunddaten_() {
   appJkDaten_(o);
   appTabZeilen_(o, 'Sperren', 1); appTabZeilen_(o, 'Ferien', 1);
   if (typeof appNewsLesen_ === 'function') {   // Verein.gs
-    appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appMixedTeam_(); appFerienVorlagenVorrat_(o);
+    appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appMixedTeam_(); appMixedVorlagen_(o); appFerienVorlagenVorrat_(o);
     appArchivZeilen_('Termine'); appArchivZeilen_('Zusagen');
     appVertretungen_(o); appSperrInfo_(o); appSperrenUngeprueft_(o); appPraeEingang_(o); appPraeAusApp_(o);   // 0.9.84
   }
@@ -2250,8 +2251,8 @@ function appPraeDatum_(w) {
 
 /** 0.9.59: Ist diese Termin-Zeile (Werte A–Q, Spalte O = Quelle) ein Ferientraining? */
 function appTerminFerien_(w) { return /^Ferientraining/i.test(String(w[14] || '').trim()); }
-/** 0.9.60: In der App angelegtes Mixed-Training (Quelle) – ohne Stunden, weil Mixed 0 € hat. */
-var APP_MIXED_RE = /^Mixed-Training/i;
+/** 0.9.60/0.9.108: In der App angelegtes Mixed-Training oder Hobby Kraiwiesen (Quelle) – ohne Stunden, weil beide 0 € haben. */
+var APP_MIXED_RE = /^(Mixed-Training|Hobby-Training \(App\))/i;
 /** In der App angelegt (Ferien- oder Mixed-Training)? „geändert von“ darf dort nie geleert werden, sonst löscht TermineErzeugen die Zeile. */
 function appTerminEigen_(w) { return appTerminFerien_(w) || APP_MIXED_RE.test(String(w[14] || '').trim()); }
 

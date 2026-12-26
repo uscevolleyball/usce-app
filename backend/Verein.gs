@@ -4920,7 +4920,9 @@ function appFeiertage_(jahr) {
     .forEach(function (x) { r[appIso_(new Date(jahr, monat - 1, tag + x[0]))] = x[1]; });
   return r;
 }
-function appFeiertag_(iso) { return appFeiertage_(Number(String(iso).slice(0, 4)))[iso] || ''; }
+/** Einzelne Feiertage, an denen trotzdem trainiert werden darf (Basti 26.12.2026: nur dieser Stefanitag). */
+var APP_FEIERTAG_FREI = ['2026-12-26'];
+function appFeiertag_(iso) { return APP_FEIERTAG_FREI.indexOf(String(iso)) >= 0 ? '' : appFeiertage_(Number(String(iso).slice(0, 4)))[iso] || ''; }
 
 /** Laufende und kommende Ferien aus dem Tab Ferien. */
 function appFerienListe_(o) {
@@ -4930,12 +4932,13 @@ function appFerienListe_(o) {
     .sort(function (x, y) { return x.von.localeCompare(y.von); });
 }
 
+/** Tab Trainings als Text, beim Lesen je Anfrage nur einmal (Vorlagen für Ferien sowie Mixed/Hobby). */
+function appTrainingsTab_(o) { return appMerken_('tt', function () { var s = o.getSheetByName('Trainings'); return s ? s.getDataRange().getDisplayValues() : []; }); }
+
 /** Ferientrainings laut Tab Trainings, dazu Hobby Kraiwiesen (0.9.60, Basti 23.12.: Obmann trägt es in den Ferien ein). Der Name allein muss nicht eindeutig sein → Schlüssel = Training + Kader. */
 function appFerienVorlagenVorrat_(o) { return appVorrat_('fv', function () { return appFerienVorlagen_(o); }); }   // 0.9.62
 function appFerienVorlagen_(o) {
-  var s = o.getSheetByName('Trainings');
-  if (!s) return [];
-  var v = s.getDataRange().getDisplayValues(), kz = -1;
+  var v = appTrainingsTab_(o), kz = -1;
   for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
   if (kz < 0) return [];
   var h = v[kz].map(function (x) { return String(x).trim(); });
@@ -5352,15 +5355,18 @@ function appFerienLoeschen_(b, a) {
   return { ok: true, text: 'Ferientraining gelöscht.' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
-// ── 0.9.60 (Basti 23.12.): Mixed-Trainer:innen legen im Standardkalender selbst Trainings an ──
+// ── Mixed und Hobby Kraiwiesen: Trainings im Standardkalender selbst anlegen ──
 //
-// Wer das darf, steht im Tab App-Benutzer in der Spalte „Darf anlegen“ (Eintrag „Mixed“) – nicht im Code, das Repo ist öffentlich.
-// Vorlagen sind die Mixed-Zeilen im Tab Trainings. Jeder Eintrag ist eine Zeile im Tab Termine (Quelle APP_MIXED_QUELLE, „geändert von“
-// gefüllt, siehe appTerminEigen_). Stunden werden keine eingetragen (Mixed = 0 €).
+// 0.9.108 (Basti 26.12.): Alle Trainer:innen und der Obmann dürfen das (bis 0.9.107 nur Mixed und nur fünf Personen). Vorlagen sind die
+// Zeilen für Mixed und Hobby Kraiwiesen im Tab Trainings. Jeder Eintrag ist eine Zeile im Tab Termine; die Quelle (Spalte O) lautet
+// „Mixed-Training (App) · <angelegt von>“ bzw. „Hobby-Training (App) · …“, „geändert von“ ist gefüllt, siehe appTerminEigen_. Keine Stunden (0 €).
+// Ändern und löschen: wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer, der Obmann – und bei Mixed untereinander das
+// Mixed-Team (Tab App-Benutzer, Spalte „Darf anlegen“ = „Mixed“; nicht im Code, das Repo ist öffentlich).
+// Ferientrainings des Obmanns haben Vorrang: gleiche Halle, gleiche Person oder gleicher Kader zur selben Zeit wird abgelehnt.
 
-var APP_MIXED_QUELLE = 'Mixed-Training (App)', APP_MIXED_TAGE = 70;   // so weit reicht der Kalender in der App
+var APP_MIXED_QUELLE = 'Mixed-Training (App)', APP_HOBBY_QUELLE = 'Hobby-Training (App)', APP_MIXED_TAGE = 70;   // so weit reicht der Kalender in der App
 
-/** Alle, die Mixed-Trainings anlegen dürfen: [{ name, email }]. */
+/** Das Mixed-Team (ändert seine App-Trainings gemeinsam): [{ name, email }]. */
 function appMixedTeam_() {
   return appBasis_('mx', function () {
     var s = appTab_(APP.TAB_BENUTZER), v = s.getDataRange().getDisplayValues(), sp = (v[1] || []).map(function (x) { return String(x).trim(); }).indexOf('Darf anlegen');
@@ -5372,20 +5378,34 @@ function appMixedTeam_() {
       .map(function (x) { return { name: x.u.name, email: x.u.email }; });
   });
 }
-function appMixedDarf_(b) { return !b.nurLesen && appHatRolle_(b, 'trainer') && appMixedTeam_().some(function (x) { return x.email === b.email; }); }
+function appMixedDarf_(b) { return !b.nurLesen && (appHatRolle_(b, 'trainer') || appHatRolle_(b, 'obmann')); }
+/** Selbst angelegt oder (nur Mixed) vom Mixed-Team? t = { training, kader, quelle, geaendertVon }. */
+function appMixedMeins_(b, t) {
+  var von = /·\s*(.+)$/.exec(String(t.quelle || ''));   // vor 0.9.108 stand der Name nur in „geändert von“
+  if (appNorm_(von ? von[1] : t.geaendertVon) === appNorm_(b.name)) return true;
+  return !appSpielerTraining_(t) && appMixedTeam_().some(function (x) { return x.email === b.email; });
+}
+/** Wer als Haupttrainer:in bzw. Verantwortliche:r zur Wahl steht: alle aktiven Trainer:innen, dazu die Personen aus den Vorlagen. */
+function appMixedTrainer_(vorlagen) {
+  var da = {}, out = [];
+  appAlleBenutzer_().filter(function (u) { return u.aktiv && u.rollen.indexOf('trainer') >= 0; }).map(function (u) { return u.name; })
+    .concat(vorlagen.reduce(function (l, v) { return l.concat(v.haupt, v.weitere || []); }, []))
+    .forEach(function (n) { var k = appNorm_(n); if (k && !da[k]) { da[k] = true; out.push(n); } });
+  return out.sort(function (x, y) { return x.localeCompare(y, 'de'); });
+}
 
-/** Mixed-Zeilen im Tab Trainings, jede Kombination aus Name und Kader einmal. */
-function appMixedVorlagen_(o) {
-  var s = o.getSheetByName('Trainings');
-  if (!s) return [];
-  var v = s.getDataRange().getDisplayValues(), kz = -1, gesehen = {}, out = [];
+/** Zeilen für Mixed und Hobby Kraiwiesen im Tab Trainings, jede Kombination aus Name und Kader einmal. */
+function appMixedVorlagen_(o) { return appVorrat_('mv', function () { return appMixedVorlagenLesen_(o); }); }
+function appMixedVorlagenLesen_(o) {
+  var v = appTrainingsTab_(o), kz = -1, gesehen = {}, out = [];
   for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
   if (kz < 0) return [];
   var h = v[kz].map(function (x) { return String(x).trim(); });
   v.slice(kz + 1).forEach(function (z) {
-    var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, x = { training: g('Training'), kader: appListe_(g('Kader')), halle: appHalleAusOrt_(g('Ort')) };
-    var k = appNorm_(x.training) + '|' + x.kader.join(',');
-    if (!/mixed/i.test(x.training) || APP_FERIEN_RE.test(x.training) || !x.kader.length || gesehen[k]) return;
+    var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, x = { training: g('Training'), kader: appListe_(g('Kader')), halle: appHalleAusOrt_(g('Ort')), haupt: g('Haupttrainer:in') };
+    var hobby = appSpielerTraining_({ training: x.training, kader: g('Kader') }), k = appNorm_(x.training) + '|' + x.kader.join(',');
+    if (!(hobby || /mixed/i.test(x.training)) || APP_FERIEN_RE.test(x.training) || !x.kader.length || gesehen[k]) return;
+    if (hobby) x.weitere = appListe_(g('2.Trainer:in')).concat(appListe_(g('1.Ersatztrainer')));   // Verantwortliche mit Schlüssel
     gesehen[k] = true; out.push(x);
   });
   return out;
@@ -5395,13 +5415,14 @@ function appMixedVorlagen_(o) {
 function appMixedAuswahl_(o) {
   var heute = appHeute_(), bis = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() + APP_MIXED_TAGE), feiertage = {};
   for (var d = new Date(heute.getTime()); d <= bis; d.setDate(d.getDate() + 1)) { var n = appFeiertag_(appIso_(d)); if (n) feiertage[appIso_(d)] = n; }
-  return { vorlagen: appMixedVorlagen_(o), trainer: appMixedTeam_().map(function (x) { return x.name; }), bis: appIso_(bis), feiertage: feiertage,
+  var vorlagen = appMixedVorlagen_(o);
+  return { vorlagen: vorlagen, trainer: appMixedTrainer_(vorlagen), bis: appIso_(bis), feiertage: feiertage,
     hallen: APP_HALLEN.map(function (h) { return { halle: h, name: APP_HALLEN_NAME[h] || h }; }) };
 }
 
 /** a: id (leer = neu), training, kader (Liste, mindestens einer der Vorlage), datum, beginn, ende, halle, haupt. */
 function appMixedSpeichern_(b, a) {
-  if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Mixed-Trainings legen nur die Mixed-Trainer:innen an.');
+  if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Trainings legen nur Trainer:innen und der Obmann an.');
   var datum = appIsoDatum_(a.datum), iso = String(a.datum || ''), halle = String(a.halle || '').toUpperCase(), heute = appHeute_();
   if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
   if (datum < heute) return appFehler_('EINGABE', 'Dieser Tag ist schon vorbei.');
@@ -5417,10 +5438,10 @@ function appMixedSpeichern_(b, a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
   if (!tm) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
   var wunsch = (Array.isArray(a.kader) ? a.kader : []).map(String);
-  var vorlage = appMixedVorlagen_(o).filter(function (v) { return v.training === String(a.training || '') && wunsch.length && wunsch.every(function (k) { return v.kader.indexOf(k) >= 0; }); })[0];
+  var vorlagen = appMixedVorlagen_(o), vorlage = vorlagen.filter(function (v) { return v.training === String(a.training || '') && wunsch.length && wunsch.every(function (k) { return v.kader.indexOf(k) >= 0; }); })[0];
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
   var kader = vorlage.kader.filter(function (k) { return wunsch.indexOf(k) >= 0; }).join(', ');
-  var haupt = (appMixedTeam_().filter(function (x) { return appNorm_(x.name) === appNorm_(a.haupt); })[0] || {}).name;
+  var haupt = appMixedTrainer_(vorlagen).filter(function (n) { return appNorm_(n) === appNorm_(a.haupt); })[0];
   if (!haupt) return appFehler_('EINGABE', 'Bitte die Haupttrainerin oder den Haupttrainer aus der Liste wählen.');
   var zu = appHalleGesperrt_(appSperrenZeilen_(o), appJkDaten_(o), iso, halle, von, bis);
   if (zu) return appFehler_('EINGABE', (APP_HALLEN_NAME[halle] || halle) + ' ist an diesem Tag ' + zu + '. Bitte andere Halle oder Zeit wählen.');
@@ -5431,9 +5452,11 @@ function appMixedSpeichern_(b, a) {
     if (altId) {
       alle.some(function (z, i) { if (String(z[0]).trim() !== altId) return false; idx = i; return true; });
       if (idx < 0) return appFehler_('EINGABE', 'Training nicht gefunden. Bitte neu laden.');
-      var fehler = appMixedAenderbar_(alle[idx], einsaetze[altId]);
+      var fehler = appMixedAenderbar_(alle[idx], einsaetze[altId], b);
       if (fehler) return fehler;
     }
+    var hobby = !!vorlage.weitere, weitere = hobby ? [vorlage.haupt].concat(vorlage.weitere).filter(function (n) { return n && appNorm_(n) !== appNorm_(haupt); }).join(', ') : '';
+    var von0 = idx >= 0 && /·\s*(.+)$/.exec(String(alle[idx][14] || '')), ersteller = idx < 0 ? b.name : von0 ? von0[1] : String(alle[idx][15] || '').trim() || b.name;
     var ids = {}, belegt = '';
     alle.forEach(function (z, j) {
       if (j === idx || !String(z[0]).trim()) return;
@@ -5454,8 +5477,8 @@ function appMixedSpeichern_(b, a) {
     tm.getRange(zeile, 2).setNumberFormat('dd.MM.yyyy');
     tm.getRange(zeile, 4, 1, 2).setNumberFormat('@');
     tm.getRange(zeile, 17).setNumberFormat('dd.MM.yyyy HH:mm');
-    tm.getRange(zeile, 1, 1, 17).setValues([[id, datum, ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][datum.getDay()], beginn, ende, vorlage.training, kader, APP_HALLEN_NAME[halle] || halle, halle, haupt, '',
-      'geplant', '', idx >= 0 ? alle[idx][13] : '', APP_MIXED_QUELLE, b.name, new Date()]]);
+    tm.getRange(zeile, 1, 1, 17).setValues([[id, datum, ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][datum.getDay()], beginn, ende, vorlage.training, kader, APP_HALLEN_NAME[halle] || halle, halle, haupt, weitere,
+      'geplant', '', idx >= 0 ? alle[idx][13] : '', (hobby ? APP_HOBBY_QUELLE : APP_MIXED_QUELLE) + ' · ' + ersteller, b.name, new Date()]]);
     if (idx >= 0 && id !== altId) {
       var um = {}; um[altId] = id;
       appTerminIdsUmstellen_(o, um);
@@ -5469,22 +5492,24 @@ function appMixedSpeichern_(b, a) {
   return { ok: true, id: id, text: (a.id ? 'Training geändert.' : 'Training eingetragen.') + hinweis };
 }
 
-/** Darf dieses Mixed-Training geändert/gelöscht werden? → Fehlerantwort oder null. */
-function appMixedAenderbar_(w, einsatz) {
+/** Darf diese Person das in der App angelegte Training ändern/löschen? → Fehlerantwort oder null. */
+function appMixedAenderbar_(w, einsatz, b) {
   if (!APP_MIXED_RE.test(String(w[14] || '').trim())) return appFehler_('EINGABE', 'Das reguläre Training lässt sich hier nicht ändern.');
+  if (!appHatRolle_(b, 'obmann') && appNorm_(w[9]) !== appNorm_(b.name) && !appMixedMeins_(b, { training: w[5], kader: w[6], quelle: w[14], geaendertVon: w[15] }))
+    return appFehler_('ROLLE', 'Das ändert nur, wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer oder der Obmann.');
   if (!(w[1] instanceof Date) || w[1] < appHeute_()) return appFehler_('STATUS', 'Vergangene Trainings bleiben, wie sie sind.');
   if (appFerienFest_(einsatz, w[9])) return appFehler_('STATUS', 'Es ist schon eine Vertretung, ein 2. Trainer oder eine Assistenz eingetragen. Bitte zuerst im Termin entfernen.');
   return null;
 }
 
 function appMixedLoeschen_(b, a) {
-  if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Mixed-Trainings löschen nur die Mixed-Trainer:innen.');
+  if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Trainings löschen nur Trainer:innen und der Obmann.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     var r = appTerminZeile_(tm, a.id);
     if (!r) return appFehler_('EINGABE', 'Training nicht gefunden. Bitte neu laden.');
-    var e = appEinsaetze_(o)[String(r.werte[0]).trim()], fehler = appMixedAenderbar_(r.werte, e);
+    var e = appEinsaetze_(o)[String(r.werte[0]).trim()], fehler = appMixedAenderbar_(r.werte, e, b);
     if (fehler) return fehler;
     if (e) o.getSheetByName(APP_TAB_EINSATZ).deleteRow(e.zeile);
     tm.deleteRow(r.zeile);
