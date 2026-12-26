@@ -47,7 +47,7 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(), prae: PRAE, eingaben: EING(),
         trotzdem: { ok: true, text: 'Training findet trotzdem statt.' },
         terminAbsagen: { ok: true, text: 'Training abgesagt. In deiner Stundenliste als Ausfall vermerkt.' }, terminZuruecknehmen: { ok: true, text: 'Absage zurückgenommen.' },
-        sondertag: { ok: true, text: 'Turnier eingetragen.' }, sondertagEntfernen: { ok: true, text: 'Entfernt.' },
+        sondertag: { ok: true, text: 'Turnier eingetragen.' }, terminSerie: { ok: true, eintraege: [].concat(a.tage).map((datum) => ({ datum, ok: true })) }, sondertagEntfernen: { ok: true, text: 'Entfernt.' },
         praeVorschau: { ok: true, summe: 235, einsatztage: 2, rechnungen: 1, warnungen: ['Letzte Zurückweisung: Turnier fehlt'] },
         praeUebermitteln: { ok: true, text: 'PRAE übermittelt. Der Monat ist jetzt gesperrt.' },
         belegHochladen: { ok: true, text: 'Beleg gespeichert: 12,30 €.' } }[a.aktion];
@@ -101,6 +101,15 @@ const EING = () => ({ ok: true, stand: new Date().toISOString(), gruppen: ['Klei
     const so = aufrufe.find(a => a.aktion === 'sondertag');
     ok(so && so.art === 'zusatz' && so.gruppe === 'U18' && so.beginn === '18:00' && so.datum === iso(7), name + ': Zusatztraining gesendet');
     await page.waitForFunction(() => document.getElementById('eingabenInhalt').textContent.includes('U18 18:00'), null, { timeout: 5000 });
+    { // 0.9.110: Serie
+      const vorher = await page.$('#formSonder [name=serieBis]') && !(await page.isVisible('#formSonder [name=serieBis]'));
+      await page.selectOption('#formSonder select[name=gruppe]', 'U18'); await page.fill('#formSonder input[name=datum]', iso(8)); await page.selectOption('#formSonder [name=serie]', 'woche'); await page.fill('#formSonder [name=serieBis]', iso(22));
+      ok(vorher && /3 Tage eintragen/.test(await page.textContent('#formSonder button[type=submit]')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': Sondertraining als Serie, ' + await page.textContent('#formSonder .fe-serie'));
+      await page.screenshot({ path: `${OUT}/c-${name}-serie.png` });
+      await page.click('#formSonder button[type=submit]'); await page.waitForFunction(() => /3 Termine eingetragen/.test(document.body.innerText));
+      const se = aufrufe.find((a) => a.aktion === 'terminSerie'); ok(se.art === 'sondertag' && se.daten.art === 'zusatz' && se.daten.gruppe === 'U18' && se.tage.join() === [iso(8), iso(15), iso(22)].join(), name + ': Serie gesendet ' + JSON.stringify(se));
+      await page.waitForFunction(() => document.querySelector('#formSonder') && !document.querySelector('#formSonder [name=serie]').value);
+    }
     await page.selectOption('#formSonder select[name=art]', 'ausfall');
     ok(!(await page.isVisible('#sonderZusatz')), name + ': Urlaub ohne Zeitfelder');
     ok((await page.textContent('#sonderHinweis')).includes('alle deine Gruppen'), name + ': Hinweis zum Ausfall');

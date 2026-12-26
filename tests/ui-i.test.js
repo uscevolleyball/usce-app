@@ -39,6 +39,7 @@ const news = [
         news: { ok: true, news: a.ansicht === 'obmann' ? news.concat([{ id: 'N2', art: 'info', titel: 'U18-Elternabend', datum: '', text: 'nur U18', fuer: 'U18' }]) : news,
           darfBearbeiten: a.ansicht === 'obmann', kaderListe: ['Kleinfeld', 'U18'] },
         termine: { ok: true, termine: [feier], rueckblick: [], sperren: [], ferien: [], kaderListe: [], auswahl: { kader: [], spielt: ich.spielt }, von: iso(0), bis: iso(70) },
+        terminSerie: { ok: true, eintraege: [].concat(a.tage).map((datum) => ({ datum, ok: true })) },
         newsSpeichern: { ok: true, id: 'N3', text: 'Veranstaltung angelegt.' },
         spielerRolle: { ok: true, benutzer: Object.assign({}, ich, { rollen: ich.rollen.concat(['spieler']) }), text: 'Spieler-Ansicht eingeschaltet.' },
         zusage: { ok: true, antwort: 'zu', text: 'Zugesagt.' } }[a.aktion];
@@ -77,6 +78,16 @@ const news = [
     await page.click('#knopfNewsNeu');
     await page.waitForSelector('#formNews');
     ok((await page.$$eval('#formNews input[name=kader]', xs => xs.map(x => x.value))).join() === 'Kleinfeld,U18', name + ': Kader-Auswahl aus der Antwort');
+    { // 0.9.110: Serie, nicht bei „Info“
+      await page.fill('#formNews [name=titel]', 'Stammtisch'); await page.fill('#formNews [name=datum]', iso(20)); await page.selectOption('#formNews [name=serie]', 'woche'); await page.fill('#formNews [name=serieBis]', iso(34));
+      ok(/3 Termine eintragen/.test(await page.textContent('#formNews button[type=submit]')), name + ': Veranstaltung als Serie');
+      await page.click('#formNews button[type=submit]'); await page.waitForFunction(() => /Datum und Beginn/.test(document.querySelector('#formNews .meldung').textContent)); await page.fill('#formNews [name=von]', '19:00');
+      await page.screenshot({ path: `${OUT}/i-${name}-serie.png` });
+      await page.click('#formNews button[type=submit]'); await page.waitForFunction(() => /3 Termine eingetragen/.test(document.body.innerText));
+      const se = aufrufe.find((a) => a.aktion === 'terminSerie'); ok(se.art === 'veranstaltung' && se.daten.titel === 'Stammtisch' && !('datum' in se.daten) && se.tage.join() === [iso(20), iso(27), iso(34)].join(), name + ': Serie gesendet');
+      await page.waitForFunction(() => !document.querySelector('#formNews') && document.querySelector('#knopfNewsNeu')); await page.waitForTimeout(900); await page.click('#knopfNewsNeu'); await page.waitForSelector('#formNews');
+      await page.selectOption('#formNews [name=art]', 'info'); ok(!(await page.isVisible('#formNews [name=serie]')), name + ': Info ohne Serie'); await page.selectOption('#formNews [name=art]', 'veranstaltung');
+    }
     await page.fill('#formNews [name=titel]', 'Vereinsturnier');
     await page.fill('#formNews [name=datum]', iso(20));
     await page.fill('#formNews [name=von]', '10:00');
