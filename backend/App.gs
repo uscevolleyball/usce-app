@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.109',
+  VERSION: '0.9.110',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -250,6 +250,7 @@ function appAusfuehren_(a) {
     case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
     case 'ferienSerie': return appMitSitzung_(a.token, function (b) { return appFerienSerie_(b, a); });   // 0.9.73
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
+    case 'terminSerie': return appMitSitzung_(a.token, function (b) { return appTerminSerie_(b, a); });   // 0.9.110
     case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appMixedSpeichern_(b, a); });   // 0.9.60
     case 'mixedLoeschen': return appMitSitzung_(a.token, function (b) { return appMixedLoeschen_(b, a); });
     case 'teameventSpeichern': return appMitSitzung_(a.token, function (b) { return appTeameventSpeichern_(b, a); });   // 0.9.78

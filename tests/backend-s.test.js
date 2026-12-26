@@ -453,7 +453,7 @@ BN.setze(2, 14, 'Darf anlegen'); const bz = (n) => BN.z.findIndex((x) => x[1] ==
 r = termineVon(toni); pruef(r.mixed && r.mixed.vorlagen.map((x) => x.training).join() === 'Hobby Kraiwiesen,Hobby Mixed,Mixedliga' && ['Trainer Toni', 'Rechte Rita', 'Muster Max', 'Obermann Paul'].every((n) => r.mixed.trainer.includes(n)) && !r.mixed.trainer.includes('Huber Sepp') && r.mixed.feiertage['2027-01-06'] && r.mixed.vorlagen[1].halle === 'VSE', JSON.stringify(r.mixed));
 pruef(termineVon(basti).mixed && !termineVon(sepp, { ansicht: 'spieler', spieler: true }).mixed && !call(Object.assign({}, mx, { token: sepp })).ok, 'reine Spieler:innen nicht');
 const mxNein = (x, re) => { const a = call(Object.assign({}, mx, x)); pruef(!a.ok && re.test(a.text), JSON.stringify(x) + JSON.stringify(a)); };
-mxNein({ datum: '2027-01-06' }, /Feiertag/); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-05-10' }, /10 Wochen/); mxNein({ training: 'Kleinfeld', kader: ['U13'] }, /Liste/); mxNein({ kader: ['U13'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
+mxNein({ datum: '2027-01-06' }, /Feiertag/); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-09-10' }, /bis 31\.0?8\./); mxNein({ training: 'Kleinfeld', kader: ['U13'] }, /Liste/); mxNein({ kader: ['U13'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
 r = call(mx); const mz = zeile(r.id); pruef(r.ok && mz[6] === '1LL Mixed' && mz[14] === 'Mixed-Training (App) · Trainer Toni' && mz[15] === 'Trainer Toni' && !obmann['App-Einsätze'].z.some((x) => x[0] === r.id), JSON.stringify([r, mz])); let mid = r.id;
 mxNein({ beginn: '21:00', haupt: 'Rechte Rita', kader: ['2LL Mixed'] }, /In dieser Halle/); mxNein({ halle: 'VSE' }, /Trainer Toni ist/); mxNein({ halle: 'VSE', haupt: 'Rechte Rita' }, /Kader hat/);
 t = termineVon(rita).termine.find((x) => x.id === mid); pruef(t && t.kannMixed && t.meins && !t.kannAbsagen && !('quelle' in t), 'die anderen Mixed-Trainer:innen sehen es'); pruef(!termineVon(philipp).termine.some((x) => x.id === mid), 'andere Trainer:innen nicht');
@@ -462,6 +462,17 @@ r = call(Object.assign({}, mx, { token: rita, id: mid, beginn: '19:00', kader: [
 pruef(!call(Object.assign({}, mx, { id: 'v1' })).ok && !call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: 'v1' }).ok && zeile('v1'), 'reguläre Trainings tabu');
 r = call({ aktion: 'sperreSpeichern', token: philipp, ansicht: 'obmann', datum: '2027-01-11', hallen: ['MSE'], von: '', bis: '', grund: 'Fest' }); pruef(zeile(mid)[11] === 'entfällt', 'Hallensperre trifft auch Mixed');
 r = call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: mid }); pruef(r.ok && !zeile(mid), JSON.stringify(r));
+{ // 0.9.110: Serie in jedem Terminformular (außer Spieltage und Teamevents)
+  const daten = { training: 'Hobby Mixed', kader: ['1LL Mixed'], beginn: '20:00', ende: '22:00', halle: 'VSE', haupt: 'Trainer Toni', id: 'v1' }, se = (x) => call(Object.assign({ aktion: 'terminSerie', token: toni, ansicht: 'trainer', art: 'mixed', daten, tage: ['2027-02-15'] }, x));
+  const vor = call({ aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', ...daten, id: '', datum: '2027-02-08' }); pruef(vor.ok, JSON.stringify(vor));
+  const a = se({ tage: ['2027-02-15', '2027-02-08', '2027-01-06', '2027-02-15', '2027-04-19', '2027-09-13'] });
+  pruef(a.ok && a.eintraege.map((e) => e.datum + e.ok).join() === '2027-01-06false,2027-02-08false,2027-02-15true,2027-04-19true,2027-09-13false' && /Feiertag/.test(a.eintraege[0].text) && /In dieser Halle/.test(a.eintraege[1].text) && a.text === '2 Termine eingetragen.', JSON.stringify(a));
+  pruef(a.eintraege.filter((e) => e.ok).every((e) => zeile(e.id)[14] === 'Mixed-Training (App) · Trainer Toni') && zeile('v1'), 'Serie steht im Tab, eine mitgeschickte ID ändert nichts');
+  pruef(termineVon(toni).termine.some((x) => x.id === a.eintraege[2].id), 'Serie sofort im Kalender');
+  pruef(se({ tage: [] }).fehler === 'EINGABE' && se({ tage: Array.from({ length: 11 }, (_, i) => '2027-02-' + (10 + i)) }).fehler === 'EINGABE' && ['teamevent', 'spieltag', ''].every((art) => se({ art }).fehler === 'EINGABE'), 'Grenzen; Teamevents und Spieltage nie als Serie');
+  const nein = se({ token: sepp }); pruef(!nein.ok || nein.eintraege.every((e) => !e.ok), 'reine Spieler:innen nicht');
+  [vor.id].concat(a.eintraege.filter((e) => e.ok).map((e) => e.id)).forEach((id) => pruef(call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id }).ok, 'aufgeräumt'));
+}
 // Anwesenheit: Trainings in den Ferien zählen nicht (Herbstferien 27.–31.10.), reguläre schon
 ML.z.push(['Aktiv', true, 'Mia', 'Mix', 2000, '', '1LL Mixed', '', 'mia@example.org', '', '', '', '', false, false, false, false, false, 'M0090', '']);
 const alt = (id, d, tr, k, q) => TM.z.push([id, d, 'Mi', '19:00', '21:00', tr, k, 'VS Eugendorf', 'VSE', 'Trainer Toni', '', 'geplant', '', '', q, 'x', '']);

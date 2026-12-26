@@ -19,7 +19,7 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
   const browser = await chromium.launch();
   await Promise.all([['promax', { ...devices['iPhone 14 Pro Max'] }, 'dunkel'], ['klein', { ...devices['iPhone SE'] }, 'hell'], ['pc', { viewport: { width: 1280, height: 900 } }, 'dunkel']].map(async ([name, opt, thema]) => {
     const auf = async (darf) => {
-      const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', termine: [zeile('r1', { datum: '2027-01-14', beginn: '20:30', ende: '22:00', training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE', haupt: 'Bergmann Bea' })] };
+      const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' }), s = { aufrufe: [], fehler: [], ablehnen: '', belegt: [], termine: [zeile('r1', { datum: '2027-01-14', beginn: '20:30', ende: '22:00', training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE', haupt: 'Bergmann Bea' })] };
       await ctx.addInitScript((x) => { for (const k in x) if (localStorage.getItem(k) === null) localStorage.setItem(k, x[k]); },
         { 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'trainer', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(TR), 'usce.mitgliedFrage': 'nein', 'usce.sprache': 'de', 'usce.thema': thema });
       s.page = await ctx.newPage(); s.page.on('pageerror', (e) => s.fehler.push(e.message));
@@ -29,11 +29,12 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
         const a = JSON.parse(r.request().postData()); s.aufrufe.push(a);
         let x = { ok: true };
         if (a.aktion === 'ich') x = { ok: true, benutzer: TR };
-        if (a.aktion === 'termine') x = { ok: true, termine: s.termine, rueckblick: [], von: '2026-12-23', bis: '2027-03-03', sperren: [], ferien: [], kaderListe: ['1LL Mixed'], trainerListe: MIXED.trainer, ...(darf ? { mixed: MIXED, teamevent: { bis: '2027-08-31' } } : {}) };
+        if (a.aktion === 'termine') x = { ok: true, termine: s.termine, rueckblick: [], von: '2026-12-23', bis: '2027-03-03', sperren: [{ datum: '2027-01-20', halle: 'VSE' }], ferien: [], kaderListe: ['1LL Mixed'], trainerListe: MIXED.trainer, ...(darf ? { mixed: MIXED, teamevent: { bis: '2027-08-31' } } : {}) };
         if (a.aktion === 'news') x = { ok: true, news: [], punkte: [] };
         if (a.aktion === 'terminExtras') x = { ok: true, fahrten: [], chat: [] };
         if (a.aktion === 'mixedSpeichern' && s.ablehnen) x = { ok: false, fehler: 'BELEGT', text: s.ablehnen };
         else if (a.aktion === 'mixedSpeichern') { const id = 'mx_' + a.datum + a.beginn.replace(':', ''); s.termine = s.termine.filter((t) => t.id !== a.id).concat(zeile(id, a, { kannMixed: true })); x = { ok: true, id, text: 'Training eingetragen.' }; }
+        if (a.aktion === 'terminSerie') { x = { ok: true, eintraege: a.tage.map((datum) => { if (s.belegt.includes(datum)) return { datum, ok: false, text: 'In dieser Halle ist schon U18.' }; const id = 'se_' + datum; s.termine = s.termine.concat(zeile(id, { ...a.daten, datum }, { kannMixed: true })); return { datum, ok: true, id }; }) }; }
         if (a.aktion === 'mixedLoeschen') { s.termine = s.termine.filter((t) => t.id !== a.id); x = { ok: true, text: 'Training gelöscht.' }; }
         await r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
       });
@@ -60,6 +61,20 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     ok(await p.$eval('[name=beginn]', (x) => x.value) === '19:00' && !(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: abgelehnt, Eingaben bleiben`);
     s.ablehnen = ''; await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); await p.waitForSelector('[data-termin="mx_2027-01-111900"]');
     const a = s.aufrufe.filter((x) => x.aktion === 'mixedSpeichern').pop(); ok(a.kader.join() === '1LL Mixed' && a.id === '' && a.halle === 'VSE', `${name}: gespeichert und im Kalender`);
+    // 0.9.110: Serie
+    const serie = () => p.$eval('.fe-serie', (x) => x.textContent);
+    await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); ok(!(await p.isVisible('[name=serieBis]')) && !(await p.isVisible('.fe-wochentage')), `${name}: Standard ist ein einzelner Tag`);
+    await p.fill('#formMixed [name=datum]', '2027-01-06'); await p.check('#formMixed [name=kader][value="1LL Mixed"]');
+    await p.selectOption('[name=serie]', 'woche'); await p.click('.fe-speichern'); await meldung('bis wann');
+    await p.fill('[name=serieBis]', '2027-02-03'); ok(/^4 Termine: Mi\. 6\.1\., Mi\. 13\.1\., Mi\. 27\.1\., Mi\. 3\.2\. · Ausgelassen: Mi\. 20\.1\. \(Halle gesperrt\)$/.test(await serie()) && /4 Trainings eintragen/.test(await p.textContent('.fe-speichern')), `${name}: wöchentlich ${await serie()}`);
+    await p.selectOption('[name=serie]', 'tage'); await p.click('[data-wt="5"]'); ok(/^9 Termine: Mi\. 6\.1\. bis Mi\. 3\.2\.|^8 Termine/.test(await serie()) && await p.$eval('.fe-dialog', (d) => d.scrollWidth <= d.clientWidth + 1), `${name}: mehrere Wochentage ${await serie()}`);
+    await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-serie.png` });
+    s.belegt = ['2027-01-13']; await p.click('.fe-speichern'); await p.waitForSelector('.serie-ergebnis'); const teile = s.aufrufe.filter((x) => x.aktion === 'terminSerie');
+    ok(teile.map((x) => x.tage.length).join() === '5,3' && teile.every((x) => x.art === 'mixed' && !('id' in x.daten) && !('datum' in x.daten)) && /7 von 8 eingetragen/.test(await p.textContent('.serie-ergebnis')) && /13\.1\..*schon U18/.test(await p.textContent('.serie-ergebnis li')), `${name}: in Teilen gesendet, belegter Tag genannt`);
+    await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-ergebnis.png` });
+    await p.click('.serie-ergebnis button'); await p.waitForSelector('[data-termin="se_2027-01-27"]', { state: 'attached' }); ok(!(await p.$('dialog[open]')), `${name}: Serie im Kalender`);
+    s.belegt = ['2027-01-13']; await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); await p.fill('#formMixed [name=datum]', '2027-01-13'); await p.check('#formMixed [name=kader][value="1LL Mixed"]'); await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-01-14'); await p.click('.fe-speichern'); await meldung('Nichts eingetragen.*schon U18'); ok(!(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: ging nichts, bleibt das Formular offen`);
+    await p.click('.fe-dialog .fb-zu'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); s.termine = s.termine.filter((t) => !/^se_/.test(t.id));
     // Stift nur beim selbst angelegten Training
     await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')), `${name}: reguläres Training ohne Stift`);
     await p.goto(URL0 + '#termine/mx_2027-01-111900'); await p.waitForSelector('.td-stift'); await p.click('.td-stift'); await p.waitForSelector('#formMixed');
