@@ -118,6 +118,32 @@ pruef(!call({ aktion: 'zusageSetzen', token: philipp, ansicht: 'trainer', id: 'm
   pruef(call({ aktion: 'zusageSetzen', token: toni, ansicht: 'trainer', id: 'mh', k: kk, antwort: 'zu' }).fehler === 'ROLLE' && call({ aktion: 'zusageSetzen', token: uwe, ansicht: 'spieler', id: 'mh', k: kk, antwort: 'zu' }).fehler === 'ROLLE', 'Fremde und Mitglieder dürfen nicht');
   ZU.z.length = n; props.ZUSAGE_STANDARD = alt; neu();
 }
+// ── 0.9.109: Teamevent – Absagen und Mitglieder ohne Antwort aus allen gewählten Kadern, eintragen und zurück ──
+{
+  const alt = props.ZUSAGE_STANDARD, k2 = 'Hobby Test', nT = TM.z.length, nZ = ZU.getLastRow();
+  TM.z.push(['mk', plus(12), 'Di', '18:00', '20:00', k2, k2, '', '', 'Trainer Toni', '', 'geplant', '', '', 'Regel', '', '']); neu();
+  const ev = call({ aktion: 'teameventSpeichern', token: philipp, beschreibung: 'Weihnachtsfeier', datum: iso(plus(9)), beginn: '18:00', kader: ['U18', k2] }); pruef(ev.ok, JSON.stringify(ev)); neu();
+  const hole = (tok, x) => { const r = call(Object.assign({ aktion: 'termine', token: tok, ansicht: 'trainer' }, x)), t = r.termine.find((y) => y.id === ev.id); return { r, t, offen: t && t.pool ? t.pool.map((i) => r.pool[i].n).sort() : null }; };
+  const setze = (tok, n, antwort, x) => { const h = hole(philipp), p = (h.t.zusagen ? h.t.zusagen.koepfe : []).concat((h.t.pool || []).map((i) => h.r.pool[i])).find((y) => y.n === n); return call(Object.assign({ aktion: 'zusageSetzen', token: tok, ansicht: 'trainer', id: ev.id, k: p.k, antwort }, x)); };
+  let h = hole(philipp); gleich(h.offen, ['Edi', 'Eva', 'Tom', 'Uwe'], 'Teamevent: alle ohne Antwort, auch bei automatischer Zusage im Training'); pruef(h.t.kannUmtragen, 'wer es angelegt hat, darf eintragen');
+  pruef(hole(toni).t.kannUmtragen, 'Haupttrainer:in eines gewählten Kaders darf eintragen'); pruef(hole(basti, { ansicht: 'obmann', alle: true }).t.kannUmtragen, 'Obmann darf eintragen');
+  const mit = hole(uwe, { spieler: true, ansicht: 'spieler' }); pruef(!mit.t.pool && !mit.t.kannUmtragen && !mit.r.pool, 'Mitglieder sehen die Liste nicht');
+  pruef(setze(uwe, 'Tom', 'zu').fehler === 'ROLLE', 'Mitglieder dürfen nicht eintragen');
+  const pn = pushes.length; r = setze(philipp, 'Tom', 'ab', { grund: 'krank' }); neu();
+  pruef(r.ok && ZU.z[ZU.getLastRow() - 1].slice(0, 7).join('|') === [ev.id, iso(plus(9)).split('-').reverse().join('.'), 'Teamevent: Weihnachtsfeier', 'Eltern Tom', 'mama@example.org', 'ab', 'eingetragen von Obermann Paul'].join('|'), 'Zeile ' + JSON.stringify(ZU.z[ZU.getLastRow() - 1]));
+  pruef(pushes.length === pn + 1 && pushes.at(-1).an.join() === 'mama@example.org' && obmann['App-Protokoll'].z.at(-1)[3] === 'Teamevent: Weihnachtsfeier', 'Nachricht und Protokoll');
+  r = setze(toni, 'Uwe', 'zu'); pruef(r.ok, JSON.stringify(r)); neu(); h = hole(philipp); gleich([h.offen, h.t.zusagen.zu, h.t.zusagen.ab], [['Edi', 'Eva'], ['Ulm Uwe'], ['Eltern Tom']], 'jede Person genau einmal');
+  pruef(hole(uwe, { spieler: true, ansicht: 'spieler' }).t.meineAntwort === 'zu', 'Uwe sieht die eingetragene Zusage');
+  r = sage(uwe, ev.id, 'ab', { grund: 'urlaub' }); pruef(r.ok && ZU.getLastRow() === nZ + 2, 'Uwe ändert dieselbe Zeile'); neu();
+  r = setze(philipp, 'Tom', 'offen'); pruef(r.ok && r.antwort === '', JSON.stringify(r)); neu(); gleich(hole(philipp).offen, ['Edi', 'Eva', 'Tom'], 'zurück auf ohne Antwort');
+  // Vereinsfeste bleiben wie bisher, unbekannte Termine werden abgelehnt
+  const NW = obmann['App-News'].z, zeile = NW.find((x) => 'V|' + x[0] === ev.id), kTom = hole(philipp).r.pool.find((x) => x.n === 'Tom').k; zeile[1] = 'Veranstaltung'; neu();
+  pruef(!hole(basti, { ansicht: 'obmann', alle: true }).t.pool && call({ aktion: 'zusageSetzen', token: philipp, id: ev.id, k: kTom, antwort: 'zu' }).fehler === 'EINGABE', 'nur Teamevents');
+  zeile[1] = 'Teamevent'; zeile[11] = 'Trainer Toni'; TM.z.length = nT; neu();
+  // Anlegende:r ohne eigenes Training im Kader darf, sonst zählt nur Haupttrainer:in oder Obmann
+  pruef(hole(toni).t.kannUmtragen && setze(toni, 'Tom', 'zu').ok, 'angelegt für einen fremden Kader');
+  NW.splice(NW.indexOf(zeile), 1); ZU.z.length = nZ; props.ZUSAGE_STANDARD = alt; neu();
+}
 // ── Turnier des Kaders ──
 const JK = obmann['JK-Daten'].z, tag = iso(plus(14)); JK.find((x) => String(x[0]).includes(iso(plus(14)).split('-').reverse().join('.')))[1] = 'U18'; neu();
 t = alsTrainer('T|' + tag + '|U18'); gleich(z(t), [ALLE, []], 'Turnier'); pruef(t.standard === 'zu', 'Turnier markiert');

@@ -200,7 +200,8 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Tag, Woche oder Monat – wie du magst.' }] },
   { id: 't-umtragen', kapitel: 'trainer', titel: 'Zu- und Absagen eintragen (ziehen)', seiten: [],
     text: ['Im Termin stehen unter den Zusagen die Absagen und darunter alle aus dem Kader, die noch <strong>ohne Antwort</strong> sind. Gibt dir z. B. ein Elternteil Bescheid, trägst du es selbst ein: Bild <strong>gedrückt halten</strong> und zu <strong>„Zusagen“</strong> oder <strong>„Absagen“</strong> ziehen, zurück genauso. Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
-      'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.'],
+      'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.',
+      'Bei Turnieren und <strong>Teamevents</strong> geht es genauso. Beim Teamevent stehen alle Mitglieder der gewählten Kader in der Liste. Eintragen kann, wer es angelegt hat, die Haupttrainer:innen dieser Kader und der Obmann.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.td-koepfe[data-zone="zu"]', text: 'Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen. Darunter stehen alle, die noch nicht geantwortet haben.' }] },
   { id: 't-absagen', kapitel: 'trainer', titel: 'Training absagen, Vertretung, Assistenz', seiten: [],
@@ -220,6 +221,7 @@ const THEMEN = [
   { id: 't-teamevent', kapitel: 'trainer', titel: 'Teamevent anlegen', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Teamevent“</strong>. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig. Alle Mitglieder und Haupttrainer:innen der gewählten Kader bekommen sofort eine Einladung aufs Handy, wenn sie Benachrichtigungen eingeschaltet haben.',
       'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Spielst du selbst in einem der Kader, geht das auch in der Traineransicht. Stunden für die PRAE entstehen dadurch keine.',
+      'Im Teamevent siehst du Zusagen, Absagen und alle <strong>ohne Antwort</strong>. Gibt dir jemand Bescheid, hältst du das Bild gedrückt und ziehst es zu „Zusagen“ oder „Absagen“.',
       'Ändern oder löschen: Teamevent öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, und der Obmann. Kommt dabei ein Kader dazu, wird nur dieser neu eingeladen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
   { id: 't-mixed', kapitel: 'trainer', titel: 'Mixed- oder Hobby-Training anlegen', seiten: [],
@@ -767,7 +769,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.108', woche: '2026-12-21', punkte: [
+  { version: '0.9.109', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -794,7 +796,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
     { kapitel: 'trainer', text: 'Neu für alle Trainer:innen: Mit „+ Mixed / Hobby-Training“ im Reiter Termine legst du Trainings für 1LL Mixed, 2LL Mixed oder Hobby Kraiwiesen an. Ferientrainings vom Obmann haben Vorrang.', thema: 't-mixed' },
-    { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Termin siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },
+    { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Training, Turnier oder Teamevent siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Aufgeräumt: „Sondertrainings & Beleg“ ist jetzt ein Reiter im Stapel „Abrechnung“, oben schaltest du um. Bist du fürs Buffet zuständig, findest du es bei „Spieltage“.', thema: 't-beleg' },
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
     { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
