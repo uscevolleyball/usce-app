@@ -48,7 +48,7 @@
     'Schon bestätigt? Neu laden': 'Already confirmed? Reload', 'Reaktivierung bestätigen': 'Confirm reactivation', 'Bestätigen': 'Confirm', 'Ablehnen': 'Decline', 'Noch nicht bestätigt.': 'Not confirmed yet.',
     'Trikot-Varianten': 'Jersey designs', 'Nummernvergabe': 'Number assignment',
     // 0.9.78: Teamevents
-    'Teamevent': 'Team event', 'Teilen': 'Share', 'Ende (optional)': 'End (optional)', 'Ort (optional)': 'Location (optional)', 'Für welche Kader?': 'For which squads?', 'Mehrere möglich': 'Several possible', 'Anlegen': 'Create',
+    'Teamevent': 'Team event', 'Mixed / Hobby-Training': 'Mixed / hobby training', 'Teilen': 'Share', 'Ende (optional)': 'End (optional)', 'Ort (optional)': 'Location (optional)', 'Für welche Kader?': 'For which squads?', 'Mehrere möglich': 'Several possible', 'Anlegen': 'Create',
     // 0.9.91: Einführung
     'Kinder': 'Children', 'Fertig': 'Done', 'Kurz durch die App': 'A quick tour', 'Schön, dass du uns unterstützt!': 'Great that you support us!', 'Einführung nochmal starten': 'Restart the introduction',
     // Menü
