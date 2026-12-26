@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.107';
+const APP_VERSION = '0.9.108';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3006,8 +3006,8 @@ function termineLaden(b) {
       ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
-          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed-Training</button>` : ''}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
+          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed / Hobby-Training</button>` : ''}
           ${inhalt}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
@@ -3029,7 +3029,7 @@ function termineLaden(b) {
       gestellt = true;
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
     }
-    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r.mixed, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
+    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
     if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
@@ -3083,7 +3083,7 @@ function termineLaden(b) {
     ziel.querySelectorAll('[data-bearbeiten]').forEach((k) => k.addEventListener('click', () => {
       const t = alleTermine(r).find((x) => x.id === k.dataset.bearbeiten);
       if (t && t.ferientraining && t.datum >= heuteIso() && darfTerminBearbeiten(t)) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings ändert der Obmann im Ferienplan
-      if (t && t.kannMixed && r.mixed) { mixedDialog(t, r.mixed); return; }   // 0.9.60
+      if (t && t.kannMixed && r.mixed) { mixedDialog(t, r); return; }   // 0.9.60
       if (t && t.kannTeamevent && r.teamevent) { teameventDialog(t, r); return; }   // 0.9.78
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
