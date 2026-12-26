@@ -2242,12 +2242,14 @@ function appNewsFuer_(n, b, modus) {
 }
 
 /** Veranstaltungen als Termine (für appTermine_ und den Kalender-Abo). */
-function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen) {
+function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen, pool) {
   var heute = appHeute_();
   return appNewsLesen_(o).filter(function (n) {
     if (n.art !== 'veranstaltung') return false;
     var d = appDatum_(n.datum);
-    return d >= ab && d <= bis && appNewsFuer_(n, b, modus);
+    if (d < ab || d > bis) return false;
+    // 0.9.109: Haupttrainer:innen der gewählten Kader sehen das Teamevent auch, wenn sie den Kader nicht unter „Meine Trainings“ ausgewählt haben (eingeladen werden sie ohnehin)
+    return appNewsFuer_(n, b, modus) || (n.team && modus === 'trainer' && appTeameventUmtragen_(o, n, b));
   }).map(function (n) {
     var t = { id: 'V|' + n.id, typ: 'verein', datum: n.datum, tag: '', beginn: n.von, ende: n.bis || n.von, training: n.titel,
       kader: n.alle ? 'Alle' : n.kader.join(', '), ort: n.ort, adresse: n.adresse, halle: '', haupt: '', status: 'geplant', grund: '',
@@ -2266,6 +2268,12 @@ function appVeranstaltungsTermine_(o, b, ab, bis, modus, zusagen) {
       t.kannZusagen = !t.vergangen && !appTerminBegonnen_(t);
     }
     if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');   // 0.9.81: Köpfe wie bei Trainings
+    // 0.9.109 (Basti 26.12.): Teamevents wie Trainings – alle aus den gewählten Kadern ohne Antwort, von dort eintragen
+    if (n.team && pool && modus !== 'spieler' && appDatum_(n.datum).getTime() >= heute.getTime() - APP_RUECKBLICK_TAGE * 86400000 && appTeameventUmtragen_(o, n, b)) {
+      var frei = appPool_(o, t, zs, '', pool);
+      if (frei && frei.length) t.pool = frei;
+      if (zs.length || t.pool) t.kannUmtragen = true;
+    }
     return t;
   });
 }
@@ -2409,6 +2417,14 @@ function appNewsLoeschen_(b, a) {
 
 function appTeameventDarf_(b) { return !b.nurLesen && (appHatRolle_(b, 'trainer') || appHatRolle_(b, 'obmann')); }
 function appTeameventMeins_(n, b) { return appTeameventDarf_(b) && (appHatRolle_(b, 'obmann') || appNorm_(n.erstelltVon) === appNorm_(b.name)); }
+
+/** 0.9.109: Zu-/Absagen anderer eintragen darf, wer das Teamevent angelegt hat, der Obmann und die Haupttrainer:innen der gewählten Kader. */
+function appTeameventUmtragen_(o, n, b) {
+  if (!appTeameventDarf_(b)) return false;
+  if (appTeameventMeins_(n, b)) return true;
+  var haupt = appKaderHaupt_(o), name = appNorm_(b.name);
+  return n.kader.some(function (k) { return (haupt[k] || []).some(function (x) { return appNorm_(x) === name; }); });
+}
 
 /** Letzter wählbarer Tag: so weit zeigt der Kalender (31. August, mindestens 42 Tage). */
 function appTeameventBis_() {
@@ -6331,6 +6347,11 @@ function appZusageSetzen_(b, a) {
     var darf = (appHatRolle_(b, 'obmann') && !b.nurLesen) || (appKaderHaupt_(o)[kader] || []).concat([e.gefuehrtVon || ''], e.assistenz || [])
       .some(function (n) { return n && appNorm_(n) === name; });
     if (!darf) return appFehler_('ROLLE', 'Das können nur Trainer:innen dieses Kaders oder der Obmann.');
+  } else if (/^V\|/.test(id)) {   // 0.9.109: Teamevent
+    var n = appNewsLesen_(o).filter(function (x) { return x.team && 'V|' + x.id === id; })[0];
+    if (!n) return appFehler_('EINGABE', 'Teamevent nicht gefunden. Bitte neu laden.');
+    if (!appTeameventUmtragen_(o, n, b)) return appFehler_('ROLLE', 'Das können nur Trainer:innen dieser Kader oder der Obmann.');
+    iso = n.datum; titel = n.titel; termin = { id: id, datum: iso, beginn: n.von, training: n.titel, kader: n.kader.join(', '), haupt: '' };
   } else {
     var t = appTerminZeile_(o.getSheetByName('Termine'), id);
     if (!t) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
