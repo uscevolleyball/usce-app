@@ -2543,6 +2543,8 @@ details.mg-weitere { border: 0; padding: 0; }
 #mgUebersicht { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .mg-titel { margin: 6px 0 -4px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .mg-titel small { font-size: .85rem; font-weight: 400; color: var(--text-leise); }
+.mg-kader h3.mg-titel { margin: 16px 0 8px; }
+.mg-kader h3.mg-titel:first-child { margin-top: 4px; }
 .mg-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .mg-kacheln .kader-knopf { display: grid; justify-items: center; gap: 1px; padding: 10px 6px; min-height: 84px; margin: 0; border-radius: 18px; }
 .mg-kacheln .kader-knopf:not(.aktiv) { color: var(--text); }
