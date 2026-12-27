@@ -226,8 +226,9 @@ const THEMEN = [
       'Im Teamevent siehst du Zusagen, Absagen und alle <strong>ohne Antwort</strong>. Gibt dir jemand Bescheid, hältst du das Bild gedrückt und ziehst es zu „Zusagen“ oder „Absagen“.',
       'Ändern oder löschen: Teamevent öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, und der Obmann. Kommt dabei ein Kader dazu, wird nur dieser neu eingeladen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
-  { id: 't-mixed', kapitel: 'trainer', titel: 'Termin anlegen: Training für jeden Kader', seiten: [],
-    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht direkt unter „+ Teamevent“ der Knopf <strong>„+ Termin“</strong>. Damit legst du ein Training für jeden Kader aus dem Tab „Trainings“ an, auch für Mixed und Hobby Kraiwiesen: Training, Tag, Uhrzeit und Halle wählen, Trainer:innen und Kader anhaken und <strong>Eintragen</strong>. Es steht danach auch bei den Spieler:innen dieser Kader.',
+  { id: 't-mixed', kapitel: 'trainer', titel: 'Termin anlegen: Training oder Spieltag', seiten: [],
+    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht direkt unter „+ Teamevent“ der Knopf <strong>„+ Termin“</strong>. Zuerst wählst du <strong>Training</strong> oder <strong>Spieltag</strong>. Mit „Training“ legst du ein Training für jeden Kader aus dem Tab „Trainings“ an, auch für Mixed und Hobby Kraiwiesen: Training, Tag, Uhrzeit und Halle wählen, Trainer:innen und Kader anhaken und <strong>Eintragen</strong>. Es steht danach auch bei den Spieler:innen dieser Kader.',
+      '<strong>Spieltag:</strong> Tag wählen, <strong>Heimspiel</strong> (VS oder MS Eugendorf) oder <strong>Auswärts</strong> mit dem Ort, dazu Spielbeginn, Treffpunkt und Kader, wenn du magst auch Gegner und Bezeichnung. Ein Spieltag ist immer einmalig. Spieltage bezahlter Kader bestätigt der Obmann, bis dahin stehen sie grau im Kalender. Der Spieltag steht danach bei den Terminen, im Reiter Spieltage und bei Heimspielen auch bei Events und im Buffet.',
       '<strong>Mehrere Kader gemeinsam:</strong> Du kannst beliebig viele Kader anhaken, auch aus verschiedenen Trainings, z. B. 2LL Mixed und Hobby Kraiwiesen. Der Termin heißt wie das oben gewählte Training. Ist ein bezahlter Kader dabei, zählt dessen Training: Der Obmann bestätigt, und die Stunden kommen einmal in die PRAE.',
       '<strong>Der Obmann bestätigt</strong> Termine bezahlter Kader und alle Serien. Frag vorher bei ihm nach, ob die Halle frei ist, und tippe dann auf <strong>Beim Obmann anfragen</strong>. Er bekommt eine Nachricht, prüft und bestätigt. Bis dahin steht der Termin grau mit dem Siegel „Nicht freigegeben“ im Kalender, Zu- und Absagen gehen noch nicht. Nach der Bestätigung bekommen du und der betroffene Kader eine Nachricht. Oben im Reiter Termine siehst du deine Anfragen und kannst sie zurückziehen. Einzelne Termine für Mixed und Hobby Kraiwiesen gelten sofort.',
       '<strong>Einzelner Termin:</strong> Ist der Kader bezahlt, kommen die Stunden mit der Bestätigung in die PRAE der Haupttrainerin bzw. des Haupttrainers und der weiteren Trainer:innen, die du anhakst. Steht in deren Trainerdatei an dem Tag schon eine andere Zeit für diese Gruppe, sagt es die App, dann bitte dort ergänzen. Mixed und Hobby Kraiwiesen haben keine Stunden.',
@@ -236,7 +237,7 @@ const THEMEN = [
       'Bei Mixed und Hobby Kraiwiesen hakst du unter <strong>Trainer:innen 🔑</strong> an, wer den Hallenschlüssel hat, eine oder mehrere Personen. Sie stehen gleichberechtigt mit 🔑 im Termin und können ihn absagen. Hakst du bei Mixed niemanden an, wählst du darunter eine Haupttrainerin oder einen Haupttrainer.',
       'Termine gehen bis zum Saisonende (31. August), aber nicht an Feiertagen. Ist zur selben Zeit die Halle belegt, jemand eingeteilt oder der Kader schon dran, lehnt die App den Termin ab und nennt den Grund.',
       'Einzelnen Termin ändern oder löschen: Training öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer, Trainer:innen mit 🔑 und der Obmann, bei Mixed auch das Mixed-Team untereinander. Änderungen bei bezahlten Kadern bestätigt wieder der Obmann, dann ziehen die Stunden in der PRAE mit. Ist schon eine Vertretung eingetragen, diese zuerst im Termin entfernen.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#mixedPlus', text: 'Hier legst du ein Training für jeden Kader an, einzeln oder als Serie.' }] },
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#mixedPlus', text: 'Hier legst du ein Training (einzeln oder als Serie) oder einen Spieltag an.' }] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab, dazu, ob dein Kader zusagen oder absagen muss – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
@@ -282,10 +283,11 @@ const THEMEN = [
     text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren). Trainings in den Ferien zählen nicht.', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],
     tour: [{ seite: 'anwesenheit', ansicht: 'trainer', ziel: '#anwInhalt', text: 'Anwesenheit je Kader und Person.' }] },
   { id: 't-spieltage', kapitel: 'trainer', titel: 'Spieltage eintragen, Livestream-Link', seiten: ['spieltage'],
-    text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. Haupttrainer:innen tragen ihre ein (Ort ist Pflicht; VS/MS Eugendorf = 🏠 Heimspiel).',
+    text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aller Kader. 🏠 heißt Heimspiel (VS oder MS Eugendorf). Mit <strong>„+ Spieltag“</strong> trägst du einen ein, genauso wie mit „+ Termin“ im Reiter Termine: Heimspiel oder Auswärts, Spielbeginn, Treffpunkt, Kader, freiwillig Gegner und Bezeichnung. Bei bezahlten Kadern bestätigt ihn der Obmann.',
+      'Steht der Kader an diesem Tag schon im Jahreskalender, kommt kein zweiter Spieltag dazu: Deine Angaben werden dort ergänzt.',
+      'Ändern und löschen können der Obmann, die Haupttrainer:innen des Kaders und wer den Spieltag eingetragen hat: hier auf <strong>Ändern</strong> oder im Termin auf den Stift ✏️. Beim Verschieben ziehen Zu- und Absagen mit um.',
       'Beim Spieltag den <strong>YouTube-Link</strong> eintragen – er erscheint automatisch im Newsfeed und im Reiter Live.'],
-    tour: [{ seite: 'spieltage', ansicht: 'trainer', ziel: '#stNeu', text: 'Neuen Spieltag eintragen – probier es aus!', klick: true },
-      { ziel: '#formSpieltag', text: 'Datum, Kader, Bezeichnung und Ort ausfüllen, dann Speichern.' }] },
+    tour: [{ seite: 'spieltage', ansicht: 'trainer', ziel: '#stNeu', text: 'Hier trägst du einen neuen Spieltag ein.' }] },
 
   // ── Obmann ──
   { id: 'o-uebersicht', kapitel: 'obmann', titel: 'Zu erledigen, PRAE freigeben', seiten: ['obmann'],
@@ -346,7 +348,7 @@ const THEMEN = [
     text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, Karte <strong>Trainergehalt</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#gehaltKlapp', text: 'Hier klappst du Stundensätze, Kader-Bonus und die berechneten Sätze je Trainer:in auf.' }] },
   { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung, Buffet und Streams', seiten: ['spieltage', 'buffet', 'live'],
-    text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
+    text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Neue trägst du mit <strong>„+ Spieltag“</strong> ein, Spieltage der Trainer:innen bestätigst du oben im Reiter Termine. Steht an einem Heimspieltag in derselben Halle noch ein Training, sagt es dir die App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
       'Oben auf <strong>Buffet</strong> tippen: Schichtplan anlegen, Dienste zufällig aus einem Kader befüllen. <strong>Streams</strong> zeigt alle Livestreams.'],
     tour: [{ seite: 'spieltage', ansicht: 'obmann', ziel: '#stNeu, .st-kopf', text: 'Alle Spieltage. Bei Heimspielen steht darunter „Buffetdienst einteilen“.' },
       { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
@@ -786,7 +788,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.119', woche: '2026-12-21', punkte: [
+  { version: '0.9.120', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Seit wann bist du im Verein? Trag es in deinem Profil auf der Mitgliedskarte ein. Das Jahr genügt, Eltern tragen es für ihre Kinder ein.', thema: 'profil' },
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
@@ -814,6 +816,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Du hast schon ein Trikot? Gib im Profil deine Nummer ein und tippe auf „Übermitteln“. Der Obmann bestätigt es dir.', thema: 'trikot' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
+    { kapitel: 'trainer', text: 'Spieltage eintragen: Tippe auf „+ Termin“ und wähle „Spieltag“. Heimspiel oder Auswärts, Spielbeginn, Treffpunkt und Gegner stehen dann im Termin. Spieltage bezahlter Kader bestätigt der Obmann.', thema: 't-spieltage' },
     { kapitel: 'trainer', text: 'Neu für alle Trainer:innen: Mit „+ Termin“ im Reiter Termine legst du Trainings für einen oder mehrere Kader gemeinsam an, auch für Mixed und Hobby Kraiwiesen. Termine bezahlter Kader und Serien bestätigt der Obmann. Bis dahin stehen sie grau mit Siegel im Kalender. Ferientrainings vom Obmann haben Vorrang.', thema: 't-mixed' },
     { kapitel: 'trainer', text: 'Serien überall: Mit „Wiederholen“ legst du Trainings, Sondertrainings und Veranstaltungen gleich für mehrere Wochen an, wöchentlich oder an mehreren Wochentagen. Spieltage und Teamevents bleiben einmalig.', thema: 't-mixed' },
     { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Training, Turnier oder Teamevent siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },

@@ -639,4 +639,35 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   const serie = frage({ aktion: 'reiheAnlegen', training: 'Hobby Mixed', kader: ['1LL Mixed'], von: '2027-04-20', bis: '2027-05-04', wochentage: [2], halle: 'VSK', haupt: 'Trainer Toni', personen: [] }); pruef(serie === M, 'Mixed-Serie ' + serie);
   delete props.ZUSTAENDIG;
 }
+// 0.9.120 (Basti 27.12.): Spieltag über „+ Termin“ – Heimspiel/Auswärts, Beginn, Treffpunkt, Gegner; Freigabe wie bei Trainings; ein Spieltag je Tag und Kader
+{
+  const li = (t, x) => { cache.clear(); return call({ aktion: 'termine', token: t, bisEnde: true, ...x }); }, ob = () => li(philipp, { ansicht: 'obmann', alle: true }), tr = () => li(toni, { ansicht: 'trainer' });
+  const e = { aktion: 'spieltagSpeichern', token: toni, ansicht: 'trainer', datum: '2027-04-17', kader: ['U13'], ort: 'MS Eugendorf', beginn: '10:00', treffpunkt: '09:00, Parkplatz', gegner: 'Hallein', bezeichnung: '' };
+  const tu = (id, was) => call({ aktion: 'terminAnfrage', token: philipp, ansicht: 'obmann', id, was }), tab = () => (obmann['App-Spieltage'] ? obmann['App-Spieltage'].z.slice(2) : []);
+  const w = tr().spieltag; pruef(w.fragen.includes('U13') && !w.fragen.includes('2LL Mixed') && w.kader.includes('2LL Mixed') && !w.orte.includes('MS Eugendorf') && !ob().spieltag.fragen.length, JSON.stringify(w));
+  // bezahlter Kader: Anfrage, grau im Kalender, Nachricht
+  pushes.length = 0; const a = call(e); pruef(a.ok && a.anfrage && !a.melden && !tab().length && /^Spieltag bestätigen: U13, Heimspiel gegen Hallein$/.test(pushes[0].titel) && /Sa, 17\.04\.? 10:00, MS Eugendorf/.test(pushes[0].text), JSON.stringify([a, pushes]));
+  let g = tr().termine.find((x) => x.anfrage === a.anfrage); pruef(g && g.status === 'angefragt' && g.typ === 'turnier' && g.beginn === '10:00' && g.ende === '10:00' && g.ort === 'MS Eugendorf' && g.treffpunkt === '09:00, Parkplatz' && g.gegner === 'Hallein', JSON.stringify(g));
+  pruef(call(e).fehler === 'BELEGT' && call({ ...e, gegner: 'X', beginn: '11:00' }).fehler === 'BELEGT', 'nicht doppelt anfragen');
+  pushes.length = 0; const j = tu(a.anfrage, 'ja'), id = 'T|2027-04-17|U13'; pruef(j.ok && j.id === id && tab().length === 1 && tab()[0][6] === 'Trainer Toni' && tab()[0][8] === '09:00, Parkplatz' && tab()[0][9] === 'Hallein', JSON.stringify([j, tab()]));
+  pruef(pushes.some((x) => /^Neuer Spieltag: Heimspiel gegen Hallein/.test(x.titel) && /Treffpunkt 09:00/.test(x.text) && x.an.includes('kim@example.org')) && pushes.some((x) => /^Bestätigt/.test(x.titel) && x.an.join() === 'toni@example.org'), JSON.stringify(pushes));
+  let t = tr().termine.find((x) => x.id === id) || ob().termine.find((x) => x.id === id); pruef(t && t.training === 'Heimspiel gegen Hallein' && t.beginn === '10:00' && t.ort === 'MS Eugendorf' && ob().termine.find((x) => x.id === id).spieltag.id === tab()[0][0], JSON.stringify(t));
+  pruef(call({ ...e, token: philipp, ansicht: 'obmann' }).fehler === 'BELEGT', 'ein Spieltag je Tag und Kader');
+  // ändern: Trainer:in fragt wieder, Obmann direkt; Zusagen ziehen mit um
+  const S1 = tab()[0][0], c = call({ ...e, id: S1, datum: '2027-04-18' }); pruef(c.ok && c.anfrage && /17\.04/.test(ob().anfragen.find((x) => x.id === c.anfrage).bisher), JSON.stringify(c)); pruef(tu(c.anfrage, 'nein').ok, 'abgelehnt');
+  pruef(call({ aktion: 'zusage', token: sitzung('kim@example.org'), id, antwort: 'zu' }).ok, 'Spielerin sagt zu');
+  const d = call({ ...e, token: philipp, ansicht: 'obmann', id: S1, datum: '2027-04-18' }); pruef(d.ok && !d.anfrage && tab().length === 1 && tab()[0][6] === 'Trainer Toni' && (ob().termine.find((x) => x.id === 'T|2027-04-18|U13').zusagen || { zu: [] }).zu.length === 1, JSON.stringify(d));
+  // Eingaben
+  const nein = (x, re) => { const r = call({ ...e, datum: '2027-05-08', ...x }); pruef(!r.ok && re.test(r.text), JSON.stringify([x, r])); };
+  nein({ treffpunkt: '10:30' }, /vor dem Spielbeginn/); nein({ ort: '' }, /Ort/); nein({ kader: ['Quatsch'] }, /Kader/); nein({ datum: '2020-01-01' }, /vorbei/); nein({ token: sepp }, /Trainer:innen/); nein({ beginn: '25:00' }, /hh:mm/);
+  // Mixed gilt sofort, fremde Trainer:innen ändern nicht
+  const m = call({ ...e, datum: '2027-05-08', kader: ['2LL Mixed'], ort: 'Oberndorf Stadthalle', gegner: '' }); pruef(m.ok && !m.anfrage && !m.heim && ob().termine.find((x) => x.id === m.termin).training === 'Auswärtsspiel', JSON.stringify(m));
+  pruef(call({ aktion: 'spieltagLoeschen', token: sepp, id: m.id }).fehler === 'ROLLE' && call({ aktion: 'spieltagLoeschen', token: toni, id: m.id }).ok, 'löschen: wer eingetragen hat');
+  // Jahreskalender: kein zweiter Spieltag, Angaben kommen dazu; bei mehreren Kadern nur beim gewählten
+  const JK = obmann['JK-Daten'], jz = JK.z.length; JK.z.push(['15.05.2027', 'U13, U14', 'Landesliga', 'MSE']); cache.clear();
+  const k = call({ ...e, token: philipp, ansicht: 'obmann', datum: '2027-05-15' }); const am = ob().termine.filter((x) => x.typ === 'turnier' && x.datum === '2027-05-15');
+  pruef(k.ok && /Jahreskalender/.test(k.text) && am.length === 2 && am.find((x) => x.kader === 'U13').training === 'Heimspiel gegen Hallein: Landesliga' && am.find((x) => x.kader === 'U14').training === 'Turnier: Landesliga' && !am.find((x) => x.kader === 'U14').beginn, JSON.stringify([k, am]));
+  cache.clear(); const sp = call({ aktion: 'spieltage', token: philipp, ansicht: 'obmann' }); const u = sp.spieltage.filter((x) => x.datum === '2027-05-15'); pruef(u.length === 2 && u.find((x) => x.kader.join() === 'U13').app.id === k.id && !u.find((x) => x.kader.join() === 'U14').app && sp.auswahl.kader.length, JSON.stringify(u));
+  pruef(call({ aktion: 'spieltagLoeschen', token: philipp, ansicht: 'obmann', id: k.id }).ok && call({ aktion: 'spieltagLoeschen', token: philipp, ansicht: 'obmann', id: S1 }).ok, 'aufgeräumt'); JK.z.length = jz; cache.clear();
+}
 console.log('backend-s: ' + ok + ' Prüfungen ok');

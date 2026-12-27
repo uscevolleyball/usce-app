@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.119';
+const APP_VERSION = '0.9.120';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2237,7 +2237,7 @@ function terminZeile(t, mitAktionen) {
   const erledigt = t.typ === 'turnier' && t.absolviert ? '<span class="marke marke-klein antwort-zu">absolviert</span>' : '';
   const antwort = t.meineAntwort ? `<span class="marke marke-klein antwort-${t.meineAntwort}">${t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt'}</span>` : '';
   return `<li class="termin${aus ? ' termin-aus' : ''}${t.meins === false ? ' termin-fremd' : ''}">
-      <div class="termin-zeit">${t.beginn ? `${esc(t.beginn)}<span>${esc(t.ende)}</span>` : '🏐<span>ganzer Tag</span>'}</div>
+      <div class="termin-zeit">${t.beginn ? `${esc(t.beginn)}${ohneEnde(t) ? '' : `<span>${esc(t.ende)}</span>`}` : '🏐<span>ganzer Tag</span>'}</div>
       <div class="termin-text">
         <strong>${esc(t.training)}</strong>${marke}${antwort}${erledigt}
         <span>${[t.ort, t.kader && t.kader !== t.training ? t.kader : '']   /* Halle steckt schon im Ort (Basti 14.12.) */.filter(Boolean).map(esc).join(' · ')}</span>
@@ -2767,6 +2767,7 @@ function kaderFarbe(t) {
   if (t.ferientraining && /^#[0-9a-f]{6}$/i.test(t.farbe || '')) return t.farbe;   // 0.9.59: Farbe aus dem Tab Trainings
   const name = [t.training, t.kader].filter(Boolean).join(' ');
   for (const [re, f] of KADER_FARBEN) if (re.test(name)) return f;
+  if (t.typ === 'turnier') return '#b8901a';
   let h = 0;
   for (const ch of String(t.kader || t.training)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return FARB_PALETTE[h % FARB_PALETTE.length];
@@ -2777,7 +2778,9 @@ const terminWartet = (t) => t.status === 'angefragt';   // 0.9.113: Der Obmann m
 const terminStand = (t) => (terminAus(t) ? ' tk-aus' : terminWartet(t) ? ' tk-wartet' : '');
 const SIEGEL = '<span class="tk-siegel">Nicht freigegeben</span>';
 const terminLink = (t) => '#termine/' + encodeURIComponent(t.id);
-const ohneEnde = (t) => t.typ === 'verein' && t.ende === t.beginn;   // 0.9.78: Ende nicht angegeben
+const ohneEnde = (t) => (t.typ === 'verein' || t.typ === 'turnier') && t.ende === t.beginn;   // 0.9.78: Ende nicht angegeben, 0.9.120 auch Spieltage
+const endeMinuten = (t) => (t.typ === 'turnier' && ohneEnde(t) ? minuten(t.beginn) + 90 : minuten(t.ende));   // Höhe im Stundenraster
+const treffText = (x) => String(x || '').replace(/^(\d{1,2}:\d{2})(?:, )?/, (_, z) => `${z} Uhr${/, /.test(x) ? ', ' : ''}`);
 const zeitText = (t) => (!t.beginn ? 'ganztägig' : ohneEnde(t) ? `ab ${t.beginn}` : `${t.beginn} – ${t.ende}`);
 
 /** Kompakte Karte (Liste, Rückblick). */
@@ -2831,7 +2834,7 @@ function blockZahlen(t) {
 function stundenRaster(tage, tagKnopf) {
   const heuteIso = isoVon(new Date());
   let von = 16 * 60, bisMin = 20 * 60;
-  tage.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = minuten(t.ende); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
+  tage.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = endeMinuten(t); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
   von = Math.floor(von / 60) * 60; bisMin = Math.ceil(bisMin / 60) * 60;
   const PX = 1.1;   // Pixel je Minute
   const hoehe = (bisMin - von) * PX;
@@ -2842,9 +2845,9 @@ function stundenRaster(tage, tagKnopf) {
     const ganz = w.liste.filter((t) => minuten(t.beginn) == null);
     // Überlappungen nebeneinander (Bahnen)
     const bahnEnde = [];
-    zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = minuten(t.ende) || b + 90; t._bahn = i; });
+    zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = endeMinuten(t) || b + 90; t._bahn = i; });
     const bloecke = zeit.map((t) => {
-      const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
+      const b = minuten(t.beginn), e = endeMinuten(t) || b + 90;
       return `<a class="wr-block${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
         <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}${terminWartet(t) ? SIEGEL : ''}</a>`;
     }).join('');
@@ -2913,7 +2916,7 @@ function zoomKarte(t) {
   return `<article class="kz-karte${terminStand(t)}" style="--farbe:${kaderFarbe(t)}">
       ${terminWartet(t) ? SIEGEL : ''}<h3>${esc(t.training)}</h3>${t.kader && t.kader !== t.training ? `<p class="kz-kader">${esc(t.kader)}</p>` : ''}
       <p class="kz-zeit">${esc(zeitText(t))}</p>
-      ${t.ort ? `<p>📍 ${esc([t.ort, t.adresse].filter(Boolean).join(', '))}</p>` : ''}
+      ${t.ort ? `<p>📍 ${esc([t.ort, t.adresse].filter(Boolean).join(', '))}</p>` : ''}${t.treffpunkt ? `<p>🚩 Treffpunkt ${esc(treffText(t.treffpunkt))}</p>` : ''}
       ${trainer ? `<div class="kz-trainer">🏐 <span>${trainer}</span></div>` : ''}
       ${zu || ab ? `<p class="kz-zahlen"><b>✓ ${zu}</b> <b>✗ ${ab}</b></p>` : ''}
       ${t.meineAntwort ? `<p>${t.meineAntwort === 'zu' ? '✓ Du hast zugesagt' : '✗ Du hast abgesagt'}</p>` : ''}
@@ -2982,12 +2985,13 @@ function terminDetail(t, mitAktionen) {
   return `<section class="karte td">
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><span class="td-rechts">
         ${kannTeilen(t) ? `<button type="button" class="knopf knopf-leise knopf-klein td-teilen" data-event-teilen>${ikon('teilen', 18)} Teilen</button>` : ''}
-        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</span></div>
+        ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent || t.spieltag) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</span></div>
       <div class="td-kopf${terminStand(t)}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}${terminWartet(t) ? SIEGEL : ''}</div>
       ${terminWartet(t) ? zeile('⏳', 'Noch nicht freigegeben', 'Der Obmann muss diesen Termin erst bestätigen. Danach kannst du zu- oder absagen.') : ''}
       <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' && !terminWartet(t) ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
+      ${zeile('🚩', 'Treffpunkt', esc(treffText(t.treffpunkt)))}
       ${zusageMoeglich(t) ? zusageLeiste(t, true) : ''}
       ${t.hinweis ? zeile('📝', 'Beschreibung', esc(t.hinweis)) : ''}
       ${istTeamTermin(t) ? trainerTeamHtml(t, mitAktionen) : t.trainerKoepfe ? trainerKoepfeZeile(t) : zeile('🏐', 'Trainer:innen', trainerZeilen(t))}
@@ -3075,7 +3079,7 @@ function termineLaden(b) {
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
     }
     anfragenBinden(ziel);   // 0.9.113 (ferien.js)
-    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
+    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => terminArtDialog(r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60, seit 0.9.120 zuerst „Training“ oder „Spieltag“ (ferien.js)
     if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
     // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
@@ -3131,6 +3135,7 @@ function termineLaden(b) {
       if (t && t.ferientraining && t.datum >= heuteIso() && darfTerminBearbeiten(t)) { location.hash = '#ferien/' + encodeURIComponent(t.id); return; }   // 0.9.59: Ferientrainings ändert der Obmann im Ferienplan
       if (t && t.kannMixed && r.mixed) { mixedDialog(t, r); return; }   // 0.9.60
       if (t && t.kannTeamevent && r.teamevent) { teameventDialog(t, r); return; }   // 0.9.78
+      if (t && t.spieltag && r.spieltag) { spieltagDialog(t.spieltag, r.spieltag, '', spieltagFertig(r, t.id)); return; }   // 0.9.120
       if (t) terminBearbeitenDialog(t, alleTermine(r), () => neuLaden());
     }));
     binden('absage', (f) => {
@@ -7628,19 +7633,6 @@ function liveKnoepfe(st, darf) {
   }).join('');
 }
 
-function spieltagFormular(r, x) {
-  x = x || { datum: '', kader: [], bezeichnung: '', ort: '', beginn: '' };
-  return `<form id="formSpieltag" class="formular" data-id="${esc(x.id || '')}"><h3>${x.id ? 'Spieltag ändern' : 'Neuer Spieltag'}</h3>
-      <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label><label>Beginn <input type="time" name="beginn" value="${esc(x.beginn || '')}"></label></div>
-      <p class="hinweis klein">Kader</p><div class="auswahl-gitter">${r.kaderWahl.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kader.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
-      <label>Ort <input name="ort" list="stOrte" required maxlength="80" value="${esc(x.ort)}" placeholder="z. B. MS Eugendorf"></label>
-      <datalist id="stOrte">${(r.orte || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
-      <p class="hinweis klein">VS Eugendorf oder MS Eugendorf = Heimspiel (erscheint bei Events und im Buffet).</p>
-      <label>Bezeichnung <input name="bezeichnung" maxlength="80" value="${esc(x.bezeichnung)}" placeholder="z. B. Landesmeisterschaft"></label>
-      <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button>${x.id ? '<button type="button" class="knopf knopf-klein knopf-warn" id="stLoeschen">Löschen</button>' : ''}<button type="button" class="knopf knopf-klein knopf-leise" id="stAbbrechen">Abbrechen</button></div>
-      <p class="meldung" role="status" aria-live="polite"></p></form>`;
-}
-
 /** 0.9.47 (Basti 19.12.): Buffetdienst direkt am Heimspiel – eingeteiltes Team bzw. Knopf zum Einteilen (Obmann/Buffet-Orga). */
 function buffetAmSpieltag(x, orga, heute) {
   const da = (x.buffet || []).filter((b) => b.team), darf = SEITEN.buffet.sichtbar(benutzer);
@@ -7662,33 +7654,23 @@ async function spieltageLaden() {
   const heuteLinie = `<li class="st-heute-linie" id="stHeute"><span>${esc(/^heute/i.test(datumText(heute)) ? datumText(heute) : 'Heute · ' + datumText(heute))}</span></li>`;
   const eintrag = (st) => `${naechster === st ? heuteLinie : ''}<li class="st-eintrag${st.heim ? ' st-heim' : ''}${st.datum < heute ? ' st-vorbei' : ''}">
       <div class="st-datum"><strong>${esc(st.datum.slice(8, 10))}.</strong><span>${esc(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(st.datum + 'T12:00').getDay()])}</span></div>
-      <div class="st-text"><span><strong>${st.heim ? '🏠 ' : ''}${esc(st.kader.join(', '))}</strong>${st.bezeichnung ? ` · ${esc(st.bezeichnung)}` : ''}</span>
-        <span class="hinweis klein">${st.ort ? '📍 ' + esc(st.ort) : 'Ort fehlt'}${st.beginn ? ' · ' + esc(st.beginn) : ''}${st.quelle === 'jk' ? ' · Jahreskalender' : st.von ? ' · ' + esc(st.von) : ''}</span>
+      <div class="st-text"><span><strong>${st.heim ? '🏠 ' : ''}${esc(st.kader.join(', '))}</strong>${st.gegner ? ` gegen ${esc(st.gegner)}` : ''}${st.bezeichnung && !(st.gegner && /^spieltag$/i.test(st.bezeichnung)) ? ` · ${esc(st.bezeichnung)}` : ''}</span>
+        <span class="hinweis klein">${st.ort ? '📍 ' + esc(st.ort) : 'Ort fehlt'}${st.beginn ? ' · ' + esc(st.beginn) : ''}${st.treffpunkt ? ' · Treffpunkt ' + esc(st.treffpunkt) : ''}${st.quelle === 'jk' ? ' · Jahreskalender' : st.von ? ' · ' + esc(st.von) : ''}</span>
       </div>
-      ${st.darfAendern ? `<button type="button" class="knopf knopf-klein knopf-leise" data-st="${esc(st.id)}">Ändern</button>` : '<span></span>'}
+      ${st.app && r.auswahl ? `<button type="button" class="knopf knopf-klein knopf-leise" data-st="${r.spieltage.indexOf(st)}">Ändern</button>` : '<span></span>'}
       <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}${st.heim ? buffetAmSpieltag(st, r.buffetOrga, heute) : ''}</div></li>`;
   const ohneNaechsten = r.spieltage.length && !naechster;
   ziel.innerHTML = `<section class="karte"><div class="st-kopf"><h2>Spieltage</h2>${r.spieltage.length ? '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>' : ''}</div>
       <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
-      ${r.darfEintragen ? '<div id="stFormular"><button type="button" class="knopf knopf-klein" id="stNeu">+ Spieltag eintragen</button></div>' : ''}
+      ${r.darfEintragen && r.auswahl ? `<button type="button" class="pb-knopf mx-plus" id="stNeu">${ikon('plus', 20)} Spieltag</button>` : ''}
       ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
       ${ohneNaechsten ? `<ul class="st-liste">${heuteLinie}</ul>` : ''}
     </section>`;
   ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => { if ($('stHeute')) $('stHeute').scrollIntoView({ block: 'center', behavior: 'smooth' }); }));
-  const formular = (x) => {
-    $('stFormular').innerHTML = spieltagFormular(r, x);
-    $('stAbbrechen').addEventListener('click', spieltageLaden);
-    if ($('stLoeschen')) $('stLoeschen').addEventListener('click', () => schreibAnfrage($('formSpieltag'), 'spieltagLoeschen', { id: x.id }, () => setTimeout(spieltageLaden, 600)));
-    $('formSpieltag').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const f = e.target;
-      schreibAnfrage(f, 'spieltagSpeichern', { id: f.dataset.id, datum: f.datum.value, beginn: f.beginn.value, ort: f.ort.value.trim(), bezeichnung: f.bezeichnung.value.trim(),
-        kader: Array.from(f.querySelectorAll('input[name=kader]:checked')).map((c) => c.value) }, () => { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); setTimeout(spieltageLaden, 900); });
-    });
-    $('formSpieltag').scrollIntoView({ block: 'start' });
-  };
+  // 0.9.120: dasselbe Formular wie „+ Termin“ → „Spieltag“ (ferien.js)
+  const formular = (x) => spieltagDialog(x, r.auswahl, '', () => { if ($('stInhalt')) spieltageLaden(); });
   if ($('stNeu')) $('stNeu').addEventListener('click', () => formular(null));
-  ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => { if ($('stFormular')) formular(r.spieltage.find((x) => x.id === k.dataset.st)); }));
+  ziel.querySelectorAll('[data-st]').forEach((k) => k.addEventListener('click', () => formular(r.spieltage[Number(k.dataset.st)].app)));
   liveFormenBinden(ziel, spieltageLaden);
   if ($('stHeute')) requestAnimationFrame(() => { if ($('stHeute')) $('stHeute').scrollIntoView({ block: 'center' }); });   // Reiter kann inzwischen gewechselt sein
 }

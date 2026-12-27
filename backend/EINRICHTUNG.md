@@ -100,6 +100,12 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.120 (Spieltag über „+ Termin“) – enthält 0.9.117 bis 0.9.119
+
+`App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.120"`.
+
+Der Tab **App-Spieltage** bekommt beim nächsten Eintrag automatisch die Spalten „Treffpunkt“ und „Gegner“, vorhandene Zeilen bleiben.
+
 ## Update auf 0.9.119 (Nachrichten an den zuständigen Obmann) – enthält 0.9.117 und 0.9.118
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.119"`.

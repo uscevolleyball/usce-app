@@ -46,7 +46,7 @@ const ANTW0 = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TM(), prae: Ob
   social: { ok: true, text: 'Gespeichert.', social: (a.links || []).map((u) => ({ p: /tiktok/.test(u) ? 'TikTok' : 'Instagram', url: u.replace(/\?.*/, '') })) },
   person: { ok: true, k: 'b'.repeat(24), anzeige: 'Anni', vorname: 'Anna', nachname: 'Berger', kader: ['U13'], social: SOZ },
   events: { ok: true, heute: iso(0), buffetOrga: true, live: [], events: [{ art: 'heimspiel', datum: iso(9), beginn: '10:00', titel: 'Heimspiel U16 LK', ort: 'VS Eugendorf', live: {}, buffet: [], termin: 'T|x|U16 LK' }] },
-  spieltage: { ok: true, spieltage: heim, darfEintragen: false, buffetOrga: true, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
+  spieltage: { ok: true, spieltage: heim, darfEintragen: false, buffetOrga: true, kaderWahl: [], auswahl: { kader: [], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: [] }, team: { ok: true, gruppen: [] },
   buffet: { ok: true, orga: true, buffets: [], meinName: 'X', namen: ['X'], stand: new Date().toISOString(), kaderListe: ['Kleinfeld', 'U16 LK'], turniere: {}, vorlage: { dienste: '4x Aufbau', bring: '2x Kuchen' }, heimspiele: [{ datum: iso(9), anlass: 'Heimspiel U16 LK: Meisterschaft', halle: 'VSE' }] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } }, verteiler: { ok: true, verteiler: [{ kader: 'Kleinfeld', mitMail: 1, mitglieder: 1 }] }, terminExtras: { ok: true, chat: [], fahrten: [] },
   trainingsRegeln: { ok: true, trainings: [], offen: [], haupttrainer: true, zusageStandard: 'zu', standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
@@ -90,7 +90,7 @@ const ANTW = (a) => {
     jkHallen: { ok: true, monat: iso(0).slice(0, 7), tage: [], hallen: ['VSE'], freigaben: [], stand: new Date().toISOString() }, eingaben: EING, anwesenheit: { ok: true, kaderListe: [], kader: '', stand: new Date().toISOString() }, kindQr: { ok: true, link: 'https://x.at/#k=1', gueltigBis: new Date(Date.now() + 864e5).toISOString() },
     ferienplan: { ok: true, darf: true, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(1), bis: iso(14), feiertage: { [iso(2)]: 'Christtag' } }],
       vorlagen: [{ training: 'Ferientraining KF', kader: 'U13, U14', haupt: OB.name, ort: 'VS Eugendorf', halle: 'VSE', farbe: '#7CB342' }], termine: [], andere: [], sperren: [], hallen: [{ halle: 'VSE', name: 'VS Eugendorf' }], trainer: [OB.name] },
-    spieltage: { ok: true, spieltage: heim, darfEintragen: true, buffetOrga: true, kaderWahl: ['U13'], orte: ['VS Eugendorf'] }
+    spieltage: { ok: true, spieltage: heim, darfEintragen: true, buffetOrga: true, kaderWahl: ['U13'], auswahl: { kader: ['U13'], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: ['VS Eugendorf'] }
   };
   mehr.termine.termine.forEach((t) => { t.kannZusagen = true; t.meineAntwort = ''; t.kannUmtragen = true; t.zusagen = { zu: ['Anni', 'Ben'], ab: ['Dora'], koepfe: KOEPFE }; t.kannErsatz = true; t.kannBearbeiten = true; });
   if (mehr[a.aktion]) return mehr[a.aktion];
