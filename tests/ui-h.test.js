@@ -99,7 +99,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
     await page.evaluate(() => { location.hash = '#mitglieder'; });
-    await page.waitForSelector('.mg-kader'); await page.click('.mg-kader > summary');
+    await page.click('#mgBereiche [data-bereich=damen]'); await page.waitForSelector('.mg-kader'); await page.click('.mg-kader > summary');
     const person = async (nr) => { await page.click(`.mg-kader .mitglieder li:nth-child(${nr}) .mg-person`); await page.waitForSelector('.mg-dialog'); if (!(await page.$('.mg-dialog .fin-unter[open]'))) await page.click('.mg-dialog .fin-unter > summary'); };
     const zu = async () => { await page.click('.mg-dialog [data-zu]'); await page.waitForSelector('.mg-dialog', { state: 'detached' }); };
     await person(1);

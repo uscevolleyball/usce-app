@@ -201,20 +201,21 @@ function appObmannMails_() {
 // Philipp (Obmann) betreut Nachwuchs und Damen, Basti (Vize) Mixed und Hobby. Sehen und bestätigen dürfen weiterhin beide alles.
 // Der Bereich eines Kaders kommt aus appKaderBereich_, dieselbe Aufteilung wie im Reiter Mitglieder.
 // Geändert wird das in der App: Menü › Benachrichtigungen. Skripteigenschaft ZUSTAENDIG = { bereich: [E-Mails] }.
-var APP_ZUST_BEREICHE = { nachwuchs: 'Nachwuchs', damen: 'Damen', mixed: 'Mixed, Hobby' };
+var APP_ZUST_BEREICHE = { nachwuchs: 'Nachwuchs', erwachsen: 'Damen', mixed: 'Mixed, Hobby' };
 
-/** Bereich eines Kaders: 'nachwuchs' (Minis bis U18, Hobby Kids), 'damen' (U20, 1. bis 3. LL Damen), 'mixed' (Mixed, übrige Hobbygruppen), 'herren' oder '' (unbekannt). */
-function appKaderBereich_(k) {
-  k = String(k || '').trim();
-  if (/^hobby\s*kids/i.test(k)) return 'nachwuchs';
-  if (/mixed|hobby/i.test(k)) return 'mixed';
-  if (/herren/i.test(k)) return 'herren';
-  if (APP_DAMEN_RE.test(k) || /^u\s*20/i.test(k)) return 'damen';
-  if (/^(u\s*\d|mini|kleinfeld|kf|anf(ä|ae)nger)/i.test(k)) return 'nachwuchs';
-  return '';
+/** Bereich eines Kaders: 'nachwuchs' | 'erwachsen' (Damen) | 'herren' | 'mixed' (samt Hobby Kraiwiesen) | 'weitere'.
+ *  Muss gleich bleiben wie mgBereichVon in mitglieder.js, tests/backend-zustaendig prüft das. */
+function appKaderBereich_(kader) {
+  var k = String(kader || '').trim(), u = /^U\s?(\d{1,2})(?!\d)/i.exec(k);
+  if (/mixed|kraiwies/i.test(k)) return 'mixed';
+  if (/herren|\bLL\s?H\b|\dLLH\b/i.test(k)) return 'herren';
+  if (u) return Number(u[1]) <= 18 ? 'nachwuchs' : 'erwachsen';
+  if (/mini|kleinfeld|^KF\b|anfänger|hobby\s?kids/i.test(k)) return 'nachwuchs';
+  if (/damen|LLD\b|\dDLL\b/i.test(k)) return 'erwachsen';
+  return 'weitere';
 }
 
-/** → { obleute: [{ email, name }], je: { nachwuchs: [E-Mails], damen: […], mixed: […] } }. Ein Bereich ohne aktive Person geht an alle. */
+/** → { obleute: [{ email, name }], je: { nachwuchs: [E-Mails], erwachsen: […], mixed: […] } }. Ein Bereich ohne aktive Person geht an alle. */
 function appZustaendig_() {
   var o = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email && u.rollen.indexOf('obmann') >= 0; });
   var mails = function (l) { return l.map(function (u) { return u.email; }); }, alle = mails(o), wahl = appJsonProp_('ZUSTAENDIG'), je = {};
@@ -799,7 +800,7 @@ function appMeinProfilLesen_(b) {
     beitrag: appBeitragFuer_(o, kader, m ? m.geschlecht : ""), konto: m || e ? appKonto_(o) : null };
   var tarife = appBeitraege_(o);
   var meld = m ? appZahlungMeldungen_(o) : {};
-  if (m) { p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
+  if (m) { p.beitritt = appBeitrittVon_(o, m.id); p.karte = appKarteZahlung_(appBeitragKarte_(o, m, tarife), m.id, meld); p.camp = appCampInfo_(m); p.trikot = appTrikot_(o, tarife); }
   var trWahlen = m ? appTrikotWahlen_(o) : [];
   var trEinst = m ? appTrikotEinst_() : null;
   if (m) p.trikotInfo = appTrikotInfo_(m.id, trWahlen, appTrikotGruppenVon_(trEinst, m.kader), appTrikotMehrere_(trEinst, m.kader));   // 0.9.32
@@ -818,7 +819,7 @@ function appMeinProfilLesen_(b) {
   // 0.9.15: Profilbild + Spitzname der Person, für die der Zugang gerade handelt (bei Eltern: das gewählte Kind)
   try { var pkey = appPersonKey_(b.email, b.name); p.personKey = appKeyHash_(pkey); p.spitzname = appSpitzname_(pkey); p.bild = appBildLesen_(pkey); p.bildZustimmung = !!p.bild || !!PropertiesService.getScriptProperties().getProperty('PBZ_' + p.personKey); appSocialStart_(b, p.personKey); p.social = appSocialLesen_(p.personKey); } catch (x) { console.error('Profilbild: ' + x); }
   p.weitere = (r.weitere || []).map(function (x) {
-    return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, kader: x.kader, sem1: x.sem1, sem2: x.sem2,
+    return { id: x.id, vorname: x.vorname, nachname: x.nachname, geburtsdatum: x.geburtsdatum, beitritt: appBeitrittVon_(o, x.id), kader: x.kader, sem1: x.sem1, sem2: x.sem2,
       beitrag: appBeitragFuer_(o, x.kader, x.geschlecht), karte: appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld), camp: appCampInfo_(x),
       trikotInfo: appTrikotInfo_(x.id, trWahlen, trEinst ? appTrikotGruppenVon_(trEinst, x.kader) : [], trEinst ? appTrikotMehrere_(trEinst, x.kader) : []) };
   });
@@ -999,6 +1000,7 @@ function appAnmeldungEintragen_(o, d, geb, tel, kader, woher, pdfDatei) {
   var zeile = appMemberZeileEinfuegen_(bl, alle.liste, { vor: d.vor, nach: d.nach, geb: geb, kader: kader.join(', '), tel: tel, mail: d.mail, ort: d.ort, str: d.str, plz: d.plz });
   var id = appMitgliedsIdVergeben_(bl, zeile), heute = Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy');
   appEintrittMerken_(id);
+  appBeitrittAuto_(o, [{ id: id, vorname: d.vor, nachname: d.nach }]);   // 0.9.118
   var f = pdfDatei ? pdfDatei(appAnmeldePdfName_('Anmeldung ' + id, d)) : null;
   if (f) {
     link = f.getUrl();
@@ -1944,6 +1946,7 @@ function appKartenKern_(los) {
       w.forEach(function (z) { var m = String(z[0]).match(/^M(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
       ohneId.forEach(function (x) { x.id = 'M' + ('000' + (++max)).slice(-4); w[x.zeile - bl.r0][0] = x.id; });
       spalte.setValues(w);
+      appBeitrittAuto_(o, ohneId.filter(function (x) { return x.status === 'Aktiv'; }));   // 0.9.118: von Hand im Sheet ergänzte neue Mitglieder
     }
     // 2) App-Zugänge je E-Mail
     var gruppen = {}, ohneMail = [];
@@ -8153,4 +8156,86 @@ function appAufgaben_(o) {
     return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')' }; }) : [];
   });
   return out;
+}
+
+
+// ───────────── 0.9.118 (Basti 27.12.): Beitrittsdatum – seit wann ist jemand im Verein? ─────────────
+// Tab „App-Beitritt“, eine Zeile je Mitglieds-ID. Mitglieder tragen Jahr und (freiwillig) Monat im Profil ein, der Obmann kann alles ändern.
+// Wer ab APP_BEITRITT_AB neu in die Mitgliederliste kommt, bekommt das Datum automatisch; das ändert nur mehr der Obmann.
+// Bewusst getrennt von der Skripteigenschaft EINTRITT: Die steuert Zahlungsfrist und Trikot-Pflicht und darf sich durch Einträge hier nie ändern.
+var APP_TAB_BEITRITT = 'App-Beitritt', APP_KOPF_BEITRITT = ['Mitglieds-ID', 'Name', 'Im Verein seit', 'Eingetragen von', 'Eingetragen am'];
+var APP_BEITRITT_AB = '2027-01-01', APP_BEITRITT_AUTO = 'automatisch';
+
+/** „2019“, „09.2019“, „05.01.2027“ (auch als echtes Datum im Sheet) ↔ „2019“, „2019-09“, „2027-01-05“; Unlesbares wird ''. */
+function appBeitrittIso_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : appIso_(v);
+  var t = /^(?:(?:(\d{1,2})\.)?(\d{1,2})\.)?(\d{4})$/.exec(String(v === null || v === undefined ? '' : v).replace(/^'/, '').replace(/\s/g, ''));
+  return t ? t[3] + (t[2] ? '-' + ('0' + t[2]).slice(-2) : '') + (t[1] ? '-' + ('0' + t[1]).slice(-2) : '') : '';
+}
+function appBeitrittText_(iso) { return iso.split('-').reverse().join('.'); }
+
+/** Alle Einträge { Mitglieds-ID: { wert, auto, zeile } }. */
+function appBeitritte_(o) {
+  return appVorrat_('be', function () {
+    var s = o.getSheetByName(APP_TAB_BEITRITT), out = {};
+    if (!s || s.getLastRow() < APP.R0) return out;
+    s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 4).getValues().forEach(function (z, i) {
+      var id = String(z[0] || '').trim();
+      if (id) out[id] = { wert: appBeitrittIso_(z[2]), auto: String(z[3]) === APP_BEITRITT_AUTO, zeile: APP.R0 + i };
+    });
+    return out;
+  });
+}
+/** Für die App: { wert, auto }. Fehlt der Eintrag, ist wert leer. Bei einem Lesefehler null, dann zeigt die App das Feld nicht. */
+function appBeitrittVon_(o, id) {
+  try { var x = id && appMerken_('be', function () { return appBeitritte_(o); })[id]; return x ? { wert: x.wert, auto: x.auto } : { wert: '', auto: false }; }
+  catch (err) { console.error('beitritt: ' + (err && err.message || err)); return null; }
+}
+
+/** Eine Zeile schreiben (läuft unter der Sperre des Aufrufers). Als Text, sonst macht das Sheet aus „09.2019“ ein Datum. */
+function appBeitrittSchreiben_(o, m, iso, von) {
+  var alt = appBeitritte_(o)[m.id], s = o.getSheetByName(APP_TAB_BEITRITT);
+  if (!s) s = appBlatt_(o, APP_TAB_BEITRITT, 'Seit wann im Verein. Kommt aus dem Profil in der App, ab 2027 bei neuen Mitgliedern automatisch.', APP_KOPF_BEITRITT, [110, 200, 120, 200, 130]);
+  var zeile = [m.id, m.nachname + ' ' + m.vorname, iso ? "'" + appBeitrittText_(iso) : '', von, new Date()];
+  s.getRange(alt ? alt.zeile : Math.max(s.getLastRow() + 1, APP.R0), 1, 1, zeile.length).setValues([zeile]);
+}
+
+/** Neue Mitglieder ab 1.1.2027: heutiges Datum, nur wo noch nichts steht. Ein Fehler hier darf die Anmeldung nie aufhalten. */
+function appBeitrittAuto_(o, neue) {
+  var heute = appIso_(appHeute_());
+  if (heute < APP_BEITRITT_AB) return;
+  neue.forEach(function (m) {
+    try { if (m.id && !(appBeitritte_(o)[m.id] || {}).wert) appBeitrittSchreiben_(o, m, heute, APP_BEITRITT_AUTO); }
+    catch (x) { console.error('beitritt automatisch: ' + (x && x.message || x)); }
+  });
+}
+
+/** a.id, a.wert = „JJJJ“, „JJJJ-MM“, „JJJJ-MM-TT“ oder leer (löschen). Mitglied: eigene Karte und Familie; Obmann: alle. */
+function appBeitrittSetzen_(b, a) {
+  if (appIstNurGast_(b)) return appFehler_('ROLLE', 'Für Gäste nicht möglich.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), id = String(a.id || '').trim(), obmann = a.ansicht === 'obmann', m;
+  if (obmann) {
+    if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+    m = appMitgliederAlle_(o).liste.filter(function (x) { return id && x.id === id; })[0];
+    if (!m) return appFehler_('EINGABE', 'Mitglied nicht gefunden. Bitte neu laden.');
+  } else {
+    var mm = appMeinMitglied_(o, b);
+    m = [mm.m].concat(mm.weitere || []).filter(function (x) { return x && x.id && x.id === id; })[0];
+    if (!m) return appFehler_('EINGABE', 'Diese Mitgliedskarte gehört nicht zu deinem Zugang.');
+  }
+  var wert = String(a.wert || '').trim(), heute = appIso_(appHeute_());
+  if (wert) {
+    var t = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(wert);
+    if (!t || t[2] && (+t[2] < 1 || +t[2] > 12) || t[3] && appIso_(new Date(+t[1], +t[2] - 1, +t[3])) !== wert) return appFehler_('EINGABE', 'Das Datum ist ungültig.');
+    if (wert > heute.slice(0, wert.length)) return appFehler_('EINGABE', 'Das Datum liegt in der Zukunft.');
+    var geb = /\d{4}/.exec(String(m.geburtsdatum || '')) || /\d{4}/.exec(String(m.jahrgang || ''));
+    if (+t[1] < (geb ? +geb[0] : 1940)) return appFehler_('EINGABE', geb ? 'Das wäre vor der Geburt.' : 'Das Jahr sieht falsch aus.');
+  }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var alt = appBeitritte_(o)[m.id];
+    if (!obmann && alt && alt.auto && alt.wert) return appFehler_('EINGABE', 'Das Datum kommt aus der Anmeldung. Stimmt es nicht, melde dich beim Obmann.');
+    if (alt || wert) appBeitrittSchreiben_(o, m, wert, b.name);
+  } finally { lock.releaseLock(); }
+  return { ok: true, beitritt: { wert: wert, auto: false }, text: wert ? 'Gespeichert.' : 'Eintrag entfernt.' };
 }

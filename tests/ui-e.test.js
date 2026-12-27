@@ -156,7 +156,7 @@ const MG = (a) => {
     ok(!aufrufe.some(a => a.aktion === 'sperreLoeschen'), name + ': erst beim zweiten Tippen');
 
     // Obmann: Mitglieder + Verteiler
-    await page.evaluate(() => { location.hash = '#mitglieder'; }); await page.waitForSelector('.mg-kader');
+    await page.evaluate(() => { location.hash = '#mitglieder'; }); await page.click('#mgBereiche [data-bereich=damen]'); await page.waitForSelector('.mg-kader');
     await page.click('.mg-kader summary >> text=Kleinfeld'); await page.click('.mg-kader[open] .mg-person');   // 0.9.114: Karte je Kader, Person öffnet das Menü
     await page.click('.mg-dialog .fin-unter > summary');
     ok(await page.isVisible('text=anna@example.org'), name + ': Obmann sieht E-Mail');

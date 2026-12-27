@@ -278,7 +278,7 @@ neueDatei(blobVon([1, 2, 3], 'application/pdf', 'USC_Eugendorf_Nachwuchs_Anmeldu
 r = call({ aktion: 'anmeldeVorlage', token: nina });
 assert.strictEqual(r.vorlage, Buffer.from([1, 2, 3]).toString('base64'));
 assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: toni, vorname: 'X', nachname: 'Y', kader: ['U18'] }).fehler, 'ROLLE', 'nur Obmann übernimmt');
-props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], damen: ['philipp@example.org'], mixed: ['basti@example.org'] }); pushes.length = 0;   // 0.9.119
+props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], erwachsen: ['philipp@example.org'], mixed: ['basti@example.org'] }); pushes.length = 0;   // 0.9.119
 r = call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu', geburtsdatum: '05.06.1990', mobil: '0664 9999999',
   strasse: 'Hauptstraße 1', plz: '5301', ort: 'Eugendorf', pdf: Buffer.from('%PDF-1').toString('base64'), notiz: 'Foto: JA' });
 assert.deepStrictEqual([...pushes.find(p => /^Anmeldung bestätigen/.test(p.titel)).an], ['basti@example.org'], '0.9.119: Hobby Kraiwiesn → nur der zuständige Obmann');

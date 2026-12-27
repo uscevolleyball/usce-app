@@ -90,6 +90,7 @@
     'Offline · zeige zuletzt geladene Daten': 'Offline · showing last loaded data', '– bitte wählen –': '– please choose –', '(optional)': '(optional)',
     'Datum': 'Date', 'Ort': 'Place', 'Beginn': 'Start', 'Ende': 'End', 'Von': 'From', 'Bis': 'To', 'bis': 'until', 'Grund': 'Reason',
     'Beschreibung': 'Description', 'Gruppe': 'Group', 'Name': 'Name', 'Vorname': 'First name', 'Nachname': 'Last name', 'E-Mail': 'Email',
+    'Im Verein seit': 'Member since', 'weiß ich nicht': 'not sure', 'Damen': 'Women', 'Herren': 'Men', 'Mixed': 'Mixed', 'Nachwuchs': 'Youth', 'Erwachsene': 'Adults', 'Gesamt': 'Total',
     'Telefon': 'Phone', 'Geburtsdatum': 'Date of birth', 'Adresse': 'Address', 'Status': 'Status', 'Aktiv': 'Active', 'Inaktiv': 'Inactive',
     'Summe': 'Total', 'Titel': 'Title', 'Text': 'Text', 'Version': 'Version', 'ganztägig': 'all day', 'ganzer Tag': 'all day',
     'USC Eugendorf · Sektion Volleyball': 'USC Eugendorf · Volleyball section', 'Volleyball · Vereinsapp': 'Volleyball · Club app',
