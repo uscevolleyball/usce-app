@@ -2514,3 +2514,34 @@ details.mg-weitere { border: 0; padding: 0; }
 .mg-weitere > summary::-webkit-details-marker { display: none; }
 .mg-weitere .tr-pfeil { display: inline-flex; }
 .mg-weitere[open] .tr-pfeil { transform: rotate(90deg); }
+
+/* 0.9.118 (Basti 27.12.): Mitglieder nach Bereichen, Übersicht, Beitrittsdatum (mitglieder.js) */
+.mg-bereiche button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; }
+.mg-bereich { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.mg-bereich[hidden] { display: none; }
+#mgUebersicht { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.mg-titel { margin: 6px 0 -4px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mg-titel small { font-size: .85rem; font-weight: 400; color: var(--text-leise); }
+.mg-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.mg-kacheln .kader-knopf { display: grid; justify-items: center; gap: 1px; padding: 10px 6px; min-height: 84px; margin: 0; border-radius: 18px; }
+.mg-kacheln strong { font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mg-kacheln .kader-knopf span { font-size: .95rem; opacity: 1; color: inherit; }
+.mg-kacheln small { font-size: .78rem; opacity: .8; }
+.mg-kennzahlen { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
+.mg-kennzahlen > div { display: grid; }
+.mg-kennzahlen strong { font-size: 1.4rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mg-kennzahlen span { font-size: .82rem; color: var(--text-leise); }
+.mg-balken { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.mg-balken li { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 2.2em; align-items: center; gap: 10px; font-size: .9rem; }
+.mg-balken strong { text-align: right; font-variant-numeric: tabular-nums; }
+.mg-bahn { height: 14px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, currentColor 10%, transparent); }
+.mg-bahn > span { display: block; height: 100%; border-radius: 4px; background: var(--gold); }
+.mg-sortieren { margin-bottom: 6px; }
+.mg-sortieren button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; }
+.mg-mehr { flex: 0 0 100%; font-size: .85rem; color: var(--text-leise); }
+.beitritt .knopf-mini { margin-left: 6px; }
+.beitritt-form { margin: 8px 0 4px; }
+.beitritt-form[hidden] { display: none; }
+.beitritt-frage { margin: 0; font-weight: 600; }
+.beitritt > .meldung { margin: 4px 0 0; }
+.beitritt > .meldung:empty { display: none; }
