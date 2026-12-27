@@ -27,7 +27,7 @@ function blatt(zeilen, extra = {}) {
         setNote(t) { self.notizen[r + '|' + c] = t; return rg; },
         setRichTextValue(v) { self.rich[r + '|' + c] = v; self.setze(r, c, v.text); return rg; },
         getRichTextValue() { return { getLinkUrl: () => (self.rich[r + '|' + c] || {}).link || null }; },
-        getFormulaR1C1() { return ''; }, getDataValidation() { return extra.validierung ? {} : null; },
+        getFormulas: () => [[""]], getFormulaR1C1() { return ''; }, getDataValidation() { return extra.validierung ? {} : null; },
         insertCheckboxes() { return rg; }, setBackground() { return rg; }, setFontColor() { return rg; }, setFontWeight() { return rg; },
         setFontFamily() { return rg; }, setFontSize() { return rg; }, setHorizontalAlignment() { return rg; }, setNumberFormat() { return rg; },
         setWrap() { return rg; }, setVerticalAlignment() { return rg; }, setDataValidation() { return rg; }, setBorder() { return rg; },
@@ -286,10 +286,8 @@ assert.strictEqual(call({ aktion: 'probeBeenden', token: toni, email: 'nina@exam
 let anfr = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
 assert.ok(anfr.length === 1 && anfr[0].vorname === 'Nina' && anfr[0].pdf && anfr[0].kader.join() === 'Hobby Kraiwiesn', JSON.stringify(anfr));
 assert.ok(!call({ aktion: 'mitglieder', token: toni, ansicht: 'trainer' }).anmeldungen, 'Trainer:in sieht keine Anmeldungen');
-for (const t of [nina, toni]) { assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: t, ansicht: 'obmann', id: anfr[0].id, kader: ['U18'] }).fehler, 'ROLLE'); assert.strictEqual(call({ aktion: 'anmeldungPdf', token: t, ansicht: 'obmann', id: anfr[0].id }).fehler, 'ROLLE'); }
+for (const t of [nina, toni]) { assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: t, ansicht: 'obmann', id: anfr[0].id }).fehler, 'ROLLE'); assert.strictEqual(call({ aktion: 'anmeldungPdf', token: t, ansicht: 'obmann', id: anfr[0].id }).fehler, 'ROLLE'); }
 assert.strictEqual(call({ aktion: 'anmeldungPdf', token: basti, id: anfr[0].id }).pdf, Buffer.from('%PDF-1').toString('base64'));
-assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: [] }).fehler, 'EINGABE');
-assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Erfunden'] }).fehler, 'EINGABE');
 // ablehnen: nichts eingetragen, PDF im Papierkorb, neu einreichen geht
 pushes.length = 0;
 assert.ok(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, ablehnen: true }).ok);
@@ -303,10 +301,19 @@ assert.ok(call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname:
 anfr = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
 assert.deepStrictEqual([anfr.length, anfr[0].kader.join()], [1, 'Hobby Kraiwiesn'], 'Kader kommt vom Server, nicht aus der Anfrage');
 assert.ok(ctx.appAufgaben_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc')).some(x => x.art === 'anmeldung' && x.anzahl === 1), 'steht bei „Zu erledigen“');
-r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Hobby Kraiwiesn'] });
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id });
 assert.ok(r.ok && r.id === 'M0008', JSON.stringify(r));
-assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Hobby Kraiwiesn'] }).fehler, 'STATUS', 'nur einmal');
+assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id }).fehler, 'STATUS', 'nur einmal');
 assert.ok(!call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen.length);
+// ohne Kader in der Liste: eigene Aufgabe, Kader aus der Einladung vorgeschlagen
+const aufg = () => ctx.appAufgaben_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc')).find(x => x.art === 'kader');
+assert.strictEqual(ML.zelle(zeileVon(ML, z => z[18] === 'M0008'), 7), '');
+assert.ok(/Nina Neu/.test(aufg().text), JSON.stringify(aufg()));
+r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', alle: true }).mitglieder.find(x => x.id === 'M0008');
+assert.strictEqual(r.kaderVorschlag.join(), 'Hobby Kraiwiesn');
+r = call({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: 'M0008', kader: ['Hobby Kraiwiesn'], vorher: [] });
+assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(B.zelle(ninaZ, 9), 'Hobby Kraiwiesn');
+assert.ok(!aufg() || !/Nina/.test(aufg().text));
 const ninaML = zeileVon(ML, z => z[18] === 'M0008');
 assert.strictEqual(ML.zelle(ninaML, 3), 'Nina'); assert.strictEqual(ML.zelle(ninaML, 7), 'Hobby Kraiwiesn'); assert.strictEqual(ML.zelle(ninaML, 9), 'nina@example.org');
 assert.ok(/^📄 PDF/.test(ML.zelle(ninaML, 20)));

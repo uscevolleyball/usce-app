@@ -209,6 +209,7 @@ function appAusfuehren_(a) {
     case 'turnierAbsolviert': return appMitSitzung_(a.token, function (b) { return appTurnierAbsolviert_(b, a); });
     case 'mitglieder':    return appMitSitzung_(a.token, function (b) { return appMitglieder_(b, a); });
     case 'mitgliedBezahlt': return appMitSitzung_(a.token, function (b) { return appMitgliedBezahlt_(b, a); });
+    case 'kaderSetzen':   return appMitSitzung_(a.token, function (b) { return appKaderSetzen_(b, a); });   // 0.9.114
     case 'mitgliedSpeichern': return appMitSitzung_(a.token, function (b) { return appMitgliedSpeichern_(b, a); });
     case 'verteiler':     return appMitSitzung_(a.token, function (b) { return appVerteiler_(b); });
     case 'verteilerEntwurf': return appMitSitzung_(a.token, function (b) { return appVerteilerEntwurf_(b, a); });
@@ -3448,6 +3449,7 @@ function appMitglieder_(b, a) {
   var alle = appMitgliederAlle_(o);
   if (!alle.da) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
   var aktiv = alle.liste.filter(function (x) { return x.status === 'Aktiv'; });
+  aktiv.forEach(function (x) { x.kader = appOhnePlatzhalter_(x.kader); });   // 0.9.114: „Kein aktiver Kader“ zählt als nicht zugewiesen
   var erlaubt = obmann ? null : appMeineKader_(o, b);
   var zaehler = {};
   aktiv.forEach(function (x) { x.kader.forEach(function (k) { if (!erlaubt || erlaubt[k]) zaehler[k] = (zaehler[k] || 0) + 1; }); });
@@ -3457,6 +3459,7 @@ function appMitglieder_(b, a) {
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
   if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
   if (obmann) { try { r.anmeldungen = appAnmeldungenOffen_(o); } catch (x) { console.error('anmeldungen: ' + (x && x.stack || x)); r.anmeldungen = []; } }   // 0.9.115
+  var vorschlag = obmann ? appJsonProp_('KADER_VORSCHLAG') : {};
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.elternAnfragen = appElternAnfragen_(o); } catch (x) { r.elternAnfragen = []; } }   // 0.9.91
   if (obmann) { try { r.shopAnfragen = appShopAnfragen_(o); } catch (x) { r.shopAnfragen = []; } }   // 0.9.102
@@ -3466,12 +3469,16 @@ function appMitglieder_(b, a) {
   if (kader) {
     if (!zaehler[kader] && !(obmann && kader === '–')) return appFehler_('ROLLE', 'Diesen Kader siehst du nicht.');
     r.kader = kader;
+  }
+  // 0.9.114 (Basti 27.12.): Der Obmann bekommt mit alle: true alle aktiven Mitglieder auf einmal, die App gliedert sie nach Kadern.
+  if (obmann && a.alle === true && !kader) r.alle = true;
+  if (kader || r.alle) {
     var tarife = obmann ? appBeitraege_(o) : null, meld = obmann ? appZahlungMeldungen_(o) : {};
-    r.mitglieder = aktiv.filter(function (x) { return kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
+    r.mitglieder = aktiv.filter(function (x) { return r.alle ? true : kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
         var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
-        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; return x; }
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
         var t = { kopf: kopf };
         if (!kopf) t.ohneMail = !appEmail_(x.email);   // 0.9.107: nur ob die E-Mail fehlt, nicht die Adresse
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
@@ -3566,24 +3573,7 @@ function appMitgliedSpeichern_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  // Kader geändert → „Spielt in“ (Spalte I) der App-Zugänge mit dieser Mitglieds-ID nachziehen (Geschwister: Vereinigung aller Kinder)
-  if (geaendert.indexOf('Kader') >= 0 && a.id) {
-    try {
-      var proId = {};
-      appMitgliederAlle_(o).liste.forEach(function (x) { if (x.id) proId[x.id] = x.kader; });
-      appAlleBenutzer_().forEach(function (u) {
-        var ids = appListe_(u.mitgliedsId);
-        if (ids.indexOf(String(a.id)) < 0) return;
-        var neu = [];
-        ids.forEach(function (id) { (proId[id] || []).forEach(function (k) { if (neu.indexOf(k) < 0) neu.push(k); }); });
-        if (neu.join('|') !== u.spielt.join('|')) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(neu.join(', '));
-      });
-    } catch (x) { console.error('mitgliedSpeichern spielt: ' + (x && x.message || x)); }
-    if (status === 'Aktiv' && typeof appKaderZugang_ === 'function') {   // 0.9.47: Kader über den Neuzugang informieren
-      var dazu = kader.filter(function (k) { return kaderAlt.indexOf(k) < 0; });
-      if (dazu.length) appKaderZugang_(o, [{ id: String(a.id), vorname: vorname, kader: dazu }]);
-    }
-  }
+  if (geaendert.indexOf('Kader') >= 0 && a.id) appKaderNachziehen_(o, { id: String(a.id), vorname: vorname, status: status }, kaderAlt, kader);
   // E-Mail geändert → App-Zugang (App-Benutzer Spalte C) mit dieser Mitglieds-ID und der alten Adresse umstellen,
   // damit die Anmeldung mit der neuen Adresse klappt. Gibt es die neue Adresse schon als Zugang, wird nichts überschrieben.
   var hinweis = '';
@@ -3601,6 +3591,68 @@ function appMitgliedSpeichern_(b, a) {
   try { appZaehlerNeu_(['gen', 'bgen']); } catch (x) {}
   if (fehler.length) return { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: ' + fehler.join(', ') + (geaendert.length ? ' (gespeichert: ' + geaendert.join(', ') + ')' : '') + '.' };
   return { ok: true, text: (geaendert.length ? 'Gespeichert: ' + geaendert.join(', ') + '.' : 'Keine Änderung.') + hinweis, geaendert: geaendert };
+}
+
+/** Kader ohne den Platzhalter „Kein aktiver Kader“ aus der Mitgliederliste. */
+function appOhnePlatzhalter_(kader) { return (kader || []).filter(function (k) { return !APP_KEIN_KADER_RE.test(k); }); }
+
+/**
+ * Nach einer Kaderänderung: „Spielt in“ (Spalte I) aller App-Zugänge mit dieser Mitglieds-ID anpassen und den neuen Kader informieren.
+ * 0.9.114: Nur was der Obmann geändert hat, kommt dazu oder fällt weg. Kader der Geschwister und selbst gewählte Kader (Trainer:innen,
+ * die zusätzlich wo mitspielen, Regel 0.9.44) bleiben stehen.
+ */
+function appKaderNachziehen_(o, m, alt, neu) {
+  var dazu = neu.filter(function (k) { return alt.indexOf(k) < 0; }), weg = alt.filter(function (k) { return neu.indexOf(k) < 0; });
+  try {
+    var proId = {};
+    appMitgliederAlle_(o).liste.forEach(function (x) { if (x.id) proId[x.id] = x.kader; });
+    appAlleBenutzer_().forEach(function (u) {
+      var ids = appListe_(u.mitgliedsId);
+      if (ids.indexOf(m.id) < 0) return;
+      var andere = [];
+      ids.forEach(function (id) { if (id !== m.id) andere = andere.concat(proId[id] || []); });
+      var soll = u.spielt.filter(function (k) { return weg.indexOf(k) < 0 || andere.indexOf(k) >= 0; });
+      neu.forEach(function (k) { if (soll.indexOf(k) < 0) soll.push(k); });
+      if (soll.join('|') !== u.spielt.join('|')) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 9).setValue(soll.join(', '));
+    });
+  } catch (x) { console.error('kaderNachziehen: ' + (x && x.message || x)); }
+  if (m.status === 'Aktiv' && dazu.length && typeof appKaderZugang_ === 'function') appKaderZugang_(o, [{ id: m.id, vorname: m.vorname, kader: dazu }]);   // 0.9.47
+}
+
+/**
+ * 0.9.114 (Basti 27.12.): Obmann stellt den Kader eines Mitglieds um, ohne die übrigen Stammdaten anzufassen.
+ * a: id (oder zeile + vorname + nachname, solange es keine Mitglieds-ID gibt), kader, vorher (was die App angezeigt hat: Wurde die
+ * Mitgliederliste inzwischen geändert, wird nichts überschrieben). Leerer Kader = nicht zugewiesen.
+ */
+function appKaderSetzen_(b, a) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  if (!Array.isArray(a.kader) || !Array.isArray(a.vorher)) return appFehler_('EINGABE', 'Kader fehlt.');
+  var kader = appOhnePlatzhalter_(a.kader.map(function (x) { return appText_(x, 40); }).filter(String));
+  kader = kader.filter(function (x, i) { return kader.indexOf(x) === i; });
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), bl = appMemberBlatt_(o), id = String(a.id || '').trim(), m, alt;
+  if (!bl || bl.sp.kader < 0) return appFehler_('DATEI', 'Mitgliederliste nicht gefunden.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    m = appMitgliederAlle_(o).liste.filter(function (x) {
+      return id ? x.id === id : !x.id && x.zeile === Number(a.zeile) && x.vorname === String(a.vorname || '') && x.nachname === String(a.nachname || '');
+    })[0];
+    if (!m || m.status !== 'Aktiv') return appFehler_('STAND', 'Die Mitgliederliste hat sich geändert. Bitte noch einmal ansehen.');
+    alt = appOhnePlatzhalter_(m.kader);
+    if (alt.slice().sort().join('|') !== a.vorher.map(String).sort().join('|')) return appFehler_('STAND', 'Der Kader von ' + m.vorname + ' wurde inzwischen geändert (' + (alt.join(', ') || 'nicht zugewiesen') + '). Bitte noch einmal ansehen.');
+    if (alt.join('|') !== kader.join('|')) {
+      var zelle = bl.s.getRange(m.zeile, bl.sp.kader + 1);
+      if (zelle.getFormulas()[0][0]) return appFehler_('SPEICHERN', 'In der Mitgliederliste steht beim Kader eine Formel. Bitte dort ändern.');
+      zelle.setValue(kader.join(', '));
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  if (id) {
+    appKaderNachziehen_(o, { id: id, vorname: m.vorname, status: m.status }, alt, kader);
+    if (kader.length) { var re = appJsonProp_('REAKTIV'); if (re[id]) { delete re[id]; appJsonPropSetzen_('REAKTIV', re); } }
+  }
+  return { ok: true, kader: kader, text: m.vorname + ' ' + m.nachname + (kader.length ? ' ist jetzt in ' + kader.join(', ') + '.' : ' ist jetzt keinem Kader zugewiesen.') };
 }
 
 /** Obmann: Beitrag bezahlt (1. / 2. Semester) in der Mitgliederliste abhaken. */

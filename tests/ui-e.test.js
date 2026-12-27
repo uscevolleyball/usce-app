@@ -25,7 +25,7 @@ const termine = (a) => ({ ok: true, stand: new Date().toISOString(), von: iso(0)
   termine: [T('a', 1), T('b', 8, { status: 'entfällt', grund: 'Sperre VSE' }), T('c', 15), T('d', 35)] });
 const MG = (a) => {
   const r = { ok: true, obmann: a.ansicht !== 'trainer', kaderAlle: a.ansicht === 'trainer' ? undefined : ['Kleinfeld', 'U13', 'U18', 'U20'], kaderListe: a.ansicht === 'trainer' ? [{ name: 'Kleinfeld', anzahl: 2 }] : [{ name: 'Kleinfeld', anzahl: 2 }, { name: 'U18', anzahl: 1 }], ohneKader: 1, stand: '' };
-  if (a.kader) {
+  if (a.kader || a.alle) {
     r.kader = a.kader;
     r.mitglieder = a.ansicht === 'trainer' ? [{ vorname: 'Anna', nachname: 'Berger', jahrgang: '2014', geburtsdatum: '01.02.2014', mobil: '0660 1', kader: ['Kleinfeld'] }]
       : [{ zeile: 5, id: 'M0001', vorname: 'Anna', nachname: 'Berger', jahrgang: '2014', geburtsdatum: '01.02.2014', mobil: '0660 1', email: 'anna@example.org', kader: ['Kleinfeld', 'U13'], strasse: 'Weg 1', plz: '5301', ort: 'Eugendorf', sem1: true, sem2: bezahlt }];
@@ -156,28 +156,27 @@ const MG = (a) => {
     ok(!aufrufe.some(a => a.aktion === 'sperreLoeschen'), name + ': erst beim zweiten Tippen');
 
     // Obmann: Mitglieder + Verteiler
-    await page.evaluate(() => { location.hash = '#mitglieder'; }); await page.waitForSelector('.kader-knopf');
-    ok(await page.isVisible('text=ohne Kader'), name + ': Obmann sieht „ohne Kader“');
-    await page.click('.kader-knopf[data-kader=Kleinfeld]');
-    await page.waitForSelector('.mitglied'); await page.waitForTimeout(800);
-    await page.$eval('.mitglied summary', s => s.click());
+    await page.evaluate(() => { location.hash = '#mitglieder'; }); await page.waitForSelector('.mg-kader');
+    await page.click('.mg-kader summary >> text=Kleinfeld'); await page.click('.mg-kader[open] .mg-person');   // 0.9.114: Karte je Kader, Person öffnet das Menü
+    await page.click('.mg-dialog .fin-unter > summary');
     ok(await page.isVisible('text=anna@example.org'), name + ': Obmann sieht E-Mail');
     await page.check('.bezahlt-haken[data-feld=sem2]');
     await page.waitForSelector('text=als bezahlt markiert');
     ok(aufrufe.some(a => a.aktion === 'mitgliedBezahlt' && a.feld === 'sem2' && a.wert === true && a.id === 'M0001'), name + ': Beitrag abgehakt');
     // 0.9.10: Mitglied bearbeiten + Kader zuweisen
-    await page.click('.mitglied .bearbeiten-auf');
-    ok(await page.isVisible('.mitglied-bearbeiten input[name=kader][value=U18]'), name + ': alle Kader zur Auswahl');
-    ok(await page.isChecked('.mitglied-bearbeiten input[name=kader][value=Kleinfeld]'), name + ': eigener Kader angehakt');
+    await page.click('.mg-dialog .bearbeiten-auf');
+    ok(await page.isVisible('.mg-form [data-wahl=U18]'), name + ': alle Kader zur Auswahl');
+    ok(await page.getAttribute('.mg-form [data-wahl=Kleinfeld]', 'aria-pressed') === 'true', name + ': eigener Kader angehakt');
     ok(await page.inputValue('.mitglied-bearbeiten input[name=geburtsdatum]') === '2014-02-01', name + ': Geburtsdatum vorbefüllt');
-    await page.check('.mitglied-bearbeiten input[name=kader][value=U18]');
-    await page.uncheck('.mitglied-bearbeiten input[name=kader][value=U13]');
+    await page.click('.mg-form [data-wahl=U18]');
+    await page.click('.mg-form [data-wahl=U13]');
     await page.fill('.mitglied-bearbeiten input[name=ort]', 'Seekirchen');
     await page.screenshot({ path: path.join(OUT, name + '-mitglied-bearbeiten.png'), fullPage: false });
     await page.click('.mitglied-bearbeiten button[type=submit]');
     await page.waitForSelector('text=Gespeichert: Kader, Ort');
     const sp = aufrufe.find(a => a.aktion === 'mitgliedSpeichern');
     ok(sp && sp.id === 'M0001' && sp.kader.join() === 'Kleinfeld,U18' && sp.ort === 'Seekirchen' && sp.geburtsdatum === '2014-02-01', name + ': Mitglied gespeichert ' + JSON.stringify(sp && sp.kader));
+    await page.waitForSelector('.mg-dialog', { state: 'detached' }); await page.waitForTimeout(500);
     await page.waitForSelector('#formVerteiler');
     await page.selectOption('#formVerteiler select', 'Kleinfeld');
     await page.fill('#formVerteiler input[name=betreff]', 'Training');
