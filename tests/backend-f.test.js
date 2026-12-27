@@ -165,7 +165,10 @@ const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
 
 // ── 1. Einladung ──
 assert.strictEqual(call({ aktion: 'einladungErstellen', token: sepp }).fehler, 'ROLLE');
-let r = call({ aktion: 'einladungErstellen', token: toni, kader: ['Hobby Kraiwiesn', 'Gibtsnicht'] });
+assert.strictEqual(call({ aktion: 'einladungErstellen', token: toni }).fehler, 'ROLLE', '0.9.115: persönlich nur der Obmann');
+// Einladung aus der Zeit vor 0.9.115, als auch Trainer:innen persönlich einladen konnten
+const einladungToni = (mehr) => { const x = call(Object.assign({ aktion: 'einladungErstellen', token: basti }, mehr)); const e = EIN(), z = e.z.filter(Boolean).pop(); z[3] = 'toni@example.org'; z[4] = 'Trainer Toni'; return x; };
+let r = einladungToni({ kader: ['Hobby Kraiwiesn', 'Gibtsnicht'] });
 assert.ok(r.ok, JSON.stringify(r));
 assert.deepStrictEqual(r.kader, ['Hobby Kraiwiesn'], 'nur bekannte Kader');
 const code = r.link.split('#einladung=')[1];
@@ -189,7 +192,7 @@ assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'X', nach
 assert.ok(call({ aktion: 'ich', token: nina }).ok, 'Sitzung gültig');
 
 // Einladung ohne Kader → Kader zuordnen
-r = call({ aktion: 'einladungErstellen', token: toni });
+r = einladungToni();
 const code2 = r.link.split('#einladung=')[1];
 r = call({ aktion: 'einladungEinloesen', code: code2, vorname: 'Otto', nachname: 'Ohne', email: 'otto@example.org' });
 assert.ok(r.ok && /ordnet dich gleich/.test(r.text));
@@ -208,7 +211,7 @@ assert.ok(call({ aktion: 'probeBeenden', token: toni, email: 'otto@example.org' 
 assert.strictEqual(B.zelle(zeileVon(B, z => z[2] === 'otto@example.org'), 1), false, 'Zugang deaktiviert');
 assert.strictEqual(call({ aktion: 'probeListe', token: toni }).liste.length, 1);
 // offene Einladung löschen
-r = call({ aktion: 'einladungErstellen', token: toni });
+r = einladungToni();
 let pl = call({ aktion: 'probeListe', token: toni }).liste.find(x => x.status === 'offen');
 assert.ok(pl && pl.erstellt);
 assert.ok(call({ aktion: 'probeBeenden', token: toni, erstellt: pl.erstellt }).ok);
