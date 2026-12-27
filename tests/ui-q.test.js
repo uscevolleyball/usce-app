@@ -36,7 +36,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       if (a.aktion === 'chatSenden') chat.push({ zeile: 3 + chat.length, zeit: new Date().toISOString(), name: 'Philipp', k: 'a'.repeat(24), text: a.text, meins: true, darfLoeschen: true });
       if (a.aktion === 'fahrtSpeichern') fahrten.push({ id: 'F0001', fahrer: 'Philipp', abfahrt: a.abfahrt.replace('T', ' '), hin: a.hin, rueck: a.rueck, plaetze: Number(a.plaetze), frei: Number(a.plaetze), treffpunkt: a.treffpunkt, text: a.text, mitfahrer: [], meine: true, binDabei: false });
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(), news: { ok: true, news: [] }, trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } },
-        spieltage: { ok: true, spieltage, darfEintragen: true, kaderWahl: ['U18'], orte: ['VS Eugendorf', 'MS Eugendorf', 'Oberndorf Stadthalle'] },
+        spieltage: { ok: true, spieltage, darfEintragen: true, kaderWahl: ['U18'], auswahl: { kader: ['U18'], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: ['VS Eugendorf', 'MS Eugendorf', 'Oberndorf Stadthalle'] },
         spieltagSpeichern: { ok: true, text: 'Spieltag gespeichert.' }, livestream: { ok: true, text: 'Livestream gespeichert.' },
         events: { ok: true, heute: iso(0), events: [{ art: 'heimspiel', datum: iso(3), titel: 'Heimspiel U18', ort: 'MS Eugendorf', live: { U18: 'https://youtu.be/x1' }, termin: 'T|' + iso(3) + '|U18' },
           { art: 'veranstaltung', datum: iso(8), titel: 'Weihnachtsfeier', ort: 'VS Eugendorf', text: 'Mit Punsch', termin: 'V|N0001' }],
@@ -50,11 +50,11 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
     await page.waitForSelector('.st-liste');
     ok(await page.$$eval('.st-eintrag', l => l.length) === 2 && await page.isVisible('.st-heim'), name + ': Spieltage mit Heimspiel');
     await page.click('#stNeu');
-    await page.fill('#formSpieltag input[name=datum]', iso(15)); await page.check('#formSpieltag input[name=kader][value=U18]');
-    await page.fill('#formSpieltag input[name=ort]', 'VS Eugendorf');
+    await page.waitForSelector('#formSpieltag'); await page.fill('#formSpieltag input[name=datum]', iso(15)); await page.check('#formSpieltag input[name=kader][value=U18]');
+    await page.selectOption('#formSpieltag [name=halle]', 'VSE'); await page.fill('#formSpieltag [name=beginn]', '10:00'); await page.fill('#formSpieltag [name=treffZeit]', '09:00');
     await page.click('#formSpieltag button[type=submit]'); await page.waitForTimeout(400);
     const sp = aufrufe.find(a => a.aktion === 'spieltagSpeichern');
-    ok(sp && sp.kader.join() === 'U18' && sp.ort === 'VS Eugendorf', name + ': Spieltag gespeichert');
+    ok(sp && sp.kader.join() === 'U18' && sp.ort === 'VS Eugendorf' && sp.treffpunkt === '09:00' && !(await page.$('#formSpieltag')), name + ': Spieltag gespeichert');
     await page.waitForSelector('.live-form'); 
     await page.fill('.live-form >> nth=1 >> input[name=url]', 'https://youtu.be/neu');
     await page.click('.live-form >> nth=1 >> button');

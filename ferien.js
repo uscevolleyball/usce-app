@@ -605,6 +605,117 @@ function mixedDialog(t, r, tag) {
   d.showModal();
 }
 
+// ── 0.9.120 (Basti 27.12.): „+ Termin“ fragt zuerst: Training oder Spieltag ──
+
+function terminArtDialog(r, tag) {
+  if (!r.spieltag) { mixedDialog(null, r, tag); return; }
+  const d = document.createElement('dialog');
+  d.className = 'tb-dialog fe-dialog art-dialog'; d.setAttribute('aria-label', 'Neuer Termin');
+  d.innerHTML = `<div class="formular"><div class="art-kopf"><h2>Neuer Termin</h2><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+      <div class="art-wahl"><button type="button" class="pb-knopf" data-art="training">${ikon('uhr', 24)}<span>Training</span></button>
+      <button type="button" class="pb-knopf" data-art="spieltag">${ikon('pokal', 24)}<span>Spieltag</span></button></div></div>`;
+  document.body.appendChild(d);
+  const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
+  d.querySelector('.fb-zu').addEventListener('click', zu);
+  d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
+  window.addEventListener('hashchange', zu);
+  d.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => { zu(); if (k.dataset.art === 'training') mixedDialog(null, r, tag); else spieltagDialog(null, r.spieltag, tag, spieltagFertig(r, '')); }));
+  d.showModal();
+}
+
+/** Nach dem Speichern im Reiter Termine: neu laden, beim Verschieben oder Löschen des offenen Spieltags mitgehen. */
+function spieltagFertig(r, offen) {
+  return (x, datum) => {
+    if ($('seite').dataset.seite !== 'termine') return;
+    if (offen && seitenZusatz === offen && !x.anfrage) { const id = x.termin && x.kader.includes(offen.split('|').slice(2).join('|')) ? `T|${datum}|${offen.split('|').slice(2).join('|')}` : ''; if (id !== offen) location.hash = '#termine' + (id ? '/' + encodeURIComponent(id) : ''); }
+    if (datum && r.bis && datum > r.bis && !terminVoll) vollLaden(); else termineStill();
+  };
+}
+
+/**
+ * Spieltag eintragen oder ändern, immer einmalig (Basti). x = Eintrag aus dem Tab „App-Spieltage“ oder null, wahl = { kader, orte, fragen, bis },
+ * tag = vorgeschlagener Tag, fertig(antwort, datum) nach dem Speichern oder Löschen.
+ */
+function spieltagDialog(x, wahl, tag, fertig) {
+  const neu = !x, heute = heuteIso(), HEIM = { VSE: 'VS Eugendorf', MSE: 'MS Eugendorf' }, kader = [...new Set(wahl.kader.concat(x ? x.kader : []))];
+  const heimHalle = x && (/\b(MS|Mittelschule)\s*Eugendorf\b|\bMSE\b/i.test(x.ort) ? 'MSE' : /\b(VS|Volksschule)\s*Eugendorf\b|\bVSE\b/i.test(x.ort) ? 'VSE' : ''), aus = !!(x && !heimHalle);
+  const [, treffZeit = '', treffWo = ''] = /^(?:(\d{1,2}:\d{2})(?:, )?)?(.*)$/.exec(x ? x.treffpunkt || '' : '') || [];
+  const d = document.createElement('dialog');
+  d.className = 'tb-dialog fe-dialog'; d.setAttribute('aria-label', neu ? 'Spieltag eintragen' : 'Spieltag ändern');
+  d.innerHTML = `<form class="formular" id="formSpieltag" novalidate>
+      <div class="fe-vorschau"><div><strong></strong><span></span><span></span></div><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
+      <label>Tag <input type="date" name="datum" min="${heute}" max="${esc(wahl.bis)}" value="${esc(x ? x.datum : tag && tag >= heute && tag <= wahl.bis ? tag : '')}"></label>
+      <fieldset class="te-kader sp-ort"><legend>Wo wird gespielt?</legend>
+        <div class="sp-arten">${[['heim', 'Heimspiel'], ['aus', 'Auswärts']].map(([w, t]) => `<label class="pb-knopf pb-knopf-umriss"><input type="radio" name="wo" value="${w}"${(w === 'aus') === aus ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+        <label data-heim>Halle <select name="halle">${neu || aus ? '<option value="">Bitte wählen …</option>' : ''}${Object.keys(HEIM).map((h) => `<option value="${h}"${heimHalle === h ? ' selected' : ''}>${HEIM[h]} (${h})</option>`).join('')}</select></label>
+        <label data-aus>Wo? <input name="ort" list="spOrte" maxlength="80" autocomplete="off" placeholder="z. B. Oberndorf Stadthalle" value="${esc(aus ? x.ort : '')}"></label>
+        <datalist id="spOrte">${wahl.orte.map((o) => `<option value="${esc(o)}">`).join('')}</datalist></fieldset>
+      <div class="feld-reihe"><label>Spielbeginn <input type="time" name="beginn" value="${esc(x ? x.beginn : '')}"></label>
+        <label>Treffpunkt <input type="time" name="treffZeit" value="${esc(treffZeit)}"></label></div>
+      <label>Treffpunkt, wo? (optional) <input name="treffWo" maxlength="70" autocomplete="off" placeholder="z. B. in der Halle, Parkplatz" value="${esc(treffWo)}"></label>
+      <label>Gegner (optional) <input name="gegner" maxlength="60" autocomplete="off" value="${esc(x ? x.gegner || '' : '')}"></label>
+      <label>Bezeichnung (optional) <input name="bezeichnung" maxlength="80" autocomplete="off" placeholder="z. B. Landesmeisterschaft" value="${esc(x && !/^spieltag$/i.test(x.bezeichnung) ? x.bezeichnung : '')}"></label>
+      <fieldset class="te-kader"><legend>Für welche Kader? <span class="hinweis klein">Mehrere möglich</span></legend>
+        <div class="auswahl-gitter">${kader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x && x.kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <p class="hinweis klein sp-heim">Heimspiele erscheinen auch bei Events und im Buffet.</p>
+      <p class="meldung" role="status" aria-live="polite"></p>
+      <p class="mx-anfrage" hidden>Der Obmann prüft und bestätigt diesen Spieltag. Bis zur Bestätigung steht er grau im Kalender.</p>
+      <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} <span></span></button>
+      ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-sp-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
+  document.body.appendChild(d);
+  const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), gewaehlt = () => [...fo.querySelectorAll('input[name=kader]:checked')].map((k) => k.value);
+  const daheim = () => fo.wo.value === 'heim', ort = () => (daheim() ? HEIM[fo.halle.value] || '' : fo.ort.value.trim());
+  const zeigen = () => {
+    const [name, wann, wer] = d.querySelectorAll('.fe-vorschau strong, .fe-vorschau span'), g = fo.gegner.value.trim(), an = gewaehlt();
+    d.querySelector('.fe-vorschau').style.setProperty('--farbe', kaderFarbe({ typ: 'turnier', training: '', kader: an.join(', ') }));
+    name.textContent = (daheim() ? 'Heimspiel' : 'Auswärtsspiel') + (g ? ' gegen ' + g : '');
+    wann.textContent = [fo.datum.value ? feTag(fo.datum.value) : 'Tag wählen', fo.beginn.value && `ab ${fo.beginn.value}`, fo.treffZeit.value && `Treffpunkt ${fo.treffZeit.value}`].filter(Boolean).join(' · ');
+    wer.textContent = [an.join(', '), ort()].filter(Boolean).join(' · ');
+    fo.querySelector('[data-heim]').hidden = !daheim(); fo.querySelector('[data-aus]').hidden = daheim(); fo.querySelector('.sp-heim').hidden = !daheim();
+    const fragt = an.concat(x ? x.kader : []).some((k) => wahl.fragen.includes(k));
+    fo.querySelector('.mx-anfrage').hidden = !fragt; fo.querySelector('.fe-speichern span').textContent = fragt ? 'Beim Obmann anfragen' : neu ? 'Eintragen' : 'Speichern';
+  };
+  zeigen();
+  const neuZeigen = () => { meld.textContent = ''; meld.classList.remove('fehler'); zeigen(); };
+  fo.addEventListener('input', neuZeigen); fo.addEventListener('change', neuZeigen);
+  const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
+  d.querySelector('.fb-zu').addEventListener('click', zu);
+  d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
+  window.addEventListener('hashchange', zu);
+  const fehler = (text, feld) => { meld.textContent = text; meld.classList.add('fehler'); if (feld) feld.focus(); else meld.scrollIntoView({ block: 'nearest' }); };
+  const senden = async (aktion, daten) => {
+    const knoepfe = fo.querySelectorAll('button:not(.fb-zu)');
+    knoepfe.forEach((k) => { k.disabled = true; }); meld.classList.remove('fehler'); meld.textContent = 'Wird gespeichert …';
+    const a = await api(aktion, Object.assign({ token: lesen(SPEICHER.token) }, daten), 60000).catch(() => ({ ok: false }));
+    if (a.fehler === 'SITZUNG') { zu(); sitzungBeenden(a.text); return; }
+    if (!a.ok) {
+      const text = a.text || 'Das hat nicht geklappt.';
+      if (d.isConnected) { knoepfe.forEach((k) => { k.disabled = false; }); fehler(text); } else kurzMeldung('Nicht gespeichert: ' + text, true);
+      return;
+    }
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'spieltage', 'events', 'news');
+    zu();
+    if ((a.hinweise || []).length) serieErgebnis(a.text, [], a.hinweise); else kurzMeldung('✓ ' + a.text);
+    fertig(Object.assign({ kader: daten.kader || [] }, a), daten.datum || '');
+  };
+  fo.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!fo.datum.value) { fehler('Bitte einen Tag wählen.', fo.datum); return; }
+    if (!ort()) { fehler(daheim() ? 'Bitte die Halle wählen.' : 'Bitte angeben, wo gespielt wird.', daheim() ? fo.halle : fo.ort); return; }
+    if (!fo.beginn.value) { fehler('Bitte den Spielbeginn angeben.', fo.beginn); return; }
+    if (!fo.treffZeit.value) { fehler('Bitte angeben, wann ihr euch trefft.', fo.treffZeit); return; }
+    if (minuten(fo.treffZeit.value) > minuten(fo.beginn.value)) { fehler('Der Treffpunkt muss vor dem Spielbeginn liegen.', fo.treffZeit); return; }
+    if (!gewaehlt().length) { fehler('Bitte mindestens einen Kader wählen.'); return; }
+    senden('spieltagSpeichern', { id: x ? x.id : '', datum: fo.datum.value, kader: gewaehlt(), ort: ort(), beginn: fo.beginn.value, treffpunkt: [fo.treffZeit.value, fo.treffWo.value.trim()].filter(Boolean).join(', '), gegner: fo.gegner.value.trim(), bezeichnung: fo.bezeichnung.value.trim() });
+  });
+  const weg = d.querySelector('[data-sp-weg]');
+  if (weg) weg.addEventListener('click', () => {
+    if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.classList.remove('pb-knopf-umriss'); weg.classList.add('fe-rot'); weg.lastChild.textContent = ' Wirklich löschen?'; return; }
+    senden('spieltagLoeschen', { id: x.id });
+  });
+  d.showModal();
+}
+
 // ── 0.9.113 (Basti 27.12.): Bezahlte Termine und Serien bestätigt der Obmann ──
 
 /** Karte oben im Reiter Termine: beim Obmann alle offenen Anfragen, sonst die eigenen. */
@@ -614,10 +725,11 @@ function anfragenKarte(r, obmann) {
   const tag = (x) => (x.wochentage ? `${x.wochentage.map((w) => FE_TAG[w]).join(' und ')}, ${feTag(x.datum)} bis ${feTag(x.bis)}${x.anzahl ? ` (${x.anzahl} ${x.anzahl === 1 ? 'Termin' : 'Termine'})` : ''}` : datumText(x.datum));
   return `<section class="karte karte-hinweis karte-anfragen"><h2>${obmann ? 'Termine bestätigen' : 'Deine Terminanfragen'}</h2>${liste.map((x) => `<form class="vt-anfrage ta-anfrage" data-id="${esc(x.id)}">
       <strong>${esc(x.training)}${x.kader && x.kader !== x.training ? ` · ${esc(x.kader)}` : ''}</strong>
-      <span>${x.art === 'reihe' ? 'Serie: ' : x.art === 'aendern' ? 'Änderung: ' : ''}${esc(tag(x))} · ${esc(x.beginn)}–${esc(x.ende)}</span>
+      <span>${x.art === 'reihe' ? 'Serie: ' : x.art === 'aendern' ? 'Änderung: ' : ''}${esc(tag(x))}${x.beginn ? ` · ${x.ende ? `${esc(x.beginn)}–${esc(x.ende)}` : `ab ${esc(x.beginn)}`}` : ''}</span>
+      ${x.treffpunkt ? `<span class="hinweis klein">Treffpunkt ${esc(treffText(x.treffpunkt))}</span>` : ''}
       ${x.bisher ? `<span class="hinweis klein">Bisher: ${esc(x.bisher)}</span>` : ''}
       <span class="hinweis klein">${esc([x.ort, x.trainer].filter(Boolean).join(' · '))}</span>
-      ${obmann ? `<span class="hinweis klein">Angefragt von ${esc(x.wer)}.${x.bezahlt ? ' Zählt in die PRAE.' : ''}${x.art === 'reihe' ? ' Neue Zeile im Tab „Trainings“.' : ''}</span>
+      ${obmann ? `<span class="hinweis klein">Angefragt von ${esc(x.wer)}.${x.bezahlt ? ' Zählt in die PRAE.' : ''}${x.art === 'reihe' ? ' Neue Zeile im Tab „Trainings“.' : ''}</span>${x.hinweis ? `<span class="warn-text">${esc(x.hinweis)}</span>` : ''}
       <div class="ta-knoepfe"><button type="submit" class="pb-knopf"><span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ta-nein><span>Ablehnen</span></button></div>
       <div class="ta-grund" hidden><label>Grund (optional) <input name="grund" maxlength="200" autocomplete="off" placeholder="z. B. Halle ist belegt"></label><button type="button" class="pb-knopf fe-rot" data-ta-weg="nein"><span>Ablehnen und benachrichtigen</span></button></div>`
     : x.status === 'offen' ? '<span class="hinweis klein">Wartet auf die Bestätigung vom Obmann.</span><button type="button" class="pb-knopf pb-knopf-umriss" data-ta-weg="zurueck"><span>Zurückziehen</span></button>'
@@ -630,7 +742,7 @@ function anfragenBinden(ziel) {
     const senden = async (was) => {
       const x = await schreibAnfrage(f, 'terminAnfrage', { id: f.dataset.id, was, grund: f.grund && was === 'nein' ? f.grund.value.trim() : '' }, null, 90000);
       if (x.fehler === 'SITZUNG' || (!x.ok && x.fehler !== 'STATUS')) return;   // z. B. Halle inzwischen belegt: Meldung bleibt stehen, Ablehnen geht weiter
-      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae', 'news-obmann');
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae', 'news-obmann', 'spieltage', 'events');
       if ((x.nicht || []).length || (x.hinweise || []).length) serieErgebnis(x.text, x.nicht || [], x.hinweise || []); else kurzMeldung((x.ok ? '✓ ' : '') + x.text, !x.ok);
       if ($('seite').dataset.seite !== 'termine') return;
       if (/^ANF\|/.test(seitenZusatz || '')) location.hash = '#termine' + (x.id ? '/' + encodeURIComponent(x.id) : ''); else termineStill();

@@ -93,7 +93,7 @@ const obmann = {
     ['v2', plus(11), 'Di', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['v3', plus(12), 'Mi', '18:00', '20:00', 'Kleinfeld', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'Ibertsberger Sebastian', '', 'geplant', '', '', 'Regel', '', ''],
     ['m1', plus(11), 'Di', '18:00', '20:00', 'U18', 'U18', 'MS Eugendorf', 'MSE', 'Bammer Philipp', '', 'geplant', '', '', 'Regel', '', '']]),
-  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in']]),
+  'Trainings': blatt([[], [], ['Tag', 'Training', 'Beginn', 'Haupttrainer:in', 'Kader'], ['Montag', 'U18', '18:00', 'Bammer Philipp', 'U18'], ['Dienstag', 'Kleinfeld', '17:00', '', 'Kleinfeld']]),
   'Sperren': blatt([T, K]), 'Ferien': blatt([T, K]),
   'JK-Daten': blatt(jkDaten), 'Jahreskalender': jkAnsicht,
   'Listen': blatt([['Kader'], ['Kleinfeld'], ['U18'], ['Hobby Kraiwiesn'], ['1LL Mixed']]),
@@ -215,8 +215,8 @@ pruef(r.spieltage.find(x => x.kader.indexOf('Kleinfeld') >= 0 && x.quelle === 'j
 r = call({ aktion: 'spieltage', token: sepp });
 pruef(r.ok && !r.darfEintragen, 'Spieler: nur lesen');
 // Philipp ist HT von U18 (Termin m1)
-r = call({ aktion: 'spieltagSpeichern', token: philipp, datum: iso(plus(20)), kader: ['Kleinfeld'], ort: 'VS Eugendorf' });
-pruef(r.fehler === 'ROLLE', 'HT nur eigene Kader');
+r = call({ aktion: 'spieltagSpeichern', token: sepp, datum: iso(plus(20)), kader: ['Kleinfeld'], ort: 'VS Eugendorf' });
+pruef(r.fehler === 'ROLLE', 'nur Trainer:innen und Obmann');
 r = call({ aktion: 'spieltagSpeichern', token: philipp, datum: iso(plus(20)), kader: ['U18'], ort: '' });
 pruef(r.fehler === 'EINGABE' && /Ort/.test(r.text), 'Ort Pflicht');
 r = call({ aktion: 'spieltagSpeichern', token: philipp, datum: iso(plus(20)), kader: ['U18'], ort: 'VS Eugendorf', bezeichnung: 'Heimturnier', beginn: '10:00' });
@@ -251,7 +251,7 @@ pruef(r.news.some(n => n.art === 'live' && /Nachsehen/.test(n.titel) && n.url), 
 obmann["App-Benutzer"].z.push([true, "Brunthaler Marianne", "marianne@example.org", "Vorstand, Trainer, Spieler, Buffet", "", "", "", false, "", "", "", ""]);
 const marianne = sitzung('marianne@example.org');
 r = call({ aktion: 'buffet', token: marianne });
-pruef(r.ok && (r.heimspiele || []).some(h => h.datum === iso(plus(20)) && h.halle === 'VSE') && r.heimspiele.some(h => h.halle === 'MSE'), 'Buffet: Heimspiele zur Auswahl ' + JSON.stringify(r.heimspiele));
+pruef(r.ok && (r.heimspiele || []).some(h => h.datum === iso(plus(20)) && h.halle === 'VSE') && !r.heimspiele.some(h => h.datum === iso(plus(5))), 'Buffet: Heimspiele zur Auswahl; Ort aus der App gilt auch bei Spieltagen im Jahreskalender (0.9.120) ' + JSON.stringify(r.heimspiele));
 // Chat
 r = call({ aktion: 'chatSenden', token: sepp, id: 'k6', text: '  Wer bringt   Bälle? ' });
 pruef(r.ok, 'Chat gesendet');

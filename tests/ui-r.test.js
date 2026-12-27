@@ -31,7 +31,7 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
       await page.route(API, r => {
         const a = JSON.parse(r.request().postData());
         const antw = { ich: { ok: true, benutzer: wer }, termine: termine(), news: { ok: true, news: [] }, trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } },
-          spieltage: { ok: true, spieltage: [], darfEintragen: true, kaderWahl: ['U18'], orte: ['VS Eugendorf'] }, events: { ok: true, heute: iso(0), events: [], live: [] },
+          spieltage: { ok: true, spieltage: [], darfEintragen: true, kaderWahl: ['U18'], auswahl: { kader: ['U18'], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: ['VS Eugendorf'] }, events: { ok: true, heute: iso(0), events: [], live: [] },
           terminExtras: { ok: true, chat: [], fahrten: [] }, bilder: { ok: true, bilder: {} } }[a.aktion];
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
       });
@@ -83,11 +83,8 @@ const termine = () => Object.assign({}, basis, { spieler: true, auswahl: { spiel
         await weg('Tipp oben auf „Obmann“'); await page.click('#ansichtStapel'); await weg('Ansicht „Trainer:in“');
         ok(page.url().endsWith('#hilfe') && await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'obmann', tag + ': Tour springt nicht von selbst');
         await page.click('#ansichtLeiste [data-ansicht=trainer]'); await weg('Tipp unten auf „Termine“'); await page.click('#navi a[data-seite=termine]');
-        await weg('Tipp oben auf „Spieltage“'); await page.click('#reiterLeiste [data-reiter-sprung=spieltage]'); await weg('1 / 2');
+        await weg('Tipp oben auf „Spieltage“'); await page.click('#reiterLeiste [data-reiter-sprung=spieltage]'); await weg('neuen Spieltag');
         ok(page.url().endsWith('#spieltage'), tag + ': Finger führt zum Reiter Spieltage, dort erscheint die Erklärung');
-        await page.click('#stNeu');
-        await page.waitForFunction(() => /2 \/ 2/.test(document.querySelector('#tourBlase').textContent) && !document.querySelector('#tourRing').hidden);
-        ok(await page.isVisible('#formSpieltag'), tag + ': Formular per eigenem Klick geöffnet');
         await page.screenshot({ path: `${OUT}/${name}-${wer.vorname}-tour3.png` });
         await page.keyboard.press('Escape');
         ok(!(await page.$('#tourBlase')), tag + ': Esc beendet die Tour');

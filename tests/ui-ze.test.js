@@ -30,7 +30,7 @@ const TRIKOT = { ok: true, darfVerwalten: true, darfNummern: true, preis: 40, ka
 const BILD = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'icons/icon-192.png')).toString('base64');
 const monate = PRAE.monate.map((m) => ({ jahr: m.jahr, monat: m.nr, key: m.jahr + '-' + m.nr, name: m.name }));
 const ANTW = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TERMINE(), prae: PRAE, eingaben: EING, trikot: TRIKOT, trikotBild: { ok: true, id: a.id, bild: BILD }, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} },
-  events: { ok: true, heute: iso(0), events: [], live: [] }, spieltage: { ok: true, spieltage: [], darfEintragen: false, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
+  events: { ok: true, heute: iso(0), events: [], live: [] }, spieltage: { ok: true, spieltage: [], darfEintragen: false, kaderWahl: [], auswahl: { kader: [], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: [] }, team: { ok: true, gruppen: [] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } },
   kassa: { ok: true, kannUeberweisen: true, monate, stand: new Date().toISOString(), trainer: [], budget: { stand: '', gruppen: { kopf: ['Gruppe'], zeilen: [], summe: [] }, monate: { kopf: ['Monat'], zeilen: [], summe: [] } } },
   trainergehalt: { ok: true, kannAendern: true, rollen: [], kader: [], trainer: null },
