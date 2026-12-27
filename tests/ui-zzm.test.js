@@ -19,7 +19,7 @@ const stand = () => KADER.flatMap((k, i) => [0, 1].map((n) => {
   const nr = i * 2 + n + 1, jung = /Mini|Anf|Kids|KF|Klein|^U1/.test(k), jg = String(heuer - (jung ? 8 + (nr % 9) : 20 + nr));
   const beitritt = nr % 3 === 0 ? { wert: '', auto: false } : { wert: nr % 3 === 1 ? String(heuer - (nr % 5)) : `${heuer - 1 - (nr % 4)}-01`, auto: false };
   return { zeile: 4 + nr, id: 'M' + String(nr).padStart(4, '0'), status: 'Aktiv', vorname: VOR[nr % 10], nachname: NACH[nr % 7], jahrgang: jg, geburtsdatum: '01.01.' + jg, mobil: '', email: '', kopf: null, beitritt,
-    kader: k === 'U18' ? [k, '2LLD'] : k === '3LLD' ? [k, '1LL Mixed'] : [k], karte: null };
+    kader: k === 'U18' ? [k, '2LLD'] : k === '3LLD' ? [k, '1LL Mixed'] : k === 'Hobby Mixed' && n ? [k, '2LL Mixed'] : [k], karte: null };
 }));
 (async () => {
   const browser = await chromium.launch();
@@ -72,6 +72,11 @@ const stand = () => KADER.flatMap((k, i) => [0, 1].map((n) => {
     ok(/Nachwuchs 20 Mitglieder.*Erwachsene 8 Mitglieder/s.test(await p.$$eval('.mg-bereich:not([hidden]) .mg-titel', (l) => l.map((x) => x.textContent).join())) && await breit(), `${name}: Nachwuchs und Erwachsene`); await bild('damen', true);
     await p.click('[data-bereich=herren]'); ok(/keine Herrenteams/.test(await p.textContent('.mg-bereich:not([hidden])')), `${name}: Herren leer`);
     await p.click('[data-bereich=mixed]'); ok(await kader() === '1LL Mixed,2LL Mixed,Hobby Kraiwiesn,Hobby Mixed' && !(await p.$('[data-bereich=weitere]')), `${name}: Mixed`); await bild('mixed');
+    // 0.9.121: Hobby Mixed trennt, wer auch LL spielt
+    const hm = p.locator('.mg-bereich:not([hidden]) .mg-kader', { hasText: 'Hobby Mixed' }); await hm.locator('summary').first().click();
+    ok((await hm.locator('.mg-titel').allTextContents()).join() === 'Nur Hobby Mixed 1 Mitglied,Auch in einem LL-Team 1 Mitglied' && (await hm.locator('ul.mitglieder').count()) === 2 && await breit(), `${name}: Hobby Mixed ohne LL extra`); await bild('hobby-mixed', true);
+    await hm.locator('.mg-person').first().click(); await p.waitForSelector('.mg-dialog'); ok((await p.$$eval('.mg-dialog [data-wahl].aktiv', (l) => l.map((x) => x.dataset.wahl).join())) === 'Hobby Mixed', `${name}: richtige Person im Menü`); await p.click('.mg-dialog [data-zu]');
+    ok(await p.evaluate(() => /Noch niemand/.test(mgKaderListe('Hobby Mixed', [{ kader: ['Hobby Mixed', '1LL Mixed'] }], () => '')) && mgKaderListe('2LL Mixed', [], () => 'x') === 'x'), `${name}: niemand nur Hobby Mixed`);
     ok(await p.evaluate(() => ['Herren', '1LLH'].every((k) => mgBereichVon(k) === 'herren') && ['U19', '1LLD', '3DLL', 'LL Damen'].every((k) => mgBereichVon(k) === 'erwachsen') && mgBereichVon('Ferientraining') === 'weitere'), `${name}: Zuordnung nach Namen`);
     ok(!s.fehler.length, `${name}: keine JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
     // Profil: selbst eintragen, automatisches Datum des Kindes ist fest
