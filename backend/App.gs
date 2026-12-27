@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.127',
+  VERSION: '0.9.128',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -900,6 +900,7 @@ function appTermine_(b, a) {
     if (t.status === 'entfällt' && /^Training gibt es /.test(t.grund)) return false;   // 0.9.112: außerhalb des Zeitraums einer Serie
     var mixedApp = mixedDarf && appTerminAusApp_(t.quelle), mixedMein = mixedApp && appMixedMeins_(b, t);   // in der App angelegt: selbst oder (Mixed) vom Mixed-Team
     var sp = appSpielerTraining_(t), ausApp = appTerminAusApp_(t.quelle), zusatz = APP_ZUSATZ_RE.test(t.quelle), regel = t.quelle === 'Regel';
+    if (appNurKader_(t.training, t.tag, t.beginn, t.quelle)) t.nurKader = true;
     delete t.quelle;
     appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
@@ -937,7 +938,7 @@ function appTermine_(b, a) {
     if (binErsatz) ich.push('Vertretung');
     if (binAssistenz) ich.push('Assistenz');
     var kaderTreffer = appListe_(t.kader).some(function (k) { return b.kader.indexOf(k) >= 0; });
-    var spielTreffer = appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
+    var spielTreffer = appTerminGruppen_(t).some(function (k) { return b.spielt.indexOf(k) >= 0; });
     t.grundAnzeige = sp && ich.length ? 'verantwortlich' : binHaupt ? 'haupt' : binErsatz ? 'ersatz' : binAssistenz ? 'assistenz'
       : ich.length && b.coTrainings ? 'co' : kaderTreffer || mixedMein ? 'kader' : '';
     // Obmann: alle; ist schon jemand dazu eingeteilt, bleibt ihm „Termin bearbeiten“
@@ -2298,6 +2299,18 @@ function appTerminEigen_(w) { return appTerminFerien_(w) || appTerminAusApp_(w[1
 /** 0.9.112 (Basti 27.12.): einzelnes Training eines anderen Kaders über „+ Termin“ – wie Mixed selbst angelegt, aber mit Stunden (PRAE). */
 var APP_ZUSATZ_RE = /^Training \(App\)/i;
 function appTerminAusApp_(quelle) { var q = String(quelle || '').trim(); return APP_MIXED_RE.test(q) || APP_ZUSATZ_RE.test(q); }
+/**
+ * 0.9.128 (Basti 27.12.): Über „+ Termin“ angelegte Termine und Serien gelten nur für die angehakten Kader. Sonst zählt auch der Name des Trainings als Gruppe:
+ * „Hobby Mixed“ nur für 2LL Mixed stand sonst bei allen, die Hobby Mixed spielen.
+ */
+function appNurKader_(training, tag, beginn, quelle) {
+  if (appTerminAusApp_(quelle)) return true;
+  if (String(quelle || '').trim() !== 'Regel' || typeof appReihen_ !== 'function') return false;
+  var r = (APP_MEMO._reihen = APP_MEMO._reihen || appReihen_())[appTrainingsSchluessel_(training, tag, beginn)];
+  return !!(r && r.von);
+}
+/** Gruppen, deren Mitglieder zu einem Training gehören. t = { kader, training, nurKader }. */
+function appTerminGruppen_(t) { return appListe_(t.kader).concat(t.nurKader ? [] : [String(t.training || '').trim()]).filter(String); }
 /** Tage außerhalb des Zeitraums einer Serie bzw. dort ausgelassene Tage: kein Ausfall, dort war nie ein Training geplant. */
 var APP_REIHE_AUS_RE = /^(Training gibt es |Nicht in der Serie: )/;
 
@@ -2753,7 +2766,8 @@ function appStundenZurueck_(td, stunden, namen, datum, hinweise) {
 }
 
 function appTerminDaten_(w) {
-  return { id: String(w[0]), datum: w[1] instanceof Date ? appIso_(w[1]) : '', beginn: appZeitText_(w[3]), ende: appZeitText_(w[4]), training: w[5], kader: w[6], halle: w[8], quelle: w[14] };
+  return { id: String(w[0]), datum: w[1] instanceof Date ? appIso_(w[1]) : '', beginn: appZeitText_(w[3]), ende: appZeitText_(w[4]), training: w[5], kader: w[6], halle: w[8], quelle: w[14],
+    nurKader: appNurKader_(w[5], w[2], appZeitText_(w[3]), w[14]) };
 }
 
 /** Haupttrainer:in trägt eine Vertretung ein (oder ändert sie). Termin bleibt geplant. */
@@ -2974,7 +2988,7 @@ function appZusage_(b, a) {
       var r = appTerminZeile_(tm, a.id);
       if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
       var w = r.werte, t = appTerminDaten_(w);
-      var passt = appListe_(t.kader).concat([String(t.training)]).some(function (x) { return b.spielt.indexOf(x) >= 0; });
+      var passt = appTerminGruppen_(t).some(function (x) { return b.spielt.indexOf(x) >= 0; });
       if (!passt) return appFehler_('ROLLE', 'Du bist für diese Gruppe nicht eingetragen.');
       if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
       if (!t.datum || appTerminBegonnen_(t)) return appFehler_('STATUS', 'Das Training hat schon begonnen.');
@@ -3956,11 +3970,12 @@ function appIcsText_(tok, p) {
     if (art === 'meine') {
       termine = appTermine_(b, { tage: APP_ICS_TAGE, spieler: !appHatRolle_(b, 'trainer') && appHatRolle_(b, 'spieler') }).termine.filter(function (t) { return t.status !== 'angefragt'; });
     } else if (art === 'kader') {
-      appZeilen_(o, 'Termine', 14).forEach(function (z) {
+      appZeilen_(o, 'Termine', 15).forEach(function (z) {
         var iso = appIsoAusDe_(z[1]);
         if (!iso || appDatum_(iso) < ab || appDatum_(iso) > bis) return;
-        if (!appListe_(z[6]).concat([z[5]]).some(function (k) { return kader.indexOf(k) >= 0; })) return;
-        termine.push({ id: z[0], datum: iso, beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], ort: z[7], halle: z[8],
+        var nurKader = appNurKader_(z[5], z[2], appZeitText_(z[3]), z[14]);
+        if (!appTerminGruppen_({ training: z[5], kader: z[6], nurKader: nurKader }).some(function (k) { return kader.indexOf(k) >= 0; })) return;
+        termine.push({ id: z[0], datum: iso, beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], nurKader: nurKader, ort: z[7], halle: z[8],
           status: z[11] || 'geplant', grund: z[12], hinweis: z[13], haupt: z[9], trainer: z[9] ? [{ funktion: 'Haupttrainer:in', name: z[9] }] : [] });
       });
     } else {
