@@ -19,12 +19,13 @@ const V = { iphone: { ...devices['iPhone 13'] }, klein: { viewport: { width: 320
   const browser = await chromium.launch(), nur = process.argv[4];
   for (const v of Object.keys(V)) {
     if (nur && nur !== v) continue;
-    const ctx = await browser.newContext({ ...V[v], serviceWorkers: 'block' }), b = { name: 'Obermann Paul', vorname: 'Paul', email: 'm@x.at', rollen: ['obmann', 'trainer'], kader: ['U18'], spielt: [], mitgliedsId: 'M1', kinder: [], hatTrainerdatei: true }, fehler = [], serien = []; let stand = plan(), art = 'gut';
+    const ctx = await browser.newContext({ ...V[v], serviceWorkers: 'block' }), b = { name: 'Obermann Paul', vorname: 'Paul', email: 'm@x.at', rollen: ['obmann', 'trainer'], kader: ['U18'], spielt: [], mitgliedsId: 'M1', kinder: [], hatTrainerdatei: true }, fehler = [], serien = [], einzeln = []; let stand = plan(), art = 'gut';
     await ctx.addInitScript((x) => Object.keys(x).forEach((k) => localStorage.setItem(k, x[k])), { 'usce.token': 'T', 'usce.benutzer': JSON.stringify(b), 'usce.tutorial.start': 'x', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.sprache': 'de', 'usce.mitgliedFrage': 'nein', 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'obmann', 'usce.thema': v === 'hell' ? 'hell' : 'dunkel' });
     const p = await ctx.newPage(); p.on('pageerror', (e) => fehler.push(e.message)); await p.clock.setFixedTime(JETZT);
     await p.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await p.route(API, async (r) => { const a = JSON.parse(r.request().postData()); let x = { ok: true, news: [], termine: [], rueckblick: [], bilder: {}, personen: [], kaderListe: [], liste: [], spieltage: [], events: [] };
       if (a.aktion === 'ich') x = { ok: true, benutzer: b }; if (a.aktion === 'ferienplan') x = stand;
+      if (a.aktion === 'ferienSpeichern') { einzeln.push(a); x = { ok: true, id: 'e1', text: 'Ferientraining eingetragen.', hinweise: [] }; }
       if (a.aktion === 'ferienSerie') { serien.push(a); if (art === 'weg') return r.abort();
         x = { ok: true, hinweise: [], text: '', eintraege: a.tage.map((d, i) => (art === 'teils' && !i ? { datum: d, ok: false, id: '', text: 'Halle belegt.' } : { datum: d, ok: true, id: 's' + d, text: '' })) };
         stand = Object.assign({}, stand, { termine: stand.termine.concat(x.eintraege.filter((e) => e.ok).map((e) => ({ ...stand.termine[0], id: e.id, datum: e.datum, training: a.training, kader: a.kader, haupt: a.haupt, personen: [a.haupt], beginn: a.beginn, ende: a.ende, halle: a.halle }))) }); }
@@ -49,6 +50,12 @@ const V = { iphone: { ...devices['iPhone 13'] }, klein: { viewport: { width: 320
     art = 'weg'; await oeffnen('2027-07-15'); await p.selectOption('[name=serie]', 'woche'); await p.click('.fe-speichern'); await p.waitForFunction(() => /^0 von/.test((document.querySelector('.kurz-meldung.fehler') || {}).innerText || '')); await p.waitForTimeout(400); ok(await p.evaluate(() => feDaten.termine.length === 32), v + ': ohne Verbindung bleibt nichts Falsches stehen');
     // Ändern: keine Serie
     await p.evaluate(() => ferienAntippen(feDaten.termine.find((t) => t.id === 'alt'))); await p.waitForSelector('#formFerien'); ok(!(await p.$('[name=serie]')) && await p.locator('.fe-speichern').innerText().then((t) => /Speichern/.test(t)), v + ': beim Ändern keine Serie');
+    // 0.9.126: Feiertag – ohne Vorlage für Erwachsene gesperrt, mit ihr nur für diese
+    await p.click('.fb-zu'); await p.evaluate(() => { ferienHin('2027-07-28'); ferienZeichnen('2027-07-28'); }); ok(!(await p.$('[data-fe-tag="2027-07-28"]')) && await p.$('[data-fe-tag="2027-07-29"]'), v + ': Feiertag gesperrt');
+    await p.evaluate(() => { feDaten.vorlagen.push({ training: 'Ferientraining 2LLD', kader: '2LLD', haupt: 'Obermann Paul', halle: 'VSE', farbe: '#3949AB', feiertagOffen: true }); ferienZeichnen('2027-07-28'); });
+    await p.evaluate(() => { const x = document.querySelector('[data-fe-tag="2027-07-28"]'), q = x.getBoundingClientRect(); x.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: q.left + 9, clientY: q.top + 610 })); }); await p.waitForSelector('#formFerien'); await p.waitForTimeout(350);
+    await p.selectOption('[name=training]', '0'); await p.click('.fe-speichern'); ok(await p.inputValue('[name=datum]') === '2027-07-28' && /Testfeiertag ist ein Feiertag/.test(await p.textContent('.fe-hinweise')) && /Erwachsenengruppen/.test(await p.textContent('#formFerien .meldung')), v + ': Nachwuchs am Feiertag abgelehnt'); await p.screenshot({ path: `${OUT}/zi-${v}-feiertag.png` });
+    await p.selectOption('[name=training]', '1'); ok(!(await p.textContent('.fe-hinweise')), v + ': 2LLD am Feiertag ohne Hinweis'); await p.click('.fe-speichern'); await p.waitForSelector('#formFerien', { state: 'detached' }); ok(einzeln.length === 1 && einzeln[0].datum === '2027-07-28' && einzeln[0].kader === '2LLD', v + ': 2LLD am Feiertag gesendet');
     ok(!fehler.length, v + ': keine Skriptfehler ' + fehler.join(' | ')); await ctx.close();
   }
   await browser.close(); srv.close();

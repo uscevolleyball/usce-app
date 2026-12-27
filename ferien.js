@@ -46,6 +46,8 @@ function ferienHin(iso) {
   const f = feDaten.ferien.find((x) => iso >= x.von && iso <= x.bis);
   if (f) { feWahl = f.von; feWoche = ferienWochen(f).findIndex((w) => w.includes(iso)); }
 }
+/** 0.9.126 (Basti 27.12.): An Feiertagen gehen nur Ferientrainings für Erwachsenengruppen (feiertagOffen vom Server, wie appFeiertagOffen_). → Text, sonst ''. */
+const ferienFeiertag = (f, v) => (f.feiertage[v.datum] && v.training && !v.feiertagOffen ? `${f.feiertage[v.datum]} ist ein Feiertag, da gehen nur Ferientrainings für Erwachsenengruppen.` : '');
 const ferienFrei = (f, iso) => !f.feiertage[iso] && iso >= heuteIso();
 
 /** Was diese Halle zu dieser Zeit sperrt ('' = frei). */
@@ -79,7 +81,7 @@ function ferienUeberschneidung(v, id) {
 }
 
 function ferienSpalte(f, iso) {
-  const feiertag = f.feiertage[iso], alt = iso < heuteIso(), d = new Date(iso + 'T12:00:00');
+  const feiertag = f.feiertage[iso], alt = iso < heuteIso(), offen = !!feiertag && feDaten.vorlagen.some((v) => v.feiertagOffen), d = new Date(iso + 'T12:00:00');
   const liste = feDaten.termine.concat(feDaten.andere.map((t) => Object.assign({ anderes: true }, t))).filter((t) => t.datum === iso && minuten(t.beginn) != null)
     .sort((x, y) => minuten(x.beginn) - minuten(y.beginn));
   // Gleichzeitige Trainings teilen sich die Spalte
@@ -102,9 +104,9 @@ function ferienSpalte(f, iso) {
     return t.anderes ? `<a class="wr-block fe-anderes" href="${terminLink(t)}" style="${stil}" aria-label="${esc(name)}">${inhalt}</a>`
       : `<button type="button" class="wr-block fe-block${aus ? ' tk-aus' : ''}${t.wartet ? ' fe-wartet' : ''}" data-fe="${esc(t.id)}" style="${stil}" aria-label="${esc(name)}">${inhalt}</button>`;
   }).join('');
-  return `<div class="wr-spalte${iso === heuteIso() ? ' heute' : ''}${feiertag ? ' fe-feiertag' : alt ? ' fe-vorbei' : ''}" data-iso="${iso}">
+  return `<div class="wr-spalte${iso === heuteIso() ? ' heute' : ''}${feiertag ? ' fe-feiertag' + (offen && !alt ? ' fe-offen' : '') : alt ? ' fe-vorbei' : ''}" data-iso="${iso}">
       <div class="wr-kopf">${FE_WT[d.getDay()]} ${d.getDate()}.</div>
-      <div class="wr-flaeche"${feiertag || alt ? '' : ` data-fe-tag="${iso}"`} style="height:${(FE_BIS - FE_VON) * FE_PX}px">${feiertag ? `<span class="fe-name">${esc(feiertag)}</span>` : ''}${bloecke}</div></div>`;
+      <div class="wr-flaeche"${(feiertag && !offen) || alt ? '' : ` data-fe-tag="${iso}"`} style="height:${(FE_BIS - FE_VON) * FE_PX}px">${feiertag ? `<span class="fe-name">${esc(feiertag)}</span>` : ''}${bloecke}</div></div>`;
 }
 
 function ferienZeichnen(zuTag) {
@@ -131,7 +133,7 @@ function ferienZeichnen(zuTag) {
       ${blaetterLeiste(`KW ${kw(erster)} · ${esc(kurzDatum(tage[0]))} – ${esc(kurzDatum(letzter))}`, feWoche > 0, feWoche < wochen.length - 1)}
       <div class="wr-scroll wr-wisch fe-wisch" data-eigenes-wischen data-woche="${feWahl + feWoche}"><div class="wr-raster fe-raster" style="--tage:${tage.length};--sichtbar:${Math.min(3, tage.length)};--stunde:${60 * FE_PX}px">
         <div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-flaeche" style="height:${(FE_BIS - FE_VON) * FE_PX}px">${stunden.join('')}</div></div>${tage.map((iso) => ferienSpalte(f, iso)).join('')}</div></div>
-      <p class="hinweis klein">${tage.length > 3 ? 'Seitlich wischen für weitere Tage · ' : ''}${r.darf ? '„+“ oder ein freies Feld antippen trägt ein Ferientraining ein · Block antippen zum Ändern · ' : ''}Graue Tage sind Feiertage</p>
+      <p class="hinweis klein">${tage.length > 3 ? 'Seitlich wischen für weitere Tage · ' : ''}${r.darf ? '„+“ oder ein freies Feld antippen trägt ein Ferientraining ein · Block antippen zum Ändern · ' : ''}Graue Tage sind Feiertage${r.vorlagen.some((v) => v.feiertagOffen) ? ', dort gehen nur Erwachsenengruppen' : ''}</p>
       ${standZeile(r, !feFrisch)}</section>`;
   const wisch = ziel.querySelector('.fe-wisch');
   const spalte = zuTag ? wisch.querySelector(`[data-iso="${zuTag}"]`) : null, zeiten = wisch.querySelector('.wr-zeiten').offsetWidth;
@@ -147,7 +149,7 @@ function ferienZeichnen(zuTag) {
   if (!r.darf || !feFrisch || !r.vorlagen.length) return;
   $('fePlus').addEventListener('click', () => {
     // der erste freie Tag, der gerade zu sehen ist – sonst der erste freie dieser Woche bzw. dieser Ferien
-    const sicht = [...wisch.querySelectorAll('[data-fe-tag]')].filter((x) => { const s = x.parentElement; return s.offsetLeft - zeiten >= wisch.scrollLeft - 4 && s.offsetLeft + s.offsetWidth <= wisch.scrollLeft + wisch.clientWidth + 4; }).map((x) => x.dataset.feTag);
+    const sicht = [...wisch.querySelectorAll('[data-fe-tag]')].filter((x) => { const s = x.parentElement; return s.offsetLeft - zeiten >= wisch.scrollLeft - 4 && s.offsetLeft + s.offsetWidth <= wisch.scrollLeft + wisch.clientWidth + 4; }).map((x) => x.dataset.feTag).filter((iso) => ferienFrei(f, iso));
     const tag = sicht[0] || tage.find((iso) => ferienFrei(f, iso)) || wochen.flat().find((iso) => ferienFrei(f, iso));
     if (!tag) { kurzMeldung('In diesen Ferien ist kein Tag mehr frei.', true); return; }
     const ab = ferienPlatz(tag);
@@ -183,7 +185,7 @@ function ferienDialog(t, von, fehler) {
       <div class="fe-vorschau"><div><strong></strong><span></span><span></span></div><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
       <label>Ferientraining <select name="training">${neu && wahl < 0 ? opt('', 'Bitte wählen …', true) : ''}${vorlagen.map((v, i) => opt(i, v.training + (doppelt(v) ? ` (${v.kader})` : ''), i === wahl)).join('')}</select></label>
       <p class="hinweis klein fe-kader"></p>
-      <label>Tag <select name="datum">${ferienWochen(f).flat().filter((iso) => iso >= heuteIso()).map((iso) => opt(iso, datumText(iso) + (f.feiertage[iso] ? ' – ' + f.feiertage[iso] : ''), iso === t.datum, !!f.feiertage[iso])).join('')}</select></label>
+      <label>Tag <select name="datum">${ferienWochen(f).flat().filter((iso) => iso >= heuteIso()).map((iso) => opt(iso, datumText(iso) + (f.feiertage[iso] ? ' – ' + f.feiertage[iso] : ''), iso === t.datum, !!f.feiertage[iso] && !vorlagen.some((v) => v.feiertagOffen))).join('')}</select></label>
       ${neu ? serieFelder(f.bis, f.bis) : ''}
       <div class="feld-reihe"><label>Beginn <select name="beginn"></select></label><label>Ende <select name="ende"></select></label></div>
       <label>Halle <select name="halle">${t.halle ? '' : opt('', 'Bitte wählen …', true)}${feDaten.hallen.map((h) => opt(h.halle, h.name, h.halle === t.halle)).join('')}</select></label>
@@ -205,14 +207,14 @@ function ferienDialog(t, von, fehler) {
   zeiten(fo.beginn, FE_VON, FE_BIS - 30, minuten(t.beginn));
   const endeNeu = () => { const b = minuten(fo.beginn.value); zeiten(fo.ende, b + 15, FE_BIS, Math.min(FE_BIS, b + dauer)); };
   endeNeu();
-  const werte = () => { const v = vorlage() || {}; return { id: t.id || '', training: v.training || '', kader: v.kader || '', farbe: v.farbe || '', datum: fo.datum.value, beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: fo.haupt.value }; };
+  const werte = () => { const v = vorlage() || {}; return { id: t.id || '', training: v.training || '', kader: v.kader || '', farbe: v.farbe || '', feiertagOffen: !!v.feiertagOffen, datum: fo.datum.value, beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: fo.haupt.value }; };
   // 0.9.73 (Basti 23.12.): Serie ab dem gewählten Tag, gleiche Zeit und Halle (seit 0.9.110 in allen Terminformularen, siehe serieBinden)
   const reihe = neu ? serieBinden(fo, { tag: () => fo.datum.value, max: f.bis, knopf: fo.querySelector('.fe-speichern'), wort: 'Trainings', neu: () => { meld.textContent = ''; zeigen(); }, grund: (datum) => {
     const x = Object.assign(werte(), { datum });
     return f.feiertage[datum] || (x.halle && ferienSperre(x) ? 'Halle gesperrt' : '') || (ferienBelegt(x) ? 'schon belegt' : '');
   } }) : null;
   const zeigen = () => {
-    const v = werte(), s = reihe && reihe.zeigen(), belegt = s ? '' : ferienBelegt(v, t.id), zu = s ? '' : v.halle ? ferienSperre(v) : '';
+    const v = werte(), s = reihe && reihe.zeigen(), belegt = s ? '' : ferienFeiertag(f, v) || ferienBelegt(v, t.id), zu = s ? '' : v.halle ? ferienSperre(v) : '';
     kopf.style.setProperty('--farbe', v.training ? feFarbe(v) : '#5b6470');
     const [name, wann, wo] = kopf.querySelectorAll('strong, span');
     name.textContent = v.training || 'Neues Ferientraining'; wann.textContent = `${s && s.frei.length > 1 ? `${s.frei.length}× ab ${feTag(s.frei[0])} · ` : v.datum ? feTag(v.datum) + ' · ' : ''}${v.beginn}–${v.ende}`;
@@ -242,7 +244,7 @@ function ferienDialog(t, von, fehler) {
       const start = kopf.getBoundingClientRect();
       zu(); ferienSerieSpeichern(v, s.frei, start); return;
     }
-    const belegt = ferienBelegt(v, t.id);
+    const belegt = ferienFeiertag(f, v) || ferienBelegt(v, t.id);
     if (belegt) { meld.textContent = belegt; meld.classList.add('fehler'); return; }
     if (ferienSperre(v)) { meld.textContent = 'Die Halle ist zu dieser Zeit gesperrt.'; meld.classList.add('fehler'); return; }
     const start = kopf.getBoundingClientRect();
@@ -541,7 +543,8 @@ function mixedDialog(t, r, tag) {
   personen.forEach((x) => x.addEventListener('change', () => { keysSelbst = true; }));
   fo.beginn.addEventListener('change', () => { if (fo.beginn.value) fo.ende.value = feText(Math.min(FE_BIS, minuten(fo.beginn.value) + dauer)).replace('24:00', '00:00'); });
   fo.ende.addEventListener('change', () => { const n = endeMin() - minuten(fo.beginn.value); if (n > 0) dauer = n; });
-  const feiertag = () => (reihe && fo.serie.value ? '' : !vorlage().frei && ferien(fo.datum.value) ? `Da sind ${ferien(fo.datum.value)}. In den Ferien trägt der Obmann Ferientrainings ein.` : m.feiertage[fo.datum.value] && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da geht kein Training.`);
+  const feiertagOffen = () => gewaehlt().length > 0 && gewaehlt().every((k) => (m.feiertagOffen || []).includes(k));   // 0.9.126 (Basti 27.12.): wie appFeiertagOffen_ in Verein.gs
+  const feiertag = () => (reihe && fo.serie.value ? '' : !vorlage().frei && ferien(fo.datum.value) ? `Da sind ${ferien(fo.datum.value)}. In den Ferien trägt der Obmann Ferientrainings ein.` : m.feiertage[fo.datum.value] && !feiertagOffen() && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da gehen nur Termine für Erwachsenengruppen.`);
   const pruefen = () => { meld.textContent = feiertag() || ''; meld.classList.toggle('fehler', !!feiertag()); zeigen(); };
   fo.addEventListener('input', pruefen); fo.addEventListener('change', pruefen);
   const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
