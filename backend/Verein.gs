@@ -1786,6 +1786,7 @@ function AppMitgliederAbgleich() {
   out.karten = k.ok ? { idsNeu: k.idsNeu, neu: k.neu, verknuepft: k.verknuepft } : k;
   try { out.spielt = appSpieltAbgleich_(false).geaendert; } catch (x) { out.spielt = 'Fehler: ' + (x && x.message || x); }
   try { out.ferienKader = appFerienKaderAbgleich_(); } catch (x) { out.ferienKader = 'Fehler: ' + (x && x.message || x); }   // 0.9.69
+  try { out.mixed = appMixedVerknuepfen_(); } catch (x) { out.mixed = 'Fehler: ' + (x && x.message || x); }   // 0.9.111
   Logger.log(JSON.stringify(out));
   return out;
 }
@@ -2562,7 +2563,7 @@ function appTermineRoh_(o, mitArchiv) {
   }
   return (APP_MEMO[mk] = zeilen.map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6],
-      haupt: z[9], status: z[11] || 'geplant', ferien: APP_FERIEN_RE.test(z[14] || ''), mixedApp: APP_MIXED_RE.test(z[14] || '') };
+      haupt: z[9], status: z[11] || 'geplant', ferien: APP_FERIEN_RE.test(z[14] || ''), mixedApp: APP_MIXED_RE.test(z[14] || ''), halle: z[8], quelle: APP_KEY_RE.test(z[14] || '') ? APP_KEY_QUELLE : APP_MIXED_RE.test(z[14] || '') ? APP_MIXED_QUELLE : '' };
   }).filter(function (t) { return t.id && t.datum; }));
 }
 
@@ -4814,7 +4815,7 @@ function appTerminDurchgefuehrt_(b, a) {
     lock.releaseLock();
   }
   var td = appTrainerDateien_(o), id = td.dateien[appNorm_(t[9])];
-  if (id && !appSpielerTraining_({ training: t[5], kader: t[6] })) appAusfallEntfernen_({ trainerDatei: id }, t[1], 'Abgesagt: ' + t[5], t);
+  if (id && !appSpielerTraining_({ training: t[5], kader: t[6], halle: t[8], quelle: t[14] })) appAusfallEntfernen_({ trainerDatei: id }, t[1], 'Abgesagt: ' + t[5], t);
   appCacheNachSchreiben_(b);
   return { ok: true, text: 'Als durchgeführt eingetragen.' };
 }
@@ -5150,7 +5151,7 @@ function appPlanAbgleich_(vorschau) {
   var stand = appJsonProp_('PLAN_STAND'), neu = {}, heute = appHeute_(), bis = new Date(heute.getTime() + APP_PLAN_TAGE * 86400000), arbeit = [], einsaetze = appEinsaetze_(o);
   tm.getRange(APP.R0, 1, tm.getLastRow() - APP.R0 + 1, 17).getValues().forEach(function (w) {
     var id = String(w[0]).trim(), st = String(w[11] || 'geplant'), ferien = appTerminFerien_(w);
-    if (!id || !(w[1] instanceof Date) || w[1] < heute || w[1] > bis || appSpielerTraining_({ training: w[5], kader: w[6] }) || APP_MIXED_RE.test(String(w[14] || ''))) return;
+    if (!id || !(w[1] instanceof Date) || w[1] < heute || w[1] > bis || appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] }) || APP_MIXED_RE.test(String(w[14] || ''))) return;
     if (stand[id]) neu[id] = stand[id];
     if (st === 'abgesagt' || st === 'entfällt') {
       if (stand[id] !== 'x' && (ferien || !/^(Ferien: |Feiertag)/.test(String(w[12] || '')))) arbeit.push({ id: id, w: w, art: 'aus' });
@@ -5380,7 +5381,7 @@ function appFerienLoeschen_(b, a) {
 // Mixed-Team (Tab App-Benutzer, Spalte „Darf anlegen“ = „Mixed“; nicht im Code, das Repo ist öffentlich).
 // Ferientrainings des Obmanns haben Vorrang: gleiche Halle, gleiche Person oder gleicher Kader zur selben Zeit wird abgelehnt.
 
-var APP_MIXED_QUELLE = 'Mixed-Training (App)', APP_HOBBY_QUELLE = 'Hobby-Training (App)';
+var APP_MIXED_QUELLE = 'Mixed-Training (App)', APP_KEY_QUELLE = 'Mixed-Training (App, Schlüssel)', APP_HOBBY_QUELLE = 'Hobby-Training (App)';
 
 /** Das Mixed-Team (ändert seine App-Trainings gemeinsam): [{ name, email }]. */
 function appMixedTeam_() {
@@ -5399,7 +5400,7 @@ function appMixedDarf_(b) { return !b.nurLesen && (appHatRolle_(b, 'trainer') ||
 function appMixedMeins_(b, t) {
   var von = /·\s*(.+)$/.exec(String(t.quelle || ''));   // vor 0.9.108 stand der Name nur in „geändert von“
   if (appNorm_(von ? von[1] : t.geaendertVon) === appNorm_(b.name)) return true;
-  return !appSpielerTraining_(t) && appMixedTeam_().some(function (x) { return x.email === b.email; });
+  return !APP_SPIELER_RE.test(t.training + ' ' + t.kader) && appMixedTeam_().some(function (x) { return x.email === b.email; });
 }
 /** Wer als Haupttrainer:in bzw. Verantwortliche:r zur Wahl steht: alle aktiven Trainer:innen, dazu die Personen aus den Vorlagen. */
 function appMixedTrainer_(vorlagen) {
@@ -5424,7 +5425,73 @@ function appMixedVorlagenLesen_(o) {
     if (hobby) x.weitere = appListe_(g('2.Trainer:in')).concat(appListe_(g('1.Ersatztrainer')));   // Verantwortliche mit Schlüssel
     gesehen[k] = true; out.push(x);
   });
+  // 0.9.111: dasselbe Training an mehreren Tagen, einmal mit weniger Kadern (Mixedliga Mittwoch nur 2LL): in der Auswahl steht es nur einmal, mit allen Kadern
+  out = out.filter(function (v) { return !out.some(function (w) { return w !== v && w.training === v.training && w.kader.length > v.kader.length && v.kader.every(function (k) { return w.kader.indexOf(k) >= 0; }); }); });
   return out;
+}
+
+/**
+ * 0.9.111 (Basti 27.12.: „einheitliche Schiene“): Steht ein in der App angelegtes Mixed- oder Hobby-Training inzwischen auch im Tab „Trainings“ (gleiches Training,
+ * gleicher Wochentag, gleiche Zeit, Halle und Kader), wird der Termin zum regulären Training dieser Zeile: Trainer:innen, Zeit und Ausfälle kommen
+ * ab dann aus dem Sheet. Termin-ID und damit Zu-/Absagen bleiben. In den Ferien gibt es keine regulären Trainings, dort bleibt der App-Termin
+ * bestehen und bekommt nur die Trainer:innen der Zeile. Läuft stündlich und bei „Daten neu laden“. → { verknuepft, ferien, vorher }
+ * vorher: TermineErzeugen legt eine neue Zeile auch rückwirkend an (ab dem Vormonat). Diese nie geplanten Tage entfallen, sonst zählen sie in der Anwesenheit.
+ */
+function appMixedVerknuepfen_() {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), r = { verknuepft: 0, ferien: 0, vorher: 0 }, v = appTrainingsTab_(o), kz = -1, soll = {};
+  if (!tm) return r;
+  for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
+  if (kz < 0) return r;
+  var h = v[kz].map(function (x) { return String(x).trim(); }), key = function (training, tag, beginn, ende, halle, kader) {
+    return [appTrainingsSchluessel_(training, tag, beginn), appZeitText_(ende), halle, appListe_(kader).map(appNorm_).sort().join(',')].join('|');
+  };
+  v.slice(kz + 1).forEach(function (z) {
+    var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, halle = appHalleAusOrt_(g('Ort'));
+    if (!/mixed|kraiwies/i.test(g('Training')) || APP_FERIEN_RE.test(g('Training')) || !g('Tag') || !g('Beginn') || !g('Haupttrainer:in')) return;
+    soll[key(g('Training'), g('Tag'), g('Beginn'), g('Ende'), halle, g('Kader'))] = { haupt: g('Haupttrainer:in'),
+      weitere: ['2.Trainer:in', '1.Ersatztrainer', 'Assistent 1', 'Assistent 2'].reduce(function (l, n) { return l.concat(appListe_(g(n))); }, []) };
+  });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var letzte = tm.getLastRow(), heute = appHeute_(), ferien = appFerienListe_(o), einsaetze = null, leer = [], neuAb = appJsonProp_('TRAINING_NEU_AB'), neu = false;
+    if (letzte < APP.R0) return r;
+    var alle = tm.getRange(APP.R0, 1, letzte - APP.R0 + 1, 17).getValues().map(function (w, i) {
+      return { w: w, zeile: APP.R0 + i, k: w[1] instanceof Date ? key(w[5], w[2], appZeitText_(w[3]), w[4], String(w[8]).trim().toUpperCase(), w[6]) : '' };
+    }).filter(function (x) { return soll[x.k]; });
+    alle.forEach(function (x) {
+      var w = x.w, s = soll[x.k], id = String(w[0]).trim(), iso = appIso_(w[1]), q = String(w[14] || '').trim();
+      if (!APP_MIXED_RE.test(q) || w[1] < heute || String(w[11] || 'geplant') !== 'geplant') return;
+      if (id !== iso + '_' + String(w[5]).replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g, '') + '_' + appZeitText_(w[3]).replace(':', '')) return;   // zusätzlicher Termin neben dem regulären
+      var weitere = s.weitere.join(', ');
+      if (ferien.some(function (f) { return iso >= f.von && iso <= f.bis; })) {
+        var hobby = /^Hobby/i.test(q), von = /·\s*(.+)$/.exec(q), qNeu = hobby || !appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8] }) ? q : APP_KEY_QUELLE + ' · ' + (von ? von[1] : String(w[15] || '').trim());
+        if (w[9] === s.haupt && w[10] === weitere && q === qNeu) return;
+        tm.getRange(x.zeile, 10, 1, 2).setValues([[s.haupt, weitere]]);
+        tm.getRange(x.zeile, 15).setValue(qNeu);
+        r.ferien++;
+      } else {
+        if (!neuAb[x.k]) {   // der App-Termin belegt die ID des regulären: Die Zeile im Tab Trainings ist also jünger als er
+          neuAb[x.k] = appIso_(heute); neu = true; }
+        tm.getRange(x.zeile, 10, 1, 2).setValues([[s.haupt, weitere]]);
+        tm.getRange(x.zeile, 15, 1, 3).setValues([['Regel', '', '']]);   // ohne „geändert von“ führt TermineErzeugen die Zeile weiter
+        r.verknuepft++;
+      }
+      einsaetze = einsaetze || appEinsaetze_(o);
+      var e = einsaetze[id], da = [s.haupt].concat(s.weitere).map(appNorm_);   // Vertretung, die jetzt ohnehin eingetragen ist
+      if (e && !e.stunden.length && [e.gefuehrtVon, e.zweit === APP_ZWEIT_OHNE ? '' : e.zweit].concat(e.assistenz).filter(String).every(function (n) { return da.indexOf(appNorm_(n)) >= 0; })) leer.push(e.zeile);
+    });
+    leer.sort(function (x, y) { return y - x; }).forEach(function (z) { o.getSheetByName(APP_TAB_EINSATZ).deleteRow(z); });
+    if (neu) PropertiesService.getScriptProperties().setProperty('TRAINING_NEU_AB', JSON.stringify(neuAb));
+    alle.forEach(function (x) {
+      if (!neuAb[x.k] || String(x.w[14]).trim() !== 'Regel' || appIso_(x.w[1]) >= neuAb[x.k] || String(x.w[11] || 'geplant') !== 'geplant') return;
+      tm.getRange(x.zeile, 12, 1, 2).setValues([['entfällt', 'Training gibt es erst seit ' + appDeText_(appDatum_(neuAb[x.k]))]]);
+      tm.getRange(x.zeile, 16, 1, 2).setValues([['App (neues Training)', new Date()]]);
+      r.vorher++;
+    });
+  } finally { lock.releaseLock(); }
+  if (r.verknuepft || r.ferien || r.vorher) appCacheNachSchreiben_({ email: '' });
+  return r;
 }
 
 /** Was der Dialog in der App braucht. */
@@ -5485,6 +5552,14 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
   var kader = vorlage.kader.filter(function (k) { return wunsch.indexOf(k) >= 0; }).join(', ');
   var haupt = appMixedTrainer_(vorlagen).filter(function (n) { return appNorm_(n) === appNorm_(a.haupt); })[0];
+  // 0.9.111 (Basti 27.12.): personen = Trainer:innen mit Schlüssel, alle gleichberechtigt; die erste steht in der Spalte „Haupttrainer:in“, die übrigen in „Weitere“
+  var hobby = !!vorlage.weitere, liste = appMixedTrainer_(vorlagen), personen = null;
+  if (Array.isArray(a.personen) && (a.personen.length || hobby)) {
+    personen = liste.filter(function (n) { return a.personen.some(function (x) { return appNorm_(x) === appNorm_(n); }); });
+    if (!personen.length || personen.length !== a.personen.length) return appFehler_('EINGABE', 'Bitte die Trainer:innen aus der Liste wählen.');
+    if (hobby && personen.indexOf(vorlage.haupt) > 0) personen = [vorlage.haupt].concat(personen.filter(function (n) { return n !== vorlage.haupt; }));
+    haupt = personen[0];
+  }
   if (!haupt) return appFehler_('EINGABE', 'Bitte die Haupttrainerin oder den Haupttrainer aus der Liste wählen.');
   var zu = appHalleGesperrt_(g ? g.sperren : appSperrenZeilen_(o), g ? g.jk : appJkDaten_(o), iso, halle, von, bis);
   if (zu) return appFehler_('EINGABE', (APP_HALLEN_NAME[halle] || halle) + ' ist an diesem Tag ' + zu + '. Bitte andere Halle oder Zeit wählen.');
@@ -5495,12 +5570,12 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
     if (altId) {
       alle.some(function (z, i) { if (String(z[0]).trim() !== altId) return false; idx = i; return true; });
       if (idx < 0) return appFehler_('EINGABE', 'Training nicht gefunden. Bitte neu laden.');
-      var fehler = appMixedAenderbar_(alle[idx], einsaetze[altId], b);
+      var fehler = appMixedAenderbar_(alle[idx], einsaetze[altId], b, personen);
       if (fehler) return fehler;
     }
-    var hobby = !!vorlage.weitere, weitere = hobby ? [vorlage.haupt].concat(vorlage.weitere).filter(function (n) { return n && appNorm_(n) !== appNorm_(haupt); }).join(', ') : '';
+    var weitere = personen ? personen.slice(1).join(', ') : hobby ? [vorlage.haupt].concat(vorlage.weitere).filter(function (n) { return n && appNorm_(n) !== appNorm_(haupt); }).join(', ') : '';
     var von0 = idx >= 0 && /·\s*(.+)$/.exec(String(alle[idx][14] || '')), ersteller = idx < 0 ? b.name : von0 ? von0[1] : String(alle[idx][15] || '').trim() || b.name;
-    var ids = {}, belegt = '';
+    var ids = {}, belegt = '', wer = personen || [haupt], beschaeftigt = {};
     alle.forEach(function (z, j) {
       if (j === idx || !String(z[0]).trim()) return;
       ids[String(z[0]).trim()] = true;
@@ -5508,8 +5583,12 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
       if (!(appMinuten_(z[3]) < bis && von < appMinuten_(z[4]))) return;
       var was = z[5] + ' (' + appZeitText_(z[3]) + '–' + appZeitText_(z[4]) + ')';
       if (String(z[8]).trim().toUpperCase() === halle) belegt = 'In dieser Halle ist zu dieser Zeit schon ' + was + '.';
-      else if (appFerienPersonen_(z[9], einsaetze[String(z[0]).trim()]).some(function (n) { return appNorm_(n) === appNorm_(haupt); })) belegt = haupt + ' ist zu dieser Zeit schon bei ' + was + ' eingeteilt.';
-      else if (appListe_(z[6]).some(function (k) { return wunsch.indexOf(k) >= 0; })) belegt = 'Dieser Kader hat zu dieser Zeit schon ' + was + '.';
+      else {
+        appMixedBelegt_(z, einsaetze, wer).forEach(function (n) { beschaeftigt[n] = was; });
+        if (wer.every(function (n) { return beschaeftigt[n]; })) belegt = appMixedBelegtText_(wer, beschaeftigt);   // mit Schlüssel reicht eine freie Person
+      }
+      if (belegt) return;
+      if (appListe_(z[6]).some(function (k) { return wunsch.indexOf(k) >= 0; })) belegt = 'Dieser Kader hat zu dieser Zeit schon ' + was + '.';
     });
     if (belegt) return appFehler_('BELEGT', belegt);
     var basis = iso + '_' + vorlage.training.replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g, '') + '_' + beginn.replace(':', '');   // wie TermineErzeugen
@@ -5521,13 +5600,16 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
     tm.getRange(zeile, 4, 1, 2).setNumberFormat('@');
     tm.getRange(zeile, 17).setNumberFormat('dd.MM.yyyy HH:mm');
     tm.getRange(zeile, 1, 1, 17).setValues([[id, datum, ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][datum.getDay()], beginn, ende, vorlage.training, kader, APP_HALLEN_NAME[halle] || halle, halle, haupt, weitere,
-      'geplant', '', idx >= 0 ? alle[idx][13] : '', (hobby ? APP_HOBBY_QUELLE : APP_MIXED_QUELLE) + ' · ' + ersteller, b.name, new Date()]]);
+      'geplant', '', idx >= 0 ? alle[idx][13] : '', (hobby ? APP_HOBBY_QUELLE : personen ? APP_KEY_QUELLE : APP_MIXED_QUELLE) + ' · ' + ersteller, b.name, new Date()]]);
     if (idx >= 0 && id !== altId) {
       var um = {}; um[altId] = id;
       appTerminIdsUmstellen_(o, um);
       var antworten = (appZusagenLesen_(o)[id] || []).length;
       if (antworten) hinweis = ' ' + antworten + (antworten === 1 ? ' Zu-/Absage stammt' : ' Zu-/Absagen stammen') + ' noch vom alten Termin – bitte die Gruppe informieren.';
     }
+    var leer = idx >= 0 && personen && einsaetze[altId] ? [einsaetze[altId].zeile] : [];   // Vertretung, die jetzt selbst mit Schlüssel eingetragen ist
+    if (idx >= 0 && a.alle === true) hinweis += appMixedAlle_(b, tm, alle, idx, einsaetze, personen, haupt, weitere, leer);
+    leer.sort(function (x, y) { return y - x; }).forEach(function (x) { o.getSheetByName(APP_TAB_EINSATZ).deleteRow(x); });
   } finally {
     lock.releaseLock();
   }
@@ -5535,13 +5617,55 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
   return { ok: true, id: id, text: (a.id ? 'Training geändert.' : 'Training eingetragen.') + hinweis };
 }
 
-/** Darf diese Person das in der App angelegte Training ändern/löschen? → Fehlerantwort oder null. */
-function appMixedAenderbar_(w, einsatz, b) {
+/** Welche der Personen (wer) leiten oder begleiten das Training der Zeile z bzw. haben dort den Schlüssel? */
+function appMixedBelegt_(z, einsaetze, wer) {
+  var da = appFerienPersonen_(z[9], einsaetze[String(z[0]).trim()]).concat(APP_KEY_RE.test(String(z[14] || '')) ? appListe_(z[10]) : []).map(appNorm_);
+  return wer.filter(function (n) { return da.indexOf(appNorm_(n)) >= 0; });
+}
+function appMixedBelegtText_(wer, beschaeftigt) {
+  return wer.map(function (n) { return n + ' ist zu dieser Zeit schon bei ' + beschaeftigt[n] + ' eingeteilt.'; }).join(' ');
+}
+
+/**
+ * 0.9.111 (Basti 27.12.): die Trainer:innen eines geänderten Termins auch bei allen anderen kommenden Terminen derselben Reihe eintragen (gleiches Training,
+ * gleicher Wochentag, gleiche Zeit, Halle und Kader wie VOR der Änderung). Tag, Zeit und Ort bleiben dort. alle = Zeilen vor der Änderung, leer sammelt
+ * überflüssige Einsatz-Zeilen. → Text für die Meldung
+ */
+function appMixedAlle_(b, tm, alle, idx, einsaetze, personen, haupt, weitere, leer) {
+  var art = function (z) { return [z[5], z[6], String(z[8]).trim().toUpperCase(), appZeitText_(z[3]), appZeitText_(z[4]), z[1] instanceof Date ? z[1].getDay() : ''].join('|'); };
+  var muster = art(alle[idx]), heute = appHeute_(), wer = personen || [haupt], n = 0, nicht = [];
+  alle.forEach(function (z, i) {
+    var id = String(z[0]).trim();
+    if (i === idx || !id || !(z[1] instanceof Date) || z[1] < heute || !APP_MIXED_RE.test(String(z[14] || '')) || art(z) !== muster) return;
+    var fehler = appMixedAenderbar_(z, einsaetze[id], b, personen), beschaeftigt = {};
+    alle.forEach(function (y, j) {
+      if (j === i || !(y[1] instanceof Date) || y[1].getTime() !== z[1].getTime() || String(y[11] || 'geplant') !== 'geplant' || !(appMinuten_(y[3]) < appMinuten_(z[4]) && appMinuten_(z[3]) < appMinuten_(y[4]))) return;
+      appMixedBelegt_(y, einsaetze, wer).forEach(function (p) { beschaeftigt[p] = y[5]; });
+    });
+    var text = fehler ? fehler.text : wer.every(function (p) { return beschaeftigt[p]; }) ? appMixedBelegtText_(wer, beschaeftigt) : '';
+    if (text) { nicht.push(appDeText_(z[1]) + ' (' + text + ')'); return; }
+    var von = /·\s*(.+)$/.exec(String(z[14] || ''));
+    tm.getRange(APP.R0 + i, 10, 1, 2).setValues([[haupt, weitere]]);
+    tm.getRange(APP.R0 + i, 15, 1, 3).setValues([[(/^Hobby/i.test(String(z[14])) ? APP_HOBBY_QUELLE : personen ? APP_KEY_QUELLE : APP_MIXED_QUELLE) + ' · ' + (von ? von[1] : String(z[15] || '').trim() || b.name), b.name, new Date()]]);
+    if (personen && einsaetze[id]) leer.push(einsaetze[id].zeile);
+    n++;
+  });
+  return ' Trainer:innen auch bei ' + n + (n === 1 ? ' weiteren Termin' : ' weiteren Terminen') + ' übernommen.' + (nicht.length ? ' Nicht geändert: ' + nicht.join(', ') + '.' : '');
+}
+
+/**
+ * Darf diese Person das in der App angelegte Training ändern/löschen? → Fehlerantwort oder null.
+ * personen (0.9.111) = neue Trainer:innen mit Schlüssel: Ist nur eine von ihnen als Vertretung o. Ä. eingetragen, steht das der Änderung nicht im Weg.
+ */
+function appMixedAenderbar_(w, einsatz, b, personen) {
   if (!APP_MIXED_RE.test(String(w[14] || '').trim())) return appFehler_('EINGABE', 'Das reguläre Training lässt sich hier nicht ändern.');
-  if (!appHatRolle_(b, 'obmann') && appNorm_(w[9]) !== appNorm_(b.name) && !appMixedMeins_(b, { training: w[5], kader: w[6], quelle: w[14], geaendertVon: w[15] }))
+  var mitKey = appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] }) && appListe_(w[10]).some(function (n) { return appNorm_(n) === appNorm_(b.name); });
+  if (!appHatRolle_(b, 'obmann') && appNorm_(w[9]) !== appNorm_(b.name) && !mitKey && !appMixedMeins_(b, { training: w[5], kader: w[6], quelle: w[14], geaendertVon: w[15] }))
     return appFehler_('ROLLE', 'Das ändert nur, wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer oder der Obmann.');
   if (!(w[1] instanceof Date) || w[1] < appHeute_()) return appFehler_('STATUS', 'Vergangene Trainings bleiben, wie sie sind.');
-  if (appFerienFest_(einsatz, w[9])) return appFehler_('STATUS', 'Es ist schon eine Vertretung, ein 2. Trainer oder eine Assistenz eingetragen. Bitte zuerst im Termin entfernen.');
+  var egal = personen && einsatz && !(einsatz.stunden || []).length && [einsatz.gefuehrtVon, einsatz.zweit === APP_ZWEIT_OHNE ? '' : einsatz.zweit].concat(einsatz.assistenz || []).filter(String)
+    .every(function (n) { return personen.some(function (p) { return appNorm_(p) === appNorm_(n); }); });
+  if (!egal && appFerienFest_(einsatz, w[9])) return appFehler_('STATUS', 'Es ist schon eine Vertretung, ein 2. Trainer oder eine Assistenz eingetragen. Bitte zuerst im Termin entfernen.');
   return null;
 }
 
