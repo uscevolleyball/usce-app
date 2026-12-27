@@ -122,6 +122,14 @@ assert.strictEqual(kleinfeld.zelle(grZeile(d1), 2), 18 / 24); assert.strictEqual
 assert.strictEqual(pc.zelle(pcZeile(d1), 2), 'Kleinfeld 18:00–19:30: Extra');
 r = call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(d1), gruppe: 'Kleinfeld', beginn: '17:00', ende: '18:00' });
 assert.strictEqual(r.fehler, 'BELEGT', 'vorhandene Zeiten nicht überschreiben');
+{ // 0.9.110: Serie – der belegte Tag bleibt, die anderen kommen dazu
+  const s = call({ aktion: 'terminSerie', token: basti, art: 'sondertag', daten: { art: 'zusatz', gruppe: 'U18', beginn: '18:00', ende: '19:00', text: '' }, tage: [iso(plus(40)), iso(plus(47))] });
+  assert.ok(s.ok && s.eintraege.length === 2, JSON.stringify(s));
+  assert.ok(s.eintraege.every((e) => e.ok), JSON.stringify(s)); assert.ok(/U18 18:00–19:00/.test(pc.zelle(pcZeile(plus(47)), 2)));
+  const s2 = call({ aktion: 'terminSerie', token: basti, art: 'sondertag', daten: { art: 'zusatz', gruppe: 'Kleinfeld', beginn: '17:00', ende: '18:00' }, tage: [iso(d1)] });
+  assert.ok(s2.ok && !s2.eintraege[0].ok && /schon ein Training/.test(s2.eintraege[0].text), JSON.stringify(s2));
+  s.eintraege.forEach((e) => assert.ok(call({ aktion: 'sondertagEntfernen', token: basti, art: 'zusatz', datum: e.datum }).ok));
+}
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(d1), gruppe: 'Erfunden', beginn: '17:00', ende: '18:00' }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'zusatz', datum: iso(plus(4)), gruppe: 'U18', beginn: '19:00', ende: '18:00' }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'sondertag', token: basti, art: 'turnier', datum: iso(d1), text: 'Turnier Salzburg' }).fehler, 'ROLLE', 'Turniertage nur Obmann (Jahreskalender)');
