@@ -17,7 +17,7 @@ const B = 'basti@example.org', P = 'philipp@example.org';
 async function seite(browser, rollen, breite, alt) {
   const ben = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: B, rollen, kader: [], hatTrainerdatei: true };
   const ctx = await browser.newContext({ viewport: { width: breite, height: 800 }, deviceScaleFactor: 2, serviceWorkers: 'block' }), page = await ctx.newPage();
-  const fehler = [], anfragen = [], stand = { nachwuchs: [P], damen: [P], mixed: [B] }, name = { nachwuchs: 'Nachwuchs', damen: 'Damen', mixed: 'Mixed, Hobby' };
+  const fehler = [], anfragen = [], stand = { nachwuchs: [P], erwachsen: [P], mixed: [B] }, name = { nachwuchs: 'Nachwuchs', erwachsen: 'Damen', mixed: 'Mixed, Hobby' };
   page.on('pageerror', (e) => fehler.push(e.message));
   await page.addInitScript((b) => { const s = { 'usce.token': 'T'.repeat(64), 'usce.benutzer': b, 'usce.tutorial.start': 'test', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9' }; Object.keys(s).forEach((k) => localStorage.setItem(k, s[k])); }, JSON.stringify(ben));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}',firebase:null,vapidKey:''};` }));
@@ -43,13 +43,13 @@ const chip = (bereich, mail) => `.chip[data-bereich="${bereich}"][data-mail="${m
   for (const breite of [360, 1100]) {
     const s = await seite(browser, ['obmann', 'trainer'], breite), p = s.page;
     const an = () => p.$$eval('#pushZustaendig .chip.aktiv', (l) => l.map((x) => x.dataset.bereich + ':' + x.textContent).join(','));
-    ok(await an() === 'nachwuchs:Philipp,damen:Philipp,mixed:Sebastian', breite + ': Aufteilung angezeigt ' + await an());
+    ok(await an() === 'nachwuchs:Philipp,erwachsen:Philipp,mixed:Sebastian', breite + ': Aufteilung angezeigt ' + await an());
     ok(await p.evaluate(() => { const z = document.getElementById('pushZustaendig'); return z.scrollWidth <= z.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; }), breite + ': nichts ragt hinaus');
     await p.locator('#pushZustaendig').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${OUT}/zustaendig-${breite}.png` });
     await p.click(chip('mixed', B));
     ok((await p.textContent('#zustMeldung')).includes('Mindestens eine Person') && s.anfragen.length === 1, breite + ': letzte Person bleibt, nichts gesendet');
     await p.click(chip('nachwuchs', B)); await p.waitForFunction(() => document.getElementById('zustMeldung').textContent === 'Gespeichert.');
-    ok(await an() === 'nachwuchs:Philipp,nachwuchs:Sebastian,damen:Philipp,mixed:Sebastian', breite + ': Vertretung dazu ' + await an());
+    ok(await an() === 'nachwuchs:Philipp,nachwuchs:Sebastian,erwachsen:Philipp,mixed:Sebastian', breite + ': Vertretung dazu ' + await an());
     ok(JSON.stringify(s.anfragen[1].mails) === JSON.stringify([P, B]), breite + ': beide Adressen gesendet');
     ok(!s.fehler.length, breite + ': keine Skriptfehler ' + s.fehler); await s.ctx.close();
   }

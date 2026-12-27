@@ -631,7 +631,7 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
 }
 // 0.9.119 (Basti 27.12.): Terminanfragen gehen an den zuständigen Obmann, bestätigen dürfen beide
 {
-  const M = 'max@example.org', P2 = 'paul@example.org'; props.ZUSTAENDIG = JSON.stringify({ nachwuchs: [P2], damen: [P2], mixed: [M] });
+  const M = 'max@example.org', P2 = 'paul@example.org'; props.ZUSTAENDIG = JSON.stringify({ nachwuchs: [P2], erwachsen: [P2], mixed: [M] });
   const e = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Kleinfeld', kader: ['U13'], datum: '2027-04-13', beginn: '17:00', ende: '18:30', halle: 'MSE', haupt: 'Muster Max', personen: ['Obermann Paul'] };
   const frage = (x) => { cache.clear(); pushes.length = 0; const a = call({ ...e, ...x }); pruef(a.ok && a.anfrage && !a.melden, JSON.stringify(a)); const an = pushes.filter((y) => /bestätigen:/.test(y.titel)).flatMap((y) => [...y.an]).sort().join();
     pruef(call({ aktion: 'terminAnfrage', token: basti, ansicht: 'obmann', id: a.anfrage, was: 'nein' }).ok, 'auch der andere darf entscheiden'); return an; };

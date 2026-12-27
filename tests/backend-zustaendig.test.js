@@ -14,8 +14,9 @@ ctx.appAlleBenutzer_ = () => leute;
 
 // ── Bereich je Kader (alle Kader aus dem Sheet, 27.12.2026) ──
 const soll = { nachwuchs: ['Minivolleys', 'Anfänger', 'U12', 'U13', 'U14', 'U14 LK', 'U16 LK', 'U16 T1', 'U16 T2', 'U18 LK', 'U18 T1', 'U18 T2', 'Kleinfeld', 'KF+', 'Hobby Kids'],
-  damen: ['U20', '1LLD', '2LLD', '3LLD', '3DLL'], mixed: ['1LL Mixed', '2LL Mixed', 'Hobby Mixed', 'Hobby Kraiwiesn', 'Hobby Kraiwiesen'], herren: ['1LL Herren'], '': ['Vorstand', ''] };
-Object.keys(soll).forEach(b => soll[b].forEach(k => assert.strictEqual(ctx.appKaderBereich_(k), b, k)));
+  erwachsen: ['U19', 'U20', '1LLD', '2LLD', '3LLD', '3DLL'], mixed: ['1LL Mixed', '2LL Mixed', 'Hobby Mixed', 'Hobby Kraiwiesn', 'Hobby Kraiwiesen'], herren: ['1LL Herren'], weitere: ['Vorstand', ''] };
+const app = vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '../mitglieder.js'), 'utf8') + '\nmgBereichVon', {});   // dieselbe Aufteilung in der App
+Object.keys(soll).forEach(b => soll[b].forEach(k => { assert.strictEqual(ctx.appKaderBereich_(k), b, k); assert.strictEqual(app(k), b, 'App: ' + k); }));
 
 // ── Ohne Einstellung: Admin-Obmann bekommt Mixed und Hobby, der andere den Rest ──
 gleich(ctx.appObmannFuer_(['U16 LK']), [P]);
@@ -34,7 +35,7 @@ assert.strictEqual(ctx.appZustaendigkeit_(b(['obmann']), { bereich: 'toString', 
 assert.strictEqual(ctx.appZustaendigkeit_(b(['obmann']), { bereich: 'mixed', mails: ['tom@example.org'] }).fehler, 'EINGABE', 'nur Obleute');
 assert.strictEqual(ctx.appZustaendigkeit_(b(['obmann']), { bereich: 'mixed', mails: [] }).fehler, 'EINGABE');
 let r = ctx.appZustaendigkeit_(b(['obmann']), { bereich: 'nachwuchs', mails: [P, B] });   // Urlaub: Basti nimmt den Nachwuchs dazu
-assert.ok(r.ok); gleich(r.bereiche.map(x => [x.id, x.mails]), [['nachwuchs', [P, B]], ['damen', [P]], ['mixed', [B]]]);
+assert.ok(r.ok); gleich(r.bereiche.map(x => [x.id, x.mails]), [['nachwuchs', [P, B]], ['erwachsen', [P]], ['mixed', [B]]]);
 gleich(ctx.appObmannFuer_(['U13']), [P, B]); gleich(ctx.appObmannFuer_(['2LLD']), [P]);
 
 // ── Zuständige Person nicht mehr aktiv oder nur ein Obmann → niemand geht leer aus ──

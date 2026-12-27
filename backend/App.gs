@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.117',
+  VERSION: '0.9.119',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -209,6 +209,7 @@ function appAusfuehren_(a) {
     case 'turnierAbsolviert': return appMitSitzung_(a.token, function (b) { return appTurnierAbsolviert_(b, a); });
     case 'mitglieder':    return appMitSitzung_(a.token, function (b) { return appMitglieder_(b, a); });
     case 'mitgliedBezahlt': return appMitSitzung_(a.token, function (b) { return appMitgliedBezahlt_(b, a); });
+    case 'beitrittSetzen': return appMitSitzung_(a.token, function (b) { return appBeitrittSetzen_(b, a); });   // 0.9.118
     case 'kaderSetzen':   return appMitSitzung_(a.token, function (b) { return appKaderSetzen_(b, a); });   // 0.9.114
     case 'mitgliedSpeichern': return appMitSitzung_(a.token, function (b) { return appMitgliedSpeichern_(b, a); });
     case 'verteiler':     return appMitSitzung_(a.token, function (b) { return appVerteiler_(b); });
@@ -1413,8 +1414,8 @@ var APP_BASIS_UNBERUEHRT = ['chatSenden', 'chatLoeschen', 'fahrtSpeichern', 'fah
 // 0.9.62: dazu alles, was seither in den Grunddaten steht (Kürzel siehe appVorrat_-Aufrufe).
 var APP_BASIS_NUR = { terminErsatz: ['es', 'tm', 'vt'], ersatzEntfernen: ['es', 'tm', 'vt'], vertretungZusagen: ['es', 'tm', 'vt'], vertretungSuchen: ['vt'], praeUebermitteln: ['ap'], zweitTrainer: ['es'], assistenz: ['es'], ferienSpeichern: ['es', 'tm'], ferienSerie: ['es', 'tm'], ferienLoeschen: ['es', 'tm'],
   zusage: ['zu'], zusageSetzen: ['zu'], zusageStandard: ['zu'], buffetSpeichern: ['bu'], buffetLoeschen: ['bu'], newsSpeichern: ['nw'], newsLoeschen: ['nw'], teameventSpeichern: ['nw'], teameventLoeschen: ['nw'],
-  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], campSpeichern: [], campAusschreiben: [], zahlungMelden: ['zm'], einstiegKind: ['bn'], einstiegEntscheiden: ['bn'] };
-var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm', 'vt', 'ap'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
+  unterschriftSpeichern: ['bn'], campAnmelden: ['ma'], campSpeichern: [], campAusschreiben: [], zahlungMelden: ['zm'], beitrittSetzen: ['be'], einstiegKind: ['bn'], einstiegEntscheiden: ['bn'] };
+var APP_BASIS_EIGEN = ['es', 'tm', 'zu', 'bu', 'nw', 'bn', 'ma', 'zm', 'vt', 'ap', 'be'];   // haben einen eigenen Zähler; 'bgen' verwirft alle
 var APP_VORRAT_SEK = 900;   // Grunddaten: das Aufwärmen erneuert sie alle 10 Minuten, 15 Minuten nur als Reserve
 
 /** Alle Zähler mit einem Zugriff, VOR dem Lesen der Daten: Ändert sich dazwischen etwas, landet das Gelesene unter dem alten Stand. */
@@ -1553,7 +1554,7 @@ function appGrunddaten_() {
   appJkDaten_(o);
   appTabZeilen_(o, 'Sperren', 1); appTabZeilen_(o, 'Ferien', 1);
   if (typeof appNewsLesen_ === 'function') {   // Verein.gs
-    appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appMixedTeam_(); appMixedVorlagen_(o); appFerienVorlagenVorrat_(o);
+    appBuffetLesen_(o); appNewsLesen_(o); appBeitraege_(o); appZahlungMeldungen_(o); appBeitritte_(o); appMixedTeam_(); appMixedVorlagen_(o); appFerienVorlagenVorrat_(o);
     appArchivZeilen_('Termine'); appArchivZeilen_('Zusagen');
     appVertretungen_(o); appSperrInfo_(o); appSperrenUngeprueft_(o); appPraeEingang_(o); appPraeAusApp_(o);   // 0.9.84
   }
@@ -3485,7 +3486,7 @@ function appMitglieder_(b, a) {
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
         var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
-        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; x.beitritt = appBeitrittVon_(o, x.id); if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
         var t = { kopf: kopf };
         if (!kopf) t.ohneMail = !appEmail_(x.email);   // 0.9.107: nur ob die E-Mail fehlt, nicht die Adresse
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });

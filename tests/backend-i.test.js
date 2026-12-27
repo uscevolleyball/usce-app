@@ -387,7 +387,7 @@ pruef(miaZ.length && miaZ.every(z => /^\d{4}-\d{2}-(15|14)$/.test(z.faellig)) &&
 pruef(r.trikot && r.trikot.text, 'Trikot-Angabe im Profil');
 const feldMia = miaZ[miaZ.length - 1].feld;
 const pushVor = pushes.length;
-props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], damen: ['philipp@example.org'], mixed: ['basti@example.org'] });   // 0.9.119
+props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], erwachsen: ['philipp@example.org'], mixed: ['basti@example.org'] });   // 0.9.119
 r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0012', feld: feldMia, wert: true });
 pruef(r.ok && r.gemeldet, 'Max meldet Zahlung für Mia: ' + JSON.stringify(r));
 const ZT = obmann['App-Zahlungen'] || null;
@@ -481,6 +481,31 @@ ML.z.find(z => z[18] === 'M0011')[6] = 'U14 LK';
   pruef(!call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', alle: true }).mitglieder, 'Trainer:innen bekommen nicht alle');
   pruef(setz({ vorher: [], kader: ['U14 LK'] }).ok && zM()[6] === 'U14 LK', 'aus „nicht zugewiesen“ zugeteilt');
   zB[8] = sp0; zB[3] = rolle0; zB[9] = id0; neuLesen();
+}
+{ // 0.9.118: Beitrittsdatum – Mitglied trägt selbst ein, Obmann ändert alles, neue Mitglieder ab 1.1.2027 automatisch
+  const setz = (x) => call(Object.assign({ aktion: 'beitrittSetzen', token: max, ansicht: 'spieler', id: 'M0011', wert: '2019-09' }, x)), tab = () => obmann['App-Beitritt'];
+  const beim = (id) => call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', alle: true }).mitglieder.find(m => m.id === id).beitritt;
+  pruef(beim('M0011').wert === '' && call({ aktion: 'profil', token: max }).beitritt.wert === '', 'Beitritt: noch leer');
+  pruef(setz({}).ok && tab().z[2][2] === "'09.2019" && beim('M0011').wert === '2019-09' && call({ aktion: 'profil', token: max }).beitritt.wert === '2019-09', 'Mitglied trägt Monat und Jahr ein: ' + JSON.stringify(tab() && tab().z));
+  pruef(setz({ wert: '2020' }).ok && tab().z.length === 3 && beim('M0011').wert === '2020', 'ändern überschreibt die Zeile, nur Jahr genügt');
+  pruef(['2999', '2019-13', '1900', 'abc', '2020-02-31'].every(w => setz({ wert: w }).fehler === 'EINGABE') && beim('M0011').wert === '2020', 'ungültige Angaben abgewiesen');
+  const fremd = ML.z.find(z => z[0] === 'Aktiv' && /^M\d/.test(z[18]) && !String(BEN.z.find(q => String(q[9]).includes('M0011'))[9]).includes(z[18]))[18];
+  pruef(setz({ id: fremd }).fehler === 'EINGABE' && setz({ ansicht: 'obmann' }).fehler === 'ROLLE', 'fremde Karte und Obmann-Weg gesperrt');
+  pruef(setz({ token: basti, ansicht: 'obmann', id: fremd, wert: '2021-01' }).ok && beim(fremd).wert === '2021-01', 'Obmann trägt für andere ein');
+  pruef(!('beitritt' in (call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', kader: 'U14 LK' }).mitglieder || [{}])[0]), 'Trainer:innen sehen es nicht');
+  const o = ctx.SpreadsheetApp.openById(ctx.APP.OBMANN_ID), heuteAlt = ctx.appHeute_, neu = [{ id: 'M0011', vorname: 'x', nachname: 'y' }, { id: 'M0999', vorname: 'Neu', nachname: 'Person' }];
+  ctx.appHeute_ = () => new Date(2026, 11, 31); ctx.appBeitrittAuto_(o, neu); pruef(!tab().z.some(z => z[0] === 'M0999'), 'vor 2027 nichts automatisch');
+  ctx.appHeute_ = () => new Date(2027, 0, 5); ctx.appBeitrittAuto_(o, neu);
+  pruef(tab().z.find(z => z[0] === 'M0999')[2] === "'05.01.2027" && beim('M0011').wert === '2020', 'ab 2027 automatisch, Vorhandenes bleibt');
+  tab().z.find(z => z[0] === 'M0011')[3] = 'automatisch'; call({ aktion: 'neuLesen', token: basti, ansicht: 'obmann' });
+  pruef(setz({ wert: '2018' }).fehler === 'EINGABE' && setz({ token: basti, ansicht: 'obmann', wert: '2018' }).ok && setz({ wert: '' }).ok, 'automatisches Datum ändert nur der Obmann');
+  { // ganzer Weg: im Sheet ergänzt → stündlicher Abgleich vergibt ID und Datum; EINTRITT (Zahlungsfrist, Trikot) bleibt unberührt
+    const e0 = props.EINTRITT, z = ML.z.find(q => q[18] === 'M0011').slice(); z[1 + 1] = 'Neu'; z[3] = 'Imsheet'; z[18] = ''; ML.z.push(z);
+    ctx.appKartenKern_(true); const id = ML.z[ML.z.length - 1][18];
+    pruef(/^M\d+/.test(id) && tab().z.find(q => q[0] === id)[2] === "'05.01.2027" && props.EINTRITT === e0, 'im Sheet ergänzt: ' + id);
+    ML.z.pop();
+  }
+  ctx.appHeute_ = heuteAlt;
 }
 r = call({ aktion: 'zugaengePruefen', token: basti, ansicht: 'obmann' });
 pruef(r.ok && Array.isArray(r.ohneZugang) && Array.isArray(r.mehrfach) && typeof r.summe === 'number', 'Zugänge prüfen: ' + JSON.stringify(r).slice(0, 200));
