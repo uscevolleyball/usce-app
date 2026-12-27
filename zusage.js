@@ -151,7 +151,7 @@ window.addEventListener('hashchange', () => { ZL.offen.clear(); ZL.texte.clear()
 /** Nächster Termin, der noch nicht begonnen hat; fällt er aus, gleich dazu der nächste, der stattfindet. */
 function naechsterTermin(liste) {
   const jetzt = new Date(), heute = isoVon(jetzt), min = jetzt.getHours() * 60 + jetzt.getMinutes();
-  const kommt = liste.filter((t) => t.datum > heute || (t.datum === heute && (!t.beginn || minuten(t.beginn) > min)));
+  const kommt = liste.filter((t) => !terminWartet(t)).filter((t) => t.datum > heute || (t.datum === heute && (!t.beginn || minuten(t.beginn) > min)));
   const i = kommt.findIndex((t) => !terminAus(t));
   return kommt.slice(0, i > 0 ? i + 1 : 1).filter((t, n, l) => !n || n === l.length - 1);
 }
