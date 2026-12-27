@@ -2315,13 +2315,16 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .tr-stueck h4 span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tr-stueck h4 small { flex: none; font-weight: 600; }
 .tr-nein { margin: 4px 0; color: var(--rot, #c0392b); font-weight: 600; font-size: .9rem; }
-.tr-bestaetigen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
-.tr-bestaetigen li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-top: 1px dashed var(--rand); padding-top: 12px; }
-.tr-bestaetigen .tr-nr { font-size: 1.25rem; }
-.tr-best-knoepfe { display: flex; gap: 8px; flex: 1 1 240px; }
-.tr-best-knoepfe .pb-knopf { flex: 1; min-height: 42px; padding: 0 12px; font-size: .88rem; margin: 0; width: auto; }
-.tr-bestaetigen .meldung { flex-basis: 100%; margin: 0; }
-.tr-bestaetigen .meldung:empty { display: none; }
+.tr-best { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; max-width: 240px; margin-left: auto; padding: 4px 0; }
+.tr-best-kopf { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+.tr-best-kopf .hinweis { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tr-best-nr { color: var(--gold); font-size: 1.1rem; white-space: nowrap; }
+.tr-best .pb-knopf { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 6px; gap: 6px; font-size: .88rem; margin: 0; }
+.tr-best .meldung { margin: 0; font-size: .75rem; text-align: center; }
+.tr-best .meldung:empty { display: none; }
+@media (max-width: 350px) { .tr-best .pb-knopf { font-size: .8rem; gap: 4px; } }
+#trInhalt .tr-klapp, #trBestaetigen { scroll-margin-top: 170px; }
+.tr-zu-best { color: var(--gold); white-space: nowrap; }
 .pb-info { margin: 10px 0 14px; border: 1px solid var(--rand); border-radius: 14px; padding: 0 12px; }
 .pb-info > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-weight: 600; -webkit-tap-highlight-color: transparent; }
 .pb-info > summary::-webkit-details-marker { display: none; }
