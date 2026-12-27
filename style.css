@@ -950,7 +950,11 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 /* 0.9.13 Inaktiv / Reaktivieren */
 .knopf-warnung { color: var(--rot) !important; border-color: var(--rot) !important; }
 .reaktiv-form { border-bottom: 1px solid var(--rand); padding-bottom: 10px; margin-bottom: 10px; }
-.reaktiv-form .kader-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 10px; margin-bottom: 8px; }
+.anm-warnung { color: var(--rot, #ff8a80); font-weight: 700; }
+.anm-familie, .anm-wartet { border-left: 3px solid var(--gold); padding-left: 10px; }
+.anmeldung-form + .anmeldung-form { border-top: 1px solid var(--linie, rgba(128, 128, 128, .3)); margin-top: 14px; padding-top: 14px; }
+.anmeldung-form details { margin-bottom: 8px; }
+.reaktiv-form .kader-wahl, .anmeldung-form .kader-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 10px; margin-bottom: 8px; }
 #inaktivKarte p { margin: 8px 0; }
 
 /* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */

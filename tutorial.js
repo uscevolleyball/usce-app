@@ -273,7 +273,7 @@ const THEMEN = [
     tour: [{ seite: 'profil', ziel: '#formBank', text: 'Bank und IBAN eintragen, dann „Bankdaten speichern“.' },
       { seite: 'profil', ziel: '#unterschriftKarte', text: 'Hier unterschreibst du einmal mit dem Finger.' }] },
   { id: 't-kader', kapitel: 'trainer', titel: 'Kader und Schnupperer', seiten: ['kader'],
-    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück. Ist der Kreis grau und steht <strong>„kein App-Zugang“</strong> daneben, kann das Mitglied noch nicht selbst zu- oder absagen. Name antippen zeigt den Grund.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an.'],
+    text: ['Reiter <strong>Kader</strong>: Mitglieder deiner Kader mit Telefonnummer und Profilbild – Bild antippen öffnet das Profil, „‹ Zurück“ führt zurück. Ist der Kreis grau und steht <strong>„kein App-Zugang“</strong> daneben, kann das Mitglied noch nicht selbst zu- oder absagen. Name antippen zeigt den Grund.', 'Startseite → <strong>Schnupperer</strong>: QR-Code zeigen, Gäste melden sich für 4 Probetrainings an. Danach füllen sie die Anmeldung aus, Mitglied sind sie erst, wenn der Obmann sie bestätigt.'],
     tour: [{ seite: 'kader', ansicht: 'trainer', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder deiner Kader.' }] },
   { id: 't-anwesenheit', kapitel: 'trainer', titel: 'Anwesenheit', seiten: ['anwesenheit'],
     text: ['Reiter <strong>Anwesenheit</strong>: Diagramme je Kader seit 1. September – teilgenommen, krank, abwesend. Wer gar nicht antwortet, zählt als „Abwesend – ohne Grund“. Es zählen nur Spieler:innen, die dem Team zugeordnet sind (nicht alle, die im selben Training mittrainieren). Trainings in den Ferien zählen nicht.', 'Tipp auf die Leiste einer Person zeigt, wie oft sie krank, abgesagt oder ohne Grund gefehlt hat, und darunter alle Trainings bzw. Turniere mit Absagegrund. Oben wechselst du den Kader.'],
@@ -348,7 +348,8 @@ const THEMEN = [
     tour: [{ seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Hier schreibst du News für alle oder einzelne Kader. Mit Datum wird ein Termin daraus.' }] },
   { id: 'o-einladen', kapitel: 'obmann', titel: 'Einladen, Schnupperer, Anmeldungen', seiten: [],
     text: ['<strong>Spieler:in einladen</strong>: QR-Code zeigen – wer ihn scannt, ist angemeldet; du ordnest den Kader zu.',
-      '<strong>Schnupperer</strong>: Kader-QR für 4 Probetrainings; danach füllen sie das Anmeldeformular in der App aus (mit Fingerunterschrift) → Mitglieds-ID und Memberlist-Zeile entstehen automatisch.',
+      '<strong>Schnupperer</strong>: Kader-QR für 4 Probetrainings; danach füllen sie das Anmeldeformular in der App aus (mit Fingerunterschrift). Der QR-Code gilt für mehrere Kinder, auch für Geschwister.',
+      '<strong>Anmeldung bestätigen</strong>: Ein abgeschicktes Formular steht oben im Reiter Mitglieder und auf Start unter „Zu erledigen“. Dort siehst du Angaben, Formular und ob jemand mit derselben E-Mail-Adresse schon dabei ist, und wählst den Kader. Erst mit <strong>Bestätigen</strong> entstehen Mitglieds-ID und Memberlist-Zeile, bei <strong>Ablehnen</strong> passiert das nicht.',
       '<strong>Anmeldung (PDF) übernehmen</strong>: Papierformular hochladen statt abtippen.'] },
   { id: 'o-zugaenge', kapitel: 'obmann', titel: 'Mitgliederkarten anlegen, Zugänge prüfen', seiten: [],
     text: ['Mitglieder → <strong>Mitgliederkarten anlegen</strong>: Vorschau, dann für jedes Mitglied (auch Inaktive) eine Karte und einen App-Zugang – es geht keine Mail raus.',
@@ -777,7 +778,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.113', woche: '2026-12-21', punkte: [
+  { version: '0.9.115', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -820,6 +821,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Anmeldungen bestätigen: Schickt jemand das Anmeldeformular ab, auch für ein Geschwisterkind, prüfst du es unter „Mitglieder“ und wählst den Kader. Erst danach steht die Person in der Mitgliederliste.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Einkauf freigeben: Will Mama oder Papa zum ersten Mal im Fanshop einkaufen, steht das bei „Zu erledigen“. Unter „Mitglieder“ tippst du einmal auf Ja oder Nein.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Camp anlegen: Unter „Beiträge & Camp“ → „Camp“ trägst du Zeitraum, Ort, Plätze und Anmeldeschluss ein, wählst Kader und Trainer:innen und schreibst deine Nachricht. „Camp ausschreiben“ öffnet die Anmeldung und verständigt alle Gewählten.', thema: 'o-camp' },
@@ -831,7 +833,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Du kannst jetzt jedes Training absagen und die Absage zurücknehmen. Die Trainerdateien aller Beteiligten laufen automatisch mit, auch bei Änderungen im Sheet.', thema: 'o-trainings' },
     { kapitel: 'obmann', text: 'Ferienplan unter Kalender → „Hallen & Ferien“: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' },
     { kapitel: 'obmann', text: 'Offene Mitgliedsbeiträge unter „Beiträge & Camp“, nach Kadern gegliedert: Erinnern per E-Mail oder Nachricht ans Handy. Bezahlt? Schalter von ✗ auf ✓ wischen, und die Zeile verschwindet.', thema: 'o-beitraege' },
-    { kapitel: 'obmann', text: 'Neuanmeldungen und Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
+    { kapitel: 'obmann', text: 'Inaktiv-Meldungen kommen als Nachricht. Reaktivierungen bestätigst du jetzt selbst unter „Mitglieder“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Buffetdienst direkt beim Heimspiel einteilen (Spieltage und Events).', thema: 'o-spieltage' },
     { kapitel: 'obmann', text: 'Trikot: eine Karte je Kader.', thema: 'o-trikot' },
     { kapitel: 'kassier', text: 'Kassa → Zahlungen → Bankdaten: Die Trainer:innen tragen Bank, IBAN und BIC jetzt selbst im Profil ein. Der Obmann sieht sie nicht mehr.', thema: 'k-kassa' },
