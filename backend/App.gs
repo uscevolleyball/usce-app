@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.123',
+  VERSION: '0.9.126',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -907,7 +907,8 @@ function appTermine_(b, a) {
     var vergangen = d < heute;
     t.trainer = sp && ausApp ? appTrainerOhneFunktion_(t) : funktionen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)] || appTrainerOhneFunktion_(t);
     // Haupttrainer:in steht im Termin selbst (kann von Hand geändert sein) → immer daraus
-    t.trainer = [{ funktion: 'Haupttrainer:in', name: t.haupt }].concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
+    var hauptAlle = appHauptAlle_(t.trainer, t.haupt);   // 0.9.125: bei Mixed auch mehrere
+    t.trainer = hauptAlle.map(function (n) { return { funktion: 'Haupttrainer:in', name: n }; }).concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
       .filter(function (x) { return x.name; });
     if (sp) t.trainer.forEach(function (x) { x.funktion = 'Verantwortlich 🔑'; });   // 0.9.18: Schlüssel als Emoji (Basti)
     var e = einsaetze[t.id] || {};
@@ -929,7 +930,7 @@ function appTermine_(b, a) {
     t.leitung = t.gefuehrtVon || t.haupt;
     t.spielerTraining = sp;
     var ich = t.trainer.filter(function (x) { return appNorm_(x.name) === name; }).map(function (x) { return x.funktion; });
-    var binHaupt = appNorm_(t.haupt) === name;
+    var binHaupt = hauptAlle.some(function (n) { return appNorm_(n) === name; }), binErste = appNorm_(t.haupt) === name;
     var binLeitung = appNorm_(t.leitung) === name;
     var binErsatz = !!t.gefuehrtVon && appNorm_(t.gefuehrtVon) === name;
     var binAssistenz = t.assistenz.some(function (n) { return appNorm_(n) === name; });
@@ -949,8 +950,8 @@ function appTermine_(b, a) {
     var obmannDarf = alle && appHatRolle_(b, 'obmann') && !b.nurLesen;
     t.kannAbsagen = geplant && !vergangen && !t.gefuehrtVon && ((binHaupt && !spieler) || obmannDarf || (sp && ich.length > 0));   // Obmann: 0.9.75
     t.kannZuruecknehmen = !vergangen && t.status === 'abgesagt' && (obmannDarf || appNorm_(t.geaendertVon) === name);
-    t.kannTrotzdem = !vergangen && !spieler && binHaupt && !sp && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
-    t.trotzdemGesetzt = !vergangen && !spieler && binHaupt && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
+    t.kannTrotzdem = !vergangen && !spieler && binErste && !sp && t.status === 'entfällt' && /^Feiertag/.test(t.grund);
+    t.trotzdemGesetzt = !vergangen && !spieler && binErste && !sp && geplant && /^Findet trotz /.test(t.grund) && appNorm_(t.geaendertVon) === name;
     // 0.9.7: Vertretung auch rückwirkend (vergangene Trainings) – Haupttrainer:in oder Obmann (Ansicht Obmann)
     // 0.9.32: abgesagt/entfallen, aber doch durchgeführt – rückwirkend (heute oder früher), auch ohne Anmeldungen (Basti 18.12.)
     t.kannDurchfuehren = !spieler && (t.status === 'abgesagt' || t.status === 'entfällt') && d <= heute && (obmannDarf || binHaupt || (sp && ich.length > 0));
@@ -1083,9 +1084,9 @@ function appBelegtFunktion_(zeilen, funktionen, einsaetze) {
         if (!z[0] || (z[11] || 'geplant') !== 'geplant') return;
         var iso = appIsoAusDe_(z[1]), e = einsaetze[z[0]] || {};
         if (!iso) return;
-        var plan = (funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])] || []).filter(function (x) { return x.funktion === APP_ZWEIT; })[0];
-        var zweit = e.zweit === APP_ZWEIT_OHNE ? '' : e.zweit || (plan ? plan.name : '');
-        (jeTag[iso] = jeTag[iso] || []).push({ id: z[0], von: appZeitText_(z[3]), bis: appZeitText_(z[4]), training: z[5], namen: [e.gefuehrtVon || z[9], zweit].filter(String) });
+        var alle = funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])] || [], plan = alle.filter(function (x) { return x.funktion === APP_ZWEIT; }).map(function (x) { return x.name; });
+        var zweit = e.zweit === APP_ZWEIT_OHNE ? [] : e.zweit ? [e.zweit] : plan, mit = appHauptAlle_(alle, z[9]).slice(1);
+        (jeTag[iso] = jeTag[iso] || []).push({ id: z[0], von: appZeitText_(z[3]), bis: appZeitText_(z[4]), training: z[5], namen: [e.gefuehrtVon || z[9]].concat(mit, zweit).filter(String) });
       });
     }
     var von = appZeitText_(t.beginn), bis = appZeitText_(t.ende), r = {};
@@ -1112,11 +1113,27 @@ function appTrainingsFunktionen_(o) {
     var liste = [];
     APP_FUNKTIONEN.forEach(function (f) {
       var n = c(f[0]) >= 0 ? String(z[c(f[0])]).trim() : '';
-      if (n) liste.push({ funktion: f[1], name: n });
+      // 0.9.125: Bei Mixed können im Tab mehrere Haupttrainer:innen und 2. Trainer:innen stehen („A, B“)
+      (f[0] === 'Haupttrainer:in' || f[0] === '2.Trainer:in' ? appListe_(n) : [n]).forEach(function (x) { if (x) liste.push({ funktion: f[1], name: x }); });
     });
     map[appTrainingsSchluessel_(z[c('Training')], z[c('Tag')], z[c('Beginn')])] = liste;
   });
   return map;
+}
+
+/**
+ * 0.9.125 (Basti 27.12.): Mehrere Haupttrainer:innen bei Mixed. Im Tab Termine steht die erste in „Haupttrainer:in“ (an ihr hängen Vertretung und
+ * Stunden), die übrigen unter „Weitere“. → alle Namen, die erste ist die aus dem Termin. plan = Eintrag aus appTrainingsFunktionen_.
+ */
+function appHauptAlle_(plan, haupt) {
+  var weitere = (plan || []).filter(function (x) { return x.funktion === 'Haupttrainer:in'; }).slice(1).map(function (x) { return x.name; });
+  return [String(haupt || '').trim()].concat(weitere.filter(function (n) { return appNorm_(n) !== appNorm_(haupt); })).filter(String);
+}
+/** Ist b bei dieser Termin-Zeile (w = Werte) Haupttrainer:in, allein oder gemeinsam mit anderen? */
+function appIstHaupt_(o, w, b) {
+  if (appNorm_(w[9]) === appNorm_(b.name)) return true;
+  if (appTerminAusApp_(w[14])) return false;
+  return appHauptAlle_(appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], w[2], appZeitText_(w[3]))], w[9]).some(function (n) { return appNorm_(n) === appNorm_(b.name); });
 }
 
 function appTrainingsSchluessel_(training, tag, beginn) {
@@ -2753,7 +2770,7 @@ function appTerminErsatz_(b, a, uebernahme) {   // uebernahme (0.9.84): nur aus 
     w = r.werte;
     var t = appTerminDaten_(w);
     var obmannDarf = appHatRolle_(b, 'obmann') && !b.nurLesen;
-    if (!uebernahme && appNorm_(w[9]) !== appNorm_(b.name) && !obmannDarf) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
+    if (!uebernahme && !obmannDarf && !appIstHaupt_(o, w, b)) return appFehler_('ROLLE', 'Die Vertretung trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
     if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine Vertretung.');
     if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
     if (!t.datum) return appFehler_('STATUS', 'Termin ohne Datum.');
@@ -2805,7 +2822,7 @@ function appErsatzEntfernen_(b, a) {
     w = r.werte;
     var t = appTerminDaten_(w), alt = appEinsaetze_(o)[t.id];
     if (!alt || !alt.gefuehrtVon) return appFehler_('STATUS', 'Keine Vertretung eingetragen.');
-    if (appNorm_(w[9]) !== appNorm_(b.name) && appNorm_(alt.geaendertVon) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen))
+    if (appNorm_(alt.geaendertVon) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen) && !appIstHaupt_(o, w, b))
       return appFehler_('ROLLE', 'Nur die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
     var belegt = appFerienKonflikt_(o, w, [String(w[9])], true);
     if (belegt) return appFehler_('BELEGT', belegt);
@@ -2846,7 +2863,7 @@ function appZweitTrainer_(b, a) {
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     w = r.werte;
     var t = appTerminDaten_(w), einsaetze = appEinsaetze_(o), alt = einsaetze[t.id] || { gefuehrtVon: '', assistenz: [], stunden: [], zweit: '' };
-    if (appNorm_(w[9]) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen)) return appFehler_('ROLLE', 'Das trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
+    if (!(appHatRolle_(b, 'obmann') && !b.nurLesen) && !appIstHaupt_(o, w, b)) return appFehler_('ROLLE', 'Das trägt die Haupttrainerin bzw. der Haupttrainer (oder der Obmann) ein.');
     if (appSpielerTraining_(t)) return appFehler_('EINGABE', 'Bei diesem Training gibt es keine 2. Trainer:in.');
     if (String(w[11] || 'geplant') !== 'geplant') return appFehler_('STATUS', 'Dieser Termin ist ' + w[11] + '.');
     if (!t.datum) return appFehler_('STATUS', 'Termin ohne Datum.');
@@ -3084,9 +3101,9 @@ function appSpaeteAbsage_(t, antwort, alteAntwort, alterGrund, standard) {
   return alteAntwort === 'zu';
 }
 
-/** Darf absagen: Haupttrainer:in; bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
+/** Darf absagen: Haupttrainer:in (bei mehreren jede); bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
 function appDarfAbsagen_(o, w, b) {
-  if (appNorm_(w[9]) === appNorm_(b.name)) return true;
+  if (appIstHaupt_(o, w, b)) return true;
   if (!appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] })) return false;
   var tagKurz = String(w[2] || '').trim();
   var f = appTerminAusApp_(w[14]) ? [] : appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];

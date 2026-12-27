@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.124';
+const APP_VERSION = '0.9.126';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2080,7 +2080,7 @@ function istTeamTermin(t) {
 function teamStand(t) {
   const von = (re) => (t.trainer || []).filter((x) => x.name && re.test(x.funktion)).map((x) => x.name);
   // 0.9.54 (Basti): 2. Trainer nie voreingestellt – der Plan ist nur ein Hinweis
-  return { leitung: t.gefuehrtVon || t.haupt, zweit: t.zweit || '', planZweit: t.zweitGeplant !== undefined ? t.zweitGeplant : von(/^2\. trainer/i)[0] || '', assistenz: t.assistenz || [], planErsatz: von(/^ersatz/i).flatMap((n) => n.split(/\s*,\s*/)), planAssistenz: von(/^(co|assist)/i) };
+  return { leitung: t.gefuehrtVon || t.haupt, zweit: t.zweit || '', planZweit: t.zweitGeplant !== undefined ? t.zweitGeplant : von(/^2\. trainer/i)[0] || '', planZweitAlle: t.zweit ? [] : von(/^2\. trainer/i), assistenz: t.assistenz || [], planErsatz: von(/^ersatz/i).flatMap((n) => n.split(/\s*,\s*/)), planAssistenz: von(/^(co|assist)/i) };
 }
 
 function trainerKopf(t, name, zusatz, klasse, link) {
@@ -2132,10 +2132,11 @@ function wahlHtml(t, rolle) {
 function trainerTeamHtml(t, mitAktionen) {
   const s = teamStand(t), darf = mitAktionen && trainerListe.length > 0, ersatz = darf && t.kannErsatz, zweit = darf && t.kannZweit, ass = darf && t.kannAssistenz;
   const zeile = (klasse, kopf, inhalt, zu) => `<div class="tt-zeile ${klasse}"${zu ? ' hidden' : ''}><div class="tt-titel">${kopf}</div>${inhalt}</div>`;
-  const leitung = (t.gefuehrtVon ? trainerKopf(t, t.gefuehrtVon, 'Ersatz', 'tkopf-ist') + (t.haupt && t.haupt !== t.gefuehrtVon ? trainerKopf(t, t.haupt, '', 'tkopf-vertreten') : '') : t.haupt ? trainerKopf(t, t.haupt) : '<span>–</span>');
+  const leitung = (t.gefuehrtVon ? trainerKopf(t, t.gefuehrtVon, 'Ersatz', 'tkopf-ist') + (t.haupt && t.haupt !== t.gefuehrtVon ? trainerKopf(t, t.haupt, '', 'tkopf-vertreten') : '') : t.haupt ? trainerKopf(t, t.haupt) : '<span>–</span>')
+    + (t.trainer || []).filter((x) => x.funktion === 'Haupttrainer:in' && x.name && x.name !== t.haupt && x.name !== t.gefuehrtVon).map((x) => trainerKopf(t, x.name)).join('');   // 0.9.125: bei Mixed auch mehrere
   const auf = zweit && zweitOffen === t.id, geplant = !s.assistenz.length ? s.planAssistenz : [];
   const zweitZeile = zweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>', `<div class="tt-frage" hidden><p>${esc(s.zweit)} als 2. Trainer entfernen?</p><div class="knopf-reihe"><button type="button" class="pb-knopf" data-zweit-weg><span>Entfernen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-zweit-bleibt><span>Behalten</span></button></div></div>${wahlHtml(t, 'zweit')}`, !s.zweit && !auf)
-    : s.zweit || s.planZweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>', `<div class="koepfe">${s.zweit ? trainerKopf(t, s.zweit) : trainerKopf(t, s.planZweit, 'geplant')}</div>`) : '';
+    : s.zweit || s.planZweit ? zeile('tt-zweit', '<strong>2. Trainer</strong>', `<div class="koepfe">${s.zweit ? trainerKopf(t, s.zweit) : (s.planZweitAlle.length ? s.planZweitAlle : [s.planZweit]).map((n) => trainerKopf(t, n, 'geplant')).join('')}</div>`) : '';
   return `<div class="td-zeile td-koepfe tt"><span class="td-icon" aria-hidden="true">🏐</span><div>
     ${zeile('tt-haupt', `<strong>Haupttrainer</strong>${zweit ? `<label class="tt-haken"><input type="checkbox" data-zweit${s.zweit || auf ? ' checked' : ''}> 2. Trainer</label>` : ''}`,
     `<div class="tt-reihe"><div class="koepfe">${leitung}</div>${ersatz ? `<div class="tt-knoepfe"><button type="button" class="pb-knopf pb-knopf-umriss" data-tw="ersatz" aria-expanded="false">Ersatz</button>${t.kannErsatzEntfernen ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ersatz-weg>Ersatz entfernen</button>' : ''}</div>`
