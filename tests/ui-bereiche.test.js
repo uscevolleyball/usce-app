@@ -75,7 +75,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     sag(lage.k.every((k) => k.hoch > lage.h * .44 && k.hoch < lage.h * .5 && k.oben >= 0 && k.unten <= lage.h && k.links >= 0 && k.rechts <= lage.b), 'jede Karte fast der halbe Bildschirm ' + lage.k.map((k) => (k.hoch / lage.h).toFixed(2)));
     sag(lage.k.every((k) => k.passt), 'Text passt in die Karten');
     const oben = await p.textContent('.bw-karte[data-bereich="damen"] .bw-text');
-    sag(oben === 'Minivolleys, Anfänger, Hobby Kids, KF+, Kleinfeld, U13, U14, U14 LK, U16 LK, U16 T1, U16 T2, U18 T1, U18 T2, U20, 3LLD, 2LLD, 1LLD', 'alle Kader auf der oberen Karte: ' + oben);
+    sag(oben === 'Minivolleys, Anfänger, Hobby Kids, Kleinfeld, Leistungskader, U16, U18, U20, 3LLD, 2LLD, 1LLD', 'zusammengefasste Kader auf der oberen Karte: ' + oben);
     const sym = await p.$$eval('.bw-symbol', (l) => l.map((x) => x.innerHTML)); sag(sym.length === 2 && sym[0] === sym[1] && !(await p.$('.bw-mehr')), 'gleiches Symbol, keine Reiter auf den Karten');
     sag(/Philipp/.test(lage.k[0].text) && /Nachwuchs und Damen/.test(lage.k[0].text) && /Sebastian/.test(lage.k[1].text) && /Mixed und Hobby/.test(lage.k[1].text), 'Bereich und Name stehen auf den Karten');
     await p.click('.bw-karte[data-bereich="mixed"]'); await p.waitForTimeout(240); await p.screenshot({ path: `${OUT}/${name}-2-zoom.png` });
