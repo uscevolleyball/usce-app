@@ -33,7 +33,7 @@ async function seite(browser, b, ansicht, verzoegerung) {
     if (verzoegerung && LESEN.includes(a.aktion)) await warte(verzoegerung);
     const antw = { ich: { ok: true, benutzer: b }, news: { ok: true, news: [] }, bilder: { ok: true, bilder: {} },
       termine: { ok: true, stand: new Date().toISOString(), termine: [], rueckblick: [], ferien: [], sperren: [], kaderListe: [], auswahl: { kader: [], coTrainings: false } },
-      events: { ok: true, events: [], live: [] }, spieltage: { ok: true, spieltage: [], kaderWahl: [], orte: [] },
+      events: { ok: true, events: [], live: [] }, spieltage: { ok: true, spieltage: [], kaderWahl: [], auswahl: { kader: [], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: [] },
       trainingsRegeln: { ok: true, trainings: [], offen: [], standard: {} } }[a.aktion];
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true, text: 'ok' }) });
   });
