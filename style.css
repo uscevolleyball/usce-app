@@ -2157,9 +2157,16 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .mx-alle { margin-top: 12px; font-size: .92rem; }
 .te-kader { border: 0; margin: 0; padding: 0; min-width: 0; }   /* 0.9.78 Teamevent */
 .te-kader legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
-#formTeamevent .feld-reihe, #formMixed .feld-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#formTeamevent .feld-reihe, #formMixed .feld-reihe, #formSpieltag .feld-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .te-kader .auswahl-gitter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin-bottom: 4px; }
 .te-kader .auswahl { gap: 8px; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }
+.art-kopf { display: flex; justify-content: space-between; align-items: center; } .art-kopf h2 { margin: 0; }   /* 0.9.120 Training oder Spieltag */
+.art-wahl, .sp-arten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.art-wahl .pb-knopf { flex-direction: column; min-height: 96px; padding: 12px 8px; border-radius: 22px; font-size: 1.05rem; }
+.art-wahl { margin: 14px 0 4px; } .sp-arten { margin-bottom: 12px; }
+.sp-arten .pb-knopf { margin: 0; padding: 0 8px; font-size: .95rem; } .sp-arten input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sp-arten .pb-knopf:has(input:checked) { background: linear-gradient(180deg, var(--gold-hell), var(--gold)); color: var(--auf-gold); }
+.sp-arten .pb-knopf:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 3px; }
 .mx-plus { display: flex; width: 100%; box-sizing: border-box; justify-content: center; margin: 10px 0; }
 .fe-unten .pb-knopf { width: 100%; box-sizing: border-box; padding: 0 10px; font-size: .88rem; }
 .fe-unten .pb-knopf.fe-rot { background: linear-gradient(180deg, #e53935, #c62828) !important; color: #fff; }

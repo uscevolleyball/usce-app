@@ -4610,7 +4610,7 @@ function appBilder_(b, a) {
 // LIVESTREAMS; sie erscheinen im Newsfeed und in der Bibliothek (Seite Live). Chat: Tab „App-Chat“. Fahrgemeinschaften: Tab „App-Fahrten“.
 
 var APP_TAB_SPIELTAG = 'App-Spieltage';
-var APP_KOPF_SPIELTAG = ['ID', 'Datum', 'Kader', 'Bezeichnung', 'Ort', 'Beginn', 'Eingetragen von', 'Eingetragen am'];
+var APP_KOPF_SPIELTAG = ['ID', 'Datum', 'Kader', 'Bezeichnung', 'Ort', 'Beginn', 'Eingetragen von', 'Eingetragen am', 'Treffpunkt', 'Gegner'];
 var APP_TAB_CHAT = 'App-Chat';
 var APP_KOPF_CHAT = ['Termin-ID', 'Zeit', 'Name', 'E-Mail', 'Text', 'Gelöscht'];
 var APP_TAB_FAHRT = 'App-Fahrten';
@@ -4618,27 +4618,42 @@ var APP_KOPF_FAHRT = ['ID', 'Termin-ID', 'Fahrer:in', 'E-Mail', 'Abfahrt', 'Hinf
 var APP_YOUTUBE_RE = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|live\/|embed\/)|youtu\.be\/)[\w\-?=&#.%\/]+$/i;
 
 function appSpieltagTab_(o) {
-  return o.getSheetByName(APP_TAB_SPIELTAG) || appBlatt_(o, APP_TAB_SPIELTAG, 'Spieltage aus der Turnierplanung der App (Obmann, Haupttrainer:innen)',
-    APP_KOPF_SPIELTAG, [80, 100, 200, 220, 200, 70, 180, 130]);
+  var s = o.getSheetByName(APP_TAB_SPIELTAG);
+  if (s && s.getMaxColumns() >= APP_KOPF_SPIELTAG.length) return s;   // vor 0.9.120 ohne Treffpunkt und Gegner: appBlatt_ ergänzt die Spalten, die Zeilen bleiben
+  return appBlatt_(o, APP_TAB_SPIELTAG, 'Spieltage aus der App (Obmann, Trainer:innen)', APP_KOPF_SPIELTAG, [80, 100, 200, 220, 200, 70, 180, 130, 180, 160]);
 }
 
-/** JK-Liste um die App-Spieltage ergänzen (gleicher Tag + Kader aus dem Jahreskalender hat Vorrang, übernimmt aber den Ort). */
+/**
+ * JK-Liste um die App-Spieltage ergänzen. Steht ein Kader am selben Tag schon im Jahreskalender, bleibt es EIN Spieltag: Ort, Beginn, Treffpunkt und Gegner
+ * aus der App kommen dort dazu (0.9.120, vorher nur der Ort). j.app = der ganze Eintrag aus dem Tab „App-Spieltage“ zum Ändern.
+ */
 function appSpieltageApp_(o, jk) {
-  var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), out = jk.slice();
-  zeilen.forEach(function (z, i) {
+  var out = jk.slice(), text = function (w) { return w instanceof Date ? appZeitText_(w) : String(w == null ? '' : w).trim(); };
+  appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length).forEach(function (z, i) {
     var id = String(z[0] || '').trim(), d = z[1] instanceof Date ? z[1] : (appIsoDatum_(String(z[1])) || null);
     if (!id || !d) return;
-    var iso = appIso_(d), ort = String(z[4] || '').trim();
-    var kader = appListe_(z[2]).filter(function (k) {
-      var gleich = jk.filter(function (j) { return appIso_(j.d) === iso && appListe_(j.kader).indexOf(k) >= 0; })[0];
-      if (gleich) { if (ort && !gleich.ort) gleich.ort = ort; return false; }
-      return true;
+    var iso = appIso_(d), app = { id: id, datum: iso, kader: appListe_(z[2]), bezeichnung: String(z[3] || '').trim(), ort: String(z[4] || '').trim(), beginn: appZeitText_(z[5]),
+      von: String(z[6] || '').trim(), treffpunkt: text(z[8]), gegner: text(z[9]) };
+    var dazu = function (j) { ['ort', 'beginn', 'treffpunkt', 'gegner'].forEach(function (f) { if (app[f]) j[f] = app[f]; }); j.app = app; return j; };
+    var kader = app.kader.slice();
+    jk.forEach(function (j) {
+      if (appIso_(j.d) !== iso) return;
+      var alle = appListe_(j.kader), da = alle.filter(function (k) { return kader.indexOf(k) >= 0; }), rest = alle.filter(function (k) { return da.indexOf(k) < 0; });
+      if (!da.length) return;
+      kader = kader.filter(function (k) { return da.indexOf(k) < 0; });
+      if (!rest.length) { dazu(j); return; }
+      j.kader = rest.join(', ');   // nur ein Teil der Kader dieser Zeile: eigener Eintrag, die Hallensperre bleibt bei der Zeile
+      out.push(dazu({ d: j.d, kader: da.join(', '), bezeichnung: j.bezeichnung, hallen: [], ort: j.ort, quelle: 'jk' }));
     });
-    if (!kader.length) return;
-    out.push({ d: new Date(d.getFullYear(), d.getMonth(), d.getDate()), kader: kader.join(', '), bezeichnung: String(z[3] || '').trim(), hallen: [], ort: ort,
-      beginn: appZeitText_(z[5]), quelle: 'app', sid: id, zeile: APP.R0 + i, von: String(z[6] || '').trim() });
+    if (kader.length) out.push(dazu({ d: new Date(d.getFullYear(), d.getMonth(), d.getDate()), kader: kader.join(', '), bezeichnung: app.bezeichnung, hallen: [], ort: '', beginn: '', quelle: 'app', sid: id, zeile: APP.R0 + i, von: app.von }));
   });
   return out;
+}
+
+/** Überschrift im Kalender: „Heimspiel gegen X: Landesliga“; reine Einträge aus dem Jahreskalender bleiben „Turnier: …“. */
+function appSpieltagTitel_(j, heim) {
+  var bez = j.bezeichnung && !/^(turnier|spieltag)$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : '';
+  return (j.app || j.quelle === 'app' ? (heim ? 'Heimspiel' : 'Auswärtsspiel') + (j.gegner ? ' gegen ' + j.gegner : '') : 'Turnier') + bez;
 }
 
 function appLiveLinks_() { return appJsonProp_('LIVESTREAMS'); }
@@ -4662,7 +4677,7 @@ function appSpieltage_(b, a) {
   var o = appDatei_(), alle = a.ansicht === 'obmann' && appHatRolle_(b, 'obmann');
   var ab = appSaisonBeginn_(appHeute_()), bis = new Date(ab.getFullYear() + 1, 7, 31), live = appLiveLinks_();
   // 0.9.32: Ansicht Mitglied sieht alle Spieltage nur lesend (Basti 18.12.)
-  var hauptK = a.ansicht === 'spieler' ? [] : appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen;
+  var hauptK = a.ansicht === 'spieler' ? [] : appMeineHauptKader_(o, b), obmannDarf = alle && !b.nurLesen, darf = a.ansicht !== 'spieler' && appMixedDarf_(b);
   // 0.9.47: Buffetdienst direkt beim Heimspiel (Obmann/Buffet-Orga teilt von hier aus ein)
   var buffets = {}, orga = appBuffetOrga_(b);
   appBuffetLesen_(o).forEach(function (x) { (buffets[x.datum] = buffets[x.datum] || []).push({ id: x.id, team: x.team }); });
@@ -4672,46 +4687,102 @@ function appSpieltage_(b, a) {
     kader.forEach(function (k) { var u = live[appLiveSchluessel_(iso, k)]; if (u) links[k] = u; });
     var meins = kader.some(function (k) { return hauptK.indexOf(k) >= 0; });
     return { id: j.sid || ('JK|' + iso), quelle: j.quelle, datum: iso, kader: kader, bezeichnung: j.bezeichnung, ort: ort, beginn: j.beginn || '',
-      heim: appIstHeimOrt_(ort), buffet: appIstHeimOrt_(ort) ? buffets[iso] || [] : [], live: links, von: j.von || '',
-      darfAendern: j.quelle === 'app' && a.ansicht !== 'spieler' && (obmannDarf || appDarfSpieltag_(o, b, kader, false)), darfLive: obmannDarf || meins };
+      treffpunkt: j.treffpunkt || '', gegner: j.gegner || '', heim: appIstHeimOrt_(ort), buffet: appIstHeimOrt_(ort) ? buffets[iso] || [] : [], live: links, von: j.von || '',
+      app: darf && j.app && appSpieltagAenderbar_(o, b, j.app) ? j.app : null, darfAendern: !!(darf && j.app && appSpieltagAenderbar_(o, b, j.app)), darfLive: obmannDarf || meins };
   }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
-  return { ok: true, spieltage: liste, darfEintragen: obmannDarf || hauptK.length > 0, kaderWahl: obmannDarf ? Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }) : hauptK.sort(),
-    buffetOrga: orga, orte: APP_SPIELORTE, stand: new Date().toISOString() };
+  var wahl = darf ? appSpieltagAuswahl_(o, b) : null;
+  return { ok: true, spieltage: liste, darfEintragen: darf, auswahl: wahl, kaderWahl: wahl ? wahl.kader : [], orte: APP_SPIELORTE /* beide für Geräte mit der App vor 0.9.120 */, buffetOrga: orga, stand: new Date().toISOString() };
 }
 
-function appSpieltagSpeichern_(b, a) {
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alle = a.ansicht === 'obmann';
-  var d = appIsoDatum_(a.datum);
+/** 0.9.120 (Basti 27.12.): Darf b diesen eingetragenen Spieltag ändern oder löschen? Obmann, Haupttrainer:innen der Kader und wer ihn eingetragen hat. */
+function appSpieltagAenderbar_(o, b, app) {
+  if (b.nurLesen) return false;
+  return appHatRolle_(b, 'obmann') || (appHatRolle_(b, 'trainer') && (appNorm_(app.von) === appNorm_(b.name) || appDarfSpieltag_(o, b, app.kader, false)));
+}
+/** Wie bei „+ Termin“ (0.9.113): Spieltage bezahlter Kader bestätigt der Obmann, nur Mixed, Hobby und unbezahlte Kader gelten sofort. */
+function appSpieltagFragt_(vorlagen, kader) {
+  return kader.some(function (k) {
+    var l = vorlagen.filter(function (v) { return v.kader.indexOf(k) >= 0; });
+    return !l.length || (!l.some(function (v) { return v.frei; }) && l.some(function (v) { return v.bezahlt; }));
+  });
+}
+/** Auswahl fürs Formular: Kader aus dem Tab Trainings, fragen = diese Kader bestätigt der Obmann. */
+function appSpieltagAuswahl_(o, b) {
+  var vorlagen = appMixedVorlagen_(o), kader = [];
+  vorlagen.forEach(function (v) { v.kader.forEach(function (k) { if (kader.indexOf(k) < 0) kader.push(k); }); });
+  return { kader: kader, orte: APP_SPIELORTE.filter(function (x) { return !appIstHeimOrt_(x); }), bis: appIso_(appTeameventBis_()),
+    fragen: appHatRolle_(b, 'obmann') ? [] : kader.filter(function (k) { return appSpieltagFragt_(vorlagen, [k]); }) };
+}
+/** Trainings, die an einem Heimspieltag in derselben Halle stehen: nur ein Hinweis, der Obmann sagt sie bei Bedarf ab. */
+function appSpieltagHalle_(o, iso, ort) {
+  var halle = /\b(MS|MSE|Mittelschule)\b/i.test(ort) ? 'MSE' : 'VSE';
+  if (!appIstHeimOrt_(ort)) return '';
+  var l = appZeilen_(o, 'Termine', 12).filter(function (z) { return appIsoAusDe_(z[1]) === iso && String(z[8]).trim().toUpperCase() === halle && (z[11] || 'geplant') === 'geplant'; })
+    .map(function (z) { return z[5] + ' ' + appZeitText_(z[3]) + '–' + appZeitText_(z[4]); });
+  return l.length ? 'An diesem Tag steht in dieser Halle auch: ' + l.join(', ') + '.' : '';
+}
+
+/**
+ * a: id (leer = neu), datum, kader, ort, beginn, treffpunkt („09:00, Parkplatz“), gegner, bezeichnung. Immer einmalig, keine Serie (Basti).
+ * Seit 0.9.120 wie „+ Termin“: alle Trainer:innen, bei bezahlten Kadern als Anfrage an den Obmann. fuer = Name der anfragenden Person bei der Bestätigung.
+ */
+function appSpieltagSpeichern_(b, a, fuer) {
+  if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Spieltage tragen nur Trainer:innen und der Obmann ein.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), obmann = appHatRolle_(b, 'obmann'), d = appIsoDatum_(a.datum);
+  var sauber = function (t, n) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, n); };
   if (!d) return appFehler_('EINGABE', 'Bitte ein gültiges Datum wählen.');
-  var bekannt = appBekannteKader_(o);
-  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k) { return bekannt[k]; });
+  if (!obmann && d < appHeute_()) return appFehler_('EINGABE', 'Dieser Tag ist schon vorbei.');
+  if (d > appTeameventBis_()) return appFehler_('EINGABE', 'Spieltage gehen bis ' + appDeText_(appTeameventBis_()) + '.');
+  var bekannt = appBekannteKader_(o), vorlagen = appMixedVorlagen_(o);
+  vorlagen.forEach(function (v) { v.kader.forEach(function (k) { bekannt[k] = true; }); });
+  var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k, i, l) { return bekannt[k] && l.indexOf(k) === i; });
   if (!kader.length) return appFehler_('EINGABE', 'Bitte mindestens einen Kader wählen.');
-  if (!appDarfSpieltag_(o, b, kader, alle)) return appFehler_('ROLLE', 'Spieltage tragen der Obmann und die Haupttrainer:innen des Kaders ein.');
-  var ort = String(a.ort || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  var ort = sauber(a.ort, 80);
   if (!ort) return appFehler_('EINGABE', 'Bitte den Ort angeben (z. B. MS Eugendorf, Oberndorf Stadthalle).');
-  var bez = String(a.bezeichnung || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Spieltag';
-  var beginn = String(a.beginn || '').trim();
-  if (beginn && !/^\d{1,2}:\d{2}$/.test(beginn)) return appFehler_('EINGABE', 'Beginn bitte als hh:mm.');
+  var bez = sauber(a.bezeichnung, 80) || 'Spieltag', treff = sauber(a.treffpunkt, 90), gegner = sauber(a.gegner, 60), beginn = String(a.beginn || '').trim(), zeit = /^([01]?\d|2[0-3]):[0-5]\d$/;
+  if (beginn && !zeit.test(beginn)) return appFehler_('EINGABE', 'Beginn bitte als hh:mm.');
+  var treffZeit = (/^\d{1,2}:\d{2}/.exec(treff) || [''])[0];
+  if (treffZeit && (!zeit.test(treffZeit) || (beginn && appMinuten_(treffZeit) > appMinuten_(beginn)))) return appFehler_('EINGABE', 'Der Treffpunkt muss vor dem Spielbeginn liegen.');
+  var iso = appIso_(d), heim = appIstHeimOrt_(ort), id = String(a.id || '').trim(), imJk = false, halle = appSpieltagHalle_(o, iso, ort);
   var s = appSpieltagTab_(o), lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), zeile = 0, id = String(a.id || '').trim();
-    if (id) {
-      zeilen.forEach(function (z, i) { if (String(z[0]).trim() === id) zeile = APP.R0 + i; });
-      if (!zeile) return appFehler_('EINGABE', 'Spieltag nicht gefunden. Bitte neu laden.');
-      var alt = zeilen[zeile - APP.R0];
-      if (!appDarfSpieltag_(o, b, appListe_(alt[2]), alle)) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
-    } else {
+    var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), zeile = 0, alt = null, von = fuer || b.name, doppelt = '';
+    var tag = function (z) { return z[1] instanceof Date ? appIso_(z[1]) : String(z[1]).trim(); };
+    zeilen.forEach(function (z, i) {
+      if (id && String(z[0]).trim() === id) { zeile = APP.R0 + i; alt = z; return; }
+      if (String(z[0]).trim() && tag(z) === iso) doppelt = doppelt || appListe_(z[2]).filter(function (k) { return kader.indexOf(k) >= 0; })[0] || '';
+    });
+    if (id && !zeile) return appFehler_('EINGABE', 'Spieltag nicht gefunden. Bitte neu laden.');
+    if (alt && !appSpieltagAenderbar_(o, b, { von: String(alt[6]).trim(), kader: appListe_(alt[2]) })) return appFehler_('ROLLE', 'Ändern können nur der Obmann, die Haupttrainer:innen des Kaders und wer den Spieltag eingetragen hat.');
+    if (doppelt) return appFehler_('BELEGT', doppelt + ' hat an diesem Tag schon einen Spieltag. Bitte den vorhandenen ändern.');
+    if (!obmann && appSpieltagFragt_(vorlagen, kader.concat(alt ? appListe_(alt[2]) : []))) {
+      var wartet = appAnfragen_(o).filter(function (x) { return appAnfrageOffen_(x) && x.art === 'spieltag' && x.d.datum === iso && !(id && x.d.id === id) && x.d.kader.some(function (k) { return kader.indexOf(k) >= 0; }); })[0];
+      if (wartet) return appFehler_('BELEGT', 'Für diesen Kader wartet an diesem Tag schon ein Spieltag auf die Bestätigung vom Obmann.');
+      return appAnfrageSchreiben_(o, b, 'spieltag', { id: id, training: appSpieltagTitel_({ quelle: 'app', gegner: gegner, bezeichnung: bez }, heim), kader: kader, datum: iso, beginn: beginn, ende: '', halle: '', haupt: '', personen: [],
+        ort: ort, treffpunkt: treff, gegner: gegner, bezeichnung: bez, hinweis: halle, bisher: alt ? appTagKurz_(appIsoDatum_(tag(alt))) + (appZeitText_(alt[5]) ? ' ' + appZeitText_(alt[5]) : '') + ', ' + alt[4] : '' });
+    }
+    if (id) von = String(alt[6]).trim() || von;
+    else {
       var n = zeilen.reduce(function (m, z) { var x = /^S(\d+)$/.exec(String(z[0]).trim()); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
       id = 'S' + ('000' + n).slice(-4);
       zeile = Math.max(s.getLastRow() + 1, APP.R0);
     }
-    s.getRange(zeile, 1, 1, APP_KOPF_SPIELTAG.length).setValues([[id, d, kader.join(', '), bez, ort, beginn, b.name, new Date()]]);
+    if (zeile > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 20);
+    s.getRange(zeile, 9, 1, 2).setNumberFormat('@');   // „09:00“ bleibt Text
+    s.getRange(zeile, 1, 1, APP_KOPF_SPIELTAG.length).setValues([[id, d, kader.join(', '), bez, ort, beginn, von, new Date(), treff, gegner]]);
+    if (alt && tag(alt) !== iso) {   // Zu-/Absagen und Chat ziehen mit um
+      var um = {};
+      appListe_(alt[2]).forEach(function (k) { if (kader.indexOf(k) >= 0) um[appTurnierId_(tag(alt), k)] = appTurnierId_(iso, k); });
+      appTerminIdsUmstellen_(o, um);
+    }
+    imJk = appJkDatenLesen_(o).some(function (j) { return j.quelle === 'jk' && j.app && j.app.id === id; });
   } finally {
     lock.releaseLock();
   }
   appCacheNachSchreiben_(b);
-  return { ok: true, id: id, heim: appIstHeimOrt_(ort), text: 'Spieltag gespeichert' + (appIstHeimOrt_(ort) ? ' – Heimspiel, erscheint bei Events und im Buffet.' : '.') };
+  return { ok: true, id: id, termin: appTurnierId_(iso, kader[0]), heim: heim, hinweise: halle ? [halle] : [], text: 'Spieltag gespeichert' + (heim ? ' – Heimspiel, erscheint bei Events und im Buffet.' : '.')
+    + (imJk ? ' Er steht schon im Jahreskalender, deine Angaben sind dort ergänzt.' : '') };
 }
 
 function appSpieltagLoeschen_(b, a) {
@@ -4723,7 +4794,7 @@ function appSpieltagLoeschen_(b, a) {
     var zeilen = appZeilenWerte_(o, APP_TAB_SPIELTAG, APP_KOPF_SPIELTAG.length), i = -1;
     zeilen.forEach(function (z, k) { if (String(z[0]).trim() === id) i = k; });
     if (i < 0) return appFehler_('EINGABE', 'Spieltag nicht gefunden.');
-    if (!appDarfSpieltag_(o, b, appListe_(zeilen[i][2]), a.ansicht === 'obmann')) return appFehler_('ROLLE', 'Nur Obmann oder Haupttrainer:in des Kaders.');
+    if (!appSpieltagAenderbar_(o, b, { von: String(zeilen[i][6]).trim(), kader: appListe_(zeilen[i][2]) })) return appFehler_('ROLLE', 'Löschen können nur der Obmann, die Haupttrainer:innen des Kaders und wer den Spieltag eingetragen hat.');
     s.deleteRow(APP.R0 + i);
   } finally {
     lock.releaseLock();
@@ -4771,7 +4842,7 @@ function appEvents_(b, a) {
     if (heim && iso >= hIso && iso <= bis) {
       var links = {};
       appListe_(j.kader).forEach(function (k) { if (live[appLiveSchluessel_(iso, k)]) links[k] = live[appLiveSchluessel_(iso, k)]; });
-      events.push({ art: 'heimspiel', datum: iso, beginn: j.beginn || '', titel: 'Heimspiel ' + j.kader + (j.bezeichnung && !/^(turnier|spieltag)$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
+      events.push({ art: 'heimspiel', datum: iso, beginn: j.beginn || '', titel: 'Heimspiel ' + j.kader + (j.gegner ? ' gegen ' + j.gegner : '') + (j.bezeichnung && !/^(turnier|spieltag)$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
         ort: ort, kader: appListe_(j.kader), live: links, buffet: buffets[iso] || [], termin: appTurnierId_(iso, appListe_(j.kader)[0]) });
     }
   });
@@ -6076,7 +6147,7 @@ function appReiheLoeschen_(b, a) {
 // alles noch einmal geprüft, weil inzwischen etwas dazugekommen sein kann. Einzelne Termine ohne Bezahlung (Mixed, Hobby Kraiwiesen) gelten sofort.
 var APP_TAB_ANFRAGE = 'App-Terminanfragen';
 var APP_KOPF_ANFRAGE = ['Anfrage-ID', 'Art', 'Erster Tag', 'Training', 'Kader', 'Zeit', 'Halle', 'Trainer:innen', 'Angefragt von', 'Zugang', 'Angefragt am', 'Status', 'Entschieden von', 'Entschieden am', 'Grund', 'Daten'];
-var APP_ANFRAGE_ART = { neu: 'Einzelner Termin', aendern: 'Änderung', reihe: 'Serie' };
+var APP_ANFRAGE_ART = { neu: 'Einzelner Termin', aendern: 'Änderung', reihe: 'Serie', spieltag: 'Spieltag' };
 var APP_ANFRAGE_TAGE = 7;   // so lange sieht die anfragende Person eine Ablehnung
 
 /** Alle Anfragen: [{ id, art, wer, mail, am, status, entschieden, grund, d (Daten), werte }]. */
@@ -6095,6 +6166,7 @@ function appAnfrageZeile_(o, werte) {
 /** „Di, 13.04. 17:00–18:30, MS Eugendorf“ bzw. „Di ab 02.02. bis 09.03. …“ */
 function appAnfrageText_(d) {
   var tage = d.wochentage ? d.wochentage.map(function (w) { return APP_WOCHENTAGE[w].slice(0, 2); }).join(' und ') + ' von ' + appDeText_(appDatum_(d.von)).slice(0, 6) + ' bis ' + appDeText_(appDatum_(d.bis)) : appTagKurz_(appDatum_(d.datum));
+  if (d.art === 'spieltag') return tage + (d.beginn ? ' ' + d.beginn : '') + ', ' + d.ort;
   return tage + ', ' + d.beginn + '–' + d.ende + ', ' + (APP_HALLEN_NAME[d.halle] || d.halle);
 }
 
@@ -6105,9 +6177,9 @@ function appAnfrageSchreiben_(o, b, art, d) {
   if (!selbe && offen.some(function (x) { return d.id ? x.d.id === d.id : kern(x.d) === kern(d); })) return appFehler_('BELEGT', 'Für diesen Termin wartet schon eine Anfrage auf die Bestätigung vom Obmann.');
   d.art = art;
   var id = selbe ? selbe.id : 'TA' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), wer = [d.haupt].concat(d.personen).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
-  appAnfrageZeile_(o, [id, APP_ANFRAGE_ART[art], appDatum_(d.von || d.datum), d.training, d.kader.join(', '), d.beginn + '–' + d.ende, APP_HALLEN_NAME[d.halle] || d.halle, wer.join(', '), b.name, b.email, new Date(), 'offen', '', '', '', JSON.stringify(d)]);
+  appAnfrageZeile_(o, [id, APP_ANFRAGE_ART[art], appDatum_(d.von || d.datum), d.training, d.kader.join(', '), d.beginn + (d.ende ? '–' + d.ende : ''), d.ort || APP_HALLEN_NAME[d.halle] || d.halle, wer.join(', '), b.name, b.email, new Date(), 'offen', '', '', '', JSON.stringify(d)]);
   return { ok: true, anfrage: id, text: 'Anfrage an den Obmann geschickt. Der Termin steht grau im Kalender, bis er ihn freigibt.',
-    melden: { titel: (art === 'reihe' ? 'Serie' : art === 'aendern' ? 'Terminänderung' : 'Termin') + ' bestätigen: ' + d.training, text: b.name + ' fragt an: ' + appAnfrageText_(d) + '. Bitte prüfen.', url: './#termine', tag: 'terminanfrage-' + id, kader: d.kader } };
+    melden: { titel: (art === 'reihe' ? 'Serie' : art === 'aendern' ? 'Terminänderung' : art === 'spieltag' ? 'Spieltag' : 'Termin') + ' bestätigen: ' + (art === 'spieltag' ? d.kader.join(', ') + ', ' : '') + d.training, text: b.name + ' fragt an: ' + appAnfrageText_(d) + '. Bitte prüfen.', url: './#termine', tag: 'terminanfrage-' + id, kader: d.kader } };
 }
 /** Nach dem Speichern: Ist es eine Anfrage geworden, den Obmann benachrichtigen (außerhalb der Sperre). */
 function appAnfrageMelden_(b, r) {
@@ -6127,7 +6199,7 @@ function appAnfragenListe_(o, b, obmann) {
     return !obmann && x.mail === b.email && x.status === 'abgelehnt' && x.entschieden instanceof Date && x.entschieden >= ab;
   }).map(function (x) {
     var d = x.d;
-    return { id: x.id, art: x.art, training: d.training, kader: d.kader.join(', '), datum: d.datum || d.von, bis: d.bis || '', wochentage: d.wochentage || null, anzahl: d.anzahl || 0, beginn: d.beginn, ende: d.ende, ort: APP_HALLEN_NAME[d.halle] || d.halle,
+    return { id: x.id, art: x.art, training: d.training, kader: d.kader.join(', '), datum: d.datum || d.von, bis: d.bis || '', wochentage: d.wochentage || null, anzahl: d.anzahl || 0, beginn: d.beginn, ende: d.ende, ort: d.ort || APP_HALLEN_NAME[d.halle] || d.halle, treffpunkt: d.treffpunkt || '', hinweis: d.hinweis || '',
       trainer: String(x.werte[7]), bezahlt: !!d.bezahlt, bisher: d.bisher || '', wer: x.wer, status: x.status, grund: x.grund };
   }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
 }
@@ -6139,16 +6211,16 @@ function appAnfragenListe_(o, b, obmann) {
 function appAnfrageTermine_(o, b, bis, modus) {
   var out = [], heute = appIso_(appHeute_()), ende = appIso_(bis), ich = appNorm_(b.name);
   appAnfragen_(o).filter(appAnfrageOffen_).forEach(function (x) {
-    var d = x.d, ort = APP_HALLEN_NAME[d.halle] || d.halle, wer = [d.haupt].concat(d.personen || []).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+    var d = x.d, spiel = d.art === 'spieltag', ort = d.ort || APP_HALLEN_NAME[d.halle] || d.halle, wer = [d.haupt].concat(d.personen || []).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
     var spielt = d.kader.concat([d.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
     var meins = modus === 'spieler' ? spielt : x.mail === b.email || wer.some(function (n) { return appNorm_(n) === ich; }) || d.kader.some(function (k) { return b.kader.indexOf(k) >= 0; });
     if (modus !== 'obmann' && !meins) return;
     if (d.bisher && d.bisher === appAnfrageText_(d)) return;   // nur Kader oder Trainer:innen geändert: Der Termin steht schon dort
     (d.tage || [d.datum]).forEach(function (iso) {
       if (iso < heute || iso > ende) return;
-      out.push({ id: 'ANF|' + x.id + '|' + iso, anfrage: x.id, datum: iso, tag: APP_WOCHENTAGE[appDatum_(iso).getDay()].slice(0, 2), beginn: d.beginn, ende: d.ende, training: d.training, kader: d.kader.join(', '), ort: ort, halle: d.halle,
+      out.push({ id: 'ANF|' + x.id + '|' + iso, anfrage: x.id, datum: iso, tag: APP_WOCHENTAGE[appDatum_(iso).getDay()].slice(0, 2), beginn: d.beginn, ende: spiel ? d.beginn : d.ende, training: d.training, kader: d.kader.join(', '), ort: ort, halle: d.halle,
         haupt: d.haupt, leitung: d.haupt, gefuehrtVon: '', zweit: '', assistenz: [], trainer: wer.map(function (n, i) { return { funktion: i ? 'Trainer:in' : 'Haupttrainer:in', name: n }; }),
-        status: 'angefragt', grund: '', hinweis: '', grundAnzeige: 'kader', meineFunktion: '', meins: meins, vergangen: false });
+        typ: spiel ? 'turnier' : undefined, treffpunkt: d.treffpunkt || '', gegner: d.gegner || '', status: 'angefragt', grund: '', hinweis: '', grundAnzeige: 'kader', meineFunktion: '', meins: meins, vergangen: false });
     });
   });
   return out;
@@ -6171,7 +6243,7 @@ function appAnfrageBearbeiten_(b, a) {
     if (fehler) return fehler;
     var d = JSON.parse(JSON.stringify(x.d)), heute = appIso_(appHeute_());
     if (d.von && d.von < heute) d.von = heute;   // Serie, deren erster Tag inzwischen vorbei ist
-    r = x.art === 'reihe' ? appReiheAnlegen_(b, d, x.wer) : appMixedSpeichern_(b, d, null, x.wer);
+    r = x.art === 'spieltag' ? appSpieltagSpeichern_(b, d, x.wer) : x.art === 'reihe' ? appReiheAnlegen_(b, d, x.wer) : appMixedSpeichern_(b, d, null, x.wer);
     if (!r.ok) return r;
   }
   lock.waitLock(20000);
@@ -6179,12 +6251,13 @@ function appAnfrageBearbeiten_(b, a) {
     if (was !== 'ja') { x = holen(); fehler = pruefen(); if (fehler) return fehler; }
     setzen(was === 'ja' ? 'bestätigt' : was === 'nein' ? 'abgelehnt' : 'zurückgezogen');
   } finally { lock.releaseLock(); }
+  if (r && r.termin) r.id = x.d.kader.length > 1 ? '' : r.termin;   // Spieltag: ein Termin je Kader, der Link passt nur bei einem
   appCacheNachSchreiben_(b);
   if (was === 'zurueck') return { ok: true, text: 'Anfrage zurückgezogen.' };
   if (was === 'ja') {   // Basti 27.12.: Erst mit der Freigabe erfährt es der betroffene Kader
     var an = appBetroffene_(o).termin(['', '', '', '', '', x.d.training, x.d.kader.join(', '), '', '', x.d.haupt, (x.d.personen || []).join(', ')]), neu = r.id || r.ersteId;
-    appPushAn_(an.trainer.concat(an.spieler).filter(function (e) { return e !== b.email && e !== x.mail; }), { titel: (x.art === 'aendern' ? 'Termin geändert: ' : x.art === 'reihe' ? 'Neues Training: ' : 'Neuer Termin: ') + x.d.training,
-      text: appAnfrageText_(x.d) + (x.d.bisher ? ' (bisher ' + x.d.bisher + ')' : '') + '. Mehr dazu in der App unter Termine.', url: neu ? './#termine/' + encodeURIComponent(neu) : './#termine', tag: 'termin-neu-' + x.id });
+    appPushAn_(an.trainer.concat(an.spieler).filter(function (e) { return e !== b.email && e !== x.mail; }), { titel: (x.art === 'spieltag' ? (x.d.id ? 'Spieltag geändert: ' : 'Neuer Spieltag: ') : x.art === 'aendern' ? 'Termin geändert: ' : x.art === 'reihe' ? 'Neues Training: ' : 'Neuer Termin: ') + x.d.training,
+      text: appAnfrageText_(x.d) + (x.d.treffpunkt ? ', Treffpunkt ' + x.d.treffpunkt : '') + (x.d.bisher ? ' (bisher ' + x.d.bisher + ')' : '') + '. Mehr dazu in der App unter Termine.', url: neu ? './#termine/' + encodeURIComponent(neu) : './#termine', tag: 'termin-neu-' + x.id });
   }
   if (x.mail !== b.email) appPushAn_([x.mail], { titel: (was === 'ja' ? 'Bestätigt: ' : 'Nicht bestätigt: ') + x.d.training, text: appAnfrageText_(x.d) + (was === 'ja' ? '. Der Termin ist eingetragen.' : grund ? '. Grund: ' + grund : '. Bitte melde dich beim Obmann.'),
     url: was === 'ja' && (r.id || r.ersteId) ? './#termine/' + encodeURIComponent(r.id || r.ersteId) : './#termine', tag: 'terminanfrage-' + x.id });
@@ -7500,7 +7573,7 @@ function appFan_(b) {
     d = { kaderListe: appFanKaderListe_(o), spieltage: appJkDaten_(o).filter(function (j) { return j.kader && j.d >= ab && j.d <= bis; }).map(function (j) {
       var iso = appIso_(j.d), ort = j.ort || appSpieltagOrt_(j.bezeichnung), kader = appListe_(j.kader), links = {};
       kader.forEach(function (k) { var u = live[appLiveSchluessel_(iso, k)]; if (u) links[k] = u; });
-      return { datum: iso, beginn: j.beginn || '', kader: kader, bezeichnung: j.bezeichnung, ort: ort, heim: appIstHeimOrt_(ort), live: links };
+      return { datum: iso, beginn: j.beginn || '', kader: kader, bezeichnung: (j.gegner ? 'gegen ' + j.gegner + (/^(turnier|spieltag)?$/i.test(j.bezeichnung) ? '' : ' · ') : '') + (j.gegner && /^(turnier|spieltag)$/i.test(j.bezeichnung) ? '' : j.bezeichnung), ort: ort, heim: appIstHeimOrt_(ort), live: links };
     }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); }) };
     appCacheSchreiben_(key, d, 300);
   }

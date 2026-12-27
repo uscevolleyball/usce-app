@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.119',
+  VERSION: '0.9.120',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -321,7 +321,7 @@ function appAusfuehren_(a) {
     case 'bilder':        return appMitSitzung_(a.token, function (b) { return appBilder_(b, a); });
     case 'person':        return appMitSitzung_(a.token, function (b) { return appPerson_(b, a); });
     case 'spieltage':     return appMitSitzung_(a.token, function (b) { return appSpieltage_(b, a); });
-    case 'spieltagSpeichern': return appMitSitzung_(a.token, function (b) { return appSpieltagSpeichern_(b, a); });
+    case 'spieltagSpeichern': return appMitSitzung_(a.token, function (b) { return appAnfrageMelden_(b, appSpieltagSpeichern_(b, a)); });
     case 'spieltagLoeschen': return appMitSitzung_(a.token, function (b) { return appSpieltagLoeschen_(b, a); });
     case 'livestream':    return appMitSitzung_(a.token, function (b) { return appLivestreamSetzen_(b, a); });
     case 'events':        return appMitSitzung_(a.token, function (b) { return appEvents_(b, a); });
@@ -1054,6 +1054,7 @@ function appTermine_(b, a) {
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
     if (mixedDarf) {   // „+ Termin“, fragen (0.9.113): bezahlte Termine und Serien bestätigt der Obmann
       r.mixed = appMixedAuswahl_(o); r.mixed.fragen = !appHatRolle_(b, 'obmann');
+      r.spieltag = appSpieltagAuswahl_(o, b);   // 0.9.120: „+ Termin“ fragt zuerst „Training“ oder „Spieltag“
       r.anfragen = appAnfragenListe_(o, b, modus === 'obmann');
     }
     if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
@@ -3279,7 +3280,7 @@ function appTurniere_(o, b, ab, bis, einsaetze, modus) {
   appJkDaten_(o).forEach(function (j) {
     if (!j.kader || j.d < ab || j.d > bis) return;
     appListe_(j.kader).forEach(function (k) {
-      var iso = appIso_(j.d), id = appTurnierId_(iso, k), e = einsaetze[id] || {};
+      var iso = appIso_(j.d), id = appTurnierId_(iso, k), e = einsaetze[id] || {}, ort = j.ort || appSpieltagOrt_(j.bezeichnung);
       var hl = haupt[k] || [];
       var binHaupt = hl.some(function (n) { return appNorm_(n) === name; });
       var binAss = (e.assistenz || []).some(function (n) { return appNorm_(n) === name; });
@@ -3287,13 +3288,13 @@ function appTurniere_(o, b, ab, bis, einsaetze, modus) {
       var meins = modus === 'obmann' || (modus === 'spieler' ? b.spielt.indexOf(k) >= 0 : binHaupt || binAss || binLeitung || b.kader.indexOf(k) >= 0);
       if (!meins) return;
       var vergangen = j.d < heute;
-      out.push({ id: id, typ: 'turnier', datum: iso, tag: '', beginn: '', ende: '', training: 'Turnier' + (j.bezeichnung && !/^turnier$/i.test(j.bezeichnung) ? ': ' + j.bezeichnung : ''),
-        kader: k, ort: '', halle: '', haupt: hl.join(', '), status: 'geplant', grund: '', hinweis: '',
+      out.push({ id: id, typ: 'turnier', datum: iso, tag: '', beginn: j.beginn || '', ende: j.beginn || '', training: appSpieltagTitel_(j, appIstHeimOrt_(ort)),
+        kader: k, ort: ort, treffpunkt: j.treffpunkt || '', gegner: j.gegner || '', halle: '', haupt: hl.join(', '), status: 'geplant', grund: '', hinweis: '',
         trainer: hl.map(function (n) { return { funktion: 'Haupttrainer:in', name: n }; }),
         gefuehrtVon: e.gefuehrtVon || '', assistenz: e.assistenz || [], absolviert: !!e.gefuehrtVon,
         leitung: e.gefuehrtVon || '', meins: true, vergangen: vergangen,
         grundAnzeige: binHaupt ? 'haupt' : binAss ? 'assistenz' : modus === 'trainer' ? 'kader' : '',
-        meineFunktion: binAss ? 'Assistenz' : '',
+        meineFunktion: binAss ? 'Assistenz' : '', spieltag: modus !== 'spieler' && !vergangen && j.app && appSpieltagAenderbar_(o, b, j.app) ? j.app : undefined,   // 0.9.120: ✏️ im Termin
         kannAbsolviert: modus === 'trainer' && (binHaupt || binLeitung) && j.d <= heute && j.d >= new Date(heute.getTime() - APP_RUECKBLICK_TAGE * 86400000) });
     });
   });
@@ -3953,7 +3954,7 @@ function appIcsText_(tok, p) {
         appListe_(j.kader).forEach(function (k) {
           if (kader.length && kader.indexOf(k) < 0) return;
           spieltage.push({ id: appTurnierId_(appIso_(j.d), k), datum: appIso_(j.d), kader: k, bezeichnung: j.bezeichnung,
-            heim: heim, ort: ort, hallen: j.hallen, beginn: j.beginn || '' });
+            heim: heim, ort: ort, hallen: j.hallen, beginn: j.beginn || '', treffpunkt: j.treffpunkt || '', gegner: j.gegner || '' });
         });
       });
     }
@@ -3977,6 +3978,7 @@ function appIcsText_(tok, p) {
     var aus = t.status !== 'geplant';
     var beschr = [anzahl(t)].concat((t.trainer || []).map(function (x) { return x.funktion + ': ' + x.name; }));
     if (t.grund) beschr.unshift((aus ? 'Status: ' + t.status + ' – ' : '') + t.grund);
+    if (t.treffpunkt) beschr.push('Treffpunkt: ' + t.treffpunkt);
     if (t.hinweis) beschr.push('Hinweis: ' + t.hinweis);
     if (t.id) beschr.push('Zu-/Absagen in der App: ' + link(t.id));
     z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id || (t.datum + t.beginn + t.training)) + '@usce-app', 'DTSTAMP:' + stempel,
@@ -3993,9 +3995,9 @@ function appIcsText_(tok, p) {
     var d = t.datum.replace(/-/g, ''), n = new Date(appDatum_(t.datum).getTime() + 864e5);
     z.push('BEGIN:VEVENT', 'UID:' + appIcsText_esc_(t.id) + '@usce-app', 'DTSTAMP:' + stempel,
       'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + appIso_(n).replace(/-/g, ''),
-      'SUMMARY:' + appIcsText_esc_((t.heim ? 'Heimspiel ' : 'Spieltag ') + t.kader + (t.bezeichnung && !/^turnier$/i.test(t.bezeichnung) ? ': ' + t.bezeichnung : '')),
+      'SUMMARY:' + appIcsText_esc_((t.heim ? 'Heimspiel ' : 'Spieltag ') + t.kader + (t.gegner ? ' gegen ' + t.gegner : '') + (t.bezeichnung && !/^(turnier|spieltag)$/i.test(t.bezeichnung) ? ': ' + t.bezeichnung : '')),
       'LOCATION:' + appIcsText_esc_(t.ort || ''),
-      'DESCRIPTION:' + appIcsText_esc_(fan ? (t.beginn ? 'Beginn: ' + t.beginn + '\n' : '') + 'In der App: ' + APP.APP_URL + '#spieltage' : 'In der App: ' + link(t.id)),
+      'DESCRIPTION:' + appIcsText_esc_(fan ? (t.beginn ? 'Beginn: ' + t.beginn + '\n' : '') + 'In der App: ' + APP.APP_URL + '#spieltage' : (t.beginn ? 'Beginn: ' + t.beginn + '\n' : '') + (t.treffpunkt ? 'Treffpunkt: ' + t.treffpunkt + '\n' : '') + 'In der App: ' + link(t.id)),
       'URL:' + (fan ? APP.APP_URL + '#spieltage' : link(t.id)), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
   z.push('END:VCALENDAR');

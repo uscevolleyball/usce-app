@@ -44,7 +44,7 @@ const ANTW = (a) => ({ ich: { ok: true, benutzer: OB }, termine: TM(), prae: Obj
   social: { ok: true, text: 'Gespeichert.', social: (a.links || []).map((u) => ({ p: /tiktok/.test(u) ? 'TikTok' : 'Instagram', url: u.replace(/\?.*/, '') })) },
   person: { ok: true, k: 'b'.repeat(24), anzeige: 'Anni', vorname: 'Anna', nachname: 'Berger', kader: ['U13'], social: SOZ },
   events: { ok: true, heute: iso(0), buffetOrga: true, live: [], events: [{ art: 'heimspiel', datum: iso(9), beginn: '10:00', titel: 'Heimspiel U16 LK', ort: 'VS Eugendorf', live: {}, buffet: [], termin: 'T|x|U16 LK' }] },
-  spieltage: { ok: true, spieltage: heim, darfEintragen: false, buffetOrga: true, kaderWahl: [], orte: [] }, team: { ok: true, gruppen: [] },
+  spieltage: { ok: true, spieltage: heim, darfEintragen: false, buffetOrga: true, kaderWahl: [], auswahl: { kader: [], orte: ['Oberndorf Stadthalle'], fragen: [], bis: '2099-08-31' }, orte: [] }, team: { ok: true, gruppen: [] },
   buffet: { ok: true, orga: true, buffets: [], meinName: 'X', namen: ['X'], stand: new Date().toISOString(), kaderListe: ['Kleinfeld', 'U16 LK'], turniere: {}, vorlage: { dienste: '4x Aufbau', bring: '2x Kuchen' }, heimspiele: [{ datum: iso(9), anlass: 'Heimspiel U16 LK: Meisterschaft', halle: 'VSE' }] },
   obmann: { ok: true, stand: '', monate: [], trainer: [], budget: { stand: '', monate: [], gruppen: [], summe: {} } }, verteiler: { ok: true, verteiler: [{ kader: 'Kleinfeld', mitMail: 1, mitglieder: 1 }] }, terminExtras: { ok: true, chat: [], fahrten: [] },
   trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } } }[a.aktion] || { ok: true, personen: [], liste: [], antraege: [], mitglieder: [], kaderListe: [], konten: [], buffet: [], termine: [], fehler: [] });
