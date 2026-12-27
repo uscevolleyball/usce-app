@@ -53,6 +53,12 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     await p.fill('#formMixed [name=datum]', '2027-01-11'); await p.click('.fe-speichern'); await meldung('einen Kader');
     await p.check('#formMixed [name=kader][value="Hobby Kraiwiesn"]'); ok(await stand() === 'Hobby Kraiwiesen|Hobby Kraiwiesn|2027-01-11|20:00|22:00|VSK|Lea Leiter' && !(await p.isVisible('.mx-haupt-zeile')) && (await p.$$eval('[name=person]:checked', (l) => l.map((x) => x.value).join())) === 'Lea Leiter', `${name}: Kraiwiesen angehakt ${await stand()}`);
     await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-hobby.png` });
+    // 0.9.116: Kader aus verschiedenen Trainings gemeinsam
+    await p.check('#formMixed [name=kader][value="2LL Mixed"]'); ok(await stand() === 'Hobby Kraiwiesen|2LL Mixed+Hobby Kraiwiesn|2027-01-11|20:00|22:00|VSK|Lea Leiter' && !(await p.isVisible('.mx-haupt-zeile')) && !(await p.textContent('.mx-info')), `${name}: zwei Kader gemeinsam ${await stand()}`);
+    await p.$eval('[name=kader][value="2LL Mixed"]', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-mehrere.png` });
+    await p.check('#formMixed [name=kader][value="U13"]'); ok(/^Kleinfeld\|2LL Mixed\+Hobby Kraiwiesn\+U13\|2027-01-11\|20:00\|22:00\|VSK/.test(await stand()) && await p.isVisible('.mx-haupt-zeile') && /PRAE/.test(await p.textContent('.mx-info')), `${name}: bezahlter Kader dazu, Halle bleibt ${await stand()}`);
+    await p.selectOption('#formMixed [name=training]', { label: 'Hobby Kraiwiesen' }); ok(/^Kleinfeld\|2LL Mixed\+Hobby Kraiwiesn\+U13/.test(await stand()), `${name}: Auswahl bleibt beim Wechsel des Trainings ${await stand()}`);
+    for (const k of ['U13', '2LL Mixed', 'Hobby Kraiwiesn']) await p.uncheck(`#formMixed [name=kader][value="${k}"]`);
     await p.check('#formMixed [name=kader][value="1LL Mixed"]'); ok(await stand() === 'Hobby Mixed|1LL Mixed|2027-01-11|20:00|22:00|VSE|Bergmann Bea', `${name}: zurück zu Mixed ${await stand()}`);
     await p.fill('#formMixed [name=ende]', '19:00'); await p.click('.fe-speichern'); await meldung('nach dem Beginn'); await p.fill('#formMixed [name=ende]', '22:00'); await p.fill('#formMixed [name=beginn]', '19:00'); await p.$eval('[name=beginn]', (x) => x.dispatchEvent(new Event('change', { bubbles: true })));
     ok(!s.aufrufe.some((x) => x.aktion === 'mixedSpeichern'), `${name}: Pflichtfelder geprüft`);
@@ -92,7 +98,7 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     s.ablehnen = 'Mixedliga steht schon im Tab.'; await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); await p.fill('#formMixed [name=datum]', '2027-01-13'); await p.check('#formMixed [name=kader][value="1LL Mixed"]'); await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-01-14'); await p.click('.fe-speichern'); await meldung('steht schon im Tab'); ok(!(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: abgelehnt, das Formular bleibt offen`);
     s.ablehnen = ''; s.belegt = [];
     // 0.9.112: bezahlter Kader – weitere Trainer:innen, Ferien, Stundenhinweis
-    await p.selectOption('[name=serie]', ''); await p.check('#formMixed [name=kader][value="U13"]');
+    await p.selectOption('[name=serie]', ''); await p.uncheck('#formMixed [name=kader][value="1LL Mixed"]'); await p.check('#formMixed [name=kader][value="U13"]');
     ok(await stand() === 'Kleinfeld|U13|2027-01-13|20:00|22:00|MSE|Bergmann Bea' && await p.isVisible('.mx-haupt-zeile') && /Weitere Trainer/.test(await p.textContent('.mx-keys legend')) && /PRAE/.test(await p.textContent('.mx-info')) && !(await p.isVisible('[name=person][value="Bergmann Bea"]')), `${name}: Kleinfeld ${await stand()}`);
     await p.fill('#formMixed [name=datum]', '2027-02-16'); await meldung('Semesterferien.*Ferientrainings'); await p.fill('#formMixed [name=datum]', '2027-02-09'); await p.check('[name=person][value="Lea Leiter"]');
     await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-02-23'); ok(/^2 Termine.*16\.2\. \(Semesterferien\)/.test(await serie()) && /neue Zeile/.test(await p.textContent('.mx-info')) && await p.$eval('.fe-dialog', (x) => x.scrollWidth <= x.clientWidth + 1), `${name}: Ferien ausgelassen ${await serie()}`);

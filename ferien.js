@@ -445,6 +445,14 @@ function serieErgebnis(titel, nicht, hinweise) {
 // Wer das darf, sagt der Server: Dann enthält die Antwort „termine“ das Feld mixed { vorlagen, trainer, hallen, feiertage, bis }.
 // Aufbau wie beim Teamevent: oben was, dann Tag, Zeit, Ort, unten die Kader zum Anhaken.
 
+/** 0.9.116 (Basti 27.12.): Kader aus verschiedenen Trainings gemeinsam. → { v: Training, das zählt, frei, bezahlt }. Gleiche Regel wie appMixedKombi_ (Verein.gs). */
+function mxKombi(vorlagen, v, kader) {
+  const je = kader.map((k) => { if (v.kader.includes(k)) return v; const l = vorlagen.filter((x) => x.kader.includes(k)); return l.find((x) => x.frei) || l.find((x) => x.bezahlt) || l[0]; }).filter(Boolean);
+  if (!je.length) return { v, frei: !!v.frei, bezahlt: !!v.bezahlt };
+  const bezahlt = je.find((x) => x.bezahlt), fest = je.find((x) => !x.frei);
+  return { v: bezahlt && !v.bezahlt ? bezahlt : fest && v.frei ? fest : v, frei: !fest, bezahlt: !!bezahlt };
+}
+
 /** t = Training zum Ändern oder null (neu), r = Antwort „termine“, tag = vorgeschlagener Tag. */
 function mixedDialog(t, r, tag) {
   const m = r.mixed, neu = !t, opt = (wert, text, an) => `<option value="${esc(wert)}"${an ? ' selected' : ''}>${esc(text)}</option>`;
@@ -471,8 +479,8 @@ function mixedDialog(t, r, tag) {
         <p class="hinweis klein mx-keys-text"></p></fieldset>
       <label class="mx-haupt-zeile">Haupttrainer:in <select name="haupt">${haupt ? '' : opt('', 'Bitte wählen …', true)}${trainer.map((n) => opt(n, n, n === haupt)).join('')}</select></label>
       ${neu || !m.vorlagen[start].frei ? '' : `<label class="auswahl mx-alle"><input type="checkbox" name="alle"> <span>Auch bei allen anderen kommenden Terminen am ${esc(FE_TAG[new Date(t.datum + 'T12:00:00').getDay()])}, ${esc(t.beginn)}–${esc(t.ende)} Uhr eintragen (gleiche Halle, gleicher Kader)</span></label>`}
-      <fieldset class="te-kader"><legend>Für welche Kader?</legend>
-        <div class="auswahl-gitter">${alleKader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${kaderT.includes(k) && m.vorlagen[start].kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <fieldset class="te-kader"><legend>Für welche Kader? <span class="hinweis klein">Mehrere möglich</span></legend>
+        <div class="auswahl-gitter">${alleKader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${kaderT.includes(k) && (t || m.vorlagen[start].kader.includes(k)) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
       <p class="hinweis klein mx-info"></p>
       <p class="hinweis klein">Ferientrainings vom Obmann haben Vorrang. Ist die Halle schon belegt oder jemand gleichzeitig eingeteilt, sagt es die App beim Speichern.</p>
       ${!neu && terminAus(t) ? `<p class="hinweis klein warn-text">Dieses Training ist ${esc(t.status)}${t.grund ? ` (${esc(t.grund)})` : ''}. Speichern setzt es wieder auf „geplant“.</p>` : ''}
@@ -481,8 +489,9 @@ function mixedDialog(t, r, tag) {
       <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} ${neu ? 'Eintragen' : 'Speichern'}</button>
       ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-mx-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
   document.body.appendChild(d);
-  const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau'), vorlage = () => m.vorlagen[Number(fo.training.value)];
+  const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau'), gewaehltesTraining = () => m.vorlagen[Number(fo.training.value)];
   const kaesten = [...fo.querySelectorAll('input[name=kader]')], gewaehlt = () => kaesten.filter((x) => x.checked).map((x) => x.value);
+  const vorlage = () => { const v = gewaehltesTraining(), k = mxKombi(m.vorlagen, v, gewaehlt()); return Object.assign({}, v, { frei: k.frei, bezahlt: k.bezahlt }); };   // Regeln der angehakten Kader
   const endeMin = () => minuten(fo.ende.value) || (fo.ende.value ? FE_BIS : 0);   // 00:00 = Mitternacht
   const personen = [...fo.querySelectorAll('input[name=person]')], mitKey = () => personen.filter((x) => x.checked && (vorlage().frei || x.value !== fo.haupt.value)).map((x) => x.value);
   const ferien = (iso) => { const f = (m.ferien || []).find((x) => iso >= x.von && iso <= x.bis); return f ? f.name : ''; };
@@ -506,9 +515,13 @@ function mixedDialog(t, r, tag) {
     fo.querySelector('.mx-keys-text').textContent = !v.frei ? 'Freiwillig: wer noch mittrainiert (2. Trainer:in, Assistenz).' : v.weitere ? 'Wer hat den Hallenschlüssel? Eine oder mehrere Personen anhaken.' : 'Wer hat den Hallenschlüssel? Sind hier Personen angehakt, stehen sie statt der Haupttrainer:in im Termin.';
   };
   /** Nach dem Wechsel des Trainings: nur passende Kader bleiben angehakt, Halle und Verantwortliche aus dem Tab Trainings. */
+  const anpassen = () => { const k = mxKombi(m.vorlagen, gewaehltesTraining(), gewaehlt()), i = m.vorlagen.indexOf(k.v); if (i === Number(fo.training.value)) return false; fo.training.value = i; return true; };   // z. B. U13 zu Mixed dazu: gilt als Training der U13
+  let kombiniert = gewaehlt().some((k) => !gewaehltesTraining().kader.includes(k));   // Kader aus mehreren Trainings: bleiben beim Wechsel des Trainings angehakt
   const angleichen = () => {
     const v = vorlage();
-    kaesten.forEach((x) => { if (!v.kader.includes(x.value)) x.checked = false; else if (v.kader.length === 1) x.checked = true; });
+    if (!kombiniert) kaesten.forEach((x) => { if (!v.kader.includes(x.value)) x.checked = false; });
+    if (v.kader.length === 1) kaesten.forEach((x) => { if (x.value === v.kader[0]) x.checked = true; });
+    anpassen(); kombiniert = gewaehlt().some((k) => !gewaehltesTraining().kader.includes(k));
     if (v.halle) fo.halle.value = v.halle;
     if (!hauptSelbst && vorschlag(v)) fo.haupt.value = vorschlag(v);
     if (!keysSelbst) personen.forEach((x) => { x.checked = keys(v).includes(x.value); });
@@ -516,9 +529,13 @@ function mixedDialog(t, r, tag) {
   if (m.vorlagen[start].kader.length === 1) kaesten.forEach((x) => { if (x.value === m.vorlagen[start].kader[0]) x.checked = true; });
   zeigen();
   fo.training.addEventListener('change', angleichen);
-  kaesten.forEach((x) => x.addEventListener('change', () => {   // Kader eines anderen Trainings angetippt → dorthin wechseln
-    if (!x.checked || vorlage().kader.includes(x.value)) return;
-    fo.training.value = m.vorlagen.findIndex((v) => v.kader.includes(x.value)); angleichen();
+  kaesten.forEach((x) => x.addEventListener('change', () => {
+    const an = gewaehlt();
+    if (x.checked && an.length === 1 && !gewaehltesTraining().kader.includes(x.value)) { kombiniert = false; fo.training.value = m.vorlagen.findIndex((v) => v.kader.includes(x.value)); angleichen(); return; }   // erster Kader: sein Training
+    const eigener = an.some((k) => gewaehltesTraining().kader.includes(k));
+    if (an.length && !eigener) fo.training.value = m.vorlagen.findIndex((v) => v.kader.includes(an[0]));   // letzter Kader des Trainings abgehakt
+    if (anpassen() || (an.length && !eigener)) { if (!hauptSelbst && vorschlag(gewaehltesTraining())) fo.haupt.value = vorschlag(gewaehltesTraining()); if (!keysSelbst) personen.forEach((y) => { y.checked = keys(gewaehltesTraining()).includes(y.value); }); }   // Halle und Zeit bleiben
+    kombiniert = an.some((k) => !gewaehltesTraining().kader.includes(k));
   }));
   fo.haupt.addEventListener('change', () => { hauptSelbst = true; });
   personen.forEach((x) => x.addEventListener('change', () => { keysSelbst = true; }));
