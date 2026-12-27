@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.116',
+  VERSION: '0.9.117',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1336,7 +1336,8 @@ function appZeilen_(o, name, spalten) {
   var s = o.getSheetByName(name);
   if (!s || s.getLastRow() < APP.R0) return [];
   return s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, spalten).getDisplayValues()
-    .map(function (z) { return z.map(function (x) { return String(x).trim(); }); });
+    .map(function (z) { return z.map(function (x) { return String(x).trim(); }); })
+    .map(function (z) { if (name === 'Termine' && z.length > 6) z[6] = appKaderText_(z[6]); return z; });   // 0.9.117
 }
 
 function appHeute_() {
@@ -3809,7 +3810,20 @@ function appEmail_(x) {
 }
 
 function appListe_(x) {
-  return String(x || '').split(/[,;]/).map(function (t) { return t.trim(); }).filter(String);
+  var l = String(x || '').split(/[,;]/).map(function (t) { return t.trim(); }).filter(String);
+  return l.some(function (t) { return APP_KADER_ALT_RE.test(t); }) ? appKaderNeu_(l) : l;
+}
+
+// 0.9.117 (Basti 27.12.): Der Kader „3DLL“ war ein Tippfehler und heißt „3LLD“. Steht irgendwo noch der alte Name, liest ihn die App als 3LLD.
+// Nur der Kadername allein zählt: „3DLL U15LK“ ist die Bezeichnung eines Spieltags und bleibt.
+var APP_KADER_ALT_RE = /^3\s*DLL$/i, APP_KADER_NEU = '3LLD';
+/** Kaderliste mit dem richtigen Namen, ohne Doppelte. */
+function appKaderNeu_(liste) {
+  return liste.map(function (k) { return APP_KADER_ALT_RE.test(String(k).trim()) ? APP_KADER_NEU : k; }).filter(function (k, i, l) { return l.indexOf(k) === i; });
+}
+/** Zellentext „3DLL, U18 T2“ → „3LLD, U18 T2“; ohne den alten Namen unverändert. */
+function appKaderText_(x) {
+  return String(x || '').split(/[,;]/).some(function (t) { return APP_KADER_ALT_RE.test(t.trim()); }) ? appListe_(x).join(', ') : x;
 }
 
 function appHash_(text) {

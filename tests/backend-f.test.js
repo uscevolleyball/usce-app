@@ -569,6 +569,17 @@ assert.ok(k.art === 'semester' && k.tarif === 'Semesterbeitrag Großfeld' && k.z
 const tg = (kader, geschlecht) => JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader, geschlecht, sem1: false, sem2: false, sonder: false, saisonMixed: false, liga: null }))).zeilen.some(z => /Liga/.test(z.text));
 assert.ok(!tg(['2LLD', '1LL Mixed'], '') && !tg(['3DLL', '1LL Mixed'], 'w') && !tg(['U20', '2LL Mixed'], 'weiblich'), '2LLD/3DLL/U20 + Mixed: kein Zusatz');
 assert.ok(tg(['U18', '1LL Mixed'], 'm') && tg(['Hobby Mixed', '1LL Mixed'], 'w') && tg(['Kleinfeld', '1LL Mixed'], ''), 'männlich bzw. reine Mixed / andere Kader: Zusatz bleibt');
+// 0.9.117 (Basti 27.12.): 1./2./3. LL Damen zahlen den Semesterbeitrag, auch mit Mixed: keine Saisonkarte, kein Mixedliga-Zusatz.
+// Steht in der Beitragstabelle noch „3DLL“, gilt das für 3LLD genauso.
+{
+  const F = o1.getSheetByName('Finanzen'), gf = F.z.find((x) => x && x.indexOf('Semesterbeitrag Großfeld') >= 0), vorher = gf[11];
+  gf[11] = 'U18, 1LLD, 2LLD, 3DLL'; cache.clear(); ctx.APP_MEMO = {};
+  ['1LLD', '2LLD', '3LLD'].forEach((d) => [[d], [d, 'Hobby Mixed', '1LL Mixed']].forEach((kader) => {
+    const x = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader, sem1: true, sem2: false, sonder: false, saisonMixed: false, liga: false })));
+    assert.deepStrictEqual([x.tarif, x.offen, x.zeilen.map((y) => [y.feld, y.betrag, y.bezahlt])], ['Semesterbeitrag Großfeld', 160, [['sem1', 160, true], ['sem2', 160, false]]], kader.join());
+  }));
+  gf[11] = vorher; cache.clear(); ctx.APP_MEMO = {};
+}
 k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Hobby Kraiwiesn'], sem1: true, sem2: false, sonder: false })));
 assert.ok(k.zeilen[0].feld === 'sem1' && k.zeilen[0].bezahlt === true, 'ohne Saisonkarten-Spalte: Rückfall auf 1. Semester');
 k = JSON.parse(JSON.stringify(ctx.appBeitragKarte_(o1, { kader: ['Kleinfeld'], sem1: false, sem2: false, sonder: true })));

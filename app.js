@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.116';
+const APP_VERSION = '0.9.117';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -4601,9 +4601,25 @@ async function profilLaden(b) {
   };
   zahlKonto = r.konto;
   // 0.9.32: Nummern bisheriger Mitglieder = vorhandenes Trikot (bezahlt); ab Stichtag eingetreten → neues Trikot nötig
+  // 0.9.117 (Basti 27.12.): Damen, die auch Mixed spielen, bekommen zwei Trikots – jedes mit eigenem Stand, eigener Meldung und Zahlung
+  const trikotMehrere = (id, vor, nach, info) => `<div class="beitrag trikot"><h3 class="beitrag-titel">${info.liste.length} Trikots${r.trikot.betrag ? ` · <span class="bz-tarif">je ${euro(r.trikot.betrag)}</span>` : ''}</h3>
+      <p class="hinweis klein">${esc(vor)} spielt in mehreren Teams und bekommt für jedes ein eigenes Trikot.</p>
+      ${info.liste.map((t) => {
+        const melden = !info.neu && !t.ohneNummern;
+        const stand = t.bezahlt ? `<p class="tr-bezahlt">✓ ${t.bezahlt === 'bestand' ? 'Vorhandenes Trikot, gilt als bezahlt' : 'Bezahlt – danke!'}</p>`
+          : t.antrag ? `<p class="tr-wartet">${ikon('uhr', 18)}<span>Nummer übermittelt. Der Obmann bestätigt dein Trikot.</span></p>`
+            : `${t.abgelehnt ? '<p class="tr-nein">Der Obmann hat dieses Trikot nicht bestätigt. Prüf die Nummer oder melde dich bei ihm.</p>' : ''}
+        ${info.neu ? '<p class="hinweis klein">Neu im Verein: du brauchst ein neues Trikot.</p>' : ''}
+        ${melden ? `<form class="formular tr-melden" data-id="${esc(id)}"><p class="hinweis klein">Du hast es schon? Gib die Nummer ein und lass es dir bestätigen!</p><input type="hidden" name="gruppe" value="${esc(t.id)}">
+        <div class="tr-melden-zeile"><input name="nummer" type="number" inputmode="numeric" min="1" max="99" required value="${t.nummer || ''}" placeholder="Nr." aria-label="Trikotnummer ${esc(t.name)} von ${esc(vor)}">
+          <button type="submit" class="pb-knopf">${ikon('senden', 18)}<span>Übermitteln</span></button></div><p class="meldung" role="status" aria-live="polite"></p></form>` : ''}
+        <button type="button" class="knopf knopf-klein knopf-leise zahl-knopf" data-betrag="${r.trikot.betrag || 0}" data-zweck="${esc(vor + ' ' + nach + ' ' + ZAHL_ZWECK.trikot + ' ' + t.name)}" data-titel="Trikot ${esc(t.name)} ${esc(vor)}">Trikot ${esc(t.name)} zahlen</button>`;
+        return `<div class="tr-stueck" data-gruppe="${esc(t.id)}"><h4>${ikon('hemd', 20)}<span>${esc(t.name)}</span>${t.ohneNummern ? '' : `<small>${t.nummer ? 'Nr. ' + t.nummer + (t.ersatz ? ' (Ersatz)' : '') : 'noch keine Nummer'}</small>`}</h4>${stand}</div>`;
+      }).join('')}</div>`;
   const trikot = (id, vor, nach, info) => {
     if (!id || !r.trikot) return '';
     info = info || {};
+    if ((info.liste || []).length > 1) return trikotMehrere(id, vor, nach, info);
     const kopf = `<h3 class="beitrag-titel">Trikot${r.trikot.betrag ? ` · <span class="bz-tarif">${euro(r.trikot.betrag)}</span>` : ''}</h3>`;
     if (info.bezahlt) return `<div class="beitrag trikot">${kopf}<p class="tr-bezahlt">✓ ${info.bezahlt === 'bestand' ? `Vorhandenes Trikot${info.nummer ? ' (Nr. ' + info.nummer + ')' : ''} – gilt als bezahlt` : 'Bezahlt – danke!'}</p></div>`;
     if (info.antrag) return `<div class="beitrag trikot">${kopf}<p class="tr-wartet">${ikon('uhr', 18)}<span>Nummer ${info.nummer} übermittelt. Der Obmann bestätigt dein Trikot.</span></p></div>`;
@@ -6719,7 +6735,7 @@ function buffetFormular(r, x) {
       ${!x.id && (r.heimspiele || []).length ? `<label>Heimspiel aus der Turnierplanung <select name="heimspielWahl"><option value="">– wählen oder unten selbst ausfüllen –</option>${r.heimspiele.map((h, i) => `<option value="${i}" data-datum="${esc(h.datum)}" data-anlass="${esc(h.anlass)}" data-halle="${esc(h.halle)}">${esc(kurzDatum(h.datum))} · ${esc(h.anlass)}</option>`).join('')}</select></label>` : ''}
       <div class="feld-reihe"><label>Datum <input type="date" name="datum" required value="${esc(x.datum)}"></label>
         <label>Halle <select name="halle">${Object.keys(HALLEN_NAMEN).map((h) => `<option value="${h}"${h === x.halle ? ' selected' : ''}>${HALLEN_NAMEN[h]}</option>`).join('')}</select></label></div>
-      <label>Anlass <input name="anlass" maxlength="80" placeholder="z. B. Turnier 3DLL" value="${esc(x.anlass)}"></label>
+      <label>Anlass <input name="anlass" maxlength="80" placeholder="z. B. Turnier 3LLD" value="${esc(x.anlass)}"></label>
       <label>Team (macht das Buffet) <select name="team" required></select></label>
       <p class="hinweis klein" id="buffetTeamHinweis">Teams mit eigenem Turnier an diesem Tag sind ausgegraut.</p>
       <label>Dienste <textarea name="dienste" rows="8">${esc(x.dienste)}</textarea></label>
@@ -8218,7 +8234,8 @@ function trikotNummernListe(r, g, mitglieder) {
   return `<ul class="tr-nummern">${mitglieder.map((m) => {
     const v = g.varianten.find((x) => x.id === m.stimme), bestand = m.bezahlt === 'bestand';
     const vor = m.vorname || '', nach = vor && m.name.endsWith(' ' + vor) ? m.name.slice(0, -vor.length - 1) : vor ? '' : m.name;
-    const info = [m.groesse ? 'Größe ' + esc(m.groesse) : '', v ? '👍 ' + esc(v.name) : ''].filter(Boolean).join(' · ');
+    const zwei = m.trikots || [];   // 0.9.117: Damen + Mixed = zwei Trikots
+    const info = [zwei.length > 1 ? `<strong class="tr-zwei">${zwei.length} Trikots</strong>${zwei.filter((t) => t.id !== g.id).map((t) => `<span class="tr-zwei-zeile">${esc(t.name)}: ${t.nummer ? 'Nr. ' + t.nummer : 'offen'}</span>`).join('')}` : '', m.groesse ? 'Größe ' + esc(m.groesse) : '', v ? '👍 ' + esc(v.name) : ''].filter(Boolean).join(' · ');
     return `<li class="mit-kopf tr-mitglied"><div class="tr-person">${mitgliedKopf(m.kopf, vor || m.name)}<span class="tr-nachname">${esc(nach)}</span></div>
       <span class="hinweis klein tr-info">${info}</span>
       ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" placeholder="Nr." aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini tr-ok${bestand ? ' tr-bestand' : ''}" aria-label="Nummer speichern${bestand ? ' (Trikot aus Bestand)' : ''}"${bestand ? ' title="Trikot aus Bestand"' : ''}>${ikon('haken', 18)}</button><p class="meldung" role="status"></p></form>`

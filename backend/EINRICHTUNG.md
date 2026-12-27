@@ -100,6 +100,12 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.117 (3DLL heißt 3LLD, zwei Trikots für Damen + Mixed)
+
+`App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.117"`.
+Der alte Kadername „3DLL“ wird überall als „3LLD“ gelesen. Beim nächsten Lauf von AppViertelstunde werden die Zellen in Termine, App-Benutzer und Finanzen (Beitragstabelle) einmalig umbenannt (Skripteigenschaft `KADER_3LLD`).
+Die Trikot-Gruppe **Mixed** (1LL Mixed, 2LL Mixed, Nummern 1–99) entsteht einmalig von selbst, falls es für diese Kader noch keine gibt.
+
 ## Update auf 0.9.115 (Obmann bestätigt Anmeldungen)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Der Tab **App-Anmeldungen** entsteht mit der ersten Anmeldung von selbst.
@@ -416,7 +422,7 @@ Neu:
 2. Mitgliederliste (am 15.12. schon erledigt): am Tabellenende Checkbox-Spalten „Saisonkarte Senior Hobby – 120 €“, „Saisonkarte Junior Hobby – 120 €“, „Saisonkarte Mixed – 180 €“, „Zusatzpaket Ligabeitrag – 20 €“. Die App findet sie über den Anfang der Überschrift, die Position ist egal.
 3. Camp-QR-Codes: Bilder als `camp/anzahlung.png` und `camp/restbetrag.png` ins Repository legen (Zahlungs-QR aus dem Online-Banking oder ein EPC-QR mit IBAN, Betrag, Verwendungszweck).
 
-Tarifregel: Gehört jemand zu einem Kader mit Semester-Tarif (z. B. 2LLD/3DLL + Mixed), gilt der teuerste Semester-Tarif, sonst die Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby, Hobby Kids → Junior Hobby). Ligabeitrag für alle in 1LL/2LL Mixed (laut Finanzen). „Sonder regelung“ angehakt = kein Beitrag. Camp: Obmann legt unter Mitglieder → „Camp 2027“ Plätze, Anmeldeschluss und Kurzinfo fest und gibt frei (Skripteigenschaft CAMP, JSON); dann Hinweis auf der Startseite der betroffenen Mitglieder; anmelden dürfen Minis, Kleinfeld, U16*, U18*, U20, 2LLD, 3LLD/3DLL.
+Tarifregel: Gehört jemand zu einem Kader mit Semester-Tarif (z. B. 2LLD/3LLD + Mixed), gilt der teuerste Semester-Tarif, sonst die Saisonkarte (nur Mixed → Mixed, Hobby Kraiwiesn → Senior Hobby, Hobby Kids → Junior Hobby). Ligabeitrag für alle in 1LL/2LL Mixed (laut Finanzen). „Sonder regelung“ angehakt = kein Beitrag. Camp: Obmann legt unter Mitglieder → „Camp 2027“ Plätze, Anmeldeschluss und Kurzinfo fest und gibt frei (Skripteigenschaft CAMP, JSON); dann Hinweis auf der Startseite der betroffenen Mitglieder; anmelden dürfen Minis, Kleinfeld, U16*, U18*, U20, 2LLD, 3LLD.
 
 ## Update auf 0.9.1 (Speichern-Fehler im Profil, Beitrag auf der Karte, Familie verknüpfen)
 

@@ -206,8 +206,8 @@ const anna = sitzung('anna@example.org'), ida = sitzung('ida@example.org');
 const PNG = 'data:image/png;base64,' + Buffer.from('bild').toString('base64');
 const T2 = (a) => call(Object.assign({ ansicht: 'obmann', token: basti }, a));
 let r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
-ok(r.ok && r.gruppen.length === 6 && r.gruppen[1].name === 'Kleinfeld' && r.darfVerwalten, 'Start: Gruppen Minivolleys + Kleinfeld, Obmann darf verwalten');
-ok(r.gruppen.slice(2).map(g => g.id + ':' + g.name + ':' + g.kader.join('/') + ':' + g.bis).join() === 'G3:Leistungskader:U14 LK/U16 LK/U18 LK:39,G4:U18:U16 T1/U18 T2:39,G5:2LLD:U18 T1/U20/2LLD:99,G6:3LLD:3DLL/3LLD:99', '0.9.26: Gruppen nach Trainings ergänzt ' + r.gruppen.map(g => g.name).join());
+ok(r.ok && r.gruppen.length === 7 && r.gruppen[1].name === 'Kleinfeld' && r.darfVerwalten, 'Start: Gruppen Minivolleys + Kleinfeld, Obmann darf verwalten');
+ok(r.gruppen.slice(2).map(g => g.id + ':' + g.name + ':' + g.kader.join('/') + ':' + g.bis).join() === 'G3:Leistungskader:U14 LK/U16 LK/U18 LK:39,G4:U18:U16 T1/U18 T2:39,G5:2LLD:U18 T1/U20/2LLD:99,G6:3LLD:3LLD:99,G7:Mixed:1LL Mixed/2LL Mixed:99', '0.9.26: Gruppen nach Trainings ergänzt ' + r.gruppen.map(g => g.name).join());
 ok(JSON.parse(props.TRIKOT).ergaenzt === 'erg-0.9.26', '0.9.26: Ergänzung gespeichert (nur einmal)');
 // 0.9.28: nur Kader-Spalte, ausgeblendete Kader fehlen (direkt im Sheet geändert → 0.9.62: „Daten neu laden“)
 const neuLesen = () => call({ aktion: 'neuLesen', token: basti });
@@ -218,7 +218,7 @@ neuLesen();
 r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
 ok(r.kaderAlle.indexOf('Anfänger') >= 0 && r.kaderAlle.indexOf('Hobby Mixed') >= 0 && r.kaderAlle.indexOf('Anfängertraining') < 0 && r.kaderAlle.indexOf('Mixedliga') < 0, '0.9.28: nur Kader, keine Trainingsnamen: ' + r.kaderAlle.join());
 ok(r.kaderAlle.indexOf('Leistungskader') >= 0, '0.9.28: Trainingsname nur, wenn kein Kader eingetragen');
-ok(r.kaderAlle.indexOf('1LL Mixed') < 0 && r.kaderAusgeblendet.join() === '1LL Mixed,2LL Mixed,U12', '0.9.28: vorbelegte Ausblendung');
+ok(r.kaderAusgeblendet.join() === 'U12', '0.9.28: vorbelegte Ausblendung, 0.9.117: Mixed hat jetzt eine Trikot-Gruppe');
 r = call({ aktion: 'trikotAusblenden', token: rita, ansicht: 'obmann', kader: 'Anfänger' });
 ok(!r.ok, '0.9.28: Vorstand darf nicht ausblenden');
 r = T2({ aktion: 'trikotAusblenden', kader: 'Anfänger' });
@@ -234,7 +234,7 @@ ok(!r.ok && /anderen Trikot-Gruppe/.test(r.text), 'Kader doppelt in zwei Gruppen
 r = T2({ aktion: 'trikotGruppe', name: 'Test U18', kader: ['U18'], von: 1, bis: 39, ersatzVon: 30, ersatzBis: 59 });
 ok(!r.ok && /außerhalb/.test(r.text), 'Ersatzbereich überlappend abgelehnt');
 r = T2({ aktion: 'trikotGruppe', name: 'Test U18', kader: ['U18'], von: 1, bis: 99 });
-ok(r.ok && r.id === 'G7', '2LLD-artige Gruppe 1–99 ohne Ersatz');
+ok(r.ok && r.id === 'G8', '2LLD-artige Gruppe 1–99 ohne Ersatz');
 let e = JSON.parse(props.TRIKOT);
 ok(e.gruppen[1].design.join() === 'toni@example.org' && e.gruppen[1].groessen.join() === '128,140,152', 'Design-Freischaltung nur für bekannte Benutzer, Größen gespeichert');
 // Sponsoren
@@ -288,7 +288,7 @@ r = call({ aktion: 'trikotWahl', token: ida, id: 'M0002', gruppe: 'G2', nummer: 
 ok(!r.ok && /Ersatz-Nummer ändert nur/.test(r.text), 'Mitglied kann Ersatznummer nicht selbst ändern');
 r = call({ aktion: 'trikotWahl', token: ida, id: 'M0002', gruppe: 'G2', nummer: 45, groesse: '128', stimme: v1 });
 ok(r.ok, 'Mitglied mit Ersatznummer kann Größe/Stimme speichern');
-r = T2({ aktion: 'trikotNummer', gruppe: 'G7', id: 'M0007', nummer: 77 });
+r = T2({ aktion: 'trikotNummer', gruppe: 'G8', id: 'M0007', nummer: 77 });
 ok(r.ok && /77/.test(r.text), 'U18-Gruppe 1–99: Nummer 77');
 r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
 const kf = r.gruppen.find(g => g.id === 'G2');
@@ -319,7 +319,7 @@ const G2 = 'G2', setzeTr = (id, g, nr, bez) => { const z = zeileTr(id, g); z[3] 
 const profil = (t) => call({ aktion: 'profil', token: t, ansicht: 'spieler' });
 ok(zeileTr('M0001', G2)[9] === 'Offen', '0.9.74: gewählte Nummer gilt nicht mehr von selbst als bezahlt');
 ok(zeileTr('M0002', G2)[9] === 'Angefragt', '0.9.74: Nummer von Trainer:in bei bisherigem Mitglied wartet auf den Obmann');
-ok(zeileTr('M0007', 'G7')[9] === 'Bestand', '0.9.74: Nummer vom Obmann ist zugleich bestätigt');
+ok(zeileTr('M0007', 'G8')[9] === 'Bestand', '0.9.74: Nummer vom Obmann ist zugleich bestätigt');
 r = profil(anna);
 ok(r.trikotInfo && !r.trikotInfo.bezahlt && !r.trikotInfo.antrag && r.trikotInfo.nummer === 7 && r.trikotInfo.gruppen.length === 1 && r.trikotInfo.gruppen[0].id === G2, 'Profil: offen, Trikot zur Meldung angeboten ' + JSON.stringify(r.trikotInfo));
 pushes.length = 0;
@@ -389,3 +389,47 @@ props.TRIKOT = alt74;
 props.EINTRITT = JSON.stringify({ M0001: '2027-02-01' }); ctx.appEintrittCache_ = null; neuLesen();
 r = call({ aktion: 'trikotMelden', token: anna, id: 'M0001', gruppe: G2, nummer: 9 });
 ok(!r.ok && /neues Trikot/.test(r.text), 'neues Mitglied kann kein vorhandenes Trikot melden');
+// ───────── 0.9.117 (Basti 27.12.): Kader 3DLL heißt 3LLD, Damen + Mixed = zwei Trikots ─────────
+{
+  const sp = props.TRIKOT, je = (x) => JSON.parse(JSON.stringify(x));
+  // alte Einstellungen: beide Namen in der Gruppe, Mixed ausgeblendet → eine Karte 3LLD, Mixed neu und sichtbar
+  props.TRIKOT = JSON.stringify({ gruppen: [{ id: 'G6', name: '3LLD', kader: ['3DLL', '3LLD'], von: 1, bis: 99 }], varianten: [], sponsoren: [], nr: 6, ergaenzt: 'erg-0.9.26', ausblenden: ['1LL Mixed', '2LL Mixed', 'U12'] });
+  let e = je(ctx.appTrikotEinst_());
+  ok(e.gruppen.map(g => g.id + ':' + g.kader.join('/')).join() === 'G6:3LLD,G7:1LL Mixed/2LL Mixed' && e.ausblenden.join() === 'U12', '0.9.117: 3DLL verschwunden, Mixed-Gruppe ergänzt ' + JSON.stringify(e.gruppen));
+  // Obmann löscht die Mixed-Gruppe → kommt nicht wieder; steckt Mixed schon wo drin, bleibt es dort
+  e.gruppen.pop(); props.TRIKOT = JSON.stringify(e);
+  ok(ctx.appTrikotEinst_().gruppen.length === 1, 'gelöschte Mixed-Gruppe bleibt weg');
+  props.TRIKOT = JSON.stringify({ gruppen: [{ id: 'G1', name: 'X', kader: ['1LL Mixed', '2LL Mixed'], von: 1, bis: 9 }], varianten: [], sponsoren: [], nr: 1, ergaenzt: 'erg-0.9.26', ausblenden: [] });
+  ok(ctx.appTrikotEinst_().gruppen.length === 1, 'vorhandene Mixed-Gruppe wird nicht verdoppelt');
+  const eg = { gruppen: [{ id: 'A', kader: ['U20', '2LLD'] }, { id: 'B', kader: ['1LL Mixed', '2LL Mixed'] }, { id: 'C', kader: ['Kleinfeld'] }, { id: 'D', kader: ['U14 LK'] }] };
+  const zwei = (k) => ctx.appTrikotMehrere_(eg, k).map(g => g.id).join();
+  ok(zwei(['1LL Mixed', 'U20', '2LLD']) === 'A,B' && zwei(['2LLD', 'U20']) === '' && zwei(['1LL Mixed', 'Hobby Mixed']) === '' && zwei(['Kleinfeld', 'U14 LK']) === '', 'zwei Trikots nur bei Damen + Mixed');
+  props.TRIKOT = sp;
+  // ganzer Weg: Ida spielt 3LLD und 2LL Mixed
+  const ml = obmann[Object.keys(obmann).find(n => /^Memberlist/.test(n))], z = ml.z.find(x => x && x.indexOf('M0002') >= 0), kopf = ml.z.find(x => x && x.indexOf('Vorname') >= 0), ki = kopf.indexOf('Kader'), alt = z[ki];
+  z[ki] = '3DLL, 2LL Mixed'; neuLesen();
+  let i = profil(ida).trikotInfo;
+  const ids = i.liste.map(t => t.id);
+  ok(i.liste.map(t => t.name).join() === '3LLD,Mixed' && i.liste.every(t => !t.nummer && !t.bezahlt), 'Profil: beide Trikots, noch ohne Nummer ' + JSON.stringify(i.liste));
+  r = T2({ aktion: 'trikotNummer', gruppe: ids[0], id: 'M0002', nummer: 9 }); ok(r.ok, r.text);
+  r = call({ aktion: 'trikotMelden', token: ida, id: 'M0002', gruppe: ids[1], nummer: 21 });
+  ok(r.ok, 'zweites Trikot meldbar, obwohl das erste bestätigt ist: ' + r.text);
+  i = profil(ida).trikotInfo.liste;
+  ok(i[0].nummer === 9 && i[0].bezahlt === 'bestand' && i[1].nummer === 21 && i[1].antrag && !i[1].bezahlt, 'jedes Trikot mit eigenem Stand ' + JSON.stringify(i));
+  r = call({ aktion: 'trikotMelden', token: ida, id: 'M0002', gruppe: ids[0], nummer: 10 }); ok(!r.ok && /schon bestätigt/.test(r.text), 'bestätigtes Trikot nicht nochmal meldbar');
+  r = call({ aktion: 'trikot', token: ida, ansicht: 'spieler' }); ok(r.karten[0].gruppen.map(g => g.name + g.nummer).join() === '3LLD9,Mixed21', 'je Trikot eine eigene Auswahl');
+  r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
+  const m3 = r.gruppen.find(g => g.id === ids[0]).mitglieder.find(m => m.id === 'M0002');
+  ok(m3 && m3.trikots.map(t => t.name + t.nummer).join() === '3LLD9,Mixed21', 'Obmann sieht beide Trikots');
+  ok(r.gruppen.flatMap(g => g.mitglieder).filter(m => m.id !== 'M0002').every(m => !m.trikots.length), 'alle anderen unverändert');
+  // Aufräumen im Sheet: nur Kadernamen, einmalig
+  const T = obmann['Termine'], B = obmann['App-Benutzer'];
+  T.z.push(['d1', plus(20), 'Di', '20:00', '22:00', '3LLD', '3DLL', 'VS Eugendorf', 'VSE', '', '', 'geplant', '', '', 'Regel', '', '']);
+  B.z.push([true, 'Damen Dora', 'dora@example.org', 'Spieler', '', '', '', false, '3DLL, 2LL Mixed', '', '', '']);
+  delete props.KADER_3LLD;
+  ok(ctx.appKaderUmbenennen_() >= 2 && T.z.find(x => x && x[0] === 'd1')[6] === '3LLD' && B.z.find(x => x && x[2] === 'dora@example.org')[8] === '3LLD, 2LL Mixed' && props.KADER_3LLD, 'Termine und App-Benutzer umbenannt');
+  T.z.find(x => x && x[0] === 'd1')[6] = '3DLL'; ok(ctx.appKaderUmbenennen_() === 0, 'läuft nur einmal'); neuLesen();
+  ok(je(ctx.appZeilen_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), 'Termine', 7)).find(x => x[0] === 'd1')[6] === '3LLD', 'alter Name in Termine wird als 3LLD gelesen');
+  ok(ctx.appKaderText_('3DLL U15LK') === '3DLL U15LK' && ctx.appListe_('3DLL, 3LLD, U20').join() === '3LLD,U20', 'Spieltag-Bezeichnung bleibt, keine Doppelten');
+  z[ki] = alt; neuLesen();
+}
