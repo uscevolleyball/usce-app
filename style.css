@@ -2522,19 +2522,22 @@ details.mg-weitere { border: 0; padding: 0; }
 .mg-weitere[open] .tr-pfeil { transform: rotate(90deg); }
 
 /* 0.9.118 (Basti 27.12.): Mitglieder nach Bereichen, Übersicht, Beitrittsdatum (mitglieder.js) */
-.mg-bereiche button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; }
+.mg-bereiche { gap: 6px; }
+.mg-bereiche button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 6px; }
+@media (max-width: 380px) { .mg-bereiche button { font-size: .86rem; } }
 .mg-bereich { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .mg-bereich[hidden] { display: none; }
 #mgUebersicht { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .mg-titel { margin: 6px 0 -4px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .mg-titel small { font-size: .85rem; font-weight: 400; color: var(--text-leise); }
-.mg-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.mg-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .mg-kacheln .kader-knopf { display: grid; justify-items: center; gap: 1px; padding: 10px 6px; min-height: 84px; margin: 0; border-radius: 18px; }
+.mg-kacheln .kader-knopf:not(.aktiv) { color: var(--text); }
 .mg-kacheln strong { font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .mg-kacheln .kader-knopf span { font-size: .95rem; opacity: 1; color: inherit; }
 .mg-kacheln small { font-size: .78rem; opacity: .8; }
-.mg-kennzahlen { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
-.mg-kennzahlen > div { display: grid; }
+.mg-kennzahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 12px; }
+.mg-kennzahlen > div { display: grid; align-content: start; }
 .mg-kennzahlen strong { font-size: 1.4rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .mg-kennzahlen span { font-size: .82rem; color: var(--text-leise); }
 .mg-balken { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }

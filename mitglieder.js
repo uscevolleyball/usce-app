@@ -133,7 +133,7 @@ function beitrittHtml(p, obmann, nurLesen) {
   return `<div class="beitritt" data-beitritt="${esc(p.id)}">
       ${b.wert ? `<div class="karte-zeile"><span>Im Verein seit</span><span>${esc(beitrittDatum(b.wert))} · ${beitrittDauer(b.wert)}${aendern ? ' <button type="button" class="knopf-mini beitritt-auf">Ändern</button>' : ''}</span></div>` : ''}
       ${aendern ? `<form class="formular beitritt-form"${b.wert ? ' hidden' : ''}><p class="beitritt-frage">Seit wann ist ${esc(p.vorname)} im Verein?</p>
-        <div class="zeile-2"><label>Monat (wenn bekannt)<select name="monat"><option value="">–</option>${MG_MONATE.map((n, i) => { const w = String(i + 1).padStart(2, '0'); return `<option value="${w}"${w === mon ? ' selected' : ''}>${n}</option>`; }).join('')}</select></label>
+        <div class="zeile-2"><label>Monat<select name="monat"><option value="">weiß ich nicht</option>${MG_MONATE.map((n, i) => { const w = String(i + 1).padStart(2, '0'); return `<option value="${w}"${w === mon ? ' selected' : ''}>${n}</option>`; }).join('')}</select></label>
           <label>Jahr<select name="jahr"${b.wert ? '' : ' required'}><option value="">${b.wert ? 'Eintrag löschen' : '–'}</option>${jahre.map((x) => `<option${String(x) === j ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
         <button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Speichern</span></button></form>` : ''}
       <p class="meldung" role="status" aria-live="polite"></p></div>`;

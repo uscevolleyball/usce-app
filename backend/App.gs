@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.117',
+  VERSION: '0.9.118',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
