@@ -21,6 +21,14 @@ function mgBereichVon(kader) {
 const mgZahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
 const mgIn = (m, bereiche) => (m.kader || []).some((k) => bereiche.includes(mgBereichVon(k)));
 
+/** 0.9.121 (Basti 27.12.): Hobby Mixed trainiert am Donnerstag mit den LL-Teams. Wer nur dort dabei ist, steht extra. liste(l) = Namen als HTML. */
+function mgKaderListe(kader, l, liste) {
+  if (!/^hobby\s*mixed$/i.test(kader)) return liste(l);
+  const ll = (m) => m.kader.some((k) => /\dLL/i.test(k.replace(/\s/g, ''))), nur = l.filter((m) => !ll(m)), auch = l.filter(ll);
+  const teil = (titel, x, leer) => `<h3 class="mg-titel">${titel} <small>${mgZahl(x.length)}</small></h3>${x.length ? liste(x) : `<p class="hinweis klein">${leer}</p>`}`;
+  return teil('Nur Hobby Mixed', nur, 'Noch niemand eingetragen.') + (auch.length ? teil('Auch in einem LL-Team', auch) : '');
+}
+
 /** Umschalter und alle Bereiche. karte(k) = aufklappbare Karte eines Kaders. */
 function mgBereicheHtml(r, karte) {
   const alle = r.mitglieder || [], je = {};

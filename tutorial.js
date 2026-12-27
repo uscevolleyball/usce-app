@@ -320,7 +320,7 @@ const THEMEN = [
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
-    text: ['Reiter <strong>Mitglieder</strong>: Oben wählst du <strong>Übersicht</strong>, <strong>Damen</strong> (Nachwuchs bis U18 und Erwachsene), <strong>Herren</strong> oder <strong>Mixed</strong>. Darunter hat jeder Kader eine eigene Karte. Antippen zeigt alle Namen.',
+    text: ['Reiter <strong>Mitglieder</strong>: Oben wählst du <strong>Übersicht</strong>, <strong>Damen</strong> (Nachwuchs bis U18 und Erwachsene), <strong>Herren</strong> oder <strong>Mixed</strong>. Darunter hat jeder Kader eine eigene Karte. Antippen zeigt alle Namen. Bei <strong>Hobby Mixed</strong> stehen jene extra, die in keinem LL-Team spielen.',
       '<strong>Übersicht</strong>: Anzahl der Mitglieder, Alter und Mitgliedsdauer. Tippst du z. B. auf „Nachwuchs“, gelten alle Zahlen nur dafür. „Alle im Überblick“ listet jede Person und sortiert nach Name, Alter oder Beitritt. Das Beitrittsdatum tragen die Mitglieder im Profil ein, du kannst es im Menü der Person unter „Daten, Beitrag und Zugang“ ergänzen. Bei neuen Mitgliedern kommt es ab 1. Jänner 2027 automatisch.',
       '<strong>Kader umstellen</strong>: Person antippen. Im Menü schaltest du die Kader ein oder aus (mehrere sind möglich) und tippst auf <strong>Kader speichern</strong>. Die Änderung steht sofort in der Memberlist, der neue Kader bekommt eine Nachricht. Unter „Daten, Beitrag und Zugang“ findest du Telefon, Zahlungen und Stammdaten.',
       'Wer keinen Kader hat, steht ganz oben unter <strong>„Nicht zugewiesen“</strong>, zum Beispiel neue oder reaktivierte Mitglieder. Sind alle zugewiesen, fehlt die Karte.',
@@ -788,7 +788,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.120', woche: '2026-12-21', punkte: [
+  { version: '0.9.121', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Seit wann bist du im Verein? Trag es in deinem Profil auf der Mitgliedskarte ein. Das Jahr genügt, Eltern tragen es für ihre Kinder ein.', thema: 'profil' },
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
@@ -836,7 +836,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
     { kapitel: 'obmann', text: 'Anmeldungen bestätigen: Schickt jemand das Anmeldeformular ab, auch für ein Geschwisterkind, prüfst du es unter „Mitglieder“ und lädst es bei Bedarf herunter. Mit „Bestätigen“ wird die Person Mitglied, danach teilst du ihr gleich den Kader zu. Erwachsene bei Mixed und Hobby Kraiwiesen sagen nur Ja und kommen direkt in ihren Kader.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Nachrichten nach Zuständigkeit: Bestätigungen für Nachwuchs und Damen gehen an Philipp, für Mixed und Hobby an Sebastian. Ändern könnt ihr das im Menü ☰ unter „Benachrichtigungen“, z. B. für den Urlaub.', thema: 'o-uebersicht' },
-    { kapitel: 'obmann', text: 'Mitglieder geordnet: Oben wählst du Damen (Nachwuchs und Erwachsene), Herren oder Mixed. Die neue „Übersicht“ zeigt, wie viele Mitglieder ihr habt, wie alt sie sind und wie lange sie schon dabei sind.', thema: 'o-mitglieder' },
+    { kapitel: 'obmann', text: 'Mitglieder geordnet: Oben wählst du Damen (Nachwuchs und Erwachsene), Herren oder Mixed. Die neue „Übersicht“ zeigt, wie viele Mitglieder ihr habt, wie alt sie sind und wie lange sie schon dabei sind. Bei Hobby Mixed stehen alle extra, die nicht LL spielen.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Kader umstellen: Unter „Mitglieder“ hat jeder Kader eine eigene Karte. Person antippen, Kader ein- oder ausschalten, speichern. Wer keinen Kader hat, steht ganz oben unter „Nicht zugewiesen“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Einkauf freigeben: Will Mama oder Papa zum ersten Mal im Fanshop einkaufen, steht das bei „Zu erledigen“. Unter „Mitglieder“ tippst du einmal auf Ja oder Nein.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },
