@@ -226,7 +226,8 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
   { id: 't-mixed', kapitel: 'trainer', titel: 'Mixed- oder Hobby-Training anlegen', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht direkt unter „+ Teamevent“ der Knopf <strong>„+ Mixed / Hobby-Training“</strong>. Damit legst du ein Training für <strong>1LL Mixed</strong>, <strong>2LL Mixed</strong> oder <strong>Hobby Kraiwiesen</strong> an: Training, Tag, Uhrzeit, Halle und Haupttrainer:in wählen, Kader anhaken und <strong>Eintragen</strong>. Es steht danach auch bei den Spieler:innen dieser Kader.',
-      'Das geht bis zu 10 Wochen im Voraus, auch in den Ferien, aber nicht an Feiertagen. <strong>Ferientrainings vom Obmann haben Vorrang:</strong> Ist zur selben Zeit dieselbe Halle belegt, dieselbe Person eingeteilt oder derselbe Kader dran, lehnt die App den Termin ab und nennt den Grund. Das gilt auch für alle anderen Trainings und für gesperrte Hallen.',
+      '<strong>Wiederholen</strong> macht daraus eine Serie: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst. Darunter wählst du, bis wann. Feiertage und gesperrte Hallen lässt die App aus und zeigt sie vorher an. Tage, an denen schon etwas belegt ist, nennt sie dir nach dem Eintragen. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
+      'Das geht bis zum Saisonende (31. August), auch in den Ferien, aber nicht an Feiertagen. <strong>Ferientrainings vom Obmann haben Vorrang:</strong> Ist zur selben Zeit dieselbe Halle belegt, dieselbe Person eingeteilt oder derselbe Kader dran, lehnt die App den Termin ab und nennt den Grund. Das gilt auch für alle anderen Trainings und für gesperrte Hallen.',
       'Ändern oder löschen: Training öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer und der Obmann, bei Mixed auch das Mixed-Team untereinander. Ist schon eine Vertretung, ein 2. Trainer oder eine Assistenz eingetragen, diese zuerst im Termin entfernen. Stunden für die PRAE entstehen keine.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#mixedPlus', text: 'Hier legst du ein Training für Mixed oder Hobby Kraiwiesen an.' }] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
@@ -244,6 +245,7 @@ const THEMEN = [
     tour: [{ ziel: '#menueStandard', text: 'Schalter nach links: Dein Kader muss zusagen. Nach rechts: Dein Kader muss absagen.' }] },
   { id: 't-eingaben', kapitel: 'trainer', titel: 'Sondertrainings (Zusatztraining, Urlaub)', seiten: ['eingaben'],
     text: ['Stapel Abrechnung → <strong>Sondertrainings & Beleg</strong>: Zusatztraining oder Urlaub/Ausfall eintragen – landet direkt in deiner Trainerdatei.',
+      'Mit <strong>Wiederholen</strong> trägst du dasselbe an mehreren Tagen ein, wöchentlich oder an mehreren Wochentagen bis zu einem Tag deiner Wahl. Schon übermittelte Monate lässt die App aus.',
       'Darunter: Trainings an Urlaubs- und Feiertagen („findet trotzdem statt“) und deine Sondertage der nächsten Wochen.'],
     tour: [{ seite: 'eingaben', ansicht: 'trainer', ziel: '#formSonder', text: 'Sondertraining eintragen – landet direkt in deinem Trainerkalender.' }] },
   { id: 't-beleg', kapitel: 'trainer', titel: 'Beleg hochladen', seiten: ['beleg'],
@@ -293,7 +295,7 @@ const THEMEN = [
   { id: 'o-ferien', kapitel: 'obmann', titel: 'Ferientrainings planen', seiten: ['ferien'],
     text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>, oben auf <strong>Ferienplan</strong> tippen: die Ferien wählen, darunter die Tage von 8 bis 24 Uhr. Seitlich wischen zeigt weitere Tage, ‹ › blättert die Woche. Feiertage sind grau und lassen sich nicht belegen.',
       '<strong>„+“</strong> öffnet einen neuen Block mit 2 Stunden: Ferientraining, Tag, Beginn und Ende, Halle und Haupttrainer:in wählen, dann <strong>Eintragen</strong> – der Block fliegt an seinen Platz. Schneller geht es mit einem Tipp auf ein freies Feld, dann sind Tag und Uhrzeit schon gesetzt.',
-      '<strong>Wiederholen</strong> legt eine Serie bis zum Ende der Ferien an: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst, mit gleicher Uhrzeit und Halle. Feiertage, gesperrte Hallen und belegte Zeiten lässt die App aus und zeigt sie vorher an. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
+      '<strong>Wiederholen</strong> legt eine Serie an, vorgeschlagen bis zum Ende der Ferien: „Wöchentlich“ nimmt jede Woche denselben Tag, „Mehrere Wochentage“ alle Tage, die du antippst, mit gleicher Uhrzeit und Halle. Feiertage, gesperrte Hallen und belegte Zeiten lässt die App aus und zeigt sie vorher an. Jeder Termin lässt sich danach einzeln ändern oder löschen.',
       'Halle und Haupttrainer:in schlägt die App aus dem Tab „Trainings“ vor. Ist die Halle gesperrt, geht das Eintragen nicht. Ferientrainings dürfen gleichzeitig stattfinden, aber nicht in derselben Halle und nicht mit derselben Trainerin bzw. demselben Trainer. 2. Trainer:in und Assistenz gibt die Haupttrainerin bzw. der Haupttrainer wie gewohnt im Termin an.',
       'Einen Block <strong>antippen</strong>: ändern, verschieben oder löschen. Das Training steht sofort im Kalender der Haupttrainerin bzw. des Haupttrainers und der Mitglieder des Kaders.',
       'In den Ferien zählen nur Ferientrainings: Die Zeiten kommen von selbst in die Trainerdatei der Haupttrainerin bzw. des Haupttrainers, die normalen Trainings zählen an diesen Tagen nicht und stehen auch nicht im Kalender.',
@@ -336,7 +338,8 @@ const THEMEN = [
     tour: [{ seite: 'spieltage', ansicht: 'obmann', ziel: '#stNeu, .st-kopf', text: 'Alle Spieltage. Bei Heimspielen steht darunter „Buffetdienst einteilen“.' },
       { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
   { id: 'o-news', kapitel: 'obmann', titel: 'News schreiben und Vereinsfeste', seiten: [],
-    text: ['Startseite (Obmann-Ansicht) → <strong>+ News / Veranstaltung</strong>: Titel, Datum, Ort, für alle oder einzelne Kader. Mit Datum wird daraus ein Termin mit Zusage (z. B. Weihnachtsfeier) – er erscheint auch unter Events.'],
+    text: ['Startseite (Obmann-Ansicht) → <strong>+ News / Veranstaltung</strong>: Titel, Datum, Ort, für alle oder einzelne Kader. Mit Datum wird daraus ein Termin mit Zusage (z. B. Weihnachtsfeier) – er erscheint auch unter Events.',
+      'Findet eine Veranstaltung öfter statt, wähle <strong>Wiederholen</strong>: wöchentlich oder an mehreren Wochentagen, bis zu einem Tag deiner Wahl.'],
     tour: [{ seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Hier schreibst du News für alle oder einzelne Kader. Mit Datum wird ein Termin daraus.' }] },
   { id: 'o-einladen', kapitel: 'obmann', titel: 'Einladen, Schnupperer, Anmeldungen', seiten: [],
     text: ['<strong>Spieler:in einladen</strong>: QR-Code zeigen – wer ihn scannt, ist angemeldet; du ordnest den Kader zu.',
@@ -769,7 +772,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.109', woche: '2026-12-21', punkte: [
+  { version: '0.9.110', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -796,6 +799,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
     { kapitel: 'trainer', text: 'Neu für alle Trainer:innen: Mit „+ Mixed / Hobby-Training“ im Reiter Termine legst du Trainings für 1LL Mixed, 2LL Mixed oder Hobby Kraiwiesen an. Ferientrainings vom Obmann haben Vorrang.', thema: 't-mixed' },
+    { kapitel: 'trainer', text: 'Serien überall: Mit „Wiederholen“ legst du Mixed- und Hobby-Trainings, Sondertrainings und Veranstaltungen gleich für mehrere Wochen an, wöchentlich oder an mehreren Wochentagen. Spieltage und Teamevents bleiben einmalig.', thema: 't-mixed' },
     { kapitel: 'trainer', text: 'Zu- und Absagen selbst eintragen: Im Training, Turnier oder Teamevent siehst du jetzt auch alle aus dem Kader, die noch nicht geantwortet haben. Bild gedrückt halten und zu „Zusagen“ oder „Absagen“ ziehen.', thema: 't-umtragen' },
     { kapitel: 'trainer', text: 'Aufgeräumt: „Sondertrainings & Beleg“ ist jetzt ein Reiter im Stapel „Abrechnung“, oben schaltest du um. Bist du fürs Buffet zuständig, findest du es bei „Spieltage“.', thema: 't-beleg' },
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },

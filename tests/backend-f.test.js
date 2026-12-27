@@ -588,6 +588,13 @@ assert.strictEqual(B.zelle(bastiZ, 10), 'M0063, M0070', 'Familienverknüpfung bl
 
 // ── 0.9.3: News und Vereins-Veranstaltungen ──
 assert.strictEqual(call({ aktion: 'newsSpeichern', token: sepp, titel: 'X', datum: iso(plus(3)), von: '17:00' }).fehler, 'ROLLE');
+{ // 0.9.110: Veranstaltung als Serie, nur Obmann
+  const se = (token) => call({ aktion: 'terminSerie', token, art: 'veranstaltung', daten: { titel: 'Seriencafe', von: '17:00', alle: true }, tage: [iso(plus(20)), iso(plus(27))] });
+  const n = se(sepp); assert.ok(n.eintraege.every((e) => !e.ok), JSON.stringify(n));
+  const g = se(basti); assert.ok(g.ok && g.eintraege.every((e) => e.ok), JSON.stringify(g));
+  const da = call({ aktion: 'news', token: basti, ansicht: 'obmann' }).news.filter((x) => x.titel === 'Seriencafe'); assert.strictEqual(da.length, 2, JSON.stringify(da));
+  da.forEach((x) => assert.ok(call({ aktion: 'newsLoeschen', token: basti, id: x.id }).ok));
+}
 assert.strictEqual(call({ aktion: 'newsSpeichern', token: basti, titel: 'Ohne Zeit', datum: iso(plus(3)) }).fehler, 'EINGABE');
 r = call({ aktion: 'newsSpeichern', token: basti, art: 'veranstaltung', titel: 'Weihnachtsfeier Verein / für alle', datum: iso(plus(3)), von: '17:00', bis: '20:00',
   ort: 'Volksschule Eugendorf', adresse: 'Dorf 5, 5301 Eugendorf', text: 'Weihnachtsfeier des Vereins', alle: true });

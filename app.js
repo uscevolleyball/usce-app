@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.109';
+const APP_VERSION = '0.9.110';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -504,7 +504,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
-const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -1799,6 +1799,7 @@ function newsFormular(n, kaderListe) {
       <div class="feld-reihe"><label>Datum <input type="date" name="datum" value="${esc(n.datum || '')}"></label>
         <label>Von <input type="time" name="von" value="${esc(n.von || '')}"></label>
         <label>Bis <input type="time" name="bis" value="${esc(n.bis || '')}"></label></div>
+      ${n.id ? '' : `<div class="news-serie">${serieFelder('', saisonTage().bis)}</div>`}
       <label>Ort <input name="ort" maxlength="80" value="${esc(n.ort || '')}" placeholder="z. B. Volksschule Eugendorf"></label>
       <label>Adresse <input name="adresse" maxlength="120" value="${esc(n.adresse || '')}" placeholder="z. B. Dorf 5, 5301 Eugendorf"></label>
       <label>Beschreibung <textarea name="text" rows="3" maxlength="600">${esc(n.text || '')}</textarea></label>
@@ -1874,11 +1875,24 @@ async function newsLaden(b) {
       $('newsBearbeiten').innerHTML = newsFormular(n, kaderListe);
       const f = $('formNews');
       $('knopfNewsAbbrechen').addEventListener('click', () => zeichne(newsDaten));
+      const reihe = n ? null : serieBinden(f, { tag: () => f.datum.value, max: saisonTage().bis, knopf: f.querySelector('button[type=submit]'), wort: 'Termine', neu: () => reihe.zeigen(), grund: () => '' });   // 0.9.110: nur neue Veranstaltungen, Infos sind keine Termine
+      if (reihe) f.addEventListener('change', () => {
+        const info = f.art.value === 'info';
+        f.querySelector('.news-serie').hidden = info; if (info) f.serie.value = '';
+        reihe.zeigen();
+      });
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         const kader = [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value);
         const d = { id: f.dataset.id || undefined, art: f.art.value, titel: f.titel.value.trim(), datum: f.datum.value, von: f.von.value, bis: f.bis.value,
           ort: f.ort.value.trim(), adresse: f.adresse.value.trim(), text: f.text.value.trim(), alle: f.alle.checked || !kader.length, kader, anzeigenBis: f.anzeigenBis.value };
+        const s = reihe && reihe.tage();
+        if (s) {
+          const m = f.querySelector('.meldung'), fehler = s.fehler || (!d.von ? 'Eine Veranstaltung braucht Datum und Beginn.' : '');
+          if (fehler) { m.textContent = fehler; m.classList.add('fehler'); return; }
+          delete d.id; delete d.datum;
+          serieSpeichern(f, 'veranstaltung', d, s.frei, () => setTimeout(() => newsLaden(b), 600)); return;
+        }
         schreibAnfrage(f, 'newsSpeichern', d, () => { cacheVerwerfen('termine', 'termine-alle', 'termine-spieler'); setTimeout(() => newsLaden(b), 600); });
       });
     };
@@ -3377,6 +3391,7 @@ function eingabenLaden() {
             <option value="zusatz">Zusatztraining</option><option value="ausfall">Urlaub / Ausfall</option>
           </select></label>
           <label>Datum<input type="date" name="datum" required value="${heute}"></label>
+          ${serieFelder('', saisonTage().bis)}
           <div id="sonderZusatz" class="zeile-3">
             <label>Gruppe<select name="gruppe">${gruppen}</select></label>
             <label>Beginn<input type="time" name="beginn" value="18:00"></label>
@@ -3489,13 +3504,19 @@ function sonderFormular(ziel, r, fs, neu) {
       : 'Gilt in der Trainerdatei für alle deine Gruppen an diesem Tag (keine Stunden).')
       + ' Turniertage trägt der Obmann ein – du bestätigst sie unter Termine.';
   };
+  const reihe = serieBinden(fs, { tag: () => fs.datum.value, max: saisonTage().bis, knopf: fs.querySelector('button[type=submit]'), wort: 'Tage', neu: () => reihe.zeigen(), grund: (iso) => (monatGesperrt(r, iso) ? 'Monat schon übermittelt' : '') });   // 0.9.110
+  fs.addEventListener('change', () => { if (!fs.datum.disabled) reihe.zeigen(); });
   fs.art.addEventListener('change', artWechsel);
   artWechsel();
   fs.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (monatGesperrt(r, fs.datum.value)) { fs.querySelector('.meldung').textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
-    schreibAnfrage(fs, 'sondertag', { art: fs.art.value, datum: fs.datum.value, text: fs.text.value.trim(),
-      gruppe: fs.gruppe.value, beginn: fs.beginn.value, ende: fs.ende.value }, neu);
+    const d = { art: fs.art.value, text: fs.text.value.trim(), gruppe: fs.gruppe.value, beginn: fs.beginn.value, ende: fs.ende.value }, s = reihe.tage(), m = fs.querySelector('.meldung');
+    if (s) {
+      if (s.fehler) { m.textContent = s.fehler; m.classList.add('fehler'); return; }
+      serieSpeichern(fs, 'sondertag', d, s.frei, neu); return;
+    }
+    if (monatGesperrt(r, fs.datum.value)) { m.textContent = 'Dieser Monat ist bereits übermittelt und gesperrt.'; return; }
+    schreibAnfrage(fs, 'sondertag', Object.assign({ datum: fs.datum.value }, d), neu);
   });
   ziel.querySelectorAll('form.entfernen').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
