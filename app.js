@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.112';
+const APP_VERSION = '0.9.113';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -504,7 +504,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
-const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -1817,7 +1817,7 @@ let newsDaten = null;
 /** 0.9.84: Der Obmann bekommt mit den News die Liste „Zu erledigen“ (aufgaben). Muss zum Vorladen passen. */
 function newsAnfrage(a) { return a === 'obmann' ? { ansicht: a, aufgaben: true } : { ansicht: a }; }
 
-const AUFGABEN_ICON = { vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕', eltern: '👪', shop: '🛍️' };
+const AUFGABEN_ICON = { anfrage: '📅', vertretung: '🙋', leitung: '❓', sperre: '🚫', mailsperre: '📩', prae: '💶', zahlung: '💳', reaktiv: '🔄', trikot: '👕', eltern: '👪', shop: '🛍️' };
 
 /** 0.9.84 (Basti 24.12.): „Zu erledigen“ ganz oben für den Obmann, jede Zeile führt direkt zur Aktion. */
 function aufgabenZeichnen(liste) {
@@ -2746,6 +2746,9 @@ function kaderFarbe(t) {
 }
 
 const terminAus = (t) => t.status === 'entfällt' || t.status === 'abgesagt';
+const terminWartet = (t) => t.status === 'angefragt';   // 0.9.113: Der Obmann muss noch bestätigen
+const terminStand = (t) => (terminAus(t) ? ' tk-aus' : terminWartet(t) ? ' tk-wartet' : '');
+const SIEGEL = '<span class="tk-siegel">Nicht freigegeben</span>';
 const terminLink = (t) => '#termine/' + encodeURIComponent(t.id);
 const ohneEnde = (t) => t.typ === 'verein' && t.ende === t.beginn;   // 0.9.78: Ende nicht angegeben
 const zeitText = (t) => (!t.beginn ? 'ganztägig' : ohneEnde(t) ? `ab ${t.beginn}` : `${t.beginn} – ${t.ende}`);
@@ -2761,9 +2764,9 @@ function terminKarte(t, mitLeiste) {
     t.kannAbsolviert && !t.absolviert ? '<span class="tk-marke">bestätigen</span>' : '',
     t.gefuehrtVon ? `<span class="tk-marke">Vertretung ${esc(t.gefuehrtVon)}</span>` : ''
   ].join('');
-  return `<a class="tk${aus ? ' tk-aus' : ''}${t.meins === false ? ' tk-fremd' : ''}${t.vergangen ? ' tk-alt' : ''}" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}" data-termin="${esc(t.id)}">
+  return `<a class="tk${terminStand(t)}${t.meins === false ? ' tk-fremd' : ''}${t.vergangen ? ' tk-alt' : ''}" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}" data-termin="${esc(t.id)}">
       <strong>${esc(t.training)}</strong><span class="tk-zeit">${esc(zeitText(t))}</span>
-      ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}</a>`;
+      ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}${terminWartet(t) ? SIEGEL : ''}</a>`;
 }
 
 /** 0.9.85: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
@@ -2815,8 +2818,8 @@ function stundenRaster(tage, tagKnopf) {
     zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = minuten(t.ende) || b + 90; t._bahn = i; });
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = minuten(t.ende) || b + 90;
-      return `<a class="wr-block${terminAus(t) ? ' tk-aus' : ''}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}</a>`;
+      return `<a class="wr-block${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
+        <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}${terminWartet(t) ? SIEGEL : ''}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
@@ -2866,7 +2869,7 @@ function monatsAnsicht(r) {
     const iso = isoVon(d), liste = tage[iso] || [], fremd = d.getMonth() !== erster.getMonth();
     // 0.9.32: ganzer Tag antippbar → Tagesansicht (Basti 18.12.)
     zellen.push(`<button type="button" class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}" data-tag-oeffnen="${iso}" aria-label="Tagesansicht ${esc(datumText(iso))}"><span class="zahl">${d.getDate()}</span>
-      ${liste.map((t) => `<span class="mb-balken${terminAus(t) ? ' tk-aus' : ''}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t))}">${esc(t.training)}</span>`).join('')}</button>`);
+      ${liste.map((t) => `<span class="mb-balken${terminStand(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t) + (terminWartet(t) ? ' (nicht freigegeben)' : ''))}">${esc(t.training)}</span>`).join('')}</button>`);
   }
   const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][erster.getMonth()];
   const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
@@ -2880,8 +2883,8 @@ function monatsAnsicht(r) {
 function zoomKarte(t) {
   const z = t.zusagen || {}, zu = (z.zu || []).length, ab = (z.ab || []).length;
   const trainer = trainerZeilen(t);
-  return `<article class="kz-karte${terminAus(t) ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}">
-      <h3>${esc(t.training)}</h3>${t.kader && t.kader !== t.training ? `<p class="kz-kader">${esc(t.kader)}</p>` : ''}
+  return `<article class="kz-karte${terminStand(t)}" style="--farbe:${kaderFarbe(t)}">
+      ${terminWartet(t) ? SIEGEL : ''}<h3>${esc(t.training)}</h3>${t.kader && t.kader !== t.training ? `<p class="kz-kader">${esc(t.kader)}</p>` : ''}
       <p class="kz-zeit">${esc(zeitText(t))}</p>
       ${t.ort ? `<p>📍 ${esc([t.ort, t.adresse].filter(Boolean).join(', '))}</p>` : ''}
       ${trainer ? `<div class="kz-trainer">🏐 <span>${trainer}</span></div>` : ''}
@@ -2940,7 +2943,7 @@ function kalenderZoomBinden(ziel, r) {
 }
 
 // 0.9.81 (Basti 24.12.): jeder kommende Termin lässt sich teilen, auch Trainings und Ausfälle
-const kannTeilen = (t) => !t.vergangen && t.datum >= heuteIso() && t.typ !== 'buffet' && !(benutzer && istGast(benutzer));
+const kannTeilen = (t) => !t.vergangen && !terminWartet(t) && t.datum >= heuteIso() && t.typ !== 'buffet' && !(benutzer && istGast(benutzer));
 
 /** Eigene Ansicht je Termin: alle Infos, Zu-/Absage und (für Trainer:innen) die Aktionen. */
 function terminDetail(t, mitAktionen) {
@@ -2953,8 +2956,9 @@ function terminDetail(t, mitAktionen) {
       <div class="td-oben"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><span class="td-rechts">
         ${kannTeilen(t) ? `<button type="button" class="knopf knopf-leise knopf-klein td-teilen" data-event-teilen>${ikon('teilen', 18)} Teilen</button>` : ''}
         ${darfTerminBearbeiten(t) || ((t.kannMixed || t.kannBearbeiten || t.kannTeamevent) && mitAktionen) ? `<button type="button" class="knopf knopf-leise knopf-klein td-stift" data-bearbeiten="${esc(t.id)}" aria-label="Termin bearbeiten" title="Termin bearbeiten">✏️</button>` : ''}</span></div>
-      <div class="td-kopf${aus ? ' tk-aus' : ''}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}</div>
-      <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
+      <div class="td-kopf${terminStand(t)}" style="--farbe:${kaderFarbe(t)}"><h2>${esc(t.training)}</h2>${kaderText ? `<span>${esc(kaderText)}</span>` : ''}${terminWartet(t) ? SIEGEL : ''}</div>
+      ${terminWartet(t) ? zeile('⏳', 'Noch nicht freigegeben', 'Der Obmann muss diesen Termin erst bestätigen. Danach kannst du zu- oder absagen.') : ''}
+      <div class="td-zeile"><span class="td-icon" aria-hidden="true">📅</span><div><strong>${esc(datumText(t.datum))} · ${esc(zeitText(t))}</strong>${t.status !== 'geplant' && !terminWartet(t) ? `<span class="status status-${STATUS_KLASSE[t.status] || 'warn'}">${esc(t.status)}</span>` : ''}</div></div>
       ${aus || t.grund ? zeile('ℹ️', aus ? 'Entfällt' : 'Hinweis', esc(t.grund || '')) : ''}
       ${zeile('📍', 'Ort', esc([t.ort, t.adresse].filter(Boolean).join(', ')))}
       ${zusageMoeglich(t) ? zusageLeiste(t, true) : ''}
@@ -2963,12 +2967,12 @@ function terminDetail(t, mitAktionen) {
       ${t.meineAntwort && !zusageMoeglich(t) ? zeile(t.meineAntwort === 'zu' ? '✅' : '❌', 'Meine Antwort', (t.meineAntwort === 'zu' ? 'zugesagt' : 'abgesagt') + (t.meineAuto ? ' (automatisch)' : '') + (t.meinGrund ? ' · ' + esc(ABSAGE_GRUENDE[t.meinGrund] || '') : '')) : ''}
       ${t.standard && !t.kannZusagen && !t.vergangen ? zeile('🔁', 'Ohne eigene Antwort', t.standard === 'zu' ? 'gilt automatisch als zugesagt' : 'bleibt uneingetragen') : ''}
       ${t.pflicht && t.kannZusagen && !t.meineAntwort ? zeile('📝', 'An-/Abmeldepflicht', 'Bitte zu- oder absagen, bei einer Absage mit Grund.') : ''}
-      ${z.koepfe ? koepfeZeilen(z, umtragen, umtragen && poolZeigen(t) ? poolKoepfe(t) : null) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
+      ${terminWartet(t) ? '' : z.koepfe ? koepfeZeilen(z, umtragen, umtragen && poolZeigen(t) ? poolKoepfe(t) : null) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
       ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>${t.kannReihe ? `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-reihe-weg>${ikon('weg', 18)} Serie löschen</button><p class="meldung reihe-meldung" role="status" aria-live="polite"></p></div>` : ''}` : ''}
     </section>
-    ${t.typ === 'buffet' || (benutzer && istGast(benutzer)) ? '' : `<section class="karte" id="terminExtras" data-id="${esc(t.id)}"><p class="hinweis klein">Fahrgemeinschaft und Chat werden geladen …</p></section>`}`;
+    ${t.typ === 'buffet' || terminWartet(t) || (benutzer && istGast(benutzer)) ? '' : `<section class="karte" id="terminExtras" data-id="${esc(t.id)}"><p class="hinweis klein">Fahrgemeinschaft und Chat werden geladen …</p></section>`}`;
 }
 
 function termineLaden(b) {
@@ -2998,7 +3002,7 @@ function termineLaden(b) {
         const e = $('terminExtras');
         bilderLaden(ziel); if (e && e !== extrasAlt) extrasLaden(e.dataset.id);
       }, 0);
-      ziel.innerHTML = t ? terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">${sucht ? 'Termin wird geladen …' : 'Dieser Termin ist nicht (mehr) in der Liste. Vielleicht betrifft er einen anderen Kader.'}</p></section>`;
+      ziel.innerHTML = t ? (terminWartet(t) && mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => x.id === t.anfrage) }, a === 'obmann') : '') + terminDetail(t, mitAktionen) : `<section class="karte"><button type="button" class="knopf knopf-leise knopf-klein td-zurueck" data-zurueck>‹ Zurück</button><p class="hinweis">${sucht ? 'Termin wird geladen …' : 'Dieser Termin ist nicht (mehr) in der Liste. Vielleicht betrifft er einen anderen Kader.'}</p></section>`;
       if (t && mitAktionen && t.kannUmtragen && (!t.zusagen || t.zusagen.koepfe)) umtragenBinden(ziel, t, (p, antwort, grund) => terminSpeichern(t, 'um', () => antwortSetzen(t, p, antwort),
         'zusageSetzen', { k: p.k, antwort, grund }));
       if (extrasAlt && $('terminExtras') && extrasAlt.dataset.id === detailId && extrasAlt.querySelector('#formChat')) $('terminExtras').replaceWith(extrasAlt);
@@ -3017,7 +3021,7 @@ function termineLaden(b) {
         : `<h2>${titel}</h2>`;
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
-      ziel.innerHTML = `${auswahl}${hinweiseSperrenFerien(r)}
+      ziel.innerHTML = `${mitAktionen ? anfragenKarte(r, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
@@ -3043,6 +3047,7 @@ function termineLaden(b) {
       gestellt = true;
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
     }
+    anfragenBinden(ziel);   // 0.9.113 (ferien.js)
     if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => mixedDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60 (ferien.js)
     if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
@@ -6419,7 +6424,7 @@ function laufendZeigen(termine) {
     const ziel = $('startLaeuft');
     if (!ziel) { clearInterval(laufendTimer); laufendTimer = null; return; }
     const jetzt = new Date(), heute = isoVon(jetzt), min = jetzt.getHours() * 60 + jetzt.getMinutes() + jetzt.getSeconds() / 60;
-    const laufen = (termine || []).filter((t) => t.datum === heute && !terminAus(t) && minuten(t.beginn) != null && minuten(t.ende) != null
+    const laufen = (termine || []).filter((t) => t.datum === heute && !terminAus(t) && !terminWartet(t) && minuten(t.beginn) != null && minuten(t.ende) != null
       && minuten(t.beginn) <= min && min < minuten(t.ende));
     if (!laufen.length) { ziel.innerHTML = ''; return; }
     ziel.innerHTML = `<section class="karte laeuft"><h2>${laufen.length > 1 ? 'Aktuell laufende Trainings' : 'Aktuell laufendes Training'}</h2>
