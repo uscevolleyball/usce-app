@@ -219,7 +219,7 @@ assert.ok(new Date(r.gueltigBis) - new Date() > 50 * 86400000, 'gilt ~60 Tage');
 assert.strictEqual(call({ aktion: 'einladungPruefen', code: qr }).fehler, 'EINLADUNG');
 r = call({ aktion: 'schnupperPruefen', code: qr });
 assert.ok(r.ok && r.kader.join() === 'Kleinfeld' && r.anzahl === 4, JSON.stringify(r));
-const pers = call({ aktion: 'einladungErstellen', token: toni, kader: ['Kleinfeld'] }).link.split('=')[1];
+const pers = call({ aktion: 'einladungErstellen', token: basti, kader: ['Kleinfeld'] }).link.split('=')[1];
 assert.strictEqual(call({ aktion: 'schnupperPruefen', code: pers }).fehler, 'EINLADUNG');
 
 // 3. Einlösen: nur Name, mehrfach nutzbar
@@ -316,5 +316,29 @@ assert.strictEqual(call({ aktion: 'ich', token: max }).fehler, 'SITZUNG', 'Gast-
 const qrP = call({ aktion: 'probeListe', token: toni }).liste.find(p => p.status === 'Schnupper-QR');
 assert.ok(call({ aktion: 'probeBeenden', token: toni, erstellt: qrP.erstellt }).ok);
 assert.strictEqual(call({ aktion: 'schnupperPruefen', code: qr }).fehler, 'EINLADUNG', 'gelöschter QR gilt nicht mehr');
+
+// 11. 0.9.115: Erwachsene bei Hobby Kraiwiesen: nur die Frage, bestätigt gleich im Schnupperkader
+assert.strictEqual(call({ aktion: 'einladungErstellen', token: toni, kader: ['Hobby Kraiwiesn'] }).fehler, 'ROLLE', 'persönlich nur der Obmann');
+r = call({ aktion: 'einladungErstellen', token: toni, art: 'schnupper', kader: ['Hobby Kraiwiesn'] }); assert.ok(r.ok, JSON.stringify(r));
+const erw = call({ aktion: 'schnupperEinloesen', code: r.link.split('=')[1], vorname: 'Erna', nachname: 'Groß' }).token;
+const gId = call({ aktion: 'ich', token: erw }).benutzer.email;
+const frage = { aktion: 'anmeldungAnlegen', token: erw, selbst: true, frage: true, erwachsen: true, vorname: 'Erna', nachname: 'Groß', email: 'erna@example.org' };
+assert.strictEqual(call(frage).fehler, 'STATUS', 'erst nach dem Schnuppern');
+['p1', 'p2', 'p3', 'p4'].forEach((id, i) => ZU.z.push([id, plus(-8 + 2 * i), 'Hobby Kraiwiesn', 'Groß Erna', gId, 'zu', '', new Date()]));
+r = gastAnzeige(erw); assert.ok(r.anmeldung && r.frage, JSON.stringify(r));
+assert.strictEqual(call(Object.assign({}, frage, { erwachsen: false })).fehler, 'EINGABE', 'unter 18 nur mit Formular');
+assert.strictEqual(call(Object.assign({}, frage, { email: '' })).fehler, 'EINGABE');
+r = call(frage); assert.ok(r.ok && r.wartet, JSON.stringify(r));
+let of = offene()[0]; assert.ok(of.frage && !of.pdf && of.kader.join() === 'Hobby Kraiwiesn', JSON.stringify(of));
+assert.ok(!ml.z.some(z => z[2] === 'Erna'));
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: of.id });
+assert.ok(r.ok && r.kader.join() === 'Hobby Kraiwiesn', JSON.stringify(r));
+assert.ok(ml.z.some(z => z[2] === 'Erna' && z[6] === 'Hobby Kraiwiesn' && z[18] === r.id), 'gleich im Kader');
+assert.ok(B.z.some(z => z && z[2] === 'erna@example.org' && z[3] === 'Spieler' && z[8] === 'Hobby Kraiwiesn' && z[9] === r.id));
+assert.strictEqual(ctx.appErwachsenenKader_(['1LL Mixed']), true); assert.strictEqual(ctx.appErwachsenenKader_(['Kleinfeld', '1LL Mixed']), false); assert.strictEqual(ctx.appErwachsenenKader_([]), false);
+// Nachwuchs kann das Formular nicht mit der Frage umgehen
+r = call({ aktion: 'einladungErstellen', token: toni, art: 'schnupper', kader: ['Kleinfeld'] });
+const kind = call({ aktion: 'schnupperEinloesen', code: r.link.split('=')[1], vorname: 'Kim', nachname: 'Klein' }).token;
+assert.strictEqual(call(Object.assign({}, frage, { token: kind, vorname: 'Kim', nachname: 'Klein' })).fehler, 'EINGABE');
 
 console.log('Backend 0.9.5 Schnupperer: alle Prüfungen bestanden');

@@ -132,9 +132,11 @@ async function testPdf() {
     ich = B;
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8770/#kader'); await page.reload();
-    await page.waitForSelector('#formEinladung');
+    await page.waitForSelector('#probeKarte #knopfSchnupper');
+    ok(!(await page.$('#formEinladung')), name + ': Trainer:in lädt nur zum Schnuppern ein');
     ok(await page.isVisible('text=2/4 Probetrainings') && await page.isVisible('text=Kader fehlt'), name + ': Probe-Liste mit Zähler');
-    await page.click('#formEinladung button[type=submit]');
+    await page.click('#knopfSchnupper'); await page.waitForSelector('#formSchnupper');
+    await page.selectOption('#formSchnupper select', { index: 1 }); await page.click('#formSchnupper button[type=submit]');
     await page.waitForSelector('.qr-box svg');
     ok(true, name + ': QR-Code erzeugt');
     await page.screenshot({ path: `${OUT}/f-${name}-qr.png`, fullPage: true });

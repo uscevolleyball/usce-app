@@ -212,6 +212,8 @@ function appEinladungErstellen_(b, a) {
   var bekannt = appBekannteKader_(o);
   var kader = (Array.isArray(a.kader) ? a.kader : appListe_(a.kader)).map(String).filter(function (k) { return bekannt[k]; });
   var schnupper = a.art === 'schnupper';
+  // 0.9.115 (Basti 27.12.): Trainer:innen laden nur zum Schnuppern ein, die persönliche Einladung ist Sache des Obmanns
+  if (!schnupper && (!appHatRolle_(b, 'obmann') || b.nurLesen)) return appFehler_('ROLLE', 'Persönlich lädt nur der Obmann ein. Als Trainer:in nimmst du den Schnupper-QR.');
   if (schnupper && kader.length !== 1) return appFehler_('EINGABE', 'Bitte genau einen Kader wählen.');
   var token = appZufallsToken_(), jetzt = new Date(), ablauf = new Date(jetzt.getTime() + (schnupper ? APP_SCHNUPPER_TAGE : APP_EINLADUNG_TAGE) * 86400000);
   var lock = LockService.getScriptLock();
@@ -377,7 +379,7 @@ function appGast_(b) {
   var stand = appAnmeldungStand_(o, b.email);   // 0.9.115: { status: offen | abgelehnt }
   var offenAntwort = termine.filter(function (t) { return t.kannZusagen && !t.meineAntwort; }).length;
   return { ok: true, gastId: appGastId_(b.email), kader: b.spielt, besucht: besucht, anzahl: APP_PROBE_ANZAHL,
-    anmeldung: besucht >= APP_PROBE_ANZAHL, anfrage: stand, termine: termine, offenAntwort: offenAntwort, stand: new Date().toISOString() };
+    anmeldung: besucht >= APP_PROBE_ANZAHL, frage: appErwachsenenKader_(b.spielt), anfrage: stand, termine: termine, offenAntwort: offenAntwort, stand: new Date().toISOString() };
 }
 
 /**
@@ -535,7 +537,7 @@ function appProbetrainingsPruefen_() {
         s.getRange(x.zeile, 12).setValue(APP_PROBE_ST.ANMELDUNG);
         s.getRange(x.zeile, 14).setValue(heute);
         out.entwuerfe++;
-        appPushAn_([x.email], { titel: 'Schön, dass du dabei warst!', text: 'Nach ' + n + ' Schnuppertrainings: Bitte jetzt die Anmeldung in der App ausfüllen.', url: './', tag: 'gast-anmeldung' });
+        appPushAn_([x.email], { titel: 'Schön, dass du dabei warst!', text: appErwachsenenKader_(x.kader) ? 'Möchtest du Mitglied werden? Antworte kurz in der App.' : 'Nach ' + n + ' Schnuppertrainings: Bitte jetzt die Anmeldung in der App ausfüllen.', url: './', tag: 'gast-anmeldung' });
         appPushAn_(obmann.concat([x.vonMail]), { titel: 'Schnuppern vorbei: ' + x.name,
           text: n + ' Trainings. Die Anmeldung ist in der App freigeschaltet.', url: './#kader', tag: 'probe-' + x.email });
       } else if (x.status === APP_PROBE_ST.ANMELDUNG && x.entwurf instanceof Date && !(x.erinnert instanceof Date) && !wartet[x.email] && heute - x.entwurf >= 7 * 86400000) {
@@ -768,6 +770,7 @@ function appMeinProfilLesen_(b) {
   if (eltern && m && m.id && !(p.kindQrIds || []).length) p.kindQrIds = [m].concat(r.weitere || []).filter(function (x) { return x && x.id; }).map(function (x) { return x.id; });
   if (e) p.probe = { status: e.status, anzahl: appProbeZaehlen_(o)[b.email] || 0, von: APP_PROBE_ANZAHL, eingeladenVon: e.von };
   p.anfrage = !m && appHatRolle_(b, 'spieler') ? appAnmeldungStand_(o, b.email) : null;   // 0.9.115
+  p.mitgliedFrage = !m && appErwachsenenKader_(b.spielt);
   p.anmeldungOffen = !m && appHatRolle_(b, 'spieler') && !(p.anfrage && p.anfrage.status === 'offen');
   return p;
 }
@@ -868,7 +871,16 @@ function appAnmeldungAnlegen_(b, a) {
     if (b.mitgliedsId) return appFehler_('STATUS', 'Du stehst schon in der Mitgliederliste.');
     einl = appEinladungenLesen_(o).filter(function (x) { return x.email === b.email && x.status !== APP_PROBE_ST.BEENDET; })[0] || null;
     // 0.9.115: Kader und Schnuppertrainings zählt der Server, nicht die App. Ohne passenden Kader wählt ihn der Obmann.
-    kader = (b.spielt.length ? b.spielt : einl ? einl.kader : []).filter(function (k) { return !erlaubt.length || erlaubt.indexOf(k) >= 0; });
+    kader = b.spielt.length ? b.spielt : einl ? einl.kader : [];
+    if (a.frage) {   // Erwachsene bei Mixed und Hobby Kraiwiesen: kein Formular, nur „Ja, ich möchte Mitglied werden“
+      if (!appErwachsenenKader_(kader)) return appFehler_('EINGABE', 'Für diesen Kader bitte das Anmeldeformular ausfüllen.');
+      geb = einl && einl.geb instanceof Date ? einl.geb : null;
+      var h = appHeute_();
+      if (a.erwachsen !== true || (geb && geb > new Date(h.getFullYear() - 18, h.getMonth(), h.getDate()))) return appFehler_('EINGABE', 'Unter 18 bitte das Anmeldeformular ausfüllen.');
+      if (!tel && einl && einl.mobil) tel = String(einl.mobil).replace(/^'/, '');
+      d.frage = true; d.notiz = 'Ohne Formular: 18 oder älter (selbst bestätigt), möchte Mitglied werden.'; pdf = '';
+    }
+    kader = kader.filter(function (k) { return !erlaubt.length || erlaubt.indexOf(k) >= 0; });
     if (!d.mail && !gast) d.mail = b.email;
     var besucht = gast ? appProbeZaehlen_(o)[b.email] || 0 : 0;
     if (gast && besucht < APP_PROBE_ANZAHL) return appFehler_('STATUS', 'Die Anmeldung geht nach ' + APP_PROBE_ANZAHL + ' Schnuppertrainings auf. Bisher sind es ' + besucht + '.');
@@ -969,14 +981,14 @@ function appAnmeldungAnfragen_(o, b, d, geb, tel, kader, pdf, einl) {
     id = alt ? alt.id : 'AN' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
     var f = pdf ? appAnmeldePdfDatei_(pdf, appAnmeldePdfName_('Anmeldung offen', d)) : null;
     appAnmeldungZeile_(o, [id, new Date(), 'offen', b.email, d.nach + ' ' + d.vor, JSON.stringify({ vor: d.vor, nach: d.nach, geb: gebText, tel: tel, mail: d.mail, str: d.str, plz: d.plz, ort: d.ort,
-      notiz: d.notiz, kader: kader, pdf: f ? f.getId() : '' })]);
+      notiz: d.notiz, kader: kader, frage: d.frage ? 1 : undefined, pdf: f ? f.getId() : '' })]);
   } finally {
     lock.releaseLock();
   }
   var von = einl ? [einl.vonMail] : [], obmann = appObmannMails_();
-  appPushAn_(obmann, { titel: 'Anmeldung bestätigen: ' + d.vor + ' ' + d.nach, text: (kader.length ? kader.join(', ') + '. ' : '') + 'Bitte prüfen, erst danach ist das Kind oder die Person Mitglied.', url: './#mitglieder', tag: 'anmeldung-' + id });
-  appPushAn_(von.filter(function (e) { return obmann.indexOf(e) < 0 && e !== b.email; }), { titel: 'Anmeldung eingereicht: ' + d.vor + ' ' + d.nach, text: 'Sie wartet auf die Bestätigung vom Obmann.', url: './#kader', tag: 'anmeldung-' + id });
-  return { ok: true, wartet: true, email: d.mail, text: 'Danke! Die Anmeldung von ' + d.vor + ' ist beim Obmann. Sobald er sie bestätigt, geht es in der App weiter.' };
+  appPushAn_(obmann, { titel: (d.frage ? 'Möchte Mitglied werden: ' : 'Anmeldung bestätigen: ') + d.vor + ' ' + d.nach, text: (kader.length ? kader.join(', ') + '. ' : '') + 'Bitte prüfen, erst danach ist das Kind oder die Person Mitglied.', url: './#mitglieder', tag: 'anmeldung-' + id });
+  appPushAn_(von.filter(function (e) { return obmann.indexOf(e) < 0 && e !== b.email; }), { titel: (d.frage ? 'Möchte Mitglied werden: ' : 'Anmeldung eingereicht: ') + d.vor + ' ' + d.nach, text: 'Sie wartet auf die Bestätigung vom Obmann.', url: './#kader', tag: 'anmeldung-' + id });
+  return { ok: true, wartet: true, email: d.mail, text: 'Danke! ' + (d.frage ? 'Deine Anfrage' : 'Die Anmeldung von ' + d.vor) + ' ist beim Obmann. Sobald er sie bestätigt, geht es in der App weiter.' };
 }
 
 /** Offene Anmeldungen für den Obmann, mit Hinweis auf Mitglieder und Zugänge unter derselben E-Mail-Adresse. */
@@ -987,7 +999,7 @@ function appAnmeldungenOffen_(o) {
   return offen.map(function (x) {
     var d = x.d, konto = d.mail && d.mail !== x.zugang ? nutzer.filter(function (u) { return u.email === d.mail; })[0] : null, e = einl.filter(function (y) { return y.email === x.zugang && y.status !== APP_PROBE_ST.BEENDET; })[0], doppelt = appAnmeldungDoppelt_(liste, d, d.geb);
     return { id: x.id, am: x.am instanceof Date ? appIso_(x.am) : '', vorname: d.vor, nachname: d.nach, geburtsdatum: d.geb, kader: d.kader || [], mobil: d.tel, email: d.mail,
-      adresse: [d.str, [d.plz, d.ort].filter(String).join(' ')].filter(String).join(', '), notiz: d.notiz, pdf: !!d.pdf, eingeladenVon: e ? e.von : '', konto: konto ? konto.name : '',
+      adresse: [d.str, [d.plz, d.ort].filter(String).join(' ')].filter(String).join(', '), notiz: d.notiz, frage: !!d.frage, pdf: !!d.pdf, eingeladenVon: e ? e.von : '', konto: konto ? konto.name : '',
       familie: d.mail ? liste.filter(function (m) { return appEmail_(m.email) === d.mail; }).map(function (m) { return m.vorname + ' ' + m.nachname + (m.status === 'Inaktiv' ? ' (inaktiv)' : ''); }) : [],
       doppelt: doppelt ? doppelt.id || 'ohne ID' : '' };
   });
@@ -1002,36 +1014,43 @@ function appAnmeldungPdf_(b, a) {
   catch (err) { return appFehler_('DATEI', 'Das Formular liegt nicht mehr im Vereins-Drive.'); }
 }
 
-/** a: id, ablehnen (true = nicht bestätigen). Der Kader kommt danach als eigene Aufgabe (Basti 27.12.: „Nicht zugewiesen“), der aus dem QR-Code wird vorgeschlagen. */
+/** Gruppen für Erwachsene (Mixed, Hobby Kraiwiesen): dort nur die Frage, ob man Mitglied werden will (Basti 27.12.). Unter 18 gilt auch dort das Formular. */
+function appErwachsenenKader_(kader) { return !!(kader || []).length && kader.every(function (k) { return /mixed|hobby/i.test(k); }); }
+
+/**
+ * a: id, ablehnen (true = nicht bestätigen). Nach dem Formular kommt der Kader als eigene Aufgabe („Nicht zugewiesen“), der aus dem QR-Code wird
+ * vorgeschlagen. Erwachsene (d.frage) kommen mit der Bestätigung gleich in den Kader, in dem sie geschnuppert haben.
+ */
 function appAnmeldungEntscheiden_(b, a) {
   if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Anmeldungen bestätigt nur der Obmann.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
-  var lock = LockService.getScriptLock(), x, d, r, von = '', neuB = null, konto = false;
+  var lock = LockService.getScriptLock(), x, d, r, von = '', neuB = null, konto = false, direkt = [];
   lock.waitLock(30000);
   try {
     x = appAnmeldungen_(o).filter(function (y) { return y.id === String(a.id || ''); })[0];
     if (!x || x.status !== 'offen') return appFehler_('STATUS', 'Diese Anmeldung ist schon erledigt. Bitte neu laden.');
     d = x.d;
+    if (d.frage) direkt = d.kader || [];
     if (a.ablehnen) {
       if (d.pdf) { try { DriveApp.getFileById(d.pdf).setTrashed(true); } catch (err) { console.error('anmeldung pdf: ' + (err && err.message || err)); } }
       appAnmeldungZeile_(o, [x.id, x.am, 'abgelehnt', x.zugang, x.name, JSON.stringify({ vor: d.vor, nach: d.nach })]);
     } else {
-      r = appAnmeldungEintragen_(o, d, d.geb ? appDeDatum_(d.geb) : null, d.tel, [], ' (selbst, bestätigt von ' + b.name + ')', d.pdf ? function (name) {
+      r = appAnmeldungEintragen_(o, d, d.geb ? appDeDatum_(d.geb) : null, d.tel, direkt, ' (selbst, bestätigt von ' + b.name + ')', d.pdf ? function (name) {
         try { var f = DriveApp.getFileById(d.pdf); f.setName(name); return f; } catch (err) { console.error('anmeldung pdf: ' + (err && err.message || err)); return null; }
       } : null);
       if (!r.ok) return r;
       appTab_(APP_TAB_ANMELDUNG).deleteRow(x.zeile);   // gleich danach: Bricht der Rest ab, kann niemand doppelt bestätigen
-      appKaderVorschlagMerken_(o, r.id, d.kader || []);
+      if (!direkt.length) appKaderVorschlagMerken_(o, r.id, d.kader || []);
       var u = appAlleBenutzer_().filter(function (y) { return y.email === x.zugang; })[0];
       var einl = appEinladungenLesen_(o).filter(function (y) { return y.email === x.zugang && y.status !== APP_PROBE_ST.BEENDET; })[0] || null;
       von = einl ? einl.vonMail : '';
       if (u && appIstGast_(u.email)) {
-        neuB = appGastUmstellen_(o, u, d.mail, r.id, [], einl);
+        neuB = appGastUmstellen_(o, u, d.mail, r.id, direkt, einl);
         konto = !neuB;
       } else if (u) {
         var s = appTab_(APP.TAB_BENUTZER);
         s.getRange(u.zeile, 10).setValue(appListe_(u.mitgliedsId).concat([r.id]).join(', '));
-        if (u.rollen.join() === 'spieler' && !appListe_(u.mitgliedsId).length) s.getRange(u.zeile, 9).setValue('');   // Kader vom Schnuppern; Geschwister und Trainer:innen behalten ihre
+        if (!direkt.length && u.rollen.join() === 'spieler' && !appListe_(u.mitgliedsId).length) s.getRange(u.zeile, 9).setValue('');   // Kader vom Schnuppern; Geschwister und Trainer:innen behalten ihre
         if (einl) appEinladungTab_(o).getRange(einl.zeile, 12).setValue(APP_PROBE_ST.MITGLIED);
       }
     }
@@ -1043,11 +1062,12 @@ function appAnmeldungEntscheiden_(b, a) {
     return { ok: true, text: 'Abgelehnt. ' + d.vor + ' ' + d.nach + ' steht nicht in der Mitgliederliste.' };
   }
   if (d.mail) { try { appKartenKern_(true); } catch (err) { console.error('anmeldung zugang: ' + (err && err.message || err)); } }
-  appPushAn_([x.zugang, d.mail], { titel: 'Willkommen im Verein!', text: 'Die Anmeldung von ' + d.vor + ' ist bestätigt. Der Obmann teilt jetzt noch den Kader zu.' + (konto ? ' Bitte mit ' + d.mail + ' in der App anmelden.' : ''), url: './', tag: 'anmeldung-' + x.id });
+  appPushAn_([x.zugang, d.mail], { titel: 'Willkommen im Verein!', text: 'Die Anmeldung von ' + d.vor + ' ist bestätigt' + (direkt.length ? ' (' + direkt.join(', ') + ').' : '. Der Obmann teilt jetzt noch den Kader zu.') + (konto ? ' Bitte mit ' + d.mail + ' in der App anmelden.' : ''), url: './', tag: 'anmeldung-' + x.id });
   if (appIstGast_(x.zugang)) appPushUmziehen_(x.zugang, neuB ? neuB.email : '');
-  appNeuAnmeldung_(d.vor + ' ' + d.nach, 'Neues Mitglied · ' + r.id + '. Steht jetzt in der Mitgliederliste, der Kader wird noch zugewiesen.', [b.email, von]);
-  if (von && appObmannMails_().indexOf(von) < 0) appPushAn_([von], { titel: 'Neues Mitglied: ' + d.vor + ' ' + d.nach, text: 'Der Obmann hat die Anmeldung bestätigt und teilt noch den Kader zu.', url: './#kader', tag: 'anmeldung-' + x.id });
-  return { ok: true, id: r.id, text: d.vor + ' ' + d.nach + ' ist jetzt Mitglied (' + r.id + '). Bitte noch den Kader zuweisen.' + (konto ? ' Verknüpft mit dem Zugang ' + d.mail + '.' : '') };
+  appNeuAnmeldung_(d.vor + ' ' + d.nach, 'Neues Mitglied · ' + (direkt.length ? direkt.join(', ') + ' · ' : '') + r.id + '. Steht jetzt in der Mitgliederliste' + (direkt.length ? '.' : ', der Kader wird noch zugewiesen.'), [b.email, von]);
+  if (von && appObmannMails_().indexOf(von) < 0) appPushAn_([von], { titel: 'Neues Mitglied: ' + d.vor + ' ' + d.nach, text: direkt.length ? direkt.join(', ') + '. Der Obmann hat die Anmeldung bestätigt.' : 'Der Obmann hat die Anmeldung bestätigt und teilt noch den Kader zu.', url: './#kader', tag: 'anmeldung-' + x.id });
+  if (direkt.length) appKaderZugang_(o, [{ id: r.id, vorname: d.vor, kader: direkt }]);
+  return { ok: true, id: r.id, kader: direkt, text: d.vor + ' ' + d.nach + ' ist jetzt Mitglied (' + r.id + (direkt.length ? ', ' + direkt.join(', ') + ').' : '). Bitte noch den Kader zuweisen.') + (konto ? ' Verknüpft mit dem Zugang ' + d.mail + '.' : '') };
 }
 
 /** Kader aus QR-Code/Einladung für die Zuweisung merken ({ Mitglieds-ID: [Kader] }). Wer schon einen Kader hat, fällt dabei heraus. */
