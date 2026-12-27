@@ -314,11 +314,13 @@ const THEMEN = [
       'Sperren aus Gemeinde-Mails kommen automatisch – mit „abhaken“ bestätigst du sie.'],
     tour: [{ seite: 'hallen', ansicht: 'obmann', ziel: '#formSperre', text: 'Neue Hallensperre eintragen.' }] },
   { id: 'o-mitglieder', kapitel: 'obmann', titel: 'Mitglieder, Kader, Familien', seiten: ['mitglieder'],
-    text: ['Reiter <strong>Mitglieder</strong>: Kader wählen, Person antippen → Kader-Häkchen, Stammdaten, Status ändern (landet in der Memberlist).',
+    text: ['Reiter <strong>Mitglieder</strong>: Jeder Kader hat eine eigene Karte. Antippen zeigt alle Namen.',
+      '<strong>Kader umstellen</strong>: Person antippen. Im Menü schaltest du die Kader ein oder aus (mehrere sind möglich) und tippst auf <strong>Kader speichern</strong>. Die Änderung steht sofort in der Memberlist, der neue Kader bekommt eine Nachricht. Unter „Daten, Beitrag und Zugang“ findest du Telefon, Zahlungen und Stammdaten.',
+      'Wer keinen Kader hat, steht ganz oben unter <strong>„Nicht zugewiesen“</strong>, zum Beispiel neue oder reaktivierte Mitglieder. Sind alle zugewiesen, fehlt die Karte.',
       'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail).',
-      'Will jemand nach einer Pause wieder mitmachen, steht oben <strong>„Reaktivierung bestätigen“</strong>: Kader prüfen und bestätigen (oder ablehnen). Erst danach sieht das Mitglied wieder alles. Neuanmeldungen und Inaktiv-Meldungen stehen 7 Tage auf deiner Startseite.',
+      'Will jemand nach einer Pause wieder mitmachen, steht die Person oben unter <strong>„Nicht zugewiesen“</strong> mit „möchte wieder mitmachen“: antippen, Kader prüfen und bestätigen (oder ablehnen). Erst danach sieht das Mitglied wieder alles. Neuanmeldungen und Inaktiv-Meldungen stehen 7 Tage auf deiner Startseite.',
       'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
-    tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader.' }] },
+    tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader. Karte antippen, dann die Person.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
     text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14/U16/U18 LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
       'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
@@ -777,7 +779,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.113', woche: '2026-12-21', punkte: [
+  { version: '0.9.114', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -820,6 +822,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Kader umstellen: Unter „Mitglieder“ hat jeder Kader eine eigene Karte. Person antippen, Kader ein- oder ausschalten, speichern. Wer keinen Kader hat, steht ganz oben unter „Nicht zugewiesen“.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Einkauf freigeben: Will Mama oder Papa zum ersten Mal im Fanshop einkaufen, steht das bei „Zu erledigen“. Unter „Mitglieder“ tippst du einmal auf Ja oder Nein.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Elternteil bestätigen: Nennt jemand ein Kind, das mit einer anderen E-Mail-Adresse angemeldet ist, prüfst du das unter „Mitglieder“ und verknüpfst die beiden.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Camp anlegen: Unter „Beiträge & Camp“ → „Camp“ trägst du Zeitraum, Ort, Plätze und Anmeldeschluss ein, wählst Kader und Trainer:innen und schreibst deine Nachricht. „Camp ausschreiben“ öffnet die Anmeldung und verständigt alle Gewählten.', thema: 'o-camp' },

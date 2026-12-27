@@ -128,10 +128,10 @@ const NUR = process.argv[4];   // optional nur eine Variante, z. B. iphone-hell
     ok(!page.fehler.length, `${n}: keine Skriptfehler (Mitglied) ` + page.fehler.join('|')); await page.context().close();
 
     // Obmann: Reaktivierung, Buffet am Spieltag
-    WARTET = true; page = await seite(browser, g, 'obmann', { 'usce.thema': thema }); await page.gehe('mitglieder', '#reaktiviert');
-    ok(/Reaktivierung bestätigen/.test(await page.textContent('#reaktiviert h2')), `${n}: Reaktivierung bestätigen`); await page.bild('reaktiv-' + n);
+    WARTET = true; page = await seite(browser, g, 'obmann', { 'usce.thema': thema }); await page.gehe('mitglieder', '#nichtZugewiesen');
+    ok(/möchte wieder mitmachen/.test(await page.textContent('#nichtZugewiesen')), `${n}: Reaktivierung bestätigen`); await page.click('#nichtZugewiesen .mg-person'); await page.bild('reaktiv-' + n);
     await page.click('[data-ablehnen]'); ok(!aufrufe.some((a) => a.aktion === 'reaktivZuweisen') && /Wirklich/.test(await page.textContent('[data-ablehnen]')), `${n}: Ablehnen fragt nach`);
-    await page.click('#reaktiviert [type=submit]'); await page.waitForFunction(() => /ist jetzt in/.test(document.querySelector('#reaktiviert .meldung').textContent));
+    await page.click('.mg-form [type=submit]'); await page.waitForFunction(() => /ist jetzt in/.test((document.querySelector('.kurz-meldung') || {}).textContent));
     const rz = aufrufe.find((a) => a.aktion === 'reaktivZuweisen'); ok(rz.kader.join() === 'Kleinfeld' && !rz.ablehnen, `${n}: bestätigt mit früherem Kader`);
     await page.gehe('spieltage', '.st-buffet'); ok(await page.$$eval('.st-eintrag', (l) => /einteilen/.test(l[0].textContent) && /Buffet: Kleinfeld/.test(l[1].textContent) && !l[2].querySelector('.st-buffet')), `${n}: Buffet nur bei Heimspielen`);
     ok(await passt(page), `${n}: Spieltage laufen nicht über`); await page.bild('spieltage-' + n);
