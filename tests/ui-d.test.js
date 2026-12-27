@@ -89,7 +89,7 @@ const termine = (a) => {
     ok(aufrufe.some(a => a.aktion === 'assistenz' && a.namen.join() === 'Zöschg Jakob,Huber Sepp'), name + ': Assistenz gesendet');
 
     // Obmann: Rückblick mit Hervorhebung, keine Aktionen
-    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('.bw-dialog'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForSelector('.bw-dialog', { state: 'detached' });
     await page.evaluate(() => { location.hash = '#termine'; });
     await page.waitForSelector('#termineListe'); await page.evaluate(() => vergangenesZeigen()); await page.waitForSelector('.tk[data-termin=e2]');
     ok(!(await page.$('#termineInhalt form')), name + ': Obmann-Ansicht ohne Formulare');
