@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.112',
+  VERSION: '0.9.113',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -251,10 +251,11 @@ function appAusfuehren_(a) {
     case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
     case 'ferienSerie': return appMitSitzung_(a.token, function (b) { return appFerienSerie_(b, a); });   // 0.9.73
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
-    case 'reiheAnlegen': return appMitSitzung_(a.token, function (b) { return appReiheAnlegen_(b, a); });   // 0.9.112
+    case 'reiheAnlegen': return appMitSitzung_(a.token, function (b) { return appAnfrageMelden_(b, appReiheAnlegen_(b, a)); });   // 0.9.112, Serien von Trainer:innen gehen seit 0.9.113 zuerst an den Obmann
+    case 'terminAnfrage': return appMitSitzung_(a.token, function (b) { return appAnfrageBearbeiten_(b, a); });   // 0.9.113
     case 'reiheLoeschen': return appMitSitzung_(a.token, function (b) { return appReiheLoeschen_(b, a); });
     case 'terminSerie': return appMitSitzung_(a.token, function (b) { return appTerminSerie_(b, a); });   // 0.9.110
-    case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appMixedSpeichern_(b, a); });   // 0.9.60
+    case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appAnfrageMelden_(b, appMixedSpeichern_(b, a)); });   // 0.9.60
     case 'mixedLoeschen': return appMitSitzung_(a.token, function (b) { return appMixedLoeschen_(b, a); });
     case 'teameventSpeichern': return appMitSitzung_(a.token, function (b) { return appTeameventSpeichern_(b, a); });   // 0.9.78
     case 'teameventLoeschen': return appMitSitzung_(a.token, function (b) { return appTeameventLoeschen_(b, a); });
@@ -1022,6 +1023,7 @@ function appTermine_(b, a) {
     if (!t.vergangen) termine.push(t);
     else if (modus === 'obmann' || saison) rueckblick.push(t);
   });
+  if (typeof appAnfrageTermine_ === 'function') appAnfrageTermine_(o, b, bis, modus).forEach(function (t) { termine.push(t); });   // 0.9.113: wartet auf den Obmann, ausgegraut
   var sortieren = function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); };
   termine.sort(sortieren);
   rueckblick.sort(sortieren).reverse();
@@ -1042,7 +1044,10 @@ function appTermine_(b, a) {
   if (!spieler && (appHatRolle_(b, 'trainer') || alle)) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
-    if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // „+ Termin“
+    if (mixedDarf) {   // „+ Termin“, fragen (0.9.113): bezahlte Termine und Serien bestätigt der Obmann
+      r.mixed = appMixedAuswahl_(o); r.mixed.fragen = !appHatRolle_(b, 'obmann');
+      r.anfragen = appAnfragenListe_(o, b, modus === 'obmann');
+    }
     if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
     r.assistentenListe = gruppen.assistenten;
     r.ohneTraining = gruppen.ohne;
@@ -3854,7 +3859,7 @@ function appIcsText_(tok, p) {
     if (!fan) try { zusagen = appZusagenLesen_(o); } catch (x) { zusagen = {}; }
     var heute = appHeute_(), ab = new Date(heute.getTime() - 14 * 864e5), bis = new Date(heute.getTime() + APP_ICS_TAGE * 864e5);
     if (art === 'meine') {
-      termine = appTermine_(b, { tage: APP_ICS_TAGE, spieler: !appHatRolle_(b, 'trainer') && appHatRolle_(b, 'spieler') }).termine;
+      termine = appTermine_(b, { tage: APP_ICS_TAGE, spieler: !appHatRolle_(b, 'trainer') && appHatRolle_(b, 'spieler') }).termine.filter(function (t) { return t.status !== 'angefragt'; });
     } else if (art === 'kader') {
       appZeilen_(o, 'Termine', 14).forEach(function (z) {
         var iso = appIsoAusDe_(z[1]);

@@ -477,6 +477,7 @@ function mixedDialog(t, r, tag) {
       <p class="hinweis klein">Ferientrainings vom Obmann haben Vorrang. Ist die Halle schon belegt oder jemand gleichzeitig eingeteilt, sagt es die App beim Speichern.</p>
       ${!neu && terminAus(t) ? `<p class="hinweis klein warn-text">Dieses Training ist ${esc(t.status)}${t.grund ? ` (${esc(t.grund)})` : ''}. Speichern setzt es wieder auf „geplant“.</p>` : ''}
       <p class="meldung" role="status" aria-live="polite"></p>
+      <p class="mx-anfrage" hidden>Der Obmann prüft und bestätigt diesen Termin. Bitte frag vorher bei ihm nach, ob die Halle frei ist. Bis zur Bestätigung steht er grau im Kalender.</p>
       <button type="submit" class="pb-knopf fe-speichern">${ikon(neu ? 'plus' : 'haken', 20)} ${neu ? 'Eintragen' : 'Speichern'}</button>
       ${neu ? '' : `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-mx-weg>${ikon('weg', 18)} Löschen</button></div>`}</form>`;
   document.body.appendChild(d);
@@ -498,6 +499,9 @@ function mixedDialog(t, r, tag) {
     if (!v.frei && kz.nextElementSibling === hz) kz.before(hz); else if (v.frei && kz.previousElementSibling === hz) kz.after(hz);
     fo.querySelector('.mx-keys legend').textContent = v.frei ? 'Trainer:innen 🔑' : 'Weitere Trainer:innen';
     personen.forEach((x) => { x.closest('label').hidden = !v.frei && x.value === fo.haupt.value; });
+    const fragt = !!(m.fragen && (v.bezahlt || (reihe && fo.serie.value))), sp = fo.querySelector('.fe-speichern');   // 0.9.113: geht zuerst an den Obmann
+    fo.querySelector('.mx-anfrage').hidden = !fragt;
+    if (fragt) sp.lastChild.textContent = ' Beim Obmann anfragen'; else if (!s || s.frei.length < 2) sp.lastChild.textContent = neu ? ' Eintragen' : ' Speichern';
     fo.querySelector('.mx-info').textContent = [reihe && fo.serie.value && 'Eine Serie kommt als neue Zeile in den Tab „Trainings“ des Obmanns. In den Ferien und an Feiertagen entfällt sie.', v.bezahlt && 'Die Stunden kommen in die PRAE der Trainer:innen.'].filter(Boolean).join(' ');
     fo.querySelector('.mx-keys-text').textContent = !v.frei ? 'Freiwillig: wer noch mittrainiert (2. Trainer:in, Assistenz).' : v.weitere ? 'Wer hat den Hallenschlüssel? Eine oder mehrere Personen anhaken.' : 'Wer hat den Hallenschlüssel? Sind hier Personen angehakt, stehen sie statt der Haupttrainer:in im Termin.';
   };
@@ -539,6 +543,11 @@ function mixedDialog(t, r, tag) {
       return;
     }
     cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae');
+    if (x.anfrage) {
+      zu(); if ($('seite').dataset.seite === 'termine') termineStill();
+      if ((x.nicht || []).length) serieErgebnis(x.text, x.nicht, []); else kurzMeldung('✓ ' + x.text);
+      return;
+    }
     if (aktion === 'reiheAnlegen') {
       zu(); nachher(x.erster);
       if ((x.nicht || []).length || (x.hinweise || []).length) serieErgebnis(x.text, x.nicht || [], x.hinweise || []); else kurzMeldung('✓ ' + x.text);
@@ -577,6 +586,43 @@ function mixedDialog(t, r, tag) {
     senden('mixedLoeschen', { id: t.id });
   });
   d.showModal();
+}
+
+// ── 0.9.113 (Basti 27.12.): Bezahlte Termine und Serien bestätigt der Obmann ──
+
+/** Karte oben im Reiter Termine: beim Obmann alle offenen Anfragen, sonst die eigenen. */
+function anfragenKarte(r, obmann) {
+  const liste = r.anfragen || [];
+  if (!liste.length) return '';
+  const tag = (x) => (x.wochentage ? `${x.wochentage.map((w) => FE_TAG[w]).join(' und ')}, ${feTag(x.datum)} bis ${feTag(x.bis)}${x.anzahl ? ` (${x.anzahl} ${x.anzahl === 1 ? 'Termin' : 'Termine'})` : ''}` : datumText(x.datum));
+  return `<section class="karte karte-hinweis karte-anfragen"><h2>${obmann ? 'Termine bestätigen' : 'Deine Terminanfragen'}</h2>${liste.map((x) => `<form class="vt-anfrage ta-anfrage" data-id="${esc(x.id)}">
+      <strong>${esc(x.training)}${x.kader && x.kader !== x.training ? ` · ${esc(x.kader)}` : ''}</strong>
+      <span>${x.art === 'reihe' ? 'Serie: ' : x.art === 'aendern' ? 'Änderung: ' : ''}${esc(tag(x))} · ${esc(x.beginn)}–${esc(x.ende)}</span>
+      ${x.bisher ? `<span class="hinweis klein">Bisher: ${esc(x.bisher)}</span>` : ''}
+      <span class="hinweis klein">${esc([x.ort, x.trainer].filter(Boolean).join(' · '))}</span>
+      ${obmann ? `<span class="hinweis klein">Angefragt von ${esc(x.wer)}.${x.bezahlt ? ' Zählt in die PRAE.' : ''}${x.art === 'reihe' ? ' Neue Zeile im Tab „Trainings“.' : ''}</span>
+      <div class="ta-knoepfe"><button type="submit" class="pb-knopf"><span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ta-nein><span>Ablehnen</span></button></div>
+      <div class="ta-grund" hidden><label>Grund (optional) <input name="grund" maxlength="200" autocomplete="off" placeholder="z. B. Halle ist belegt"></label><button type="button" class="pb-knopf fe-rot" data-ta-weg="nein"><span>Ablehnen und benachrichtigen</span></button></div>`
+    : x.status === 'offen' ? '<span class="hinweis klein">Wartet auf die Bestätigung vom Obmann.</span><button type="button" class="pb-knopf pb-knopf-umriss" data-ta-weg="zurueck"><span>Zurückziehen</span></button>'
+      : `<span class="warn-text">Nicht bestätigt${x.grund ? `: ${esc(x.grund)}` : '. Bitte melde dich beim Obmann.'}</span>`}
+      <p class="meldung" role="status" aria-live="polite"></p></form>`).join('')}</section>`;
+}
+
+function anfragenBinden(ziel) {
+  ziel.querySelectorAll('.ta-anfrage').forEach((f) => {
+    const senden = async (was) => {
+      const x = await schreibAnfrage(f, 'terminAnfrage', { id: f.dataset.id, was, grund: f.grund && was === 'nein' ? f.grund.value.trim() : '' }, null, 90000);
+      if (x.fehler === 'SITZUNG' || (!x.ok && x.fehler !== 'STATUS')) return;   // z. B. Halle inzwischen belegt: Meldung bleibt stehen, Ablehnen geht weiter
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae', 'news-obmann');
+      if ((x.nicht || []).length || (x.hinweise || []).length) serieErgebnis(x.text, x.nicht || [], x.hinweise || []); else kurzMeldung((x.ok ? '✓ ' : '') + x.text, !x.ok);
+      if ($('seite').dataset.seite !== 'termine') return;
+      if (/^ANF\|/.test(seitenZusatz || '')) location.hash = '#termine' + (x.id ? '/' + encodeURIComponent(x.id) : ''); else termineStill();
+    };
+    f.addEventListener('submit', (e) => { e.preventDefault(); if (f.querySelector('.ta-grund') && !f.querySelector('.ta-grund').hidden) return; senden('ja'); });
+    const nein = f.querySelector('[data-ta-nein]');
+    if (nein) nein.addEventListener('click', () => { const g = f.querySelector('.ta-grund'); g.hidden = !g.hidden; nein.lastChild.textContent = g.hidden ? 'Ablehnen' : 'Doch nicht'; f.querySelector('[type=submit]').hidden = !g.hidden; if (!g.hidden) f.grund.focus(); });
+    f.querySelectorAll('[data-ta-weg]').forEach((k) => k.addEventListener('click', () => senden(k.dataset.taWeg)));
+  });
 }
 
 /** 0.9.112: „Serie löschen“ im Termin – nur Serien, die über die App angelegt wurden (t.kannReihe). Zweimal tippen. */
