@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.110',
+  VERSION: '0.9.111',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -161,6 +161,7 @@ function appZaehlerNeu_(namen) {
 function appNeuLesen_(b) {
   if (!appHatRolle_(b, 'obmann') && b.rollen.indexOf('vorstand') < 0) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
   try { appFerienKaderAbgleich_(); } catch (x) { console.error('Ferien-Kader: ' + (x && x.message || x)); }   // 0.9.69
+  try { appMixedVerknuepfen_(); } catch (x) { console.error('Mixed verknüpfen: ' + (x && x.message || x)); }   // 0.9.111
   CacheService.getScriptCache().removeAll(['obm', 'praefrei', 'kassa', 'kassabelege', 'insta:liste', 'pr:' + appHash_(b.email), 'prb:' + appHash_(b.email)]);
   appZaehlerNeu_(['gen', 'bgen', 'pfgen']);
   return { ok: true };
@@ -884,13 +885,13 @@ function appTermine_(b, a) {
     if (!t.datum) return false;
     if (/^Ferientraining/i.test(t.quelle)) { t.ferientraining = true; t.farbe = appFerienFarbe_(ferienVorlagen, t.training, t.kader); }   // 0.9.59
     var mixedApp = mixedDarf && APP_MIXED_RE.test(t.quelle), mixedMein = mixedApp && appMixedMeins_(b, t);   // in der App angelegt: selbst oder (Mixed) vom Mixed-Team
+    var sp = appSpielerTraining_(t), ausApp = APP_MIXED_RE.test(t.quelle);
     delete t.quelle;
     appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
     if (d < ab || d > bis) return false;
     var vergangen = d < heute;
-    var sp = appSpielerTraining_(t);
-    t.trainer = funktionen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)] || appTrainerOhneFunktion_(t);
+    t.trainer = sp && ausApp ? appTrainerOhneFunktion_(t) : funktionen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)] || appTrainerOhneFunktion_(t);
     // Haupttrainer:in steht im Termin selbst (kann von Hand geändert sein) → immer daraus
     t.trainer = [{ funktion: 'Haupttrainer:in', name: t.haupt }].concat(t.trainer.filter(function (x) { return x.funktion !== 'Haupttrainer:in'; }))
       .filter(function (x) { return x.name; });
@@ -925,7 +926,7 @@ function appTermine_(b, a) {
     t.grundAnzeige = sp && ich.length ? 'verantwortlich' : binHaupt ? 'haupt' : binErsatz ? 'ersatz' : binAssistenz ? 'assistenz'
       : ich.length && b.coTrainings ? 'co' : kaderTreffer || mixedMein ? 'kader' : '';
     // Obmann: alle; ist schon jemand dazu eingeteilt, bleibt ihm „Termin bearbeiten“
-    if (mixedApp && !vergangen && (mixedMein || binHaupt || (appHatRolle_(b, 'obmann') && !appFerienFest_(e, t.haupt)))) t.kannMixed = true;
+    if (mixedApp && !vergangen && (mixedMein || binHaupt || (sp && ich.length) || (appHatRolle_(b, 'obmann') && !appFerienFest_(e, t.haupt)))) t.kannMixed = true;
     t.meineFunktion = ich.join(', ');
     t.meins = spieler ? spielTreffer : !!t.grundAnzeige;
     var geplant = t.status === 'geplant';
@@ -1776,7 +1777,7 @@ function appTerminAbsagen_(b, a) {
   }
   // 0.9.75 (Basti 23.12.): Die Trainerdateien laufen immer mit dem Plan mit, bei allen, die das Training leiten oder begleiten
   var hinweis = '', selbst = appNorm_(t[9]) === appNorm_(b.name);
-  if (selbst && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund, t);
+  if (selbst && b.trainerDatei && !appSpielerTraining_({ training: t[5], kader: t[6], halle: t[8], quelle: t[14] })) hinweis = appAusfallVermerken_(b, t[1], t[3], t[4], 'Abgesagt: ' + t[5] + ' – ' + grund, t);
   t = t.slice(); t[12] = grund;
   appPlanSofort_(o, t, es, 'aus');
   appCacheNachSchreiben_(b);
@@ -1786,7 +1787,7 @@ function appTerminAbsagen_(b, a) {
 
 /** 0.9.75: Ausfall gleich in die Trainerdateien; klappt es nicht, holt es der Abgleich (appPlanAbgleich_) nach. */
 function appPlanSofort_(o, w, e, art) {
-  if (typeof appPlanAusfall_ !== 'function' || !(w[1] instanceof Date) || appSpielerTraining_({ training: w[5], kader: w[6] })) return;
+  if (typeof appPlanAusfall_ !== 'function' || !(w[1] instanceof Date) || appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] })) return;
   try { appPlanAusfall_(appTrainerDateien_(o), { w: w, art: art }, e); } catch (x) { console.error('Trainerdateien: ' + (x && x.message || x)); }
 }
 
@@ -2423,6 +2424,7 @@ function appGen_() { return (appVorratAn_() ? appZaehler_().gen : CacheService.g
 // Zu-/Absagen der Spieler:innen stehen im Tab "App-Zusagen".
 // Trainings mit APP_SPIELER_RE (Hobby Kraiwiesen) haben keine Trainer:innen im Nachwuchs-Sinn, sondern
 // Verantwortliche mit Hallenschlüssel: dürfen absagen, keine Vertretung/Assistenz/PRAE.
+// 0.9.111 (Basti 27.12.): ebenso Mixed-Trainings aus der App, bei denen Trainer:innen mit Schlüssel angehakt sind (Quelle „Mixed-Training (App, Schlüssel) · …“).
 
 var APP_RUECKBLICK_TAGE = 14;
 
@@ -2437,7 +2439,10 @@ var APP_ASSISTENZ_MAX = 3;
 var APP_TAB_ZUSAGEN = 'App-Zusagen';
 var APP_KOPF_ZUSAGEN = ['Termin-ID', 'Datum', 'Training', 'Name', 'E-Mail', 'Antwort', 'Kommentar', 'Zeitpunkt', 'Grund', 'Spätmeldung'];   // Grund seit 0.9.8, Spätmeldung seit 0.9.14
 
-function appSpielerTraining_(t) { return APP_SPIELER_RE.test(String(t.training || '') + ' ' + String(t.kader || '')); }
+// Ebenso Mixed in der VS Kraiwiesen laut Tab „Trainings“: Haupttrainer:in, 2. Trainer:in und Ersatz dort sind die mit Schlüssel.
+var APP_KEY_RE = /^Mixed-Training \(App, Schlüssel\)/i;
+function appSpielerTraining_(t) { return APP_SPIELER_RE.test(String(t.training || '') + ' ' + String(t.kader || '')) || APP_KEY_RE.test(String(t.quelle || ''))
+  || (String(t.halle || '').trim().toUpperCase() === 'VSK' && /^(?!ferien).*mixed/i.test(String(t.training || '')) && !APP_MIXED_RE.test(String(t.quelle || ''))); }
 
 /** Hat der Termin (t.datum ISO, t.beginn "hh:mm") schon begonnen? Uhrzeit in Wien. */
 function appTerminBegonnen_(t) {
@@ -2614,7 +2619,7 @@ function appFerienZeitWeg_(gb, gz, beginn, ende) {
 
 /** Zeit eines Ferientrainings (w = Termin-Zeile) im Gruppenblatt wieder dazunehmen (dazu) oder herausnehmen → gefunden? */
 function appFerienZeitAendern_(ss, w, dazu) {
-  if (appSpielerTraining_({ training: w[5], kader: w[6] })) return false;   // 0.9.60: Hobby Kraiwiesen ohne Stunden
+  if (appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] })) return false;   // 0.9.60: Hobby Kraiwiesen ohne Stunden
   var gb = ss.getSheetByName(appFerienGruppe_(w[6], appGruppen_(ss)) || '-'), gz = appKalenderZeile_(gb, APP_GR_R0, w[1]);
   if (!gz) return false;
   var beginn = appZeitText_(w[3]), ende = appZeitText_(w[4]);
@@ -2703,7 +2708,7 @@ function appStundenZurueck_(td, stunden, namen, datum, hinweise) {
 }
 
 function appTerminDaten_(w) {
-  return { id: String(w[0]), datum: w[1] instanceof Date ? appIso_(w[1]) : '', beginn: appZeitText_(w[3]), ende: appZeitText_(w[4]), training: w[5], kader: w[6] };
+  return { id: String(w[0]), datum: w[1] instanceof Date ? appIso_(w[1]) : '', beginn: appZeitText_(w[3]), ende: appZeitText_(w[4]), training: w[5], kader: w[6], halle: w[8], quelle: w[14] };
 }
 
 /** Haupttrainer:in trägt eine Vertretung ein (oder ändert sie). Termin bleibt geplant. */
@@ -3054,9 +3059,9 @@ function appSpaeteAbsage_(t, antwort, alteAntwort, alterGrund, standard) {
 /** Darf absagen: Haupttrainer:in; bei Spieler-Trainings (Kraiwiesen) alle eingetragenen Verantwortlichen. */
 function appDarfAbsagen_(o, w, b) {
   if (appNorm_(w[9]) === appNorm_(b.name)) return true;
-  if (!appSpielerTraining_({ training: w[5], kader: w[6] })) return false;
+  if (!appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] })) return false;
   var tagKurz = String(w[2] || '').trim();
-  var f = appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];
+  var f = APP_MIXED_RE.test(String(w[14] || '')) ? [] : appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];
   return f.concat(appListe_(w[10]).map(function (n) { return { name: n }; }))
     .some(function (x) { return appNorm_(x.name) === appNorm_(b.name); });
 }

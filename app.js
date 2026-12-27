@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.110';
+const APP_VERSION = '0.9.111';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2360,7 +2360,7 @@ function kurzMeldung(text, fehler) {
   m.type = 'button'; m.className = 'kurz-meldung' + (fehler ? ' fehler' : ''); m.setAttribute('role', fehler ? 'alert' : 'status'); m.textContent = text;
   m.addEventListener('click', () => m.remove());
   document.body.appendChild(m);
-  setTimeout(() => m.remove(), fehler ? 12000 : 5000);
+  setTimeout(() => m.remove(), fehler || text.length > 90 ? 12000 : 5000);
 }
 
 /** 0.9.90: Meldung mit „Rückgängig“ (8 Sekunden). */
