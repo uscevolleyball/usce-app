@@ -473,6 +473,30 @@ r = call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: mid });
   const nein = se({ token: sepp }); pruef(!nein.ok || nein.eintraege.every((e) => !e.ok), 'reine Spieler:innen nicht');
   [vor.id].concat(a.eintraege.filter((e) => e.ok).map((e) => e.id)).forEach((id) => pruef(call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id }).ok, 'aufgeräumt'));
 }
+{ // 0.9.111 (Basti 27.12.): Trainer:innen mit Schlüssel, auch für die ganze Reihe
+  const se = call({ aktion: 'terminSerie', token: toni, ansicht: 'trainer', art: 'mixed', daten: { training: 'Hobby Mixed', kader: ['2LL Mixed'], beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: 'Trainer Toni' }, tage: ['2027-03-03', '2027-03-10', '2027-03-17', '2027-03-31'] });
+  const [a, b2, c, d] = se.eintraege.map((e) => e.id); pruef(se.eintraege.every((e) => e.ok), JSON.stringify(se));
+  const anders = call({ aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Hobby Mixed', kader: ['2LL Mixed'], beginn: '20:00', ende: '21:00', halle: 'VSK', haupt: 'Trainer Toni', datum: '2027-03-24' }).id;
+  const e1 = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id: a, ersatz: 'Muster Max' }), e2 = call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id: c, ersatz: 'Obermann Paul' }); pruef(e1.ok && e2.ok, JSON.stringify([e1, e2]));
+  const k = { aktion: 'mixedSpeichern', token: philipp, ansicht: 'obmann', id: a, training: 'Hobby Mixed', kader: ['2LL Mixed'], beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: 'Trainer Toni', datum: '2027-03-03', personen: ['Rechte Rita', 'Muster Max'], alle: true };
+  pruef(!call({ ...k, personen: ['Niemand Nora'] }).ok && !call({ ...k, personen: ['Muster Max', 'Huber Sepp'] }).ok, 'nur aus der Liste');
+  const r1 = call(k), wer = (id) => zeile(id).slice(9, 11).join('|') + '|' + zeile(id)[14];
+  pruef(r1.ok && r1.id === a && /auch bei 2 weiteren Terminen/.test(r1.text) && /Nicht geändert: 17\.03\.2027 \(Es ist schon eine Vertretung/.test(r1.text), JSON.stringify(r1));
+  pruef([a, b2, d].every((id) => wer(id) === 'Muster Max|Rechte Rita|Mixed-Training (App, Schlüssel) · Trainer Toni') && wer(c) === 'Trainer Toni||Mixed-Training (App) · Trainer Toni' && wer(anders) === 'Trainer Toni||Mixed-Training (App) · Trainer Toni', [a, b2, c, d, anders].map(wer).join('\n'));
+  pruef(!obmann['App-Einsätze'].z.some((x) => x[0] === a) && obmann['App-Einsätze'].z.some((x) => x[0] === c), 'nur die überholte Vertretung ist weg');
+  const t1 = call({ aktion: 'termine', token: rita, ansicht: 'trainer', tage: 90 }).termine.find((x) => x.id === b2);
+  pruef(t1 && t1.spielerTraining && t1.kannMixed && t1.kannAbsagen && !t1.kannErsatz && t1.trainer.map((x) => x.name + x.funktion).join() === 'Muster MaxVerantwortlich 🔑,Rechte RitaVerantwortlich 🔑', JSON.stringify(t1));
+  pruef(!call({ aktion: 'terminErsatz', token: philipp, ansicht: 'obmann', id: b2, ersatz: 'Trainer Toni' }).ok, 'mit Schlüssel keine Vertretung');
+  const w1 = call({ aktion: 'terminAbsagen', token: rita, ansicht: 'trainer', id: b2, grund: 'krank', ausfall: true }), w2 = call({ aktion: 'terminZuruecknehmen', token: rita, ansicht: 'trainer', id: b2 }); pruef(w1.ok && w2.ok && zeile(b2)[14].includes('Schlüssel'), JSON.stringify([w1, w2]));
+  // eine freie Person mit Schlüssel reicht, sonst wird abgelehnt
+  const p = { aktion: 'mixedSpeichern', token: philipp, ansicht: 'obmann', training: 'Hobby Mixed', kader: ['1LL Mixed'], beginn: '20:00', ende: '22:00', halle: 'MSE', datum: '2027-03-10' };
+  const n1 = call({ ...p, personen: ['Muster Max', 'Rechte Rita'] }), n2 = call({ ...p, personen: ['Muster Max', 'Trainer Toni'] }); pruef(!n1.ok && /Rechte Rita ist.*Hobby Mixed/.test(n1.text) && n2.ok, JSON.stringify([n1, n2]));
+  // zurück auf Haupttrainer:in
+  const z1 = call({ ...k, id: b2, datum: '2027-03-10', haupt: 'Trainer Toni', personen: [], alle: false, halle: 'VSK' }); pruef(!z1.ok || wer(b2) === 'Trainer Toni||Mixed-Training (App) · Trainer Toni', JSON.stringify(z1));
+  const h = { aktion: 'mixedSpeichern', token: rita, ansicht: 'trainer', training: 'Hobby Kraiwiesen', kader: ['Hobby Kraiwiesn'], datum: '2027-04-05', beginn: '19:00', ende: '21:00', halle: 'VSK', haupt: '' };
+  const h0 = call({ ...h, personen: [] }), h1 = call({ ...h, personen: ['Rechte Rita', 'Trainer Toni'] }); pruef(!h0.ok && h1.ok && wer(h1.id) === 'Rechte Rita|Trainer Toni|Hobby-Training (App) · Rechte Rita', JSON.stringify([h0, h1]));
+  [a, b2, d, c, anders, n2.id, h1.id].forEach((id) => { if (id === c) call({ aktion: 'ersatzEntfernen', token: philipp, ansicht: 'obmann', id }); const x = call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id }); pruef(x.ok, id + JSON.stringify(x)); });
+}
 // Anwesenheit: Trainings in den Ferien zählen nicht (Herbstferien 27.–31.10.), reguläre schon
 ML.z.push(['Aktiv', true, 'Mia', 'Mix', 2000, '', '1LL Mixed', '', 'mia@example.org', '', '', '', '', false, false, false, false, false, 'M0090', '']);
 const alt = (id, d, tr, k, q) => TM.z.push([id, d, 'Mi', '19:00', '21:00', tr, k, 'VS Eugendorf', 'VSE', 'Trainer Toni', '', 'geplant', '', '', q, 'x', '']);
@@ -490,5 +514,28 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   w[3] = ''; ctx.appFerienKaderAbgleich_(); pruef(k('fk1') === 'Kleinfeld', 'leere Kader-Zelle löscht nichts');
   w[3] = 'Kleinfeld, U13'; ctx.AppMitgliederAbgleich(); pruef(k('fk1') === 'Kleinfeld, U13', 'stündlicher Abgleich');
   w[3] = vorher;
+}
+// 0.9.111: App-Termine, die inzwischen auch im Tab Trainings stehen, werden zum regulären Training dieser Zeile
+{
+  const kopf = obmann['Trainings'].z[2], neu = kopf.map(() => ''), setze = (n, x) => { neu[kopf.indexOf(n)] = x; };
+  Object.entries({ Tag: 'Mittwoch', Stundensatz: 0, Training: 'Mixedliga', Kader: '2LL Mixed', 'Haupttrainer:in': 'Rechte Rita', '2.Trainer:in': 'Muster Max', Beginn: '20:00', Ende: '22:00', Ort: 'VS Kraiwiesen' }).forEach(([n, x]) => setze(n, x));
+  obmann['Trainings'].z.push(neu); obmann['Ferien'].z.push(['Testferien', '15.02.2027', '20.02.2027']);
+  const z = (id, d, o = {}) => TM.z.push([id, d, 'Mi', o.b || '20:00', o.e || '22:00', 'Mixedliga', o.k || '2LL Mixed', 'VS Kraiwiesen', 'VSK', 'Trainer Toni', '', 'geplant', '', '', o.q || 'Mixed-Training (App) · Trainer Toni', o.q ? '' : 'Trainer Toni', '']);
+  z('2026-12-02_Mixedliga_2000', new Date(2026, 11, 2), { q: 'Regel' }); z('2027-01-13_Mixedliga_2000', new Date(2027, 0, 13)); z('2027-01-20_Mixedliga_2000', new Date(2027, 0, 20)); z('2027-02-17_Mixedliga_2000', new Date(2027, 1, 17));
+  z('2027-01-27_Mixedliga_1900', new Date(2027, 0, 27), { b: '19:00' }); z('2027-01-27_Mixedliga_2000', new Date(2027, 0, 27), { k: '1LL Mixed, 2LL Mixed' }); z('2027-02-03_Mixedliga_2000_2', new Date(2027, 1, 3));
+  const ei = obmann['App-Einsätze'], einsatz = (id, wer) => { const x = ei.z[2].map(() => ''); x[0] = id; x[1] = new Date(2027, 0, 13); x[4] = wer; ei.z.push(x); };
+  einsatz('2027-01-13_Mixedliga_2000', 'Rechte Rita'); einsatz('2027-01-20_Mixedliga_2000', 'Obermann Paul');
+  cache.clear(); let v = termineVon(toni); pruef(v.mixed.vorlagen.filter((x) => x.training === 'Mixedliga').length === 1, 'Mixedliga nur einmal in der Auswahl: ' + JSON.stringify(v.mixed.vorlagen));
+  const zu = call({ aktion: 'zusageSetzen', token: toni, ansicht: 'trainer', id: '2027-01-13_Mixedliga_2000', antwort: 'zu' }), vorZu = JSON.stringify(obmann['App-Zusagen'] && obmann['App-Zusagen'].z);
+  pruef(call({ aktion: 'neuLesen', token: philipp, ansicht: 'obmann' }).ok, 'neuLesen');
+  const w = (id) => { const x = zeile(id); return [x[9], x[10], x[11], x[14], x[15]].join('|'); };
+  pruef(w('2027-01-13_Mixedliga_2000') === 'Rechte Rita|Muster Max|geplant|Regel|', w('2027-01-13_Mixedliga_2000')); pruef(w('2027-01-20_Mixedliga_2000') === 'Rechte Rita|Muster Max|geplant|Regel|', w('2027-01-20_Mixedliga_2000'));
+  pruef(w('2027-02-17_Mixedliga_2000') === 'Rechte Rita|Muster Max|geplant|Mixed-Training (App, Schlüssel) · Trainer Toni|Trainer Toni', 'Ferientag bleibt App-Termin: ' + w('2027-02-17_Mixedliga_2000'));
+  ['2027-01-27_Mixedliga_1900', '2027-01-27_Mixedliga_2000', '2027-02-03_Mixedliga_2000_2'].forEach((id) => pruef(w(id) === 'Trainer Toni||geplant|Mixed-Training (App) · Trainer Toni|Trainer Toni', 'andere Zeit, andere Kader, Zusatztermin bleiben: ' + id + ' ' + w(id)));
+  pruef(/^\|?Trainer Toni\|\|entfällt\|Regel\|App/.test(w('2026-12-02_Mixedliga_2000')), 'rückwirkend erzeugt entfällt: ' + w('2026-12-02_Mixedliga_2000'));
+  pruef(!ei.z.some((x) => x[0] === '2027-01-13_Mixedliga_2000') && ei.z.some((x) => x[0] === '2027-01-20_Mixedliga_2000'), 'überholter Einsatz weg, echter Ersatz bleibt'); pruef(JSON.stringify(obmann['App-Zusagen'] && obmann['App-Zusagen'].z) === vorZu, 'Zusagen unverändert ' + JSON.stringify(zu));
+  v = termineVon(rita); const t = (id) => v.termine.find((x) => x.id === id);
+  pruef(['2027-01-13_Mixedliga_2000', '2027-02-17_Mixedliga_2000'].every((id) => t(id) && t(id).trainer.length === 2 && t(id).trainer.every((x) => x.funktion === 'Verantwortlich 🔑')), 'Trainer:innen mit Schlüssel: ' + JSON.stringify(t('2027-01-13_Mixedliga_2000')));
+  const stand = JSON.stringify(TM.z), n = ctx.appMixedVerknuepfen_(); pruef(JSON.stringify(TM.z) === stand && !n.verknuepft && !n.ferien && !n.vorher, 'zweiter Lauf ändert nichts ' + JSON.stringify(n));
 }
 console.log('backend-s: ' + ok + ' Prüfungen ok');

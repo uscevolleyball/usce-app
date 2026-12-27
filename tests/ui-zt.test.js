@@ -49,7 +49,7 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     ok(await stand() === 'Hobby Mixed|||20:00|22:00|VSE|Bergmann Bea', `${name}: Vorschlag ${await stand()}`);
     await p.click('.fe-speichern'); await meldung('Tag wählen'); await p.fill('#formMixed [name=datum]', '2026-12-24'); await meldung('Heiliger Abend'); await p.click('.fe-speichern'); await meldung('Heiliger Abend');
     await p.fill('#formMixed [name=datum]', '2027-01-11'); await p.click('.fe-speichern'); await meldung('einen Kader');
-    await p.check('#formMixed [name=kader][value="Hobby Kraiwiesn"]'); ok(await stand() === 'Hobby Kraiwiesen|Hobby Kraiwiesn|2027-01-11|20:00|22:00|VSK|Lea Leiter' && /Verantwortlich/.test(await p.textContent('.mx-haupt')), `${name}: Kraiwiesen angehakt ${await stand()}`);
+    await p.check('#formMixed [name=kader][value="Hobby Kraiwiesn"]'); ok(await stand() === 'Hobby Kraiwiesen|Hobby Kraiwiesn|2027-01-11|20:00|22:00|VSK|Lea Leiter' && !(await p.isVisible('.mx-haupt-zeile')) && (await p.$$eval('[name=person]:checked', (l) => l.map((x) => x.value).join())) === 'Lea Leiter', `${name}: Kraiwiesen angehakt ${await stand()}`);
     await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-hobby.png` });
     await p.check('#formMixed [name=kader][value="1LL Mixed"]'); ok(await stand() === 'Hobby Mixed|1LL Mixed|2027-01-11|20:00|22:00|VSE|Bergmann Bea', `${name}: zurück zu Mixed ${await stand()}`);
     await p.fill('#formMixed [name=ende]', '19:00'); await p.click('.fe-speichern'); await meldung('nach dem Beginn'); await p.fill('#formMixed [name=ende]', '22:00'); await p.fill('#formMixed [name=beginn]', '19:00'); await p.$eval('[name=beginn]', (x) => x.dispatchEvent(new Event('change', { bubbles: true })));
@@ -61,6 +61,20 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     ok(await p.$eval('[name=beginn]', (x) => x.value) === '19:00' && !(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: abgelehnt, Eingaben bleiben`);
     s.ablehnen = ''; await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); await p.waitForSelector('[data-termin="mx_2027-01-111900"]');
     const a = s.aufrufe.filter((x) => x.aktion === 'mixedSpeichern').pop(); ok(a.kader.join() === '1LL Mixed' && a.id === '' && a.halle === 'VSE', `${name}: gespeichert und im Kalender`);
+    { // 0.9.111: Trainer:innen mit Schlüssel statt Haupttrainer:in, beim Ändern auf Wunsch für die ganze Reihe
+      await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); ok(await p.isVisible('.mx-haupt-zeile') && !(await p.$('[name=alle]')) && !(await p.$$('[name=person]:checked')).length, `${name}: Mixed ohne Vorauswahl`);
+      await p.fill('#formMixed [name=datum]', '2027-01-12'); await p.check('#formMixed [name=kader][value="2LL Mixed"]');
+      await p.check('[name=person][value="Lea Leiter"]'); await p.check('[name=person][value="Bergmann Bea"]');
+      ok(!(await p.isVisible('.mx-haupt-zeile')) && /🔑 Bergmann Bea, Lea Leiter/.test(await p.textContent('.fe-vorschau')) && await p.$eval('.fe-dialog', (x) => x.scrollWidth <= x.clientWidth + 1), `${name}: zwei mit Schlüssel`);
+      await p.$eval('.mx-keys', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-schluessel.png` });
+      await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); const k = s.aufrufe.filter((x) => x.aktion === 'mixedSpeichern').pop(); ok(k.personen.join() === 'Bergmann Bea,Lea Leiter' && !('alle' in k), `${name}: Schlüssel gesendet`);
+      const id = 'mx_2027-01-122000'; Object.assign(s.termine.find((x) => x.id === id), { spielerTraining: true, trainerKoepfe: {}, trainer: k.personen.map((n) => ({ name: n, funktion: 'Verantwortlich 🔑' })) });
+      await p.goto(URL0 + '#start'); await p.goto(URL0 + '#termine'); await p.reload(); await p.goto(URL0 + '#termine/' + id); await p.waitForFunction(() => document.querySelectorAll('.td-koepfe .tkopf').length === 2); ok(/Trainer:innen/.test(await p.textContent('.td-koepfe')) && (await p.textContent('.td-koepfe')).split('🔑').length === 3 && !/Ersatz/.test(await p.textContent('.td')), `${name}: Termin zeigt beide mit Schlüssel`);
+      await p.click('.td-stift'); await p.waitForSelector('#formMixed'); ok((await p.$$('[name=person]:checked')).length === 2 && /Dienstag, 20:00–22:00 Uhr/.test(await p.textContent('.mx-alle')), `${name}: Ändern übernimmt die Haken`);
+      await p.uncheck('[name=person][value="Bergmann Bea"]'); await p.check('[name=alle]'); await p.$eval('.mx-alle', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-alle.png` });
+      await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); const g = s.aufrufe.filter((x) => x.aktion === 'mixedSpeichern').pop(); ok(g.alle === true && g.personen.join() === 'Lea Leiter' && g.haupt === 'Lea Leiter', `${name}: für die ganze Reihe gesendet`);
+      s.termine = s.termine.filter((x) => x.id !== id); await p.goto(URL0 + '#termine'); await p.reload(); await p.waitForSelector('#mixedPlus');
+    }
     // 0.9.110: Serie
     const serie = () => p.$eval('.fe-serie', (x) => x.textContent);
     await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); ok(!(await p.isVisible('[name=serieBis]')) && !(await p.isVisible('.fe-wochentage')), `${name}: Standard ist ein einzelner Tag`);
