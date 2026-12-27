@@ -50,7 +50,7 @@ async function seite(browser, opt, b, ansicht, hash) {
       probeListe: { ok: true, kaderListe: ['Kleinfeld'], liste: [] }, einladungen: { ok: true, kaderListe: [], personen: [] }, person: { ok: true, k: 'b'.repeat(24), anzeige: 'Anni', stufe: 'trainer', vorname: 'Anna', nachname: 'Berger', kader: ['Kleinfeld'], mobil: '+43 (0)660 0000001' },
       mitglieder: { ok: true, obmann: false, kaderListe: [{ name: 'Kleinfeld', anzahl: 2 }], kader: a.kader || undefined, mitglieder: a.kader ? [{ vorname: 'Ohne', nachname: 'Nummer', kader: [] }, { vorname: 'Ben', nachname: 'Huber', kader: ['Kleinfeld'], mobil: '0660 0000002' }] : undefined },
       trikot: a.ansicht === 'spieler' ? { ok: true, karten: [] } : { ok: true, darfVerwalten: a.ansicht === 'obmann', darfNummern: true, sponsoren: [], kaderAlle: [], bestaetigen: a.ansicht === 'obmann' ? bestaetigen : undefined,
-        gruppen: [{ id: 'G2', name: 'Kleinfeld', kader: ['Kleinfeld'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [], stimmen: {}, varianten: [], mitglieder: [{ id: 'M0001', name: 'Berger Anna', vorname: 'Anna', kader: ['Kleinfeld'], nummer: 12, bezahlt: '', antrag: bestaetigen.some((x) => x.id === 'M0001') }] }] } }[a.aktion];
+        gruppen: [{ id: 'G2', name: 'Kleinfeld', kader: ['Kleinfeld'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59, groessen: [], design: [], stimmen: {}, varianten: [], mitglieder: [{ id: 'M0003', name: 'Huber Ben', vorname: 'Ben', kader: ['Kleinfeld'], nummer: 5, bezahlt: 'bestand' }, { id: 'M0001', name: 'Berger Anna', vorname: 'Anna', kader: ['Kleinfeld'], nummer: 12, bezahlt: '', trikots: [{ id: 'G2', name: 'Kleinfeld', nummer: 12 }, { id: 'G8', name: '1LL Mixed', nummer: 0 }], antrag: bestaetigen.some((x) => x.id === 'M0001') }] }] } }[a.aktion];
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: true }) });
   });
   await page.goto('http://localhost:' + (process.env.PORT || 8806) + '/' + hash);
@@ -163,13 +163,22 @@ const quer = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await ctx.close();
     // Obmann bestätigt
     ({ ctx, page, fehler, aufrufe } = await seite(browser, opt, OB, 'obmann', '#trikot'));
-    await page.waitForSelector('#trBestaetigen');
-    ok(await page.$$eval('.tr-bestaetigen li', (l) => l.length) === 2 && await quer(page), name + ': Obmann sieht zwei Meldungen');
+    await page.waitForSelector('#trBestHinweis');
+    // 0.9.122: bestätigt wird beim Team in der Nummernvergabe, ohne Team in einer eigenen Karte
+    ok(/2 Trikots zu bestätigen: Kleinfeld \(1\), Ohne Team \(1\)/.test(await page.textContent('#trBestHinweis')) && /1 zu bestätigen/.test(await page.textContent('.tr-team-knopf')) && await quer(page), name + ': Hinweis oben und Anzahl am Team');
+    ok(await page.$$eval('.tr-best', (l) => l.length) === 2 && !(await page.isVisible('.tr-team .tr-best')) && await page.isVisible('#trBestaetigen .tr-best'), name + ': Meldung beim Team, die andere ohne Team');
+    await page.click('[data-tr-best-gehe="G2|Kleinfeld"]'); await page.waitForSelector('.tr-team .tr-best', { state: 'visible' }); await page.waitForTimeout(700);
+    const st = await page.$$eval('.tr-best', (l) => l.map((d) => { const [a, b] = [...d.querySelectorAll('button')].map((x) => x.getBoundingClientRect()), li = d.closest('li').getBoundingClientRect(), n = d.closest('li').querySelector('.tr-person').getBoundingClientRect();
+      return b.top >= a.bottom && Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1 && a.right <= li.right + 1 && n.width >= 80 && n.right <= a.left && d.querySelector('button').scrollWidth <= a.width; }));
+    ok(st.length === 2 && st.every(Boolean) && await quer(page), name + ': Knöpfe übereinander, Name hat Platz');
+    ok(await page.evaluate(() => { const b = document.querySelector('.tr-team .tr-best').getBoundingClientRect(), k = document.elementFromPoint(b.left + b.width / 2, b.top + 45); return !!k && !!k.closest('.tr-best'); }), name + ': nach dem Tipp auf den Hinweis nicht von der Kopfzeile verdeckt');
+    ok(await page.$$eval('.tr-team .tr-nummern li', (l) => l.map((x) => (x.querySelector('.tr-best') ? 'best' : 'form')).join()) === 'best,form', name + ': Wartende zuerst, danach Nummernfeld');
     await page.screenshot({ path: `${OUT}/zk-${name}-obmann.png` });
-    await page.click('.tr-bestaetigen li[data-id=M0001] [data-tr-best="1"]'); await page.waitForFunction(() => document.querySelectorAll('.tr-bestaetigen li').length === 1);
+    await page.click('.tr-best[data-id=M0001] [data-tr-best="1"]'); await page.waitForFunction(() => document.querySelectorAll('.tr-best').length === 1);
     let b = aufrufe.filter((a) => a.aktion === 'trikotBestand').pop(); ok(b.wert === true && b.nummer === 12 && b.gruppe === 'G2' && b.ansicht === 'obmann', name + ': Bestätigen gesendet');
-    await page.click('[data-tr-best=""]'); await page.waitForFunction(() => !document.querySelector('#trBestaetigen'));
-    b = aufrufe.filter((a) => a.aktion === 'trikotBestand').pop(); ok(b.wert === false && b.gruppe === '–', name + ': Ablehnen gesendet, Karte verschwindet');
+    ok(await page.$$eval('.tr-team form.tr-nr-form', (l) => l.length) === 2 && await page.isVisible('.tr-team form.tr-nr-form'), name + ': bestätigt = normales Nummernfeld, Team bleibt offen');
+    await page.click('[data-tr-best=""]'); await page.waitForFunction(() => !document.querySelector('.tr-best, #trBestaetigen, #trBestHinweis'));
+    b = aufrufe.filter((a) => a.aktion === 'trikotBestand').pop(); ok(b.wert === false && b.gruppe === '–', name + ': Ablehnen gesendet, Hinweis und Karte verschwinden');
     ok(!fehler.length, name + ': keine JS-Fehler (Obmann) ' + fehler.join(' | '));
     await ctx.close();
   }
