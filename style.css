@@ -2151,6 +2151,8 @@ button.wr-block { display: block; margin: 0; font-family: inherit; text-align: l
 .fe-dialog .fe-serie { margin: 8px 0 12px; }
 .fe-unten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .mx-unten { grid-template-columns: 1fr; }
+.mx-keys ~ .te-kader { margin-top: 14px; }
+.mx-alle { margin-top: 12px; font-size: .92rem; }
 .te-kader { border: 0; margin: 0; padding: 0; min-width: 0; }   /* 0.9.78 Teamevent */
 .te-kader legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 #formTeamevent .feld-reihe, #formMixed .feld-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }

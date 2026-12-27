@@ -4,6 +4,7 @@
 
 const FE_VON = 8 * 60, FE_BIS = 24 * 60, FE_PX = 0.9;   // 8–24 Uhr, Pixel je Minute
 const FE_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const FE_TAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 let feDaten = null, feFrisch = false, feWahl = '', feWoche = -1, feUnterwegs = 0, feNr = 0, feKette = Promise.resolve();
 
 function seiteFerien() {
@@ -445,7 +446,10 @@ function mixedDialog(t, r, tag) {
   const kaderT = t ? String(t.kader || '').split(',').map((x) => x.trim()).filter(Boolean) : ((r.auswahl && r.auswahl.kader) || []).filter((k) => alleKader.includes(k));
   const start = Math.max(0, m.vorlagen.findIndex((v) => (t ? v.training === t.training : v.kader.includes(kaderT[0]))));
   const ich = m.trainer.includes(benutzer.name) ? benutzer.name : '', vorschlag = (v) => (v.weitere ? v.haupt : ich);   // Hobby Kraiwiesen: Verantwortliche aus dem Tab Trainings
-  const haupt = t ? t.haupt : vorschlag(m.vorlagen[start]), halle = t ? t.halle : m.vorlagen[start].halle, trainer = haupt && !m.trainer.includes(haupt) ? m.trainer.concat(haupt) : m.trainer;
+  const haupt = t ? t.haupt : vorschlag(m.vorlagen[start]), halle = t ? t.halle : m.vorlagen[start].halle;
+  // 0.9.111 (Basti 27.12.): „Trainer:innen“ mit Schlüssel zum Anhaken. Ist jemand angehakt, gibt es statt der Haupttrainer:in nur diese; bei Hobby Kraiwiesen immer
+  const keys = (v) => (v.weitere ? [v.haupt, ...v.weitere].filter(Boolean) : []), keysT = t ? (t.spielerTraining ? (t.trainer || []).map((x) => x.name) : []) : keys(m.vorlagen[start]);
+  const trainer = [...new Set(m.trainer.concat(haupt || [], keysT))];
   const d = document.createElement('dialog');
   d.className = 'tb-dialog fe-dialog'; d.setAttribute('aria-label', neu ? 'Training eintragen' : 'Training ändern');
   d.innerHTML = `<form class="formular" id="formMixed" novalidate>
@@ -456,7 +460,11 @@ function mixedDialog(t, r, tag) {
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" value="${esc(t ? t.beginn : '20:00')}"></label>
         <label>Ende <input type="time" name="ende" value="${esc(t ? t.ende.replace('24:00', '00:00') : '22:00')}"></label></div>
       <label>Halle <select name="halle">${halle ? '' : opt('', 'Bitte wählen …', true)}${m.hallen.map((h) => opt(h.halle, h.name, h.halle === halle)).join('')}</select></label>
-      <label><span class="mx-haupt"></span> <select name="haupt">${haupt ? '' : opt('', 'Bitte wählen …', true)}${trainer.map((n) => opt(n, n, n === haupt)).join('')}</select></label>
+      <fieldset class="te-kader mx-keys"><legend>Trainer:innen 🔑</legend>
+        <div class="auswahl-gitter">${trainer.map((n) => `<label class="auswahl"><input type="checkbox" name="person" value="${esc(n)}"${keysT.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>
+        <p class="hinweis klein mx-keys-text"></p></fieldset>
+      <label class="mx-haupt-zeile">Haupttrainer:in <select name="haupt">${haupt ? '' : opt('', 'Bitte wählen …', true)}${trainer.map((n) => opt(n, n, n === haupt)).join('')}</select></label>
+      ${neu ? '' : `<label class="auswahl mx-alle"><input type="checkbox" name="alle"> <span>Auch bei allen anderen kommenden Terminen am ${esc(FE_TAG[new Date(t.datum + 'T12:00:00').getDay()])}, ${esc(t.beginn)}–${esc(t.ende)} Uhr eintragen (gleiche Halle, gleicher Kader)</span></label>`}
       <fieldset class="te-kader"><legend>Für welche Kader?</legend>
         <div class="auswahl-gitter">${alleKader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${kaderT.includes(k) && m.vorlagen[start].kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
       <p class="hinweis klein">Ferientrainings vom Obmann haben Vorrang. Ist die Halle schon belegt oder jemand gleichzeitig eingeteilt, sagt es die App beim Speichern.</p>
@@ -468,15 +476,17 @@ function mixedDialog(t, r, tag) {
   const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau'), vorlage = () => m.vorlagen[Number(fo.training.value)];
   const kaesten = [...fo.querySelectorAll('input[name=kader]')], gewaehlt = () => kaesten.filter((x) => x.checked).map((x) => x.value);
   const endeMin = () => minuten(fo.ende.value) || (fo.ende.value ? FE_BIS : 0);   // 00:00 = Mitternacht
-  let hauptSelbst = !neu, dauer = t ? Math.max(15, endeMin() - minuten(t.beginn)) : 120;
+  const personen = [...fo.querySelectorAll('input[name=person]')], mitKey = () => personen.filter((x) => x.checked).map((x) => x.value);
+  let hauptSelbst = !neu, keysSelbst = !neu, dauer = t ? Math.max(15, endeMin() - minuten(t.beginn)) : 120;
   const gesperrt = (iso) => (r.sperren || []).some((x) => x.datum === iso && x.halle === fo.halle.value && ((!x.von && !x.bis) || (minuten(fo.beginn.value) < minuten(x.bis || '23:59') && endeMin() > minuten(x.von || '00:00'))));
   const reihe = neu ? serieBinden(fo, { tag: () => fo.datum.value, max: m.bis, knopf: fo.querySelector('.fe-speichern'), wort: 'Trainings', neu: () => pruefen(), grund: (iso) => m.feiertage[iso] || (gesperrt(iso) ? 'Halle gesperrt' : '') }) : null;
   const zeigen = () => {
     const s = reihe && reihe.zeigen(), v = vorlage(), h = m.hallen.find((x) => x.halle === fo.halle.value), [name, wann, wo] = kopf.querySelectorAll('strong, span');
     kopf.style.setProperty('--farbe', kaderFarbe({ training: v.training, kader: gewaehlt().join(', ') || v.kader.join(', ') }));
     name.textContent = v.training; wann.textContent = [s && s.frei.length > 1 ? `${s.frei.length}× ab ${feTag(s.frei[0])}` : fo.datum.value ? feTag(fo.datum.value) : 'Tag wählen', fo.beginn.value && fo.ende.value && `${fo.beginn.value}–${fo.ende.value}`].filter(Boolean).join(' · ');
-    wo.textContent = [gewaehlt().join(', '), h && h.name, fo.haupt.value].filter(Boolean).join(' · ');
-    fo.querySelector('.mx-haupt').textContent = v.weitere ? 'Verantwortlich' : 'Haupttrainer:in';
+    wo.textContent = [gewaehlt().join(', '), h && h.name, mitKey().length ? `🔑 ${mitKey().join(', ')}` : v.weitere ? '' : fo.haupt.value].filter(Boolean).join(' · ');
+    fo.querySelector('.mx-haupt-zeile').hidden = !!(v.weitere || mitKey().length);
+    fo.querySelector('.mx-keys-text').textContent = v.weitere ? 'Wer hat den Hallenschlüssel? Eine oder mehrere Personen anhaken.' : 'Wer hat den Hallenschlüssel? Sind hier Personen angehakt, stehen sie statt der Haupttrainer:in im Termin.';
   };
   /** Nach dem Wechsel des Trainings: nur passende Kader bleiben angehakt, Halle und Verantwortliche aus dem Tab Trainings. */
   const angleichen = () => {
@@ -484,6 +494,7 @@ function mixedDialog(t, r, tag) {
     kaesten.forEach((x) => { if (!v.kader.includes(x.value)) x.checked = false; else if (v.kader.length === 1) x.checked = true; });
     if (v.halle) fo.halle.value = v.halle;
     if (!hauptSelbst && vorschlag(v)) fo.haupt.value = vorschlag(v);
+    if (!keysSelbst) personen.forEach((x) => { x.checked = keys(v).includes(x.value); });
   };
   if (m.vorlagen[start].kader.length === 1) kaesten.forEach((x) => { if (x.value === m.vorlagen[start].kader[0]) x.checked = true; });
   zeigen();
@@ -493,6 +504,7 @@ function mixedDialog(t, r, tag) {
     fo.training.value = m.vorlagen.findIndex((v) => v.kader.includes(x.value)); angleichen();
   }));
   fo.haupt.addEventListener('change', () => { hauptSelbst = true; });
+  personen.forEach((x) => x.addEventListener('change', () => { keysSelbst = true; }));
   fo.beginn.addEventListener('change', () => { if (fo.beginn.value) fo.ende.value = feText(Math.min(FE_BIS, minuten(fo.beginn.value) + dauer)).replace('24:00', '00:00'); });
   fo.ende.addEventListener('change', () => { const n = endeMin() - minuten(fo.beginn.value); if (n > 0) dauer = n; });
   const feiertag = () => !(reihe && fo.serie.value) && m.feiertage[fo.datum.value] && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da geht kein Training.`;
@@ -531,14 +543,15 @@ function mixedDialog(t, r, tag) {
     if (!fo.beginn.value || !fo.ende.value) { fehler('Bitte Beginn und Ende angeben.', fo.beginn.value ? fo.ende : fo.beginn); return; }
     if (endeMin() <= minuten(fo.beginn.value)) { fehler('Das Ende muss nach dem Beginn liegen.', fo.ende); return; }
     if (!fo.halle.value) { fehler('Bitte eine Halle wählen.', fo.halle); return; }
-    if (!fo.haupt.value) { fehler(`Bitte ${vorlage().weitere ? 'die verantwortliche Person' : 'Haupttrainerin oder Haupttrainer'} wählen.`, fo.haupt); return; }
+    if (vorlage().weitere && !mitKey().length) { fehler('Bitte mindestens eine Person mit Schlüssel anhaken.', personen[0]); return; }
+    if (!mitKey().length && !fo.haupt.value) { fehler('Bitte Trainer:innen mit Schlüssel anhaken oder Haupttrainerin bzw. Haupttrainer wählen.', fo.haupt); return; }
     if (!gewaehlt().length) { fehler('Bitte mindestens einen Kader wählen.'); return; }
-    const werte = { training: vorlage().training, kader: gewaehlt(), beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: fo.haupt.value }, s = reihe && reihe.tage();
+    const werte = { training: vorlage().training, kader: gewaehlt(), beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: mitKey()[0] || fo.haupt.value, personen: mitKey() }, s = reihe && reihe.tage();
     if (s) {
       if (s.fehler) { fehler(s.fehler, fo.serieBis.value ? null : fo.serieBis); return; }
       serieSpeichern(fo, 'mixed', werte, s.frei, () => { zu(); nachher(s.frei[0]); }); return;
     }
-    senden('mixedSpeichern', Object.assign({ id: t ? t.id : '', datum: fo.datum.value }, werte));
+    senden('mixedSpeichern', Object.assign({ id: t ? t.id : '', datum: fo.datum.value }, werte, !neu && fo.alle.checked ? { alle: true } : {}));
   });
   const weg = d.querySelector('[data-mx-weg]');
   if (weg) weg.addEventListener('click', () => {
