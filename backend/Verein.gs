@@ -1351,7 +1351,8 @@ function appTerminFreigeben_(b, a) {
   }
   if (!a.wert) appSperrenAufTermine_(o, datum);
   appCacheNachSchreiben_(b);
-  var haupt = appAlleBenutzer_().filter(function (u) { return u.aktiv && appNorm_(u.name) === appNorm_(w[9]); }).map(function (u) { return u.email; });
+  var alleHaupt = appHauptAlle_(appTerminAusApp_(w[14]) ? [] : appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], w[2], appZeitText_(w[3]))], w[9]).map(appNorm_);
+  var haupt = appAlleBenutzer_().filter(function (u) { return u.aktiv && alleHaupt.indexOf(appNorm_(u.name)) >= 0; }).map(function (u) { return u.email; });
   if (a.wert) appPushAn_(haupt, { titel: 'Training findet statt: ' + w[5], text: Utilities.formatDate(datum, 'Europe/Vienna', 'dd.MM.') + ' ' + appZeitText_(w[3]) +
     ' – trotz Hallensperre vom Obmann freigegeben.', url: './#termine', tag: 'termin-' + w[0] });
   return { ok: true, text: a.wert ? 'Training freigegeben – es findet statt.' : 'Freigabe zurückgenommen.' };
@@ -2817,9 +2818,10 @@ function appTermineRoh_(o, mitArchiv) {
     alt.forEach(function (z) { ids[z[0]] = true; });
     zeilen = alt.concat(zeilen.filter(function (z) { return !ids[z[0]]; }));
   }
+  var funktionen = appVorrat_('fk', function () { return appTrainingsFunktionen_(o); });   // 0.9.125: mehrere Haupttrainer:innen
   return (APP_MEMO[mk] = zeilen.map(function (z) {
     return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6],
-      haupt: z[9], status: z[11] || 'geplant', ferien: APP_FERIEN_RE.test(z[14] || ''), mixedApp: APP_MIXED_RE.test(z[14] || ''), halle: z[8], quelle: APP_KEY_RE.test(z[14] || '') ? APP_KEY_QUELLE : APP_MIXED_RE.test(z[14] || '') ? APP_MIXED_QUELLE : '' };
+      haupt: z[9], hauptAlle: appTerminAusApp_(z[14]) ? [z[9]].filter(String) : appHauptAlle_(funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])], z[9]), status: z[11] || 'geplant', ferien: APP_FERIEN_RE.test(z[14] || ''), mixedApp: APP_MIXED_RE.test(z[14] || ''), halle: z[8], quelle: APP_KEY_RE.test(z[14] || '') ? APP_KEY_QUELLE : APP_MIXED_RE.test(z[14] || '') ? APP_MIXED_QUELLE : '' };
   }).filter(function (t) { return t.id && t.datum; }));
 }
 
@@ -2836,7 +2838,7 @@ function appAbsageNews_(o, b) {
   appTermineRoh_(o).forEach(function (t) {
     if (t.datum < hIso || t.datum > grenze || t.status !== 'geplant' || !appPflichtTraining_(t.training) || appTerminVorbei_(t)) return;
     var e = einsaetze[t.id] || {}, leitung = e.gefuehrtVon || t.haupt;
-    if (appNorm_(leitung) !== name && appNorm_(t.haupt) !== name) return;
+    if (appNorm_(leitung) !== name && t.hauptAlle.map(appNorm_).indexOf(name) < 0) return;
     (zusagen[t.id] || []).filter(function (x) { return x.antwort === 'ab'; }).forEach(function (x) {
       var g = [APP_ABSAGE_GRUENDE[x.grund] || '', x.kommentar].filter(String).join(': ');
       out.push({ id: 'A|' + t.id + '|' + x.email, art: 'absage', titel: 'Absage: ' + x.name, datum: t.datum, von: t.beginn, bis: t.ende,
@@ -4051,10 +4053,10 @@ function appRegelTrainings_(o, b, alle) {
   var hIso = appIso_(appHeute_()), name = appNorm_(b.name), m = {};
   appTermineRoh_(o).forEach(function (t) {
     if (t.datum < hIso || !t.training) return;
-    if (!alle && appNorm_(t.haupt) !== name) return;
+    if (!alle && t.hauptAlle.map(appNorm_).indexOf(name) < 0) return;
     var e = m[t.training] = m[t.training] || { training: String(t.training), kader: {}, haupt: {} };
     appListe_(t.kader).forEach(function (k) { e.kader[k] = true; });
-    if (t.haupt) e.haupt[t.haupt] = true;
+    t.hauptAlle.forEach(function (n) { e.haupt[n] = true; });
   });
   return Object.keys(m).sort(function (x, y) { return x.localeCompare(y, 'de'); }).map(function (k) {
     return { training: k, kader: Object.keys(m[k].kader), haupt: Object.keys(m[k].haupt) };
@@ -4396,7 +4398,8 @@ function appMindestPruefen_() {
     var ht = benutzer.filter(function (u) { return u.aktiv && t.haupt && appNorm_(u.name) === appNorm_(t.haupt); })[0];
     if (ht && ht.trainerDatei && !appSpielerTraining_(t) && w[1] instanceof Date)
       appAusfallVermerken_({ trainerDatei: ht.trainerDatei }, w[1], w[3], w[4], 'Ausgefallen (zu wenige Anmeldungen): ' + t.training, w);
-    appPushAn_(zu.map(function (x) { return x.email; }).concat(ht ? [ht.email] : []), {
+    var leitung = benutzer.filter(function (u) { return u.aktiv && t.hauptAlle.map(appNorm_).indexOf(appNorm_(u.name)) >= 0; }).map(function (u) { return u.email; });
+    appPushAn_(zu.map(function (x) { return x.email; }).concat(leitung), {
       titel: 'Training fällt aus: ' + t.training,
       text: appDeText_(appDatum_(t.datum)) + ', ' + t.beginn + ' – ' + grund + '.',
       url: './#termine/' + encodeURIComponent(t.id), tag: 'termin-' + t.id
@@ -5129,7 +5132,10 @@ function appTerminBearbeiten_(b, a) {
         if (aend.beginn && tr.c.beginn >= 0) tr.blatt.getRange(tr.zeile, tr.c.beginn + 1).setValue(aend.beginn);
         if (aend.ende && tr.c.ende >= 0) tr.blatt.getRange(tr.zeile, tr.c.ende + 1).setValue(aend.ende);
         if (aend.ort && tr.c.ort >= 0) tr.blatt.getRange(tr.zeile, tr.c.ort + 1).setValue(aend.ort);
-        if (aend.haupt && tr.c.haupt >= 0) tr.blatt.getRange(tr.zeile, tr.c.haupt + 1).setValue(aend.haupt);
+        if (aend.haupt && tr.c.haupt >= 0) {   // 0.9.125: weitere Haupttrainer:innen der Zeile bleiben
+          var hz = tr.blatt.getRange(tr.zeile, tr.c.haupt + 1), mit = appListe_(hz.getDisplayValue()).slice(1).filter(function (n) { return appNorm_(n) !== appNorm_(aend.haupt); });
+          hz.setValue([aend.haupt].concat(mit).join(', '));
+        }
       } catch (e) { trainingsOk = false; hinweise.push('Tab Trainings konnte nicht geändert werden (' + e.message + ') – bitte dort selbst ändern.'); }
     }
     if (trainingsOk && aend.beginn) {   // 0.9.112: Zeitraum einer Serie läuft mit
@@ -5339,9 +5345,9 @@ function appFerienVorlagen_(o) {
   var h = v[kz].map(function (x) { return String(x).trim(); });
   var gesehen = {};
   return v.slice(kz + 1).map(function (z) {
-    var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, farbe = g('Farbe');
-    var x = { training: g('Training'), kader: g('Kader'), haupt: g('Haupttrainer:in'), ort: g('Ort'), halle: appHalleAusOrt_(g('Ort')), farbe: /^#[0-9a-f]{6}$/i.test(farbe) ? farbe : '' };
-    if (x.training && appSpielerTraining_(x)) x.weitere = appListe_(g('2.Trainer:in')).concat(appListe_(g('1.Ersatztrainer')));   // Verantwortliche mit Schlüssel
+    var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, farbe = g('Farbe'), haupt = appListe_(g('Haupttrainer:in'));
+    var x = { training: g('Training'), kader: g('Kader'), haupt: haupt[0] || '', ort: g('Ort'), halle: appHalleAusOrt_(g('Ort')), farbe: /^#[0-9a-f]{6}$/i.test(farbe) ? farbe : '' };
+    if (x.training && appSpielerTraining_(x)) x.weitere = haupt.slice(1).concat(appListe_(g('2.Trainer:in')), appListe_(g('1.Ersatztrainer')));   // Verantwortliche mit Schlüssel
     return x;
   }).filter(function (x) {
     if (!x.weitere) return APP_FERIEN_RE.test(x.training);
@@ -5819,9 +5825,9 @@ function appMixedVorlagenLesen_(o) {
     var g = t.wert(z), training = g('Training'), kader = appListe_(g('Kader')), k = appNorm_(training), x = nach[k];
     if (!training || !kader.length || APP_FERIEN_RE.test(training)) return;
     if (!x) {
-      var hobby = appSpielerTraining_({ training: training, kader: g('Kader') });
-      x = nach[k] = { training: training, kader: [], halle: appHalleAusOrt_(g('Ort')), haupt: g('Haupttrainer:in') };
-      if (hobby) x.weitere = appListe_(g('2.Trainer:in')).concat(appListe_(g('1.Ersatztrainer')));
+      var hobby = appSpielerTraining_({ training: training, kader: g('Kader') }), haupt = appListe_(g('Haupttrainer:in'));
+      x = nach[k] = { training: training, kader: [], halle: appHalleAusOrt_(g('Ort')), haupt: haupt[0] || '' };
+      if (hobby) x.weitere = haupt.slice(1).concat(appListe_(g('2.Trainer:in')), appListe_(g('1.Ersatztrainer')));
       if (hobby || /mixed/i.test(training)) x.frei = true;
       else if (/[1-9]/.test(g('Stundensatz'))) x.bezahlt = true;
       out.push(x);
@@ -5859,8 +5865,8 @@ function appMixedVerknuepfen_() {
   v.slice(kz + 1).forEach(function (z) {
     var g = function (n) { var j = h.indexOf(n); return j < 0 ? '' : String(z[j]).trim(); }, halle = appHalleAusOrt_(g('Ort'));
     if (!/mixed|kraiwies/i.test(g('Training')) || APP_FERIEN_RE.test(g('Training')) || !g('Tag') || !g('Beginn') || !g('Haupttrainer:in')) return;
-    soll[key(g('Training'), g('Tag'), g('Beginn'), g('Ende'), halle, g('Kader'))] = { haupt: g('Haupttrainer:in'),
-      weitere: ['2.Trainer:in', '1.Ersatztrainer', 'Assistent 1', 'Assistent 2'].reduce(function (l, n) { return l.concat(appListe_(g(n))); }, []) };
+    soll[key(g('Training'), g('Tag'), g('Beginn'), g('Ende'), halle, g('Kader'))] = { haupt: appListe_(g('Haupttrainer:in'))[0],
+      weitere: ['2.Trainer:in', '1.Ersatztrainer', 'Assistent 1', 'Assistent 2'].reduce(function (l, n) { return l.concat(appListe_(g(n))); }, appListe_(g('Haupttrainer:in')).slice(1)) };   // wie tmTrainings_ in Termine.gs
   });
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -7983,7 +7989,7 @@ function appVertretungSuchen_(b, a) {
     var r = appTerminZeile_(o.getSheetByName('Termine'), a.id);
     if (!r) return appFehler_('EINGABE', 'Termin nicht gefunden. Bitte neu laden.');
     w = r.werte; t = appTerminDaten_(w); t.haupt = String(w[9] || '').trim();
-    if (appNorm_(t.haupt) !== appNorm_(b.name) && !(appHatRolle_(b, 'obmann') && !b.nurLesen)) return appFehler_('ROLLE', 'Eine Vertretung sucht die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
+    if (!(appHatRolle_(b, 'obmann') && !b.nurLesen) && !appIstHaupt_(o, w, b)) return appFehler_('ROLLE', 'Eine Vertretung sucht die Haupttrainerin bzw. der Haupttrainer (oder der Obmann).');
     var alt = appVertretungen_(o)[t.id];
     if (a.aus) {
       if (!alt || alt.status !== 'offen') return appFehler_('STATUS', 'Hier läuft keine Suche. Bitte neu laden.');

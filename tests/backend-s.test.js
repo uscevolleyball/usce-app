@@ -670,4 +670,27 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   cache.clear(); const sp = call({ aktion: 'spieltage', token: philipp, ansicht: 'obmann' }); const u = sp.spieltage.filter((x) => x.datum === '2027-05-15'); pruef(u.length === 2 && u.find((x) => x.kader.join() === 'U13').app.id === k.id && !u.find((x) => x.kader.join() === 'U14').app && sp.auswahl.kader.length, JSON.stringify(u));
   pruef(call({ aktion: 'spieltagLoeschen', token: philipp, ansicht: 'obmann', id: k.id }).ok && call({ aktion: 'spieltagLoeschen', token: philipp, ansicht: 'obmann', id: S1 }).ok, 'aufgeräumt'); JK.z.length = jz; cache.clear();
 }
+// 0.9.125: Mixed mit mehreren Haupttrainer:innen und 2. Trainer:innen im Tab Trainings („A, B“)
+{
+  const TT = obmann['Trainings'], kopf = TT.z[2], sp = (n) => kopf.indexOf(n), neu = kopf.map(() => '');
+  Object.entries({ Tag: 'Samstag', Stundensatz: 0, Training: 'Mixedliga', Kader: '2LL Mixed', 'Haupttrainer:in': 'Rechte Rita, Trainer Toni', '2.Trainer:in': 'Muster Max, Obermann Paul', Beginn: '18:30', Ende: '22:00', Ort: 'VS Eugendorf' }).forEach(([n, x]) => { neu[sp(n)] = x; });
+  TT.z.push(neu);
+  // so schreibt es TermineErzeugen (tmTrainings_): die erste als Haupttrainer:in, die übrigen unter „Weitere“
+  const id = '2027-01-16_Mixedliga_1830'; TM.z.push([id, new Date(2027, 0, 16), 'Sa', '18:30', '22:00', 'Mixedliga', '2LL Mixed', 'VS Eugendorf', 'VSE', 'Rechte Rita', 'Trainer Toni, Muster Max, Obermann Paul', 'geplant', '', '', 'Regel', '', '']);
+  const app = '2027-01-23_Mixedliga_1830'; TM.z.push([app, new Date(2027, 0, 23), 'Sa', '18:30', '22:00', 'Mixedliga', '2LL Mixed', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Mixed-Training (App) · Trainer Toni', 'Trainer Toni', '']);
+  cache.clear(); const t = (tok) => termineVon(tok).termine.find((x) => x.id === id);
+  const a = t(rita), c = t(toni), m = t(basti), fkt = (f) => a.trainer.filter((x) => x.funktion === f).map((x) => x.name).join();
+  pruef(a.haupt === 'Rechte Rita' && fkt('Haupttrainer:in') === 'Rechte Rita,Trainer Toni' && fkt('2. Trainer:in') === 'Muster Max,Obermann Paul' && !a.spielerTraining, JSON.stringify(a.trainer));
+  pruef([a, c].every((x) => x.kannAbsagen && x.kannErsatz && x.kannVertretung && x.grundAnzeige === 'haupt'), 'beide gleichberechtigt: ' + JSON.stringify(c)); pruef(!(m && m.kannAbsagen), '2. Trainer:in sagt nicht ab');
+  pruef(call({ aktion: 'terminAbsagen', token: sepp, ansicht: 'trainer', id, grund: 'x' }).ok === false, 'fremd: nein');
+  const ab = call({ aktion: 'terminAbsagen', token: toni, ansicht: 'trainer', id, grund: 'Krank' }); pruef(ab.ok && zeile(id)[11] === 'abgesagt', JSON.stringify(ab));
+  pruef(call({ aktion: 'terminZuruecknehmen', token: toni, ansicht: 'trainer', id }).ok && zeile(id)[11] === 'geplant', 'zurückgenommen');
+  const o = call({ aktion: 'trainingsRegeln', token: toni, ansicht: 'trainer' }); if (o.ok) pruef(o.trainings.some((x) => x.training === 'Mixedliga' && x.haupt.includes('Trainer Toni')), JSON.stringify(o));
+  // App-Termin wird mit der Zeile verknüpft, Vorlage nennt nur eine Person als Haupttrainer:in
+  ctx.appMixedVerknuepfen_(); pruef(zeile(app)[9] === 'Rechte Rita' && zeile(app)[10] === 'Trainer Toni, Muster Max, Obermann Paul' && zeile(app)[14] === 'Regel', JSON.stringify(zeile(app)));
+  cache.clear(); pruef(termineVon(toni).mixed.vorlagen.every((x) => !/,/.test(x.haupt)), 'Vorlagen mit einer Haupttrainer:in');
+  // Obmann wechselt die erste Haupttrainer:in für alle künftigen: die zweite bleibt in der Zeile stehen
+  const w = call({ aktion: 'terminBearbeiten', token: philipp, ansicht: 'obmann', id, ort: 'VS Eugendorf', beginn: '18:30', ende: '22:00', haupt: 'Muster Max', zukunft: true, sicher: true });
+  pruef(w.ok && neu[sp('Haupttrainer:in')] === 'Muster Max, Trainer Toni' && zeile(id)[9] === 'Muster Max', JSON.stringify([w, neu]));
+}
 console.log('backend-s: ' + ok + ' Prüfungen ok');
