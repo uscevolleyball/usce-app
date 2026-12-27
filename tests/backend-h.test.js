@@ -116,7 +116,7 @@ const dateien = { 'DATEI-S': S, 'DATEI-P': P };
 const cache = new Map(), entwuerfe = [], mails = [], drive = {}, props = {};
 let dateiNr = 0;
 const neueDatei = (blob, ordner) => { const id = 'F' + (++dateiNr); const f = { id, blob, ordner, trashed: false, getId: () => id, getUrl: () => 'https://drive/' + id,
-  getName: () => blob.name, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
+  getName: () => blob.name, setName(n) { blob.name = n; return f; }, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
 const ordner = (name, eltern) => { const o = { name, pfad: (eltern ? eltern.pfad + '/' : '') + name, kinder: {},
   getFoldersByName(n) { const k = o.kinder[n]; return { hasNext: () => !!k && !this.g, next() { this.g = 1; return k; } }; },
   createFolder(n) { return (o.kinder[n] = ordner(n, o)); },
@@ -219,7 +219,7 @@ assert.ok(new Date(r.gueltigBis) - new Date() > 50 * 86400000, 'gilt ~60 Tage');
 assert.strictEqual(call({ aktion: 'einladungPruefen', code: qr }).fehler, 'EINLADUNG');
 r = call({ aktion: 'schnupperPruefen', code: qr });
 assert.ok(r.ok && r.kader.join() === 'Kleinfeld' && r.anzahl === 4, JSON.stringify(r));
-const pers = call({ aktion: 'einladungErstellen', token: toni, kader: ['Kleinfeld'] }).link.split('=')[1];
+const pers = call({ aktion: 'einladungErstellen', token: basti, kader: ['Kleinfeld'] }).link.split('=')[1];
 assert.strictEqual(call({ aktion: 'schnupperPruefen', code: pers }).fehler, 'EINLADUNG');
 
 // 3. Einlösen: nur Name, mehrfach nutzbar
@@ -261,6 +261,8 @@ zusage('p1', plus(-8), 'g0001@gast.usce.invalid', 'zu'); zusage('p2', plus(-6), 
 zusage('p3', plus(-4), 'g0001@gast.usce.invalid', 'ab'); zusage('p5', plus(-1), 'g0001@gast.usce.invalid', 'zu');
 assert.strictEqual(gastAnzeige(lena).besucht, 2, 'Absage und entfallenes Training zählen nicht');
 zusage('p4', plus(-2), 'g0001@gast.usce.invalid', 'zu'); zusage('p3', plus(-4), 'g0001@gast.usce.invalid', 'zu');
+// 0.9.115: Der Server lässt die Anmeldung erst nach 4 Trainings zu
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: max, selbst: true, vorname: 'Max', nachname: 'Huber', email: 'x@example.org' }).fehler, 'STATUS', 'zu früh');
 r = gastAnzeige(lena);
 assert.ok(r.besucht >= 4 && r.anmeldung, JSON.stringify(r));
 const vorEntw = entwuerfe.length;
@@ -277,10 +279,17 @@ const ml = obmann['Memberlist Saison 26/27'];
 const anm = { aktion: 'anmeldungAnlegen', token: lena, selbst: true, vorname: 'Lena', nachname: 'Gast', geburtsdatum: '05.06.2015', strasse: 'Weg 9', plz: '5301', ort: 'Eugendorf' };
 assert.strictEqual(call(anm).fehler, 'EINGABE', 'E-Mail Pflicht');
 r = call(Object.assign({}, anm, { email: 'eltern.gast@example.org', pdf: Buffer.from('%PDF').toString('base64') }));
+assert.ok(r.ok && r.wartet && !r.id && !r.benutzer, JSON.stringify(r));
+assert.ok(!ml.z.some(z => z[2] === 'Lena'), 'noch nicht in der Mitgliederliste');
+let ga = gastAnzeige(lena); assert.ok(ga.anfrage.status === 'offen' && ga.termine.length, 'bleibt Schnupperer');
+const offene = () => call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
+const geraete = { 'g0001@gast.usce.invalid': [{ t: 'geraet-lena' }] };
+ctx.pushGeraete_ = (e) => geraete[e] || []; ctx.pushGeraeteSpeichern_ = (e, l) => { geraete[e] = l; };
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id });
 assert.ok(r.ok && /^M\d{4}$/.test(r.id), JSON.stringify(r));
-assert.strictEqual(r.benutzer.email, 'eltern.gast@example.org');
-assert.deepStrictEqual(r.benutzer.rollen, ['spieler']);
-assert.strictEqual(r.benutzer.mitgliedsId, r.id);
+assert.ok(B.z.some(z => z && z[2] === 'eltern.gast@example.org' && z[3] === 'Spieler' && z[8] === '' && z[9] === r.id));
+assert.ok(call({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: r.id, kader: ['Kleinfeld'], vorher: [] }).ok);
+assert.ok(geraete['eltern.gast@example.org'].length === 1 && !geraete['g0001@gast.usce.invalid'].length, 'Benachrichtigungen ziehen mit um');
 assert.ok(ml.z.some(z => z[2] === 'Lena' && z[3] === 'Gast' && z[6] === 'Kleinfeld' && z[18] === r.id), 'Zeile in der Mitgliederliste mit Kader aus dem QR');
 r = call({ aktion: 'ich', token: lena });
 assert.ok(r.ok && r.benutzer.email === 'eltern.gast@example.org', 'gleiche Sitzung, neuer Zugang');
@@ -292,7 +301,12 @@ assert.strictEqual(call(Object.assign({}, anm, { email: 'eltern.gast@example.org
 zusage('p1', plus(-8), 'g0002@gast.usce.invalid', 'zu'); zusage('p2', plus(-6), 'g0002@gast.usce.invalid', 'zu');
 zusage('p3', plus(-4), 'g0002@gast.usce.invalid', 'zu'); zusage('p4', plus(-2), 'g0002@gast.usce.invalid', 'zu');
 r = call(Object.assign({}, anm, { token: max, vorname: 'Max', nachname: 'Huber', email: 'sepp@example.org' }));
-assert.ok(r.ok && r.neuAnmelden && r.email === 'sepp@example.org' && !r.benutzer, JSON.stringify(r));
+assert.ok(r.ok && r.wartet && r.email === 'sepp@example.org', JSON.stringify(r));
+assert.ok(!String(B.z.find(z => z && z[2] === 'sepp@example.org')[8]).includes('Kleinfeld'), 'ohne Bestätigung keine Verknüpfung');
+assert.ok(offene()[0].konto, 'Obmann sieht den bestehenden Zugang ' + JSON.stringify(offene()));
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id });
+assert.ok(r.ok && /Verknüpft mit dem Zugang sepp@example.org/.test(r.text), JSON.stringify(r));
+assert.ok(call({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: r.id, kader: ['Kleinfeld'], vorher: [] }).ok);
 const seppZ = B.z.find(z => z && z[2] === 'sepp@example.org');
 assert.ok(String(seppZ[9]).includes(r.id) && String(seppZ[8]).includes('Kleinfeld') && String(seppZ[8]).includes('Hobby Kraiwiesn'), JSON.stringify(seppZ));
 assert.strictEqual(B.z.find(z => z && z[2] === 'g0002@gast.usce.invalid')[0], false, 'Gast-Zeile deaktiviert');
@@ -302,5 +316,29 @@ assert.strictEqual(call({ aktion: 'ich', token: max }).fehler, 'SITZUNG', 'Gast-
 const qrP = call({ aktion: 'probeListe', token: toni }).liste.find(p => p.status === 'Schnupper-QR');
 assert.ok(call({ aktion: 'probeBeenden', token: toni, erstellt: qrP.erstellt }).ok);
 assert.strictEqual(call({ aktion: 'schnupperPruefen', code: qr }).fehler, 'EINLADUNG', 'gelöschter QR gilt nicht mehr');
+
+// 11. 0.9.115: Erwachsene bei Hobby Kraiwiesen: nur die Frage, bestätigt gleich im Schnupperkader
+assert.strictEqual(call({ aktion: 'einladungErstellen', token: toni, kader: ['Hobby Kraiwiesn'] }).fehler, 'ROLLE', 'persönlich nur der Obmann');
+r = call({ aktion: 'einladungErstellen', token: toni, art: 'schnupper', kader: ['Hobby Kraiwiesn'] }); assert.ok(r.ok, JSON.stringify(r));
+const erw = call({ aktion: 'schnupperEinloesen', code: r.link.split('=')[1], vorname: 'Erna', nachname: 'Groß' }).token;
+const gId = call({ aktion: 'ich', token: erw }).benutzer.email;
+const frage = { aktion: 'anmeldungAnlegen', token: erw, selbst: true, frage: true, erwachsen: true, vorname: 'Erna', nachname: 'Groß', email: 'erna@example.org' };
+assert.strictEqual(call(frage).fehler, 'STATUS', 'erst nach dem Schnuppern');
+['p1', 'p2', 'p3', 'p4'].forEach((id, i) => ZU.z.push([id, plus(-8 + 2 * i), 'Hobby Kraiwiesn', 'Groß Erna', gId, 'zu', '', new Date()]));
+r = gastAnzeige(erw); assert.ok(r.anmeldung && r.frage, JSON.stringify(r));
+assert.strictEqual(call(Object.assign({}, frage, { erwachsen: false })).fehler, 'EINGABE', 'unter 18 nur mit Formular');
+assert.strictEqual(call(Object.assign({}, frage, { email: '' })).fehler, 'EINGABE');
+r = call(frage); assert.ok(r.ok && r.wartet, JSON.stringify(r));
+let of = offene()[0]; assert.ok(of.frage && !of.pdf && of.kader.join() === 'Hobby Kraiwiesn', JSON.stringify(of));
+assert.ok(!ml.z.some(z => z[2] === 'Erna'));
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: of.id });
+assert.ok(r.ok && r.kader.join() === 'Hobby Kraiwiesn', JSON.stringify(r));
+assert.ok(ml.z.some(z => z[2] === 'Erna' && z[6] === 'Hobby Kraiwiesn' && z[18] === r.id), 'gleich im Kader');
+assert.ok(B.z.some(z => z && z[2] === 'erna@example.org' && z[3] === 'Spieler' && z[8] === 'Hobby Kraiwiesn' && z[9] === r.id));
+assert.strictEqual(ctx.appErwachsenenKader_(['1LL Mixed']), true); assert.strictEqual(ctx.appErwachsenenKader_(['Kleinfeld', '1LL Mixed']), false); assert.strictEqual(ctx.appErwachsenenKader_([]), false);
+// Nachwuchs kann das Formular nicht mit der Frage umgehen
+r = call({ aktion: 'einladungErstellen', token: toni, art: 'schnupper', kader: ['Kleinfeld'] });
+const kind = call({ aktion: 'schnupperEinloesen', code: r.link.split('=')[1], vorname: 'Kim', nachname: 'Klein' }).token;
+assert.strictEqual(call(Object.assign({}, frage, { token: kind, vorname: 'Kim', nachname: 'Klein' })).fehler, 'EINGABE');
 
 console.log('Backend 0.9.5 Schnupperer: alle Prüfungen bestanden');

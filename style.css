@@ -949,6 +949,10 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 @media (max-width: 380px) { .kopf > .ansicht-leiste .umschalter button { font-size: 0.76rem; padding: 0 3px; } }
 /* 0.9.13 Inaktiv / Reaktivieren */
 .knopf-warnung { color: var(--rot) !important; border-color: var(--rot) !important; }
+.anm-warnung { color: var(--rot, #ff8a80); font-weight: 700; }
+.anm-familie, .anm-wartet { border-left: 3px solid var(--gold); padding-left: 10px; }
+.anmeldung-form + .anmeldung-form { border-top: 1px solid var(--linie, rgba(128, 128, 128, .3)); margin-top: 14px; padding-top: 14px; }
+.anmeldung-form details { margin-bottom: 8px; }
 #inaktivKarte p { margin: 8px 0; }
 
 /* 0.9.14: Trainingsregeln, Ampel, Krank-Knopf */

@@ -71,7 +71,7 @@ async function testPdf() {
         team: { ok: true, gruppen: [{ kader: 'Kleinfeld', namen: ['Berger Anna', 'Neu Lena'] }] },
         profilSpeichern: { ok: true, text: 'Gespeichert.' },
         anmeldeVorlage: { ok: true, vorlage: '' },
-        anmeldungAnlegen: { ok: true, id: 'M0042', text: 'Neu Lena ist jetzt in der Mitgliederliste (M0042, Kleinfeld).' },
+        anmeldungAnlegen: a.selbst ? { ok: true, wartet: true, email: 'lena@example.org', text: 'Danke! Die Anmeldung von Lena ist beim Obmann.' } : { ok: true, id: 'M0042', text: 'Max Mustermann ist jetzt in der Mitgliederliste (M0042, Kleinfeld).' },
         sperren: { ok: true, sperren: [], jahreskalender: [], hallen: ['VSE', 'MSE', 'VSK'], stand: '' },
         jkHallen: { ok: true, monat: a.monat || iso(0).slice(0, 7), tage: tage.filter(t => t.datum.slice(0, 7) === (a.monat || iso(0).slice(0, 7))), hallen: ['VSE', 'MSE', 'VSK'], stand: '',
           freigaben: [{ datum: iso(3), halle: 'VSE', rolle: 'erster', termine: [{ id: 'T9', training: 'Kleinfeld', beginn: '17:00', ende: '19:00', freigegeben: frei }] }] },
@@ -124,7 +124,7 @@ async function testPdf() {
     await page.mouse.move(box.x + 20, box.y + 40); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 90, { steps: 8 }); await page.mouse.move(box.x + 200, box.y + 30, { steps: 8 }); await page.mouse.up();
     await page.screenshot({ path: `${OUT}/f-${name}-anmeldung.png`, fullPage: true });
     await page.click('#formAnmeldung button[type=submit]');
-    await page.waitForSelector('text=M0042', { timeout: 20000 });
+    await page.waitForSelector('text=ist beim Obmann', { timeout: 20000 });
     const an = aufrufe.find(a => a.aktion === 'anmeldungAnlegen');
     ok(an && an.selbst && /^JVBER/.test(an.pdf) && /Erziehungsberechtigt: Eva Neu/.test(an.notiz) && an.kader.join() === 'Kleinfeld', name + ': Anmeldung mit PDF + Notiz gesendet');
 
@@ -132,9 +132,11 @@ async function testPdf() {
     ich = B;
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
     await page.goto('http://localhost:8770/#kader'); await page.reload();
-    await page.waitForSelector('#formEinladung');
+    await page.waitForSelector('#probeKarte #knopfSchnupper');
+    ok(!(await page.$('#formEinladung')), name + ': Trainer:in lädt nur zum Schnuppern ein');
     ok(await page.isVisible('text=2/4 Probetrainings') && await page.isVisible('text=Kader fehlt'), name + ': Probe-Liste mit Zähler');
-    await page.click('#formEinladung button[type=submit]');
+    await page.click('#knopfSchnupper'); await page.waitForSelector('#formSchnupper');
+    await page.selectOption('#formSchnupper select', { index: 1 }); await page.click('#formSchnupper button[type=submit]');
     await page.waitForSelector('.qr-box svg');
     ok(true, name + ': QR-Code erzeugt');
     await page.screenshot({ path: `${OUT}/f-${name}-qr.png`, fullPage: true });

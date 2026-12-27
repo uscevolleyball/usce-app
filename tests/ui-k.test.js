@@ -28,7 +28,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
-    let ich = TONI, besucht = 1;
+    let frage = false, ich = TONI, besucht = 1, anfrage = null, zu = null;
     await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
@@ -39,13 +39,16 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
         einladungErstellen: { ok: true, art: 'schnupper', link: BASIS + '#schnupper=' + CODE, gueltigBis: new Date(Date.now() + 5e9).toISOString(), kader: a.kader, text: 'Schnupper-QR erstellt.' },
         schnupperPruefen: { ok: true, von: 'Toni', kader: ['Kleinfeld'], anzahl: 4 },
         schnupperEinloesen: { ok: true, token: 'G', ablauf: new Date(Date.now() + 1e9).toISOString(), benutzer: GAST, text: 'Willkommen' },
-        gast: { ok: true, gastId: 'G0001', kader: ['Kleinfeld'], besucht, anzahl: 4, anmeldung: besucht >= 4,
+        gast: { ok: true, gastId: 'G0001', kader: ['Kleinfeld'], besucht, anzahl: 4, anmeldung: besucht >= 4, frage, anfrage,
           termine: [termin('v1', 2, 'zu'), termin('v2', 4), termin('v3', 6)], offenAntwort: 2 },
         zusage: { ok: true, antwort: a.antwort, text: 'Zugesagt.' },
         anmeldeVorlage: { ok: true, vorlage: '' },
-        anmeldungAnlegen: { ok: true, id: 'M0200', benutzer: { name: 'Gast Lena', vorname: 'Lena', email: 'eltern@x.at', rollen: ['spieler'], kader: [], spielt: ['Kleinfeld'], mitgliedsId: 'M0200' }, text: 'Lena Gast ist jetzt in der Mitgliederliste (M0200, Kleinfeld).' },
+        anmeldungAnlegen: { ok: true, wartet: true, email: 'eltern@x.at', text: 'Danke! Die Anmeldung von Lena ist beim Obmann.' },
         profil: { ok: true, name: 'Gast Lena', mitglied: true, rollen: ['spieler'], spielt: ['Kleinfeld'] }, team: { ok: true, gruppen: [] }
       }[a.aktion];
+      if (a.aktion === 'anmeldungAnlegen') anfrage = { status: 'offen', am: iso(0) };
+      if (zu && ['ich', 'gast'].includes(a.aktion)) { r.fulfill({ contentType: 'application/json', body: JSON.stringify(zu) }); return; }
+      if (a.aktion === 'gast' && ich !== GAST) { r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, fehler: 'ROLLE', text: 'Nur für Schnupperer.' }) }); return; }
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     // 1. Trainer: Startseite → Anmeldung Schnupperer → Kader → QR
@@ -103,9 +106,38 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     ok(/E-Mail-Adresse angeben/.test(await page.textContent('#formAnmeldung .meldung')), name + ': ohne E-Mail keine Anmeldung');
     await page.fill('#formAnmeldung input[name=elternMail]', 'eltern@x.at');
     await page.click('#formAnmeldung button[type=submit]');
-    await page.waitForFunction(() => /M0200/.test((document.querySelector('#gastAnmeldung') || document.body).textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /ist beim Obmann/.test((document.querySelector('#gastAnmeldung') || document.body).textContent), null, { timeout: 15000 });
     const an = aufrufe.filter(x => x.aktion === 'anmeldungAnlegen').pop();
     ok(an.selbst && an.email === 'eltern@x.at' && an.kader.join() === 'Kleinfeld' && an.pdf.length > 100, name + ': Anmeldung mit PDF, E-Mail und Kader gesendet');
+    // 0.9.115: wartet auf den Obmann, bleibt solange Schnupperer
+    await page.waitForSelector('.anm-wartet', { timeout: 8000 });
+    ok(!(await page.$('#formAnmeldung')) && (await page.$$('#gastTermine li.termin')).length === 3, name + ': wartet auf den Obmann, Trainings weiter sichtbar');
+    await page.screenshot({ path: `${OUT}/k-${name}-wartet.png`, fullPage: true });
+    // abgelehnt: Hinweis und Formular
+    anfrage = { status: 'abgelehnt', am: iso(0) }; await page.reload(); await page.waitForSelector('#formAnmeldung');
+    ok(/nicht bestätigt/.test(await page.textContent('#gastInhalt')), name + ': Ablehnung sichtbar, neu abschicken möglich');
+    // Erwachsene bei Mixed/Hobby: nur die Frage statt des Formulars
+    frage = true; await page.reload(); await page.waitForSelector('#formMitglied');
+    ok(!(await page.$('#formAnmeldung')), name + ': Erwachsene sehen nur die Frage');
+    await page.screenshot({ path: `${OUT}/k-${name}-frage.png`, fullPage: true });
+    await page.fill('#formMitglied [name=email]', 'eltern@x.at'); await page.click('#formMitglied [type=submit]');
+    ok(/18 oder älter/.test(await page.textContent('#formMitglied .meldung')), name + ': Alter muss bestätigt sein');
+    await page.click('#formMitglied [data-kind]'); ok(await page.isVisible('#formAnmeldung'), name + ': unter 18 kommt das Formular');
+    await page.reload(); await page.waitForSelector('#formMitglied');
+    await page.fill('#formMitglied [name=email]', 'eltern@x.at'); await page.check('#formMitglied [name=erwachsen]'); await page.click('#formMitglied [type=submit]');
+    await page.waitForSelector('.anm-wartet', { timeout: 8000 });
+    const fr = aufrufe.filter(x => x.aktion === 'anmeldungAnlegen').pop();
+    ok(fr.frage && fr.erwachsen && fr.selbst && fr.email === 'eltern@x.at' && !fr.pdf, name + ': Anfrage ohne Formular gesendet');
+    // Geschwister: Zugang gibt es schon, die Gast-Sitzung endet
+    const merken = await page.evaluate(() => Object.assign({}, localStorage));
+    ok(merken['usce.anmeldungMail'] === 'eltern@x.at', name + ': Adresse gemerkt');
+    zu = { ok: false, fehler: 'SITZUNG', text: 'Kein Zugang mehr.' }; await page.reload();
+    await page.waitForFunction(() => /eltern@x\.at/.test(document.getElementById('loginMeldung').textContent));
+    ok(await page.inputValue('#eingabeEmail') === 'eltern@x.at', name + ': Anmeldung mit der Eltern-Adresse vorbereitet');
+    await page.screenshot({ path: `${OUT}/k-${name}-login.png` });
+    // neue Adresse: gleiche Sitzung, jetzt Mitglied
+    zu = null; ich = { name: 'Gast Lena', vorname: 'Lena', email: 'eltern@x.at', rollen: ['spieler'], kader: [], spielt: ['Kleinfeld'], mitgliedsId: 'M0200' };
+    await page.evaluate((m) => { Object.entries(m).forEach(([k, v]) => localStorage.setItem(k, v)); }, merken); await page.reload();
     await page.waitForSelector('#navi a', { timeout: 8000 });
     ok(JSON.parse(await page.evaluate(() => localStorage.getItem('usce.benutzer'))).email === 'eltern@x.at', name + ': jetzt Mitglied mit eigener E-Mail');
     await page.screenshot({ path: `${OUT}/k-${name}-mitglied.png`, fullPage: true });
