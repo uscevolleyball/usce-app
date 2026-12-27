@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.117';
+const APP_VERSION = '0.9.119';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -377,7 +377,34 @@ async function pushAuffrischen() {
     }
   } catch (e) { /* nächstes Mal */ }
 }
-pushMenue.addEventListener('toggle', () => { if (pushMenue.open) pushZeichnen(); });
+pushMenue.addEventListener('toggle', () => { if (pushMenue.open) { pushZeichnen(); zustaendigLaden(); } });
+
+// 0.9.119 (Basti 27.12.): Wer bekommt die Nachrichten zu Bestätigungen? Je Bereich eine oder mehrere Personen, nur für Obleute.
+async function zustaendigLaden() {
+  const ziel = document.getElementById('pushZustaendig');
+  if (!hatRolle(benutzer, 'obmann')) { ziel.innerHTML = ''; return; }
+  const r = await api('zustaendig', { token: lesen(SPEICHER.token) });
+  if (r.ok && r.bereiche) zustaendigZeichnen(r); else ziel.innerHTML = '';   // älteres Backend oder keine Verbindung: Block weglassen
+}
+
+function zustaendigZeichnen(d, text, fehler) {
+  const ziel = document.getElementById('pushZustaendig');
+  ziel.innerHTML = `<p class="zust-titel">Wer bekommt Nachrichten zu Bestätigungen?</p>` +
+    d.bereiche.map((b) => `<div class="zust-zeile" role="group" aria-label="${esc(b.name)}"><span>${esc(b.name)}</span><div class="chip-reihe">` +
+      d.obleute.map((o) => { const an = b.mails.includes(o.email);
+        return `<button type="button" class="chip${an ? ' aktiv' : ''}" aria-pressed="${an}" data-bereich="${esc(b.id)}" data-mail="${esc(o.email)}">${esc(o.name.split(' ').slice(-1)[0])}</button>`; }).join('') + '</div></div>').join('') +
+    '<p class="hinweis">Gilt für Anmeldungen, Termine, Zahlungen und Trikots. Sehen und bestätigen könnt ihr weiterhin alles. Ist noch kein Kader bekannt, bekommen alle die Nachricht.</p>' +
+    `<p id="zustMeldung" class="hinweis${fehler ? ' fehler' : ''}" role="status" aria-live="polite">${esc(text || '')}</p>`;
+  ziel.querySelectorAll('.chip').forEach((k) => k.addEventListener('click', async () => {
+    const b = d.bereiche.find((x) => x.id === k.dataset.bereich), m = k.dataset.mail;
+    const mails = b.mails.includes(m) ? b.mails.filter((x) => x !== m) : b.mails.concat(m);
+    if (!mails.length) { zustaendigZeichnen(d, 'Mindestens eine Person muss zuständig sein.', true); return; }
+    ziel.querySelectorAll('.chip').forEach((x) => { x.disabled = true; });
+    document.getElementById('zustMeldung').textContent = 'Wird gespeichert …';
+    const r = await api('zustaendig', { token: lesen(SPEICHER.token), bereich: b.id, mails });
+    zustaendigZeichnen(r.ok ? r : d, r.ok ? 'Gespeichert.' : (r.text || 'Speichern hat nicht geklappt.'), !r.ok);
+  }));
+}
 
 // App-Info: Version, nach Update suchen
 document.getElementById('infoVersion').textContent = APP_VERSION;
@@ -470,7 +497,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
-const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
+const OHNE_FOLGEN = new Set(['zustaendig', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;
@@ -505,7 +532,7 @@ const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
 const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
-  kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
+  kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'], beitrittSetzen: ['profil', 'mitglieder'] };
 
 function vorratLeeren(aktion) {
   const nur = FOLGEN[aktion];
@@ -3826,8 +3853,8 @@ function mgListen(r, personen) {
   const zahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
   return {
     offen: offen.length ? finKlapp('m:–', 'person', 'Nicht zugewiesen', `${zahl(offen.length)} · Kader wählen`, liste(offen), { id: 'nichtZugewiesen', gold: true }) : '',
-    kader: r.kaderListe.map((k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),
-      r.mitglieder ? liste(alle.filter((m) => (m.kader || []).includes(k.name)).map((m) => ({ m }))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' })).join('')
+    kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
+      r.mitglieder ? liste(alle.filter((m) => (m.kader || []).includes(k.name)).map((m) => ({ m }))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' }))
   };
 }
 
@@ -3910,7 +3937,7 @@ async function mitgliederLaden(b) {
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
-    return `<div class="mitglied-karte">${m.kopf && m.kopf.k ? '' : ohneZugangHtml(m, r.obmann, !!kindQr)}${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div>`;
+    return `<div class="mitglied-karte">${m.kopf && m.kopf.k ? '' : ohneZugangHtml(m, r.obmann, !!kindQr)}${zeilen}${beitrittHtml(m, r.obmann, !r.obmann || nurLesendObmann(benutzer))}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div>`;
   };
   const karte = (m) => `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${m.kopf && m.kopf.k ? '' : '<span class="marke marke-klein marke-ohne-zugang">kein App-Zugang</span>'}</summary>
         ${inhalt(m)}</details></li>`;
@@ -3952,6 +3979,7 @@ async function mitgliederLaden(b) {
     wurzel.querySelectorAll('[data-kontakt]').forEach((x) => kontaktBinden(x, () => r.mitglieder[x.dataset.kontakt]));   // 0.9.74
     wurzel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b, kader));
     kindQrVerbinden(wurzel);
+    beitrittBinden(wurzel, (id) => r.mitglieder.find((x) => x.id === id), true);   // 0.9.118
     wurzel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
       const m = (h.closest('.bezahlt') || h.closest('section').querySelector('.bezahlt')).querySelector('.meldung');
       h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
@@ -3976,7 +4004,7 @@ async function mitgliederLaden(b) {
       f.querySelector('.familie-trennen').addEventListener('click', () => los(true));
     });
   };
-  ziel.innerHTML = `${mg ? mg.offen : ''}${anmeldungen}${eltern}${einkauf}${gemeldet}${mg ? `<div class="fin-gruppen" id="mgKader">${mg.kader || '<p class="hinweis">Keine Kader gefunden.</p>'}</div>` : `<section class="karte"><h2>Meine Kader</h2>
+  ziel.innerHTML = `${mg ? mg.offen : ''}${anmeldungen}${eltern}${einkauf}${gemeldet}${mg ? mg.kader : `<section class="karte"><h2>Meine Kader</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}`}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
@@ -4004,10 +4032,9 @@ async function mitgliederLaden(b) {
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   if (mg) {   // Bilder erst laden, wenn eine Karte offen ist
     ziel.querySelectorAll('.fin-klapp').forEach((k) => { if (k.open) bilderLaden(k); k.addEventListener('toggle', () => { if (k.open) bilderLaden(k); }); });
-    ziel.querySelectorAll('[data-person]').forEach((k) => k.addEventListener('click', () => {
-      const x = personen[k.dataset.person];
-      mgMenue(x, r, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
-    }));
+    const oeffnen = (x) => mgMenue(x, r, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
+    ziel.querySelectorAll('[data-person]').forEach((k) => k.addEventListener('click', () => oeffnen(personen[k.dataset.person])));
+    mgBereicheBinden(ziel, r, oeffnen);   // 0.9.118
     const neu = mgOeffnen ? personen.findIndex((x) => x.m.id === mgOeffnen) : -1;   // 0.9.115
     mgOeffnen = '';
     if (neu >= 0) ziel.querySelector(`[data-person="${neu}"]`).click();
@@ -4647,6 +4674,7 @@ async function profilLaden(b) {
       ${zeile('Gruppe', (r.kader || []).join(', '))}${zeile('Geburtsdatum', r.geburtsdatum)}${zeile('E-Mail', r.email)}
       ${r.mobil ? `<div class="karte-zeile"><span>Telefon</span><span class="tel-wert">${esc(r.mobil)}${telKnopf(r.mobil, r.vorname)}</span></div>` : ''}
       ${zeile('Adresse', [r.strasse, [r.plz, r.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
+      ${beitrittHtml(r)}
       ${r.mobil || r.email ? `<div class="person-knoepfe">${kontaktKnopf()}</div>` : ''}
       ${beitrag}${trikot(r.id, r.vorname, r.nachname, r.trikotInfo)}
       ${campBlock(r.camp, r.id, r.vorname)}
@@ -4656,6 +4684,7 @@ async function profilLaden(b) {
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
       ${zeile('Gruppe', (w.kader || []).join(', '))}${zeile('Geburtsdatum', w.geburtsdatum)}
+      ${beitrittHtml(w)}
       ${w.karte ? beitragKarte(w.karte, w.vorname, w.nachname, w.id) : ''}${trikot(w.id, w.vorname, w.nachname, w.trikotInfo)}
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
@@ -4693,6 +4722,7 @@ async function profilLaden(b) {
   if (!istGast(benutzer) && $('profilBildKarte')) { ($('socialKarte') || $('profilBildKarte')).insertAdjacentHTML('afterend', fanKarteHtml(benutzer)); fanKarteLaden(); }   // 0.9.50
   if ($('profilTrikot')) trikotProfilLaden();   // 0.9.20
   kindQrVerbinden(ziel);
+  beitrittBinden(ziel, (id) => (r.id === id ? r : r.weitere.find((x) => x.id === id)));   // 0.9.118
   zahlungVerbinden(ziel);
   const ki = $('knopfInaktiv');
   if (ki) {
