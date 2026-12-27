@@ -4142,6 +4142,20 @@ function appStandardFuer_(o, t) {
 }
 
 /**
+ * 0.9.127 (Basti 27.12.): Sonderregel nur für diese Mitglieds-IDs. Bei Trainings zählt „Wo ich spiele“ wie bei allen, an Spieltagen dagegen nur der
+ * Kader aus der Mitgliederliste: Basti trainiert bei den Mixed-Teams mit, gehört aber nicht zum Team.
+ */
+var APP_SPIELTAG_NUR_LISTE = ['M0063'];
+
+/** Gehört diese Person am Spieltag des Kaders k zum Team? Alle anderen: wie eingetragen. */
+function appSpieltagDabei_(o, b, k) {
+  if (b.spielt.indexOf(k) < 0) return false;
+  var id = appListe_(b.mitgliedsId)[0];
+  if (APP_SPIELTAG_NUR_LISTE.indexOf(id) < 0) return true;
+  return appMitgliederAlle_(o).liste.some(function (m) { return m.id === id && m.kader.indexOf(k) >= 0; });
+}
+
+/**
  * Alle, für die eine automatische Antwort in Frage kommt: aktive Mitglieder laut Memberlist und App-Zugänge ohne Memberlist-Eintrag.
  * name/email sind dieselben, unter denen die Person selbst antwortet (Eltern mit mehreren Kindern: „Nachname Vorname“ des Kindes).
  */
@@ -4166,6 +4180,7 @@ function appStandardPersonen_(o) {
     kader = kader.filter(function (k) { return !APP_KEIN_KADER_RE.test(k); });
     if (!kader.length) return;
     dazu(einzel ? einzel.u.name : name, m.vorname, einzel ? einzel.u.email : z.length ? z[0].u.email : appEmail_(m.email), kader, m.id, einzel ? [name, einzel.u.name] : [name]);
+    if (APP_SPIELTAG_NUR_LISTE.indexOf(m.id) >= 0) out[out.length - 1].spieltag = m.kader;   // 0.9.127
   });
   appListProp_('KADER_NEU').forEach(function (x) { neu[x.id + '|' + x.k] = x.am; });
   APP_MEMO._stdNeu = neu;
@@ -4174,12 +4189,12 @@ function appStandardPersonen_(o) {
 
 /** Alle aus dem Kader dieses Termins, die nicht selbst geantwortet haben (Einträge aus appStandardPersonen_). */
 function appOhneAntwort_(o, t, zs) {
-  var ks = appListe_(t.kader);
-  if (!/^T\|/.test(String(t.id))) ks = ks.concat([String(t.training || '').trim()]);
-  var alle = appStandardPersonen_(o), merk = APP_MEMO._stdJe = APP_MEMO._stdJe || {}, key = ks.join('|'), da = {};
+  var ks = appListe_(t.kader), turnier = /^T\|/.test(String(t.id));
+  if (!turnier) ks = ks.concat([String(t.training || '').trim()]);
+  var alle = appStandardPersonen_(o), merk = APP_MEMO._stdJe = APP_MEMO._stdJe || {}, key = (turnier ? 'T|' : '') + ks.join('|'), da = {};
   // Neu im Kader: erst ab dem Tag, an dem die Person dazugekommen ist (ab = '' heißt: war immer dabei)
   if (!merk[key]) merk[key] = alle.map(function (p) {
-    var ab = p.kader.filter(function (k) { return ks.indexOf(k) >= 0; }).map(function (k) { return APP_MEMO._stdNeu[p.mid + '|' + k] || ''; }).sort();
+    var ab = (turnier && p.spieltag || p.kader).filter(function (k) { return ks.indexOf(k) >= 0; }).map(function (k) { return APP_MEMO._stdNeu[p.mid + '|' + k] || ''; }).sort();
     return ab.length ? { p: p, ab: ab[0] } : null;
   }).filter(Boolean);
   zs.forEach(function (x) { da[appNamensSchluessel_(x.name)] = true; });
