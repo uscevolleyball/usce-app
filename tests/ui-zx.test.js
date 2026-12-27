@@ -50,6 +50,7 @@ async function variante(browser, t, opt) {
   bild = BLAU;
   let s = await seite(browser, opt, ADMIN, Z), p = s.p;
   ok(await src(p) === 'M', t + ': zuerst der Anfangsbuchstabe'); await p.waitForSelector('#profilKnopf img', { timeout: 9000 }); ok(await src(p) === BLAU, t + ': dann das eigene Bild');
+  await p.evaluate(() => { bereichKarten = () => {}; });   // 0.9.123: die zwei Karten bei „Obmann“ prüft ui-bereiche
   for (const v of ['spieler', 'trainer', 'obmann', 'kassier', 'fan']) {
     await p.evaluate((x) => { location.hash = '#start'; ansichtWaehlen(x); }, v); await p.waitForTimeout(150); const l = await lage(p);
     ok(gut(l) && await passt(p) && !(await reiter(p)).includes('profil') && await src(p) === BLAU, t + ': ' + v + ' – Bild oben neben den Ansichten, kein Reiter Profil ' + (gut(l) ? '' : JSON.stringify(l)));

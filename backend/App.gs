@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.120',
+  VERSION: '0.9.123',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -107,7 +107,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
   'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
-  'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
+  'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau', 'beitragReminder',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
   'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
@@ -127,7 +127,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
 var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
-  'beitraegeVorschau', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
+  'beitraegeVorschau', 'beitragReminder', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
 
 function appVerarbeiten_(a) {
   APP_AKTION = String(a.aktion || '');
@@ -306,6 +306,7 @@ function appAusfuehren_(a) {
     case 'trainergehaltSpeichern': return appMitSitzung_(a.token, function (b) { return appTrainergehaltSpeichern_(b, a); });
     case 'beitraegeOffen': return appMitSitzung_(a.token, function (b) { return appBeitraegeOffen_(b); });
     case 'beitraegeVorschau': return appMitSitzung_(a.token, function (b) { return appBeitraegeVorschau_(b, a); });
+    case 'beitragReminder': return appMitSitzung_(a.token, function (b) { return appBeitragReminder_(b); });   // 0.9.123
     case 'beitraegeSenden': return appMitSitzung_(a.token, function (b) { return appBeitraegeSenden_(b, a); });
     // 0.9.8 (Verein.gs)
     case 'anwesenheit':   return appMitSitzung_(a.token, function (b) { return appAnwesenheit_(b, a); });
@@ -781,7 +782,7 @@ function appShopAnfragen_(o) {
     var x = alle[k];
     return { id: k, mail: x.mail, wer: APP_ELTERN_NAME[x.wer] || 'Elternteil', am: x.am, kinder: (x.kinder || []).map(function (id) {
       var m = liste.filter(function (y) { return y.id === id; })[0];
-      return m ? { name: m.vorname + ' ' + m.nachname, alter: /^\d/.test(String(m.geburtsdatum || '')) ? appAlterMindestens_(m, heute) : null } : { name: id, alter: null };
+      return m ? { kader: m.kader, name: m.vorname + ' ' + m.nachname, alter: /^\d/.test(String(m.geburtsdatum || '')) ? appAlterMindestens_(m, heute) : null } : { name: id, alter: null };
     }) };
   });
 }

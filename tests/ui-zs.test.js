@@ -43,6 +43,7 @@ async function variante(browser, t, opt) {
   ok(Math.abs(lage.oben) <= 3 && lage.drin && lage.rechts && await passt(p), t + ': liegt zwischen den Goldstrichen ' + JSON.stringify(lage)); await bild('1-stapel');
   const eng = await p.$$eval('.as-karte', (l) => l.filter((k) => { const b = k.querySelector('b').getBoundingClientRect(), [x, y] = Array.from(k.querySelectorAll('.as-pfeil')).map((e) => e.getBoundingClientRect()); return !x || !y || x.right > b.left || y.left < b.right; }).length); ok(eng === 0, t + ': Pfeile links und rechts, ohne den Namen zu berühren');   // 0.9.64
   // endlos nach links und nach rechts
+  await p.evaluate(() => { bereichKarten = () => {}; });   // 0.9.123: die zwei Karten bei „Obmann“ prüft ui-bereiche
   const folge = [];
   for (let i = 0; i < 6; i++) { const vor = await s.sicht(); await wischen(p, -70); await p.waitForFunction((v) => ansicht(benutzer) !== v, vor); folge.push(await s.sicht()); }
   ok(folge.join() === 'trainer,obmann,kassier,fan,spieler,trainer', t + ': nach links endlos ' + folge);

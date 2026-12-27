@@ -119,7 +119,7 @@ const MG = (a) => {
     ok(await page.evaluate(() => !Object.keys(localStorage).some(k => /mitglied/.test(k))), name + ': Mitgliederdaten nicht am Gerät gespeichert');
 
     // Obmann: Hallen
-    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('.bw-dialog'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForSelector('.bw-dialog', { state: 'detached' });
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
     ok(reiterAlle.length === 13 && (await page.$$('#navi a')).length === 5, name + ': Obmann: 13 Reiter auf 5 Tasten (0.9.94 ohne Fanshop) ' + reiterAlle.join(' '));
     ok(!!(await page.$('#ansichtLeiste button[data-ansicht=kassier]')), name + ': Obmann kann in die Ansicht Kassier');

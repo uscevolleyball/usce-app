@@ -2572,3 +2572,44 @@ details.mg-weitere { border: 0; padding: 0; }
 .beitritt-frage { margin: 0; font-weight: 600; }
 .beitritt > .meldung { margin: 4px 0 0; }
 .beitritt > .meldung:empty { display: none; }
+
+/* ═══ 0.9.123: Ansicht Obmann in zwei Bereichen (bereich.js) ═══ */
+.bereich-leiste { display: flex; justify-content: center; margin-top: 8px; }
+.bereich-leiste[hidden] { display: none; }
+.bereich-leiste .knopf-mini { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 18px; border-radius: 999px; font-family: inherit; font-weight: 700; }
+#formReminder .hinweis { margin: 8px 0 0; }
+#formReminder .meldung:empty { display: none; }
+.bereich-leiste .tr-pfeil { transform: rotate(90deg); line-height: 0; }
+.bw-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none !important; overflow: hidden; }
+.bw-dialog::backdrop { background: rgba(0, 0, 0, .62); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.bw-auf::backdrop { animation: bw-hell .35s ease-out; }
+.bw-ab::backdrop { opacity: 0; transition: opacity .28s; }
+@keyframes bw-hell { from { opacity: 0; } }
+.bw-karte { --rand-aussen: max(12px, env(safe-area-inset-top)); --unten: max(12px, env(safe-area-inset-bottom)); --hoch: calc((100% - var(--rand-aussen) - var(--unten) - 14px) / 2);
+  position: absolute; left: max(12px, (100% - 720px) / 2); width: min(720px, 100% - 24px); height: var(--hoch); margin: 0; padding: 18px; box-sizing: border-box; overflow: hidden; border-radius: 30px; font: inherit; text-align: center; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #f3efe2; border: 2px solid #d5ae49; background: linear-gradient(165deg, rgba(255,255,255,.16), rgba(255,255,255,0) 42%, rgba(255,255,255,.07)), #17201a;
+  box-shadow: inset 0 1.5px 1px -.5px var(--glas-licht), 0 18px 44px rgba(0, 0, 0, .55); will-change: transform; -webkit-tap-highlight-color: transparent; }
+.bw-karte[data-bereich="damen"] { top: var(--rand-aussen); }
+.bw-karte[data-bereich="mixed"] { bottom: var(--unten); }
+:root[data-thema="hell"] .bw-karte { color: #1b1b1b; background: linear-gradient(165deg, rgba(255,255,255,.6), rgba(255,255,255,0) 42%, rgba(255,255,255,.4)), #f3ead2; }
+.bw-karte:focus-visible { outline: 3px solid #f0d27a; outline-offset: -8px; }
+.bw-karte.bw-gross { z-index: 2; bottom: auto; right: auto; max-width: none; }
+.bw-innen { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+.bw-symbol { color: #e6c15a; line-height: 0; }
+.bw-symbol svg { width: clamp(36px, 7vh, 60px); height: clamp(36px, 7vh, 60px); }
+.bw-karte strong { font-size: clamp(1.4rem, 4.2vh, 2.1rem); line-height: 1.12; }
+.bw-wer { min-height: 1.4em; font-size: 1.12rem; font-weight: 700; color: #e6c15a; }
+.bw-text, .bw-karte strong { text-wrap: balance; }
+.bw-text { max-width: 30em; font-size: .95rem; line-height: 1.35; }
+:root[data-thema="hell"] :is(.bw-symbol, .bw-wer) { color: #7a5c0c; }
+.bw-zu { position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); z-index: 1; width: 48px; height: 48px; padding: 0; border-radius: 50%; font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; color: #f0d27a; border: 1.5px solid #d5ae49;
+  background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.04) 50%, rgba(255,255,255,.12)), #0e120e; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+.bw-zu[hidden] { display: none; }
+@media (max-height: 520px) { .bw-karte { padding: 10px; } .bw-innen { gap: 3px; } .bw-symbol, .bw-text { display: none; } }
+.bereich-rest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bereich-rest .knopf-mini { min-height: 40px; }
+.bm-liste { list-style: none; margin: 10px 0 0; padding: 0; }
+.bm-liste li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rand); }
+.bm-liste small { display: block; color: var(--text-leise); }
+.bm-liste strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#trInhalt[data-bereich="mixed"] :is(#trSponsoren, #trNeueGruppe, section:has(> [data-knoten="ohne"])) { display: none; }
