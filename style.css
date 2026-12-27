@@ -951,7 +951,7 @@ body.mit-ansicht #ansichtApp { padding-top: 22px; }
 .knopf-warnung { color: var(--rot) !important; border-color: var(--rot) !important; }
 .anm-warnung { color: var(--rot, #ff8a80); font-weight: 700; }
 .anm-familie, .anm-wartet { border-left: 3px solid var(--gold); padding-left: 10px; }
-.anmeldung-form + .anmeldung-form { border-top: 1px solid var(--linie, rgba(128, 128, 128, .3)); margin-top: 14px; padding-top: 14px; }
+.anmeldung-form + .anmeldung-form { border-top: 1px solid var(--rand); margin-top: 14px; padding-top: 14px; }
 .anmeldung-form details { margin-bottom: 8px; }
 #inaktivKarte p { margin: 8px 0; }
 
@@ -2301,6 +2301,12 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .tr-melden-zeile .pb-knopf { flex: 1; min-width: 0; margin: 0; }
 .tr-wartet { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; color: var(--gold); font-weight: 600; }
 .tr-wartet svg { flex: none; margin-top: 2px; }
+.tr-zwei, .tr-zwei-zeile { display: block; }
+.tr-stueck { padding: 10px 0; border-top: 1px solid var(--rand); }
+.tr-stueck h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1rem; }
+.tr-stueck h4 svg { flex: none; }
+.tr-stueck h4 span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tr-stueck h4 small { flex: none; font-weight: 600; }
 .tr-nein { margin: 4px 0; color: var(--rot, #c0392b); font-weight: 600; font-size: .9rem; }
 .tr-bestaetigen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
 .tr-bestaetigen li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-top: 1px dashed var(--rand); padding-top: 12px; }
