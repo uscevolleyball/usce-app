@@ -1,4 +1,4 @@
-// Aufruf: node tests/ui-zt.test.js . /tmp/shots  (0.9.60/0.9.108: „+ Mixed / Hobby-Training“ unter „+ Teamevent“ – anlegen, ändern, löschen, Fehler, ohne Recht unsichtbar)
+// Aufruf: node tests/ui-zt.test.js . /tmp/shots  (0.9.60/0.9.108: „+ Termin“ unter „+ Teamevent“ – anlegen, ändern, löschen, Fehler, ohne Recht unsichtbar)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3] || '/tmp', PORT = Number(process.env.PORT) || 8865;
@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
 const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://localhost:${PORT}/`;
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const TR = { name: 'Bergmann Bea', vorname: 'Bea', email: 'b@x.at', rollen: ['trainer', 'spieler'], kader: [], spielt: [], mitgliedsId: 'M0001', wer: 'kind', hatTrainerdatei: true };
-const MIXED = { vorlagen: [{ training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE' }, { training: 'Mixedliga', kader: ['1LL Mixed', '2LL Mixed'], halle: 'MSE' }, { training: 'Hobby Kraiwiesen', kader: ['Hobby Kraiwiesn'], halle: 'VSK', haupt: 'Lea Leiter', weitere: [] }], trainer: ['Bergmann Bea', 'Lea Leiter'], bis: '2027-03-03',
+const MIXED = { vorlagen: [{ training: 'Hobby Mixed', kader: ['1LL Mixed', '2LL Mixed'], halle: 'VSE', frei: true }, { training: 'Mixedliga', kader: ['1LL Mixed', '2LL Mixed'], halle: 'MSE', frei: true }, { training: 'Hobby Kraiwiesen', kader: ['Hobby Kraiwiesn'], halle: 'VSK', haupt: 'Lea Leiter', weitere: [], frei: true }, { training: 'Kleinfeld', kader: ['U13', 'U14'], halle: 'MSE', haupt: 'Lea Leiter', bezahlt: true }], ferien: [{ name: 'Semesterferien', von: '2027-02-15', bis: '2027-02-20' }], trainer: ['Bergmann Bea', 'Lea Leiter'], bis: '2027-03-03',
   feiertage: { '2026-12-24': 'Heiliger Abend', '2026-12-25': 'Christtag' }, hallen: [{ halle: 'VSE', name: 'VS Eugendorf' }, { halle: 'MSE', name: 'MS Eugendorf' }, { halle: 'VSK', name: 'VS Kraiwiesen' }] };
 const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', beginn: a.beginn, ende: a.ende, training: a.training, kader: a.kader.join(', '), ort: 'VS Eugendorf', halle: a.halle, haupt: a.haupt, trainer: [{ funktion: 'Haupttrainer:in', name: a.haupt }], status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', assistenz: [], belegt: [] }, x);
 (async () => {
@@ -35,6 +35,8 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
         if (a.aktion === 'mixedSpeichern' && s.ablehnen) x = { ok: false, fehler: 'BELEGT', text: s.ablehnen };
         else if (a.aktion === 'mixedSpeichern') { const id = 'mx_' + a.datum + a.beginn.replace(':', ''); s.termine = s.termine.filter((t) => t.id !== a.id).concat(zeile(id, a, { kannMixed: true })); x = { ok: true, id, text: 'Training eingetragen.' }; }
         if (a.aktion === 'terminSerie') { x = { ok: true, eintraege: a.tage.map((datum) => { if (s.belegt.includes(datum)) return { datum, ok: false, text: 'In dieser Halle ist schon U18.' }; const id = 'se_' + datum; s.termine = s.termine.concat(zeile(id, { ...a.daten, datum }, { kannMixed: true })); return { datum, ok: true, id }; }) }; }
+        if (a.aktion === 'reiheAnlegen') { const nicht = s.belegt.map((datum) => ({ datum, text: 'In dieser Halle ist schon U18.' })); s.termine = s.termine.concat(zeile('se_' + a.von, { ...a, datum: a.von }, { kannReihe: true, trainerKoepfe: {} })); x = { ok: true, anzahl: 7, erster: a.von, nicht, hinweise: [], text: '7 Termine eingetragen, neue Zeile im Tab „Trainings“.' }; if (s.ablehnen) x = { ok: false, text: s.ablehnen }; }
+        if (a.aktion === 'reiheLoeschen') { s.termine = s.termine.filter((t) => t.id !== a.id); x = { ok: true, text: 'Serie gelöscht.' }; }
         if (a.aktion === 'mixedLoeschen') { s.termine = s.termine.filter((t) => t.id !== a.id); x = { ok: true, text: 'Training gelöscht.' }; }
         await r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
       });
@@ -83,12 +85,23 @@ const zeile = (id, a, x = {}) => Object.assign({ id, datum: a.datum, tag: 'Mo', 
     await p.fill('[name=serieBis]', '2027-02-03'); ok(/^4 Termine: Mi\. 6\.1\., Mi\. 13\.1\., Mi\. 27\.1\., Mi\. 3\.2\. · Ausgelassen: Mi\. 20\.1\. \(Halle gesperrt\)$/.test(await serie()) && /4 Trainings eintragen/.test(await p.textContent('.fe-speichern')), `${name}: wöchentlich ${await serie()}`);
     await p.selectOption('[name=serie]', 'tage'); await p.click('[data-wt="5"]'); ok(/^9 Termine: Mi\. 6\.1\. bis Mi\. 3\.2\.|^8 Termine/.test(await serie()) && await p.$eval('.fe-dialog', (d) => d.scrollWidth <= d.clientWidth + 1), `${name}: mehrere Wochentage ${await serie()}`);
     await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-serie.png` });
-    s.belegt = ['2027-01-13']; await p.click('.fe-speichern'); await p.waitForSelector('.serie-ergebnis'); const teile = s.aufrufe.filter((x) => x.aktion === 'terminSerie');
-    ok(teile.map((x) => x.tage.length).join() === '5,3' && teile.every((x) => x.art === 'mixed' && !('id' in x.daten) && !('datum' in x.daten)) && /7 von 8 eingetragen/.test(await p.textContent('.serie-ergebnis')) && /13\.1\..*schon U18/.test(await p.textContent('.serie-ergebnis li')), `${name}: in Teilen gesendet, belegter Tag genannt`);
+    s.belegt = ['2027-01-13']; await p.click('.fe-speichern'); await p.waitForSelector('.serie-ergebnis'); const re = s.aufrufe.filter((x) => x.aktion === 'reiheAnlegen');
+    ok(re.length === 1 && re[0].von === '2027-01-06' && re[0].bis === '2027-02-03' && re[0].wochentage.slice().sort().join() === '3,5' && /7 Termine eingetragen, neue Zeile/.test(await p.textContent('.serie-ergebnis')) && /13\.1\..*schon U18/.test(await p.textContent('.serie-ergebnis li')), `${name}: Serie auf einmal gesendet, belegter Tag genannt`);
     await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-ergebnis.png` });
-    await p.click('.serie-ergebnis button'); await p.waitForSelector('[data-termin="se_2027-01-27"]', { state: 'attached' }); ok(!(await p.$('dialog[open]')), `${name}: Serie im Kalender`);
-    s.belegt = ['2027-01-13']; await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); await p.fill('#formMixed [name=datum]', '2027-01-13'); await p.check('#formMixed [name=kader][value="1LL Mixed"]'); await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-01-14'); await p.click('.fe-speichern'); await meldung('Nichts eingetragen.*schon U18'); ok(!(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: ging nichts, bleibt das Formular offen`);
-    await p.click('.fe-dialog .fb-zu'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); s.termine = s.termine.filter((t) => !/^se_/.test(t.id));
+    await p.click('.serie-ergebnis button'); await p.waitForSelector('[data-termin="se_2027-01-06"]', { state: 'attached' }); ok(!(await p.$('dialog[open]')), `${name}: Serie im Kalender`);
+    s.ablehnen = 'Mixedliga steht schon im Tab.'; await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); await p.fill('#formMixed [name=datum]', '2027-01-13'); await p.check('#formMixed [name=kader][value="1LL Mixed"]'); await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-01-14'); await p.click('.fe-speichern'); await meldung('steht schon im Tab'); ok(!(await p.$eval('.fe-speichern', (x) => x.disabled)), `${name}: abgelehnt, das Formular bleibt offen`);
+    s.ablehnen = ''; s.belegt = [];
+    // 0.9.112: bezahlter Kader – weitere Trainer:innen, Ferien, Stundenhinweis
+    await p.selectOption('[name=serie]', ''); await p.check('#formMixed [name=kader][value="U13"]');
+    ok(await stand() === 'Kleinfeld|U13|2027-01-13|20:00|22:00|MSE|Bergmann Bea' && await p.isVisible('.mx-haupt-zeile') && /Weitere Trainer/.test(await p.textContent('.mx-keys legend')) && /PRAE/.test(await p.textContent('.mx-info')) && !(await p.isVisible('[name=person][value="Bergmann Bea"]')), `${name}: Kleinfeld ${await stand()}`);
+    await p.fill('#formMixed [name=datum]', '2027-02-16'); await meldung('Semesterferien.*Ferientrainings'); await p.fill('#formMixed [name=datum]', '2027-02-09'); await p.check('[name=person][value="Lea Leiter"]');
+    await p.selectOption('[name=serie]', 'woche'); await p.fill('[name=serieBis]', '2027-02-23'); ok(/^2 Termine.*16\.2\. \(Semesterferien\)/.test(await serie()) && /neue Zeile/.test(await p.textContent('.mx-info')) && await p.$eval('.fe-dialog', (x) => x.scrollWidth <= x.clientWidth + 1), `${name}: Ferien ausgelassen ${await serie()}`);
+    await p.$eval('.mx-keys', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-kleinfeld.png` });
+    await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); const kf = s.aufrufe.filter((x) => x.aktion === 'reiheAnlegen').pop(); ok(kf.haupt === 'Bergmann Bea' && kf.personen.join() === 'Lea Leiter' && kf.wochentage.join() === '2', `${name}: Haupttrainer:in und weitere gesendet`);
+    await p.goto(URL0 + '#termine/se_2027-02-09'); await p.waitForSelector('[data-reihe-weg]'); await p.click('[data-reihe-weg]'); ok(!s.aufrufe.some((x) => x.aktion === 'reiheLoeschen'), `${name}: Serie löschen fragt nach`);
+    await p.$eval('[data-reihe-weg]', (x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/zt-${name}-serieweg.png` });
+    await p.click('[data-reihe-weg]'); await p.waitForFunction(() => location.hash === '#termine'); ok(s.aufrufe.some((x) => x.aktion === 'reiheLoeschen' && x.id === 'se_2027-02-09'), `${name}: Serie gelöscht`);
+    s.termine = s.termine.filter((t) => !/^se_/.test(t.id));
     // Stift nur beim selbst angelegten Training
     await p.goto(URL0 + '#termine/r1'); await p.waitForSelector('.td-zurueck'); ok(!(await p.$('.td-stift')), `${name}: reguläres Training ohne Stift`);
     await p.goto(URL0 + '#termine/mx_2027-01-111900'); await p.waitForSelector('.td-stift'); await p.click('.td-stift'); await p.waitForSelector('#formMixed');
