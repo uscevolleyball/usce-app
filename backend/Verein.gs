@@ -183,7 +183,7 @@ function appBetroffene_(o) {
     return ks.some(function (k) { return meine.indexOf(k) >= 0; });
   };
   return { alle: alle, spielt: spielt, termin: function (w, einsatz) {
-    var e = einsatz || {}, kader = appListe_(w[6]), gruppen = kader.concat([String(w[5] || '').trim()]).filter(String), r = { spieler: [], trainer: [] };
+    var e = einsatz || {}, kader = appListe_(w[6]), gruppen = appTerminGruppen_({ training: w[5], kader: w[6], nurKader: appNurKader_(w[5], w[2], appZeitText_(w[3]), w[14]) }), r = { spieler: [], trainer: [] };
     var namen = [w[9], e.gefuehrtVon, e.zweit].concat(appListe_(w[10]), e.assistenz || []).filter(String).map(appNorm_);
     alle.forEach(function (u) {
       if (namen.indexOf(appNorm_(u.name)) >= 0 || (u.rollen.indexOf('trainer') >= 0 && u.kader.some(function (k) { return kader.indexOf(k) >= 0; }))) r.trainer.push(u.email);
@@ -2820,7 +2820,7 @@ function appTermineRoh_(o, mitArchiv) {
   }
   var funktionen = appVorrat_('fk', function () { return appTrainingsFunktionen_(o); });   // 0.9.125: mehrere Haupttrainer:innen
   return (APP_MEMO[mk] = zeilen.map(function (z) {
-    return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6],
+    return { id: z[0], datum: appIsoAusDe_(z[1]), tag: z[2], beginn: appZeitText_(z[3]), ende: appZeitText_(z[4]), training: z[5], kader: z[6], nurKader: appNurKader_(z[5], z[2], appZeitText_(z[3]), z[14]),
       haupt: z[9], hauptAlle: appTerminAusApp_(z[14]) ? [z[9]].filter(String) : appHauptAlle_(funktionen[appTrainingsSchluessel_(z[5], z[2], z[3])], z[9]), status: z[11] || 'geplant', ferien: APP_FERIEN_RE.test(z[14] || ''), mixedApp: APP_MIXED_RE.test(z[14] || ''), halle: z[8], quelle: APP_KEY_RE.test(z[14] || '') ? APP_KEY_QUELLE : APP_MIXED_RE.test(z[14] || '') ? APP_MIXED_QUELLE : '' };
   }).filter(function (t) { return t.id && t.datum; }));
 }
@@ -2869,7 +2869,7 @@ function appPflichtOffenNews_(o, b) {
     if (!f) return;
     var pflicht = f.pflicht, regel = f.regel;
     if (!pflicht && t.datum > grenze2) return;
-    if (!appListe_(t.kader).concat([t.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
+    if (!appTerminGruppen_(t).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return;
     if ((zusagen[t.id] || []).some(function (x) { return appMeineZeile_(x.email, x.name, b); })) return;
     var frist = regel && Number(regel.frist) ? ' Anmeldefrist: ' + appMinText_(appWienMin_(t.datum, t.beginn) - Number(regel.frist) * 60) + ', danach zählt eine Zusage als Spätmeldung.' : '';
     out.push({ id: 'Z|' + t.id, art: 'pflicht', titel: 'Bitte zu- oder absagen: ' + t.training, datum: t.datum, von: t.beginn, bis: t.ende,
@@ -4189,8 +4189,7 @@ function appStandardPersonen_(o) {
 
 /** Alle aus dem Kader dieses Termins, die nicht selbst geantwortet haben (Einträge aus appStandardPersonen_). */
 function appOhneAntwort_(o, t, zs) {
-  var ks = appListe_(t.kader), turnier = /^T\|/.test(String(t.id));
-  if (!turnier) ks = ks.concat([String(t.training || '').trim()]);
+  var turnier = /^T\|/.test(String(t.id)), ks = turnier ? appListe_(t.kader) : appTerminGruppen_(t);
   var alle = appStandardPersonen_(o), merk = APP_MEMO._stdJe = APP_MEMO._stdJe || {}, key = (turnier ? 'T|' : '') + ks.join('|'), da = {};
   // Neu im Kader: erst ab dem Tag, an dem die Person dazugekommen ist (ab = '' heißt: war immer dabei)
   if (!merk[key]) merk[key] = alle.map(function (p) {
@@ -4346,7 +4345,7 @@ function appZusageErinnern_() {
   // Wer fehlt: je Person (Geschwister getrennt), geschickt an jeden Zugang, der diese Person verwaltet
   var jeMail = {}, zugaenge = appAlleBenutzer_().filter(function (u) { return u.aktiv && u.email; });
   faellig.forEach(function (f) {
-    var gruppen = appListe_(f.t.kader).concat([String(f.t.training || '').trim()]), da = {};
+    var gruppen = appTerminGruppen_(f.t), da = {};
     (zusagen[f.t.id] || []).forEach(function (x) { if (x.antwort) da[appNamensSchluessel_(x.name)] = true; });
     appStandardPersonen_(o).forEach(function (p) {
       if (p.s.some(function (s) { return da[s]; })) return;
@@ -5340,13 +5339,14 @@ function appFeiertage_(jahr) {
 /** Einzelne Feiertage, an denen trotzdem trainiert werden darf (Basti 26.12.2026: nur dieser Stefanitag). */
 var APP_FEIERTAG_FREI = ['2026-12-26'];
 function appFeiertag_(iso) { return APP_FEIERTAG_FREI.indexOf(String(iso)) >= 0 ? '' : appFeiertage_(Number(String(iso).slice(0, 4)))[iso] || ''; }
+var APP_FEIERTAG_KADER_RE = /^(U\s?20|[123]\s?LLD|[12]\s?LL Mixed|Hobby Mixed|Hobby Kraiwies\S*)$/i;
 /**
- * 0.9.126 (Basti 27.12.): Erwachsenengruppen (Mixed, Hobby Mixed, Hobby Kraiwiesen, U20, 1LLD, 2LLD, 3LLD, Herren) dürfen einzelne Termine auch an Feiertagen
- * eintragen, über „+ Termin“ und im Ferienplan. Jeder Kader des Termins muss dazugehören. Serien und reguläre Trainings lassen Feiertage weiter aus.
+ * 0.9.126, Liste 0.9.128 (Basti 27.12.): Nur U20, 2LLD, 3LLD (und 1LLD, sobald es ihn gibt), 1LL Mixed, 2LL Mixed, Hobby Mixed und Hobby Kraiwiesen dürfen einzelne Termine auch an Feiertagen
+ * eintragen, über „+ Termin“ (auch wenn der Feiertag in den Ferien liegt) und im Ferienplan. Jeder Kader des Termins muss dazugehören. Serien und reguläre Trainings lassen Feiertage weiter aus.
  */
 function appFeiertagOffen_(kader) {
   var l = Array.isArray(kader) ? kader : appListe_(kader);
-  return !!l.length && l.every(function (k) { return ['mixed', 'erwachsen', 'herren'].indexOf(appKaderBereich_(k)) >= 0; });
+  return !!l.length && l.every(function (k) { return APP_FEIERTAG_KADER_RE.test(String(k).trim()); });
 }
 
 /** Laufende und kommende Ferien aus dem Tab Ferien. */
@@ -6258,7 +6258,7 @@ function appAnfrageTermine_(o, b, bis, modus) {
   var out = [], heute = appIso_(appHeute_()), ende = appIso_(bis), ich = appNorm_(b.name);
   appAnfragen_(o).filter(appAnfrageOffen_).forEach(function (x) {
     var d = x.d, spiel = d.art === 'spieltag', ort = d.ort || APP_HALLEN_NAME[d.halle] || d.halle, wer = [d.haupt].concat(d.personen || []).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
-    var spielt = d.kader.concat([d.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
+    var spielt = d.kader.some(function (k) { return b.spielt.indexOf(k) >= 0; });
     var meins = modus === 'spieler' ? spielt : x.mail === b.email || wer.some(function (n) { return appNorm_(n) === ich; }) || d.kader.some(function (k) { return b.kader.indexOf(k) >= 0; });
     if (modus !== 'obmann' && !meins) return;
     if (d.bisher && d.bisher === appAnfrageText_(d)) return;   // nur Kader oder Trainer:innen geändert: Der Termin steht schon dort
@@ -6301,7 +6301,7 @@ function appAnfrageBearbeiten_(b, a) {
   appCacheNachSchreiben_(b);
   if (was === 'zurueck') return { ok: true, text: 'Anfrage zurückgezogen.' };
   if (was === 'ja') {   // Basti 27.12.: Erst mit der Freigabe erfährt es der betroffene Kader
-    var an = appBetroffene_(o).termin(['', '', '', '', '', x.d.training, x.d.kader.join(', '), '', '', x.d.haupt, (x.d.personen || []).join(', ')]), neu = r.id || r.ersteId;
+    var an = appBetroffene_(o).termin(['', '', '', '', '', x.d.training, x.d.kader.join(', '), '', '', x.d.haupt, (x.d.personen || []).join(', '), '', '', '', APP_ZUSATZ_QUELLE]), neu = r.id || r.ersteId;
     appPushAn_(an.trainer.concat(an.spieler).filter(function (e) { return e !== b.email && e !== x.mail; }), { titel: (x.art === 'spieltag' ? (x.d.id ? 'Spieltag geändert: ' : 'Neuer Spieltag: ') : x.art === 'aendern' ? 'Termin geändert: ' : x.art === 'reihe' ? 'Neues Training: ' : 'Neuer Termin: ') + x.d.training,
       text: appAnfrageText_(x.d) + (x.d.treffpunkt ? ', Treffpunkt ' + x.d.treffpunkt : '') + (x.d.bisher ? ' (bisher ' + x.d.bisher + ')' : '') + '. Mehr dazu in der App unter Termine.', url: neu ? './#termine/' + encodeURIComponent(neu) : './#termine', tag: 'termin-neu-' + x.id });
   }
@@ -6335,7 +6335,8 @@ function appMixedSpeichern_(b, a, g, fuer) {   // g = schon gelesene Daten einer
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
   if (appFeiertag_(iso) && (g || !appFeiertagOffen_(vorlage.kader))) return appFehler_('EINGABE', appFeiertag_(iso) + ' ist ein Feiertag – hier geht ' + (g ? 'keine Serie.' : 'ein Training nur für Erwachsenengruppen.'));   // g = Serie
   // 0.9.112 (Basti 27.12.): In den Ferien trägt der Obmann Ferientrainings ein, nur Mixed und Hobby Kraiwiesen legen dort selbst Termine an
-  var ferien = vorlage.frei ? null : appFerienListe_(o).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
+  // 0.9.128: an Feiertagen auch U20 und LLD (geprüft in der Zeile darüber)
+  var ferien = vorlage.frei || appFeiertag_(iso) ? null : appFerienListe_(o).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
   if (ferien) return appFehler_('EINGABE', 'An diesem Tag sind Ferien (' + ferien.name + '). Dafür trägt der Obmann Ferientrainings ein.');
   var kader = vorlage.kader.join(', ');
   var haupt = appMixedTrainer_(vorlagen).filter(function (n) { return appNorm_(n) === appNorm_(a.haupt); })[0];

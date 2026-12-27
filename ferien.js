@@ -544,7 +544,8 @@ function mixedDialog(t, r, tag) {
   fo.beginn.addEventListener('change', () => { if (fo.beginn.value) fo.ende.value = feText(Math.min(FE_BIS, minuten(fo.beginn.value) + dauer)).replace('24:00', '00:00'); });
   fo.ende.addEventListener('change', () => { const n = endeMin() - minuten(fo.beginn.value); if (n > 0) dauer = n; });
   const feiertagOffen = () => gewaehlt().length > 0 && gewaehlt().every((k) => (m.feiertagOffen || []).includes(k));   // 0.9.126 (Basti 27.12.): wie appFeiertagOffen_ in Verein.gs
-  const feiertag = () => (reihe && fo.serie.value ? '' : !vorlage().frei && ferien(fo.datum.value) ? `Da sind ${ferien(fo.datum.value)}. In den Ferien trägt der Obmann Ferientrainings ein.` : m.feiertage[fo.datum.value] && !feiertagOffen() && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da gehen nur Termine für Erwachsenengruppen.`);
+  const feiertag = () => (reihe && fo.serie.value ? '' : m.feiertage[fo.datum.value] ? !feiertagOffen() && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da gehen nur Termine für Erwachsenengruppen.`
+    : !vorlage().frei && ferien(fo.datum.value) && `Da sind ${ferien(fo.datum.value)}. In den Ferien trägt der Obmann Ferientrainings ein.`);   // 0.9.128: Feiertag geht vor Ferien
   const pruefen = () => { meld.textContent = feiertag() || ''; meld.classList.toggle('fehler', !!feiertag()); zeigen(); };
   fo.addEventListener('input', pruefen); fo.addEventListener('change', pruefen);
   const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
