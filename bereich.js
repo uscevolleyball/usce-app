@@ -5,13 +5,13 @@
 // Welcher Kader wohin gehört, sagt mgBereichVon (mitglieder.js). Am Server: appBereichPasst_ in Verein.gs.
 'use strict';
 
-const BEREICH_WAHL = 'usce.obmannBereich', BEREICH_NAMEN = 'usce.daten.bereichnamen';
+const BEREICH_WAHL = 'usce.obmannBereich', BEREICH_NAMEN = 'usce.daten.bereichnamen', BEREICH_KADER = 'usce.daten.bereichkader';
 const BEREICHE = {
-  damen: { titel: 'Nachwuchs und Damen', text: 'Von den Minis bis zur 1LLD', mehr: ['Alle Reiter', 'PRAE', 'Finanzen'], symbol: 'schild' },
-  mixed: { titel: 'Mixed und Hobby', text: '1LL Mixed, 2LL Mixed, Hobby Mixed, Hobby Kraiwiesen', mehr: ['Freigaben', 'Spieler:innen', 'Beiträge'], symbol: 'gruppe' }
+  damen: { titel: 'Nachwuchs und Damen', text: 'Anfänger, Minivolleys, Hobby Kids, Kleinfeld, KF+, U13, U14, U16, U18, U20, 3LLD, 2LLD, 1LLD' },
+  mixed: { titel: 'Mixed und Hobby', text: '1LL Mixed, 2LL Mixed, Hobby Mixed, Hobby Kraiwiesen' }
 };
-/** Diese Seiten gibt es nur im ersten Bereich. Ein Link dorthin wechselt von selbst hinüber (bereichZumLink). */
-const BEREICH_NUR_DAMEN = ['finanzen', 'obmann', 'hallen', 'ferien', 'buffet', 'live', 'events', 'instagram', 'fin-camp'];
+/** Diese Seiten gibt es nur im ersten Bereich. Der Stapel Kalender (Termine, Spieltage samt Buffet und Streams, Hallen, Ferienplan) ist in beiden derselbe (Basti 27.12.). Ein Link dorthin wechselt von selbst hinüber (bereichZumLink). */
+const BEREICH_NUR_DAMEN = ['finanzen', 'obmann', 'events', 'instagram', 'fin-camp'];
 
 /** Offener Bereich 'damen' | 'mixed', oder '' außerhalb der Ansicht Obmann und solange nichts gewählt ist. Bei der Frage „Gibt es die Seite in dieser Ansicht?“ (ansichtProbe) zählt der Bereich nicht. */
 function bereichAktiv(b) {
@@ -25,7 +25,7 @@ function bereichPasst(kader, bereich) {
   const l = (Array.isArray(kader) ? kader : String(kader || '').split(',')).map((k) => k.trim()).filter((k) => k && !/^kein\s+aktiver\s+kader$/i.test(k));
   return !l.length || l.some((k) => { const x = mgBereichVon(k); return x === 'mixed' ? bereich === 'mixed' : x === 'nachwuchs' || x === 'erwachsen' ? bereich === 'damen' : true; });
 }
-/** Reiter, die Philipp ungefiltert sieht (Termine, Spieltage, Anwesenheit, Trikot): nur im Bereich Mixed einschränken. */
+/** Was Philipp ungefiltert sieht (Terminanfragen, News, nächste Trainings auf Start, Anwesenheit, Trikot): nur im Bereich Mixed einschränken. */
 function nurMixed(kader) { return bereichAktiv(benutzer) !== 'mixed' || bereichPasst(kader, 'mixed'); }
 
 /** Läuft einmal beim Laden der App: blendet Seiten im Bereich Mixed aus. */
@@ -84,6 +84,24 @@ async function bereichNamenLaden() {
   return r.ok && r.bereiche ? bereichNamenMerken(r) : {};   // Vorstand, älteres Backend oder offline: Karten ohne Namen
 }
 
+// ── Kader von Nachwuchs und Damen für die obere Karte: so, wie sie in der Mitgliederliste stehen ──
+
+/** Merkt die Kader aus der Antwort „mitglieder“, von den Jüngsten bis zur 1LLD. */
+function bereichKaderMerken(r) {
+  const l = (r.kaderListe || []).map((k) => k.name).filter((k) => ['nachwuchs', 'erwachsen'].includes(mgBereichVon(k)));
+  const liga = (n) => (/^(\d)\s?LLD/i.exec(n) || [])[1] || 0;
+  l.sort((p, q) => mgRang(p) - mgRang(q) || liga(q) - liga(p) || p.localeCompare(q, 'de', { numeric: true }));
+  if (l.length) schreiben(BEREICH_KADER, JSON.stringify(l));
+}
+async function bereichKaderLaden() {
+  if (!lesenJson(BEREICH_KADER) && benutzer) {
+    const r = await api('mitglieder', { token: lesen(SPEICHER.token), alle: true, ansicht: 'obmann' });
+    if (r.ok) bereichKaderMerken(r);
+  }
+  return bereichKaderText();
+}
+const bereichKaderText = () => (lesenJson(BEREICH_KADER) || []).join(', ') || BEREICHE.damen.text;
+
 // ── Die beiden Karten ──
 
 /** Warten, bis eine Bewegung fertig ist. Im Hintergrund hält der Browser Animationen an, darum zusätzlich mit Uhr. */
@@ -95,8 +113,8 @@ function bereichKarten() {
   d.className = 'bw-dialog'; d.setAttribute('aria-label', 'Bereich wählen');
   d.innerHTML = Object.keys(BEREICHE).map((k) => { const x = BEREICHE[k];
     return `<button type="button" class="bw-karte" data-bereich="${k}"${k === jetzt ? ' aria-current="true"' : ''}><span class="bw-innen">
-      <span class="bw-symbol">${ikon(x.symbol, 40)}</span><strong>${x.titel}</strong><span class="bw-wer"></span>
-      <span class="bw-text">${x.text}</span><span class="bw-mehr">${x.mehr.map((t) => `<i>${t}</i>`).join('')}</span></span></button>`; }).join('')
+      <span class="bw-symbol">${ikon('gruppe', 40)}</span><strong>${x.titel}</strong><span class="bw-wer"></span>
+      <span class="bw-text">${esc(k === 'damen' ? bereichKaderText() : x.text)}</span></span></button>`; }).join('')
     + '<button type="button" class="bw-zu" aria-label="Schließen">✕</button>';
   document.body.appendChild(d);
   const karten = [...d.querySelectorAll('.bw-karte')], zu = d.querySelector('.bw-zu');
@@ -104,6 +122,7 @@ function bereichKarten() {
   const namen = (n) => karten.forEach((k) => { k.querySelector('.bw-wer').textContent = n[k.dataset.bereich] || ''; });
   namen(lesenJson(BEREICH_NAMEN) || {});
   bereichNamenLaden().then(namen);
+  bereichKaderLaden().then((t) => { d.querySelector('[data-bereich="damen"] .bw-text').textContent = t; });
   d.showModal();
   /** Lage „im Wort Obmann“: Mitte und Größe des Worts, von der Karte aus gerechnet. Aus der Leiste geöffnet: von dort. */
   const imWort = (k) => {

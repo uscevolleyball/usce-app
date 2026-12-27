@@ -15,7 +15,7 @@
     'Verein': 'Club', 'Kalender': 'Calendar', 'Abrechnung': 'Billing', 'Team': 'Team', 'Finanzen': 'Finance',
     'Mitglied': 'Member', 'Trainer:in': 'Coach', 'Kassier': 'Treasurer', 'Obmann / Vorstand': 'Chair / Board',
     // 0.9.123: zwei Bereiche der Ansicht Obmann
-    'Nachwuchs und Damen': 'Youth and women', 'Mixed und Hobby': 'Mixed and hobby', 'Bereich wählen': 'Choose area', 'Von den Minis bis zur 1LLD': 'From the minis to 1LLD', 'Alle Reiter': 'All tabs', 'Freigaben': 'Approvals', 'Spieler:innen': 'Players', 'Schließen': 'Close',
+    'Nachwuchs und Damen': 'Youth and women', 'Mixed und Hobby': 'Mixed and hobby', 'Bereich wählen': 'Choose area', 'Schließen': 'Close',
     // 0.9.46: Updates, Fanshop-Editionen, Kassa-Stapel, PRAE/Belege, Trikot, Kalender-Zoom
     'Keine Neuheiten': 'Nothing new', 'Kontakt per E-Mail': 'Contact by e-mail',
     'Standard': 'Standard', 'Frühling': 'Spring', 'Ostern': 'Easter', 'Sommer': 'Summer', 'Herbst': 'Autumn', 'Winter': 'Winter', 'Weihnachten': 'Christmas',

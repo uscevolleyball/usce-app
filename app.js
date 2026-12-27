@@ -2738,7 +2738,7 @@ function alleTermine(r) { return (r.rueckblick || []).concat(r.termine || []); }
 
 /** 0.9.73 (Basti 23.12.): Standardtrainings, die nur wegen der Ferien entfallen, werden nirgends angezeigt. Feiertage, Hallensperren und Absagen von Hand bleiben sichtbar.
  *  0.9.123: Im Bereich Mixed des Obmanns stehen nur die Termine von Mixed und Hobby. */
-const ohneFerienAusfall = (liste) => (liste || []).filter((t) => !(t.status === 'entfällt' && /^Ferien: /.test(t.grund || '')) && nurMixed(t.kader || t.training));
+const ohneFerienAusfall = (liste) => (liste || []).filter((t) => !(t.status === 'entfällt' && /^Ferien: /.test(t.grund || '')));
 
 function termineNachTag(r) {
   const m = {};
@@ -3029,7 +3029,7 @@ function termineLaden(b) {
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
     const sicht = terminSicht();
-    const titel = a === 'obmann' ? (bereichAktiv(b) === 'mixed' ? 'Mixed und Hobby' : 'Alle Trainings') : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
+    const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
@@ -3261,7 +3261,7 @@ function startTermineLaden(b) {
       ziel.innerHTML = `<h2>${titel}</h2><p class="meldung fehler">${esc(fehler)}</p>`; return;
     }
     laufendZeigen(r.termine);
-    const alle = ohneFerienAusfall(r.termine), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.85
+    const alle = ohneFerienAusfall(r.termine).filter((t) => nurMixed(t.kader || t.training)), erste = $('startErstes') ? naechsterTermin(alle) : [];   // 0.9.85
     startErstesZeichnen(erste);
     const naechste = alle.filter((t) => !erste.includes(t)).slice(0, 3);
     ziel.innerHTML = `<h2>${titel}</h2>
@@ -3924,6 +3924,7 @@ async function mitgliederLaden(b) {
   const seite = $('seite').dataset.seite;
   const nr = ++mitgliederAnfrage;
   const voll = await api('mitglieder', Object.assign({ token: lesen(SPEICHER.token) }, trainer ? { kader: mitgliederKader, ansicht: 'trainer' } : { alle: true, ansicht: 'obmann' })), r = voll.ok ? bereichMitglieder(voll) : voll, nurMx = !trainer && bereichAktiv(b) === 'mixed';   // 0.9.123: r = nur der offene Bereich
+  if (voll.ok && !trainer) bereichKaderMerken(voll);
   if ($('seite').dataset.seite !== seite || nr !== mitgliederAnfrage) return;   // inzwischen weitergeblättert / neuere Anfrage
   const ziel = $('mitgliederInhalt');
   if (!ziel) return;
@@ -7660,12 +7661,10 @@ function buffetAmSpieltag(x, orga, heute) {
 async function spieltageLaden() {
   const ziel = $('stInhalt');
   if (istFan(benutzer)) { fanKalenderLaden(); return; }   // 0.9.63
-  let r = await api('spieltage', { token: lesen(SPEICHER.token) });
+  const r = await api('spieltage', { token: lesen(SPEICHER.token) });
   if (!$('stInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
-  const mixed = bereichAktiv(benutzer) === 'mixed';
-  if (mixed) r = Object.assign({}, r, { spieltage: r.spieltage.filter((st) => nurMixed(st.kader)) });   // 0.9.123
   const heute = isoVon(new Date()), monate = {};
   r.spieltage.forEach((st) => { const m = st.datum.slice(0, 7); (monate[m] = monate[m] || []).push(st); });
   // 0.9.34: Heute-Linie zwischen dem letzten vergangenen und dem nächsten Spieltag
@@ -7680,7 +7679,7 @@ async function spieltageLaden() {
       <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}${st.heim ? buffetAmSpieltag(st, r.buffetOrga, heute) : ''}</div></li>`;
   const ohneNaechsten = r.spieltage.length && !naechster;
   ziel.innerHTML = `<section class="karte"><div class="st-kopf"><h2>Spieltage</h2>${r.spieltage.length ? '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>' : ''}</div>
-      <p class="hinweis klein">${mixed ? 'Spieltage von Mixed und Hobby' : 'Alle Spieltage aller Kader'} – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
+      <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
       ${r.darfEintragen && r.auswahl ? `<button type="button" class="pb-knopf mx-plus" id="stNeu">${ikon('plus', 20)} Spieltag</button>` : ''}
       ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
       ${ohneNaechsten ? `<ul class="st-liste">${heuteLinie}</ul>` : ''}

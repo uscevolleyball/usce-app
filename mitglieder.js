@@ -18,6 +18,8 @@ function mgBereichVon(kader) {
   return 'weitere';
 }
 
+/** Reihenfolge der Kader, die Jüngsten zuerst. */
+const mgRang = (n) => (/mini/i.test(n) ? 1 : /anfänger/i.test(n) ? 2 : /hobby\s?kids/i.test(n) ? 3 : /kleinfeld|^KF\b/i.test(n) ? 4 : /^U/i.test(n) ? 5 : 6);
 const mgZahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
 const mgIn = (m, bereiche) => (m.kader || []).some((k) => bereiche.includes(mgBereichVon(k)));
 
@@ -34,9 +36,8 @@ function mgBereicheHtml(r, karte) {
   const alle = r.mitglieder || [], je = {};
   r.kaderListe.forEach((k) => { const b = mgBereichVon(k.name); (je[b] = je[b] || []).push(k); });
   // U13 vor U14, die Jüngsten zuerst; danach nach Namen
-  const rang = (n) => (/mini/i.test(n) ? 1 : /anfänger/i.test(n) ? 2 : /hobby\s?kids/i.test(n) ? 3 : /kleinfeld|^KF\b/i.test(n) ? 4 : /^U/i.test(n) ? 5 : 6);
   const gruppe = (b, titel) => {
-    const l = (je[b] || []).slice().sort((p, q) => rang(p.name) - rang(q.name) || p.name.localeCompare(q.name, 'de', { numeric: true }));
+    const l = (je[b] || []).slice().sort((p, q) => mgRang(p.name) - mgRang(q.name) || p.name.localeCompare(q.name, 'de', { numeric: true }));
     if (!l.length) return '';
     return `${titel ? `<h2 class="mg-titel" data-gruppe="${b}">${titel} <small>${mgZahl(alle.filter((m) => mgIn(m, [b])).length)}</small></h2>` : ''}<div class="fin-gruppen">${l.map(karte).join('')}</div>`;
   };
