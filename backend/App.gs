@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.126',
+  VERSION: '0.9.127',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1012,7 +1012,7 @@ function appTermine_(b, a) {
       t.meineAntwort = meine ? meine.antwort : '';
       if (meine && meine.auto) t.meineAuto = true;
       t.meinGrund = meine ? meine.grund : '';
-      t.kannZusagen = !t.vergangen && b.spielt.indexOf(t.kader) >= 0;
+      t.kannZusagen = !t.vergangen && appSpieltagDabei_(o, b, t.kader);
     }
     if (zs.length) t.zusagen = appZusagenListe_(zs, modus !== 'spieler');
     if (modus !== 'spieler' && appDatum_(t.datum) >= ab14 && ((modus === 'obmann' && !b.nurLesen) || t.grundAnzeige === 'haupt' || t.grundAnzeige === 'assistenz' || appNorm_(t.gefuehrtVon) === name)) {   // 0.9.47
@@ -2967,7 +2967,7 @@ function appZusage_(b, a) {
       var teile = String(a.id).split('|'), iso = teile[1], k = teile.slice(2).join('|');
       var j = appJkDaten_(o).filter(function (x) { return appIso_(x.d) === iso && appListe_(x.kader).indexOf(k) >= 0; })[0];
       if (!j) return appFehler_('EINGABE', 'Turnier nicht gefunden. Bitte neu laden.');
-      if (b.spielt.indexOf(k) < 0) return appFehler_('ROLLE', 'Du bist für diesen Kader nicht eingetragen.');
+      if (!appSpieltagDabei_(o, b, k)) return appFehler_('ROLLE', 'Du bist für diesen Kader nicht eingetragen.');
       if (iso < appIso_(appHeute_())) return appFehler_('STATUS', 'Das Turnier ist schon vorbei.');
       id = String(a.id); datumText = appDeText_(j.d); titel = 'Turnier' + (j.bezeichnung ? ': ' + j.bezeichnung : ''); kader = k;
     } else {
