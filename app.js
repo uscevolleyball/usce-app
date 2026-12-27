@@ -8249,7 +8249,7 @@ function trikotKnoten(id, kopf, inhalt, klasse, htmlId) {
 /** 0.9.32: Trikot bezahlt? Bestand = Nummer eines bisherigen Mitglieds; neue Mitglieder (ab 1.1.2027) zahlen, Obmann hakt ab. */
 function trikotBezahltMarke(r, g, m) {
   if (g.ohneNummern || m.bezahlt === 'bestand' || (!m.nummer && !m.neu && !m.bezahlt)) return '';   // 0.9.46: Bestand = grüner Haken statt Pille
-  if (m.antrag) return `<span class="tr-bez tr-bez-offen">${r.darfVerwalten ? 'oben bestätigen' : 'wartet auf Obmann'}</span>`;   // 0.9.74
+  if (m.antrag) return '<span class="tr-bez tr-bez-offen">wartet auf Obmann</span>';   // 0.9.74; der Obmann sieht stattdessen Bestätigen/Ablehnen
   const text = m.bezahlt === 'ja' ? '✓ bezahlt' : '€ offen';
   const klasse = m.bezahlt ? 'tr-bez tr-bez-ok' : 'tr-bez tr-bez-offen';
   return r.darfVerwalten
@@ -8259,15 +8259,17 @@ function trikotBezahltMarke(r, g, m) {
 
 /** 0.9.46 (Basti 21.12.): Kopf mit Vor- UND Nachname darunter, kein Name und keine Kaderliste mehr daneben. Grüner Haken = Trikot aus Bestand. */
 function trikotNummernListe(r, g, mitglieder) {
-  return `<ul class="tr-nummern">${mitglieder.map((m) => {
+  // 0.9.122: gemeldete Trikots stehen für den Obmann zuerst, mit Bestätigen und Ablehnen übereinander
+  const wartet = (m) => r.darfVerwalten && m.antrag, sortiert = mitglieder.filter(wartet).concat(mitglieder.filter((m) => !wartet(m)));
+  return `<ul class="tr-nummern">${sortiert.map((m) => {
     const v = g.varianten.find((x) => x.id === m.stimme), bestand = m.bezahlt === 'bestand';
     const vor = m.vorname || '', nach = vor && m.name.endsWith(' ' + vor) ? m.name.slice(0, -vor.length - 1) : vor ? '' : m.name;
     const zwei = m.trikots || [];   // 0.9.117: mehrere Teams = mehrere Trikots
     const info = [zwei.length > 1 ? `<strong class="tr-zwei">${zwei.length} Trikots</strong>${zwei.filter((t) => t.id !== g.id).map((t) => `<span class="tr-zwei-zeile">${esc(t.name)}: ${t.nummer ? 'Nr. ' + t.nummer : 'offen'}</span>`).join('')}` : '', m.groesse ? 'Größe ' + esc(m.groesse) : '', v ? '👍 ' + esc(v.name) : ''].filter(Boolean).join(' · ');
     return `<li class="mit-kopf tr-mitglied"><div class="tr-person">${mitgliedKopf(m.kopf, vor || m.name)}<span class="tr-nachname">${esc(nach)}</span></div>
-      <span class="hinweis klein tr-info">${info}</span>
+      ${wartet(m) ? trikotBestaetigenKnoepfe(m.id, g.id, m.nummer, info) + '</li>' : `<span class="hinweis klein tr-info">${info}</span>
       ${g.ohneNummern ? '' : r.darfNummern ? `<form class="tr-nr-form" data-gruppe="${esc(g.id)}" data-id="${esc(m.id)}"><input name="nummer" type="number" inputmode="numeric" min="0" max="99" value="${m.nummer || ''}" placeholder="Nr." aria-label="Nummer für ${esc(m.name)}"><button type="submit" class="knopf-mini tr-ok${bestand ? ' tr-bestand' : ''}" aria-label="Nummer speichern${bestand ? ' (Trikot aus Bestand)' : ''}"${bestand ? ' title="Trikot aus Bestand"' : ''}>${ikon('haken', 18)}</button><p class="meldung" role="status"></p></form>`
-        : `<strong class="tr-nr">${m.nummer || '–'}</strong>${bestand ? `<span class="tr-ok tr-bestand" title="Trikot aus Bestand" role="img" aria-label="Trikot aus Bestand">${ikon('haken', 18)}</span>` : ''}`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`;
+        : `<strong class="tr-nr">${m.nummer || '–'}</strong>${bestand ? `<span class="tr-ok tr-bestand" title="Trikot aus Bestand" role="img" aria-label="Trikot aus Bestand">${ikon('haken', 18)}</span>` : ''}`}${m.ersatz ? '<span class="tr-status">Ersatz</span>' : ''}${trikotBezahltMarke(r, g, m)}</li>`}`;
   }).join('') || '<li class="hinweis">Keine aktiven Mitglieder.</li>'}</ul>`;
 }
 
@@ -8292,13 +8294,14 @@ function trikotGruppeKarte(r, g) {
   const klapp = (id, symbol, titel, info, inhalt) => `<button type="button" class="tr-klapp" data-tr-klapp="${esc(id)}" aria-expanded="${offen.has(id)}">${ikon(symbol, 20)}<span>${titel}<small>${info}</small></span><span class="tr-pfeil">${ikon('pfeil', 18)}</span></button>
       <div class="tr-klapp-inhalt" data-tr-inhalt="${esc(id)}"${offen.has(id) ? '' : ' hidden'}>${inhalt}</div>`;
   const teams = g.kader.map((k, i) => {
-    const id = g.id + '|' + k, ms = g.mitglieder.filter((m) => m.kader.includes(k)), mit = ms.filter((m) => m.nummer).length;
+    const id = g.id + '|' + k, ms = g.mitglieder.filter((m) => m.kader.includes(k)), mit = ms.filter((m) => m.nummer).length, best = obm ? ms.filter((m) => m.antrag).length : 0;
+    const zuBest = best ? ` · <strong class="tr-zu-best">${best} zu bestätigen</strong>` : '';
     return `<section class="karte tr-team" data-kader="${esc(k)}"${i === 0 ? ` id="tr-${esc(g.id)}"` : ''}>
-      <button type="button" class="tr-team-knopf" data-tr-klapp="${esc(id)}" aria-expanded="${offen.has(id)}">${ikon('hemd', 24)}<span>${esc(k)}<small>${ms.length} Mitglied${ms.length === 1 ? '' : 'er'}${g.ohneNummern ? '' : ` · ${mit}/${ms.length} Nummern`}${antr ? ` · 📝 ${antr}` : ''}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></button>
+      <button type="button" class="tr-team-knopf" data-tr-klapp="${esc(id)}" aria-expanded="${offen.has(id)}">${ikon('hemd', 24)}<span>${esc(k)}<small>${ms.length} Mitglied${ms.length === 1 ? '' : 'er'}${g.ohneNummern ? '' : ` · ${mit}/${ms.length} Nummern`}${antr ? ` · 📝 ${antr}` : ''}${zuBest}</small></span><span class="tr-pfeil">${ikon('pfeil', 20)}</span></button>
       <div class="tr-unterkarte" data-tr-inhalt="${esc(id)}"${offen.has(id) ? '' : ' hidden'}>
         <p class="hinweis klein">${g.kader.length > 1 || g.name !== k ? `Trikot <strong>${esc(g.name)}</strong>${g.kader.length > 1 ? ' gemeinsam mit ' + esc(g.kader.filter((x) => x !== k).join(', ')) : ''} · ` : ''}${esc(trikotBereich(g))}</p>
         ${klapp(id + '|varianten', 'bild', 'Trikot-Varianten', `${frei} zur Wahl${antr ? ` · ${antr} Antrag${antr === 1 ? '' : 'e'}` : ''}`, varianten)}
-        ${klapp(id + '|nummern', g.ohneNummern ? 'person' : 'raute', g.ohneNummern ? 'Mitglieder' : 'Nummernvergabe', g.ohneNummern ? `${ms.length} Mitglieder` : `${mit} von ${ms.length} vergeben`, trikotNummernListe(r, g, ms))}
+        ${klapp(id + '|nummern', g.ohneNummern ? 'person' : 'raute', g.ohneNummern ? 'Mitglieder' : 'Nummernvergabe', (g.ohneNummern ? `${ms.length} Mitglieder` : `${mit} von ${ms.length} vergeben`) + zuBest, trikotNummernListe(r, g, ms))}
         ${obm ? `<div class="tr-gruppe-knopf"><button type="button" class="knopf knopf-klein knopf-leise" data-tr-bearbeiten="${esc(g.id)}">Trikot-Gruppe bearbeiten</button><div class="tr-bearbeiten"></div></div>` : ''}
       </div></section>`;
   }).join('');
@@ -8325,14 +8328,16 @@ async function trikotLaden() {
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
   r = bereichTrikot(r, ziel);   // 0.9.123 (bereich.js)
   const antraege = r.darfVerwalten ? r.gruppen.flatMap((g) => g.varianten.filter((v) => v.status === 'antrag').map((v) => ({ v, g }))) : [];
-  ziel.innerHTML = `${trikotBestaetigenKarte(r)}<section class="karte"><h2>Trikots</h2>
+  ziel.innerHTML = `<section class="karte"><h2>Trikots</h2>
       <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'
         : 'Nummern deiner Kader vergeben, auch Ersatz-Nummern (ohne Namen). ' + (r.gruppen.some((g) => g.darfDesign) ? 'Eigene Designs reichst du als Antrag beim Obmann ein.' : '')}</p>
       ${antraege.length ? `<p class="tr-hinweis">📝 ${antraege.length} Design-Antrag${antraege.length === 1 ? '' : 'e'} warte${antraege.length === 1 ? 't' : 'n'} auf deine Freigabe: ${antraege.map(({ v, g }) => `<a href="#trikot" data-tr-gehe="${esc(g.id)}">${esc(v.name)} (${esc(g.name)})</a>`).join(', ')}</p>` : ''}
+      ${trikotBestaetigenHinweis(r)}
       ${r.darfVerwalten ? '<button type="button" class="knopf knopf-klein" id="trNeueGruppe">+ Trikot-Gruppe anlegen</button><div id="trNeuFormular"></div>' : ''}
       <p class="meldung" id="trMeldung" role="status" aria-live="polite"></p></section>
     ${trikotSponsorenKarte(r)}
     ${r.gruppen.map((g) => trikotGruppeKarte(r, g)).join('') || '<section class="karte"><p class="hinweis">Für deine Kader ist noch keine Trikot-Gruppe angelegt.</p></section>'}
+    ${trikotBestaetigenRest(r)}
     ${trikotOhneGruppe(r)}`;
   trikotBilderLaden(ziel);
   trikotBestaetigenBinden(ziel);
@@ -8350,6 +8355,15 @@ async function trikotLaden() {
     if (v) klappen(v, true);
     merken();
     (v || g).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  ziel.querySelectorAll('[data-tr-best-gehe]').forEach((a) => a.addEventListener('click', (e) => {   // 0.9.122
+    e.preventDefault();
+    const id = a.dataset.trBestGehe, knopf = (x) => ziel.querySelector(`[data-tr-klapp="${CSS.escape(x)}"]`);
+    const team = knopf(id), nummern = knopf(id + '|nummern');
+    if (team) klappen(team, true);
+    if (nummern) klappen(nummern, true);
+    merken();
+    const hin = nummern || $('trBestaetigen'); if (hin) hin.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   const meld = (el, t, f) => { if (el) { el.textContent = t; el.classList.toggle('fehler', !!f); } };
   const neu = () => setTimeout(trikotLaden, 700);
@@ -8431,21 +8445,43 @@ async function trikotLaden() {
   }));
 }
 
-/** 0.9.74 (Basti 23.12.): Mitglieder haben ein vorhandenes Trikot gemeldet, der Obmann bestätigt es. */
-function trikotBestaetigenKarte(r) {
-  const l = r.bestaetigen || [];
+/** 0.9.74: Mitglieder haben ein vorhandenes Trikot gemeldet, der Obmann bestätigt es. 0.9.122 (Basti 27.12.): direkt beim Team statt in einer eigenen Karte. */
+function trikotBestaetigenKnoepfe(id, gruppe, nummer, info) {
+  return `<div class="tr-best" data-id="${esc(id)}" data-gruppe="${esc(gruppe)}" data-nummer="${nummer}">
+        <div class="tr-best-kopf"><strong class="tr-best-nr">Nr. ${nummer}</strong><span class="hinweis klein">${info}</span></div>
+        <button type="button" class="pb-knopf" data-tr-best="1">${ikon('haken', 18)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-tr-best="">Ablehnen</button>
+        <p class="meldung" role="status" aria-live="polite"></p></div>`;
+}
+
+/** Meldungen, die bei keinem Team stehen (Kader ohne Trikot-Gruppe oder Kader inzwischen gewechselt). */
+function trikotBestaetigenOhneTeam(r) {
+  if (!r.darfVerwalten) return [];
+  const beimTeam = new Set(r.gruppen.flatMap((g) => g.mitglieder.filter((m) => m.antrag && g.kader.some((k) => m.kader.includes(k))).map((m) => g.id + '|' + m.id)));
+  return (r.bestaetigen || []).filter((x) => !beimTeam.has(x.gruppe + '|' + x.id));
+}
+
+/** Kurzer Hinweis oben: wo etwas wartet, ein Tipp öffnet die Nummernvergabe des Teams. */
+function trikotBestaetigenHinweis(r) {
+  const n = r.darfVerwalten ? (r.bestaetigen || []).length : 0;
+  if (!n) return '';
+  const orte = r.gruppen.flatMap((g) => g.kader.map((k) => ({ id: g.id + '|' + k, name: k, n: g.mitglieder.filter((m) => m.antrag && m.kader.includes(k)).length }))).filter((x) => x.n);
+  const rest = trikotBestaetigenOhneTeam(r).length;
+  if (rest) orte.push({ id: 'rest', name: 'Ohne Team', n: rest });
+  return `<p class="tr-hinweis" id="trBestHinweis">👕 ${n} Trikot${n === 1 ? '' : 's'} zu bestätigen: ${orte.map((x) => `<a href="#trikot" data-tr-best-gehe="${esc(x.id)}">${esc(x.name)} (${x.n})</a>`).join(', ')}</p>`;
+}
+
+function trikotBestaetigenRest(r) {
+  const l = trikotBestaetigenOhneTeam(r);
   if (!l.length) return '';
-  return `<section class="karte karte-hinweis" id="trBestaetigen"><h2>Trikots bestätigen · ${l.length}</h2>
-      <p class="hinweis klein">Diese Mitglieder haben schon ein Trikot. Mit deiner Bestätigung gilt es als bezahlt.</p>
-      <ul class="tr-bestaetigen">${l.map((x) => `<li data-id="${esc(x.id)}" data-gruppe="${esc(x.gruppe)}" data-nummer="${x.nummer}"><strong class="tr-nr">${x.nummer}</strong>
-        <span class="tr-name"><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong><span class="hinweis klein">${esc(x.gruppeName || (x.kader || []).join(', '))}</span></span>
-        ${r.darfVerwalten ? `<span class="tr-best-knoepfe"><button type="button" class="pb-knopf" data-tr-best="1">${ikon('haken', 18)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-tr-best="">Ablehnen</button></span>` : ''}
-        <p class="meldung" role="status" aria-live="polite"></p></li>`).join('')}</ul></section>`;
+  return `<section class="karte" id="trBestaetigen"><h2>Trikots ohne Team · ${l.length}</h2>
+      <p class="hinweis klein">Gemeldete Trikots von Mitgliedern, deren Kader keine passende Trikot-Gruppe hat.</p>
+      <ul class="tr-nummern">${l.map((x) => `<li class="mit-kopf tr-mitglied"><div class="tr-person">${mitgliedKopf(x.kopf, x.vorname)}<span class="tr-nachname">${esc(x.nachname)}</span></div>
+      ${trikotBestaetigenKnoepfe(x.id, x.gruppe, x.nummer, esc(x.gruppeName || (x.kader || []).join(', ')))}</li>`).join('')}</ul></section>`;
 }
 
 function trikotBestaetigenBinden(ziel) {
   ziel.querySelectorAll('[data-tr-best]').forEach((k) => k.addEventListener('click', async () => {
-    const li = k.closest('li'), m = li.querySelector('.meldung'), alle = li.querySelectorAll('button');
+    const li = k.closest('.tr-best'), m = li.querySelector('.meldung'), alle = li.querySelectorAll('button');
     alle.forEach((x) => { x.disabled = true; }); m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
     const a = await api('trikotBestand', { token: lesen(SPEICHER.token), ansicht: 'obmann', id: li.dataset.id, gruppe: li.dataset.gruppe, nummer: Number(li.dataset.nummer), wert: k.dataset.trBest === '1' });
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }

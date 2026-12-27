@@ -6926,7 +6926,8 @@ function appTrikotMelden_(b, a) {
 function appTrikotMeldungen_(e, wahlen, alle) {
   return wahlen.filter(appTrikotWartet_).map(function (w) {
     var m = alle.filter(function (x) { return x.id === w.id && x.status === 'Aktiv'; })[0], g = e.gruppen.filter(function (x) { return x.id === w.gruppe; })[0];
-    return m ? { id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader, gruppe: w.gruppe, gruppeName: g ? g.name : '', nummer: w.nummer } : null;
+    var team = m && g ? (g.kader || []).filter(function (k) { return m.kader.indexOf(k) !== -1; }) : [];   // 0.9.123: bei Damen und Mixed zählt das Team des Trikots
+    return m ? { id: m.id, vorname: m.vorname, nachname: m.nachname, kader: m.kader, teamKader: team.length ? team : m.kader, gruppe: w.gruppe, gruppeName: g ? g.name : '', nummer: w.nummer } : null;
   }).filter(Boolean).sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); });
 }
 
@@ -8237,7 +8238,7 @@ function appAufgabenRoh_(o) {
   punkt('shop', 'Einkauf freigeben', 'Eltern zum Einkaufen freigeben', '#mitglieder', function () { return appShopAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kinder.map(function (k) { return k.name; }).join(', '), kader: appKaderVon_(x.kinder) }; }); });   // 0.9.102
   punkt('trikot', 'Trikot bestätigen', 'Trikots bestätigen', '#trikot', function () {
     var w = appTrikotWahlen_(o);
-    return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')', kader: x.kader }; }) : [];
+    return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')', kader: x.teamKader }; }) : [];
   });
   return out;
 }
