@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.120';
+const APP_VERSION = '0.9.121';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3859,7 +3859,7 @@ function mgListen(r, personen) {
   return {
     offen: offen.length ? finKlapp('m:–', 'person', 'Nicht zugewiesen', `${zahl(offen.length)} · Kader wählen`, liste(offen), { id: 'nichtZugewiesen', gold: true }) : '',
     kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
-      r.mitglieder ? liste(alle.filter((m) => (m.kader || []).includes(k.name)).map((m) => ({ m }))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' }))
+      r.mitglieder ? mgKaderListe(k.name, alle.filter((m) => (m.kader || []).includes(k.name)), (l) => liste(l.map((m) => ({ m })))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' }))
   };
 }
 
