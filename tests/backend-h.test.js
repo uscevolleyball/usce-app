@@ -285,9 +285,10 @@ let ga = gastAnzeige(lena); assert.ok(ga.anfrage.status === 'offen' && ga.termin
 const offene = () => call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
 const geraete = { 'g0001@gast.usce.invalid': [{ t: 'geraet-lena' }] };
 ctx.pushGeraete_ = (e) => geraete[e] || []; ctx.pushGeraeteSpeichern_ = (e, l) => { geraete[e] = l; };
-r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id, kader: ['Kleinfeld'] });
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id });
 assert.ok(r.ok && /^M\d{4}$/.test(r.id), JSON.stringify(r));
-assert.ok(B.z.some(z => z && z[2] === 'eltern.gast@example.org' && z[3] === 'Spieler' && z[8] === 'Kleinfeld' && z[9] === r.id));
+assert.ok(B.z.some(z => z && z[2] === 'eltern.gast@example.org' && z[3] === 'Spieler' && z[8] === '' && z[9] === r.id));
+assert.ok(call({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: r.id, kader: ['Kleinfeld'], vorher: [] }).ok);
 assert.ok(geraete['eltern.gast@example.org'].length === 1 && !geraete['g0001@gast.usce.invalid'].length, 'Benachrichtigungen ziehen mit um');
 assert.ok(ml.z.some(z => z[2] === 'Lena' && z[3] === 'Gast' && z[6] === 'Kleinfeld' && z[18] === r.id), 'Zeile in der Mitgliederliste mit Kader aus dem QR');
 r = call({ aktion: 'ich', token: lena });
@@ -303,8 +304,9 @@ r = call(Object.assign({}, anm, { token: max, vorname: 'Max', nachname: 'Huber',
 assert.ok(r.ok && r.wartet && r.email === 'sepp@example.org', JSON.stringify(r));
 assert.ok(!String(B.z.find(z => z && z[2] === 'sepp@example.org')[8]).includes('Kleinfeld'), 'ohne Bestätigung keine Verknüpfung');
 assert.ok(offene()[0].konto, 'Obmann sieht den bestehenden Zugang ' + JSON.stringify(offene()));
-r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id, kader: ['Kleinfeld'] });
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id });
 assert.ok(r.ok && /Verknüpft mit dem Zugang sepp@example.org/.test(r.text), JSON.stringify(r));
+assert.ok(call({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: r.id, kader: ['Kleinfeld'], vorher: [] }).ok);
 const seppZ = B.z.find(z => z && z[2] === 'sepp@example.org');
 assert.ok(String(seppZ[9]).includes(r.id) && String(seppZ[8]).includes('Kleinfeld') && String(seppZ[8]).includes('Hobby Kraiwiesn'), JSON.stringify(seppZ));
 assert.strictEqual(B.z.find(z => z && z[2] === 'g0002@gast.usce.invalid')[0], false, 'Gast-Zeile deaktiviert');

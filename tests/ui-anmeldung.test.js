@@ -23,15 +23,16 @@ const anm = (id, vor, mehr) => Object.assign({ id, am: '2026-12-27', vorname: vo
       const ctx = await browser.newContext({ ...opt, serviceWorkers: 'block' });
       const wer = lesend ? { ...OBMANN, rollen: ['vorstand', 'spieler'] } : OBMANN, t = name + (lesend ? ' Vorstand' : '');
       await ctx.addInitScript((b) => { for (const [k, v] of Object.entries({ 'usce.tutorial.start': 'x', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(b), 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'obmann' })) localStorage.setItem(k, v); }, wer);
-      const page = await ctx.newPage(), fehler = [], aufrufe = [];
+      const page = await ctx.newPage(), fehler = [], aufrufe = [], MAX = { id: 'M0200', zeile: 9, vorname: 'Max', nachname: 'Huber', jahrgang: 2016, kader: [], kaderVorschlag: ['Kleinfeld'], status: 'Aktiv' };
+      let mitglieder = [], offen = [anm('AN1', 'Max', { konto: 'Huber Lena', familie: ['Lena Huber'] }), anm('AN2', '<b>Ida</b>', { doppelt: 'M0007', kader: [] })];
       page.on('pageerror', (e) => fehler.push(e.message));
       await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
       await page.route(API, (r) => {
         const a = JSON.parse(r.request().postData()); aufrufe.push(a);
+        if (a.aktion === 'anmeldungEntscheiden') { offen = offen.filter((x) => x.id !== a.id); if (!a.ablehnen) mitglieder = [MAX]; }
         const antw = { ich: { ok: true, benutzer: wer },
-          mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 2 }], kaderAlle: ['Kleinfeld', 'U13', 'U14 LK', 'Minivolleys'], ohneKader: 0,
-            anmeldungen: [anm('AN1', 'Max', { konto: 'Huber Lena', familie: ['Lena Huber'] }), anm('AN2', '<b>Ida</b>', { doppelt: 'M0007', kader: [] })] },
-          anmeldungEntscheiden: { ok: true, text: a.ablehnen ? 'Abgelehnt.' : 'Max Huber ist jetzt Mitglied (M0200, U13).' }, anmeldungPdf: { ok: true, name: 'Anmeldung Max Huber.pdf', pdf: 'JVBERi0x' },
+          mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 2 }], kaderAlle: ['Kleinfeld', 'U13', 'U14 LK', 'Minivolleys'], ohneKader: mitglieder.length, mitglieder, anmeldungen: offen },
+          anmeldungEntscheiden: a.ablehnen ? { ok: true, text: 'Abgelehnt.' } : { ok: true, id: 'M0200', text: 'Max Huber ist jetzt Mitglied (M0200). Bitte noch den Kader zuweisen.' }, kaderSetzen: { ok: true, text: 'Gespeichert.' }, anmeldungPdf: { ok: true, name: 'Anmeldung Max Huber.pdf', pdf: 'JVBERi0x' },
           verteiler: { ok: true, verteiler: [] }, probeListe: { ok: true, liste: [], kaderListe: [], anzahl: 4 } }[a.aktion];
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
       });
@@ -47,13 +48,17 @@ const anm = (id, vor, mehr) => Object.assign({ id, am: '2026-12-27', vorname: vo
         await (await page.$('#anmeldungenOffen')).screenshot({ path: `${OUT}/anm-${name}.png` });
         await page.click('[data-anm-pdf]'); await page.waitForSelector('[data-id=AN1] .pdf-ziel a');
         ok(gab('anmeldungPdf', (a) => a.id === 'AN1'), t + ': Formular geöffnet');
-        await page.click('[data-id=AN2] [type=submit]');
-        ok(!gab('anmeldungEntscheiden') && /mindestens einen Kader/.test(await page.textContent('[data-id=AN2] [role=status]')), t + ': ohne Kader keine Bestätigung');
-        await page.uncheck('[data-id=AN1] [value=Kleinfeld]'); await page.check('[data-id=AN1] [value=U13]'); await page.click('[data-id=AN1] [type=submit]');
-        await page.waitForSelector('[data-id=AN1] .meldung:has-text("M0200")');
-        ok(gab('anmeldungEntscheiden', (a) => a.id === 'AN1' && a.kader.join() === 'U13' && !a.ablehnen), t + ': mit geändertem Kader bestätigt');
+        await page.click('[data-id=AN1] [type=submit]');
+        await page.waitForSelector('.mg-dialog .mg-form');
+        ok(gab('anmeldungEntscheiden', (a) => a.id === 'AN1' && !a.ablehnen), t + ': bestätigt');
+        ok(await page.getAttribute('.mg-dialog [data-wahl=Kleinfeld]', 'aria-pressed') === 'true' && await page.isEnabled('.mg-form [type=submit]'), t + ': Kader-Auswahl geht gleich auf, Kader vom Schnuppern vorgeschlagen');
+        await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/anm-${name}-kader.png` });
+        await page.click('.mg-form [type=submit]'); await page.waitForFunction(() => !document.querySelector('.mg-dialog'));
+        ok(gab('kaderSetzen', (a) => a.id === 'M0200' && a.kader.join() === 'Kleinfeld' && !a.vorher.length), t + ': Kader zugewiesen');
+        ok(await page.isVisible('#nichtZugewiesen'), t + ': steht sonst unter „Nicht zugewiesen“');
+        await page.waitForSelector('[data-id=AN2]');
         await page.click('[data-id=AN2] [data-ablehnen]'); ok(!gab('anmeldungEntscheiden', (a) => a.ablehnen), t + ': Ablehnen fragt nach');
-        await page.click('[data-id=AN2] [data-ablehnen]'); await page.waitForSelector('[data-id=AN2] .meldung:has-text("Abgelehnt")');
+        await page.click('[data-id=AN2] [data-ablehnen]'); await page.waitForFunction(() => !document.querySelector('[data-id=AN2]'));
         ok(gab('anmeldungEntscheiden', (a) => a.id === 'AN2' && a.ablehnen), t + ': abgelehnt');
       }
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t + ': nichts ragt hinaus');

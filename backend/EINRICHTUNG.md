@@ -103,7 +103,7 @@ und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 ## Update auf 0.9.115 (Obmann bestätigt Anmeldungen)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Der Tab **App-Anmeldungen** entsteht mit der ersten Anmeldung von selbst.
-Das Formular in der App legt dort nur eine Anfrage an (Kader und die 4 Schnuppertrainings prüft der Server). Erst mit „Bestätigen“ im Reiter Mitglieder entstehen Mitgliederzeile, Mitglieds-ID, Kader und die Verknüpfung mit einem bestehenden Zugang; die Anfrage wird dann gelöscht. „Ablehnen“ legt das PDF in den Papierkorb. „Anmeldung (PDF) übernehmen“ durch den Obmann gilt weiterhin sofort.
+Das Formular in der App legt dort nur eine Anfrage an (Kader und die 4 Schnuppertrainings prüft der Server). Erst mit „Bestätigen“ im Reiter Mitglieder entstehen Mitgliederzeile (noch ohne Kader), Mitglieds-ID und die Verknüpfung mit einem bestehenden Zugang. Den Kader weist der Obmann danach zu („Nicht zugewiesen“, Aufgabe „Kader zuweisen“), der Kader aus dem QR-Code ist vorgeschlagen; die Anfrage wird dann gelöscht. „Ablehnen“ legt das PDF in den Papierkorb. „Anmeldung (PDF) übernehmen“ durch den Obmann gilt weiterhin sofort.
 
 ## Update auf 0.9.102 (Obmann gibt Eltern zum Einkaufen frei) – enthält die Wunschliste (0.9.99)
 

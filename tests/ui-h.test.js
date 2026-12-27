@@ -42,10 +42,10 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
       if (a.aktion === 'reaktivieren') B.gesperrt = false;
       const antw = { ich: { ok: true, benutzer: B }, profil, team: { ok: true, gruppen: [] },
         profilSpeichern: { ok: false, fehler: 'SPEICHERN', text: 'Nicht gespeichert: PLZ. Bitte dem Obmann melden.' },
-        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, kader: a.kader || undefined, mitglieder: a.kader ? [mitglied, mixed] : undefined, campFreigegeben: false,
+        mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 1 }], ohneKader: 0, mitglieder: a.alle ? [mitglied, mixed] : undefined, campFreigegeben: false,
           reaktiviert: [{ id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kader: [], kaderAlt: ['Kleinfeld'], am: '2026-12-17' }], kaderAlle: ['Kleinfeld', 'U18'],
           zahlungenOffen: [{ zeile: 10, id: 'M0002', vorname: 'Lisa', nachname: 'Rainer', kader: ['Kleinfeld'], feld: 'liga', text: 'Ligagebühr Mixed (LL)', betrag: 20, am: '2026-12-10' }] },
-        reaktivZuweisen: { ok: true, text: 'Rita Rück ist jetzt in Kleinfeld.' },
+        kaderSetzen: { ok: true, text: 'Rita Rück ist jetzt in Kleinfeld.' },
         inaktivSetzen: { ok: true, text: 'Du bist jetzt inaktiv.' },
         reaktivieren: { ok: true, text: 'Willkommen zurück!' },
         zahlungMelden: { ok: true, gemeldet: a.wert, text: 'Danke! Der Obmann prüft die Zahlung und bestätigt sie.' },
@@ -99,27 +99,28 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.goto('http://localhost:8772/'); await page.reload();
     await page.waitForSelector('#navi');
     await page.evaluate(() => { location.hash = '#mitglieder'; });
-    await page.waitForSelector('.kader-knopf');
-    await page.click('.kader-knopf[data-kader="Kleinfeld"]');
-    await page.waitForSelector('details.mitglied');
-    await page.click('details.mitglied summary');
+    await page.waitForSelector('.mg-kader'); await page.click('.mg-kader > summary');
+    const person = async (nr) => { await page.click(`.mg-kader .mitglieder li:nth-child(${nr}) .mg-person`); await page.waitForSelector('.mg-dialog'); if (!(await page.$('.mg-dialog .fin-unter[open]'))) await page.click('.mg-dialog .fin-unter > summary'); };
+    const zu = async () => { await page.click('.mg-dialog [data-zu]'); await page.waitForSelector('.mg-dialog', { state: 'detached' }); };
+    await person(1);
     await page.fill('.familie-form [name=id2]', 'm0063');
     await page.click('.familie-form button[type=submit]');
     await page.waitForFunction(() => /Verknüpft/.test(document.querySelector('.familie-form .meldung').textContent));
     ok(aufrufe.some(a => a.aktion === 'familieVerknuepfen' && a.id1 === 'M0070' && a.id2 === 'M0063' && a.trennen === false), name + ': Verknüpfen gesendet');
-    const karten = await page.$$eval('details.mitglied', l => l.map(e => e.textContent));
+    await zu(); await person(2); const karten = ['', await page.textContent('.mg-dialog .mitglied-karte')]; await zu();
     ok(/Saisonkarte Mixed bezahlt/.test(karten[1]) && /Ligagebühr Mixed \(LL\) bezahlt/.test(karten[1]) && !/2\. Semester/.test(karten[1]), name + ': Obmann-Haken je Tarif');
-    await page.$eval('ul.mitglieder', e => e.scrollIntoView()); await page.locator('ul.mitglieder').screenshot({ path: OUT + '/' + name + '-zahlspalten.png' });
-    const sums = await page.$$eval('details.mitglied summary', l => l.map(e => ({ t: e.textContent, sp: e.querySelectorAll('.bz-spalte').length })));
+    await page.$eval('.mg-kader ul.mitglieder', e => e.scrollIntoView()); await page.locator('.mg-kader ul.mitglieder').screenshot({ path: OUT + '/' + name + '-zahlspalten.png' });
+    const sums = await page.$$eval('.mg-kader .mg-person', l => l.map(e => ({ t: e.textContent, sp: e.querySelectorAll('.bz-spalte').length })));
     ok(/✗/.test(sums[1].t) && /Saison/.test(sums[1].t) && !/fällig/.test(sums[1].t) && /gemeldet/.test(sums[1].t), name + ': Liste ohne Fälligkeit, Spalte Saison + gemeldet');
     ok(sums.some(x => x.sp === 2 && /1\. S/.test(x.t) && /15\.9\./.test(x.t) && /2\. S/.test(x.t) && /15\.3\./.test(x.t)), name + ': Semesterkarte = 2 Spalten');
     ok(/fällig 15\.09\.2026/.test(karten[1]), name + ': Fälligkeit in der aufgeklappten Karte');
     ok(/Mitglied meldet bezahlt · 10\.12\.2026/.test(karten[1]), name + ': Meldung beim Obmann-Haken');
-    ok(await page.$eval('#reaktiviert', e => /Rück Rita/.test(e.textContent) && /vorher: Kleinfeld/.test(e.textContent)) && await page.$eval('#reaktiviert input[value=Kleinfeld]', e => e.checked), name + ': Reaktiviert-Karte mit altem Kader vorgeschlagen');
-    await page.check('#reaktiviert input[value=U18]');
-    await page.click('#reaktiviert button[type=submit]');
-    await page.waitForFunction(() => /ist jetzt in/.test(document.querySelector('#reaktiviert .meldung').textContent));
-    ok(aufrufe.some(a => a.aktion === 'reaktivZuweisen' && a.id === 'M0080' && a.kader.join() === 'Kleinfeld,U18'), name + ': Kader nach Reaktivierung zugewiesen');
+    ok(await page.$eval('#nichtZugewiesen', e => e.open && /Rück Rita/.test(e.textContent)), name + ': Reaktivierte ganz oben'); await page.click('#nichtZugewiesen .mg-person');
+    ok(/Vorher: Kleinfeld/.test(await page.textContent('.mg-form')) && await page.getAttribute('.mg-form [data-wahl=Kleinfeld]', 'aria-pressed') === 'true', name + ': Reaktiviert-Karte mit altem Kader vorgeschlagen');
+    await page.click('.mg-weitere summary'); await page.click('.mg-form [data-wahl=U18]');
+    await page.click('.mg-form [type=submit]');
+    await page.waitForFunction(() => /ist jetzt in/.test((document.querySelector('.kurz-meldung') || {}).textContent)); await page.waitForTimeout(400);
+    ok(aufrufe.some(a => a.aktion === 'kaderSetzen' && a.id === 'M0080' && a.kader.join() === 'Kleinfeld,U18'), name + ': Kader nach Reaktivierung zugewiesen');
     ok(await page.$eval('#zahlungenOffen', e => /Gemeldete Zahlungen · 1/.test(e.textContent) && /Rainer Lisa/.test(e.textContent)), name + ': Karte gemeldete Zahlungen');
     await page.check('#zahlungenOffen .bezahlt-haken');
     await page.waitForFunction(() => /gespeichert/.test(document.querySelector('#zahlungenOffen .meldung').textContent));
