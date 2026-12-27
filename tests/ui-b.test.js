@@ -82,7 +82,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     // Ansicht wechseln
     const reiterAlle = await page.$$eval('#navi a', l => l.map(a => a.dataset.reiter).join(' ').split(' '));
     ok(['start', 'termine', 'prae', 'eingaben', 'kader', 'anwesenheit', 'spieltage', 'events', 'live'].every(k => reiterAlle.includes(k)) && (await page.$$('#navi a')).length === 5 && await page.isVisible('#profilKnopf') && !!(await page.$('#navi a[data-reiter~=prae]')) && !!(await page.$('#navi a[data-reiter~=eingaben]')) && !(await page.$('#navi a[data-reiter~=beleg]')), name + ': Trainer-Ansicht: Start, Termine, PRAE, Sondertrainings, Beleg, Kader, Anwesenheit, Spieltage, Events, Live (in 5 Stapeln, ohne Fanshop-Freigabe, Profil oben (0.9.66))');
-    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click());
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('.bw-dialog'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForSelector('.bw-dialog', { state: 'detached' });
     await page.waitForSelector('#navi a[data-reiter~=obmann]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
     await page.evaluate(() => { location.hash = '#termine'; }); await page.waitForFunction(() => document.querySelectorAll('.tk').length === 5);
@@ -97,7 +97,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     ok((await page.textContent('#praeInhalt')).includes('4.047,50 €'), name + ': Saisonsumme');
     await page.click('.monat details summary');
     await page.screenshot({ path: `${OUT}/${name}-b2-prae.png`, fullPage: true });
-    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('#navi a[data-reiter~=obmann]');
+    await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('.bw-dialog'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForSelector('.bw-dialog', { state: 'detached' }); await page.waitForSelector('#navi a[data-reiter~=obmann]');
     await page.evaluate(() => { location.hash = '#obmann'; }); await page.waitForSelector('.matrix', { state: 'attached' }); await page.evaluate(() => document.querySelectorAll('details.fin-klapp, details.fin-unter').forEach((d) => { d.open = true; }));
     ok((await page.$$('.matrix tbody tr')).length === 3, name + ': Matrix mit 3 Trainer:innen');
     await page.click('.matrix td.zelle-aus');

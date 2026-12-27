@@ -7,7 +7,7 @@ let mgBereich = 'uebersicht';   // zuletzt gewählter Bereich, bleibt beim Blät
 let mgFilter = 'alle', mgSortierung = 'name';
 const MG_MONATE = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-/** Gleich wie appKaderBereich_ in Verein.gs (steuert die Nachrichten an die Obleute). Bereich eines Kaders: 'nachwuchs' | 'erwachsen' (beide Damen) | 'herren' | 'mixed' | 'weitere' (Name passt nirgends dazu, geht so nie verloren). */
+/** Gleich wie appKaderBereich_ in Verein.gs (steuert die Nachrichten an die Obleute und die beiden Bereiche der Ansicht Obmann, bereich.js). Bereich eines Kaders: 'nachwuchs' | 'erwachsen' (beide Damen) | 'herren' | 'mixed' | 'weitere' (Name passt nirgends dazu, geht so nie verloren). */
 function mgBereichVon(kader) {
   const k = String(kader || '').trim(), u = /^U\s?(\d{1,2})(?!\d)/i.exec(k);
   if (/mixed|kraiwies/i.test(k)) return 'mixed';
@@ -44,6 +44,8 @@ function mgBereicheHtml(r, karte) {
     ['damen', 'Damen', gruppe('nachwuchs', 'Nachwuchs') + gruppe('erwachsen', 'Erwachsene')],
     ['herren', 'Herren', gruppe('herren', 'Herren')], ['mixed', 'Mixed', gruppe('mixed', 'Mixed')]];
   if (je.weitere) teile.push(['weitere', 'Weitere', gruppe('weitere', 'Weitere Kader')]);
+  const w = bereichAktiv(benutzer), weg = w === 'mixed' ? ['damen', 'herren'] : w ? ['mixed'] : [];   // 0.9.123: nur der offene Bereich des Obmanns
+  weg.forEach((x) => { const i = teile.findIndex(([k]) => k === x); if (i >= 0) teile.splice(i, 1); });
   if (!teile.some(([k]) => k === mgBereich)) mgBereich = 'uebersicht';
   return `<div class="umschalter mg-bereiche" id="mgBereiche" role="group" aria-label="Bereich der Mitglieder">${teile.map(([k, n]) => `<button type="button" data-bereich="${k}" class="${k === mgBereich ? 'aktiv' : ''}" aria-pressed="${k === mgBereich}">${n}</button>`).join('')}</div>
     <div id="mgKader">${teile.map(([k, n, html]) => `<div class="mg-bereich" data-bereich-inhalt="${k}"${k === mgBereich ? '' : ' hidden'}>${html || `<section class="karte"><p class="hinweis">${k === 'herren' ? 'Derzeit gibt es keine Herrenteams.' : `Keine Kader im Bereich ${n}.`}</p></section>`}</div>`).join('')}</div>`;
@@ -104,6 +106,8 @@ function mgUebersichtZeigen(box, r, personOeffnen) {
   const alle = r.mitglieder, wahl = { alle: ['Gesamt', 'alle aktiven', () => true], nachwuchs: ['Nachwuchs', 'Damen', (m) => mgIn(m, ['nachwuchs'])], erwachsen: ['Erwachsene', 'Damen', (m) => mgIn(m, ['erwachsen'])], herren: ['Herren', 'alle', (m) => mgIn(m, ['herren'])], mixed: ['Mixed', 'mit Hobby', (m) => mgIn(m, ['mixed'])] };
   const anzahl = (k) => alle.filter(wahl[k][2]).length;
   if (!anzahl('herren')) delete wahl.herren;
+  const w = bereichAktiv(benutzer);   // 0.9.123
+  if (w) { wahl.alle[1] = 'in diesem Bereich'; delete wahl.mixed; if (w === 'mixed') ['nachwuchs', 'erwachsen', 'herren'].forEach((k) => { delete wahl[k]; }); }
   if (!wahl[mgFilter]) mgFilter = 'alle';
   const l = alle.filter(wahl[mgFilter][2]), alter = l.map(mgAlter).filter((x) => x !== null);
   const mitServer = alle.some((m) => m.beitritt), wert = (m) => (m.beitritt && m.beitritt.wert) || '', seit = l.map(wert).filter(Boolean);

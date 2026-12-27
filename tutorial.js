@@ -290,6 +290,13 @@ const THEMEN = [
     tour: [{ seite: 'spieltage', ansicht: 'trainer', ziel: '#stNeu', text: 'Hier trägst du einen neuen Spieltag ein.' }] },
 
   // ── Obmann ──
+  { id: 'o-bereiche', kapitel: 'obmann', titel: 'Zwei Bereiche: Nachwuchs/Damen und Mixed/Hobby', seiten: [],
+    text: ['Wechselst du oben auf <strong>Obmann</strong>, erscheinen zwei Karten. Tipp auf deinen Bereich, dann öffnet er sich. Die App merkt ihn sich auf diesem Gerät.',
+      '<strong>Nachwuchs und Damen</strong>: alle Reiter, PRAE und die gesamten Finanzen. Bei Mitglieder stehen die Kader von den Minis bis zur 1LLD.',
+      '<strong>Mixed und Hobby</strong>: Start, Termine, Spieltage, Mitglieder, Anwesenheit, Trikot und Beiträge, jeweils nur für diese Kader.',
+      '„Zu erledigen“ zeigt in jedem Bereich nur, was dorthin gehört. Wer in beiden spielt oder noch keinen Kader hat, steht in beiden.',
+      'Den anderen Bereich öffnest du mit dem Knopf ganz oben auf der Seite.'],
+    tour: [{ seite: 'start', ansicht: 'obmann', ziel: '#bereichKnopf', text: 'Hier siehst du den offenen Bereich. Antippen holt beide Karten.' }] },
   { id: 'o-uebersicht', kapitel: 'obmann', titel: 'Zu erledigen, PRAE freigeben', seiten: ['obmann'],
     text: ['Auf <strong>Start</strong> steht ganz oben <strong>Zu erledigen</strong>: Termine zum Bestätigen, gesuchte Vertretungen und Trainings ohne Leitung (nächste 14 Tage), Hallensperren, PRAE, gemeldete Zahlungen, Reaktivierungen und Trikots. Ein Tipp führt direkt hin. Erledigtes verschwindet von selbst.',
       '<strong>Termine bestätigen:</strong> Legen Trainer:innen einen Termin für einen bezahlten Kader oder eine Serie an, bekommst du eine Nachricht. Oben im Reiter <strong>Termine</strong> prüfst du die Anfrage und tippst auf <strong>Bestätigen</strong> oder <strong>Ablehnen</strong>. Erst mit der Bestätigung zählen die Stunden in die PRAE, entsteht bei Serien die Zeile im Tab „Trainings“ und bekommt der Kader eine Nachricht. Ist inzwischen etwas dazwischengekommen, z. B. die Halle belegt, sagt es die App. Deine eigenen Termine gelten sofort.',
@@ -341,6 +348,7 @@ const THEMEN = [
   { id: 'o-beitraege', kapitel: 'obmann', titel: 'Mitgliedsbeiträge und Camp-Zahlungen', seiten: ['fin-beitrag', 'fin-camp'],
     text: ['Meldet jemand „Ich habe bezahlt“, bekommst du eine News. Nach dem Kontoauszug setzt du den zweiten Haken – erst dann gilt die Zahlung als bestätigt.',
       'Stapel Finanzen → <strong>Beiträge & Camp</strong>: Karte <strong>Offene Mitgliedsbeiträge</strong> aufklappen. Die Liste ist nach Kadern gegliedert; wer in mehreren ist, steht nur beim ersten. Links hat jede Zeile: <strong>E-Mail</strong> (Erinnerung als Entwurf, Versand erst nach „Wirklich senden?“), <strong>Nachricht</strong> (öffnet deine Nachrichten-App mit fertigem Text) und den Schalter <strong>✗ → ✓</strong>. Nach rechts wischen heißt bezahlt: Der Haken wird beim Mitglied eingetragen und die Zeile verschwindet. Vertippt? Gleich danach auf „Rückgängig“ tippen, später nimmst du den Haken im Reiter Mitglieder zurück. Ein grauer Knopf heißt: keine E-Mail oder Telefonnummer eingetragen. Unter der Liste erinnerst du alle auf einmal per E-Mail.',
+      '<strong>Mixed und Hobby erinnern</strong>: Im Bereich „Nachwuchs und Damen“ gibt es darunter eine eigene Karte mit den offenen Beiträgen von Mixed und Hobby. Mit <strong>„… erinnern“</strong> bekommt der zuständige Obmann eine Nachricht aufs Handy, höchstens einmal am Tag.',
       'Oben auf <strong>Camp</strong> tippen, dann Karte <strong>Camp-Zahlungen</strong>: Anzahlung und Restzahlung je angemeldetem Mitglied abhaken.'],
     tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Karte antippen: offene Beiträge abhaken, per E-Mail oder Nachricht erinnern.' },
       { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
@@ -788,7 +796,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.121', woche: '2026-12-21', punkte: [
+  { version: '0.9.123', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Seit wann bist du im Verein? Trag es in deinem Profil auf der Mitgliedskarte ein. Das Jahr genügt, Eltern tragen es für ihre Kinder ein.', thema: 'profil' },
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
@@ -834,6 +842,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'PRAE: bisher geleistete Stunden auf einen Blick, „Vorschau“ für jeden Monat und am 1. eine Erinnerung ans Übermitteln. Belege sind in „aktuell“ und „Archiv“ getrennt.', thema: 't-prae' },
     { kapitel: 'trainer', text: 'Termin: „Ersatz“ direkt neben dem Haupttrainer wählen, bei Bedarf einen 2. Trainer dazunehmen und die Assistenz mit dem Bild hineinziehen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Trikot: eine Karte je Kader mit „Trikot-Varianten“ und „Nummernvergabe“.', thema: 't-trikot' },
+    { kapitel: 'obmann', text: 'Zwei Bereiche: Tippst du oben auf „Obmann“, wählst du zwischen „Nachwuchs und Damen“ (alle Reiter, PRAE, Finanzen) und „Mixed und Hobby“ (nur diese Mitglieder, Freigaben und Beiträge).', thema: 'o-bereiche' },
     { kapitel: 'obmann', text: 'Anmeldungen bestätigen: Schickt jemand das Anmeldeformular ab, auch für ein Geschwisterkind, prüfst du es unter „Mitglieder“ und lädst es bei Bedarf herunter. Mit „Bestätigen“ wird die Person Mitglied, danach teilst du ihr gleich den Kader zu. Erwachsene bei Mixed und Hobby Kraiwiesen sagen nur Ja und kommen direkt in ihren Kader.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Nachrichten nach Zuständigkeit: Bestätigungen für Nachwuchs und Damen gehen an Philipp, für Mixed und Hobby an Sebastian. Ändern könnt ihr das im Menü ☰ unter „Benachrichtigungen“, z. B. für den Urlaub.', thema: 'o-uebersicht' },
     { kapitel: 'obmann', text: 'Mitglieder geordnet: Oben wählst du Damen (Nachwuchs und Erwachsene), Herren oder Mixed. Die neue „Übersicht“ zeigt, wie viele Mitglieder ihr habt, wie alt sie sind und wie lange sie schon dabei sind. Bei Hobby Mixed stehen alle extra, die nicht LL spielen.', thema: 'o-mitglieder' },

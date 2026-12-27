@@ -131,9 +131,9 @@
     const stapel = w.stapel || w.karte;
     if (stapel) {   // Kartenstapel beim Ziehen (untere Tasten und obere Reiter), deckend, damit nichts durchscheint
       const t = schrift(stapel), g = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d5ae49', ak = akzent(w.linie || g, stapel), hell = t === DUNKEL;
-      s(':root .sk-karte', `color: ${t}; border-color: ${mischen(stapel, t, 0.28)}; background: linear-gradient(165deg, rgba(255,255,255,${hell ? '.5' : '.14'}), rgba(255,255,255,0) 40%, rgba(255,255,255,${hell ? '.3' : '.06'})), ${stapel};`);
-      s(':root .sk-karte.vorne', `border-color: ${ak};`);
-      s(':root .sk-ikon, :root .sk-liste i.an', `color: ${ak};`);
+      s(':root .sk-karte, :root .bw-karte', `color: ${t}; border-color: ${mischen(stapel, t, 0.28)}; background: linear-gradient(165deg, rgba(255,255,255,${hell ? '.5' : '.14'}), rgba(255,255,255,0) 40%, rgba(255,255,255,${hell ? '.3' : '.06'})), ${stapel};`);
+      s(':root .sk-karte.vorne, :root .bw-karte', `border-color: ${ak};`);
+      s(':root .sk-ikon, :root .sk-liste i.an, :root .bw-symbol, :root .bw-wer', `color: ${ak};`);
     }
     if (w.leiste) {   // nur Vorlagen: auch die grünen Vereinstöne an Leiste und Kartenrand ersetzen
       const rand = mischen(w.karte, schrift(w.karte), 0.18);
