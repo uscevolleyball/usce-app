@@ -152,6 +152,21 @@ r = sage(uwe, 'T|' + tag + '|U18', 'ab'); pruef(r.ok, r.text); r = sage(uwe, 'T|
 const alt = props.ZUSAGE_STANDARD; TM.z.push(['m9', plus(20), 'Do', '18:00', '20:00', 'U18', 'U18', '', '', 'Muster Max', '', 'geplant', '', '', 'Regel', '', '']);
 call({ aktion: 'zusageStandard', token: basti, m: 'offen' }); neu(); pruef(!alsTrainer('T|' + tag + '|U18').standard, 'uneinig');
 pruef(!termin(basti, 'm9').zusagen && termin(basti, 'm9').standard === 'offen', 'Bastis Training folgt Basti'); props.ZUSAGE_STANDARD = alt; TM.z.pop(); neu();
+// ── 0.9.127: Sonderregel M0063 – bei Trainings dabei, an Spieltagen nur mit dem Kader aus der Mitgliederliste ──
+{
+  const T = 'T|' + tag + '|U18', nM = ML.z.length, nB = BN.z.length, nZ = ZU.getLastRow();
+  mitglied('Mit', 'Trainierer', 'Hobby Test', 'mit@example.org', 'M0063'); zugang('Trainierer Mit', 'mit@example.org', 'Trainer, Spieler', 'U18, Hobby Test', 'M0063');
+  mitglied('Wahl', 'Eigene', 'Hobby Test', 'wahl@example.org', 'M0064'); zugang('Eigene Wahl', 'wahl@example.org', 'Trainer, Spieler', 'U18, Hobby Test', 'M0064'); neu();
+  const mit = sitzung('mit@example.org'), wahl = sitzung('wahl@example.org'), als = (tok, id) => termin(tok, id, { spieler: true, ansicht: 'spieler' });
+  gleich(z(alsTrainer('m2'))[0].filter((n) => /Mit|Wahl/.test(n)), ['Eigene Wahl', 'Trainierer Mit'], 'Training: beide automatisch dabei');
+  gleich(z(alsTrainer(T)), [ALLE.concat('Eigene Wahl').sort(), []], 'Spieltag: nur M0063 fehlt, selbst gewählte Kader der anderen zählen weiter');
+  let x = als(mit, T); pruef(x && !x.meineAntwort && !x.meineAuto && x.kannZusagen === false, 'Spieltag sichtbar, aber ohne Antwort'); pruef(als(wahl, T).kannZusagen && als(wahl, T).meineAuto, 'andere unverändert');
+  pruef(sage(mit, T, 'zu').fehler === 'ROLLE' && ZU.getLastRow() === nZ, 'keine eigene Zusage am Spieltag'); pruef(als(mit, 'm2').kannZusagen && sage(mit, 'm2', 'ab', { grund: 'krank' }).ok, 'Training: eigene Antwort geht');
+  const std = props.ZUSAGE_STANDARD; delete props.ZUSAGE_STANDARD; neu(); r = call({ aktion: 'termine', token: philipp, ansicht: 'trainer' });
+  const offen = r.termine.find((y) => y.id === T).pool.map((i) => r.pool[i].n); pruef(offen.includes('Wahl') && !offen.includes('Mit'), 'auch nicht unter „ohne Antwort“'); props.ZUSAGE_STANDARD = std;
+  ML.z.find((y) => y.includes('M0063'))[6] = 'U18'; neu(); pruef(alsTrainer(T).zusagen.zu.includes('Trainierer Mit') && als(mit, T).kannZusagen, 'im Kader laut Mitgliederliste: ganz normal dabei');
+  ML.z.length = nM; BN.z.length = nB; ZU.z.length = nZ; neu();
+}
 // ── Neu im Kader: erst ab dem Eintrittstag ──
 mitglied('Nina', 'Neu', 'U18', 'nina@example.org', 'M0020'); props.KADER_NEU = JSON.stringify([{ am: iso(plus(15)), id: 'M0020', k: 'U18', v: 'Nina' }]); neu();
 pruef(!alsTrainer('m1').zusagen.zu.includes('Neu Nina') && alsTrainer('m2').zusagen.zu.includes('Neu Nina'), 'Neuzugang ab Eintritt, auch ohne App-Zugang');
