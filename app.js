@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.113';
+const APP_VERSION = '0.9.114';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -551,7 +551,7 @@ function vorladeAnfragen(b, seite) {
     eingaben: () => [['eingaben']],
     beleg: () => [['eingaben'], ['prae']],
     kader: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'trainer' }], ['probeListe']],
-    mitglieder: () => [['mitglieder', { kader: mitgliederKader, ansicht: 'obmann' }], ['probeListe']],
+    mitglieder: () => [['mitglieder', { alle: true, ansicht: 'obmann' }], ['probeListe']],
     obmann: () => [['obmann'], ['praeFreigaben', { neu: false }, 90000], ['trainergehalt']],
     finanzen: () => [['finanzen', {}, 60000], ['antraege']],   // 0.9.48: eine Antwort für alle Finanz-Reiter
     'fin-beitrag': () => [['finanzen', {}, 60000], ['beitraegeOffen']],
@@ -1173,7 +1173,7 @@ const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sof
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/>',
   blase: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
   stern: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
-  tasse: STAPEL_IKON.buffet, schild: STAPEL_IKON.verein,
+  tasse: STAPEL_IKON.buffet, gruppe: STAPEL_IKON.team, schild: STAPEL_IKON.verein,
   haus: '<path d="M3 11 12 4l9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
   pokal: '<path d="M8 4h8v6a4 4 0 0 1-8 0ZM8 5H4v2a3 3 0 0 0 4 2.8M16 5h4v2a3 3 0 0 1-4 2.8M12 14v4M8 20h8M10 18h4"/>',
   bus: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M3 11h18M12 5v6"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/>',
@@ -3704,7 +3704,7 @@ function hallenLaden() {
 // ── Mitglieder / Kader (Obmann: alles; Trainer:in: eigene Kader, Name, Geburtsdatum, Telefon) ──
 // Mitgliederdaten werden bewusst NICHT am Gerät zwischengespeichert.
 
-let mitgliederKader = '', mitgliederAnfrage = 0;
+let mitgliederKader = '', mitgliederAnfrage = 0, offeneVonSelbst = false;
 let anwAnfrage = 0;
 
 function seiteMitglieder() {
@@ -3750,14 +3750,9 @@ function isoAusDe(t) {
 
 function bearbeitenHtml(m, r) {
   if (!r.obmann || nurLesendObmann(benutzer) || !m.zeile) return '';
-  const alle = [...new Set([...(r.kaderAlle || []), ...(m.kader || [])])].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
-  const hat = new Set(m.kader || []);
   return `<div class="bearbeiten-box">
-      <button type="button" class="knopf knopf-leise knopf-klein bearbeiten-auf">Bearbeiten / Kader ändern</button>
+      <button type="button" class="knopf knopf-leise knopf-klein bearbeiten-auf">Stammdaten bearbeiten</button>
       <form class="mitglied-bearbeiten formular" hidden data-zeile="${m.zeile}" data-id="${esc(m.id || '')}" data-vorname="${esc(m.vorname)}" data-nachname="${esc(m.nachname)}">
-        <fieldset class="kader-wahl"><legend>Kader</legend>
-          <div class="auswahl-gitter">${alle.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${hat.has(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('') || '<p class="hinweis klein">Keine Kader gefunden.</p>'}</div>
-        </fieldset>
         <div class="zeile-2"><label>Vorname<input name="vorname" maxlength="60" required value="${esc(m.vorname)}"></label>
           <label>Nachname<input name="nachname" maxlength="60" required value="${esc(m.nachname)}"></label></div>
         <label>Geburtsdatum<input type="date" name="geburtsdatum" value="${esc(isoAusDe(m.geburtsdatum))}"></label>
@@ -3768,12 +3763,12 @@ function bearbeitenHtml(m, r) {
           <label>Ort<input name="ort" maxlength="60" value="${esc(m.ort || '')}"></label></div>
         <label>Status<select name="status"><option${m.status !== 'Inaktiv' ? ' selected' : ''}>Aktiv</option><option${m.status === 'Inaktiv' ? ' selected' : ''}>Inaktiv</option></select></label>
         <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Speichern</button><button type="button" class="knopf knopf-klein knopf-leise bearbeiten-zu">Abbrechen</button></div>
-        <p class="hinweis klein">Ändert die Zeile in der Mitgliederliste. Geänderte Kader und E-Mail werden auch beim App-Zugang nachgezogen.</p>
+        <p class="hinweis klein">Ändert die Zeile in der Mitgliederliste, auch die Auswahl der Kader oben. Eine neue E-Mail-Adresse wird beim App-Zugang nachgezogen.</p>
         <p class="meldung" role="status" aria-live="polite"></p>
       </form></div>`;
 }
 
-function mitgliedBearbeitenVerbinden(f, b) {
+function mitgliedBearbeitenVerbinden(f, b, kader) {
   const box = f.closest('.bearbeiten-box'), auf = box.querySelector('.bearbeiten-auf');
   auf.addEventListener('click', () => { f.hidden = false; auf.hidden = true; });
   f.querySelector('.bearbeiten-zu').addEventListener('click', () => { f.reset(); f.hidden = true; auf.hidden = false; });
@@ -3785,11 +3780,11 @@ function mitgliedBearbeitenVerbinden(f, b) {
       vornameAlt: f.dataset.vorname, nachnameAlt: f.dataset.nachname,
       vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), geburtsdatum: f.geburtsdatum.value, mobil: f.mobil.value.trim(),
       email: f.email.value.trim(), strasse: f.strasse.value.trim(), plz: f.plz.value.trim(), ort: f.ort.value.trim(), status: f.status.value,
-      kader: [...f.querySelectorAll('input[name=kader]:checked')].map((c) => c.value) });
+      kader: kader() });
     knopf.disabled = false;
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-    if (a.ok && a.geaendert && a.geaendert.length) setTimeout(() => { if ($('seite').dataset.seite === 'mitglieder') mitgliederLaden(b); }, 1200);
+    if (a.ok && a.geaendert && a.geaendert.length) setTimeout(() => { const d = f.closest('dialog'); if (d) d.zu(); if ($('seite').dataset.seite === 'mitglieder') mitgliederLaden(b); }, 1200);
   });
 }
 
@@ -3811,11 +3806,83 @@ function kindQrVerbinden(ziel) {
   }));
 }
 
+// ── 0.9.114 (Basti 27.12.): Obmann – Kader untereinander wie bei Trikot, Person antippen öffnet ein Menü zum Umstellen des Kaders ──
+
+/** Zeile in der Liste: Kopf (führt zum Profil) und Knopf über die ganze Breite. x = { m, reakt }, nr = Stelle in der Liste „personen“. */
+function mgZeile(x, nr) {
+  const m = x.m, reakt = x.reakt;
+  const marken = (reakt ? `<span class="marke marke-klein marke-gemeldet">${reakt.wartet ? 'möchte wieder mitmachen' : 'reaktiviert'}</span>` : '')
+    + (reakt && reakt.wartet ? '' : mitgliedZahlMarke(m) + (m.kopf && m.kopf.k ? '' : '<span class="marke marke-klein marke-ohne-zugang">kein App-Zugang</span>'));
+  return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<button type="button" class="mg-person" data-person="${nr}" aria-haspopup="dialog"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}<span class="tr-pfeil">${ikon('pfeil', 18)}</span></button></li>`;
+}
+
+/** „Nicht zugewiesen“ (neu oder reaktiviert, ohne Kader) ganz oben, darunter je Kader eine Karte. Füllt personen für mgMenue. */
+function mgListen(r, personen) {
+  const alle = r.mitglieder || [], reakt = r.reaktiviert || [], drin = new Set(reakt.map((x) => x.id));
+  const liste = (l) => `<ul class="mitglieder">${l.map((x) => mgZeile(x, personen.push(x) - 1)).join('')}</ul>`;
+  const offen = reakt.map((x) => ({ m: alle.find((m) => m.id === x.id) || x, reakt: x }))
+    .concat(alle.filter((m) => !(m.kader || []).length && !drin.has(m.id)).map((m) => ({ m })));
+  if (offen.length && !offeneVonSelbst) { offeneVonSelbst = true; finOffen.add('m:–'); }   // beim ersten Öffnen gleich aufgeklappt
+  const zahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
+  return {
+    offen: offen.length ? finKlapp('m:–', 'person', 'Nicht zugewiesen', `${zahl(offen.length)} · Kader wählen`, liste(offen), { id: 'nichtZugewiesen', gold: true }) : '',
+    kader: r.kaderListe.map((k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),
+      r.mitglieder ? liste(alle.filter((m) => (m.kader || []).includes(k.name)).map((m) => ({ m }))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' })).join('')
+  };
+}
+
+/** Menü einer Person: oben die Kader zum Ein- und Ausschalten, darunter wie bisher Daten, Beitrag und Zugang. inhalt = HTML, binden = Handler dafür. */
+function mgMenue(x, r, b, inhalt, binden) {
+  const m = x.m, wartet = !!(x.reakt && x.reakt.wartet), vorher = (m.kader || []).slice();
+  const start = !vorher.length && x.reakt ? (x.reakt.kaderAlt || []).filter((k) => !/^kein\s+aktiver\s+kader$/i.test(k)) : vorher, wahl = new Set(start);
+  const sortiert = (l) => [...new Set(l)].sort((p, q) => p.localeCompare(q, 'de', { numeric: true }));
+  const haupt = sortiert(r.kaderListe.map((k) => k.name).concat(start));
+  const weitere = sortiert(r.kaderAlle || []).filter((k) => !haupt.includes(k) && !/^kein\s+aktiver\s+kader$/i.test(k));
+  const knopf = (k) => `<button type="button" class="kader-knopf${wahl.has(k) ? ' aktiv' : ''}" data-wahl="${esc(k)}" aria-pressed="${wahl.has(k)}">${esc(k)}</button>`;
+  const d = finDialog(`${m.vorname} ${m.nachname}`);
+  d.classList.add('mg-dialog');
+  d.querySelector('.fin-dialog-inhalt').innerHTML = (nurLesendObmann(b) ? '' : `<form class="mg-form">
+      <p class="hinweis klein">${wartet ? `Möchte seit ${esc(deDatum(x.reakt.am))} wieder mitmachen. Kader prüfen und bestätigen.` : 'Kader antippen zum Ein- oder Ausschalten, mehrere sind möglich.'}${x.reakt && start !== vorher && start.length ? ` Vorher: ${esc(start.join(', '))}.` : ''}</p>
+      <div class="kader-liste">${haupt.map(knopf).join('')}</div>
+      ${weitere.length ? `<details class="mg-weitere"><summary><span>Weitere Trainingsgruppen</span><span class="tr-pfeil">${ikon('pfeil', 18)}</span></summary><div class="kader-liste">${weitere.map(knopf).join('')}</div></details>` : ''}
+      <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>${wartet ? 'Bestätigen' : 'Kader speichern'}</span></button>${wartet ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button>' : ''}</div>
+      <p class="meldung" role="status" aria-live="polite"></p></form>`)
+    + (inhalt ? finUnter('mp:daten', 'person', 'Daten, Beitrag und Zugang', 'Telefon, Zahlungen, Familie, QR-Code', inhalt) : '');
+  // bisherige Reihenfolge aus der Mitgliederliste behalten, Neues hinten anhängen
+  const gewaehlt = () => start.filter((k) => wahl.has(k)).concat(haupt.concat(weitere).filter((k) => wahl.has(k) && !start.includes(k)));
+  binden(d, gewaehlt);
+  d.addEventListener('close', () => { if (d.dataset.neu && $('seite').dataset.seite === 'mitglieder') mitgliederLaden(b); });   // Beitrag abgehakt → Liste nachziehen
+  const f = d.querySelector('.mg-form');
+  if (!f) return;
+  const ab = f.querySelector('[type=submit]'), nein = f.querySelector('[data-ablehnen]');
+  const pruefen = () => { ab.disabled = wartet ? !wahl.size : !x.reakt && gewaehlt().join('|') === vorher.join('|'); };
+  pruefen();
+  f.querySelectorAll('[data-wahl]').forEach((k) => k.addEventListener('click', () => {
+    const an = !wahl.has(k.dataset.wahl); wahl[an ? 'add' : 'delete'](k.dataset.wahl);
+    k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); pruefen();
+  }));
+  const senden = async (aktion, daten) => {
+    const a = await schreibAnfrage(f, aktion, Object.assign({ id: m.id, ansicht: 'obmann' }, daten));
+    const veraltet = a.fehler === 'STAND';   // Mitgliederliste inzwischen im Sheet geändert: Menü zu, Liste neu, Hinweis zeigen
+    if (a.ok || veraltet) { delete d.dataset.neu; d.zu(); kurzMeldung(a.text || 'Gespeichert.', veraltet); } else pruefen();
+    if ((a.ok || veraltet) && $('seite').dataset.seite === 'mitglieder') mitgliederLaden(b);
+  };
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (wartet) senden('reaktivZuweisen', { kader: gewaehlt() });
+    else senden('kaderSetzen', { kader: gewaehlt(), vorher, zeile: m.zeile, vorname: m.vorname, nachname: m.nachname });
+  });
+  if (nein) nein.addEventListener('click', () => {   // 0.9.47: zweimal tippen, damit es nicht versehentlich passiert
+    if (nein.dataset.sicher) { senden('reaktivZuweisen', { ablehnen: true, kader: [] }); return; }
+    nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
+  });
+}
+
 async function mitgliederLaden(b) {
   const trainer = ansicht(b) !== 'obmann';
   const seite = $('seite').dataset.seite;
   const nr = ++mitgliederAnfrage;
-  const r = await api('mitglieder', { token: lesen(SPEICHER.token), kader: mitgliederKader, ansicht: trainer ? 'trainer' : 'obmann' });
+  const r = await api('mitglieder', Object.assign({ token: lesen(SPEICHER.token) }, trainer ? { kader: mitgliederKader, ansicht: 'trainer' } : { alle: true, ansicht: 'obmann' }));
   if ($('seite').dataset.seite !== seite || nr !== mitgliederAnfrage) return;   // inzwischen weitergeblättert / neuere Anfrage
   const ziel = $('mitgliederInhalt');
   if (!ziel) return;
@@ -3825,10 +3892,9 @@ async function mitgliederLaden(b) {
     ziel.innerHTML = fehlerKarte(r.text || (r.fehler === 'NETZ' ? 'Offline – Mitgliederdaten werden nicht am Gerät gespeichert.' : 'Daten konnten nicht geladen werden.'));
     return;
   }
-  const knoepfe = r.kaderListe.map((k) => `<button type="button" class="kader-knopf${k.name === mitgliederKader ? ' aktiv' : ''}" data-kader="${esc(k.name)}">${esc(k.name)} <span>${k.anzahl}</span></button>`).join('')
-    + (r.obmann && r.ohneKader ? `<button type="button" class="kader-knopf${mitgliederKader === '–' ? ' aktiv' : ''}" data-kader="–">ohne Kader <span>${r.ohneKader}</span></button>` : '');
-  const karte = (m) => {
-    const name = `${esc(m.nachname)} ${esc(m.vorname)}`;
+  const knoepfe = r.kaderListe.map((k) => `<button type="button" class="kader-knopf${k.name === mitgliederKader ? ' aktiv' : ''}" data-kader="${esc(k.name)}">${esc(k.name)} <span>${k.anzahl}</span></button>`).join('');
+  /** Alles zu einer Person: Trainer:in in der aufgeklappten Zeile, Obmann im Menü (mgMenue). */
+  const inhalt = (m) => {
     const zeilen = [
       ['Geburtsdatum', m.geburtsdatum || m.jahrgang], ['Kader', (m.kader || []).join(', ')],
       ['Telefon', m.mobil ? `<span class="tel-wert">${esc(m.mobil)}${telKnopf(m.mobil, m.vorname)}</span>` : '', true],
@@ -3843,25 +3909,20 @@ async function mitgliederLaden(b) {
         ${m.id ? `<form class="familie-form formular" data-id="${esc(m.id)}"><label>Familie verknüpfen mit Mitglieds-ID<input name="id2" placeholder="z. B. M0012" maxlength="8" autocapitalize="characters"></label>
           <div class="knopf-reihe"><button type="submit" class="knopf knopf-klein">Verknüpfen</button><button type="button" class="knopf knopf-klein knopf-leise familie-trennen">Trennen</button></div>
           <p class="meldung" role="status"></p></form>` : ''}` : '';
-    const ohneZugang = !(m.kopf && m.kopf.k);
-    const marken = (r.obmann ? mitgliedZahlMarke(m) : '') + (ohneZugang ? '<span class="marke marke-klein marke-ohne-zugang">kein App-Zugang</span>' : '');
     const kindQr = m.id && !nurLesendObmann(benutzer) ? kindQrHtml(m.id, m.vorname) : '';
-    return `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${name}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${marken}</summary>
-        <div class="mitglied-karte">${ohneZugang ? ohneZugangHtml(m, r.obmann, !!kindQr) : ''}${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div></details></li>`;
+    return `<div class="mitglied-karte">${m.kopf && m.kopf.k ? '' : ohneZugangHtml(m, r.obmann, !!kindQr)}${zeilen}${m.mobil || m.email ? `<div class="person-knoepfe" data-kontakt="${r.mitglieder.indexOf(m)}">${kontaktKnopf()}</div>` : ''}${bearbeitenHtml(m, r)}${bezahlt}${kindQr}</div>`;
   };
-  const liste = r.mitglieder ? `<section class="karte"><h2>${mitgliederKader === '–' ? 'Ohne Kader' : esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
+  const karte = (m) => `<li class="mit-kopf">${mitgliedKopf(m.kopf, m.vorname)}<details class="mitglied"><summary><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong> <span class="leise">${esc(m.jahrgang || '')}</span>${m.kopf && m.kopf.k ? '' : '<span class="marke marke-klein marke-ohne-zugang">kein App-Zugang</span>'}</summary>
+        ${inhalt(m)}</details></li>`;
+  const personen = [], mg = r.obmann ? mgListen(r, personen) : null;
+  const liste = !r.obmann && r.mitglieder ? `<section class="karte"><h2>${esc(r.kader)} · ${r.mitglieder.length} Mitglieder</h2>
       <ul class="mitglieder">${r.mitglieder.map(karte).join('')}</ul>
-      ${trainer ? '<p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p>' : ''}</section>` : '';
+      <p class="hinweis klein">Als Trainer:in siehst du Name, Geburtsdatum und Telefon der Mitglieder deiner Kader.</p></section>` : '';
   const gemeldet = r.obmann && (r.zahlungenOffen || []).length ? `<section class="karte karte-hinweis" id="zahlungenOffen"><h2>Gemeldete Zahlungen · ${r.zahlungenOffen.length}</h2>
       <p class="hinweis klein">Diese Mitglieder haben „Ich habe bezahlt“ angehakt. Erst mit deinem Haken ist die Zahlung bestätigt.</p>
       <ul class="zahlungen-offen">${r.zahlungenOffen.map((x) => `<li><label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${esc(x.feld)}" data-zeile="${x.zeile}" data-id="${esc(x.id)}" data-vorname="${esc(x.vorname)}" data-nachname="${esc(x.nachname)}">
         <span><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> · ${esc(x.text)} · ${euro(x.betrag)}<br><span class="hinweis klein">${esc((x.kader || []).join(', '))}${x.am ? ' · gemeldet am ' + esc(deDatum(x.am)) : ''}</span></span></label></li>`).join('')}</ul>
       <div class="bezahlt"><p class="meldung" role="status"></p></div></section>` : '';
-  const reakt = r.obmann && (r.reaktiviert || []).length ? `<section class="karte karte-hinweis" id="reaktiviert"><h2>${r.reaktiviert.some((x) => x.wartet) ? 'Reaktivierung bestätigen' : 'Reaktiviert · Kader zuweisen'}</h2>
-      ${r.reaktiviert.map((x) => `<form class="reaktiv-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> <span class="hinweis klein">${esc(x.id)}${x.am ? (x.wartet ? ' · möchte seit ' + esc(deDatum(x.am)) + ' wieder mitmachen' : ' · reaktiviert am ' + esc(deDatum(x.am))) : ''}${x.kaderAlt.length ? ' · vorher: ' + esc(x.kaderAlt.join(', ')) : ''}</span></p>
-        <div class="kader-wahl">${(r.kaderAlle || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kaderAlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
-        <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>${x.wartet ? 'Bestätigen' : 'Kader speichern'}</span></button>${x.wartet ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button>' : ''}</div><p class="meldung" role="status"></p></form>`).join('')}
-      <p class="hinweis klein">Der frühere Kader ist vorgeschlagen.${r.reaktiviert.some((x) => x.wartet) ? ' Bis du bestätigst, sieht das Mitglied nur die Startseite.' : ''} Der Eintrag bleibt hier stehen, bis er erledigt ist.</p></section>` : '';
   // 0.9.91: Mama/Papa hat ein Kind genannt, das nicht unter ihrer E-Mail-Adresse steht
   const eltern = r.obmann && (r.elternAnfragen || []).length ? `<section class="karte karte-hinweis" id="elternAnfragen"><h2>Elternteil bestätigen</h2>
       <p class="hinweis klein">Diese Kinder stehen nicht unter der E-Mail-Adresse des Zugangs. Bestätige nur, wenn du die Person kennst: Sie sieht danach das ganze Profil des Kindes und kann zu- und absagen.</p>
@@ -3874,8 +3935,37 @@ async function mitgliederLaden(b) {
       <p class="hinweis klein">Gehört die E-Mail-Adresse wirklich Mama oder Papa und nicht dem Kind? Dann darf die Person im Fanshop einkaufen. Du entscheidest nur einmal.</p>
       ${r.shopAnfragen.map((x) => `<form class="shop-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.wer)} von ${esc(x.kinder.map((k) => k.name + (k.alter === null ? '' : ' (' + k.alter + ')')).join(', '))}</strong><br><span class="hinweis klein">${esc(x.mail)}${x.am ? ' · ' + esc(deDatum(x.am)) : ''}</span></p>
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Ja, darf einkaufen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Nein</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
-  ziel.innerHTML = `${eltern}${einkauf}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
-      <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
+  /** Knöpfe und Felder aus inhalt(m) verbinden, auf der Seite oder im Menü. kader = Auswahl der Kader im Menü. */
+  const inhaltBinden = (wurzel, kader) => {
+    wurzel.querySelectorAll('[data-kontakt]').forEach((x) => kontaktBinden(x, () => r.mitglieder[x.dataset.kontakt]));   // 0.9.74
+    wurzel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b, kader));
+    kindQrVerbinden(wurzel);
+    wurzel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
+      const m = (h.closest('.bezahlt') || h.closest('section').querySelector('.bezahlt')).querySelector('.meldung');
+      h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+      const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: Number(h.dataset.zeile), id: h.dataset.id,
+        vorname: h.dataset.vorname, nachname: h.dataset.nachname, feld: h.dataset.feld, wert: h.checked });
+      h.disabled = false;
+      if (!a.ok) h.checked = !h.checked;
+      else { beitragWeg.delete(h.dataset.id + '|' + h.dataset.feld); const d = h.closest('dialog'); if (d) d.dataset.neu = '1'; }   // 0.9.90
+      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+    }));
+    wurzel.querySelectorAll('.familie-form').forEach((f) => {
+      const los = async (trennen) => {
+        const m = f.querySelector('.meldung'), id2 = f.id2.value.trim().toUpperCase();
+        if (!id2) { m.textContent = 'Bitte die Mitglieds-ID der anderen Person eingeben.'; m.classList.add('fehler'); return; }
+        f.querySelectorAll('button').forEach((k) => { k.disabled = true; });
+        m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+        const a = await api('familieVerknuepfen', { token: lesen(SPEICHER.token), id1: f.dataset.id, id2, trennen });
+        f.querySelectorAll('button').forEach((k) => { k.disabled = false; });
+        m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
+      };
+      f.addEventListener('submit', (e) => { e.preventDefault(); los(false); });
+      f.querySelector('.familie-trennen').addEventListener('click', () => los(true));
+    });
+  };
+  ziel.innerHTML = `${mg ? mg.offen : ''}${eltern}${einkauf}${gemeldet}${mg ? `<div class="fin-gruppen" id="mgKader">${mg.kader || '<p class="hinweis">Keine Kader gefunden.</p>'}</div>` : `<section class="karte"><h2>Meine Kader</h2>
+      <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}`}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
         <button type="button" class="knopf knopf-leise knopf-klein" id="knopfZugaenge">Jetzt prüfen</button><div id="zugaengeErgebnis"></div></section>` : ''}
@@ -3900,25 +3990,13 @@ async function mitgliederLaden(b) {
   });
   const ad = $('abgleichDatei');
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
-  bilderLaden(ziel);   // 0.9.34
-  ziel.querySelectorAll('[data-kontakt]').forEach((x) => kontaktBinden(x, () => r.mitglieder[x.dataset.kontakt]));   // 0.9.74
-  ziel.querySelectorAll('.mitglied-bearbeiten').forEach((f) => mitgliedBearbeitenVerbinden(f, b));
-  ziel.querySelectorAll('.reaktiv-form').forEach((f) => {
-    const senden = async (daten) => {
-      const m = f.querySelector('.meldung'), knoepfe = f.querySelectorAll('button');
-      knoepfe.forEach((k) => { k.disabled = true; });
-      m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
-      const a = await api('reaktivZuweisen', Object.assign({ token: lesen(SPEICHER.token), id: f.dataset.id }, daten));
-      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-      if (!a.ok) knoepfe.forEach((k) => { k.disabled = false; });
-    };
-    f.addEventListener('submit', (e) => { e.preventDefault(); senden({ kader: [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value) }); });
-    const nein = f.querySelector('[data-ablehnen]');   // 0.9.47: zweimal tippen, damit es nicht versehentlich passiert
-    if (nein) nein.addEventListener('click', () => {
-      if (nein.dataset.sicher) { senden({ ablehnen: true, kader: [] }); return; }
-      nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
-    });
-  });
+  if (mg) {   // Bilder erst laden, wenn eine Karte offen ist
+    ziel.querySelectorAll('.fin-klapp').forEach((k) => { if (k.open) bilderLaden(k); k.addEventListener('toggle', () => { if (k.open) bilderLaden(k); }); });
+    ziel.querySelectorAll('[data-person]').forEach((k) => k.addEventListener('click', () => {
+      const x = personen[k.dataset.person];
+      mgMenue(x, r, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
+    }));
+  } else bilderLaden(ziel);   // 0.9.34
   ziel.querySelectorAll('.shop-form').forEach((f) => {   // 0.9.102
     const senden = async (ja) => {
       const a = await schreibAnfrage(f, 'shopEntscheiden', { id: f.dataset.id, ja, ansicht: 'obmann' });
@@ -3943,35 +4021,12 @@ async function mitgliederLaden(b) {
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
     });
   });
-  kindQrVerbinden(ziel);
   ziel.querySelectorAll('.kader-knopf').forEach((k) => k.addEventListener('click', () => {
     mitgliederKader = k.dataset.kader;
     ziel.querySelectorAll('.kader-knopf').forEach((x) => x.classList.toggle('aktiv', x === k));   // 0.9.58: Tipp sofort sichtbar, die Liste folgt
     mitgliederLaden(b);
   }));
-  ziel.querySelectorAll('.bezahlt-haken').forEach((h) => h.addEventListener('change', async () => {
-    const m = (h.closest('.bezahlt') || h.closest('section').querySelector('.bezahlt')).querySelector('.meldung');
-    h.disabled = true; m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
-    const a = await api('mitgliedBezahlt', { token: lesen(SPEICHER.token), zeile: Number(h.dataset.zeile), id: h.dataset.id,
-      vorname: h.dataset.vorname, nachname: h.dataset.nachname, feld: h.dataset.feld, wert: h.checked });
-    h.disabled = false;
-    if (!a.ok) h.checked = !h.checked;
-    else beitragWeg.delete(h.dataset.id + '|' + h.dataset.feld);   // 0.9.90
-    m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-  }));
-  ziel.querySelectorAll('.familie-form').forEach((f) => {
-    const los = async (trennen) => {
-      const m = f.querySelector('.meldung'), id2 = f.id2.value.trim().toUpperCase();
-      if (!id2) { m.textContent = 'Bitte die Mitglieds-ID der anderen Person eingeben.'; m.classList.add('fehler'); return; }
-      f.querySelectorAll('button').forEach((k) => { k.disabled = true; });
-      m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
-      const a = await api('familieVerknuepfen', { token: lesen(SPEICHER.token), id1: f.dataset.id, id2, trennen });
-      f.querySelectorAll('button').forEach((k) => { k.disabled = false; });
-      m.textContent = a.text || (a.ok ? 'Gespeichert.' : 'Das hat nicht geklappt.'); m.classList.toggle('fehler', !a.ok);
-    };
-    f.addEventListener('submit', (e) => { e.preventDefault(); los(false); });
-    f.querySelector('.familie-trennen').addEventListener('click', () => los(true));
-  });
+  inhaltBinden(ziel);
   if (r.obmann) {
     verteilerLaden();
     if ($('anmeldungImport') && !$('anmImportDatei')) anmeldungImportKarte(r.kaderListe.map((k) => k.name));

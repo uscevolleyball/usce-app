@@ -120,7 +120,7 @@ const layoutPruefen = (page, feld, knopf) => page.evaluate(async ([feld, knopf])
         ok(await page.$eval('.chip.aktiv', (e) => e.dataset.anwKader) === 'KF+', `${t}: verrutschter Tipp wählt trotzdem`);
       }
       if (server === 'neu') {   // 0.9.106: Kader und Mitglieder ebenso, dazu Feedback-Absender und Layout-Auswahl in den Tastenfarben
-        for (const [ansicht, seite] of [['trainer', 'kader'], ['obmann', 'mitglieder']]) {
+        for (const [ansicht, seite] of [['trainer', 'kader']]) {   // 0.9.114: der Obmann hat hier Karten je Kader (ui-zzl)
           await page.evaluate(([a, h]) => { localStorage.setItem('usce.ansicht', a); location.hash = '#' + h; }, [ansicht, seite]); await page.reload(); await page.waitForSelector('.kader-liste .kader-knopf');
           const x = await layoutPruefen(page, '.kader-liste', '.kader-knopf'); ok(x.length === 0, `${t}: ${ansicht}/${seite}: Kader-Knöpfe wie die Reiter oben ${x.join(', ')}`);
           await page.screenshot({ path: `${OUT}/zr-${name}-${seite}.png` });
