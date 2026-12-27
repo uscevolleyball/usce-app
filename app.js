@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.111';
+const APP_VERSION = '0.9.112';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -504,7 +504,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
-const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'] };
 
 function vorratLeeren(aktion) {
@@ -2966,7 +2966,7 @@ function terminDetail(t, mitAktionen) {
       ${z.koepfe ? koepfeZeilen(z, umtragen, umtragen && poolZeigen(t) ? poolKoepfe(t) : null) : `${zeile('👥', `${z.zu.length} Zusagen`, z.zu.length ? z.zu.map(esc).join(', ') : '–')}
       ${z.ab.length ? zeile('🚫', `${z.ab.length} Absagen`, (z.abText || z.ab).map(esc).join(', ')) : ''}`}
       ${t.typ === 'buffet' ? zeile('🥨', 'Schichtplan', `<a href="#buffet/${encodeURIComponent(t.buffet)}">Dienste ansehen und eintragen</a>`) : ''}
-      ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>` : ''}
+      ${mitAktionen ? `<div class="td-aktionen termin">${terminAktionen(t)}</div>${t.kannReihe ? `<div class="fe-unten mx-unten"><button type="button" class="pb-knopf pb-knopf-umriss" data-reihe-weg>${ikon('weg', 18)} Serie löschen</button><p class="meldung reihe-meldung" role="status" aria-live="polite"></p></div>` : ''}` : ''}
     </section>
     ${t.typ === 'buffet' || (benutzer && istGast(benutzer)) ? '' : `<section class="karte" id="terminExtras" data-id="${esc(t.id)}"><p class="hinweis klein">Fahrgemeinschaft und Chat werden geladen …</p></section>`}`;
 }
@@ -3021,7 +3021,7 @@ function termineLaden(b) {
         <section class="karte">
           ${sichtUmschalter(sicht)}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
-          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Mixed / Hobby-Training</button>` : ''}
+          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Termin</button>` : ''}
           ${inhalt}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
@@ -3087,7 +3087,7 @@ function termineLaden(b) {
       termineStill(Date.now() + 1200);   // 0.9.55: Seite bleibt stehen, bis der neue Stand da ist
       return antwort;
     };
-    if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t); }
+    if (detailId && mitAktionen) { const t = alleTermine(r).find((x) => x.id === detailId); if (t && istTeamTermin(t)) trainerTeamBinden(ziel, t); if (t && t.kannReihe) reiheLoeschenBinden(ziel, t); }
     if (terminMeldung) { const m = ziel.querySelector({ um: '.um-meldung', tt: '.tt-meldung' }[terminMeldung.art]); if (m) { m.textContent = terminMeldung.text; m.classList.toggle('fehler', !!terminMeldung.fehler); } }
     const binden = (klasse, fn) => ziel.querySelectorAll('form.' + klasse).forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); fn(f, e); }));
     ziel.querySelectorAll('[data-event-teilen]').forEach((k) => k.addEventListener('click', () => {   // 0.9.80
