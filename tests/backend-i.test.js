@@ -387,10 +387,13 @@ pruef(miaZ.length && miaZ.every(z => /^\d{4}-\d{2}-(15|14)$/.test(z.faellig)) &&
 pruef(r.trikot && r.trikot.text, 'Trikot-Angabe im Profil');
 const feldMia = miaZ[miaZ.length - 1].feld;
 const pushVor = pushes.length;
+props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], damen: ['philipp@example.org'], mixed: ['basti@example.org'] });   // 0.9.119
 r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0012', feld: feldMia, wert: true });
 pruef(r.ok && r.gemeldet, 'Max meldet Zahlung für Mia: ' + JSON.stringify(r));
 const ZT = obmann['App-Zahlungen'] || null;
 pruef(pushes.length === pushVor + 1 && /Zahlung gemeldet: Mia Moser/.test(pushes[pushes.length - 1].titel), 'Push an Obmann');
+pruef([...pushes[pushes.length - 1].an].join() === 'philipp@example.org', '0.9.119: Zahlung U14 LK nur an den Zuständigen ' + pushes[pushes.length - 1].an);
+delete props.ZUSTAENDIG;
 r = call({ aktion: 'zahlungMelden', token: max, ansicht: 'spieler', id: 'M0001', feld: 'sem1', wert: true });
 pruef(r.fehler === 'ROLLE', 'fremde Karte kann nicht gemeldet werden');
 r = call({ aktion: 'profil', token: max, ansicht: 'spieler' });

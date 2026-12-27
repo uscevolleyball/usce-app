@@ -629,4 +629,14 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   pruef(re.ok && T.z.length === n + 1 && T.z.some((x) => x[0] === 'Dienstag' && x[T.z[2].indexOf('Kader')] === 'U13, 2LL Mixed' && x[T.z[2].indexOf('Training')] === 'Kleinfeld') && std(S, 'Kleinfeld', '2027-04-20') === '19:00-21:00', JSON.stringify(re));
   pruef(call({ aktion: 'reiheLoeschen', token: philipp, ansicht: 'obmann', id: re.ersteId }).ok && T.z.length === n && std(S, 'Kleinfeld', '2027-04-20') === '-', 'Serie weg');
 }
+// 0.9.119 (Basti 27.12.): Terminanfragen gehen an den zuständigen Obmann, bestätigen dürfen beide
+{
+  const M = 'max@example.org', P2 = 'paul@example.org'; props.ZUSTAENDIG = JSON.stringify({ nachwuchs: [P2], damen: [P2], mixed: [M] });
+  const e = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Kleinfeld', kader: ['U13'], datum: '2027-04-13', beginn: '17:00', ende: '18:30', halle: 'MSE', haupt: 'Muster Max', personen: ['Obermann Paul'] };
+  const frage = (x) => { cache.clear(); pushes.length = 0; const a = call({ ...e, ...x }); pruef(a.ok && a.anfrage && !a.melden, JSON.stringify(a)); const an = pushes.filter((y) => /bestätigen:/.test(y.titel)).flatMap((y) => [...y.an]).sort().join();
+    pruef(call({ aktion: 'terminAnfrage', token: basti, ansicht: 'obmann', id: a.anfrage, was: 'nein' }).ok, 'auch der andere darf entscheiden'); return an; };
+  pruef(frage({}) === P2, 'Nachwuchs'); const beide = frage({ training: 'Hobby Kraiwiesen', kader: ['Hobby Kraiwiesn', 'U13'] }); pruef(beide === M + ',' + P2, 'Nachwuchs und Hobby: beide ' + beide);
+  const serie = frage({ aktion: 'reiheAnlegen', training: 'Hobby Mixed', kader: ['1LL Mixed'], von: '2027-04-20', bis: '2027-05-04', wochentage: [2], halle: 'VSK', haupt: 'Trainer Toni', personen: [] }); pruef(serie === M, 'Mixed-Serie ' + serie);
+  delete props.ZUSTAENDIG;
+}
 console.log('backend-s: ' + ok + ' Prüfungen ok');
