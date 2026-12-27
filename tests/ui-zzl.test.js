@@ -41,7 +41,7 @@ const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kade
         await r.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
       });
       s.zuletzt = (aktion) => s.aufrufe.filter((x) => x.aktion === aktion).pop(); s.zu = () => ctx.close();
-      await s.page.goto(URL0 + '#mitglieder'); await s.page.waitForSelector('#mgKader .mg-kader'); return s;
+      await s.page.goto(URL0 + '#mitglieder'); await s.page.click('#mgBereiche [data-bereich=damen]'); await s.page.waitForSelector('#mgKader .mg-kader'); return s;
     };
     let s = await auf(['obmann']), p = s.page; const bild = (n) => p.waitForTimeout(250).then(() => p.screenshot({ path: `${OUT}/zzl-${name}-${n}.png` }));
     const breit = () => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && [...document.querySelectorAll('.mg-dialog, .mg-person')].every((e) => e.scrollWidth <= e.clientWidth + 1));
