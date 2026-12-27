@@ -2127,6 +2127,8 @@ body.tour-laeuft #seite { padding-bottom: var(--tour-platz, 0px); }
 .fe-raster .heute .wr-kopf { background: var(--gold); }
 .fe-raster [data-fe-tag] { cursor: pointer; }
 .fe-feiertag .wr-flaeche { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-leise) 26%, var(--flaeche)) 0 9px, color-mix(in srgb, var(--text-leise) 15%, var(--flaeche)) 9px 18px); cursor: not-allowed; }
+.fe-offen .wr-flaeche { cursor: pointer; }
+.fe-offen .fe-name { pointer-events: none; }
 .fe-feiertag .wr-kopf, .fe-vorbei .wr-kopf { color: var(--text-leise); border-bottom-color: var(--rand); }
 .fe-vorbei .wr-flaeche { background-color: color-mix(in srgb, var(--text-leise) 10%, transparent); }
 .fe-name { position: sticky; display: block; top: 40px; padding: 14px 4px 0; text-align: center; font-size: .78rem; font-weight: 700; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; hyphens: auto; }
