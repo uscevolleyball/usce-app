@@ -453,7 +453,7 @@ BN.setze(2, 14, 'Darf anlegen'); const bz = (n) => BN.z.findIndex((x) => x[1] ==
 r = termineVon(toni); pruef(r.mixed && r.mixed.vorlagen.map((x) => x.training).join() === 'Kleinfeld,U18,Hobby Kraiwiesen,Hobby Mixed,Mixedliga' && ['Trainer Toni', 'Rechte Rita', 'Muster Max', 'Obermann Paul'].every((n) => r.mixed.trainer.includes(n)) && !r.mixed.trainer.includes('Huber Sepp') && r.mixed.feiertage['2027-01-06'] && r.mixed.vorlagen[3].halle === 'VSE' && r.mixed.vorlagen[0].bezahlt && !r.mixed.vorlagen[0].frei && r.mixed.vorlagen[4].frei && !r.mixed.vorlagen[4].bezahlt, JSON.stringify(r.mixed));
 pruef(termineVon(basti).mixed && !termineVon(sepp, { ansicht: 'spieler', spieler: true }).mixed && !call(Object.assign({}, mx, { token: sepp })).ok, 'reine Spieler:innen nicht');
 const mxNein = (x, re) => { const a = call(Object.assign({}, mx, x)); pruef(!a.ok && re.test(a.text), JSON.stringify(x) + JSON.stringify(a)); };
-mxNein({ datum: '2027-01-06' }, /Feiertag/); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-09-10' }, /bis 31\.0?8\./); mxNein({ training: 'Ferientraining KF', kader: ['U13'] }, /Liste/); mxNein({ kader: ['U13'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
+mxNein({ datum: '2027-01-06' }, /Feiertag/); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-09-10' }, /bis 31\.0?8\./); mxNein({ training: 'Ferientraining KF', kader: ['U13'] }, /Liste/); mxNein({ kader: ['Quatsch'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
 r = call(mx); const mz = zeile(r.id); pruef(r.ok && mz[6] === '1LL Mixed' && mz[14] === 'Mixed-Training (App) · Trainer Toni' && mz[15] === 'Trainer Toni' && !obmann['App-Einsätze'].z.some((x) => x[0] === r.id), JSON.stringify([r, mz])); let mid = r.id;
 mxNein({ beginn: '21:00', haupt: 'Rechte Rita', kader: ['2LL Mixed'] }, /In dieser Halle/); mxNein({ halle: 'VSE' }, /Trainer Toni ist/); mxNein({ halle: 'VSE', haupt: 'Rechte Rita' }, /Kader hat/);
 t = termineVon(rita).termine.find((x) => x.id === mid); pruef(t && t.kannMixed && t.meins && !t.kannAbsagen && !('quelle' in t), 'die anderen Mixed-Trainer:innen sehen es'); pruef(!termineVon(philipp).termine.some((x) => x.id === mid), 'andere Trainer:innen nicht');
@@ -610,5 +610,23 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   // Obmann direkt; alte App-Version
   const d = call({ ...e, token: philipp, ansicht: 'obmann' }); pruef(d.ok && !d.anfrage && zeile(d.id), 'Obmann ohne Anfrage'); call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id: d.id });
   const alt = call({ aktion: 'terminSerie', token: toni, ansicht: 'trainer', art: 'mixed', daten: e, tage: ['2027-04-20'] }); pruef(!alt.eintraege[0].ok && /neu öffnen/.test(alt.eintraege[0].text), JSON.stringify(alt));
+}
+// 0.9.116 (Basti 27.12.): Kader aus verschiedenen Trainings in einem Termin
+{
+  const e = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Hobby Kraiwiesen', kader: ['2LL Mixed', 'Hobby Kraiwiesn'], datum: '2027-04-27', beginn: '19:00', ende: '21:00', halle: 'VSK', haupt: '', personen: ['Trainer Toni'] };
+  const weg = (id) => pruef(call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id }).ok, 'aufgeräumt ' + id), finde = (id) => { cache.clear(); return call({ aktion: 'termine', token: philipp, ansicht: 'obmann', alle: true, bisEnde: true }).termine.find((x) => x.id === id); };
+  const a = call(e); pruef(a.ok && !a.anfrage && zeile(a.id)[5] === 'Hobby Kraiwiesen' && zeile(a.id)[6] === 'Hobby Kraiwiesn, 2LL Mixed' && /^Hobby-Training/.test(zeile(a.id)[14]) && finde(a.id).spielerTraining, JSON.stringify(a) + zeile(a.id));
+  pruef(call({ ...e, token: philipp, ansicht: 'obmann', training: 'Mixedliga', kader: ['2LL Mixed'], halle: 'MSE', haupt: 'Muster Max', personen: [] }).fehler === 'BELEGT', 'zweiter Kader gilt als belegt'); weg(a.id);
+  const f = call({ ...e, datum: '2027-02-18' }); pruef(f.ok, 'beide dürfen in den Ferien ' + JSON.stringify(f)); weg(f.id);
+  // mit bezahltem Kader: Training des bezahlten Kaders, Freigabe, Stunden einmal, keine Ferien
+  const g = { ...e, kader: ['Hobby Kraiwiesn', 'U13'], haupt: 'Muster Max', personen: ['Obermann Paul'] }, q = call(g); pruef(q.ok && q.anfrage, JSON.stringify(q));
+  const j = call({ aktion: 'terminAnfrage', token: philipp, ansicht: 'obmann', id: q.anfrage, was: 'ja' }), z = zeile(j.id); pruef(j.ok && z[5] === 'Kleinfeld' && z[6] === 'U13, Hobby Kraiwiesn' && std(S, 'Kleinfeld', '2027-04-27') === '19:00-21:00' && std(P, 'Kleinfeld', '2027-04-27') === '19:00-21:00', JSON.stringify(j) + z);
+  const v = finde(j.id); pruef(!v.spielerTraining && v.kannErsatz && v.zweit === 'Obermann Paul' && v.trainer[0].funktion === 'Haupttrainer:in', 'normales Training ' + JSON.stringify(v)); cache.clear();
+  pruef(call({ aktion: 'termine', token: sepp, ansicht: 'spieler', spieler: true, bisEnde: true }).termine.some((x) => x.id === j.id), 'Hobby-Spieler sieht den gemeinsamen Termin'); weg(j.id); pruef(std(S, 'Kleinfeld', '2027-04-27') === '-', 'Stunden weg');
+  pruef(/Ferientrainings/.test(call({ ...g, datum: '2027-02-18' }).text) && !call({ ...e, kader: ['2LL Mixed', 'Quatsch'] }).ok, 'Ferien nur ohne andere Kader; unbekannter Kader');
+  // Serie
+  const T = obmann['Trainings'], n = T.z.length, re = call({ aktion: 'reiheAnlegen', token: philipp, ansicht: 'obmann', training: 'Hobby Kraiwiesen', kader: ['U13', '2LL Mixed'], von: '2027-04-20', bis: '2027-05-04', wochentage: [2], beginn: '19:00', ende: '21:00', halle: 'MSE', haupt: 'Muster Max', personen: [] });
+  pruef(re.ok && T.z.length === n + 1 && T.z.some((x) => x[0] === 'Dienstag' && x[T.z[2].indexOf('Kader')] === 'U13, 2LL Mixed' && x[T.z[2].indexOf('Training')] === 'Kleinfeld') && std(S, 'Kleinfeld', '2027-04-20') === '19:00-21:00', JSON.stringify(re));
+  pruef(call({ aktion: 'reiheLoeschen', token: philipp, ansicht: 'obmann', id: re.ersteId }).ok && T.z.length === n && std(S, 'Kleinfeld', '2027-04-20') === '-', 'Serie weg');
 }
 console.log('backend-s: ' + ok + ' Prüfungen ok');

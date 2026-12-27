@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.115',
+  VERSION: '0.9.116',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -2459,7 +2459,9 @@ var APP_KOPF_ZUSAGEN = ['Termin-ID', 'Datum', 'Training', 'Name', 'E-Mail', 'Ant
 
 // Ebenso Mixed in der VS Kraiwiesen laut Tab „Trainings“: Haupttrainer:in, 2. Trainer:in und Ersatz dort sind die mit Schlüssel.
 var APP_KEY_RE = /^Mixed-Training \(App, Schlüssel\)/i;
-function appSpielerTraining_(t) { return APP_SPIELER_RE.test(String(t.training || '') + ' ' + String(t.kader || '')) || APP_KEY_RE.test(String(t.quelle || ''))
+// 0.9.116: Trainieren Hobby Kraiwiesen und z. B. U13 gemeinsam unter dem Namen des anderen Trainings, ist es ein normales Training mit Haupttrainer:in
+function appNurHobby_(kader) { return APP_SPIELER_RE.test(String(kader || '')) && appListe_(kader).every(function (k) { return APP_SPIELER_RE.test(k) || /mixed/i.test(k); }); }
+function appSpielerTraining_(t) { return APP_SPIELER_RE.test(String(t.training || '')) || appNurHobby_(t.kader) || APP_KEY_RE.test(String(t.quelle || ''))
   || (String(t.halle || '').trim().toUpperCase() === 'VSK' && /^(?!ferien).*mixed/i.test(String(t.training || '')) && !APP_MIXED_RE.test(String(t.quelle || ''))); }
 
 /** Hat der Termin (t.datum ISO, t.beginn "hh:mm") schon begonnen? Uhrzeit in Wien. */
