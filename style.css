@@ -2520,3 +2520,9 @@ details.mg-weitere { border: 0; padding: 0; }
 .mg-weitere > summary::-webkit-details-marker { display: none; }
 .mg-weitere .tr-pfeil { display: inline-flex; }
 .mg-weitere[open] .tr-pfeil { transform: rotate(90deg); }
+
+/* 0.9.119: Zuständigkeit der Obleute im Menü „Benachrichtigungen“ */
+.zust-titel { margin: 14px 0 4px; font-weight: 700; }
+.zust-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
+.zust-zeile .chip-reihe { margin: 0; }
+.zust-zeile .chip { min-height: 44px; }

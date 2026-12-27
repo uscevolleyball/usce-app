@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -218,6 +218,7 @@ function appAusfuehren_(a) {
     case 'pushAnmelden':  return appMitSitzung_(a.token, function (b) { return appPushAnmelden_(b, a); });
     case 'pushAbmelden':  return appMitSitzung_(a.token, function (b) { return appPushAbmelden_(b, a); });
     case 'pushTest':      return appMitSitzung_(a.token, function (b) { return appPushTest_(b); });
+    case 'zustaendig':    return appMitSitzung_(a.token, function (b) { return appZustaendigkeit_(b, a); });   // 0.9.119
     // 0.8.0 (Verein.gs)
     case 'einladungErstellen': return appMitSitzung_(a.token, function (b) { return appEinladungErstellen_(b, a); });
     case 'einladungPruefen': return appEinladungPruefen_(a);
@@ -763,7 +764,10 @@ function appShopFreigabe_(b) {
       neu = true;
     }
   } finally { lock.releaseLock(); }
-  if (neu) appPushAn_(appObmannMails_(), { titel: 'Einkauf freigeben', text: 'Ein Elternteil möchte im Fanshop einkaufen. Bitte prüfen.', url: './#mitglieder', tag: 'shop-anfrage' });
+  if (neu) {
+    var ids = eltern.kinder.map(function (x) { return x.id; }), jeKind = appMitgliederAlle_(SpreadsheetApp.openById(APP.OBMANN_ID)).liste.filter(function (m) { return ids.indexOf(m.id) >= 0; });
+    appPushAn_(appObmannFuer_(jeKind.reduce(function (l, m) { return l.concat(m.kader); }, [])), { titel: 'Einkauf freigeben', text: 'Ein Elternteil möchte im Fanshop einkaufen. Bitte prüfen.', url: './#mitglieder', tag: 'shop-anfrage' });
+  }
   return appWunschliste_(b, k);
 }
 

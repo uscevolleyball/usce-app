@@ -100,6 +100,12 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.119 (Nachrichten an den zuständigen Obmann)
+
+`App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.119"`.
+Nachrichten zu Bestätigungen gehen je nach Bereich des Kaders (`appKaderBereich_`) an die zuständigen Obleute. Ohne Einstellung bekommt Mixed und Hobby, wer die Rollen Obmann **und** Admin hat, Nachwuchs und Damen die übrigen Obleute.
+Ändern in der App: Menü ☰ › Benachrichtigungen (Skripteigenschaft `ZUSTAENDIG`). Absagen, Vertretungen, PRAE und Hinweise zum Instagram-Zugang gehen weiterhin an alle Obleute.
+
 ## Update auf 0.9.117 (3DLL heißt 3LLD, zwei Trikots für Damen + Mixed)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.117"`.

@@ -377,7 +377,34 @@ async function pushAuffrischen() {
     }
   } catch (e) { /* nächstes Mal */ }
 }
-pushMenue.addEventListener('toggle', () => { if (pushMenue.open) pushZeichnen(); });
+pushMenue.addEventListener('toggle', () => { if (pushMenue.open) { pushZeichnen(); zustaendigLaden(); } });
+
+// 0.9.119 (Basti 27.12.): Wer bekommt die Nachrichten zu Bestätigungen? Je Bereich eine oder mehrere Personen, nur für Obleute.
+async function zustaendigLaden() {
+  const ziel = document.getElementById('pushZustaendig');
+  if (!hatRolle(benutzer, 'obmann')) { ziel.innerHTML = ''; return; }
+  const r = await api('zustaendig', { token: lesen(SPEICHER.token) });
+  if (r.ok && r.bereiche) zustaendigZeichnen(r); else ziel.innerHTML = '';   // älteres Backend oder keine Verbindung: Block weglassen
+}
+
+function zustaendigZeichnen(d, text, fehler) {
+  const ziel = document.getElementById('pushZustaendig');
+  ziel.innerHTML = `<p class="zust-titel">Wer bekommt Nachrichten zu Bestätigungen?</p>` +
+    d.bereiche.map((b) => `<div class="zust-zeile" role="group" aria-label="${esc(b.name)}"><span>${esc(b.name)}</span><div class="chip-reihe">` +
+      d.obleute.map((o) => { const an = b.mails.includes(o.email);
+        return `<button type="button" class="chip${an ? ' aktiv' : ''}" aria-pressed="${an}" data-bereich="${esc(b.id)}" data-mail="${esc(o.email)}">${esc(o.name.split(' ').slice(-1)[0])}</button>`; }).join('') + '</div></div>').join('') +
+    '<p class="hinweis">Gilt für Anmeldungen, Termine, Zahlungen und Trikots. Sehen und bestätigen könnt ihr weiterhin alles. Ist noch kein Kader bekannt, bekommen alle die Nachricht.</p>' +
+    `<p id="zustMeldung" class="hinweis${fehler ? ' fehler' : ''}" role="status" aria-live="polite">${esc(text || '')}</p>`;
+  ziel.querySelectorAll('.chip').forEach((k) => k.addEventListener('click', async () => {
+    const b = d.bereiche.find((x) => x.id === k.dataset.bereich), m = k.dataset.mail;
+    const mails = b.mails.includes(m) ? b.mails.filter((x) => x !== m) : b.mails.concat(m);
+    if (!mails.length) { zustaendigZeichnen(d, 'Mindestens eine Person muss zuständig sein.', true); return; }
+    ziel.querySelectorAll('.chip').forEach((x) => { x.disabled = true; });
+    document.getElementById('zustMeldung').textContent = 'Wird gespeichert …';
+    const r = await api('zustaendig', { token: lesen(SPEICHER.token), bereich: b.id, mails });
+    zustaendigZeichnen(r.ok ? r : d, r.ok ? 'Gespeichert.' : (r.text || 'Speichern hat nicht geklappt.'), !r.ok);
+  }));
+}
 
 // App-Info: Version, nach Update suchen
 document.getElementById('infoVersion').textContent = APP_VERSION;
@@ -470,7 +497,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
-const OHNE_FOLGEN = new Set(['bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
+const OHNE_FOLGEN = new Set(['zustaendig', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;

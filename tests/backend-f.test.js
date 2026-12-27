@@ -156,7 +156,7 @@ const ctx = {
 vm.createContext(ctx); vm.runInContext(src, ctx);
 // Push mitschreiben
 const pushes = [];
-ctx.pushKonto_ = () => ({}); ctx.pushAnPersonen_ = (e, n) => pushes.push({ an: e.slice().sort(), titel: n.titel, text: n.text });
+ctx.pushKonto_ = () => ({}); ctx.pushAnPersonen_ = (e, n) => pushes.push({ an: [...e].sort(), titel: n.titel, text: n.text });
 const call = a => JSON.parse(JSON.stringify(ctx.appVerarbeiten_(a)));
 const sitzung = (email) => { const t = 'tok-' + email; obmann['App-Sitzungen'].appendRow([ctx.appHash_(t), email, new Date(), plus(10), new Date(), '']); return t; };
 const basti = sitzung('basti@example.org'), philipp = sitzung('philipp@example.org'), sepp = sitzung('sepp@example.org'), toni = sitzung('toni@example.org');
@@ -278,8 +278,11 @@ neueDatei(blobVon([1, 2, 3], 'application/pdf', 'USC_Eugendorf_Nachwuchs_Anmeldu
 r = call({ aktion: 'anmeldeVorlage', token: nina });
 assert.strictEqual(r.vorlage, Buffer.from([1, 2, 3]).toString('base64'));
 assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: toni, vorname: 'X', nachname: 'Y', kader: ['U18'] }).fehler, 'ROLLE', 'nur Obmann übernimmt');
+props.ZUSTAENDIG = JSON.stringify({ nachwuchs: ['philipp@example.org'], damen: ['philipp@example.org'], mixed: ['basti@example.org'] }); pushes.length = 0;   // 0.9.119
 r = call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu', geburtsdatum: '05.06.1990', mobil: '0664 9999999',
   strasse: 'Hauptstraße 1', plz: '5301', ort: 'Eugendorf', pdf: Buffer.from('%PDF-1').toString('base64'), notiz: 'Foto: JA' });
+assert.deepStrictEqual([...pushes.find(p => /^Anmeldung bestätigen/.test(p.titel)).an], ['basti@example.org'], '0.9.119: Hobby Kraiwiesn → nur der zuständige Obmann');
+delete props.ZUSTAENDIG;
 // 0.9.115: erst eine Anfrage, nichts in der Mitgliederliste
 assert.ok(r.ok && r.wartet && !r.id, JSON.stringify(r));
 assert.strictEqual(zeileVon(ML, z => z[2] === 'Nina'), 0, 'noch keine Mitgliederzeile'); assert.strictEqual(B.zelle(ninaZ, 10), '');
