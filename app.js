@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.114';
+const APP_VERSION = '0.9.115';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3704,7 +3704,7 @@ function hallenLaden() {
 // ── Mitglieder / Kader (Obmann: alles; Trainer:in: eigene Kader, Name, Geburtsdatum, Telefon) ──
 // Mitgliederdaten werden bewusst NICHT am Gerät zwischengespeichert.
 
-let mitgliederKader = '', mitgliederAnfrage = 0, offeneVonSelbst = false;
+let mitgliederKader = '', mitgliederAnfrage = 0, offeneVonSelbst = false, mgOeffnen = '';   // mgOeffnen: gerade bestätigtes Mitglied, Menü öffnet sich nach dem Laden
 let anwAnfrage = 0;
 
 function seiteMitglieder() {
@@ -3834,7 +3834,7 @@ function mgListen(r, personen) {
 /** Menü einer Person: oben die Kader zum Ein- und Ausschalten, darunter wie bisher Daten, Beitrag und Zugang. inhalt = HTML, binden = Handler dafür. */
 function mgMenue(x, r, b, inhalt, binden) {
   const m = x.m, wartet = !!(x.reakt && x.reakt.wartet), vorher = (m.kader || []).slice();
-  const start = !vorher.length && x.reakt ? (x.reakt.kaderAlt || []).filter((k) => !/^kein\s+aktiver\s+kader$/i.test(k)) : vorher, wahl = new Set(start);
+  const start = !vorher.length && x.reakt ? (x.reakt.kaderAlt || []).filter((k) => !/^kein\s+aktiver\s+kader$/i.test(k)) : !vorher.length && m.kaderVorschlag ? m.kaderVorschlag.slice() : vorher, wahl = new Set(start);
   const sortiert = (l) => [...new Set(l)].sort((p, q) => p.localeCompare(q, 'de', { numeric: true }));
   const haupt = sortiert(r.kaderListe.map((k) => k.name).concat(start));
   const weitere = sortiert(r.kaderAlle || []).filter((k) => !haupt.includes(k) && !/^kein\s+aktiver\s+kader$/i.test(k));
@@ -3842,7 +3842,7 @@ function mgMenue(x, r, b, inhalt, binden) {
   const d = finDialog(`${m.vorname} ${m.nachname}`);
   d.classList.add('mg-dialog');
   d.querySelector('.fin-dialog-inhalt').innerHTML = (nurLesendObmann(b) ? '' : `<form class="mg-form">
-      <p class="hinweis klein">${wartet ? `Möchte seit ${esc(deDatum(x.reakt.am))} wieder mitmachen. Kader prüfen und bestätigen.` : 'Kader antippen zum Ein- oder Ausschalten, mehrere sind möglich.'}${x.reakt && start !== vorher && start.length ? ` Vorher: ${esc(start.join(', '))}.` : ''}</p>
+      <p class="hinweis klein">${wartet ? `Möchte seit ${esc(deDatum(x.reakt.am))} wieder mitmachen. Kader prüfen und bestätigen.` : 'Kader antippen zum Ein- oder Ausschalten, mehrere sind möglich.'}${x.reakt && start !== vorher && start.length ? ` Vorher: ${esc(start.join(', '))}.` : ''}${!x.reakt && start !== vorher ? ` Neues Mitglied, vorgeschlagen ist der Kader vom Schnuppern oder aus der Einladung: ${esc(start.join(', '))}.` : ''}</p>
       <div class="kader-liste">${haupt.map(knopf).join('')}</div>
       ${weitere.length ? `<details class="mg-weitere"><summary><span>Weitere Trainingsgruppen</span><span class="tr-pfeil">${ikon('pfeil', 18)}</span></summary><div class="kader-liste">${weitere.map(knopf).join('')}</div></details>` : ''}
       <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>${wartet ? 'Bestätigen' : 'Kader speichern'}</span></button>${wartet ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button>' : ''}</div>
@@ -3923,6 +3923,18 @@ async function mitgliederLaden(b) {
       <ul class="zahlungen-offen">${r.zahlungenOffen.map((x) => `<li><label class="auswahl"><input type="checkbox" class="bezahlt-haken" data-feld="${esc(x.feld)}" data-zeile="${x.zeile}" data-id="${esc(x.id)}" data-vorname="${esc(x.vorname)}" data-nachname="${esc(x.nachname)}">
         <span><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong> · ${esc(x.text)} · ${euro(x.betrag)}<br><span class="hinweis klein">${esc((x.kader || []).join(', '))}${x.am ? ' · gemeldet am ' + esc(deDatum(x.am)) : ''}</span></span></label></li>`).join('')}</ul>
       <div class="bezahlt"><p class="meldung" role="status"></p></div></section>` : '';
+  // 0.9.115 (Basti 27.12.): Anmeldungen aus der App gelten erst nach der Bestätigung
+  const nurLesen = r.obmann && nurLesendObmann(benutzer);
+  const anmeldungen = r.obmann && (r.anmeldungen || []).length ? `<section class="karte karte-hinweis" id="anmeldungenOffen"><h2>Anmeldung bestätigen</h2>
+      <p class="hinweis klein">Erst mit deiner Bestätigung kommt die Person in die Mitgliederliste und bekommt den Mitgliederzugang. Nach dem Formular weist du gleich den Kader zu, Erwachsene bei Mixed und Hobby kommen direkt in ihren Schnupperkader.</p>
+      ${r.anmeldungen.map((x) => `<form class="anmeldung-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong><br><span class="hinweis klein">${esc([x.geburtsdatum ? 'geb. ' + x.geburtsdatum : '', x.am ? 'eingereicht am ' + deDatum(x.am) : '', x.kader.length ? 'geschnuppert in ' + x.kader.join(', ') : '', x.eingeladenVon ? 'eingeladen von ' + x.eingeladenVon : ''].filter(Boolean).join(' · '))}</span></p>
+        ${x.frage ? `<p>Erwachsen, möchte Mitglied werden.${x.kader.length ? ` Mit „Bestätigen“ gleich in <strong>${esc(x.kader.join(', '))}</strong>.` : ''}</p>` : ''}
+        ${x.doppelt ? `<p class="anm-warnung">Steht schon in der Mitgliederliste (${esc(x.doppelt)}).</p>` : ''}
+        ${x.familie.length || x.konto ? `<p class="anm-familie">${x.familie.length ? `Gleiche E-Mail-Adresse wie <strong>${esc(x.familie.join(', '))}</strong>.` : ''}${x.konto ? ` Wird mit dem Zugang von <strong>${esc(x.konto)}</strong> verknüpft.` : ''}</p>` : ''}
+        <details><summary>Angaben ansehen</summary><div class="mitglied-karte">${[['Telefon', x.mobil], ['E-Mail', x.email], ['Adresse', x.adresse]].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${esc(z[1])}</span></div>`).join('')}
+          ${x.notiz ? `<p class="hinweis klein">${esc(x.notiz).replace(/\n/g, '<br>')}</p>` : ''}</div></details>
+        ${x.pdf && !nurLesen ? '<button type="button" class="knopf-mini" data-anm-pdf>📄 Formular herunterladen</button><div class="pdf-ziel"></div>' : ''}
+        ${nurLesen ? '' : `<div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button></div>`}<p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
   // 0.9.91: Mama/Papa hat ein Kind genannt, das nicht unter ihrer E-Mail-Adresse steht
   const eltern = r.obmann && (r.elternAnfragen || []).length ? `<section class="karte karte-hinweis" id="elternAnfragen"><h2>Elternteil bestätigen</h2>
       <p class="hinweis klein">Diese Kinder stehen nicht unter der E-Mail-Adresse des Zugangs. Bestätige nur, wenn du die Person kennst: Sie sieht danach das ganze Profil des Kindes und kann zu- und absagen.</p>
@@ -3964,7 +3976,7 @@ async function mitgliederLaden(b) {
       f.querySelector('.familie-trennen').addEventListener('click', () => los(true));
     });
   };
-  ziel.innerHTML = `${mg ? mg.offen : ''}${eltern}${einkauf}${gemeldet}${mg ? `<div class="fin-gruppen" id="mgKader">${mg.kader || '<p class="hinweis">Keine Kader gefunden.</p>'}</div>` : `<section class="karte"><h2>Meine Kader</h2>
+  ziel.innerHTML = `${mg ? mg.offen : ''}${anmeldungen}${eltern}${einkauf}${gemeldet}${mg ? `<div class="fin-gruppen" id="mgKader">${mg.kader || '<p class="hinweis">Keine Kader gefunden.</p>'}</div>` : `<section class="karte"><h2>Meine Kader</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}`}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
@@ -3996,6 +4008,9 @@ async function mitgliederLaden(b) {
       const x = personen[k.dataset.person];
       mgMenue(x, r, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
     }));
+    const neu = mgOeffnen ? personen.findIndex((x) => x.m.id === mgOeffnen) : -1;   // 0.9.115
+    mgOeffnen = '';
+    if (neu >= 0) ziel.querySelector(`[data-person="${neu}"]`).click();
   } else bilderLaden(ziel);   // 0.9.34
   ziel.querySelectorAll('.shop-form').forEach((f) => {   // 0.9.102
     const senden = async (ja) => {
@@ -4007,6 +4022,28 @@ async function mitgliederLaden(b) {
     nein.addEventListener('click', () => {
       if (nein.dataset.sicher) { senden(false); return; }
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich nicht?';
+    });
+  });
+  ziel.querySelectorAll('.anmeldung-form').forEach((f) => {   // 0.9.115
+    const senden = async (daten) => {
+      const a = await schreibAnfrage(f, 'anmeldungEntscheiden', Object.assign({ id: f.dataset.id, ansicht: 'obmann' }, daten));
+      if (!a || !a.ok) return;
+      kurzMeldung(a.text);
+      if (a.id && !(a.kader || []).length) { mgOeffnen = a.id; finOffen.add('m:–'); }   // gleich weiter mit dem Kader
+      if ($('seite').dataset.seite === 'mitglieder') mitgliederLaden(b);
+    };
+    f.addEventListener('submit', (e) => { e.preventDefault(); senden({}); });
+    const nein = f.querySelector('[data-ablehnen]'), pdf = f.querySelector('[data-anm-pdf]');
+    if (nein) nein.addEventListener('click', () => {
+      if (nein.dataset.sicher) { senden({ ablehnen: true }); return; }
+      nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
+    });
+    if (pdf) pdf.addEventListener('click', async () => {
+      const z = f.querySelector('.pdf-ziel');
+      pdf.disabled = true; z.innerHTML = '<p class="hinweis klein">Wird geladen …</p>';
+      const a = await api('anmeldungPdf', { token: lesen(SPEICHER.token), id: f.dataset.id, ansicht: 'obmann' }, 60000);
+      pdf.disabled = false;
+      if (a.ok) pdfZeigen(z, a.pdf, a.name); else z.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Nicht geladen.')}</p>`;
     });
   });
   ziel.querySelectorAll('.eltern-form').forEach((f) => {   // 0.9.91
@@ -4262,8 +4299,11 @@ async function unterschriftLaden() {
 
 // ── Einladung per QR-Code (Trainer:in / Obmann) ──
 
+/** 0.9.115 (Basti 27.12.): Trainer:innen laden nur zum Schnuppern ein, persönlich lädt der Obmann ein. */
+function darfPersoenlich() { return ansicht(benutzer) === 'obmann' && !nurLesendObmann(benutzer); }
+
 function probeKarteHtml() {
-  return `<section class="karte" id="probeKarte"><h2>Spieler:in einladen</h2><div class="probe-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
+  return `<section class="karte" id="probeKarte"><h2>${darfPersoenlich() ? 'Spieler:in einladen' : 'Schnupperer'}</h2><div class="probe-inhalt"><p class="hinweis">Wird geladen …</p></div></section>`;
 }
 
 const PROBE_MARKE = { offen: 'Einladung offen', Probetraining: 'Probetraining', Zahlungsmail: 'Zahlungsmail-Entwurf', Mitglied: 'Mitglied', 'Anmeldung offen': 'Anmeldung offen' };
@@ -4296,15 +4336,18 @@ async function probeLaden() {
         <form class="probe-weg" data-email="${esc(p.schluessel || p.email)}"><button type="submit" class="knopf-mini">Probetraining beenden</button><p class="meldung" role="status"></p></form>` : ''}
     </li>`;
   };
-  inhalt.innerHTML = `<p class="hinweis klein">Erzeugt einen QR-Code. Wer ihn scannt, trägt Name, E-Mail und Telefon ein und ist sofort als Spieler:in in der App – ohne SMS, ohne Code. Ein QR-Code gilt für eine Person und ${'7'} Tage. Nach ${r.anzahl} Probetrainings liegt die Zahlungsmail als Entwurf im Vereins-Gmail.</p>
+  const persoenlich = darfPersoenlich();
+  inhalt.innerHTML = (persoenlich ? `<p class="hinweis klein">Erzeugt einen QR-Code. Wer ihn scannt, trägt Name, E-Mail und Telefon ein und ist sofort als Spieler:in in der App – ohne SMS, ohne Code. Ein QR-Code gilt für eine Person und ${'7'} Tage. Nach ${r.anzahl} Probetrainings liegt die Zahlungsmail als Entwurf im Vereins-Gmail.</p>
     <form id="formEinladung" class="formular">
       <details class="aktion aktion-neutral"><summary>Kader gleich mitgeben (optional)</summary>${kaderWahl('kader', [])}</details>
       <button type="submit" class="knopf">QR-Code erstellen</button><p class="meldung" role="status" aria-live="polite"></p>
     </form>
-    <div id="qrAnzeige"></div>
+    <div id="qrAnzeige"></div>` : ansicht(benutzer) === 'trainer' ? `<p class="hinweis klein">QR-Code zum Schnuppern zeigen, gilt für beliebig viele. Nach ${r.anzahl} Trainings kommt die Anmeldung, der Obmann bestätigt sie.</p>
+    <button type="button" class="knopf" id="knopfSchnupper">Anmeldung Schnupperer</button><div id="schnupperInhalt"></div>` : '') + `
     ${r.liste.length ? `<h3 class="tag">Eingeladen</h3><ul class="probe-liste">${r.liste.map(person).join('')}</ul>` : ''}`;
+  if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fe = $('formEinladung');
-  fe.addEventListener('submit', async (e) => {
+  if (fe) fe.addEventListener('submit', async (e) => {
     e.preventDefault();
     const kader = Array.from(fe.querySelectorAll('input[name=kader]:checked')).map((x) => x.value);
     const a = await schreibAnfrage(fe, 'einladungErstellen', { kader });
@@ -4394,7 +4437,7 @@ async function schnupperZeigen(code) {
     <form id="formSchnupperEin" class="formular" novalidate>
       <div class="zeile-2"><label>Vorname<input name="vorname" autocomplete="off" required maxlength="40"></label>
       <label>Nachname<input name="nachname" autocomplete="off" required maxlength="40"></label></div>
-      <p class="hinweis klein">Bei Kindern bitte den Namen des Kindes. Du siehst dann die nächsten Trainings und sagst bei jedem zu oder ab – nur so zählen deine Schnuppertrainings. Nach ${p.anzahl} Trainings füllst du die Anmeldung direkt in der App aus.</p>
+      <p class="hinweis klein">Bei Kindern bitte den Namen des Kindes. Du siehst dann die nächsten Trainings und sagst bei jedem zu oder ab – nur so zählen deine Schnuppertrainings. Nach ${p.anzahl} Trainings kannst du direkt in der App Mitglied werden.</p>
       <button type="submit" class="knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p>
     </form>`;
   const f = $('formSchnupperEin');
@@ -4415,6 +4458,11 @@ async function schnupperZeigen(code) {
   });
 }
 
+const ANM_ABGELEHNT = '<p class="meldung fehler">Der Obmann hat die Anmeldung nicht bestätigt. Bitte melde dich kurz bei ihm. Danach kannst du sie hier noch einmal abschicken.</p>';
+function anmeldungWartetHtml(x) {
+  return `<p class="anm-wartet"><strong>Die Anmeldung ist beim Obmann${x.am ? ' (seit ' + esc(deDatum(x.am)) + ')' : ''}.</strong> Sobald er sie bestätigt, geht es hier weiter.</p>`;
+}
+
 /** Gast-Ansicht: Fortschritt, nächste 4 Trainings mit Zu-/Absage; nach 4 Trainings nur noch die Anmeldung. */
 async function gastSeite() {
   const s = $('seite');
@@ -4423,19 +4471,21 @@ async function gastSeite() {
   if (!s.querySelector('#gastInhalt')) s.innerHTML = `<section class="karte"><h2>Hallo ${esc(name)}!</h2><div id="gastInhalt"><p class="hinweis">Wird geladen …</p></div></section><div id="gastTermine"></div>`;
   const r = await api('gast', { token: lesen(SPEICHER.token) });
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (r.fehler === 'ROLLE') { benutzerNeuLaden(); return; }   // 0.9.115: inzwischen vom Obmann bestätigt, jetzt Mitglied
   const inhalt = $('gastInhalt');
   if (!inhalt) return;
   if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const teile = String(benutzer.name || '').trim().split(/\s+/);
   const vor = teile.length > 1 ? teile[teile.length - 1] : teile[0], nach = teile.length > 1 ? teile.slice(0, -1).join(' ') : '';
-  if (r.anmeldung) {
-    inhalt.innerHTML = `<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist! Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.</p>`;
+  const wartet = r.anfrage && r.anfrage.status === 'offen';   // 0.9.115: Der Obmann muss die Anmeldung noch bestätigen
+  if (r.anmeldung && !wartet) {
+    inhalt.innerHTML = `${r.anfrage ? ANM_ABGELEHNT : ''}<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist!${r.frage ? '' : ' Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.'}</p>`;
     $('gastTermine').innerHTML = '<section class="karte" id="gastAnmeldung"></section>';
-    anmeldeFormular($('gastAnmeldung'), { vorname: vor, nachname: nach, kader: r.kader }, true);
+    (r.frage ? mitgliedFrage : anmeldeFormular)($('gastAnmeldung'), { vorname: vor, nachname: nach, kader: r.kader }, true);
     return;
   }
   const rest = Math.max(r.anzahl - r.besucht, 0);
-  inhalt.innerHTML = `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
+  inhalt.innerHTML = wartet ? `${anmeldungWartetHtml(r.anfrage)}<p class="hinweis klein">Bis dahin kannst du weiter mittrainieren und hier zu- oder absagen.</p>` : `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
     <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
     ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
   $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, ohneFerienAusfall(r.termine), 'Gerade sind keine Trainings geplant.')}</section>`;
@@ -4594,7 +4644,8 @@ async function profilLaden(b) {
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
-    ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
+    ${r.anfrage && r.anfrage.status === 'offen' ? `<section class="karte" id="anmeldungWartet"><h2>Anmeldung</h2>${anmeldungWartetHtml(r.anfrage)}</section>` : ''}
+    ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2>' + (r.anfrage ? ANM_ABGELEHNT : '') + (r.mitgliedFrage ? '<p>Möchtest du Mitglied werden? Der Obmann bestätigt deine Anfrage.</p>' : '<p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Der Obmann bestätigt sie.</p>') + '<button type="button" class="knopf" id="knopfAnmeldung">' + (r.mitgliedFrage ? 'Mitglied werden' : 'Anmeldung ausfüllen') + '</button></section>' : ''}
     ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
     <section class="karte" id="meineDaten"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
@@ -4666,9 +4717,10 @@ async function profilLaden(b) {
     schreibAnfrage(f, 'profilSpeichern', { mobil: f.mobil.value.trim(), strasse: f.strasse ? f.strasse.value.trim() : '', plz: f.plz ? f.plz.value.trim() : '',
       ort: f.ort ? f.ort.value.trim() : '', sichtbar: f.querySelector('input[name=sichtbar]:checked').value });
   });
-  if ($('knopfAnmeldung')) $('knopfAnmeldung').addEventListener('click', () => anmeldeFormular($('anmeldungKarte'), r, true));
+  if ($('knopfAnmeldung')) $('knopfAnmeldung').addEventListener('click', () => (r.mitgliedFrage ? mitgliedFrage : anmeldeFormular)($('anmeldungKarte'), r, true));
 }
 
+const ANM_MAIL = 'usce.anmeldungMail';   // 0.9.115: Adresse aus der eingereichten Anmeldung. Gibt es dafür schon einen Zugang, endet der Gast-Zugang mit der Bestätigung.
 const ANM_GRUPPE = { 'Anfänger': 'group_beginner', 'Hobby Kids': 'group_hobbykids', 'Minivolleys': 'group_mini', 'Kleinfeld': 'group_small' };
 
 function alterAus(geb) {
@@ -4676,6 +4728,37 @@ function alterAus(geb) {
   if (!m) return null;
   const d = new Date(+m[3], +m[2] - 1, +m[1]), h = new Date();
   return h.getFullYear() - d.getFullYear() - (h < new Date(h.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+}
+
+/** 0.9.115 (Basti 27.12.): Erwachsene bei Mixed und Hobby Kraiwiesen füllen kein Formular aus, sie sagen nur, ob sie Mitglied werden wollen. */
+function mitgliedFrage(ziel, r) {
+  const gast = istGast(benutzer);
+  ziel.innerHTML = `<h2>Möchtest du Mitglied werden?</h2>
+    <form id="formMitglied" class="formular" novalidate>
+      <p>Deine Gruppe: <strong>${esc((r.kader || []).join(', '))}</strong>. Sagst du Ja, bekommt der Obmann deine Anfrage und bestätigt sie.</p>
+      ${gast ? '<label>E-Mail (damit meldest du dich künftig in der App an)<input name="email" type="email" autocomplete="email" required></label>' : ''}
+      <label class="auswahl"><input type="checkbox" name="erwachsen" required> Ich bin 18 oder älter</label>
+      <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Ja, gerne</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-nein><span>Noch nicht</span></button></div>
+      <p class="meldung" role="status" aria-live="polite"></p>
+      <button type="button" class="knopf-mini" data-kind>Ich bin unter 18</button></form>`;
+  const f = $('formMitglied'), m = f.querySelector('.meldung');
+  const sagen = (t, fehler) => { m.textContent = t; m.classList.toggle('fehler', !!fehler); };
+  f.querySelector('[data-kind]').addEventListener('click', () => anmeldeFormular(ziel, r, true));
+  f.querySelector('[data-nein]').addEventListener('click', () => sagen('Alles klar. Wenn du es dir anders überlegst, tippst du hier auf „Ja, gerne“.'));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = gast ? f.email.value.trim() : '';
+    if (gast && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { sagen('Bitte eine E-Mail-Adresse angeben.', true); return; }
+    if (!f.erwachsen.checked) { sagen('Bitte bestätige, dass du 18 oder älter bist. Unter 18 tippst du unten auf „Ich bin unter 18“.', true); return; }
+    beschaeftigt(f, true); sagen('Wird gesendet …');
+    const a = await api('anmeldungAnlegen', { token: lesen(SPEICHER.token), selbst: true, frage: true, erwachsen: true, vorname: r.vorname, nachname: r.nachname, email }, 60000);
+    beschaeftigt(f, false);
+    if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+    if (!a.ok) { sagen(a.text || 'Das hat nicht geklappt.', true); return; }
+    if (gast && a.email) schreiben(ANM_MAIL, a.email);
+    ziel.innerHTML = `<h2>Mitglied werden</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    setTimeout(() => { if (ziel.isConnected) seiteZeichnen(); }, 3500);
+  });
 }
 
 /** Anmeldeformular (Spieler:in selbst): füllt das offizielle PDF im Browser aus, unterschreibt, schickt es mit. */
@@ -4749,6 +4832,12 @@ function anmeldeFormular(ziel, r, selbst) {
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     if (!a.ok) return fehler(a.text || 'Das hat nicht geklappt.');
     ziel.innerHTML = `<h2>Anmeldung</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    if (a.wartet) {   // 0.9.115: Mitglied erst nach der Bestätigung durch den Obmann
+      if (istGast(benutzer) && a.email) schreiben(ANM_MAIL, a.email);
+      ziel.scrollIntoView({ block: 'center' });
+      setTimeout(() => { if (ziel.isConnected) seiteZeichnen(); }, 3500);
+      return;
+    }
     if (a.neuAnmelden) {   // Schnupperer, E-Mail hat schon einen Zugang → dort mit Code anmelden
       schreiben(SPEICHER.email, a.email);
       ziel.innerHTML += '<button type="button" class="knopf" id="knopfZurAnmeldung">Weiter zur Anmeldung</button>';
@@ -6302,7 +6391,13 @@ SEITEN.anwesenheit.laden = () => anwesenheitLaden();
 SEITEN.buffet.laden = () => buffetLaden();
 SEITEN.profil.laden = profilLaden;
 
+let anmHinweis = '';
 function sitzungBeenden(text) {
+  const anmMail = text && benutzer && istGast(benutzer) ? lesen(ANM_MAIL) : '';   // 0.9.115
+  if (benutzer) anmHinweis = '';
+  if (anmMail) { schreiben(SPEICHER.email, anmMail); anmHinweis = `Deine Anmeldung ist bearbeitet. Bitte melde dich mit ${anmMail} an, der Code kommt per E-Mail. Klappt das nicht, frag kurz beim Obmann nach.`; }
+  if (text && anmHinweis) text = anmHinweis;   // „ich“ und „gast“ melden das Ende oft beide, der Hinweis bleibt stehen
+  schreiben(ANM_MAIL, null);
   schreiben(SPEICHER.token, null);
   schreiben(SPEICHER.benutzer, null);
   datenLoeschen();

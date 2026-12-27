@@ -100,6 +100,11 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.115 (Obmann bestätigt Anmeldungen)
+
+`App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Der Tab **App-Anmeldungen** entsteht mit der ersten Anmeldung von selbst.
+Das Formular in der App legt dort nur eine Anfrage an (Kader und die 4 Schnuppertrainings prüft der Server). Erst mit „Bestätigen“ im Reiter Mitglieder entstehen Mitgliederzeile (noch ohne Kader), Mitglieds-ID und die Verknüpfung mit einem bestehenden Zugang. Den Kader weist der Obmann danach zu („Nicht zugewiesen“, Aufgabe „Kader zuweisen“), der Kader aus dem QR-Code ist vorgeschlagen; die Anfrage wird dann gelöscht. Erwachsene bei Mixed und Hobby Kraiwiesen (Kadername enthält „Mixed“ oder „Hobby“) füllen kein Formular aus, sie beantworten nur „Möchtest du Mitglied werden?“ und kommen mit der Bestätigung direkt in ihren Schnupperkader. „Ablehnen“ legt das PDF in den Papierkorb. Trainer:innen erstellen nur noch Schnupper-QRs, die persönliche Einladung ist dem Obmann vorbehalten. „Anmeldung (PDF) übernehmen“ durch den Obmann gilt weiterhin sofort.
+
 ## Update auf 0.9.102 (Obmann gibt Eltern zum Einkaufen frei) – enthält die Wunschliste (0.9.99)
 
 Geändert: **App.gs** und **Verein.gs**. Ersetzen, speichern, neue Version bereitstellen. Die Web-App-Adresse zeigt danach `"version":"0.9.102"`.
@@ -463,12 +468,12 @@ Was 0.8.0 zusätzlich liest und schreibt:
 
 | Aktion | Wer | Ziel |
 |---|---|---|
-| QR-Einladung erstellen | Trainer:in, Obmann | Tab App-Einladungen (nur Hash des Codes, 7 Tage gültig, einmal einlösbar) |
+| QR-Einladung erstellen | Obmann (Trainer:in: nur Schnupper-QR) | Tab App-Einladungen (nur Hash des Codes, 7 Tage gültig, einmal einlösbar) |
 | Einladung einlösen | neue Person | Zeile in App-Benutzer mit Rolle Spieler, Push an die einladende Person |
 | Kader zuordnen / Probetraining beenden | Einladende:r, Obmann | App-Benutzer „Spielt in“, App-Einladungen |
 | Nach 4 Probetrainings (Zusagen) | täglicher Lauf | Gmail-**Entwurf** an die Person mit Beitrag laut Tab Finanzen + Konto aus MB_Einst, Push an Obmann und Einladende:n. **Es wird nichts gesendet.** |
 | Profil ändern | Spieler:in | Telefon/Adresse in Memberlist bzw. Einladung, „Sichtbar für“ in App-Benutzer |
-| Anmeldung | Spieler:in selbst oder Obmann (PDF übernehmen) | Neue Zeile in der Memberlist beim gleichen Kader, Mitglieds-ID, PDF privat im Ordner „USC Anmeldungen“ |
+| Anmeldung | Spieler:in selbst (seit 0.9.115 erst nach Bestätigung durch den Obmann) oder Obmann (PDF übernehmen) | Neue Zeile in der Memberlist beim gleichen Kader, Mitglieds-ID, PDF privat im Ordner „USC Anmeldungen“ |
 | Halle sperren (Kästchen) | Obmann | JK-Daten Spalte D, Kästchen im sichtbaren Jahreskalender-Monat, Termine sofort |
 | Training am ersten/letzten Sperrtag freigeben | Obmann | Tab Termine (Status geplant, Grund „Freigegeben trotz Hallensperre“), Push an Haupttrainer:in |
 | Unterschrift | Trainer:in, Obmann | PNG im Ordner „App Unterschriften“, Datei-ID in App-Benutzer Spalte L |

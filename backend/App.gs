@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.114',
+  VERSION: '0.9.115',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -125,7 +125,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
 var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
-  'anmeldeVorlage', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
+  'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
 
@@ -245,6 +245,8 @@ function appAusfuehren_(a) {
     case 'profilSpeichern': return appMitSitzung_(a.token, function (b) { return appProfilSpeichern_(b, a); });
     case 'team':          return appMitSitzung_(a.token, function (b) { return appTeam_(b); });
     case 'anmeldeVorlage': return appMitSitzung_(a.token, function (b) { return appAnmeldeVorlage_(b); });
+    case 'anmeldungEntscheiden': return appMitSitzung_(a.token, function (b) { return appAnmeldungEntscheiden_(b, a); });   // 0.9.115
+    case 'anmeldungPdf':  return appMitSitzung_(a.token, function (b) { return appAnmeldungPdf_(b, a); });
     case 'anmeldungAnlegen': return appMitSitzung_(a.token, function (b) { return appAnmeldungAnlegen_(b, a); });
     case 'jkHallen':      return appMitSitzung_(a.token, function (b) { return appJkHallen_(b, a); });
     case 'jkHalleSetzen': return appMitSitzung_(a.token, function (b) { return appJkHalleSetzen_(b, a); });
@@ -3456,6 +3458,8 @@ function appMitglieder_(b, a) {
   var r = { ok: true, obmann: obmann, kaderListe: kaderListe, stand: new Date().toISOString() };
   if (obmann) r.ohneKader = aktiv.filter(function (x) { return !x.kader.length; }).length;
   if (obmann) r.kaderAlle = appVorrat_('kn', function () { return appKaderNamen_(o, alle); });
+  if (obmann) { try { r.anmeldungen = appAnmeldungenOffen_(o); } catch (x) { console.error('anmeldungen: ' + (x && x.stack || x)); r.anmeldungen = []; } }   // 0.9.115
+  var vorschlag = obmann ? appJsonProp_('KADER_VORSCHLAG') : {};
   if (obmann) { try { r.reaktiviert = appReaktiviert_(o); } catch (x) { r.reaktiviert = []; } }
   if (obmann) { try { r.elternAnfragen = appElternAnfragen_(o); } catch (x) { r.elternAnfragen = []; } }   // 0.9.91
   if (obmann) { try { r.shopAnfragen = appShopAnfragen_(o); } catch (x) { r.shopAnfragen = []; } }   // 0.9.102
@@ -3474,7 +3478,7 @@ function appMitglieder_(b, a) {
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
         var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
-        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; return x; }
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
         var t = { kopf: kopf };
         if (!kopf) t.ohneMail = !appEmail_(x.email);   // 0.9.107: nur ob die E-Mail fehlt, nicht die Adresse
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });
