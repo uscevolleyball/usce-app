@@ -452,13 +452,16 @@ const termineVon = (tok, x = {}) => call(Object.assign({ aktion: 'termine', toke
   // U20 ist bezahlt: Trainer:innen fragen an, der Obmann trägt direkt ein; in den Ferien bleibt es beim Ferienplan
   const u = { training: 'U18', kader: ['U20'], datum: '2027-05-06', haupt: 'Obermann Paul' };
   a = call(Object.assign({}, h, u, { token: philipp, ansicht: 'obmann' })); pruef(a.ok && zeile(a.id)[6] === 'U20' && call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id: a.id }).ok, 'U20 an Christi Himmelfahrt ' + JSON.stringify(a));
-  pruef(/Feiertag/.test(call(Object.assign({}, h, u, { kader: ['U20', 'U14 LK'], token: philipp, ansicht: 'obmann' })).text), 'U20 mit Nachwuchs gesperrt'); pruef(/Ferien/.test(call(Object.assign({}, h, u, { datum: '2027-01-06', token: philipp, ansicht: 'obmann' })).text), 'in den Ferien nur Ferienplan');
+  pruef(/Feiertag/.test(call(Object.assign({}, h, u, { kader: ['U20', 'U14 LK'], token: philipp, ansicht: 'obmann' })).text), 'U20 mit Nachwuchs gesperrt'); pruef(/Ferien/.test(call(Object.assign({}, h, u, { datum: '2027-01-05', token: philipp, ansicht: 'obmann' })).text), 'an gewöhnlichen Ferientagen nur Ferienplan');
+  // 0.9.128: Feiertag in den Ferien geht für die sieben Kader auch über „+ Termin“, bei Trainer:innen als Anfrage
+  a = call(Object.assign({}, h, u, { datum: '2027-01-06', token: philipp, ansicht: 'obmann' })); pruef(a.ok && call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id: a.id }).ok, 'U20 am 6.1. ' + JSON.stringify(a));
+  a = call(Object.assign({}, h, u, { datum: '2027-01-06' })); pruef(a.ok && a.anfrage && call({ aktion: 'terminAnfrage', token: rita, ansicht: 'trainer', id: a.anfrage, was: 'zurueck' }).ok, 'Anfrage am 6.1. ' + JSON.stringify(a));
   const fu = Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U20', datum: '2027-01-06', haupt: 'Obermann Paul' });
   pruef(call(Object.assign({}, fu, { kader: 'U14 LK' })).fehler === 'EINGABE', 'Ferienplan: Nachwuchs gesperrt');
   a = call(fu); pruef(a.ok && zeile(a.id)[11] === 'geplant', 'Ferienplan: U20 am 6.1. ' + JSON.stringify(a)); pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: a.id }).ok, 'aufgeräumt');
   a = call(Object.assign({}, fu, { aktion: 'ferienSerie', datum: undefined, tage: ['2027-01-06'] })); pruef(a.ok && !a.eintraege[0].ok && /Serie/.test(a.eintraege[0].text), 'Ferienserie lässt Feiertage aus ' + JSON.stringify(a));
   pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).vorlagen.filter((v) => v.feiertagOffen).map((v) => v.kader).join('|') === 'U20|Hobby Kraiwiesn', 'Vorlagen für Feiertage');
-  for (const [k, x] of [['1LL Mixed, 2LL Mixed, Hobby Mixed', true], ['Hobby Kraiwiesen', true], ['U20', true], ['1LLD, 2LLD, 3LLD', true], ['U18 T1', false], ['Hobby Kids', false], ['Kleinfeld', false], ['2LLD, U18 T1', false], ['', false]]) pruef(ctx.appFeiertagOffen_(k) === x, 'Kader: ' + k);
+  for (const [k, x] of [['1LL Mixed, 2LL Mixed, Hobby Mixed', true], ['Hobby Kraiwiesen', true], ['U20', true], ['1LLD, 2LLD, 3LLD', true], ['U18 T1', false], ['Hobby Kids', false], ['U20, 2LLD, 3LLD, 2LL Mixed, 1LL Mixed, Hobby Kraiwiesn, Hobby Mixed', true], ['Herren', false], ['U19', false], ['Kleinfeld', false], ['2LLD, U18 T1', false], ['', false]]) pruef(ctx.appFeiertagOffen_(k) === x, 'Kader: ' + k);
   const fp = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).ferien[0].feiertage; pruef(!fp['2026-12-26'] && fp['2026-12-25'] && fp['2027-01-01'], 'Ferienplan: ' + JSON.stringify(fp));
 }
 BN.setze(2, 14, 'Darf anlegen'); const bz = (n) => BN.z.findIndex((x) => x[1] === n) + 1; BN.setze(bz('Trainer Toni'), 14, 'Mixed'); BN.setze(bz('Rechte Rita'), 14, 'Mixed'); BN.setze(bz('Huber Sepp'), 14, 'Mixed'); cache.clear();
@@ -707,5 +710,19 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   // Obmann wechselt die erste Haupttrainer:in für alle künftigen: die zweite bleibt in der Zeile stehen
   const w = call({ aktion: 'terminBearbeiten', token: philipp, ansicht: 'obmann', id, ort: 'VS Eugendorf', beginn: '18:30', ende: '22:00', haupt: 'Muster Max', zukunft: true, sicher: true });
   pruef(w.ok && neu[sp('Haupttrainer:in')] === 'Muster Max, Trainer Toni' && zeile(id)[9] === 'Muster Max', JSON.stringify([w, neu]));
+}
+// 0.9.128: Über „+ Termin“ angelegt gilt nur für die angehakten Kader, nicht für alle, die das Training dem Namen nach spielen
+{
+  const spielt = (k) => BN.setze(bz('Huber Sepp'), 9, k), sieht = (id) => { cache.clear(); return call({ aktion: 'termine', token: sepp, ansicht: 'spieler', spieler: true, tage: 200 }).termine.some((x) => x.id === id); }, vorher = BN.zelle(bz('Huber Sepp'), 9);
+  const m0 = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Hobby Mixed', kader: ['2LL Mixed'], datum: '2027-01-01', beginn: '09:00', ende: '11:00', halle: 'MSE', haupt: 'Trainer Toni' };
+  const an = (id) => { cache.clear(); vm.runInContext('APP_MEMO = {}', ctx); return ctx.appBetroffene_(ctx.SpreadsheetApp.openById(ctx.APP.OBMANN_ID)).termin(zeile(id)).spieler.length; };
+  const a = call(m0); pruef(a.ok, JSON.stringify(a));
+  spielt('Hobby Mixed'); pruef(!sieht(a.id) && !an(a.id), 'nur 2LL Mixed: Hobby Mixed sieht ihn nicht'); const za = call({ aktion: 'zusage', token: sepp, id: a.id, antwort: 'zu' }); pruef(!za.ok && za.fehler === 'ROLLE', 'und kann nicht zusagen ' + JSON.stringify(za));
+  const offen = () => { cache.clear(); vm.runInContext('APP_MEMO = {}', ctx); return ctx.appOhneAntwort_(ctx.SpreadsheetApp.openById(ctx.APP.OBMANN_ID), ctx.appTerminDaten_(zeile(a.id)), []).some((x) => x.name === 'Huber Sepp'); }; pruef(!offen(), 'steht nicht unter „ohne Antwort“');
+  spielt('2LL Mixed'); pruef(sieht(a.id) && an(a.id) === 1 && offen(), '2LL Mixed sieht ihn');
+  const w = zeile(a.id), q = w[14]; w[14] = 'Regel'; spielt('Hobby Mixed'); pruef(sieht(a.id), 'reguläre Trainings aus dem Sheet: Name zählt weiter');
+  ctx.appJsonPropSetzen_('TRAINING_REIHEN', Object.assign(ctx.appReihen_(), { [ctx.appTrainingsSchluessel_('Hobby Mixed', 'Fr', '09:00')]: { ab: '2027-01-01', bis: '2027-02-01', von: 'Trainer Toni' } }));
+  pruef(!sieht(a.id) && !an(a.id), 'Serie über „+ Termin“: ebenfalls nur die Kader'); w[14] = q; spielt(vorher); cache.clear();
+  pruef(call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: a.id }).ok, 'aufgeräumt');
 }
 console.log('backend-s: ' + ok + ' Prüfungen ok');
