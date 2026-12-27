@@ -397,7 +397,7 @@ function serieBinden(fo, o) {
     if (wochentage.has(w)) wochentage.delete(w); else wochentage.add(w);
     o.neu();
   }));
-  return { tage, zeigen };
+  return { tage, zeigen, wochentage: () => (fo.serie.value === 'woche' ? [wt(o.tag())] : [...wochentage]), bis: () => (fo.serieBis.value < o.max ? fo.serieBis.value : o.max) };
 }
 
 /** Serie speichern (art = mixed, sondertag, veranstaltung), in Teilen zu 5 Tagen. Ging gar nichts, bleibt das Formular offen; sonst folgt danach(). */
@@ -425,17 +425,23 @@ async function serieSpeichern(form, art, daten, tage, danach) {
   m.textContent = '';
   danach();
   if (!nicht.length) { kurzMeldung(`✓ ${gut} ${gut === 1 ? 'Termin' : 'Termine'} eingetragen.`); return; }
+  serieErgebnis(`${gut} von ${tage.length} eingetragen`, nicht, []);
+}
+
+/** Was bei einer Serie nicht ging (nicht: [{ datum, text }]) und was noch zu tun ist (hinweise). */
+function serieErgebnis(titel, nicht, hinweise) {
   const d = document.createElement('dialog');
   d.className = 'tb-dialog fe-dialog serie-ergebnis'; d.setAttribute('aria-label', 'Serie eingetragen');
-  d.innerHTML = `<div class="formular"><h2>${gut} von ${tage.length} eingetragen</h2><p>Diese Tage gingen nicht:</p>
-      <ul>${nicht.map((x) => `<li><strong>${esc(feTag(x.datum))}</strong> ${esc(x.text)}</li>`).join('')}</ul>
+  d.innerHTML = `<div class="formular"><h2>${esc(titel)}</h2>${nicht.length ? `<p>Diese Tage gingen nicht:</p>
+      <ul>${nicht.map((x) => `<li><strong>${esc(feTag(x.datum))}</strong> ${esc(x.text)}</li>`).join('')}</ul>` : ''}${hinweise.length ? `<p>Bitte beachten:</p><ul>${hinweise.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       <button type="button" class="pb-knopf fe-speichern">Verstanden</button></div>`;
   document.body.appendChild(d);
   d.addEventListener('close', () => d.remove()); d.querySelector('button').addEventListener('click', () => d.close());
   d.showModal();
 }
 
-// ── Mixed und Hobby Kraiwiesen: Trainings im Standardkalender selbst anlegen (0.9.60; seit 0.9.108 alle Trainer:innen und der Obmann, Basti 26.12.) ──
+// ── „+ Termin“: Trainings im Standardkalender selbst anlegen (0.9.60 Mixed, 0.9.108 alle Trainer:innen und der Obmann, 0.9.112 alle Kader aus dem Tab Trainings) ──
+// Einzelner Termin: bei bezahlten Kadern kommen die Stunden in die PRAE. Serie: eine neue Zeile im Tab Trainings, in den Ferien entfällt sie wie jedes Training.
 // Wer das darf, sagt der Server: Dann enthält die Antwort „termine“ das Feld mixed { vorlagen, trainer, hallen, feiertage, bis }.
 // Aufbau wie beim Teamevent: oben was, dann Tag, Zeit, Ort, unten die Kader zum Anhaken.
 
@@ -445,10 +451,10 @@ function mixedDialog(t, r, tag) {
   const heute = heuteIso(), alleKader = [...new Set(m.vorlagen.flatMap((v) => v.kader))];
   const kaderT = t ? String(t.kader || '').split(',').map((x) => x.trim()).filter(Boolean) : ((r.auswahl && r.auswahl.kader) || []).filter((k) => alleKader.includes(k));
   const start = Math.max(0, m.vorlagen.findIndex((v) => (t ? v.training === t.training : v.kader.includes(kaderT[0]))));
-  const ich = m.trainer.includes(benutzer.name) ? benutzer.name : '', vorschlag = (v) => (v.weitere ? v.haupt : ich);   // Hobby Kraiwiesen: Verantwortliche aus dem Tab Trainings
+  const ich = m.trainer.includes(benutzer.name) ? benutzer.name : '', vorschlag = (v) => (v.weitere ? v.haupt : ich || (v.frei ? '' : v.haupt));   // Hobby Kraiwiesen: Verantwortliche aus dem Tab Trainings
   const haupt = t ? t.haupt : vorschlag(m.vorlagen[start]), halle = t ? t.halle : m.vorlagen[start].halle;
   // 0.9.111 (Basti 27.12.): „Trainer:innen“ mit Schlüssel zum Anhaken. Ist jemand angehakt, gibt es statt der Haupttrainer:in nur diese; bei Hobby Kraiwiesen immer
-  const keys = (v) => (v.weitere ? [v.haupt, ...v.weitere].filter(Boolean) : []), keysT = t ? (t.spielerTraining ? (t.trainer || []).map((x) => x.name) : []) : keys(m.vorlagen[start]);
+  const keys = (v) => (v.weitere ? [v.haupt, ...v.weitere].filter(Boolean) : []), keysT = t ? (!m.vorlagen[start].frei ? [t.zweit].concat(t.assistenz || []).filter(Boolean) : t.spielerTraining ? (t.trainer || []).map((x) => x.name) : []) : keys(m.vorlagen[start]);
   const trainer = [...new Set(m.trainer.concat(haupt || [], keysT))];
   const d = document.createElement('dialog');
   d.className = 'tb-dialog fe-dialog'; d.setAttribute('aria-label', neu ? 'Training eintragen' : 'Training ändern');
@@ -460,13 +466,14 @@ function mixedDialog(t, r, tag) {
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" value="${esc(t ? t.beginn : '20:00')}"></label>
         <label>Ende <input type="time" name="ende" value="${esc(t ? t.ende.replace('24:00', '00:00') : '22:00')}"></label></div>
       <label>Halle <select name="halle">${halle ? '' : opt('', 'Bitte wählen …', true)}${m.hallen.map((h) => opt(h.halle, h.name, h.halle === halle)).join('')}</select></label>
-      <fieldset class="te-kader mx-keys"><legend>Trainer:innen 🔑</legend>
+      <fieldset class="te-kader mx-keys"><legend></legend>
         <div class="auswahl-gitter">${trainer.map((n) => `<label class="auswahl"><input type="checkbox" name="person" value="${esc(n)}"${keysT.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>
         <p class="hinweis klein mx-keys-text"></p></fieldset>
       <label class="mx-haupt-zeile">Haupttrainer:in <select name="haupt">${haupt ? '' : opt('', 'Bitte wählen …', true)}${trainer.map((n) => opt(n, n, n === haupt)).join('')}</select></label>
-      ${neu ? '' : `<label class="auswahl mx-alle"><input type="checkbox" name="alle"> <span>Auch bei allen anderen kommenden Terminen am ${esc(FE_TAG[new Date(t.datum + 'T12:00:00').getDay()])}, ${esc(t.beginn)}–${esc(t.ende)} Uhr eintragen (gleiche Halle, gleicher Kader)</span></label>`}
+      ${neu || !m.vorlagen[start].frei ? '' : `<label class="auswahl mx-alle"><input type="checkbox" name="alle"> <span>Auch bei allen anderen kommenden Terminen am ${esc(FE_TAG[new Date(t.datum + 'T12:00:00').getDay()])}, ${esc(t.beginn)}–${esc(t.ende)} Uhr eintragen (gleiche Halle, gleicher Kader)</span></label>`}
       <fieldset class="te-kader"><legend>Für welche Kader?</legend>
         <div class="auswahl-gitter">${alleKader.map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${kaderT.includes(k) && m.vorlagen[start].kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div></fieldset>
+      <p class="hinweis klein mx-info"></p>
       <p class="hinweis klein">Ferientrainings vom Obmann haben Vorrang. Ist die Halle schon belegt oder jemand gleichzeitig eingeteilt, sagt es die App beim Speichern.</p>
       ${!neu && terminAus(t) ? `<p class="hinweis klein warn-text">Dieses Training ist ${esc(t.status)}${t.grund ? ` (${esc(t.grund)})` : ''}. Speichern setzt es wieder auf „geplant“.</p>` : ''}
       <p class="meldung" role="status" aria-live="polite"></p>
@@ -476,17 +483,23 @@ function mixedDialog(t, r, tag) {
   const fo = d.querySelector('form'), meld = fo.querySelector('.meldung'), kopf = d.querySelector('.fe-vorschau'), vorlage = () => m.vorlagen[Number(fo.training.value)];
   const kaesten = [...fo.querySelectorAll('input[name=kader]')], gewaehlt = () => kaesten.filter((x) => x.checked).map((x) => x.value);
   const endeMin = () => minuten(fo.ende.value) || (fo.ende.value ? FE_BIS : 0);   // 00:00 = Mitternacht
-  const personen = [...fo.querySelectorAll('input[name=person]')], mitKey = () => personen.filter((x) => x.checked).map((x) => x.value);
+  const personen = [...fo.querySelectorAll('input[name=person]')], mitKey = () => personen.filter((x) => x.checked && (vorlage().frei || x.value !== fo.haupt.value)).map((x) => x.value);
+  const ferien = (iso) => { const f = (m.ferien || []).find((x) => iso >= x.von && iso <= x.bis); return f ? f.name : ''; };
   let hauptSelbst = !neu, keysSelbst = !neu, dauer = t ? Math.max(15, endeMin() - minuten(t.beginn)) : 120;
   const gesperrt = (iso) => (r.sperren || []).some((x) => x.datum === iso && x.halle === fo.halle.value && ((!x.von && !x.bis) || (minuten(fo.beginn.value) < minuten(x.bis || '23:59') && endeMin() > minuten(x.von || '00:00'))));
-  const reihe = neu ? serieBinden(fo, { tag: () => fo.datum.value, max: m.bis, knopf: fo.querySelector('.fe-speichern'), wort: 'Trainings', neu: () => pruefen(), grund: (iso) => m.feiertage[iso] || (gesperrt(iso) ? 'Halle gesperrt' : '') }) : null;
+  const reihe = neu ? serieBinden(fo, { tag: () => fo.datum.value, max: m.bis, knopf: fo.querySelector('.fe-speichern'), wort: 'Trainings', neu: () => pruefen(), grund: (iso) => ferien(iso) || m.feiertage[iso] || (gesperrt(iso) ? 'Halle gesperrt' : '') }) : null;
   const zeigen = () => {
     const s = reihe && reihe.zeigen(), v = vorlage(), h = m.hallen.find((x) => x.halle === fo.halle.value), [name, wann, wo] = kopf.querySelectorAll('strong, span');
     kopf.style.setProperty('--farbe', kaderFarbe({ training: v.training, kader: gewaehlt().join(', ') || v.kader.join(', ') }));
     name.textContent = v.training; wann.textContent = [s && s.frei.length > 1 ? `${s.frei.length}× ab ${feTag(s.frei[0])}` : fo.datum.value ? feTag(fo.datum.value) : 'Tag wählen', fo.beginn.value && fo.ende.value && `${fo.beginn.value}–${fo.ende.value}`].filter(Boolean).join(' · ');
-    wo.textContent = [gewaehlt().join(', '), h && h.name, mitKey().length ? `🔑 ${mitKey().join(', ')}` : v.weitere ? '' : fo.haupt.value].filter(Boolean).join(' · ');
-    fo.querySelector('.mx-haupt-zeile').hidden = !!(v.weitere || mitKey().length);
-    fo.querySelector('.mx-keys-text').textContent = v.weitere ? 'Wer hat den Hallenschlüssel? Eine oder mehrere Personen anhaken.' : 'Wer hat den Hallenschlüssel? Sind hier Personen angehakt, stehen sie statt der Haupttrainer:in im Termin.';
+    wo.textContent = [gewaehlt().join(', '), h && h.name, !v.frei ? [fo.haupt.value, ...mitKey()].filter(Boolean).join(', ') : mitKey().length ? `🔑 ${mitKey().join(', ')}` : v.weitere ? '' : fo.haupt.value].filter(Boolean).join(' · ');
+    fo.querySelector('.mx-haupt-zeile').hidden = !!(v.frei && (v.weitere || mitKey().length));
+    const hz = fo.querySelector('.mx-haupt-zeile'), kz = fo.querySelector('.mx-keys');   // bezahlte Kader: Haupttrainer:in zuerst
+    if (!v.frei && kz.nextElementSibling === hz) kz.before(hz); else if (v.frei && kz.previousElementSibling === hz) kz.after(hz);
+    fo.querySelector('.mx-keys legend').textContent = v.frei ? 'Trainer:innen 🔑' : 'Weitere Trainer:innen';
+    personen.forEach((x) => { x.closest('label').hidden = !v.frei && x.value === fo.haupt.value; });
+    fo.querySelector('.mx-info').textContent = [reihe && fo.serie.value && 'Eine Serie kommt als neue Zeile in den Tab „Trainings“ des Obmanns. In den Ferien und an Feiertagen entfällt sie.', v.bezahlt && 'Die Stunden kommen in die PRAE der Trainer:innen.'].filter(Boolean).join(' ');
+    fo.querySelector('.mx-keys-text').textContent = !v.frei ? 'Freiwillig: wer noch mittrainiert (2. Trainer:in, Assistenz).' : v.weitere ? 'Wer hat den Hallenschlüssel? Eine oder mehrere Personen anhaken.' : 'Wer hat den Hallenschlüssel? Sind hier Personen angehakt, stehen sie statt der Haupttrainer:in im Termin.';
   };
   /** Nach dem Wechsel des Trainings: nur passende Kader bleiben angehakt, Halle und Verantwortliche aus dem Tab Trainings. */
   const angleichen = () => {
@@ -507,7 +520,7 @@ function mixedDialog(t, r, tag) {
   personen.forEach((x) => x.addEventListener('change', () => { keysSelbst = true; }));
   fo.beginn.addEventListener('change', () => { if (fo.beginn.value) fo.ende.value = feText(Math.min(FE_BIS, minuten(fo.beginn.value) + dauer)).replace('24:00', '00:00'); });
   fo.ende.addEventListener('change', () => { const n = endeMin() - minuten(fo.beginn.value); if (n > 0) dauer = n; });
-  const feiertag = () => !(reihe && fo.serie.value) && m.feiertage[fo.datum.value] && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da geht kein Training.`;
+  const feiertag = () => (reihe && fo.serie.value ? '' : !vorlage().frei && ferien(fo.datum.value) ? `Da sind ${ferien(fo.datum.value)}. In den Ferien trägt der Obmann Ferientrainings ein.` : m.feiertage[fo.datum.value] && `${m.feiertage[fo.datum.value]} ist ein Feiertag, da geht kein Training.`);
   const pruefen = () => { meld.textContent = feiertag() || ''; meld.classList.toggle('fehler', !!feiertag()); zeigen(); };
   fo.addEventListener('input', pruefen); fo.addEventListener('change', pruefen);
   const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
@@ -525,7 +538,12 @@ function mixedDialog(t, r, tag) {
       if (d.isConnected) { knoepfe.forEach((k) => { k.disabled = false; }); fehler(text); } else kurzMeldung('Nicht gespeichert: ' + text, true);
       return;
     }
-    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan');
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae');
+    if (aktion === 'reiheAnlegen') {
+      zu(); nachher(x.erster);
+      if ((x.nicht || []).length || (x.hinweise || []).length) serieErgebnis(x.text, x.nicht || [], x.hinweise || []); else kurzMeldung('✓ ' + x.text);
+      return;
+    }
     zu(); kurzMeldung('✓ ' + x.text);
     if ($('seite').dataset.seite !== 'termine') return;
     if (t && seitenZusatz === t.id && (aktion === 'mixedLoeschen' || x.id !== t.id)) location.hash = '#termine' + (aktion === 'mixedLoeschen' ? '' : '/' + encodeURIComponent(x.id));   // Verschieben ändert die ID
@@ -544,14 +562,14 @@ function mixedDialog(t, r, tag) {
     if (endeMin() <= minuten(fo.beginn.value)) { fehler('Das Ende muss nach dem Beginn liegen.', fo.ende); return; }
     if (!fo.halle.value) { fehler('Bitte eine Halle wählen.', fo.halle); return; }
     if (vorlage().weitere && !mitKey().length) { fehler('Bitte mindestens eine Person mit Schlüssel anhaken.', personen[0]); return; }
-    if (!mitKey().length && !fo.haupt.value) { fehler('Bitte Trainer:innen mit Schlüssel anhaken oder Haupttrainerin bzw. Haupttrainer wählen.', fo.haupt); return; }
+    if ((!vorlage().frei || !mitKey().length) && !fo.haupt.value) { fehler(vorlage().frei ? 'Bitte Trainer:innen mit Schlüssel anhaken oder Haupttrainerin bzw. Haupttrainer wählen.' : 'Bitte die Haupttrainerin oder den Haupttrainer wählen.', fo.haupt); return; }
     if (!gewaehlt().length) { fehler('Bitte mindestens einen Kader wählen.'); return; }
-    const werte = { training: vorlage().training, kader: gewaehlt(), beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: mitKey()[0] || fo.haupt.value, personen: mitKey() }, s = reihe && reihe.tage();
+    const werte = { training: vorlage().training, kader: gewaehlt(), beginn: fo.beginn.value, ende: fo.ende.value, halle: fo.halle.value, haupt: (vorlage().frei && mitKey()[0]) || fo.haupt.value, personen: mitKey() }, s = reihe && reihe.tage();
     if (s) {
       if (s.fehler) { fehler(s.fehler, fo.serieBis.value ? null : fo.serieBis); return; }
-      serieSpeichern(fo, 'mixed', werte, s.frei, () => { zu(); nachher(s.frei[0]); }); return;
+      senden('reiheAnlegen', Object.assign({ von: fo.datum.value, bis: reihe.bis(), wochentage: reihe.wochentage() }, werte)); return;
     }
-    senden('mixedSpeichern', Object.assign({ id: t ? t.id : '', datum: fo.datum.value }, werte, !neu && fo.alle.checked ? { alle: true } : {}));
+    senden('mixedSpeichern', Object.assign({ id: t ? t.id : '', datum: fo.datum.value }, werte, !neu && fo.alle && fo.alle.checked ? { alle: true } : {}));
   });
   const weg = d.querySelector('[data-mx-weg]');
   if (weg) weg.addEventListener('click', () => {
@@ -559,6 +577,22 @@ function mixedDialog(t, r, tag) {
     senden('mixedLoeschen', { id: t.id });
   });
   d.showModal();
+}
+
+/** 0.9.112: „Serie löschen“ im Termin – nur Serien, die über die App angelegt wurden (t.kannReihe). Zweimal tippen. */
+function reiheLoeschenBinden(ziel, t) {
+  const k = ziel.querySelector('[data-reihe-weg]'), m = ziel.querySelector('.reihe-meldung');
+  if (!k) return;
+  k.addEventListener('click', async () => {
+    if (!k.dataset.sicher) { k.dataset.sicher = '1'; k.classList.remove('pb-knopf-umriss'); k.classList.add('fe-rot'); k.lastChild.textContent = ' Alle kommenden Termine löschen?'; return; }
+    k.disabled = true; m.textContent = 'Wird gelöscht …'; m.classList.remove('fehler');
+    const x = await api('reiheLoeschen', { token: lesen(SPEICHER.token), id: t.id }, 90000).catch(() => ({ ok: false }));
+    if (x.fehler === 'SITZUNG') { sitzungBeenden(x.text); return; }
+    if (!x.ok) { k.disabled = false; m.textContent = x.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    cacheVerwerfen('termine', 'termine-alle', 'termine-spieler', 'ferienplan', 'eingaben', 'prae');
+    kurzMeldung('✓ ' + x.text);
+    if (seitenZusatz === t.id) location.hash = '#termine';
+  });
 }
 
 // ── 0.9.78 (Basti 24.12.): Teamevents – alle Trainer:innen legen Termine wie „Weihnachtsfeier“ an, für einen oder mehrere Kader ──
