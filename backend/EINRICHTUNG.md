@@ -110,7 +110,7 @@ Nachrichten zu Bestätigungen gehen je nach Bereich des Kaders (`appKaderBereich
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.117"`.
 Der alte Kadername „3DLL“ wird überall als „3LLD“ gelesen. Beim nächsten Lauf von AppViertelstunde werden die Zellen in Termine, App-Benutzer und Finanzen (Beitragstabelle) einmalig umbenannt (Skripteigenschaft `KADER_3LLD`).
-Die Trikot-Gruppe **Mixed** (1LL Mixed, 2LL Mixed, Nummern 1–99) entsteht einmalig von selbst, falls es für diese Kader noch keine gibt.
+Die Trikot-Gruppen **1LL Mixed** und **2LL Mixed** (Nummern 1–99) entstehen einmalig von selbst, falls die Kader noch in keiner Gruppe stecken.
 
 ## Update auf 0.9.115 (Obmann bestätigt Anmeldungen)
 
