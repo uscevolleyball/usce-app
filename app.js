@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.113';
+const APP_VERSION = '0.9.115';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3862,6 +3862,18 @@ async function mitgliederLaden(b) {
         <div class="kader-wahl">${(r.kaderAlle || []).map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kaderAlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>${x.wartet ? 'Bestätigen' : 'Kader speichern'}</span></button>${x.wartet ? '<button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button>' : ''}</div><p class="meldung" role="status"></p></form>`).join('')}
       <p class="hinweis klein">Der frühere Kader ist vorgeschlagen.${r.reaktiviert.some((x) => x.wartet) ? ' Bis du bestätigst, sieht das Mitglied nur die Startseite.' : ''} Der Eintrag bleibt hier stehen, bis er erledigt ist.</p></section>` : '';
+  // 0.9.115 (Basti 27.12.): Anmeldungen aus der App gelten erst nach der Bestätigung
+  const nurLesen = r.obmann && nurLesendObmann(benutzer);
+  const anmeldungen = r.obmann && (r.anmeldungen || []).length ? `<section class="karte karte-hinweis" id="anmeldungenOffen"><h2>Anmeldung bestätigen</h2>
+      <p class="hinweis klein">Erst mit deiner Bestätigung kommt die Person in die Mitgliederliste und bekommt Mitglieds-ID und Kader.</p>
+      ${r.anmeldungen.map((x) => `<form class="anmeldung-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.nachname)} ${esc(x.vorname)}</strong><br><span class="hinweis klein">${esc([x.geburtsdatum ? 'geb. ' + x.geburtsdatum : '', x.am ? 'eingereicht am ' + deDatum(x.am) : '', x.eingeladenVon ? 'eingeladen von ' + x.eingeladenVon : ''].filter(Boolean).join(' · '))}</span></p>
+        ${x.doppelt ? `<p class="anm-warnung">Steht schon in der Mitgliederliste (${esc(x.doppelt)}).</p>` : ''}
+        ${x.familie.length || x.konto ? `<p class="anm-familie">${x.familie.length ? `Gleiche E-Mail-Adresse wie <strong>${esc(x.familie.join(', '))}</strong>.` : ''}${x.konto ? ` Wird mit dem Zugang von <strong>${esc(x.konto)}</strong> verknüpft.` : ''}</p>` : ''}
+        <details><summary>Angaben ansehen</summary><div class="mitglied-karte">${[['Telefon', x.mobil], ['E-Mail', x.email], ['Adresse', x.adresse]].filter((z) => z[1]).map((z) => `<div class="karte-zeile"><span>${z[0]}</span><span>${esc(z[1])}</span></div>`).join('')}
+          ${x.notiz ? `<p class="hinweis klein">${esc(x.notiz).replace(/\n/g, '<br>')}</p>` : ''}
+          ${x.pdf && !nurLesen ? '<button type="button" class="knopf-mini" data-anm-pdf>Formular ansehen</button><div class="pdf-ziel"></div>' : ''}</div></details>
+        ${nurLesen ? `<p class="hinweis klein">${esc(x.kader.join(', '))}</p>` : `<div class="kader-wahl">${[...new Set((r.kaderAlle || []).concat(x.kader))].map((k) => `<label class="auswahl"><input type="checkbox" name="kader" value="${esc(k)}"${x.kader.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+        <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Bestätigen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Ablehnen</span></button></div>`}<p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
   // 0.9.91: Mama/Papa hat ein Kind genannt, das nicht unter ihrer E-Mail-Adresse steht
   const eltern = r.obmann && (r.elternAnfragen || []).length ? `<section class="karte karte-hinweis" id="elternAnfragen"><h2>Elternteil bestätigen</h2>
       <p class="hinweis klein">Diese Kinder stehen nicht unter der E-Mail-Adresse des Zugangs. Bestätige nur, wenn du die Person kennst: Sie sieht danach das ganze Profil des Kindes und kann zu- und absagen.</p>
@@ -3874,7 +3886,7 @@ async function mitgliederLaden(b) {
       <p class="hinweis klein">Gehört die E-Mail-Adresse wirklich Mama oder Papa und nicht dem Kind? Dann darf die Person im Fanshop einkaufen. Du entscheidest nur einmal.</p>
       ${r.shopAnfragen.map((x) => `<form class="shop-form formular" data-id="${esc(x.id)}"><p><strong>${esc(x.wer)} von ${esc(x.kinder.map((k) => k.name + (k.alter === null ? '' : ' (' + k.alter + ')')).join(', '))}</strong><br><span class="hinweis klein">${esc(x.mail)}${x.am ? ' · ' + esc(deDatum(x.am)) : ''}</span></p>
         <div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('haken', 16)}<span>Ja, darf einkaufen</span></button><button type="button" class="pb-knopf pb-knopf-umriss" data-ablehnen><span>Nein</span></button></div><p class="meldung" role="status"></p></form>`).join('')}</section>` : '';
-  ziel.innerHTML = `${eltern}${einkauf}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
+  ziel.innerHTML = `${anmeldungen}${eltern}${einkauf}${reakt}${gemeldet}<section class="karte"><h2>${trainer ? 'Meine Kader' : 'Kader'}</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}
       ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
@@ -3929,6 +3941,30 @@ async function mitgliederLaden(b) {
     nein.addEventListener('click', () => {
       if (nein.dataset.sicher) { senden(false); return; }
       nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich nicht?';
+    });
+  });
+  ziel.querySelectorAll('.anmeldung-form').forEach((f) => {   // 0.9.115
+    const senden = async (daten) => {
+      const a = await schreibAnfrage(f, 'anmeldungEntscheiden', Object.assign({ id: f.dataset.id, ansicht: 'obmann' }, daten));
+      if (a && a.ok) f.querySelectorAll('button, input').forEach((k) => { k.disabled = true; });
+    };
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const kader = [...f.querySelectorAll('input[name=kader]:checked')].map((x) => x.value), m = f.querySelector('.meldung[role=status]');
+      if (!kader.length) { m.textContent = 'Bitte mindestens einen Kader wählen.'; m.classList.add('fehler'); return; }
+      senden({ kader });
+    });
+    const nein = f.querySelector('[data-ablehnen]'), pdf = f.querySelector('[data-anm-pdf]');
+    if (nein) nein.addEventListener('click', () => {
+      if (nein.dataset.sicher) { senden({ ablehnen: true }); return; }
+      nein.dataset.sicher = '1'; nein.querySelector('span').textContent = 'Wirklich ablehnen?';
+    });
+    if (pdf) pdf.addEventListener('click', async () => {
+      const z = f.querySelector('.pdf-ziel');
+      pdf.disabled = true; z.innerHTML = '<p class="hinweis klein">Wird geladen …</p>';
+      const a = await api('anmeldungPdf', { token: lesen(SPEICHER.token), id: f.dataset.id, ansicht: 'obmann' }, 60000);
+      pdf.disabled = false;
+      if (a.ok) pdfZeigen(z, a.pdf, a.name); else z.innerHTML = `<p class="meldung fehler">${esc(a.text || 'Nicht geladen.')}</p>`;
     });
   });
   ziel.querySelectorAll('.eltern-form').forEach((f) => {   // 0.9.91
@@ -4360,6 +4396,11 @@ async function schnupperZeigen(code) {
   });
 }
 
+const ANM_ABGELEHNT = '<p class="meldung fehler">Der Obmann hat die Anmeldung nicht bestätigt. Bitte melde dich kurz bei ihm. Danach kannst du sie hier noch einmal abschicken.</p>';
+function anmeldungWartetHtml(x) {
+  return `<p class="anm-wartet"><strong>Die Anmeldung ist beim Obmann${x.am ? ' (seit ' + esc(deDatum(x.am)) + ')' : ''}.</strong> Sobald er sie bestätigt, geht es hier weiter.</p>`;
+}
+
 /** Gast-Ansicht: Fortschritt, nächste 4 Trainings mit Zu-/Absage; nach 4 Trainings nur noch die Anmeldung. */
 async function gastSeite() {
   const s = $('seite');
@@ -4368,19 +4409,21 @@ async function gastSeite() {
   if (!s.querySelector('#gastInhalt')) s.innerHTML = `<section class="karte"><h2>Hallo ${esc(name)}!</h2><div id="gastInhalt"><p class="hinweis">Wird geladen …</p></div></section><div id="gastTermine"></div>`;
   const r = await api('gast', { token: lesen(SPEICHER.token) });
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
+  if (r.fehler === 'ROLLE') { benutzerNeuLaden(); return; }   // 0.9.115: inzwischen vom Obmann bestätigt, jetzt Mitglied
   const inhalt = $('gastInhalt');
   if (!inhalt) return;
   if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
   const teile = String(benutzer.name || '').trim().split(/\s+/);
   const vor = teile.length > 1 ? teile[teile.length - 1] : teile[0], nach = teile.length > 1 ? teile.slice(0, -1).join(' ') : '';
-  if (r.anmeldung) {
-    inhalt.innerHTML = `<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist! Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.</p>`;
+  const wartet = r.anfrage && r.anfrage.status === 'offen';   // 0.9.115: Der Obmann muss die Anmeldung noch bestätigen
+  if (r.anmeldung && !wartet) {
+    inhalt.innerHTML = `${r.anfrage ? ANM_ABGELEHNT : ''}<p>Du warst ${r.besucht}× beim Schnuppertraining in ${esc(r.kader.join(', '))} – schön, dass du dabei bist! Damit es weitergeht, füll bitte die Anmeldung aus. Mit der E-Mail-Adresse meldest du dich danach in der App an.</p>`;
     $('gastTermine').innerHTML = '<section class="karte" id="gastAnmeldung"></section>';
     anmeldeFormular($('gastAnmeldung'), { vorname: vor, nachname: nach, kader: r.kader }, true);
     return;
   }
   const rest = Math.max(r.anzahl - r.besucht, 0);
-  inhalt.innerHTML = `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
+  inhalt.innerHTML = wartet ? `${anmeldungWartetHtml(r.anfrage)}<p class="hinweis klein">Bis dahin kannst du weiter mittrainieren und hier zu- oder absagen.</p>` : `<p class="gast-stand"><strong>Schnuppertraining ${r.besucht} von ${r.anzahl}</strong> · ${esc(r.kader.join(', '))} · Gast ${esc(r.gastId)}</p>
     <p class="hinweis klein">Bitte sag bei jedem Training zu oder ab. Gezählt wird ein Training, wenn du zugesagt hast und es stattgefunden hat. Noch ${rest} – danach kommt die Anmeldung.</p>
     ${r.offenAntwort ? `<p class="meldung fehler">${r.offenAntwort === 1 ? 'Bei einem Training' : 'Bei ' + r.offenAntwort + ' Trainings'} fehlt noch deine Antwort.</p>` : ''}`;
   $('gastTermine').innerHTML = `<section class="karte"><h2>Nächste Trainings</h2>${termineListe(r, true, ohneFerienAusfall(r.termine), 'Gerade sind keine Trainings geplant.')}</section>`;
@@ -4539,7 +4582,8 @@ async function profilLaden(b) {
       ${campBlock(w.camp, w.id, w.vorname)}
       ${(r.kindQrIds || []).includes(w.id) ? kindQrHtml(w.id, w.vorname) : ''}
     </section>`).join('')}
-    ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2><p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Sie kommt direkt in die Mitgliederliste.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
+    ${r.anfrage && r.anfrage.status === 'offen' ? `<section class="karte" id="anmeldungWartet"><h2>Anmeldung</h2>${anmeldungWartetHtml(r.anfrage)}</section>` : ''}
+    ${r.anmeldungOffen ? '<section class="karte" id="anmeldungKarte"><h2>Anmeldung</h2>' + (r.anfrage ? ANM_ABGELEHNT : '') + '<p>Damit du offiziell Mitglied bist, füll bitte die Anmeldung aus. Der Obmann bestätigt sie.</p><button type="button" class="knopf" id="knopfAnmeldung">Anmeldung ausfüllen</button></section>' : ''}
     ${r.mitglied ? '<div id="profilTrikot"></div>' : ''}
     <section class="karte" id="meineDaten"><h2>Meine Daten ändern</h2>
       <form id="formProfil" class="formular">
@@ -4614,6 +4658,7 @@ async function profilLaden(b) {
   if ($('knopfAnmeldung')) $('knopfAnmeldung').addEventListener('click', () => anmeldeFormular($('anmeldungKarte'), r, true));
 }
 
+const ANM_MAIL = 'usce.anmeldungMail';   // 0.9.115: Adresse aus der eingereichten Anmeldung. Gibt es dafür schon einen Zugang, endet der Gast-Zugang mit der Bestätigung.
 const ANM_GRUPPE = { 'Anfänger': 'group_beginner', 'Hobby Kids': 'group_hobbykids', 'Minivolleys': 'group_mini', 'Kleinfeld': 'group_small' };
 
 function alterAus(geb) {
@@ -4694,6 +4739,12 @@ function anmeldeFormular(ziel, r, selbst) {
     if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
     if (!a.ok) return fehler(a.text || 'Das hat nicht geklappt.');
     ziel.innerHTML = `<h2>Anmeldung</h2><p class="meldung">✓ ${esc(a.text)}</p>`;
+    if (a.wartet) {   // 0.9.115: Mitglied erst nach der Bestätigung durch den Obmann
+      if (istGast(benutzer) && a.email) schreiben(ANM_MAIL, a.email);
+      ziel.scrollIntoView({ block: 'center' });
+      setTimeout(() => { if (ziel.isConnected) seiteZeichnen(); }, 3500);
+      return;
+    }
     if (a.neuAnmelden) {   // Schnupperer, E-Mail hat schon einen Zugang → dort mit Code anmelden
       schreiben(SPEICHER.email, a.email);
       ziel.innerHTML += '<button type="button" class="knopf" id="knopfZurAnmeldung">Weiter zur Anmeldung</button>';
@@ -6247,7 +6298,13 @@ SEITEN.anwesenheit.laden = () => anwesenheitLaden();
 SEITEN.buffet.laden = () => buffetLaden();
 SEITEN.profil.laden = profilLaden;
 
+let anmHinweis = '';
 function sitzungBeenden(text) {
+  const anmMail = text && benutzer && istGast(benutzer) ? lesen(ANM_MAIL) : '';   // 0.9.115
+  if (benutzer) anmHinweis = '';
+  if (anmMail) { schreiben(SPEICHER.email, anmMail); anmHinweis = `Deine Anmeldung ist bearbeitet. Bitte melde dich mit ${anmMail} an, der Code kommt per E-Mail. Klappt das nicht, frag kurz beim Obmann nach.`; }
+  if (text && anmHinweis) text = anmHinweis;   // „ich“ und „gast“ melden das Ende oft beide, der Hinweis bleibt stehen
+  schreiben(ANM_MAIL, null);
   schreiben(SPEICHER.token, null);
   schreiben(SPEICHER.benutzer, null);
   datenLoeschen();

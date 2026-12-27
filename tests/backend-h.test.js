@@ -116,7 +116,7 @@ const dateien = { 'DATEI-S': S, 'DATEI-P': P };
 const cache = new Map(), entwuerfe = [], mails = [], drive = {}, props = {};
 let dateiNr = 0;
 const neueDatei = (blob, ordner) => { const id = 'F' + (++dateiNr); const f = { id, blob, ordner, trashed: false, getId: () => id, getUrl: () => 'https://drive/' + id,
-  getName: () => blob.name, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
+  getName: () => blob.name, setName(n) { blob.name = n; return f; }, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
 const ordner = (name, eltern) => { const o = { name, pfad: (eltern ? eltern.pfad + '/' : '') + name, kinder: {},
   getFoldersByName(n) { const k = o.kinder[n]; return { hasNext: () => !!k && !this.g, next() { this.g = 1; return k; } }; },
   createFolder(n) { return (o.kinder[n] = ordner(n, o)); },
@@ -261,6 +261,8 @@ zusage('p1', plus(-8), 'g0001@gast.usce.invalid', 'zu'); zusage('p2', plus(-6), 
 zusage('p3', plus(-4), 'g0001@gast.usce.invalid', 'ab'); zusage('p5', plus(-1), 'g0001@gast.usce.invalid', 'zu');
 assert.strictEqual(gastAnzeige(lena).besucht, 2, 'Absage und entfallenes Training zählen nicht');
 zusage('p4', plus(-2), 'g0001@gast.usce.invalid', 'zu'); zusage('p3', plus(-4), 'g0001@gast.usce.invalid', 'zu');
+// 0.9.115: Der Server lässt die Anmeldung erst nach 4 Trainings zu
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: max, selbst: true, vorname: 'Max', nachname: 'Huber', email: 'x@example.org' }).fehler, 'STATUS', 'zu früh');
 r = gastAnzeige(lena);
 assert.ok(r.besucht >= 4 && r.anmeldung, JSON.stringify(r));
 const vorEntw = entwuerfe.length;
@@ -277,10 +279,16 @@ const ml = obmann['Memberlist Saison 26/27'];
 const anm = { aktion: 'anmeldungAnlegen', token: lena, selbst: true, vorname: 'Lena', nachname: 'Gast', geburtsdatum: '05.06.2015', strasse: 'Weg 9', plz: '5301', ort: 'Eugendorf' };
 assert.strictEqual(call(anm).fehler, 'EINGABE', 'E-Mail Pflicht');
 r = call(Object.assign({}, anm, { email: 'eltern.gast@example.org', pdf: Buffer.from('%PDF').toString('base64') }));
+assert.ok(r.ok && r.wartet && !r.id && !r.benutzer, JSON.stringify(r));
+assert.ok(!ml.z.some(z => z[2] === 'Lena'), 'noch nicht in der Mitgliederliste');
+let ga = gastAnzeige(lena); assert.ok(ga.anfrage.status === 'offen' && ga.termine.length, 'bleibt Schnupperer');
+const offene = () => call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
+const geraete = { 'g0001@gast.usce.invalid': [{ t: 'geraet-lena' }] };
+ctx.pushGeraete_ = (e) => geraete[e] || []; ctx.pushGeraeteSpeichern_ = (e, l) => { geraete[e] = l; };
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id, kader: ['Kleinfeld'] });
 assert.ok(r.ok && /^M\d{4}$/.test(r.id), JSON.stringify(r));
-assert.strictEqual(r.benutzer.email, 'eltern.gast@example.org');
-assert.deepStrictEqual(r.benutzer.rollen, ['spieler']);
-assert.strictEqual(r.benutzer.mitgliedsId, r.id);
+assert.ok(B.z.some(z => z && z[2] === 'eltern.gast@example.org' && z[3] === 'Spieler' && z[8] === 'Kleinfeld' && z[9] === r.id));
+assert.ok(geraete['eltern.gast@example.org'].length === 1 && !geraete['g0001@gast.usce.invalid'].length, 'Benachrichtigungen ziehen mit um');
 assert.ok(ml.z.some(z => z[2] === 'Lena' && z[3] === 'Gast' && z[6] === 'Kleinfeld' && z[18] === r.id), 'Zeile in der Mitgliederliste mit Kader aus dem QR');
 r = call({ aktion: 'ich', token: lena });
 assert.ok(r.ok && r.benutzer.email === 'eltern.gast@example.org', 'gleiche Sitzung, neuer Zugang');
@@ -292,7 +300,11 @@ assert.strictEqual(call(Object.assign({}, anm, { email: 'eltern.gast@example.org
 zusage('p1', plus(-8), 'g0002@gast.usce.invalid', 'zu'); zusage('p2', plus(-6), 'g0002@gast.usce.invalid', 'zu');
 zusage('p3', plus(-4), 'g0002@gast.usce.invalid', 'zu'); zusage('p4', plus(-2), 'g0002@gast.usce.invalid', 'zu');
 r = call(Object.assign({}, anm, { token: max, vorname: 'Max', nachname: 'Huber', email: 'sepp@example.org' }));
-assert.ok(r.ok && r.neuAnmelden && r.email === 'sepp@example.org' && !r.benutzer, JSON.stringify(r));
+assert.ok(r.ok && r.wartet && r.email === 'sepp@example.org', JSON.stringify(r));
+assert.ok(!String(B.z.find(z => z && z[2] === 'sepp@example.org')[8]).includes('Kleinfeld'), 'ohne Bestätigung keine Verknüpfung');
+assert.ok(offene()[0].konto, 'Obmann sieht den bestehenden Zugang ' + JSON.stringify(offene()));
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: offene()[0].id, kader: ['Kleinfeld'] });
+assert.ok(r.ok && /Verknüpft mit dem Zugang sepp@example.org/.test(r.text), JSON.stringify(r));
 const seppZ = B.z.find(z => z && z[2] === 'sepp@example.org');
 assert.ok(String(seppZ[9]).includes(r.id) && String(seppZ[8]).includes('Kleinfeld') && String(seppZ[8]).includes('Hobby Kraiwiesn'), JSON.stringify(seppZ));
 assert.strictEqual(B.z.find(z => z && z[2] === 'g0002@gast.usce.invalid')[0], false, 'Gast-Zeile deaktiviert');

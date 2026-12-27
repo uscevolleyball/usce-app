@@ -116,7 +116,7 @@ const dateien = { 'DATEI-S': S, 'DATEI-P': P };
 const cache = new Map(), entwuerfe = [], mails = [], drive = {}, props = {};
 let dateiNr = 0;
 const neueDatei = (blob, ordner) => { const id = 'F' + (++dateiNr); const f = { id, blob, ordner, trashed: false, getId: () => id, getUrl: () => 'https://drive/' + id,
-  getName: () => blob.name, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
+  getName: () => blob.name, setName(n) { blob.name = n; return f; }, setTrashed(t) { f.trashed = t; }, isTrashed: () => f.trashed, setSharing() {}, getBlob: () => blob }; drive[id] = f; return f; };
 const ordner = (name, eltern) => { const o = { name, pfad: (eltern ? eltern.pfad + '/' : '') + name, kinder: {},
   getFoldersByName(n) { const k = o.kinder[n]; return { hasNext: () => !!k && !this.g, next() { this.g = 1; return k; } }; },
   createFolder(n) { return (o.kinder[n] = ordner(n, o)); },
@@ -274,11 +274,39 @@ assert.strictEqual(call({ aktion: 'anmeldeVorlage', token: nina }).vorlage, '', 
 neueDatei(blobVon([1, 2, 3], 'application/pdf', 'USC_Eugendorf_Nachwuchs_Anmeldung.pdf'), '');
 r = call({ aktion: 'anmeldeVorlage', token: nina });
 assert.strictEqual(r.vorlage, Buffer.from([1, 2, 3]).toString('base64'));
-assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: nina, vorname: 'Nina', nachname: 'Neu', kader: ['Erfunden'], selbst: true }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: toni, vorname: 'X', nachname: 'Y', kader: ['U18'] }).fehler, 'ROLLE', 'nur Obmann übernimmt');
 r = call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu', geburtsdatum: '05.06.1990', mobil: '0664 9999999',
   strasse: 'Hauptstraße 1', plz: '5301', ort: 'Eugendorf', pdf: Buffer.from('%PDF-1').toString('base64'), notiz: 'Foto: JA' });
+// 0.9.115: erst eine Anfrage, nichts in der Mitgliederliste
+assert.ok(r.ok && r.wartet && !r.id, JSON.stringify(r));
+assert.strictEqual(zeileVon(ML, z => z[2] === 'Nina'), 0, 'noch keine Mitgliederzeile'); assert.strictEqual(B.zelle(ninaZ, 10), '');
+r = call({ aktion: 'profil', token: nina }); assert.ok(!r.anmeldungOffen && r.anfrage.status === 'offen', JSON.stringify(r.anfrage));
+assert.strictEqual(call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu' }).fehler, 'STATUS', 'nicht doppelt');
+assert.strictEqual(call({ aktion: 'probeBeenden', token: toni, email: 'nina@example.org' }).fehler, 'STATUS', 'wartende Anmeldung geht nicht verloren');
+let anfr = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
+assert.ok(anfr.length === 1 && anfr[0].vorname === 'Nina' && anfr[0].pdf && anfr[0].kader.join() === 'Hobby Kraiwiesn', JSON.stringify(anfr));
+assert.ok(!call({ aktion: 'mitglieder', token: toni, ansicht: 'trainer' }).anmeldungen, 'Trainer:in sieht keine Anmeldungen');
+for (const t of [nina, toni]) { assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: t, ansicht: 'obmann', id: anfr[0].id, kader: ['U18'] }).fehler, 'ROLLE'); assert.strictEqual(call({ aktion: 'anmeldungPdf', token: t, ansicht: 'obmann', id: anfr[0].id }).fehler, 'ROLLE'); }
+assert.strictEqual(call({ aktion: 'anmeldungPdf', token: basti, id: anfr[0].id }).pdf, Buffer.from('%PDF-1').toString('base64'));
+assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: [] }).fehler, 'EINGABE');
+assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Erfunden'] }).fehler, 'EINGABE');
+// ablehnen: nichts eingetragen, PDF im Papierkorb, neu einreichen geht
+pushes.length = 0;
+assert.ok(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, ablehnen: true }).ok);
+assert.ok(pushes.some(p => p.an.join() === 'nina@example.org' && /nicht bestätigt/.test(p.titel)));
+assert.ok(Object.values(drive).find(f => /^Anmeldung offen Nina/.test(f.getName())).trashed);
+assert.ok(!JSON.stringify(obmann['App-Anmeldungen'].z).includes('Hauptstraße'), 'Adresse nach der Ablehnung weg');
+r = call({ aktion: 'profil', token: nina }); assert.ok(r.anmeldungOffen && r.anfrage.status === 'abgelehnt');
+assert.strictEqual(zeileVon(ML, z => z[2] === 'Nina'), 0);
+assert.ok(call({ aktion: 'anmeldungAnlegen', token: nina, selbst: true, vorname: 'Nina', nachname: 'Neu', geburtsdatum: '05.06.1990', mobil: '0664 9999999', kader: ['U18'],
+  strasse: 'Hauptstraße 1', plz: '5301', ort: 'Eugendorf', pdf: Buffer.from('%PDF-1').toString('base64'), notiz: 'Foto: JA' }).wartet);
+anfr = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen;
+assert.deepStrictEqual([anfr.length, anfr[0].kader.join()], [1, 'Hobby Kraiwiesn'], 'Kader kommt vom Server, nicht aus der Anfrage');
+assert.ok(ctx.appAufgaben_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc')).some(x => x.art === 'anmeldung' && x.anzahl === 1), 'steht bei „Zu erledigen“');
+r = call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Hobby Kraiwiesn'] });
 assert.ok(r.ok && r.id === 'M0008', JSON.stringify(r));
+assert.strictEqual(call({ aktion: 'anmeldungEntscheiden', token: basti, id: anfr[0].id, kader: ['Hobby Kraiwiesn'] }).fehler, 'STATUS', 'nur einmal');
+assert.ok(!call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' }).anmeldungen.length);
 const ninaML = zeileVon(ML, z => z[18] === 'M0008');
 assert.strictEqual(ML.zelle(ninaML, 3), 'Nina'); assert.strictEqual(ML.zelle(ninaML, 7), 'Hobby Kraiwiesn'); assert.strictEqual(ML.zelle(ninaML, 9), 'nina@example.org');
 assert.ok(/^📄 PDF/.test(ML.zelle(ninaML, 20)));
