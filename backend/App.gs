@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.111',
+  VERSION: '0.9.112',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -106,7 +106,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -251,6 +251,8 @@ function appAusfuehren_(a) {
     case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
     case 'ferienSerie': return appMitSitzung_(a.token, function (b) { return appFerienSerie_(b, a); });   // 0.9.73
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
+    case 'reiheAnlegen': return appMitSitzung_(a.token, function (b) { return appReiheAnlegen_(b, a); });   // 0.9.112
+    case 'reiheLoeschen': return appMitSitzung_(a.token, function (b) { return appReiheLoeschen_(b, a); });
     case 'terminSerie': return appMitSitzung_(a.token, function (b) { return appTerminSerie_(b, a); });   // 0.9.110
     case 'mixedSpeichern': return appMitSitzung_(a.token, function (b) { return appMixedSpeichern_(b, a); });   // 0.9.60
     case 'mixedLoeschen': return appMitSitzung_(a.token, function (b) { return appMixedLoeschen_(b, a); });
@@ -872,6 +874,7 @@ function appTermine_(b, a) {
   var vertretung = !spieler && typeof appVertretungen_ === 'function' ? appVertretungen_(o) : null;   // 0.9.84
   var ferienVorlagen = typeof appFerienVorlagen_ === 'function' ? appFerienVorlagenVorrat_(o) : [];   // 0.9.59: Farbe aus dem Tab Trainings
   var mixedDarf = !spieler && typeof appMixedDarf_ === 'function' && appMixedDarf_(b);   // 0.9.108 (Basti 26.12.): alle Trainer:innen und der Obmann
+  var reihen = mixedDarf ? appReihen_() : {};
   var archivZ = saison && typeof appArchivZeilen_ === 'function' ? appArchivZeilen_('Termine') : [];
   if (archivZ.length) {   // 0.9.38: „Alle Termine ab 1. September“ mit Archiv
     var archivIds = {};
@@ -884,8 +887,9 @@ function appTermine_(b, a) {
   }).filter(function (t) {
     if (!t.datum) return false;
     if (/^Ferientraining/i.test(t.quelle)) { t.ferientraining = true; t.farbe = appFerienFarbe_(ferienVorlagen, t.training, t.kader); }   // 0.9.59
-    var mixedApp = mixedDarf && APP_MIXED_RE.test(t.quelle), mixedMein = mixedApp && appMixedMeins_(b, t);   // in der App angelegt: selbst oder (Mixed) vom Mixed-Team
-    var sp = appSpielerTraining_(t), ausApp = APP_MIXED_RE.test(t.quelle);
+    if (t.status === 'entfällt' && /^Training gibt es /.test(t.grund)) return false;   // 0.9.112: außerhalb des Zeitraums einer Serie
+    var mixedApp = mixedDarf && appTerminAusApp_(t.quelle), mixedMein = mixedApp && appMixedMeins_(b, t);   // in der App angelegt: selbst oder (Mixed) vom Mixed-Team
+    var sp = appSpielerTraining_(t), ausApp = appTerminAusApp_(t.quelle), zusatz = APP_ZUSATZ_RE.test(t.quelle), regel = t.quelle === 'Regel';
     delete t.quelle;
     appListe_(t.kader).forEach(function (k) { kaderAlle[k] = true; });
     var d = appDatum_(t.datum);
@@ -926,7 +930,8 @@ function appTermine_(b, a) {
     t.grundAnzeige = sp && ich.length ? 'verantwortlich' : binHaupt ? 'haupt' : binErsatz ? 'ersatz' : binAssistenz ? 'assistenz'
       : ich.length && b.coTrainings ? 'co' : kaderTreffer || mixedMein ? 'kader' : '';
     // Obmann: alle; ist schon jemand dazu eingeteilt, bleibt ihm „Termin bearbeiten“
-    if (mixedApp && !vergangen && (mixedMein || binHaupt || (sp && ich.length) || (appHatRolle_(b, 'obmann') && !appFerienFest_(e, t.haupt)))) t.kannMixed = true;
+    if (mixedApp && !vergangen && (mixedMein || binHaupt || (sp && ich.length) || (appHatRolle_(b, 'obmann') && (zusatz ? !e.gefuehrtVon : !appFerienFest_(e, t.haupt))))) t.kannMixed = true;
+    if (regel && mixedDarf && !vergangen) { var rh = reihen[appTrainingsSchluessel_(t.training, t.tag, t.beginn)]; if (rh && rh.von && (appHatRolle_(b, 'obmann') || appNorm_(rh.von) === name)) t.kannReihe = true; }   // 0.9.112: Serie wieder löschen
     t.meineFunktion = ich.join(', ');
     t.meins = spieler ? spielTreffer : !!t.grundAnzeige;
     var geplant = t.status === 'geplant';
@@ -1037,7 +1042,7 @@ function appTermine_(b, a) {
   if (!spieler && (appHatRolle_(b, 'trainer') || alle)) {
     r.trainerListe = appBasis_('td', function () { return appTrainerDateien_(o).liste; });
     var gruppen = appBasis_('tg', function () { return appTrainerGruppen_(o); });   // 0.9.54: wer steht wo zur Auswahl
-    if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // „+ Mixed / Hobby-Training“
+    if (mixedDarf) r.mixed = appMixedAuswahl_(o);   // „+ Termin“
     if (typeof appTeameventDarf_ === 'function' && appTeameventDarf_(b)) r.teamevent = { bis: appIso_(appTeameventBis_()) };   // 0.9.78: „+ Teamevent“
     r.assistentenListe = gruppen.assistenten;
     r.ohneTraining = gruppen.ohne;
@@ -2256,7 +2261,12 @@ function appTerminFerien_(w) { return /^Ferientraining/i.test(String(w[14] || ''
 /** 0.9.60/0.9.108: In der App angelegtes Mixed-Training oder Hobby Kraiwiesen (Quelle) – ohne Stunden, weil beide 0 € haben. */
 var APP_MIXED_RE = /^(Mixed-Training|Hobby-Training \(App\))/i;
 /** In der App angelegt (Ferien- oder Mixed-Training)? „geändert von“ darf dort nie geleert werden, sonst löscht TermineErzeugen die Zeile. */
-function appTerminEigen_(w) { return appTerminFerien_(w) || APP_MIXED_RE.test(String(w[14] || '').trim()); }
+function appTerminEigen_(w) { return appTerminFerien_(w) || appTerminAusApp_(w[14]); }
+/** 0.9.112 (Basti 27.12.): einzelnes Training eines anderen Kaders über „+ Termin“ – wie Mixed selbst angelegt, aber mit Stunden (PRAE). */
+var APP_ZUSATZ_RE = /^Training \(App\)/i;
+function appTerminAusApp_(quelle) { var q = String(quelle || '').trim(); return APP_MIXED_RE.test(q) || APP_ZUSATZ_RE.test(q); }
+/** Tage außerhalb des Zeitraums einer Serie bzw. dort ausgelassene Tage: kein Ausfall, dort war nie ein Training geplant. */
+var APP_REIHE_AUS_RE = /^(Training gibt es |Nicht in der Serie: )/;
 
 // 0.9.59 (Basti 23.12.): In den Ferien zählen nur Ferientrainings. Je Ferientag steht im Personal Calender (Urlaub/Ausfälle)
 // „Ferien: <Name>“ – damit sind die Regelzeiten aller Gruppen dieses Tages null. Ein Ferientraining schreibt seine Zeiten ins
@@ -3061,7 +3071,7 @@ function appDarfAbsagen_(o, w, b) {
   if (appNorm_(w[9]) === appNorm_(b.name)) return true;
   if (!appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8], quelle: w[14] })) return false;
   var tagKurz = String(w[2] || '').trim();
-  var f = APP_MIXED_RE.test(String(w[14] || '')) ? [] : appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];
+  var f = appTerminAusApp_(w[14]) ? [] : appTrainingsFunktionen_(o)[appTrainingsSchluessel_(w[5], tagKurz, appZeitText_(w[3]))] || [];
   return f.concat(appListe_(w[10]).map(function (n) { return { name: n }; }))
     .some(function (x) { return appNorm_(x.name) === appNorm_(b.name); });
 }
