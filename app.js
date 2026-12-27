@@ -4601,7 +4601,7 @@ async function profilLaden(b) {
   };
   zahlKonto = r.konto;
   // 0.9.32: Nummern bisheriger Mitglieder = vorhandenes Trikot (bezahlt); ab Stichtag eingetreten → neues Trikot nötig
-  // 0.9.117 (Basti 27.12.): Damen, die auch Mixed spielen, bekommen zwei Trikots – jedes mit eigenem Stand, eigener Meldung und Zahlung
+  // 0.9.117 (Basti 27.12.): Wer in mehreren Teams mit eigenem Trikot spielt (Damen, Mixed), bekommt eines je Team – jedes mit eigenem Stand, eigener Meldung und Zahlung
   const trikotMehrere = (id, vor, nach, info) => `<div class="beitrag trikot"><h3 class="beitrag-titel">${info.liste.length} Trikots${r.trikot.betrag ? ` · <span class="bz-tarif">je ${euro(r.trikot.betrag)}</span>` : ''}</h3>
       <p class="hinweis klein">${esc(vor)} spielt in mehreren Teams und bekommt für jedes ein eigenes Trikot.</p>
       ${info.liste.map((t) => {
@@ -8231,7 +8231,7 @@ function trikotNummernListe(r, g, mitglieder) {
   return `<ul class="tr-nummern">${mitglieder.map((m) => {
     const v = g.varianten.find((x) => x.id === m.stimme), bestand = m.bezahlt === 'bestand';
     const vor = m.vorname || '', nach = vor && m.name.endsWith(' ' + vor) ? m.name.slice(0, -vor.length - 1) : vor ? '' : m.name;
-    const zwei = m.trikots || [];   // 0.9.117: Damen + Mixed = zwei Trikots
+    const zwei = m.trikots || [];   // 0.9.117: mehrere Teams = mehrere Trikots
     const info = [zwei.length > 1 ? `<strong class="tr-zwei">${zwei.length} Trikots</strong>${zwei.filter((t) => t.id !== g.id).map((t) => `<span class="tr-zwei-zeile">${esc(t.name)}: ${t.nummer ? 'Nr. ' + t.nummer : 'offen'}</span>`).join('')}` : '', m.groesse ? 'Größe ' + esc(m.groesse) : '', v ? '👍 ' + esc(v.name) : ''].filter(Boolean).join(' · ');
     return `<li class="mit-kopf tr-mitglied"><div class="tr-person">${mitgliedKopf(m.kopf, vor || m.name)}<span class="tr-nachname">${esc(nach)}</span></div>
       <span class="hinweis klein tr-info">${info}</span>

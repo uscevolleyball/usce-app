@@ -6370,7 +6370,7 @@ var APP_TRIKOT_NEU = [
   { name: '2LLD', kader: ['U18 T1', 'U20', '2LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 },
   { name: '3LLD', kader: ['3LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 }];
 
-var APP_TRIKOT_MIXED = { name: 'Mixed', kader: ['1LL Mixed', '2LL Mixed'] };   // 0.9.117
+var APP_TRIKOT_MIXED = ['1LL Mixed', '2LL Mixed'];   // 0.9.117 (Basti 27.12.): jedes Mixed-Team hat ein eigenes Trikot
 
 function appTrikotEinst_() {
   var raw = PropertiesService.getScriptProperties().getProperty('TRIKOT'), e = null;
@@ -6393,10 +6393,10 @@ function appTrikotEinst_() {
     e.ergaenzt = APP_TRIKOT_ERGAENZT;
     try { appTrikotSpeichernEinst_(e); } catch (x) { /* beim nächsten Speichern */ }
   }
-  // 0.9.117: Mixed bekommt ein eigenes Trikot (einmalig; Kader, die schon in einer Gruppe stecken, bleiben dort)
+  // 0.9.117: 1LL Mixed und 2LL Mixed bekommen je eine Trikot-Gruppe (einmalig; Kader, die schon in einer Gruppe stecken, bleiben dort)
   if (!e.ergMixed) {
-    var frei = APP_TRIKOT_MIXED.kader.filter(function (k) { return !appTrikotGruppenVon_(e, [k]).length; });
-    if (frei.length) e.gruppen.push({ id: appTrikotNeueId_(e, 'G'), name: APP_TRIKOT_MIXED.name, kader: frei, von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0, groessen: [], design: [] });
+    var frei = APP_TRIKOT_MIXED.filter(function (k) { return !appTrikotGruppenVon_(e, [k]).length; });
+    frei.forEach(function (k) { e.gruppen.push({ id: appTrikotNeueId_(e, 'G'), name: k, kader: [k], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0, groessen: [], design: [] }); });
     e.ausblenden = e.ausblenden.filter(function (x) { return !frei.some(function (k) { return appNorm_(k) === appNorm_(x); }); });
     e.ergMixed = true;
     try { appTrikotSpeichernEinst_(e); } catch (x) { /* beim nächsten Speichern */ }
@@ -6473,14 +6473,15 @@ function appTrikotGruppenVon_(e, kader) {
 }
 
 /**
- * 0.9.117 (Basti 27.12.): Spielt jemand in einem Damenteam (1LLD, 2LLD, 3LLD) und zusätzlich in einem Mixed-Team, bekommt sie
- * zwei Trikots, eines je Team. → die Trikot-Gruppen dazu (Damen zuerst), sonst [].
+ * 0.9.117 (Basti 27.12.): Wer in mehreren Teams mit eigenem Trikot spielt (Damen 1LLD, 2LLD, 3LLD und Mixed 1LL, 2LL), bekommt
+ * eines je Team. → die Trikot-Gruppen dazu (Damen zuerst), bei nur einem Trikot [].
  */
 var APP_DAMEN_RE = /^[123]\s*(ll\s*d|d\s*ll)/i;
 function appTrikotMehrere_(e, kader) {
   var damen = appTrikotGruppenVon_(e, kader.filter(function (k) { return APP_DAMEN_RE.test(k); }));
   var mixed = appTrikotGruppenVon_(e, kader.filter(function (k) { return /mixed/i.test(k); })).filter(function (g) { return damen.indexOf(g) < 0; });
-  return damen.length && mixed.length ? damen.concat(mixed) : [];
+  var alle = damen.concat(mixed);
+  return alle.length > 1 ? alle : [];
 }
 
 /** Belegte Nummern einer Gruppe (ohne die eigene Karte). */
@@ -6754,7 +6755,7 @@ function appTrikotMelden_(b, a) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var wahlen = appTrikotWahlen_(o), eigene = wahlen.filter(function (w) { return w.id === m.id; }), alt = eigene.filter(function (w) { return w.gruppe === ziel.id; })[0] || {};
-    // 0.9.117: Bei zwei Trikots (Damen + Mixed) zählt nur das gemeldete
+    // 0.9.117: Bei mehreren Trikots (Damen, Mixed) zählt nur das gemeldete
     if ((appTrikotMehrere_(e, m.kader).length ? eigene.filter(function (w) { return w.gruppe === ziel.id; }) : eigene).some(function (w) { return appTrikotBezahlt_(m.id, w); })) return appFehler_('EINGABE', 'Dein Trikot ist schon bestätigt oder bezahlt.');
     var g = e.gruppen.filter(function (x) { return x.id === ziel.id; })[0];
     var f = ziel.frei ? (nr > 99 ? 'Bitte eine Nummer von 1 bis 99 eingeben.' : '') : appTrikotNummerPruefen_(wahlen, g, m.id, nr, true);
