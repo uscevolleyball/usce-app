@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.121';
+const APP_VERSION = '0.9.123';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -147,12 +147,10 @@ const ANSICHT_NAMEN = { fan: 'Fan', spieler: 'Mitglied', trainer: 'Trainer:in', 
 
 /** Seiten, die die Person in irgendeiner ihrer Ansichten sieht. */
 function startseitenFuer(b) {
-  const alt = lesen('usce.ansicht'), sichtbar = new Set();
-  Object.keys(ANSICHT_NAMEN).filter((a) => ansichtMoeglich(b, a)).concat([null]).forEach((a) => {
-    if (a) schreiben('usce.ansicht', a);
-    Object.keys(SEITEN).forEach((k) => { if (!SEITEN[k].nichtAlsStart && SEITEN[k].sichtbar(b)) sichtbar.add(k); });
+  const sichtbar = new Set();
+  Object.keys(ANSICHT_NAMEN).filter((a) => ansichtMoeglich(b, a)).concat(['']).forEach((a) => {
+    Object.keys(SEITEN).forEach((k) => { if (!SEITEN[k].nichtAlsStart && (a ? seiteSichtbarIn(b, k, a) : SEITEN[k].sichtbar(b))) sichtbar.add(k); });
   });
-  schreiben('usce.ansicht', alt);
   return Object.keys(SEITEN).filter((k) => sichtbar.has(k));
 }
 
@@ -384,7 +382,7 @@ async function zustaendigLaden() {
   const ziel = document.getElementById('pushZustaendig');
   if (!hatRolle(benutzer, 'obmann')) { ziel.innerHTML = ''; return; }
   const r = await api('zustaendig', { token: lesen(SPEICHER.token) });
-  if (r.ok && r.bereiche) zustaendigZeichnen(r); else ziel.innerHTML = '';   // älteres Backend oder keine Verbindung: Block weglassen
+  if (r.ok && r.bereiche) { bereichNamenMerken(r); zustaendigZeichnen(r); } else ziel.innerHTML = '';   // älteres Backend oder keine Verbindung: Block weglassen
 }
 
 function zustaendigZeichnen(d, text, fehler) {
@@ -402,6 +400,7 @@ function zustaendigZeichnen(d, text, fehler) {
     ziel.querySelectorAll('.chip').forEach((x) => { x.disabled = true; });
     document.getElementById('zustMeldung').textContent = 'Wird gespeichert …';
     const r = await api('zustaendig', { token: lesen(SPEICHER.token), bereich: b.id, mails });
+    if (r.ok) bereichNamenMerken(r);   // 0.9.123
     zustaendigZeichnen(r.ok ? r : d, r.ok ? 'Gespeichert.' : (r.text || 'Speichern hat nicht geklappt.'), !r.ok);
   }));
 }
@@ -497,7 +496,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
-const OHNE_FOLGEN = new Set(['zustaendig', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
+const OHNE_FOLGEN = new Set(['zustaendig', 'beitragReminder', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;
@@ -581,7 +580,7 @@ function vorladeAnfragen(b, seite) {
     mitglieder: () => [['mitglieder', { alle: true, ansicht: 'obmann' }], ['probeListe']],
     obmann: () => [['obmann'], ['praeFreigaben', { neu: false }, 90000], ['trainergehalt']],
     finanzen: () => [['finanzen', {}, 60000], ['antraege']],   // 0.9.48: eine Antwort für alle Finanz-Reiter
-    'fin-beitrag': () => [['finanzen', {}, 60000], ['beitraegeOffen']],
+    'fin-beitrag': () => (bereichAktiv(b) === 'mixed' ? [] : [['finanzen', {}, 60000]]).concat([['beitraegeOffen']]),
     'fin-camp': () => [['finanzen', {}, 60000], ['kassaCamp'], ['campPlan']],
     ferien: () => [['ferienplan']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
@@ -863,6 +862,7 @@ const SEITEN = {
 [['fin-beitrag', 'Beiträge & Camp'], ['fin-camp', 'Camp']].forEach(([k, titel]) => {
   SEITEN[k] = { titel, nichtAlsStart: true, sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen(k), laden: () => finanzenLaden(k) };
 });
+bereicheEinrichten(SEITEN);   // 0.9.123 (bereich.js)
 // 0.9.46: Fanshop – eine Seite je Edition, seit 0.9.86 hinter einem einzigen Reiter mit Auswahlfeld (Daten und Darstellung in fanshop.js); 0.9.52: nur für freigeschaltete Personen
 // 0.9.94 (Basti 25.12.): nur noch in den Ansichten Mitglied und Fan – Trainer:in, Obmann und Kassier haben ihn über ihre Ansicht Mitglied
 const SHOP_ANSICHTEN = ['spieler', 'fan'];
@@ -994,11 +994,13 @@ function profilKnopf(b) {
 }
 
 function ansichtWaehlen(v) {
-  if (v === ansicht(benutzer)) return;
+  const karten = v === 'obmann' && !(typeof tour !== 'undefined' && tour);   // 0.9.123: zwei Bereiche (bereich.js), nur die Anleitung führt ohne Umweg hin
+  if (v === ansicht(benutzer)) { if (karten) bereichKarten(); return; }
   schreiben('usce.ansicht', v);
   const seite = (location.hash || '').slice(1).split('/')[0];   // 0.9.91: Als Fan gibt es die Seite nicht → Start, sonst spränge der Link gleich zurück zum Kind
   if (v === 'fan' && benutzer.eltern && SEITEN[seite] && !SEITEN[seite].sichtbar(benutzer)) history.replaceState(null, '', '#start');
   appZeigen(benutzer);
+  if (karten) bereichKarten();
 }
 
 /**
@@ -1104,6 +1106,7 @@ function ansichtStapel(bar, liste, jetzt) {
 function ansichtZumLink(b) {
   const roh = (location.hash || '').slice(1).split('/')[0], name = (FRUEHERE_REITER[roh] || roh).split('/')[0];
   if (!name || !SEITEN[name] || istGast(b) || b.gesperrt || SEITEN[name].sichtbar(b)) return;
+  if (ansicht(b) === 'obmann' && seiteSichtbarIn(b, name, 'obmann')) return;   // 0.9.123: nur der andere Bereich, das macht seiteZeichnen
   const v = ANSICHTEN.find((x) => x !== 'fan' && ansichtMoeglich(b, x) && seiteSichtbarIn(b, name, x));
   if (v) schreiben('usce.ansicht', v);
 }
@@ -1158,6 +1161,7 @@ function appZeigen(b) {
   ansichtLeiste(b);
   profilKnopf(b);   // 0.9.66
   kindLeiste(b);
+  bereichLeiste(b);   // 0.9.123
   seiteZeichnen();
   if (hatRolle(b, 'trainer')) setTimeout(regelPflichtPruefen, 1200);   // 0.9.14
   setTimeout(uebergabeVorbereiten, 2500);   // 0.9.32
@@ -1241,7 +1245,7 @@ const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sof
   rueck: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   vor: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'
 };
-const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', instagram: 'verein', obmann: 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
+const REITER_IKON = { termine: 'kalender', spieltage: 'kalender', start: 'verein', events: 'verein', live: 'verein', instagram: 'verein', obmann: 'finanzen', 'fin-beitrag': 'finanzen', prae: 'abrechnung', kader: 'team' };   // falls ein Stapel auf einen Reiter schrumpft
 function stapelIkon(k) {
   return `<svg class="st-ikon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${STAPEL_IKON[k] || STAPEL_IKON[REITER_IKON[k]] || STAPEL_IKON.verein}</svg>`;
 }
@@ -1283,6 +1287,7 @@ function reiterBild(k) {
 // Kurze Namen für die Taste unten (dort ist nur Platz für zwei Zeilen); oben in der Reiterleiste steht der volle Name
 const REITER_KURZ = { eingaben: 'Zusatz & Beleg', obmann: 'PRAE & Gehalt', hallen: 'Hallen & Ferien', 'fin-beitrag': 'Beiträge & Camp' };
 function reiterName(k) { if (k === 'spieltage' && benutzer && istFan(benutzer)) return 'Kalender';   // 0.9.63
+  if (k === 'fin-beitrag' && bereichAktiv(benutzer) === 'mixed') return SEITEN[k].titel;   // „Beiträge“, ohne Camp
   return REITER_KURZ[k] || SEITEN[k].titel.replace('Anwesenheit', 'Anwesen\u00adheit'); }
 
 /** Tasten der unteren Leiste: zuerst die Stapel (in ihrer Reihenfolge), dann die übrigen Reiter. */
@@ -1291,6 +1296,7 @@ function naviEintraege(b) {
   const a = ansicht(b), genutzt = new Set(), liste = [];
   (STAPEL[a] || []).forEach(([id, titel, seiten]) => {
     const da = seiten.filter((k) => reiter.includes(k) && !genutzt.has(k));
+    if (da.length === 1 && bereichAktiv(b) === 'mixed') { genutzt.add(da[0]); liste.push({ seite: da[0] }); }   // 0.9.123: einzelne Tasten behalten den Platz ihres Stapels
     if (da.length < 2) return;
     da.forEach((k) => genutzt.add(k));
     const zuletzt = lesen(`usce.stapel.${a}.${id}`);
@@ -1730,6 +1736,7 @@ function seiteZeichnen() {
   if (location.hash && benutzer.eltern && SEITEN[name] && ansicht(benutzer) === 'fan' && !SEITEN[name].sichtbar(benutzer) && seiteSichtbarIn(benutzer, name, 'spieler')) {
     schreiben('usce.ansicht', 'spieler'); appZeigen(benutzer); return;
   }
+  if (bereichZumLink(name)) return;   // 0.9.123 (bereich.js)
   if (!SEITEN[name] || !SEITEN[name].sichtbar(benutzer)) name = 'start';
   naviAktiv(name);   // 0.9.18: Stapel
   if ($('profilKnopf')) { $('profilKnopf').classList.toggle('aktiv', name === 'profil'); if (name === 'profil') $('profilKnopf').setAttribute('aria-current', 'page'); else $('profilKnopf').removeAttribute('aria-current'); }
@@ -1887,9 +1894,10 @@ async function newsLaden(b) {
   const zeichne = (r) => {
     if (!$('startNews')) return;
     newsDaten = r;
-    aufgabenZeichnen(darf && r ? r.aufgaben : null);
+    const w = bereichAktiv(b);
+    aufgabenZeichnen(darf && r ? (w && r.aufgabenJe && r.aufgabenJe[w]) || r.aufgaben : null);   // 0.9.123: je Bereich, ältere Server schicken nur alles
     vertretungZeichnen(a === 'trainer' && r ? r.vertretung : null, b);
-    const liste = instaNurHinweis((r && r.news) || []);
+    const liste = instaNurHinweis((r && r.news) || []).filter((n) => !n.fuer || n.fuer === 'Alle' || nurMixed(n.fuer));
     if (!liste.length && !darf) { ziel.innerHTML = ''; return; }
     ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2>
         ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
@@ -2728,8 +2736,9 @@ function isoVon(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).pad
 
 function alleTermine(r) { return (r.rueckblick || []).concat(r.termine || []); }
 
-/** 0.9.73 (Basti 23.12.): Standardtrainings, die nur wegen der Ferien entfallen, werden nirgends angezeigt. Feiertage, Hallensperren und Absagen von Hand bleiben sichtbar. */
-const ohneFerienAusfall = (liste) => (liste || []).filter((t) => !(t.status === 'entfällt' && /^Ferien: /.test(t.grund || '')));
+/** 0.9.73 (Basti 23.12.): Standardtrainings, die nur wegen der Ferien entfallen, werden nirgends angezeigt. Feiertage, Hallensperren und Absagen von Hand bleiben sichtbar.
+ *  0.9.123: Im Bereich Mixed des Obmanns stehen nur die Termine von Mixed und Hobby. */
+const ohneFerienAusfall = (liste) => (liste || []).filter((t) => !(t.status === 'entfällt' && /^Ferien: /.test(t.grund || '')) && nurMixed(t.kader || t.training));
 
 function termineNachTag(r) {
   const m = {};
@@ -3020,7 +3029,7 @@ function termineLaden(b) {
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
     const sicht = terminSicht();
-    const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
+    const titel = a === 'obmann' ? (bereichAktiv(b) === 'mixed' ? 'Mixed und Hobby' : 'Alle Trainings') : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const detailId = seitenZusatz;
     if (detailId) {
       const t = alleTermine(r).find((x) => x.id === detailId);
@@ -3052,7 +3061,7 @@ function termineLaden(b) {
         : `<h2>${titel}</h2>`;
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
-      ziel.innerHTML = `${mitAktionen ? anfragenKarte(r, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
+      ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
           ${sichtUmschalter(sicht)}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
@@ -3914,7 +3923,7 @@ async function mitgliederLaden(b) {
   const trainer = ansicht(b) !== 'obmann';
   const seite = $('seite').dataset.seite;
   const nr = ++mitgliederAnfrage;
-  const r = await api('mitglieder', Object.assign({ token: lesen(SPEICHER.token) }, trainer ? { kader: mitgliederKader, ansicht: 'trainer' } : { alle: true, ansicht: 'obmann' }));
+  const voll = await api('mitglieder', Object.assign({ token: lesen(SPEICHER.token) }, trainer ? { kader: mitgliederKader, ansicht: 'trainer' } : { alle: true, ansicht: 'obmann' })), r = voll.ok ? bereichMitglieder(voll) : voll, nurMx = !trainer && bereichAktiv(b) === 'mixed';   // 0.9.123: r = nur der offene Bereich
   if ($('seite').dataset.seite !== seite || nr !== mitgliederAnfrage) return;   // inzwischen weitergeblättert / neuere Anfrage
   const ziel = $('mitgliederInhalt');
   if (!ziel) return;
@@ -4009,13 +4018,15 @@ async function mitgliederLaden(b) {
       f.querySelector('.familie-trennen').addEventListener('click', () => los(true));
     });
   };
-  ziel.innerHTML = `${mg ? mg.offen : ''}${anmeldungen}${eltern}${einkauf}${gemeldet}${mg ? mg.kader : `<section class="karte"><h2>Meine Kader</h2>
+  ziel.innerHTML = `${bereichRestHtml(r)}${mg ? mg.offen : ''}${anmeldungen}${eltern}${einkauf}${gemeldet}${mg ? mg.kader : `<section class="karte"><h2>Meine Kader</h2>
       <div class="kader-liste">${knoepfe || '<p class="hinweis">Keine Kader gefunden.</p>'}</div></section>${liste}`}
-      ${r.obmann ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
+      ${r.obmann && !nurMx ? `<section class="karte" id="zugaengeKarte"><h2>Zugänge prüfen</h2>
         <p class="hinweis klein">Vergleicht App-Benutzer mit der Mitgliederliste (nur lesen, ändert nichts).</p>
         <button type="button" class="knopf knopf-leise knopf-klein" id="knopfZugaenge">Jetzt prüfen</button><div id="zugaengeErgebnis"></div></section>` : ''}
-      ${r.obmann && !nurLesendObmann(benutzer) ? abgleichKarteHtml() : ''}
-      ${r.obmann ? '<div id="verteilerInhalt"></div>' : ''}`;
+      ${r.obmann && !nurMx && !nurLesendObmann(benutzer) ? abgleichKarteHtml() : ''}
+      ${r.obmann && !nurMx ? '<div id="verteilerInhalt"></div>' : ''}`;
+  const andere = ziel.querySelector('[data-anderer-bereich]');
+  if (andere) andere.addEventListener('click', () => bereichOeffnen(andere.dataset.andererBereich));
   const kz = $('knopfZugaenge');
   if (kz) kz.addEventListener('click', async () => {
     const z = $('zugaengeErgebnis');
@@ -4037,7 +4048,7 @@ async function mitgliederLaden(b) {
   if (ad) ad.addEventListener('change', () => { if (ad.files[0]) abgleichStarten(ad.files[0], b); ad.value = ''; });
   if (mg) {   // Bilder erst laden, wenn eine Karte offen ist
     ziel.querySelectorAll('.fin-klapp').forEach((k) => { if (k.open) bilderLaden(k); k.addEventListener('toggle', () => { if (k.open) bilderLaden(k); }); });
-    const oeffnen = (x) => mgMenue(x, r, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
+    const oeffnen = (x) => mgMenue(x, voll, b, x.reakt && x.reakt.wartet ? '' : inhalt(x.m), inhaltBinden);
     ziel.querySelectorAll('[data-person]').forEach((k) => k.addEventListener('click', () => oeffnen(personen[k.dataset.person])));
     mgBereicheBinden(ziel, r, oeffnen);   // 0.9.118
     const neu = mgOeffnen ? personen.findIndex((x) => x.m.id === mgOeffnen) : -1;   // 0.9.115
@@ -4096,9 +4107,9 @@ async function mitgliederLaden(b) {
     mitgliederLaden(b);
   }));
   inhaltBinden(ziel);
-  if (r.obmann) {
+  if (r.obmann && !nurMx) {   // Werkzeuge für den ganzen Verein stehen nur im ersten Bereich
     verteilerLaden();
-    if ($('anmeldungImport') && !$('anmImportDatei')) anmeldungImportKarte(r.kaderListe.map((k) => k.name));
+    if ($('anmeldungImport') && !$('anmImportDatei')) anmeldungImportKarte(voll.kaderListe.map((k) => k.name));
     if ($('kartenAnlegen') && !$('formKarten')) kartenAnlegenKarte();
   }
 }
@@ -4348,7 +4359,8 @@ async function probeLaden() {
   if (!$('probeKarte')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { inhalt.innerHTML = `<p class="meldung fehler">${esc(r.text || 'Nicht geladen.')}</p>`; return; }
-  const kaderWahl = (name, gewaehlt) => `<div class="auswahl-gitter">${r.kaderListe.map((k) => `<label class="auswahl"><input type="checkbox" name="${name}" value="${esc(k)}"${(gewaehlt || []).indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
+  const w = bereichAktiv(benutzer), kaderDa = r.kaderListe.filter((k) => bereichPasst([k], w)), leute = r.liste.filter((p) => bereichPasst(p.kader, w));   // 0.9.123
+  const kaderWahl = (name, gewaehlt) => `<div class="auswahl-gitter">${[...new Set(kaderDa.concat(gewaehlt || []))].map((k) => `<label class="auswahl"><input type="checkbox" name="${name}" value="${esc(k)}"${(gewaehlt || []).indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
   const person = (p) => {
     if (p.status === 'offen' || p.status === 'Schnupper-QR') {
       const qr = p.status === 'Schnupper-QR';
@@ -4376,7 +4388,7 @@ async function probeLaden() {
     </form>
     <div id="qrAnzeige"></div>` : ansicht(benutzer) === 'trainer' ? `<p class="hinweis klein">QR-Code zum Schnuppern zeigen, gilt für beliebig viele. Nach ${r.anzahl} Trainings kommt die Anmeldung, der Obmann bestätigt sie.</p>
     <button type="button" class="knopf" id="knopfSchnupper">Anmeldung Schnupperer</button><div id="schnupperInhalt"></div>` : '') + `
-    ${r.liste.length ? `<h3 class="tag">Eingeladen</h3><ul class="probe-liste">${r.liste.map(person).join('')}</ul>` : ''}`;
+    ${leute.length ? `<h3 class="tag">Eingeladen</h3><ul class="probe-liste">${leute.map(person).join('')}</ul>` : ''}`;
   if ($('knopfSchnupper')) $('knopfSchnupper').addEventListener('click', schnupperKarte);
   const fe = $('formEinladung');
   if (fe) fe.addEventListener('submit', async (e) => {
@@ -5970,7 +5982,7 @@ function beitraegeEntwuerfeZeigen(mails, ziel = $('beitraegeEntwuerfe')) {
 function seiteFinanzen(k) {
   const kopf = '<div id="finKopf"><section class="karte"><p class="hinweis">Wird geladen …</p></section></div>';
   if (k === 'fin-camp') return `<div id="campAnlegen"></div>${kopf}<div id="finCamp"></div>`;   // campAnlegen: Platz fürs Anlegen und Ausschreiben des Camps
-  if (k === 'fin-beitrag') return `${kopf}<div id="beitraegeOffen"></div>`;
+  if (k === 'fin-beitrag') return `${bereichAktiv(benutzer) === 'mixed' ? '' : kopf}<div id="beitraegeOffen"></div>`;   // 0.9.123: Finanzen nur im ersten Bereich
   return `${kopf}<div id="finRest"></div><div id="antraegeObmann"></div>`;
 }
 
@@ -5996,6 +6008,7 @@ function finanzenLaden(k) {
   if (k === 'finanzen') antraegeLaden($('antraegeObmann'), 'obmann');
   if (k === 'fin-beitrag') beitraegeOffenLaden();
   if (k === 'fin-camp') { kassaCampLaden('finCamp'); campAnlegenLaden(); }   // 0.9.88: camp.js
+  if (!$('finKopf')) return;
   datenLaden('finanzen', 'finanzen', {}, (r, ausGeraet, fehler) => {
     if (!$('finKopf')) return;
     if (!r) { $('finKopf').innerHTML = fehlerKarte(fehler); return; }
@@ -6353,7 +6366,7 @@ function beitraegeOffenLaden() {
     const ziel = $('beitraegeOffen');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    const aktuell = () => beitraegeAktuell(r.liste);
+    const alleOffen = () => beitraegeAktuell(r.liste), aktuell = () => alleOffen().filter((x) => bereichPasst(x.kader, bereichAktiv(benutzer)));   // 0.9.123
     const kopfText = (l) => (l.length ? `${l.length} ${l.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${esc(euro(l.reduce((s, x) => s + x.offen, 0)))}` : 'nichts offen');
     const gruppenText = (g) => `${g.leute.length} · ${esc(euro(g.summe))}`, mailText = (n) => `Alle per E-Mail erinnern (${n})`;
     const zeichnen = () => {
@@ -6367,7 +6380,8 @@ function beitraegeOffenLaden() {
         <p class="meldung" role="status" aria-live="polite"></p></form>
       <div id="beitraegeEntwuerfe"></div>` : ''}
       <p class="hinweis klein">Fällig laut „Beitrag laut Finanzen“ und noch nicht abgehakt (2. Semester erst ab März). Sonderregelung zählt nicht.</p>` : '<p class="hinweis">Alle fälligen Beiträge sind abgehakt.</p>'}
-      ${standZeile(r, ausGeraet)}`, { gold: true });
+      ${standZeile(r, ausGeraet)}`, { gold: true }) + beitragMixedKarte(alleOffen(), r);
+      beitragReminderBinden(r, zeichnen);
       const f = $('formBeitraege');
       if (f) f.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -6448,7 +6462,7 @@ function sitzungBeenden(text) {
   if (benutzer) anmHinweis = '';
   if (anmMail) { schreiben(SPEICHER.email, anmMail); anmHinweis = `Deine Anmeldung ist bearbeitet. Bitte melde dich mit ${anmMail} an, der Code kommt per E-Mail. Klappt das nicht, frag kurz beim Obmann nach.`; }
   if (text && anmHinweis) text = anmHinweis;   // „ich“ und „gast“ melden das Ende oft beide, der Hinweis bleibt stehen
-  schreiben(ANM_MAIL, null);
+  schreiben(ANM_MAIL, null); schreiben(BEREICH_WAHL, null);
   schreiben(SPEICHER.token, null);
   schreiben(SPEICHER.benutzer, null);
   datenLoeschen();
@@ -6710,7 +6724,10 @@ function anwesenheitLaden(kader) {
 }
 
 function anwZeichnen(ziel, r, ausGeraet, gefragt) {
-  const gewaehlt = lesen('usce.anwKader') || r.kader || '', knoepfe = (r.kaderListe || []).map((k) => `<button type="button" class="chip" data-anw-kader="${esc(k.name)}">${esc(k.name)}${k.pflicht ? ' 📝' : ''}</button>`).join('') || '<span class="hinweis">Keine Kader mit Mitgliedern gefunden.</span>';
+  if (bereichAktiv(benutzer) === 'mixed') r = Object.assign({}, r, { kaderListe: (r.kaderListe || []).filter((k) => nurMixed([k.name])) });   // 0.9.123
+  let gewaehlt = lesen('usce.anwKader') || r.kader || '';
+  if (bereichAktiv(benutzer) === 'mixed' && r.kaderListe.length && !r.kaderListe.some((k) => k.name === gewaehlt)) gewaehlt = r.kaderListe[0].name;
+  const knoepfe = (r.kaderListe || []).map((k) => `<button type="button" class="chip" data-anw-kader="${esc(k.name)}">${esc(k.name)}${k.pflicht ? ' 📝' : ''}</button>`).join('') || '<span class="hinweis">Keine Kader mit Mitgliedern gefunden.</span>';
   if (!$('anwErgebnis')) ziel.innerHTML = `<section class="karte"><h2>Anwesenheit</h2><div class="chip-reihe" id="anwKader" role="group" aria-label="Kader wählen"></div>
       <p class="hinweis klein">Gezählt aus den Zu- und Absagen in der App: zugesagt = teilgenommen, abgesagt mit Grund „Krank“ = krank, keine Antwort = abwesend ohne Grund. Die Auswertung ist nach jedem Training sofort aktuell.<span id="anwPflicht" hidden> 📝 An-/Abmeldepflicht mit Begründung.</span></p></section><div id="anwErgebnis"></div>`;
   const leiste = $('anwKader'), feld = $('anwErgebnis');
@@ -7643,10 +7660,12 @@ function buffetAmSpieltag(x, orga, heute) {
 async function spieltageLaden() {
   const ziel = $('stInhalt');
   if (istFan(benutzer)) { fanKalenderLaden(); return; }   // 0.9.63
-  const r = await api('spieltage', { token: lesen(SPEICHER.token) });
+  let r = await api('spieltage', { token: lesen(SPEICHER.token) });
   if (!$('stInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  const mixed = bereichAktiv(benutzer) === 'mixed';
+  if (mixed) r = Object.assign({}, r, { spieltage: r.spieltage.filter((st) => nurMixed(st.kader)) });   // 0.9.123
   const heute = isoVon(new Date()), monate = {};
   r.spieltage.forEach((st) => { const m = st.datum.slice(0, 7); (monate[m] = monate[m] || []).push(st); });
   // 0.9.34: Heute-Linie zwischen dem letzten vergangenen und dem nächsten Spieltag
@@ -7661,7 +7680,7 @@ async function spieltageLaden() {
       <div class="st-live">${liveKnoepfe(st, st.darfLive && st.datum >= heute.slice(0, 8) + '01')}${st.heim ? buffetAmSpieltag(st, r.buffetOrga, heute) : ''}</div></li>`;
   const ohneNaechsten = r.spieltage.length && !naechster;
   ziel.innerHTML = `<section class="karte"><div class="st-kopf"><h2>Spieltage</h2>${r.spieltage.length ? '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>' : ''}</div>
-      <p class="hinweis klein">Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
+      <p class="hinweis klein">${mixed ? 'Spieltage von Mixed und Hobby' : 'Alle Spieltage aller Kader'} – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).</p>
       ${r.darfEintragen && r.auswahl ? `<button type="button" class="pb-knopf mx-plus" id="stNeu">${ikon('plus', 20)} Spieltag</button>` : ''}
       ${Object.keys(monate).length ? Object.keys(monate).map((m) => `<h3 class="tag" id="st-${m}">${MONATE_LANG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h3><ul class="st-liste">${monate[m].map(eintrag).join('')}</ul>`).join('') : '<p class="hinweis">Noch keine Spieltage.</p>'}
       ${ohneNaechsten ? `<ul class="st-liste">${heuteLinie}</ul>` : ''}
@@ -8300,10 +8319,11 @@ function trikotOhneGruppe(r) {
 
 async function trikotLaden() {
   const ziel = $('trInhalt');
-  const r = await api('trikot', { token: lesen(SPEICHER.token) });
+  let r = await api('trikot', { token: lesen(SPEICHER.token) });
   if (!$('trInhalt')) return;
   if (r.fehler === 'SITZUNG') { sitzungBeenden(r.text); return; }
   if (!r.ok) { ziel.innerHTML = fehlerKarte(r.text || 'Nicht geladen.'); return; }
+  r = bereichTrikot(r, ziel);   // 0.9.123 (bereich.js)
   const antraege = r.darfVerwalten ? r.gruppen.flatMap((g) => g.varianten.filter((v) => v.status === 'antrag').map((v) => ({ v, g }))) : [];
   ziel.innerHTML = `${trikotBestaetigenKarte(r)}<section class="karte"><h2>Trikots</h2>
       <p class="hinweis klein">${r.darfVerwalten ? 'Je Trikot-Gruppe 2–4 Varianten zur Wahl. Mitglieder stimmen im Profil ab, wählen Nummer und (falls vorgegeben) Größe. Ersatz-Nummern vergibst du oder die Trainer:in.'

@@ -241,6 +241,16 @@ function appObmannFuer_(kader, zust) {
   return an.filter(function (e, j) { return an.indexOf(e) === j; });
 }
 
+// ── 0.9.123 (Basti 27.12.): Die Ansicht Obmann hat zwei Bereiche: 'damen' (Nachwuchs und Damen, Philipp) und 'mixed' (Mixed und Hobby, Basti) ──
+/** Gehört etwas mit diesen Kadern in den Bereich? Ohne (bekannten) Kader in beide. Gleich wie bereichPasst in bereich.js. */
+function appBereichPasst_(kader, bereich) {
+  var l = appListe_(Array.isArray(kader) ? kader.join(',') : kader).filter(function (k) { return !APP_KEIN_KADER_RE.test(k); });
+  return !l.length || l.some(function (k) {
+    var b = appKaderBereich_(k);
+    return b === 'mixed' ? bereich === 'mixed' : b === 'nachwuchs' || b === 'erwachsen' ? bereich === 'damen' : true;
+  });
+}
+
 /** Menü › Benachrichtigungen (nur Obleute): Zuständigkeit lesen, mit a.bereich und a.mails ändern. */
 function appZustaendigkeit_(b, a) {
   if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
@@ -2572,7 +2582,11 @@ function appNews_(b, a) {
   if (modus === 'obmann' && !aufgaben) { try { liste = appTrikotNews_(o).concat(liste); } catch (x) { console.error('Trikot-News: ' + (x && x.stack || x)); } }   // 0.9.74
   try { liste = appLiveNews_(o).concat(liste); } catch (x) { console.error('Live-News: ' + (x && x.stack || x)); }   // 0.9.16
   var r = { ok: true, news: liste.slice(0, 20), darfBearbeiten: modus === 'obmann' };
-  if (aufgaben) r.aufgaben = appAufgaben_(o);
+  if (aufgaben) {
+    var roh = appAufgabenRoh_(o);
+    r.aufgaben = appAufgabenListe_(roh);
+    r.aufgabenJe = { damen: appAufgabenListe_(roh, 'damen'), mixed: appAufgabenListe_(roh, 'mixed') };   // 0.9.123
+  }
   if (modus === 'trainer') { try { var vt = appVertretungFuer_(o, b); if (vt.length) r.vertretung = vt; } catch (x) { console.error('Vertretung: ' + (x && x.stack || x)); } }
   if (r.darfBearbeiten) r.kaderListe = Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de'); });
   return r;
@@ -8186,50 +8200,62 @@ function appSperrenUngeprueft_(o) {
   });
 }
 
-/** → [{ art, anzahl, titel, text, link }], nur was wirklich offen ist. Ein Fehler in einem Punkt lässt die anderen stehen. */
-function appAufgaben_(o) {
+/** Rohdaten für „Zu erledigen“: [{ art, eins, viele, link, liste: [{ text, link, kader, nur }] }]. Ein Fehler in einem Punkt lässt die anderen stehen. */
+function appAufgabenRoh_(o) {
   var out = [], bis = appIso_(new Date(appHeute_().getTime() + APP_AUFGABEN_TAGE * 86400000)), hIso = appIso_(appHeute_());
-  var kurz = function (l) { return l.slice(0, 3).join(', ') + (l.length > 3 ? ' und ' + (l.length - 3) + ' weitere' : ''); };
   var tag = function (t) { return t.training + ' (' + appTagKurz_(appDatum_(t.datum)) + ' ' + t.beginn + ')'; };
   var punkt = function (art, eins, viele, link, holen) {
-    try {
-      var l = holen();
-      if (l.length) out.push({ art: art, anzahl: l.length, titel: l.length === 1 ? eins : l.length + ' ' + viele, text: kurz(l.map(function (x) { return x.text; })), link: l.length === 1 && l[0].link || link });
-    } catch (x) { console.error('Aufgaben ' + art + ': ' + (x && x.stack || x)); }
+    try { out.push({ art: art, eins: eins, viele: viele, link: link, liste: holen() }); }
+    catch (x) { console.error('Aufgaben ' + art + ': ' + (x && x.stack || x)); }
   };
   punkt('anfrage', 'Termin bestätigen', 'Termine bestätigen', '#termine', function () {   // 0.9.113
-    return appAnfragen_(o).filter(appAnfrageOffen_).map(function (x) { return { text: x.d.training + ' (' + appAnfrageText_(x.d) + ') von ' + x.wer }; });
+    return appAnfragen_(o).filter(appAnfrageOffen_).map(function (x) { return { text: x.d.training + ' (' + appAnfrageText_(x.d) + ') von ' + x.wer, kader: x.d.kader }; });
   });
   var offen = [];
   punkt('vertretung', 'Vertretung gesucht', 'Vertretungen gesucht', '#termine', function () {
     offen = appVertretungOffen_(o);
-    return offen.map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id) }; });
+    return offen.map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id), kader: t.kader }; });
   });
   punkt('leitung', 'Training ohne Leitung', 'Trainings ohne Leitung', '#termine', function () {
     var es = appBasis_('es', function () { return appEinsaetze_(o); });
     return appTermineRoh_(o).filter(function (t) {
       return t.datum >= hIso && t.datum <= bis && t.status === 'geplant' && !t.mixedApp && !t.haupt && !(es[t.id] && es[t.id].gefuehrtVon) && !appSpielerTraining_(t) && !appTerminBegonnen_(t) && !offen.some(function (x) { return x.id === t.id; });
-    }).map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id) }; });
+    }).map(function (t) { return { text: tag(t), link: '#termine/' + encodeURIComponent(t.id), kader: t.kader }; });
   });
   punkt('sperre', 'Training wegen Hallensperre melden', 'Trainings wegen Hallensperre melden', '#hallen', function () {
-    return appSperrFolgenRoh_(o).filter(function (t) { return t.datum <= bis; }).map(function (t) { return { text: tag(t) }; });
+    return appSperrFolgenRoh_(o).filter(function (t) { return t.datum <= bis; }).map(function (t) { return { text: tag(t), kader: t.kader }; });
   });
   punkt('mailsperre', 'Hallensperre prüfen', 'Hallensperren prüfen', '#hallen', function () {
-    return appSperrenUngeprueft_(o).filter(function (s) { return s.d >= hIso; }).map(function (s) { return { text: s.halle + ' am ' + appTagKurz_(appDatum_(s.d)) }; });
+    return appSperrenUngeprueft_(o).filter(function (s) { return s.d >= hIso; }).map(function (s) { return { text: s.halle + ' am ' + appTagKurz_(appDatum_(s.d)), nur: 'damen' }; });
   });
-  punkt('prae', 'PRAE freigeben', 'PRAE freigeben', '#obmann', function () { return appPraeOffen_(o).map(function (x) { return { text: x.name + ' (' + APP_MONATE[x.monat - 1] + ')' }; }); });
-  punkt('zahlung', 'Zahlung bestätigen', 'Zahlungen bestätigen', '#mitglieder', function () { return appZahlungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' ' + appEuro_(x.betrag) }; }); });
-  punkt('anmeldung', 'Anmeldung bestätigen', 'Anmeldungen bestätigen', '#mitglieder', function () { return appAnmeldungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });   // 0.9.115
+  punkt('prae', 'PRAE freigeben', 'PRAE freigeben', '#obmann', function () { return appPraeOffen_(o).map(function (x) { return { text: x.name + ' (' + APP_MONATE[x.monat - 1] + ')', nur: 'damen' }; }); });   // PRAE und Hallen bleiben im ersten Bereich
+  punkt('zahlung', 'Zahlung bestätigen', 'Zahlungen bestätigen', '#mitglieder', function () { return appZahlungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' ' + appEuro_(x.betrag), kader: x.kader }; }); });
+  punkt('anmeldung', 'Anmeldung bestätigen', 'Anmeldungen bestätigen', '#mitglieder', function () { return appAnmeldungenOffen_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname, kader: x.kader }; }); });   // 0.9.115
   punkt('kader', 'Kader zuweisen', 'Mitgliedern einen Kader zuweisen', '#mitglieder', function () { return appOhneKader_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });   // 0.9.115
-  punkt('reaktiv', 'Reaktivierung abschließen', 'Reaktivierungen abschließen', '#mitglieder', function () { return appReaktiviert_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname }; }); });
-  punkt('eltern', 'Elternteil bestätigen', 'Eltern bestätigen', '#mitglieder', function () { return appElternAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kind }; }); });   // 0.9.91
-  punkt('shop', 'Einkauf freigeben', 'Eltern zum Einkaufen freigeben', '#mitglieder', function () { return appShopAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kinder.map(function (k) { return k.name; }).join(', ') }; }); });   // 0.9.102
+  punkt('reaktiv', 'Reaktivierung abschließen', 'Reaktivierungen abschließen', '#mitglieder', function () { return appReaktiviert_(o).map(function (x) { return { text: x.vorname + ' ' + x.nachname, kader: appOhnePlatzhalter_(x.kader).length ? x.kader : x.kaderAlt }; }); });
+  punkt('eltern', 'Elternteil bestätigen', 'Eltern bestätigen', '#mitglieder', function () { return appElternAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kind, kader: appKaderVon_(x.vorschlaege) }; }); });   // 0.9.91
+  punkt('shop', 'Einkauf freigeben', 'Eltern zum Einkaufen freigeben', '#mitglieder', function () { return appShopAnfragen_(o).map(function (x) { return { text: x.wer + ' von ' + x.kinder.map(function (k) { return k.name; }).join(', '), kader: appKaderVon_(x.kinder) }; }); });   // 0.9.102
   punkt('trikot', 'Trikot bestätigen', 'Trikots bestätigen', '#trikot', function () {
     var w = appTrikotWahlen_(o);
-    return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')' }; }) : [];
+    return w.some(appTrikotWartet_) ? appTrikotMeldungen_(appTrikotEinst_(), w, appMitgliederAlle_(o).liste).map(function (x) { return { text: x.vorname + ' ' + x.nachname + ' (Nr. ' + x.nummer + ')', kader: x.kader }; }) : [];
   });
   return out;
 }
+/** Kader aller Personen zusammen. Hat eine davon keinen, zählt der Eintrag für beide Bereiche. */
+function appKaderVon_(personen) {
+  var l = personen.map(function (p) { return p.kader || []; });
+  return l.some(function (k) { return !k.length; }) ? [] : [].concat.apply([], l);
+}
+
+/** → [{ art, anzahl, titel, text, link }], nur was wirklich offen ist. bereich = 'damen' | 'mixed' | '' (alles). */
+function appAufgabenListe_(roh, bereich) {
+  return roh.map(function (p) {
+    var l = p.liste.filter(function (x) { return !bereich || (x.nur ? x.nur === bereich : appBereichPasst_(x.kader, bereich)); }), t = l.map(function (x) { return x.text; });
+    return l.length ? { art: p.art, anzahl: l.length, titel: l.length === 1 ? p.eins : l.length + ' ' + p.viele, link: l.length === 1 && l[0].link || p.link,
+      text: t.slice(0, 3).join(', ') + (l.length > 3 ? ' und ' + (l.length - 3) + ' weitere' : '') } : null;
+  }).filter(Boolean);
+}
+function appAufgaben_(o) { return appAufgabenListe_(appAufgabenRoh_(o)); }
 
 
 // ───────────── 0.9.118 (Basti 27.12.): Beitrittsdatum – seit wann ist jemand im Verein? ─────────────

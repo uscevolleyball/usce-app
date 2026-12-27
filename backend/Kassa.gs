@@ -922,8 +922,37 @@ function appBeitraegeOffenListe_(o) {
 function appBeitraegeOffen_(b) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
   var liste = appBeitraegeOffenListe_(SpreadsheetApp.openById(APP.OBMANN_ID));
-  return { ok: true, kannAbhaken: !b.nurLesen, liste: liste.map(function (x) { var y = Object.assign({}, x); y.hatEmail = !!x.email; delete y.email; return y; }),
+  return { ok: true, kannAbhaken: !b.nurLesen, liste: liste.map(function (x) { var y = Object.assign({}, x); y.hatEmail = !!x.email; delete y.email; return y; }), reminder: appBeitragReminderStand_(),
     summe: Math.round(liste.reduce(function (s, x) { return s + x.offen; }, 0) * 100) / 100, stand: new Date().toISOString() };
+}
+
+// 0.9.123 (Basti 27.12.): Die Beiträge von Mixed und Hobby betreut der zuständige Obmann selbst. Sind dort viele offen, schickt ihm der andere
+// Obmann aus „Offene Mitgliedsbeiträge“ eine Push-Erinnerung. Höchstens einmal am Tag, gemerkt nur bei tatsächlich verschickter Nachricht.
+var APP_REMINDER_PROP = 'BEITRAG_REMINDER';
+function appBeitragReminderStand_() { var x = appJsonProp_(APP_REMINDER_PROP); return x.am ? { am: x.am, von: x.von, heute: x.am.slice(0, 10) === appIso_(appHeute_()) } : null; }
+
+function appBeitragReminder_(b) {
+  if (!appHatRolle_(b, 'obmann') || b.nurLesen) return appFehler_('ROLLE', 'Nur für den Obmann.');
+  var liste = appBeitraegeOffenListe_(SpreadsheetApp.openById(APP.OBMANN_ID)).filter(function (x) { return appListe_(x.kader).some(function (k) { return appKaderBereich_(k) === 'mixed'; }); });
+  if (!liste.length) return appFehler_('STATUS', 'Bei Mixed und Hobby ist gerade kein Beitrag offen.');
+  var z = appZustaendig_(), an = z.je.mixed.filter(function (e) { return e !== b.email; });
+  if (!an.length) return appFehler_('STATUS', 'Für Mixed und Hobby bist du selbst zuständig.');
+  var namen = z.obleute.filter(function (u) { return an.indexOf(u.email) >= 0; }).map(function (u) { return u.name.split(' ').pop(); }).join(' und ');
+  if (typeof pushKonto_ !== 'function' || !pushKonto_()) return appFehler_('PUSH', 'Nachrichten sind noch nicht eingerichtet.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var stand = appBeitragReminderStand_();
+    if (stand && stand.heute) return appFehler_('STATUS', 'Heute wurde schon erinnert (' + stand.am.slice(11) + ' Uhr). Morgen geht es wieder.');
+    var summe = liste.reduce(function (s, x) { return s + x.offen; }, 0), r;
+    try {
+      r = pushAnPersonen_(an, { titel: 'Offene Mitgliedsbeiträge', text: 'Bei Mixed und Hobby ' + (liste.length === 1 ? 'ist noch 1 Mitglied' : 'sind noch ' + liste.length + ' Mitglieder') + ' offen, zusammen ' + appEuro_(summe) + '. Erinnerung von ' + b.name.split(' ').pop() + '.',
+        url: './#fin-beitrag/mixed', tag: 'beitrag-reminder' });
+    } catch (x) { console.error('Reminder: ' + (x && x.stack || x)); r = { gesendet: 0, fehler: 1 }; }
+    if (!r.gesendet) return appFehler_('PUSH', r.fehler ? 'Die Nachricht konnte nicht zugestellt werden. Bitte später nochmals versuchen.' : 'Bei ' + namen + ' sind keine Benachrichtigungen eingeschaltet.');
+    appJsonPropSetzen_(APP_REMINDER_PROP, { am: Utilities.formatDate(new Date(), 'Europe/Vienna', "yyyy-MM-dd'T'HH:mm"), von: b.name });
+  } finally { lock.releaseLock(); }
+  return { ok: true, text: 'Erinnerung an ' + namen + ' geschickt.', reminder: appBeitragReminderStand_() };
 }
 
 /** Erinnerungsmails je E-Mail-Adresse (Geschwister zusammen); nichts wird gesendet. */
