@@ -174,6 +174,7 @@ const THEMEN = [
     text: ['Im <strong>Profil</strong> steht je Trikot deines Kaders eine Karte 👕: Variante antippen (die Mehrheit im Kader entscheidet), Trikotnummer wählen und – falls vorgegeben – die Größe. Speichern.',
       'Jede Nummer gibt es je Trikot nur einmal; schon vergebene fehlen in der Liste. ',
       '<strong>Du hast schon ein Trikot?</strong> Gib in der Mitgliedskarte unter „Trikot“ die Nummer ein, die draufsteht, und tippe auf „Übermitteln“. Sobald der Obmann sie bestätigt, gilt das Trikot als bezahlt.',
+      '<strong>Damen und Mixed:</strong> 1LLD, 2LLD, 3LLD, 1LL Mixed und 2LL Mixed haben eigene Trikots. Spielst du in mehreren dieser Teams, bekommst du eines je Team. In der Mitgliedskarte stehen sie untereinander, jedes mit eigener Nummer.',
       'Ersatznummern (z. B. 40–59, ohne Namen am Trikot) vergeben nur Obmann oder Trainer:in. Eltern mit mehreren Kindern sehen je Kind eine Karte.'],
     tour: [{ seite: 'profil', ziel: '.beitrag.trikot', text: 'Schon ein Trikot? Nummer eingeben und auf „Übermitteln“ tippen. Hier siehst du auch, ob der Obmann es bestätigt hat.' },
       { seite: 'profil', ziel: '.tr-profil', text: 'Variante wählen, Nummer und Größe eintragen – Speichern.' }] },
@@ -323,9 +324,10 @@ const THEMEN = [
       'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Alle Mitglieder je Kader. Karte antippen, dann die Person.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
-    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14/U16/U18 LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
+    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14/U16/U18 LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD · 1LL Mixed · 2LL Mixed. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
       'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
       '<strong>Trikots bestätigen</strong>: Hat ein Mitglied schon ein Trikot, übermittelt es seine Nummer. Oben im Reiter Trikot tippst du auf <strong>Bestätigen</strong> (gilt dann als bezahlt) oder <strong>Ablehnen</strong>. Auch Nummern, die Trainer:innen bisherigen Mitgliedern neu eintragen, stehen dort. Trägst du selbst eine Nummer ein, gilt sie als bestätigt.',
+      '<strong>Mehrere Trikots</strong>: 1LL Mixed und 2LL Mixed haben je ein eigenes Trikot. Wer auch bei den Damen oder in beiden Mixed-Teams spielt, ist in der Nummernvergabe mit „2 Trikots“ und der Nummer im anderen Team markiert.',
       '<strong>Sponsoren</strong>: Logo hochladen, „Pflicht“ anhaken = muss auf jedes Trikot.',
       'Unter „Gruppe bearbeiten“ Trainer:innen freischalten, die eigene Designs einreichen dürfen. Ihr Antrag erscheint oben als 📝 und in der Gruppe – <strong>Freigeben</strong> oder <strong>Ablehnen</strong> mit Grund.',
       '<strong>Nummern</strong>: in der Liste je Person Nummer eintragen und ✓ – auch Ersatznummern. Jede Nummer gibt es je Gruppe nur einmal.',
@@ -781,7 +783,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.116', woche: '2026-12-21', punkte: [
+  { version: '0.9.117', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Fanshop: Kinder setzen Artikel auf ihre Wunschliste. Mama und Papa sehen die Wünsche oben in ihrem eigenen Fanshop (noch ohne Bestellung).', thema: 'fanshop' },
     { kapitel: 'grund', text: 'Für Eltern: Die App fragt neue Mitglieder jetzt, wem die E-Mail-Adresse gehört. Mama und Papa bekommen eine eigene Fan-Ansicht und wechseln oben zum Profil ihres Kindes. Du bist schon dabei? In der Anleitung ganz oben auf „Einführung nochmal starten“ tippen.', thema: 'einstieg' },
     { kapitel: 'grund', text: 'Instagram-Storys: Hat der Verein eine neue Story, siehst du ganz oben einen runden Kreis. Antippen, und sie öffnet sich groß in der App. Die Beiträge findest du jetzt nur noch im Reiter Instagram, in den News steht 3 Tage lang ein Hinweis.', thema: 'instagram' },
@@ -804,6 +806,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Fehlt deine Antwort, erinnert dich eine Nachricht am Nachmittag vor der Anmeldefrist. Fällt ein Training aus, erfährst du es jetzt auch als Nachricht. Benachrichtigungen schaltest du im Menü ☰ ein.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Späte Absagen: Warst du angemeldet und sagst in den letzten 12 Stunden vor dem Training ab, gib bitte einen Grund an. Der Tipp auf den Grund reicht.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Teamevents deiner Trainer:innen stehen jetzt bei deinen Terminen. Du bekommst eine Einladung als Benachrichtigung und sagst im Termin wie gewohnt zu oder ab.', thema: 'zusagen' },
+    { kapitel: 'spieler', text: 'Du spielst bei den Damen und im Mixed? Dann bekommst du zwei Trikots. Im Profil siehst du beide, jedes mit eigener Nummer.', thema: 'trikot' },
     { kapitel: 'spieler', text: 'Du hast schon ein Trikot? Gib im Profil deine Nummer ein und tippe auf „Übermitteln“. Der Obmann bestätigt es dir.', thema: 'trikot' },
     { kapitel: 'spieler', text: 'Je nach Trainer:in bist du bei Terminen jetzt automatisch zugesagt und musst nur absagen, wenn du nicht kommst. Das steht dann im Termin bei den Knöpfen.', thema: 'zusagen' },
     { kapitel: 'spieler', text: 'Social Media: Trag deine Konten freiwillig im Profil ein. Andere sehen nur Symbol und Kontonamen.', thema: 'profil' },
@@ -833,6 +836,7 @@ const NEU_IN = [
     { kapitel: 'obmann', text: 'Termine bestätigen: Bezahlte Termine und Serien von Trainer:innen gibst du jetzt frei, im Reiter Termine ganz oben. Bis dahin stehen sie grau im Kalender, danach bekommt der Kader eine Nachricht.', thema: 'o-uebersicht' },
     { kapitel: 'obmann', text: 'Neu auf Start: „Zu erledigen“ sammelt alles, was auf dich wartet, z. B. PRAE, Zahlungen, Trikots und Trainings ohne Leitung. Ein Tipp führt direkt hin.', thema: 'o-uebersicht' },
     { kapitel: 'obmann', text: 'Hallensperren: Nach dem Eintragen siehst du die betroffenen Trainings, verlegst sie in eine freie Halle oder lässt sie entfallen und benachrichtigst alle Betroffenen mit einem Tipp.', thema: 'o-hallen' },
+    { kapitel: 'obmann', text: 'Trikot: 1LL Mixed und 2LL Mixed haben je eine eigene Trikot-Gruppe. Wer in mehreren Teams spielt, z. B. Damen und Mixed, ist in der Nummernvergabe mit „2 Trikots“ markiert.', thema: 'o-trikot' },
     { kapitel: 'obmann', text: 'Trikot: Gemeldete vorhandene Trikots bestätigst du jetzt oben im Reiter Trikot.', thema: 'o-trikot' },
     { kapitel: 'obmann', text: 'Du kannst jetzt jedes Training absagen und die Absage zurücknehmen. Die Trainerdateien aller Beteiligten laufen automatisch mit, auch bei Änderungen im Sheet.', thema: 'o-trainings' },
     { kapitel: 'obmann', text: 'Ferienplan unter Kalender → „Hallen & Ferien“: Ferientrainings mit „+“ eintragen, Tag, Uhrzeit, Halle und Haupttrainer:in festlegen. Feiertage sind gesperrt. Auch Hobby Kraiwiesen lässt sich eintragen. Mit „Wiederholen“ entsteht eine Serie bis Ferienende, wöchentlich oder an mehreren Wochentagen.', thema: 'o-ferien' },
