@@ -373,7 +373,7 @@ function appGast_(b) {
   var als = JSON.parse(JSON.stringify(b));
   als.rollen = ['spieler'];
   var r = appTermine_(als, { spieler: true, tage: 70 });
-  var termine = (r.termine || []).filter(function (t) { return t.meins && t.typ !== 'turnier' && !/^V\|/.test(String(t.id)); }).slice(0, APP_PROBE_ANZAHL);
+  var termine = (r.termine || []).filter(function (t) { return t.meins && t.status !== 'angefragt' && t.typ !== 'turnier' && !/^V\|/.test(String(t.id)); }).slice(0, APP_PROBE_ANZAHL);
   var offenAntwort = termine.filter(function (t) { return t.kannZusagen && !t.meineAntwort; }).length;
   return { ok: true, gastId: appGastId_(b.email), kader: b.spielt, besucht: besucht, anzahl: APP_PROBE_ANZAHL,
     anmeldung: besucht >= APP_PROBE_ANZAHL, termine: termine, offenAntwort: offenAntwort, stand: new Date().toISOString() };
@@ -5549,7 +5549,7 @@ function appTerminSerie_(b, a) {
   var tage = (Array.isArray(a.tage) ? a.tage : []).map(String).filter(function (t, i, l) { return l.indexOf(t) === i; }).sort(), d = a.daten || {}, tun = null;
   if (!tage.length) return appFehler_('EINGABE', 'Bitte mindestens einen Tag wählen.');
   if (tage.length > APP_SERIE_MAX) return appFehler_('EINGABE', 'Höchstens ' + APP_SERIE_MAX + ' Tage auf einmal.');
-  if (a.art === 'mixed') {
+  if (a.art === 'mixed') {   // nur noch ältere App-Versionen (seit 0.9.112: reiheAnlegen)
     var o = SpreadsheetApp.openById(APP.OBMANN_ID), g = { o: o, vorlagen: appMixedVorlagen_(o), sperren: appSperrenZeilen_(o), jk: appJkDaten_(o) };
     tun = function (x) { return appMixedSpeichern_(b, x, g); };
   } else if (a.art === 'sondertag') tun = function (x) { return appSondertag_(b, x); };
@@ -5580,8 +5580,11 @@ function appReihen_() {
   return r;
 }
 
-/** a: training, kader, beginn, ende, halle, haupt, personen (weitere Trainer:innen bzw. alle mit Schlüssel), von, bis, wochentage [0–6]. */
-function appReiheAnlegen_(b, a) {
+/**
+ * a: training, kader, beginn, ende, halle, haupt, personen (weitere Trainer:innen bzw. alle mit Schlüssel), von, bis, wochentage [0–6].
+ * Trainer:innen stellen damit nur eine Anfrage (0.9.113). fuer = Name der anfragenden Person, wenn der Obmann bestätigt.
+ */
+function appReiheAnlegen_(b, a, fuer) {
   if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Trainings legen nur Trainer:innen und der Obmann an.');
   var ab = appIsoDatum_(a.von), bis = appIsoDatum_(a.bis), halle = String(a.halle || '').toUpperCase(), beginn = appZeitText_(a.beginn), ende = appZeitText_(a.ende);
   var tage = (Array.isArray(a.wochentage) ? a.wochentage : []).map(Number).filter(function (t, i, l) { return t >= 0 && t <= 6 && l.indexOf(t) === i; }).sort(function (x, y) { return (x + 6) % 7 - (y + 6) % 7; });
@@ -5650,9 +5653,15 @@ function appReiheAnlegen_(b, a) {
     }
     var leer = tage.filter(function (w) { return !frei[w]; })[0];
     if (leer !== undefined) return appFehler_('BELEGT', 'Am ' + APP_WOCHENTAGE[leer] + ' ist in diesem Zeitraum kein Tag frei.' + (nicht.length ? ' ' + nicht[0].text : ''));
+    if (!appHatRolle_(b, 'obmann')) {
+      var anz = zeilen.filter(function (z) { return z[11] === 'geplant'; }).length, r = appAnfrageSchreiben_(o, b, 'reihe', { training: vorlage.training, kader: kader.split(', '), beginn: beginn, ende: ende, halle: halle, haupt: haupt, personen: vorlage.frei ? wer.filter(function (n) { return personen.indexOf(n) >= 0; }) : dazu,
+        von: String(a.von), bis: String(a.bis), wochentage: tage, tage: zeilen.filter(function (z) { return z[11] === 'geplant'; }).map(function (z) { return appIso_(z[1]); }), anzahl: anz, bezahlt: !!vorlage.bezahlt });
+      if (r.ok) r.nicht = nicht;
+      return r;
+    }
     // 1) Zeitraum merken, 2) Zeile(n) im Tab Trainings nach dem letzten Training desselben oder eines früheren Wochentags, 3) Termine
     var reihen = appReihen_();
-    tage.forEach(function (w) { reihen[appTrainingsSchluessel_(vorlage.training, APP_WOCHENTAGE[w], beginn)] = { ab: String(a.von), bis: String(a.bis), von: b.name }; });
+    tage.forEach(function (w) { reihen[appTrainingsSchluessel_(vorlage.training, APP_WOCHENTAGE[w], beginn)] = { ab: String(a.von), bis: String(a.bis), von: fuer || b.name }; });
     appJsonPropSetzen_('TRAINING_REIHEN', reihen);
     tage.forEach(function (w) { appReiheZeile_(ts, w, { 'Stundensatz': satz === '' ? 0 : satz, 'Training': vorlage.training, 'Kader': kader, 'Haupttrainer:in': haupt, 'Beginn': beginn, 'Ende': ende,
       'Ort': APP_HALLEN_NAME[halle] || halle, 'Farbe': APP_REIHE_FARBE }, felder, dazu); });
@@ -5665,7 +5674,7 @@ function appReiheAnlegen_(b, a) {
   } finally { lock.releaseLock(); }
   var geplant = zeilen.filter(function (z) { return z[11] === 'geplant'; }), hinweise = vorlage.bezahlt ? appReiheStunden_(o, wer, geplant, true) : [];
   appCacheNachSchreiben_(b);
-  return { ok: true, anzahl: geplant.length, erster: geplant.length ? appIso_(geplant[0][1]) : '', nicht: nicht, hinweise: hinweise,
+  return { ok: true, anzahl: geplant.length, erster: geplant.length ? appIso_(geplant[0][1]) : '', ersteId: geplant.length ? geplant[0][0] : '', nicht: nicht, hinweise: hinweise,
     text: geplant.length + (geplant.length === 1 ? ' Termin' : ' Termine') + ' eingetragen, neue Zeile im Tab „Trainings“.' };
 }
 
@@ -5748,8 +5757,133 @@ function appReiheLoeschen_(b, a) {
   return { ok: true, text: 'Serie gelöscht: ' + n + (n === 1 ? ' kommender Termin' : ' kommende Termine') + ' und die Zeile im Tab „Trainings“.' + (hinweise.length ? ' ' + hinweise.join(' ') : '') };
 }
 
-/** a: id (leer = neu), training, kader (Liste, mindestens einer der Vorlage), datum, beginn, ende, halle, haupt. */
-function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
+// ── 0.9.113 (Basti 27.12.): Der Obmann prüft und bestätigt bezahlte Termine und alle Serien ──
+// Legt eine Trainerin oder ein Trainer so einen Termin an (oder ändert ihn), prüft die App wie bisher Halle, Ferien und Personen, schreibt aber nur eine
+// Zeile in den Tab App-Terminanfragen. Erst mit der Bestätigung entstehen Termin, Stunden und bei Serien die Zeile im Tab Trainings; dabei wird
+// alles noch einmal geprüft, weil inzwischen etwas dazugekommen sein kann. Einzelne Termine ohne Bezahlung (Mixed, Hobby Kraiwiesen) gelten sofort.
+var APP_TAB_ANFRAGE = 'App-Terminanfragen';
+var APP_KOPF_ANFRAGE = ['Anfrage-ID', 'Art', 'Erster Tag', 'Training', 'Kader', 'Zeit', 'Halle', 'Trainer:innen', 'Angefragt von', 'Zugang', 'Angefragt am', 'Status', 'Entschieden von', 'Entschieden am', 'Grund', 'Daten'];
+var APP_ANFRAGE_ART = { neu: 'Einzelner Termin', aendern: 'Änderung', reihe: 'Serie' };
+var APP_ANFRAGE_TAGE = 7;   // so lange sieht die anfragende Person eine Ablehnung
+
+/** Alle Anfragen: [{ id, art, wer, mail, am, status, entschieden, grund, d (Daten), werte }]. */
+function appAnfragen_(o) {
+  return appTabWerte_('ta', function () { return appZeilenWerte_(o, APP_TAB_ANFRAGE, APP_KOPF_ANFRAGE.length); }).map(function (z) {
+    var d = null;
+    try { d = JSON.parse(String(z[15] || '')); } catch (x) { d = null; }
+    return { id: String(z[0]).trim(), art: d && d.art, wer: String(z[8]).trim(), mail: String(z[9]).trim(), am: z[10], status: String(z[11]).trim(), entschieden: z[13], grund: String(z[14] || '').trim(), d: d, werte: z };
+  }).filter(function (x) { return x.id && x.d; });
+}
+/** Noch zu entscheiden? Ist der (letzte) Tag vorbei, erledigt sich die Anfrage von selbst. */
+function appAnfrageOffen_(x) { return x.status === 'offen' && (x.d.bis || x.d.datum) >= appIso_(appHeute_()); }
+function appAnfrageZeile_(o, werte) {
+  appIdZeileSchreiben_(o, APP_TAB_ANFRAGE, 'Termine und Serien von Trainer:innen, die der Obmann in der App bestätigt', APP_KOPF_ANFRAGE, [110, 120, 95, 160, 160, 110, 110, 220, 160, 190, 130, 110, 160, 130, 220, 260], werte);
+}
+/** „Di, 13.04. 17:00–18:30, MS Eugendorf“ bzw. „Di ab 02.02. bis 09.03. …“ */
+function appAnfrageText_(d) {
+  var tage = d.wochentage ? d.wochentage.map(function (w) { return APP_WOCHENTAGE[w].slice(0, 2); }).join(' und ') + ' von ' + appDeText_(appDatum_(d.von)).slice(0, 6) + ' bis ' + appDeText_(appDatum_(d.bis)) : appTagKurz_(appDatum_(d.datum));
+  return tage + ', ' + d.beginn + '–' + d.ende + ', ' + (APP_HALLEN_NAME[d.halle] || d.halle);
+}
+
+/** Anfrage eintragen (läuft unter der Sperre des Aufrufers, der alles geprüft hat). melden = Nachricht an den Obmann, siehe appAnfrageMelden_. */
+function appAnfrageSchreiben_(o, b, art, d) {
+  var kern = function (x) { return JSON.stringify([x.id || '', x.training, x.beginn, x.datum || '', x.wochentage || '', x.wochentage ? '' : x.kader]); };
+  var offen = appAnfragen_(o).filter(appAnfrageOffen_), selbe = d.id ? offen.filter(function (x) { return x.d.id === d.id && x.mail === b.email; })[0] : null;   // dieselbe Änderung nochmals: ersetzt die alte Anfrage
+  if (!selbe && offen.some(function (x) { return d.id ? x.d.id === d.id : kern(x.d) === kern(d); })) return appFehler_('BELEGT', 'Für diesen Termin wartet schon eine Anfrage auf die Bestätigung vom Obmann.');
+  d.art = art;
+  var id = selbe ? selbe.id : 'TA' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), wer = [d.haupt].concat(d.personen).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+  appAnfrageZeile_(o, [id, APP_ANFRAGE_ART[art], appDatum_(d.von || d.datum), d.training, d.kader.join(', '), d.beginn + '–' + d.ende, APP_HALLEN_NAME[d.halle] || d.halle, wer.join(', '), b.name, b.email, new Date(), 'offen', '', '', '', JSON.stringify(d)]);
+  return { ok: true, anfrage: id, text: 'Anfrage an den Obmann geschickt. Der Termin steht grau im Kalender, bis er ihn freigibt.',
+    melden: { titel: (art === 'reihe' ? 'Serie' : art === 'aendern' ? 'Terminänderung' : 'Termin') + ' bestätigen: ' + d.training, text: b.name + ' fragt an: ' + appAnfrageText_(d) + '. Bitte prüfen.', url: './#termine', tag: 'terminanfrage-' + id } };
+}
+/** Nach dem Speichern: Ist es eine Anfrage geworden, den Obmann benachrichtigen (außerhalb der Sperre). */
+function appAnfrageMelden_(b, r) {
+  if (!r || !r.melden) return r;
+  var n = r.melden;
+  delete r.melden;
+  appCacheNachSchreiben_(b);
+  appPushAn_(appObmannMails_(), n);
+  return r;
+}
+
+/** Für den Reiter Termine: der Obmann sieht alle offenen, alle anderen ihre eigenen Anfragen samt Ablehnungen der letzten Tage. */
+function appAnfragenListe_(o, b, obmann) {
+  var ab = new Date(appHeute_().getTime() - APP_ANFRAGE_TAGE * 86400000);
+  return appAnfragen_(o).filter(function (x) {
+    if (appAnfrageOffen_(x)) return obmann || x.mail === b.email;
+    return !obmann && x.mail === b.email && x.status === 'abgelehnt' && x.entschieden instanceof Date && x.entschieden >= ab;
+  }).map(function (x) {
+    var d = x.d;
+    return { id: x.id, art: x.art, training: d.training, kader: d.kader.join(', '), datum: d.datum || d.von, bis: d.bis || '', wochentage: d.wochentage || null, anzahl: d.anzahl || 0, beginn: d.beginn, ende: d.ende, ort: APP_HALLEN_NAME[d.halle] || d.halle,
+      trainer: String(x.werte[7]), bezahlt: !!d.bezahlt, bisher: d.bisher || '', wer: x.wer, status: x.status, grund: x.grund };
+  }).sort(function (x, y) { return (x.datum + x.beginn).localeCompare(y.datum + y.beginn); });
+}
+
+/**
+ * Angefragte Termine stehen schon im Kalender (Basti 27.12.), ausgegraut mit Siegel: status 'angefragt', ohne Zu-/Absage und Aktionen. Zu sehen beim Obmann, bei der
+ * anfragenden Person, den eingetragenen Trainer:innen und den Kadern. Im Tab Termine und im Kalender-Abo stehen sie erst nach der Freigabe.
+ */
+function appAnfrageTermine_(o, b, bis, modus) {
+  var out = [], heute = appIso_(appHeute_()), ende = appIso_(bis), ich = appNorm_(b.name);
+  appAnfragen_(o).filter(appAnfrageOffen_).forEach(function (x) {
+    var d = x.d, ort = APP_HALLEN_NAME[d.halle] || d.halle, wer = [d.haupt].concat(d.personen || []).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+    var spielt = d.kader.concat([d.training]).some(function (k) { return b.spielt.indexOf(k) >= 0; });
+    var meins = modus === 'spieler' ? spielt : x.mail === b.email || wer.some(function (n) { return appNorm_(n) === ich; }) || d.kader.some(function (k) { return b.kader.indexOf(k) >= 0; });
+    if (modus !== 'obmann' && !meins) return;
+    if (d.bisher && d.bisher === appAnfrageText_(d)) return;   // nur Kader oder Trainer:innen geändert: Der Termin steht schon dort
+    (d.tage || [d.datum]).forEach(function (iso) {
+      if (iso < heute || iso > ende) return;
+      out.push({ id: 'ANF|' + x.id + '|' + iso, anfrage: x.id, datum: iso, tag: APP_WOCHENTAGE[appDatum_(iso).getDay()].slice(0, 2), beginn: d.beginn, ende: d.ende, training: d.training, kader: d.kader.join(', '), ort: ort, halle: d.halle,
+        haupt: d.haupt, leitung: d.haupt, gefuehrtVon: '', zweit: '', assistenz: [], trainer: wer.map(function (n, i) { return { funktion: i ? 'Trainer:in' : 'Haupttrainer:in', name: n }; }),
+        status: 'angefragt', grund: '', hinweis: '', grundAnzeige: 'kader', meineFunktion: '', meins: meins, vergangen: false });
+    });
+  });
+  return out;
+}
+
+/** a: id, was ('ja' | 'nein' – Obmann, 'zurueck' – wer angefragt hat), grund (bei 'nein', freiwillig). */
+function appAnfrageBearbeiten_(b, a) {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), was = String(a.was || ''), grund = String(a.grund || '').replace(/\s+/g, ' ').trim().slice(0, 200), x = null;
+  if (['ja', 'nein', 'zurueck'].indexOf(was) < 0) return appFehler_('EINGABE', 'Unbekannte Aktion.');
+  if (was !== 'zurueck' && (!appHatRolle_(b, 'obmann') || b.nurLesen)) return appFehler_('ROLLE', 'Termine bestätigt nur der Obmann.');
+  var holen = function () { return appAnfragen_(o).filter(function (y) { return y.id === String(a.id || ''); })[0]; };
+  var pruefen = function () {
+    if (!x || (was === 'zurueck' && x.mail !== b.email)) return appFehler_('EINGABE', 'Anfrage nicht gefunden. Bitte neu laden.');
+    return appAnfrageOffen_(x) ? null : appFehler_('STATUS', x.status === 'offen' ? 'Dieser Termin ist schon vorbei.' : 'Diese Anfrage ist schon ' + x.status + '.');
+  };
+  var setzen = function (status) { var w = x.werte.slice(); w[11] = status; w[12] = b.name; w[13] = new Date(); w[14] = grund; appAnfrageZeile_(o, w); };
+  var r = null, fehler, lock = LockService.getScriptLock();
+  if (was === 'ja') {   // Das Eintragen sperrt selbst. Tippen zwei gleichzeitig, scheitert der zweite an „schon belegt“
+    x = holen(); fehler = pruefen();
+    if (fehler) return fehler;
+    var d = JSON.parse(JSON.stringify(x.d)), heute = appIso_(appHeute_());
+    if (d.von && d.von < heute) d.von = heute;   // Serie, deren erster Tag inzwischen vorbei ist
+    r = x.art === 'reihe' ? appReiheAnlegen_(b, d, x.wer) : appMixedSpeichern_(b, d, null, x.wer);
+    if (!r.ok) return r;
+  }
+  lock.waitLock(20000);
+  try {
+    if (was !== 'ja') { x = holen(); fehler = pruefen(); if (fehler) return fehler; }
+    setzen(was === 'ja' ? 'bestätigt' : was === 'nein' ? 'abgelehnt' : 'zurückgezogen');
+  } finally { lock.releaseLock(); }
+  appCacheNachSchreiben_(b);
+  if (was === 'zurueck') return { ok: true, text: 'Anfrage zurückgezogen.' };
+  if (was === 'ja') {   // Basti 27.12.: Erst mit der Freigabe erfährt es der betroffene Kader
+    var an = appBetroffene_(o).termin(['', '', '', '', '', x.d.training, x.d.kader.join(', '), '', '', x.d.haupt, (x.d.personen || []).join(', ')]), neu = r.id || r.ersteId;
+    appPushAn_(an.trainer.concat(an.spieler).filter(function (e) { return e !== b.email && e !== x.mail; }), { titel: (x.art === 'aendern' ? 'Termin geändert: ' : x.art === 'reihe' ? 'Neues Training: ' : 'Neuer Termin: ') + x.d.training,
+      text: appAnfrageText_(x.d) + (x.d.bisher ? ' (bisher ' + x.d.bisher + ')' : '') + '. Mehr dazu in der App unter Termine.', url: neu ? './#termine/' + encodeURIComponent(neu) : './#termine', tag: 'termin-neu-' + x.id });
+  }
+  if (x.mail !== b.email) appPushAn_([x.mail], { titel: (was === 'ja' ? 'Bestätigt: ' : 'Nicht bestätigt: ') + x.d.training, text: appAnfrageText_(x.d) + (was === 'ja' ? '. Der Termin ist eingetragen.' : grund ? '. Grund: ' + grund : '. Bitte melde dich beim Obmann.'),
+    url: was === 'ja' && (r.id || r.ersteId) ? './#termine/' + encodeURIComponent(r.id || r.ersteId) : './#termine', tag: 'terminanfrage-' + x.id });
+  return was === 'nein' ? { ok: true, text: 'Abgelehnt. ' + x.wer + ' wird benachrichtigt.' }
+    : { ok: true, text: 'Bestätigt. ' + r.text, id: r.id || r.ersteId || '', anzahl: r.anzahl || 1, nicht: r.nicht || [], hinweise: r.hinweise || [], erster: r.erster || x.d.datum };
+}
+
+/**
+ * a: id (leer = neu), training, kader (Liste, mindestens einer der Vorlage), datum, beginn, ende, halle, haupt.
+ * Bei bezahlten Kadern stellen Trainer:innen damit nur eine Anfrage (0.9.113). fuer = Name der anfragenden Person, wenn der Obmann bestätigt.
+ */
+function appMixedSpeichern_(b, a, g, fuer) {   // g = schon gelesene Daten einer Serie
   if (!appMixedDarf_(b)) return appFehler_('ROLLE', 'Trainings legen nur Trainer:innen und der Obmann an.');
   var datum = appIsoDatum_(a.datum), iso = String(a.datum || ''), halle = String(a.halle || '').toUpperCase(), heute = appHeute_();
   if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
@@ -5799,7 +5933,7 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
       if (fehler) return fehler;
     }
     var weitere = personen ? personen.slice(1).join(', ') : hobby ? [vorlage.haupt].concat(vorlage.weitere).filter(function (n) { return n && appNorm_(n) !== appNorm_(haupt); }).join(', ') : '';
-    var von0 = idx >= 0 && /·\s*(.+)$/.exec(String(alle[idx][14] || '')), ersteller = idx < 0 ? b.name : von0 ? von0[1] : String(alle[idx][15] || '').trim() || b.name;
+    var von0 = idx >= 0 && /·\s*(.+)$/.exec(String(alle[idx][14] || '')), ersteller = idx < 0 ? fuer || b.name : von0 ? von0[1] : String(alle[idx][15] || '').trim() || b.name;
     var ids = {}, belegt = '', wer = personen || [haupt].concat(dazu || []), beschaeftigt = {};
     alle.forEach(function (z, j) {
       if (j === idx || !String(z[0]).trim()) return;
@@ -5816,6 +5950,11 @@ function appMixedSpeichern_(b, a, g) {   // g = schon gelesene Daten einer Serie
       if (appListe_(z[6]).some(function (k) { return wunsch.indexOf(k) >= 0; })) belegt = 'Dieser Kader hat zu dieser Zeit schon ' + was + '.';
     });
     if (belegt) return appFehler_('BELEGT', belegt);
+    if (vorlage.bezahlt && !appHatRolle_(b, 'obmann')) {
+      if (g) return appFehler_('STATUS', 'Bezahlte Termine bestätigt der Obmann. Bitte die App schließen und neu öffnen.');
+      return appAnfrageSchreiben_(o, b, altId ? 'aendern' : 'neu', { id: altId, training: vorlage.training, kader: kader.split(', '), datum: iso, beginn: beginn, ende: ende, halle: halle, haupt: haupt, personen: dazu, bezahlt: true,
+        bisher: idx >= 0 ? appTagKurz_(alle[idx][1]) + ', ' + appZeitText_(alle[idx][3]) + '–' + appZeitText_(alle[idx][4]) + ', ' + alle[idx][7] : '' });
+    }
     var basis = iso + '_' + vorlage.training.replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g, '') + '_' + beginn.replace(':', '');   // wie TermineErzeugen
     id = basis;
     for (var n = 2; ids[id]; n++) id = basis + '_' + n;
@@ -7647,6 +7786,9 @@ function appAufgaben_(o) {
       if (l.length) out.push({ art: art, anzahl: l.length, titel: l.length === 1 ? eins : l.length + ' ' + viele, text: kurz(l.map(function (x) { return x.text; })), link: l.length === 1 && l[0].link || link });
     } catch (x) { console.error('Aufgaben ' + art + ': ' + (x && x.stack || x)); }
   };
+  punkt('anfrage', 'Termin bestätigen', 'Termine bestätigen', '#termine', function () {   // 0.9.113
+    return appAnfragen_(o).filter(appAnfrageOffen_).map(function (x) { return { text: x.d.training + ' (' + appAnfrageText_(x.d) + ') von ' + x.wer }; });
+  });
   var offen = [];
   punkt('vertretung', 'Vertretung gesucht', 'Vertretungen gesucht', '#termine', function () {
     offen = appVertretungOffen_(o);

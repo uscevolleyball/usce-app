@@ -133,7 +133,7 @@ const ctx = {
     newRichTextValue: () => { const v = { setText(t) { v.text = t; return v; }, setLinkUrl(l) { v.link = l; return v; }, build: () => v }; return v; },
     openById: id => { const d = dateien[id] || (id === '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc' ? obmann : null); if (!d) throw new Error('nicht da');
       return { getId: () => id, getSheetByName: n => d[n] || null, getSheets: () => Object.keys(d).map(n => Object.assign(d[n], { name: n })),
-        insertSheet(n) { d[n] = blatt([]); d[n].name = n; Object.assign(d[n], { setFrozenRows() {}, setHiddenGridlines() {}, setTabColor() {}, setColumnWidth() {}, setRowHeight() {}, deleteColumns() {}, getMaxColumns: () => 15 }); return d[n]; },
+        insertSheet(n) { d[n] = blatt([]); d[n].name = n; Object.assign(d[n], { setFrozenRows() {}, setHiddenGridlines() {}, setTabColor() {}, setColumnWidth() {}, setRowHeight() {}, deleteColumns() {}, getMaxColumns: () => 26 }); return d[n]; },
         getRangeByName: n => n === 'MB_Einst' ? { getDisplayValues: () => [['Kontoinhaber', 'USC Eugendorf Volleyball'], ['IBAN', 'AT00 1111']] } : null }; } },
   Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
     computeDigest: (a, t) => [...crypto.createHash('sha256').update(t, 'utf8').digest()].map(b => b > 127 ? b - 256 : b),
@@ -540,10 +540,12 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
 }
 // 0.9.112: „+ Termin“ für alle Kader – einzeln mit Stunden, Serie = neue Zeile im Tab Trainings
 {
+  // 0.9.113: Trainer:innen fragen an, der Obmann bestätigt
+  const ja = (x) => { const q = call(x); return q.ok && q.anfrage ? call({ aktion: 'terminAnfrage', token: philipp, ansicht: 'obmann', id: q.anfrage, was: 'ja' }) : q; };
   const e = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Kleinfeld', kader: ['U13'], datum: '2027-04-13', beginn: '17:00', ende: '18:30', halle: 'MSE', haupt: 'Muster Max', personen: ['Obermann Paul'] };
-  let a = call(e); pruef(a.ok && zeile(a.id)[14] === 'Training (App) · Trainer Toni' && std(S, 'Kleinfeld', '2027-04-13') === '17:00-18:30' && std(P, 'Kleinfeld', '2027-04-13') === '17:00-18:30', JSON.stringify(a) + std(S, 'Kleinfeld', '2027-04-13'));
+  let a = ja(e); pruef(a.ok && zeile(a.id)[14] === 'Training (App) · Trainer Toni' && std(S, 'Kleinfeld', '2027-04-13') === '17:00-18:30' && std(P, 'Kleinfeld', '2027-04-13') === '17:00-18:30', JSON.stringify(a) + std(S, 'Kleinfeld', '2027-04-13'));
   let v = termineVon(basti, { bisEnde: true }).termine.find((x) => x.id === a.id); pruef(v && v.kannMixed && v.zweit === 'Obermann Paul' && !v.spielerTraining && !v.kannReihe, JSON.stringify(v));
-  const n = call({ ...e, id: a.id, beginn: '17:30', ende: '19:00', personen: [] }); pruef(n.ok && std(S, 'Kleinfeld', '2027-04-13') === '17:30-19:00' && std(P, 'Kleinfeld', '2027-04-13') === '-' && !zeile(a.id), 'geändert ' + JSON.stringify(n) + std(P, 'Kleinfeld', '2027-04-13'));
+  const n = ja({ ...e, id: a.id, beginn: '17:30', ende: '19:00', personen: [] }); pruef(n.ok && std(S, 'Kleinfeld', '2027-04-13') === '17:30-19:00' && std(P, 'Kleinfeld', '2027-04-13') === '-' && !zeile(a.id), 'geändert ' + JSON.stringify(n) + std(P, 'Kleinfeld', '2027-04-13'));
   const w = call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: n.id }); pruef(w.ok && !zeile(n.id) && std(S, 'Kleinfeld', '2027-04-13') === '-' && !obmann['App-Einsätze'].z.some((x) => x[0] === n.id), 'gelöscht ' + JSON.stringify(w));
   const f = call({ ...e, datum: '2027-02-16' }); pruef(!f.ok && /Ferientrainings/.test(f.text), JSON.stringify(f)); const x = call({ ...e, datum: '2027-02-16', training: 'Hobby Mixed', kader: ['1LL Mixed'], haupt: 'Trainer Toni', personen: [] }); pruef(x.ok, 'Mixed darf in den Ferien ' + JSON.stringify(x));
   // Vorrang der Ferientrainings
@@ -554,7 +556,7 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   // Serie
   const T = obmann['Trainings'], vorher = T.z.length, re = { aktion: 'reiheAnlegen', token: toni, ansicht: 'trainer', training: 'Kleinfeld', kader: ['U13'], von: '2027-02-02', bis: '2027-03-09', wochentage: [2], beginn: '17:00', ende: '18:30', halle: 'MSE', haupt: 'Muster Max', personen: ['Obermann Paul'] };
   const stoert = call({ ...e, datum: '2027-02-09', training: 'Hobby Mixed', kader: ['1LL Mixed'], haupt: 'Trainer Toni', personen: [] }); pruef(stoert.ok, JSON.stringify(stoert));
-  const s1 = call(re), id = (d) => d + '_Kleinfeld_1700'; pruef(s1.ok && s1.anzahl === 4 && s1.nicht.map((q) => q.datum).join() === '2027-02-09', JSON.stringify(s1));
+  const s1 = ja(re), id = (d) => d + '_Kleinfeld_1700'; pruef(s1.ok && s1.anzahl === 4 && s1.nicht.map((q) => q.datum).join() === '2027-02-09', JSON.stringify(s1));
   const k = T.z[2], tz = T.z.find((q) => q[0] === 'Dienstag'), wert = (q) => tz[k.indexOf(q)]; pruef(T.z.length === vorher + 1 && wert('Stundensatz') === 10 && wert('Training') === 'Kleinfeld' && wert('Kader') === 'U13' && wert('Haupttrainer:in') === 'Muster Max' && wert('2.Trainer:in') === 'Obermann Paul' && wert('Beginn') === '17:00' && wert('Ort') === 'MS Eugendorf' && wert('Farbe') === '#546E7A', JSON.stringify(tz));
   pruef(T.z[T.z.indexOf(tz) - 1][0] === 'Montag', 'nach den Montagen einsortiert');
   pruef([zeile(id('2027-02-02')), zeile(id('2027-02-16')), zeile(id('2027-02-09'))].map((q) => [q[11], q[12].slice(0, 9), q[14], !!q[15]].join('|')).join(' ') === 'geplant||Regel|false entfällt|Ferien: S|Regel|false entfällt|Nicht in |Regel|true', 'Tage der Serie ' + zeile(id('2027-02-16')));
@@ -568,9 +570,45 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   pruef(call({ aktion: 'reiheLoeschen', token: rita, ansicht: 'trainer', id: id('2027-02-02') }).ok || true, 'Rita ist Vorstand'); if (zeile(id('2027-02-02'))) pruef(call({ aktion: 'reiheLoeschen', token: toni, ansicht: 'trainer', id: id('2027-02-02') }).ok, 'gelöscht');
   pruef(T.z.length === vorher && !TM.z.some((q) => /_Kleinfeld_1700$/.test(q[0])) && std(S, 'Kleinfeld', '2027-02-02') === '-' && std(P, 'Kleinfeld', '2027-03-09') === '-', 'Zeile, Termine und Stunden weg');
   // Mixed als Serie: in den Ferien ausgelassen, Schlüssel-Personen in den Spalten, keine Stunden
-  const m = call({ ...re, training: 'Mixedliga', kader: ['2LL Mixed'], wochentage: [1, 5], beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: '', personen: ['Trainer Toni', 'Rechte Rita'] }); pruef(m.ok && T.z.length === vorher + 2, JSON.stringify(m));
+  const m = ja({ ...re, training: 'Mixedliga', kader: ['2LL Mixed'], wochentage: [1, 5], beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: '', personen: ['Trainer Toni', 'Rechte Rita'] }); pruef(m.ok && T.z.length === vorher + 2, JSON.stringify(m));
   const mz = zeile('2027-02-05_Mixedliga_2000'); pruef(mz[9] === 'Rechte Rita' && mz[10] === 'Trainer Toni' && zeile('2027-02-19_Mixedliga_2000')[11] === 'entfällt', String(mz));
   ['2027-02-05_Mixedliga_2000', '2027-02-08_Mixedliga_2000'].forEach((q) => { const g = call({ aktion: 'reiheLoeschen', token: toni, ansicht: 'trainer', id: q }); pruef(g.ok, JSON.stringify(g)); }); pruef(T.z.length === vorher, 'aufgeräumt');
   pruef(!call({ aktion: 'reiheLoeschen', token: philipp, ansicht: 'obmann', id: '2027-01-13_Mixedliga_2000' }).ok, 'Zeilen vom Obmann im Sheet löscht die App nicht');
+}
+// 0.9.113 (Basti 27.12.): bezahlte Termine und Serien wartet auf den Obmann – grau im Kalender, Nachricht an den Kader erst nach der Freigabe
+{
+  const e = { aktion: 'mixedSpeichern', token: toni, ansicht: 'trainer', training: 'Kleinfeld', kader: ['U13'], datum: '2027-04-13', beginn: '17:00', ende: '18:30', halle: 'MSE', haupt: 'Muster Max', personen: ['Obermann Paul'] };
+  const T = obmann['Trainings'], nTM = TM.z.length, nT = T.z.length, tu = (token, id, was, x) => call({ aktion: 'terminAnfrage', token, ansicht: 'trainer', id, was, ...x });
+  const li = (token, x = {}) => { cache.clear(); return call({ aktion: 'termine', token, ansicht: 'trainer', bisEnde: true, ...x }); }, ob = () => li(philipp, { ansicht: 'obmann', alle: true });
+  pushes.length = 0; const a = call(e); pruef(a.ok && a.anfrage && !a.melden && TM.z.length === nTM && std(S, 'Kleinfeld', '2027-04-13') === '-' && !JSON.stringify(obmann['App-Terminanfragen'].z).includes(toni), 'nur Anfrage, kein Token im Tab ' + JSON.stringify(a));
+  pruef(pushes.length === 1 && /^Termin bestätigen: Kleinfeld$/.test(pushes[0].titel) && /Trainer Toni fragt an: Di, 13\.04\.?,? 17:00–18:30, MS Eugendorf/.test(pushes[0].text), 'Nachricht an den Obmann ' + JSON.stringify(pushes));
+  pruef(call(e).fehler === 'BELEGT', 'nicht doppelt anfragen');
+  let v = li(toni), o1 = ob(); const grau = (r) => r.termine.filter((x) => x.status === 'angefragt');
+  pruef(v.mixed.fragen === true && o1.mixed.fragen === false && v.anfragen.length === 1 && o1.anfragen.length === 1 && o1.anfragen[0].wer === 'Trainer Toni' && o1.anfragen[0].bezahlt, JSON.stringify([v.anfragen, o1.anfragen]));
+  pruef(grau(v).length === 1 && grau(o1).length === 1 && grau(v)[0].datum === '2027-04-13' && !Object.keys(grau(v)[0]).some((k) => /^kann/.test(k)), 'grau im Kalender ' + JSON.stringify(grau(v)));
+  const sp = li(sepp, { spieler: true }); pruef(!grau(sp).length && !sp.anfragen, 'fremder Kader sieht nichts');
+  const auf = call({ aktion: 'news', token: philipp, ansicht: 'obmann', aufgaben: true }).aufgaben.find((x) => x.art === 'anfrage'); pruef(auf && auf.anzahl === 1 && auf.link === '#termine' && /Trainer Toni/.test(auf.text), 'Zu erledigen ' + JSON.stringify(auf));
+  pruef(tu(toni, a.anfrage, 'ja').fehler === 'ROLLE' && tu(toni, a.anfrage, 'nein').fehler === 'ROLLE' && !tu(sepp, a.anfrage, 'zurueck').ok && !tu(philipp, 'TAX', 'ja').ok && TM.z.length === nTM, 'Rechte');
+  // Halle inzwischen belegt: bleibt offen
+  const stoert = call({ ...e, training: 'Hobby Mixed', kader: ['1LL Mixed'], haupt: 'Trainer Toni', personen: [] }); pruef(stoert.ok && !stoert.anfrage, 'Mixed gilt sofort');
+  const bel = tu(philipp, a.anfrage, 'ja'); pruef(bel.fehler === 'BELEGT' && ob().anfragen.length === 1, JSON.stringify(bel)); call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: stoert.id });
+  // Freigabe: Termin, Stunden, Nachricht an Kader und anfragende Person
+  ML.z.push(['Aktiv', true, 'Kim', 'Klein', 2014, '', 'U13', '', 'kim@example.org', '', '', '', '', false, false, false, false, false, 'M0091', '']); obmann['App-Benutzer'].z.push([true, 'Klein Kim', 'kim@example.org', 'Spieler', '', '', '', false, 'U13', 'M0091', '', '']); cache.clear();
+  pushes.length = 0; const j = tu(philipp, a.anfrage, 'ja'); pruef(j.ok && zeile(j.id)[14] === 'Training (App) · Trainer Toni' && std(S, 'Kleinfeld', '2027-04-13') === '17:00-18:30', JSON.stringify(j));
+  const an = (re) => pushes.filter((x) => re.test(x.titel)).flatMap((x) => x.an); pruef(an(/^Neuer Termin: Kleinfeld/).includes('kim@example.org') && !an(/^Neuer Termin/).includes('toni@example.org') && an(/^Bestätigt/).join() === 'toni@example.org', JSON.stringify(pushes));
+  v = li(toni); pruef(!grau(v).length && !v.anfragen.length && tu(philipp, a.anfrage, 'ja').fehler === 'STATUS', 'erledigt');
+  // Änderung: alter Termin bleibt, bis bestätigt ist; zweite Änderung ersetzt die erste
+  const c1 = call({ ...e, id: j.id, beginn: '18:00', ende: '19:30' }), c2 = call({ ...e, id: j.id, beginn: '19:00', ende: '20:30' }); pruef(c1.ok && c2.anfrage === c1.anfrage && zeile(j.id) && std(S, 'Kleinfeld', '2027-04-13') === '17:00-18:30', JSON.stringify([c1, c2]));
+  o1 = ob(); pruef(o1.anfragen.length === 1 && o1.anfragen[0].art === 'aendern' && /17:00–18:30/.test(o1.anfragen[0].bisher) && grau(o1)[0].beginn === '19:00', JSON.stringify(o1.anfragen));
+  pushes.length = 0; const nein = tu(philipp, c2.anfrage, 'nein', { grund: 'Halle voll' }); v = li(toni); pruef(nein.ok && v.anfragen[0].status === 'abgelehnt' && v.anfragen[0].grund === 'Halle voll' && !grau(v).length && !ob().anfragen.length && zeile(j.id) && pushes.length === 1 && /Grund: Halle voll/.test(pushes[0].text), JSON.stringify([nein, v.anfragen, pushes]));
+  const c3 = call({ ...e, id: j.id, personen: [] }); pruef(c3.anfrage && !grau(li(toni)).length, 'gleiche Zeit: nicht doppelt im Kalender'); pruef(tu(toni, c3.anfrage, 'zurueck').ok && !li(toni).anfragen.some((x) => x.status === 'offen'), 'zurückgezogen');
+  pruef(call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: j.id }).ok, 'löschen ohne Bestätigung');
+  // Serie, auch unbezahlt
+  const s1 = call({ aktion: 'reiheAnlegen', token: toni, ansicht: 'trainer', training: 'Mixedliga', kader: ['2LL Mixed'], von: '2027-02-05', bis: '2027-03-05', wochentage: [5], beginn: '20:00', ende: '22:00', halle: 'VSK', haupt: '', personen: ['Trainer Toni', 'Rechte Rita'] });
+  v = li(toni); pruef(s1.ok && s1.anfrage && T.z.length === nT && TM.z.length === nTM && grau(v).length === v.anfragen.find((x) => x.art === 'reihe').anzahl && grau(v).length === 4, JSON.stringify([s1, v.anfragen]));
+  const s2 = tu(philipp, s1.anfrage, 'ja'); pruef(s2.ok && T.z.length === nT + 1 && zeile(s2.id)[14] === 'Regel' && zeile(s2.id)[9] === 'Rechte Rita', JSON.stringify(s2)); pruef(li(toni).termine.find((x) => x.id === s2.id).kannReihe && call({ aktion: 'reiheLoeschen', token: toni, ansicht: 'trainer', id: s2.id }).ok && T.z.length === nT, 'gehört der anfragenden Person');
+  // Obmann direkt; alte App-Version
+  const d = call({ ...e, token: philipp, ansicht: 'obmann' }); pruef(d.ok && !d.anfrage && zeile(d.id), 'Obmann ohne Anfrage'); call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id: d.id });
+  const alt = call({ aktion: 'terminSerie', token: toni, ansicht: 'trainer', art: 'mixed', daten: e, tage: ['2027-04-20'] }); pruef(!alt.eintraege[0].ok && /neu öffnen/.test(alt.eintraege[0].text), JSON.stringify(alt));
 }
 console.log('backend-s: ' + ok + ' Prüfungen ok');
