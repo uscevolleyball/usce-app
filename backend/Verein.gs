@@ -1031,7 +1031,7 @@ function appAnmeldungEntscheiden_(b, a) {
       } else if (u) {
         var s = appTab_(APP.TAB_BENUTZER);
         s.getRange(u.zeile, 10).setValue(appListe_(u.mitgliedsId).concat([r.id]).join(', '));
-        if (u.rollen.join() === 'spieler') s.getRange(u.zeile, 9).setValue('');   // Trainer:innen behalten, was sie schon spielen
+        if (u.rollen.join() === 'spieler' && !appListe_(u.mitgliedsId).length) s.getRange(u.zeile, 9).setValue('');   // Kader vom Schnuppern; Geschwister und Trainer:innen behalten ihre
         if (einl) appEinladungTab_(o).getRange(einl.zeile, 12).setValue(APP_PROBE_ST.MITGLIED);
       }
     }
