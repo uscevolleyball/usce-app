@@ -5304,7 +5304,8 @@ function appStundenPlan_(td, zeilen, aend, einsaetze) {
 // Vorlagen (Name, Kader, Haupttrainer:in, Ort, Farbe) = Zeilen „Ferientraining …“ im Tab Trainings, Ferien = Tab Ferien.
 // Jeder Eintrag ist eine Zeile im Tab Termine: Quelle „Ferientraining (<Ferien>)“, „geändert von“ gefüllt – dadurch behält
 // TermineErzeugen sie. Diese Spalte darf bei solchen Zeilen nie geleert werden (appTerminFerien_), sonst löscht der
-// nächste Nachtlauf das Training. Gesetzliche Feiertage sowie 24.12., 31.12. und Rupertitag (wie im Vereinskalender) sind gesperrt.
+// nächste Nachtlauf das Training. Gesetzliche Feiertage sowie 24.12., 31.12. und Rupertitag (wie im Vereinskalender) sind gesperrt,
+// außer für Erwachsenengruppen (appFeiertagOffen_).
 
 var APP_FERIEN_RE = /^Ferientraining/i;
 var APP_FERIEN_VON = 8 * 60, APP_FERIEN_BIS = 24 * 60;
@@ -5324,6 +5325,14 @@ function appFeiertage_(jahr) {
 /** Einzelne Feiertage, an denen trotzdem trainiert werden darf (Basti 26.12.2026: nur dieser Stefanitag). */
 var APP_FEIERTAG_FREI = ['2026-12-26'];
 function appFeiertag_(iso) { return APP_FEIERTAG_FREI.indexOf(String(iso)) >= 0 ? '' : appFeiertage_(Number(String(iso).slice(0, 4)))[iso] || ''; }
+/**
+ * 0.9.126 (Basti 27.12.): Erwachsenengruppen (Mixed, Hobby Mixed, Hobby Kraiwiesen, U20, 1LLD, 2LLD, 3LLD, Herren) dürfen einzelne Termine auch an Feiertagen
+ * eintragen, über „+ Termin“ und im Ferienplan. Jeder Kader des Termins muss dazugehören. Serien und reguläre Trainings lassen Feiertage weiter aus.
+ */
+function appFeiertagOffen_(kader) {
+  var l = Array.isArray(kader) ? kader : appListe_(kader);
+  return !!l.length && l.every(function (k) { return ['mixed', 'erwachsen', 'herren'].indexOf(appKaderBereich_(k)) >= 0; });
+}
 
 /** Laufende und kommende Ferien aus dem Tab Ferien. */
 function appFerienListe_(o) {
@@ -5384,6 +5393,7 @@ function appFerienplan_(b) {
     f.feiertage = {};
     for (var d = appDatum_(f.von), i = 0; appIso_(d) <= f.bis && i < 120; i++, d.setDate(d.getDate() + 1)) { var n = appFeiertag_(appIso_(d)); if (n) f.feiertage[appIso_(d)] = n; }
   });
+  vorlagen.forEach(function (v) { if (appFeiertagOffen_(v.kader)) v.feiertagOffen = true; });
   var termine = [], andere = [], einsaetze = appEinsaetze_(o);
   appTabZeilen_(o, 'Termine', 17).forEach(function (z) {
     var iso = appIsoAusDe_(z[1]);
@@ -5649,7 +5659,7 @@ function appFerienSpeichern_(b, a, g) {
   var datum = appIsoDatum_(a.datum), iso = String(a.datum || ''), halle = String(a.halle || '').toUpperCase();
   if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
   if (datum < appHeute_()) return appFehler_('EINGABE', 'Dieser Tag ist schon vorbei.');
-  if (appFeiertag_(iso)) return appFehler_('EINGABE', appFeiertag_(iso) + ' ist ein Feiertag – hier geht kein Ferientraining.');
+  if (appFeiertag_(iso) && (g || !appFeiertagOffen_(a.kader))) return appFehler_('EINGABE', appFeiertag_(iso) + ' ist ein Feiertag – hier geht ' + (g ? 'keine Serie.' : 'ein Ferientraining nur für Erwachsenengruppen.'));   // g = Serie
   var gueltig = /^([01]?\d|2[0-4]):[0-5]\d$/, von = gueltig.test(a.beginn) ? appMinuten_(a.beginn) : null, bis = gueltig.test(a.ende) ? appMinuten_(a.ende) : null;
   if (bis === 0) bis = APP_FERIEN_BIS;   // Uhrzeitfeld zeigt Mitternacht als 00:00
   if (von == null || bis == null) return appFehler_('EINGABE', 'Bitte Beginn und Ende angeben (z. B. 18:00).');
@@ -5849,7 +5859,7 @@ function appTrainingsKopf_(v) {
 /**
  * 0.9.111 (Basti 27.12.: „einheitliche Schiene“): Steht ein in der App angelegtes Mixed- oder Hobby-Training inzwischen auch im Tab „Trainings“ (gleiches Training,
  * gleicher Wochentag, gleiche Zeit, Halle und Kader), wird der Termin zum regulären Training dieser Zeile: Trainer:innen, Zeit und Ausfälle kommen
- * ab dann aus dem Sheet. Termin-ID und damit Zu-/Absagen bleiben. In den Ferien gibt es keine regulären Trainings, dort bleibt der App-Termin
+ * ab dann aus dem Sheet. Termin-ID und damit Zu-/Absagen bleiben. In den Ferien und an Feiertagen gibt es keine regulären Trainings, dort bleibt der App-Termin
  * bestehen und bekommt nur die Trainer:innen der Zeile. Läuft stündlich und bei „Daten neu laden“. → { verknuepft, ferien, vorher }
  * vorher: TermineErzeugen legt eine Zeile für die ganze Saison an, auch rückwirkend ab dem Vormonat. Tage vor dem Beginn und nach dem Ende einer Serie
  * (0.9.112, appReihen_) entfallen, sonst zählen sie in der Anwesenheit.
@@ -5881,7 +5891,7 @@ function appMixedVerknuepfen_() {
       if (!APP_MIXED_RE.test(q) || w[1] < heute || String(w[11] || 'geplant') !== 'geplant') return;
       if (id !== iso + '_' + String(w[5]).replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g, '') + '_' + appZeitText_(w[3]).replace(':', '')) return;   // zusätzlicher Termin neben dem regulären
       var weitere = s.weitere.join(', ');
-      if (ferien.some(function (f) { return iso >= f.von && iso <= f.bis; })) {
+      if (appFeiertag_(iso) || ferien.some(function (f) { return iso >= f.von && iso <= f.bis; })) {   // als „Regel“ würde TermineErzeugen ihn wieder streichen
         var hobby = /^Hobby/i.test(q), von = /·\s*(.+)$/.exec(q), qNeu = hobby || !appSpielerTraining_({ training: w[5], kader: w[6], halle: w[8] }) ? q : APP_KEY_QUELLE + ' · ' + (von ? von[1] : String(w[15] || '').trim());
         if (w[9] === s.haupt && w[10] === weitere && q === qNeu) return;
         tm.getRange(x.zeile, 10, 1, 2).setValues([[s.haupt, weitere]]);
@@ -5940,7 +5950,8 @@ function appMixedAuswahl_(o) {
   var heute = appHeute_(), bis = appTeameventBis_(), feiertage = {};   // 0.9.110: bis Saisonende wie Teamevents (vorher 10 Wochen), damit Serien Platz haben
   for (var d = new Date(heute.getTime()); d <= bis; d.setDate(d.getDate() + 1)) { var n = appFeiertag_(appIso_(d)); if (n) feiertage[appIso_(d)] = n; }
   var vorlagen = appMixedVorlagen_(o);
-  return { vorlagen: vorlagen, trainer: appMixedTrainer_(vorlagen), bis: appIso_(bis), feiertage: feiertage, ferien: appFerienListe_(o),
+  return { vorlagen: vorlagen, trainer: appMixedTrainer_(vorlagen), bis: appIso_(bis), feiertage: feiertage,
+    feiertagOffen: vorlagen.reduce(function (l, v) { return l.concat(v.kader); }, []).filter(function (k, i, l) { return l.indexOf(k) === i && appFeiertagOffen_([k]); }), ferien: appFerienListe_(o),
     hallen: APP_HALLEN.map(function (h) { return { halle: h, name: APP_HALLEN_NAME[h] || h }; }) };
 }
 
@@ -6295,7 +6306,6 @@ function appMixedSpeichern_(b, a, g, fuer) {   // g = schon gelesene Daten einer
   if (!datum) return appFehler_('EINGABE', 'Bitte einen Tag wählen.');
   if (datum < heute) return appFehler_('EINGABE', 'Dieser Tag ist schon vorbei.');
   if (datum > appTeameventBis_()) return appFehler_('EINGABE', 'Trainings gehen bis ' + appDeText_(appTeameventBis_()) + '.');
-  if (appFeiertag_(iso)) return appFehler_('EINGABE', appFeiertag_(iso) + ' ist ein Feiertag – hier geht kein Training.');
   var gueltig = /^([01]?\d|2[0-4]):[0-5]\d$/, von = gueltig.test(a.beginn) ? appMinuten_(a.beginn) : null, bis = gueltig.test(a.ende) ? appMinuten_(a.ende) : null;
   if (bis === 0) bis = APP_FERIEN_BIS;
   if (von == null || bis == null) return appFehler_('EINGABE', 'Bitte Beginn und Ende angeben (z. B. 20:00).');
@@ -6308,6 +6318,7 @@ function appMixedSpeichern_(b, a, g, fuer) {   // g = schon gelesene Daten einer
   var wunsch = (Array.isArray(a.kader) ? a.kader : []).map(String);
   var vorlagen = g ? g.vorlagen : appMixedVorlagen_(o), vorlage = appMixedKombi_(vorlagen, a.training, wunsch);
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
+  if (appFeiertag_(iso) && (g || !appFeiertagOffen_(vorlage.kader))) return appFehler_('EINGABE', appFeiertag_(iso) + ' ist ein Feiertag – hier geht ' + (g ? 'keine Serie.' : 'ein Training nur für Erwachsenengruppen.'));   // g = Serie
   // 0.9.112 (Basti 27.12.): In den Ferien trägt der Obmann Ferientrainings ein, nur Mixed und Hobby Kraiwiesen legen dort selbst Termine an
   var ferien = vorlage.frei ? null : appFerienListe_(o).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
   if (ferien) return appFehler_('EINGABE', 'An diesem Tag sind Ferien (' + ferien.name + '). Dafür trägt der Obmann Ferientrainings ein.');

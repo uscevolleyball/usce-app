@@ -446,14 +446,26 @@ const termineVon = (tok, x = {}) => call(Object.assign({ aktion: 'termine', toke
   pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: f1.id }).ok, 'Ferientraining weg');
   // Basti 26.12.: Der 26.12.2026 ist freigegeben, die übrigen Feiertage nicht
   a = call(Object.assign({}, h, { datum: '2026-12-26' })); pruef(a.ok && call({ aktion: 'mixedLoeschen', token: rita, ansicht: 'trainer', id: a.id }).ok, '26.12. frei ' + JSON.stringify(a));
-  ['2026-12-25', '2027-01-01', '2027-01-06'].forEach((datum) => pruef(/Feiertag/.test(call(Object.assign({}, h, { datum })).text), datum + ' bleibt gesperrt'));
+  // 0.9.126: Erwachsenengruppen tragen einzelne Termine auch an den übrigen Feiertagen ein, der Nachwuchs nicht (auch nicht gemeinsam)
+  ['2026-12-25', '2027-01-06'].forEach((datum) => { a = call(Object.assign({}, h, { datum, beginn: '10:00', ende: '12:00' })); pruef(a.ok && zeile(a.id)[11] === 'geplant' && zeile(a.id)[15] === 'Rechte Rita', datum + JSON.stringify(a)); pruef(call({ aktion: 'mixedLoeschen', token: rita, ansicht: 'trainer', id: a.id }).ok, 'aufgeräumt'); });
+  [{ training: 'Kleinfeld', kader: ['U13'] }, { kader: ['Hobby Kraiwiesn', 'U13'] }].forEach((x) => pruef(/Feiertag.*Erwachsenengruppen/.test(call(Object.assign({}, h, { datum: '2027-03-29' }, x)).text), 'Nachwuchs gesperrt ' + JSON.stringify(x)));
+  // U20 ist bezahlt: Trainer:innen fragen an, der Obmann trägt direkt ein; in den Ferien bleibt es beim Ferienplan
+  const u = { training: 'U18', kader: ['U20'], datum: '2027-05-06', haupt: 'Obermann Paul' };
+  a = call(Object.assign({}, h, u, { token: philipp, ansicht: 'obmann' })); pruef(a.ok && zeile(a.id)[6] === 'U20' && call({ aktion: 'mixedLoeschen', token: philipp, ansicht: 'obmann', id: a.id }).ok, 'U20 an Christi Himmelfahrt ' + JSON.stringify(a));
+  pruef(/Feiertag/.test(call(Object.assign({}, h, u, { kader: ['U20', 'U14 LK'], token: philipp, ansicht: 'obmann' })).text), 'U20 mit Nachwuchs gesperrt'); pruef(/Ferien/.test(call(Object.assign({}, h, u, { datum: '2027-01-06', token: philipp, ansicht: 'obmann' })).text), 'in den Ferien nur Ferienplan');
+  const fu = Object.assign({}, gut, { training: 'Ferientraining X', kader: 'U20', datum: '2027-01-06', haupt: 'Obermann Paul' });
+  pruef(call(Object.assign({}, fu, { kader: 'U14 LK' })).fehler === 'EINGABE', 'Ferienplan: Nachwuchs gesperrt');
+  a = call(fu); pruef(a.ok && zeile(a.id)[11] === 'geplant', 'Ferienplan: U20 am 6.1. ' + JSON.stringify(a)); pruef(call({ aktion: 'ferienLoeschen', token: philipp, ansicht: 'obmann', id: a.id }).ok, 'aufgeräumt');
+  a = call(Object.assign({}, fu, { aktion: 'ferienSerie', datum: undefined, tage: ['2027-01-06'] })); pruef(a.ok && !a.eintraege[0].ok && /Serie/.test(a.eintraege[0].text), 'Ferienserie lässt Feiertage aus ' + JSON.stringify(a));
+  pruef(call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).vorlagen.filter((v) => v.feiertagOffen).map((v) => v.kader).join('|') === 'U20|Hobby Kraiwiesn', 'Vorlagen für Feiertage');
+  for (const [k, x] of [['1LL Mixed, 2LL Mixed, Hobby Mixed', true], ['Hobby Kraiwiesen', true], ['U20', true], ['1LLD, 2LLD, 3LLD', true], ['U18 T1', false], ['Hobby Kids', false], ['Kleinfeld', false], ['2LLD, U18 T1', false], ['', false]]) pruef(ctx.appFeiertagOffen_(k) === x, 'Kader: ' + k);
   const fp = call({ aktion: 'ferienplan', token: philipp, ansicht: 'obmann' }).ferien[0].feiertage; pruef(!fp['2026-12-26'] && fp['2026-12-25'] && fp['2027-01-01'], 'Ferienplan: ' + JSON.stringify(fp));
 }
 BN.setze(2, 14, 'Darf anlegen'); const bz = (n) => BN.z.findIndex((x) => x[1] === n) + 1; BN.setze(bz('Trainer Toni'), 14, 'Mixed'); BN.setze(bz('Rechte Rita'), 14, 'Mixed'); BN.setze(bz('Huber Sepp'), 14, 'Mixed'); cache.clear();
 r = termineVon(toni); pruef(r.mixed && r.mixed.vorlagen.map((x) => x.training).join() === 'Kleinfeld,U18,Hobby Kraiwiesen,Hobby Mixed,Mixedliga' && ['Trainer Toni', 'Rechte Rita', 'Muster Max', 'Obermann Paul'].every((n) => r.mixed.trainer.includes(n)) && !r.mixed.trainer.includes('Huber Sepp') && r.mixed.feiertage['2027-01-06'] && r.mixed.vorlagen[3].halle === 'VSE' && r.mixed.vorlagen[0].bezahlt && !r.mixed.vorlagen[0].frei && r.mixed.vorlagen[4].frei && !r.mixed.vorlagen[4].bezahlt, JSON.stringify(r.mixed));
 pruef(termineVon(basti).mixed && !termineVon(sepp, { ansicht: 'spieler', spieler: true }).mixed && !call(Object.assign({}, mx, { token: sepp })).ok, 'reine Spieler:innen nicht');
 const mxNein = (x, re) => { const a = call(Object.assign({}, mx, x)); pruef(!a.ok && re.test(a.text), JSON.stringify(x) + JSON.stringify(a)); };
-mxNein({ datum: '2027-01-06' }, /Feiertag/); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-09-10' }, /bis 31\.0?8\./); mxNein({ training: 'Ferientraining KF', kader: ['U13'] }, /Liste/); mxNein({ kader: ['Quatsch'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
+pruef(r.mixed.feiertagOffen.join() === 'U20,Hobby Kraiwiesn,1LL Mixed,2LL Mixed', JSON.stringify(r.mixed.feiertagOffen)); mxNein({ datum: '2026-12-20' }, /vorbei/); mxNein({ datum: '2027-09-10' }, /bis 31\.0?8\./); mxNein({ training: 'Ferientraining KF', kader: ['U13'] }, /Liste/); mxNein({ kader: ['Quatsch'] }, /Liste/); mxNein({ kader: [] }, /Liste/); mxNein({ haupt: 'Huber Sepp' }, /Liste/); mxNein({ ende: '19:00' }, /nach dem/); mxNein({ halle: '' }, /Halle/);
 r = call(mx); const mz = zeile(r.id); pruef(r.ok && mz[6] === '1LL Mixed' && mz[14] === 'Mixed-Training (App) · Trainer Toni' && mz[15] === 'Trainer Toni' && !obmann['App-Einsätze'].z.some((x) => x[0] === r.id), JSON.stringify([r, mz])); let mid = r.id;
 mxNein({ beginn: '21:00', haupt: 'Rechte Rita', kader: ['2LL Mixed'] }, /In dieser Halle/); mxNein({ halle: 'VSE' }, /Trainer Toni ist/); mxNein({ halle: 'VSE', haupt: 'Rechte Rita' }, /Kader hat/);
 t = termineVon(rita).termine.find((x) => x.id === mid); pruef(t && t.kannMixed && t.meins && !t.kannAbsagen && !('quelle' in t), 'die anderen Mixed-Trainer:innen sehen es'); pruef(!termineVon(philipp).termine.some((x) => x.id === mid), 'andere Trainer:innen nicht');
@@ -689,6 +701,9 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   // App-Termin wird mit der Zeile verknüpft, Vorlage nennt nur eine Person als Haupttrainer:in
   ctx.appMixedVerknuepfen_(); pruef(zeile(app)[9] === 'Rechte Rita' && zeile(app)[10] === 'Trainer Toni, Muster Max, Obermann Paul' && zeile(app)[14] === 'Regel', JSON.stringify(zeile(app)));
   cache.clear(); pruef(termineVon(toni).mixed.vorlagen.every((x) => !/,/.test(x.haupt)), 'Vorlagen mit einer Haupttrainer:in');
+  // 0.9.126: Am Feiertag bleibt ein App-Termin ein App-Termin, sonst striche ihn TermineErzeugen
+  const oster = '2027-05-01_Mixedliga_1830'; TM.z.push([oster, new Date(2027, 4, 1), 'Sa', '18:30', '22:00', 'Mixedliga', '2LL Mixed', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Mixed-Training (App) · Trainer Toni', 'Trainer Toni', '']);
+  ctx.appMixedVerknuepfen_(); pruef(/^Mixed-Training/.test(zeile(oster)[14]) && zeile(oster)[15] === 'Trainer Toni', JSON.stringify(zeile(oster))); TM.z.splice(TM.z.indexOf(zeile(oster)), 1); cache.clear();
   // Obmann wechselt die erste Haupttrainer:in für alle künftigen: die zweite bleibt in der Zeile stehen
   const w = call({ aktion: 'terminBearbeiten', token: philipp, ansicht: 'obmann', id, ort: 'VS Eugendorf', beginn: '18:30', ende: '22:00', haupt: 'Muster Max', zukunft: true, sicher: true });
   pruef(w.ok && neu[sp('Haupttrainer:in')] === 'Muster Max, Trainer Toni' && zeile(id)[9] === 'Muster Max', JSON.stringify([w, neu]));
