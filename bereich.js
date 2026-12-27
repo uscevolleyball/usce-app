@@ -185,7 +185,9 @@ function bereichRestHtml(r) {
 function bereichTrikot(r, ziel) {
   const w = bereichAktiv(benutzer);
   ziel.dataset.bereich = w;
-  return w !== 'mixed' ? r : Object.assign({}, r, { gruppen: r.gruppen.filter((g) => bereichPasst(g.kader, w)), bestaetigen: r.bestaetigen && r.bestaetigen.filter((x) => bereichPasst(x.kader, w)) });
+  // Spielt jemand bei Damen und Mixed, zählt für die Bestätigung das Team des Trikots, nicht jeder Kader der Person.
+  const kader = (x) => { const g = r.gruppen.find((y) => y.id === x.gruppe), l = g ? g.kader.filter((k) => (x.kader || []).includes(k)) : []; return l.length ? l : x.kader; };
+  return w !== 'mixed' ? r : Object.assign({}, r, { gruppen: r.gruppen.filter((g) => bereichPasst(g.kader, w)), bestaetigen: r.bestaetigen && r.bestaetigen.filter((x) => bereichPasst(kader(x), w)) });
 }
 
 // ── Mitgliedsbeiträge: Philipp sieht die offenen Beiträge von Mixed und Hobby als Liste und kann erinnern ──

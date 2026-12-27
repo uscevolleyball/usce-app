@@ -55,4 +55,9 @@ gleich(push[0][0], [B]); assert.ok(/2 Mitglieder offen, zusammen .*150,50/.test(
 r = los(philipp); assert.ok(r.fehler === 'STATUS' && /Heute wurde schon erinnert \(\d\d:\d\d Uhr\)/.test(r.text) && push.length === 1, 'einmal am Tag');
 props.set('BEITRAG_REMINDER', JSON.stringify({ am: '2020-01-01T10:00', von: 'x' })); assert.ok(los(philipp).ok, 'am nächsten Tag wieder');
 offen = [{ kader: 'U14', offen: 90 }]; props.clear(); assert.strictEqual(los(philipp).fehler, 'STATUS', 'nichts offen');
+// Trikot bestätigen: Wer bei Damen und Mixed spielt, steht dort, wo das Team des Trikots ist
+const zwei = { id: 'z', vorname: 'Z', nachname: 'Zwei', kader: ['1LLD', '1LL Mixed'], status: 'Aktiv' }, gr = { gruppen: [{ id: 'g1', kader: ['1LLD'] }, { id: 'g2', kader: ['1LL Mixed'] }] };
+vm.runInContext('appTrikotWartet_ = function () { return true; }', ctx);
+const team = g => [].concat(ctx.appTrikotMeldungen_(gr, [{ id: 'z', gruppe: g, nummer: 7 }], [zwei])[0].teamKader).join();
+assert.deepStrictEqual([team('g1'), team('g2'), team('weg')], ['1LLD', '1LL Mixed', '1LLD,1LL Mixed'], 'Trikot nach Team');
 console.log('backend-bereiche: alle Prüfungen bestanden');

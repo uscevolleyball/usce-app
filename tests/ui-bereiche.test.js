@@ -49,7 +49,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
       if (a.aktion === 'trainergehalt') x = { ok: false, fehler: 'DATEI', text: 'fehlt' };
       if (a.aktion === 'antraege') x = { ok: true, antraege: [] };
       if (a.aktion === 'spieltage') x = { ok: true, spieltage: [{ datum: tag(3), kader: ['1LLD'], ort: 'Salzburg' }, { datum: tag(4), kader: ['1LL Mixed'], ort: 'Hallein' }] };
-      if (a.aktion === 'trikot') x = { ok: true, darfVerwalten: true, darfNummern: true, sponsoren: [], kaderAlle: KADER, bestaetigen: [], gruppen: [['g1', '1LLD'], ['g2', '1LL Mixed']].map(([id, k]) => ({ id, name: k, kader: [k], von: 1, bis: 39, groessen: [], design: [], varianten: [], stimmen: {}, mitglieder: [] })) };
+      if (a.aktion === 'trikot') x = { ok: true, darfVerwalten: true, darfNummern: true, sponsoren: [], kaderAlle: KADER, bestaetigen: [{ id: 'z1', vorname: 'Zwei', nachname: 'Damentrikot', kader: ['1LLD', '1LL Mixed'], gruppe: 'g1', gruppeName: '1LLD', nummer: 7 }, { id: 'z2', vorname: 'Zwei', nachname: 'Mixedtrikot', kader: ['1LLD', '1LL Mixed'], gruppe: 'g2', gruppeName: '1LL Mixed', nummer: 8 }], gruppen: [['g1', '1LLD'], ['g2', '1LL Mixed']].map(([id, k]) => ({ id, name: k, kader: [k], von: 1, bis: 39, groessen: [], design: [], varianten: [], stimmen: {}, mitglieder: [] })) };
       if (a.aktion === 'anwesenheit') x = { ok: true, seit: tag(-60), kader: 'U14', kaderListe: KADER.map((name) => ({ name })), alle: Object.fromEntries(KADER.map((k) => [k, { personen: [], termine: [], trainings: 0, turniere: 0 }])) };
       if (a.aktion === 'beitraegeOffen') x = Object.assign({ ok: true, kannAbhaken: true, liste: [beitrag(LEUTE[0], 90), beitrag(LEUTE[2], 80), beitrag(LEUTE[3], 70)], stand: new Date().toISOString() }, o.alt ? {} : { reminder: s.reminder });
       if (a.aktion === 'beitragReminder') { s.reminder = { am: tag(0) + 'T10:15', von: 'Bammer Philipp', heute: true }; x = { ok: true, text: 'Erinnerung an Sebastian geschickt.', reminder: s.reminder }; }
@@ -90,7 +90,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     sag(/Nachwuchs und Damen.*wartet noch 1 Bestätigung/.test(await text('.bereich-rest')), 'Hinweis auf den anderen Bereich');
     await p.screenshot({ path: `${OUT}/${name}-4-mixed-mitglieder.png` });
     await s.gehe('#anwesenheit'); sag((await p.$$eval('#anwKader button', (l) => l.map((x) => x.textContent + (x.classList.contains('aktiv') ? '*' : '')).join())) === '1LL Mixed*,2LL Mixed,Hobby Mixed', 'Anwesenheit nur Mixed');
-    await s.gehe('#trikot'); t = await text('#trInhalt'); sag(/1LL Mixed/.test(t) && !/1LLD|Sponsoren|Ohne Trikot/.test(t), 'Trikot nur Mixed');
+    await s.gehe('#trikot'); t = await text('#trInhalt'); sag(/1LL Mixed/.test(t) && !/1LLD|Sponsoren|Ohne Trikot/.test(t), 'Trikot nur Mixed'); sag(/Mixedtrikot/.test(t) && !/Damentrikot/.test(t) && /1 Trikot zu bestätigen/.test(t), 'Trikot bestätigen: bei Damen und Mixed zählt das Team des Trikots');
     await s.gehe('#fin-beitrag'); await p.click('#beitraegeOffen summary'); t = await text('#beitraegeOffen');
     sag(/Mia/.test(t) && /Hugo/.test(t) && !/Uta/.test(t) && /2 Mitglieder · 150/.test(t.replace(/\u00a0/g, ' ').replace(/€ ?/, '')) && !(await p.$('#finKopf')) && !(await p.$('#beitragMixed')), 'Beiträge nur Mixed, keine Finanzübersicht');
     await p.screenshot({ path: `${OUT}/${name}-5-mixed-beitraege.png` });
