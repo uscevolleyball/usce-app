@@ -5686,6 +5686,30 @@ function appMixedVerknuepfen_() {
   return r;
 }
 
+/**
+ * 0.9.116 (Basti 27.12.): Kader aus verschiedenen Trainings in einem Termin. → Vorlage für genau diese Kader oder null.
+ * bezahlt, sobald einer der Kader bezahlt ist; frei (Ferien, 🔑) nur, wenn alle Mixed oder Hobby Kraiwiesen sind. Name und Verantwortliche kommen vom gewählten
+ * Training; ist das Mixed bzw. Hobby oder unbezahlt und kommt ein anderer bzw. bezahlter Kader dazu, zählt dessen Training. Gleiche Regel wie mxKombi in ferien.js.
+ */
+function appMixedKombi_(vorlagen, training, wunsch) {
+  var v = vorlagen.filter(function (x) { return x.training === String(training || ''); })[0];
+  wunsch = wunsch.filter(function (k, i, l) { return l.indexOf(k) === i; });
+  if (!v || !wunsch.length) return null;
+  var je = wunsch.map(function (k) {   // zu welchem Training gehört der Kader?
+    var l = [v].concat(vorlagen).filter(function (x) { return x.kader.indexOf(k) >= 0; });
+    return l[0] === v ? v : l.filter(function (x) { return x.frei; })[0] || l.filter(function (x) { return x.bezahlt; })[0] || l[0];
+  });
+  if (je.some(function (x) { return !x; })) return null;
+  var bezahlt = je.filter(function (x) { return x.bezahlt; })[0], fest = je.filter(function (x) { return !x.frei; })[0];
+  if (bezahlt && !v.bezahlt) v = bezahlt; else if (fest && v.frei) v = fest;
+  var r = { training: v.training, kader: v.kader.filter(function (k) { return wunsch.indexOf(k) >= 0; }).concat(wunsch.filter(function (k) { return v.kader.indexOf(k) < 0; })), halle: v.halle, haupt: v.haupt };
+  if (v.weitere) r.weitere = v.weitere;
+  if (bezahlt) r.bezahlt = true;
+  if (!fest) r.frei = true;
+  return r;
+}
+
+
 /** Was der Dialog in der App braucht. */
 function appMixedAuswahl_(o) {
   var heute = appHeute_(), bis = appTeameventBis_(), feiertage = {};   // 0.9.110: bis Saisonende wie Teamevents (vorher 10 Wochen), damit Serien Platz haben
@@ -5755,9 +5779,9 @@ function appReiheAnlegen_(b, a, fuer) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine'), ts = o.getSheetByName('Trainings');
   if (!tm || !ts) return appFehler_('EINGABE', 'Tab „Termine“ oder „Trainings“ fehlt.');
   var vorlagen = appMixedVorlagen_(o), wunsch = (Array.isArray(a.kader) ? a.kader : []).map(String);
-  var vorlage = vorlagen.filter(function (v) { return v.training === String(a.training || '') && wunsch.length && wunsch.every(function (k) { return v.kader.indexOf(k) >= 0; }); })[0];
+  var vorlage = appMixedKombi_(vorlagen, a.training, wunsch);
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
-  var kader = vorlage.kader.filter(function (k) { return wunsch.indexOf(k) >= 0; }).join(', '), wahl = Array.isArray(a.personen) ? a.personen : [];
+  var kader = vorlage.kader.join(', '), wahl = Array.isArray(a.personen) ? a.personen : [];
   var liste = appMixedTrainer_(vorlagen), personen = liste.filter(function (n) { return wahl.some(function (x) { return appNorm_(x) === appNorm_(n); }); });
   var haupt = liste.filter(function (n) { return appNorm_(n) === appNorm_(a.haupt); })[0];
   if (vorlage.frei && personen.length) haupt = vorlage.weitere && personen.indexOf(vorlage.haupt) >= 0 ? vorlage.haupt : personen[0];   // mit Schlüssel, alle gleichberechtigt
@@ -6055,12 +6079,12 @@ function appMixedSpeichern_(b, a, g, fuer) {   // g = schon gelesene Daten einer
   var o = g ? g.o : SpreadsheetApp.openById(APP.OBMANN_ID), tm = o.getSheetByName('Termine');
   if (!tm) return appFehler_('EINGABE', 'Tab „Termine“ fehlt.');
   var wunsch = (Array.isArray(a.kader) ? a.kader : []).map(String);
-  var vorlagen = g ? g.vorlagen : appMixedVorlagen_(o), vorlage = vorlagen.filter(function (v) { return v.training === String(a.training || '') && wunsch.length && wunsch.every(function (k) { return v.kader.indexOf(k) >= 0; }); })[0];
+  var vorlagen = g ? g.vorlagen : appMixedVorlagen_(o), vorlage = appMixedKombi_(vorlagen, a.training, wunsch);
   if (!vorlage) return appFehler_('EINGABE', 'Bitte Training und Kader aus der Liste wählen.');
   // 0.9.112 (Basti 27.12.): In den Ferien trägt der Obmann Ferientrainings ein, nur Mixed und Hobby Kraiwiesen legen dort selbst Termine an
   var ferien = vorlage.frei ? null : appFerienListe_(o).filter(function (f) { return iso >= f.von && iso <= f.bis; })[0];
   if (ferien) return appFehler_('EINGABE', 'An diesem Tag sind Ferien (' + ferien.name + '). Dafür trägt der Obmann Ferientrainings ein.');
-  var kader = vorlage.kader.filter(function (k) { return wunsch.indexOf(k) >= 0; }).join(', ');
+  var kader = vorlage.kader.join(', ');
   var haupt = appMixedTrainer_(vorlagen).filter(function (n) { return appNorm_(n) === appNorm_(a.haupt); })[0];
   // 0.9.111 (Basti 27.12.): personen = Trainer:innen mit Schlüssel, alle gleichberechtigt; die erste steht in der Spalte „Haupttrainer:in“, die übrigen in „Weitere“
   var hobby = !!vorlage.weitere, liste = appMixedTrainer_(vorlagen), personen = null, dazu = null, td = null;   // dazu (0.9.112): weitere Trainer:innen neben der Haupttrainer:in
