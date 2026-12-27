@@ -456,6 +456,29 @@ pruef(call({ aktion: 'ich', token: max }).benutzer.reaktivWartet === false, 'war
 r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann' });
 pruef(r.reaktiviert.length === 0, 'Eintrag erledigt');
 ML.z.find(z => z[18] === 'M0011')[6] = 'U14 LK';
+{ // 0.9.114: Obmann stellt den Kader um (nur die Kader-Spalte, „Spielt in“ zieht nach)
+  const zM = () => ML.z.find(z => z[18] === 'M0011'), zB = BEN.z.find(z => String(z[9]).includes('M0011')), sp0 = zB[8], rolle0 = zB[3], id0 = zB[9], rest = () => JSON.stringify(zM().filter((v, i) => i !== 6)), rest0 = rest();
+  const setz = (x) => call(Object.assign({ aktion: 'kaderSetzen', token: basti, ansicht: 'obmann', id: 'M0011', vorher: ['U14 LK'], kader: ['U16 LK'] }, x)), neuLesen = () => call({ aktion: 'neuLesen', token: basti, ansicht: 'obmann' });
+  pruef(setz({ token: max }).fehler === 'ROLLE' && zM()[6] === 'U14 LK', 'Kader umstellen nur Obmann');
+  pruef(setz({ vorher: ['U18'] }).fehler === 'STAND' && zM()[6] === 'U14 LK', 'inzwischen im Sheet geändert: nichts überschrieben');
+  pruef(setz({ id: 'M9999' }).fehler === 'STAND' && setz({ kader: undefined }).fehler === 'EINGABE', 'unbekannte Person, fehlende Auswahl');
+  zB[8] = 'U14 LK, Eigene Wahl'; neuLesen();
+  r = setz({ kader: ['U16 LK', 'U18', 'U18'] });
+  pruef(r.ok && zM()[6] === 'U16 LK, U18' && rest() === rest0, 'umgestellt, sonst nichts verändert: ' + JSON.stringify(r));
+  const sp = zB[8].split(', ');
+  pruef(sp.includes('Eigene Wahl') && sp.includes('U16 LK') && sp.includes('U18') && !(sp.includes('U14 LK') && !ML.z.some(z => String(zB[9]).includes(z[18]) && z[18] !== 'M0011' && String(z[6]).includes('U14 LK'))), '„Spielt in“ nachgezogen, selbst Gewähltes bleibt: ' + zB[8]);
+  r = setz({ vorher: ['U18', 'U16 LK'], kader: [] });
+  pruef(r.ok && zM()[6] === '' && /keinem Kader/.test(r.text), 'ohne Kader');
+  r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', alle: true });
+  const aktive = ML.z.filter(z => z[0] === 'Aktiv').length;
+  pruef(r.alle && r.mitglieder.length === aktive && r.ohneKader >= 1 && r.mitglieder.find(m => m.id === 'M0011').kader.length === 0 && r.mitglieder.every(m => m.karte), 'alle Mitglieder auf einmal: ' + r.mitglieder.length);
+  zM()[6] = 'Kein aktiver Kader'; neuLesen(); const n0 = r.ohneKader;
+  r = call({ aktion: 'mitglieder', token: basti, ansicht: 'obmann', alle: true });
+  pruef(r.ohneKader === n0 && !r.kaderListe.some(k => /kein aktiver/i.test(k.name)) && r.mitglieder.find(m => m.id === 'M0011').kader.length === 0, '„Kein aktiver Kader“ zählt als nicht zugewiesen');
+  pruef(!call({ aktion: 'mitglieder', token: basti, ansicht: 'trainer', alle: true }).mitglieder, 'Trainer:innen bekommen nicht alle');
+  pruef(setz({ vorher: [], kader: ['U14 LK'] }).ok && zM()[6] === 'U14 LK', 'aus „nicht zugewiesen“ zugeteilt');
+  zB[8] = sp0; zB[3] = rolle0; zB[9] = id0; neuLesen();
+}
 r = call({ aktion: 'zugaengePruefen', token: basti, ansicht: 'obmann' });
 pruef(r.ok && Array.isArray(r.ohneZugang) && Array.isArray(r.mehrfach) && typeof r.summe === 'number', 'Zugänge prüfen: ' + JSON.stringify(r).slice(0, 200));
 pruef(call({ aktion: 'zugaengePruefen', token: max, ansicht: 'spieler' }).fehler === 'ROLLE', 'Zugänge prüfen nur Obmann');
