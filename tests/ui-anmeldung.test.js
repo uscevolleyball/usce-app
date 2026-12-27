@@ -24,15 +24,15 @@ const anm = (id, vor, mehr) => Object.assign({ id, am: '2026-12-27', vorname: vo
       const wer = lesend ? { ...OBMANN, rollen: ['vorstand', 'spieler'] } : OBMANN, t = name + (lesend ? ' Vorstand' : '');
       await ctx.addInitScript((b) => { for (const [k, v] of Object.entries({ 'usce.tutorial.start': 'x', 'usce.wer': 'kind', 'usce.neu.gesehen': '9.9.9', 'usce.token': 'T', 'usce.benutzer': JSON.stringify(b), 'usce.startansicht': 'zuletzt', 'usce.ansicht': 'obmann' })) localStorage.setItem(k, v); }, wer);
       const page = await ctx.newPage(), fehler = [], aufrufe = [], MAX = { id: 'M0200', zeile: 9, vorname: 'Max', nachname: 'Huber', jahrgang: 2016, kader: [], kaderVorschlag: ['Kleinfeld'], status: 'Aktiv' };
-      let mitglieder = [], offen = [anm('AN1', 'Max', { konto: 'Huber Lena', familie: ['Lena Huber'] }), anm('AN2', '<b>Ida</b>', { doppelt: 'M0007', kader: [] })];
+      let mitglieder = [], offen = [anm('AN1', 'Max', { konto: 'Huber Lena', familie: ['Lena Huber'] }), anm('AN2', '<b>Ida</b>', { doppelt: 'M0007', kader: [] }), anm('AN3', 'Erna', { frage: true, pdf: false, kader: ['1LL Mixed'] })];
       page.on('pageerror', (e) => fehler.push(e.message));
       await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
       await page.route(API, (r) => {
         const a = JSON.parse(r.request().postData()); aufrufe.push(a);
-        if (a.aktion === 'anmeldungEntscheiden') { offen = offen.filter((x) => x.id !== a.id); if (!a.ablehnen) mitglieder = [MAX]; }
+        if (a.aktion === 'anmeldungEntscheiden') { offen = offen.filter((x) => x.id !== a.id); if (!a.ablehnen && a.id === 'AN1') mitglieder = [MAX]; }
         const antw = { ich: { ok: true, benutzer: wer },
           mitglieder: { ok: true, obmann: true, kaderListe: [{ name: 'Kleinfeld', anzahl: 2 }], kaderAlle: ['Kleinfeld', 'U13', 'U14 LK', 'Minivolleys'], ohneKader: mitglieder.length, mitglieder, anmeldungen: offen },
-          anmeldungEntscheiden: a.ablehnen ? { ok: true, text: 'Abgelehnt.' } : { ok: true, id: 'M0200', text: 'Max Huber ist jetzt Mitglied (M0200). Bitte noch den Kader zuweisen.' }, kaderSetzen: { ok: true, text: 'Gespeichert.' }, anmeldungPdf: { ok: true, name: 'Anmeldung Max Huber.pdf', pdf: 'JVBERi0x' },
+          anmeldungEntscheiden: a.ablehnen ? { ok: true, text: 'Abgelehnt.' } : a.id === 'AN3' ? { ok: true, id: 'M0201', kader: ['1LL Mixed'], text: 'Erna ist jetzt Mitglied.' } : { ok: true, id: 'M0200', text: 'Max Huber ist jetzt Mitglied (M0200). Bitte noch den Kader zuweisen.' }, kaderSetzen: { ok: true, text: 'Gespeichert.' }, anmeldungPdf: { ok: true, name: 'Anmeldung Max Huber.pdf', pdf: 'JVBERi0x' },
           verteiler: { ok: true, verteiler: [] }, probeListe: { ok: true, liste: [], kaderListe: [], anzahl: 4 } }[a.aktion];
         r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
       });
@@ -57,6 +57,9 @@ const anm = (id, vor, mehr) => Object.assign({ id, am: '2026-12-27', vorname: vo
         ok(gab('kaderSetzen', (a) => a.id === 'M0200' && a.kader.join() === 'Kleinfeld' && !a.vorher.length), t + ': Kader zugewiesen');
         ok(await page.isVisible('#nichtZugewiesen'), t + ': steht sonst unter „Nicht zugewiesen“');
         await page.waitForSelector('[data-id=AN2]');
+        ok(/gleich in 1LL Mixed/.test(await page.textContent('[data-id=AN3]')) && !(await page.$('[data-id=AN3] [data-anm-pdf]')), t + ': Erwachsene ohne Formular');
+        await page.click('[data-id=AN3] [type=submit]'); await page.waitForFunction(() => !document.querySelector('[data-id=AN3]')); await page.waitForTimeout(300);
+        ok(!(await page.$('.mg-dialog')), t + ': Erwachsene direkt im Kader, keine Auswahl');
         await page.click('[data-id=AN2] [data-ablehnen]'); ok(!gab('anmeldungEntscheiden', (a) => a.ablehnen), t + ': Ablehnen fragt nach');
         await page.click('[data-id=AN2] [data-ablehnen]'); await page.waitForFunction(() => !document.querySelector('[data-id=AN2]'));
         ok(gab('anmeldungEntscheiden', (a) => a.id === 'AN2' && a.ablehnen), t + ': abgelehnt');

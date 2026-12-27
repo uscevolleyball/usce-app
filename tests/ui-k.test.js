@@ -28,7 +28,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     const page = await ctx.newPage();
     const fehler = []; page.on('pageerror', e => fehler.push(e.message));
     const aufrufe = [];
-    let ich = TONI, besucht = 1, anfrage = null, zu = null;
+    let frage = false, ich = TONI, besucht = 1, anfrage = null, zu = null;
     await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
@@ -39,7 +39,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
         einladungErstellen: { ok: true, art: 'schnupper', link: BASIS + '#schnupper=' + CODE, gueltigBis: new Date(Date.now() + 5e9).toISOString(), kader: a.kader, text: 'Schnupper-QR erstellt.' },
         schnupperPruefen: { ok: true, von: 'Toni', kader: ['Kleinfeld'], anzahl: 4 },
         schnupperEinloesen: { ok: true, token: 'G', ablauf: new Date(Date.now() + 1e9).toISOString(), benutzer: GAST, text: 'Willkommen' },
-        gast: { ok: true, gastId: 'G0001', kader: ['Kleinfeld'], besucht, anzahl: 4, anmeldung: besucht >= 4, anfrage,
+        gast: { ok: true, gastId: 'G0001', kader: ['Kleinfeld'], besucht, anzahl: 4, anmeldung: besucht >= 4, frage, anfrage,
           termine: [termin('v1', 2, 'zu'), termin('v2', 4), termin('v3', 6)], offenAntwort: 2 },
         zusage: { ok: true, antwort: a.antwort, text: 'Zugesagt.' },
         anmeldeVorlage: { ok: true, vorlage: '' },
@@ -116,6 +116,18 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     // abgelehnt: Hinweis und Formular
     anfrage = { status: 'abgelehnt', am: iso(0) }; await page.reload(); await page.waitForSelector('#formAnmeldung');
     ok(/nicht bestätigt/.test(await page.textContent('#gastInhalt')), name + ': Ablehnung sichtbar, neu abschicken möglich');
+    // Erwachsene bei Mixed/Hobby: nur die Frage statt des Formulars
+    frage = true; await page.reload(); await page.waitForSelector('#formMitglied');
+    ok(!(await page.$('#formAnmeldung')), name + ': Erwachsene sehen nur die Frage');
+    await page.screenshot({ path: `${OUT}/k-${name}-frage.png`, fullPage: true });
+    await page.fill('#formMitglied [name=email]', 'eltern@x.at'); await page.click('#formMitglied [type=submit]');
+    ok(/18 oder älter/.test(await page.textContent('#formMitglied .meldung')), name + ': Alter muss bestätigt sein');
+    await page.click('#formMitglied [data-kind]'); ok(await page.isVisible('#formAnmeldung'), name + ': unter 18 kommt das Formular');
+    await page.reload(); await page.waitForSelector('#formMitglied');
+    await page.fill('#formMitglied [name=email]', 'eltern@x.at'); await page.check('#formMitglied [name=erwachsen]'); await page.click('#formMitglied [type=submit]');
+    await page.waitForSelector('.anm-wartet', { timeout: 8000 });
+    const fr = aufrufe.filter(x => x.aktion === 'anmeldungAnlegen').pop();
+    ok(fr.frage && fr.erwachsen && fr.selbst && fr.email === 'eltern@x.at' && !fr.pdf, name + ': Anfrage ohne Formular gesendet');
     // Geschwister: Zugang gibt es schon, die Gast-Sitzung endet
     const merken = await page.evaluate(() => Object.assign({}, localStorage));
     ok(merken['usce.anmeldungMail'] === 'eltern@x.at', name + ': Adresse gemerkt');
