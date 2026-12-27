@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.123';
+const APP_VERSION = '0.9.124';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3924,7 +3924,6 @@ async function mitgliederLaden(b) {
   const seite = $('seite').dataset.seite;
   const nr = ++mitgliederAnfrage;
   const voll = await api('mitglieder', Object.assign({ token: lesen(SPEICHER.token) }, trainer ? { kader: mitgliederKader, ansicht: 'trainer' } : { alle: true, ansicht: 'obmann' })), r = voll.ok ? bereichMitglieder(voll) : voll, nurMx = !trainer && bereichAktiv(b) === 'mixed';   // 0.9.123: r = nur der offene Bereich
-  if (voll.ok && !trainer) bereichKaderMerken(voll);
   if ($('seite').dataset.seite !== seite || nr !== mitgliederAnfrage) return;   // inzwischen weitergeblättert / neuere Anfrage
   const ziel = $('mitgliederInhalt');
   if (!ziel) return;
