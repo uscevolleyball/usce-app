@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.129',
+  VERSION: '0.9.130',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -139,7 +139,7 @@ var APP_PROFIL_LESEN = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'u
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau', 'beitragReminder',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
-  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
+  'buffetLoeschen', 'praeVorschau', 'belegHochladen', 'einladungPruefen', 'familiePruefen', 'familieAntwort', 'schnupperPruefen', 'livestream', 'zusage', 'zusageSetzen', 'feedback',
   'fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'fanQr', 'fanListe', 'fanStatus', 'fanPruefen', 'fanEinloesen', 'instagram', 'instaBild',
   'terminErsatz', 'ersatzEntfernen', 'vertretungSuchen', 'vertretungZusagen', 'sperrMelden', 'zweitTrainer', 'assistenz', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden', 'wunschliste', 'wunschSetzen', 'shopFreigabe'];   // 0.9.55: Einsätze und Finanzen stehen in keinem Profil. zusage: nur die Probetrainings-Zahl von Schnupperern kann bis zu 10 min nachhinken
 function appProfilCacheVerwerfen_() {
@@ -154,7 +154,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
 var APP_VORRAT_EGAL = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
-  'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
+  'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'familiePruefen', 'familieAntwort', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'beitragReminder', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
 
@@ -258,6 +258,8 @@ function appAusfuehren_(a) {
     case 'einladungErstellen': return appMitSitzung_(a.token, function (b) { return appEinladungErstellen_(b, a); });
     case 'einladungPruefen': return appEinladungPruefen_(a);
     case 'einladungEinloesen': return appEinladungEinloesen_(a);
+    case 'familiePruefen': return appFamiliePruefen_(a.link);   // 0.9.130: Link aus der Mail an die Person, der die E-Mail-Adresse gehört
+    case 'familieAntwort': return appFamilieAntwort_(a.link, a.ja === true);
     case 'schnupperPruefen': return appSchnupperPruefen_(a);
     case 'schnupperEinloesen': return appSchnupperEinloesen_(a);
     // 0.9.49: Fan-Zugang und Instagram (Verein.gs)
@@ -408,41 +410,57 @@ function appCodeAnfordern_(email) {
   email = appEmail_(email);
   if (!email) return appFehler_('EMAIL', 'Bitte eine gültige E-Mail-Adresse eingeben.');
 
-  var cache = CacheService.getScriptCache();
+  var zuOft = appCodeGrenze_(email);
+  if (zuOft) return zuOft;
+
+  var b = appBenutzer_(email);
+  // Gleiche Antwort für bekannte und unbekannte Adressen: verrät nicht, wer Zugang hat.
+  var antwort = { ok: true, minuten: APP.CODE_MINUTEN };
+  if (!b || /\.invalid$/.test(email)) return antwort;   // Gast-/Kind-QR-Adressen (…@….usce.invalid) sind nicht zustellbar
+  appCodeSenden_(email, b.vorname, 'code:' + appHash_(email));
+  return antwort;
+}
+
+/** Fehlermeldung, wenn für diese Adresse oder insgesamt gerade zu viele Codes angefordert wurden, sonst null. */
+function appCodeGrenze_(email) {
   // 0.9.129: je Adresse auch über mehrere Stunden begrenzt, dazu alle verschickten Codes zusammen (gleiche Meldung für bekannte und unbekannte Adressen)
-  if (Number(cache.get('rate:gesamt') || 0) >= APP.CODES_GESAMT_STUNDE) {
-    console.error('Codes: Gesamtgrenze je Stunde erreicht');
-    return appFehler_('ZU_OFT', 'Gerade melden sich sehr viele an. Bitte in einer Stunde nochmals versuchen.');
-  }
+  var voll = appCodesVoll_();
+  if (voll) return voll;
   if (!appZaehlerFrei_('rate:' + appHash_(email), APP.CODES_PRO_STUNDE, 3600)) {
     return appFehler_('ZU_OFT', 'Zu viele Codes angefordert. Bitte in einer Stunde nochmals versuchen.');
   }
   if (!appZaehlerFrei_('rate6:' + appHash_(email), APP.CODES_PRO_6H, 21600)) {
     return appFehler_('ZU_OFT', 'Zu viele Codes angefordert. Bitte in ein paar Stunden nochmals versuchen.');
   }
+  return null;
+}
 
-  var b = appBenutzer_(email);
-  // Gleiche Antwort für bekannte und unbekannte Adressen: verrät nicht, wer Zugang hat.
-  var antwort = { ok: true, minuten: APP.CODE_MINUTEN };
-  if (!b || /\.invalid$/.test(email)) return antwort;   // Gast-/Kind-QR-Adressen (…@….usce.invalid) sind nicht zustellbar
+/** Gesamtgrenze für alle verschickten Codes und Bestätigungsmails je Stunde. */
+function appCodesVoll_() {
+  if (Number(CacheService.getScriptCache().get('rate:gesamt') || 0) < APP.CODES_GESAMT_STUNDE) return null;
+  console.error('Codes: Gesamtgrenze je Stunde erreicht');
+  return appFehler_('ZU_OFT', 'Gerade melden sich sehr viele an. Bitte in einer Stunde nochmals versuchen.');
+}
+
+/** 6-stelligen Code erzeugen, unter key merken (nur als Hash) und per Mail schicken. Auch für die persönliche Einladung (Verein.gs). */
+function appCodeSenden_(email, vorname, key) {
   appZaehlerFrei_('rate:gesamt', APP.CODES_GESAMT_STUNDE, 3600);
 
   var code = appZufallsCode_();
-  cache.put('code:' + appHash_(email), JSON.stringify({ h: appHash_(email + '|' + code), n: 0, bis: Date.now() + APP.CODE_MINUTEN * 60000 }), APP.CODE_MINUTEN * 60);
+  CacheService.getScriptCache().put(key, JSON.stringify({ h: appHash_(email + '|' + code), n: 0, bis: Date.now() + APP.CODE_MINUTEN * 60000 }), APP.CODE_MINUTEN * 60);
 
-  var text = 'Hallo ' + b.vorname + ',\n\n'
+  var text = 'Hallo ' + vorname + ',\n\n'
     + 'dein Anmeldecode für die USCE Vereinsapp lautet: ' + code + '\n\n'
     + 'Der Code gilt ' + APP.CODE_MINUTEN + ' Minuten. Wenn du keinen Code angefordert hast, '
     + 'kannst du diese Mail ignorieren.\n\nUSC Eugendorf Volleyball';
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111">'
-    + '<p>Hallo ' + appHtml_(b.vorname) + ',</p>'
+    + '<p>Hallo ' + appHtml_(vorname) + ',</p>'
     + '<p>dein Anmeldecode für die USCE Vereinsapp:</p>'
     + '<p style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#000;background:#D5AE49;'
     + 'display:inline-block;padding:8px 16px;border-radius:8px">' + code + '</p>'
     + '<p>Der Code gilt ' + APP.CODE_MINUTEN + ' Minuten. Wenn du keinen Code angefordert hast, '
     + 'kannst du diese Mail ignorieren.</p><p>USC Eugendorf Volleyball</p></div>';
   MailApp.sendEmail({ to: email, subject: 'Dein Anmeldecode: ' + code, body: text, htmlBody: html, name: APP.ABSENDER });
-  return antwort;
 }
 
 /** Zähler im Zwischenspeicher: true, solange höchstens max Aufrufe in etwa sek Sekunden waren (0.9.129). */
@@ -453,14 +471,10 @@ function appZaehlerFrei_(name, max, sek) {
   return true;
 }
 
-function appCodePruefen_(email, code, geraet) {
-  email = appEmail_(email);
-  code = String(code || '').replace(/\D/g, '');
-  if (!email || code.length !== 6) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
-
+/** Code gegen den gemerkten prüfen und verbrauchen: null, wenn er stimmt, sonst die Fehlermeldung. */
+function appCodeFalsch_(email, code, key) {
   // 0.9.129: Lesen und Zählen unter Sperre, sonst zählen gleichzeitige Versuche nur einmal
   var cache = CacheService.getScriptCache();
-  var key = 'code:' + appHash_(email);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -478,6 +492,16 @@ function appCodePruefen_(email, code, geraet) {
     }
     cache.remove(key);
   } finally { lock.releaseLock(); }
+  return null;
+}
+
+function appCodePruefen_(email, code, geraet) {
+  email = appEmail_(email);
+  code = String(code || '').replace(/\D/g, '');
+  if (!email || code.length !== 6) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
+
+  var falsch = appCodeFalsch_(email, code, 'code:' + appHash_(email));
+  if (falsch) return falsch;
 
   var b = appBenutzer_(email);
   if (!b) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');

@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.129';
+const APP_VERSION = '0.9.130';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -509,7 +509,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['diagnose', 'zustaendig', 'beitragReminder', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
-  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
+  'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'einladungPruefen', 'familiePruefen', 'familieAntwort', 'feedback', 'praeVorschau', 'bankdaten',
   'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;
 let zusageStandard = null;   // 0.9.67: { m: 'zu' | 'offen' | '' } für Haupttrainer:innen, sonst null
@@ -4579,25 +4579,154 @@ async function einladungZeigen(code) {
       <p class="hinweis klein">Deine Daten sehen nur Trainer:innen und der Obmann. Mit der E-Mail-Adresse kannst du dich später auch auf einem anderen Gerät anmelden.</p>
       <button type="submit" class="knopf">Los geht's</button><p class="meldung" role="status" aria-live="polite"></p>
     </form>`;
-  const f = $('formEinladen');
-  f.addEventListener('submit', async (e) => {
+  const f = $('formEinladen'), schritt = document.createElement('div');
+  schritt.id = 'einladungSchritt'; schritt.hidden = true; v.append(schritt);
+  einladungForm = { code, v, f, schritt };
+  f.addEventListener('submit', (e) => {
     e.preventDefault();
     const m = f.querySelector('.meldung');
     const d = { code, vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), email: f.email.value.trim().toLowerCase(),
       mobil: f.mobil.value.trim(), geburtsdatum: f.geburtsdatum.value.trim(), geraet: geraetName() };
     if (!d.vorname || !d.nachname || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { m.textContent = 'Bitte Name und eine gültige E-Mail-Adresse eingeben.'; m.classList.add('fehler'); return; }
-    beschaeftigt(f, true); m.textContent = 'Wird angelegt …'; m.classList.remove('fehler');
-    const r = await api('einladungEinloesen', d);
-    beschaeftigt(f, false);
-    if (!r.ok) { m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    einladungForm.d = d;
+    einladungSenden({}, f, 'Wird geprüft …');
+  });
+  if (p.familie && p.familie.st !== 'nein') { einladungForm.d = { code, email: p.familie.email, geraet: geraetName() }; einladungWartet(p.familie.st === 'ja'); }
+}
+
+// ── 0.9.130 (Basti 28.12.): Einladung nur mit bestätigter E-Mail-Adresse. Ist sie schon vergeben, fragt die App nach der Familie. ──
+let einladungForm = null;
+
+/** Einen Schritt zum Server schicken; die Antwort bestimmt, was als Nächstes kommt. ort = Formular bzw. Kasten mit der Meldung. */
+async function einladungSenden(mehr, ort, text) {
+  const { v, d } = einladungForm, m = ort.querySelector('.meldung');
+  beschaeftigt(ort, true); m.textContent = text || 'Einen Moment …'; m.classList.remove('fehler');
+  const r = await api('einladungEinloesen', { ...d, ...mehr });
+  if (!ort.isConnected) return;
+  beschaeftigt(ort, false); m.textContent = '';
+  if (r.ok && r.token) {
     schreiben(SPEICHER.token, r.token);
     schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
-    schreiben(SPEICHER.email, d.email);
+    if (r.benutzer && !/\.invalid$/.test(r.benutzer.email || '') && !mehr.fertig) schreiben(SPEICHER.email, d.email);
     schreiben('usce.ansicht', 'spieler');
-    history.replaceState(null, '', location.pathname + '#termine');
+    history.replaceState(null, '', location.pathname + (mehr.fertig ? '#start' : '#termine'));
     v.hidden = true;
     appZeigen(r.benutzer);
+  } else if (r.ok && r.familie) einladungWartet(false);
+  else if (r.fehler === 'CODE_NOETIG') einladungCodeSchritt(r.text, mehr);
+  else if (r.fehler === 'VERGEBEN') einladungVergeben();
+  else if (r.fehler === 'VORHANDEN') {
+    schreiben(SPEICHER.email, d.email);
+    history.replaceState(null, '', location.pathname);
+    v.hidden = true;
+    loginZeigen();
+    meldung('Du hast schon einen Zugang. Fordere hier deinen Code an.');
+  } else {
+    if (r.fehler === 'GESPERRT') { einladungZurueck(); einladungMelden(r.text); return; }
+    m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler');
+  }
+}
+
+function einladungMelden(text) { const m = einladungForm.f.querySelector('.meldung'); m.textContent = text; m.classList.add('fehler'); }
+
+/** Zurück zu den Angaben (bleiben ausgefüllt). */
+function einladungZurueck() {
+  const { f, schritt } = einladungForm;
+  schritt.hidden = true; schritt.innerHTML = ''; f.hidden = false; f.previousElementSibling.hidden = false; f.querySelector('.meldung').textContent = '';
+}
+function einladungSchritt(html) {
+  const { f, schritt } = einladungForm;
+  f.hidden = true; f.previousElementSibling.hidden = true; schritt.hidden = false; schritt.innerHTML = html;
+  schritt.querySelectorAll('[data-einl-zurueck]').forEach((k) => k.addEventListener('click', einladungZurueck));
+  window.scrollTo(0, 0);
+  return schritt;
+}
+const EINL_ANDERE = '<button type="button" class="knopf knopf-leise" data-einl-zurueck>Andere E-Mail-Adresse</button>';
+
+function einladungCodeSchritt(text, mehr) {
+  const s = einladungSchritt(`<form id="formEinlCode" class="formular" novalidate><h3>Code aus der E-Mail</h3><p class="hinweis">${esc(text)}</p>
+    <label>Code<input name="mailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+    <button type="submit" class="knopf">Weiter</button><button type="button" class="knopf knopf-leise" id="einlCodeNeu">Neuen Code schicken</button>${EINL_ANDERE}
+    <p class="meldung" role="status" aria-live="polite"></p></form>`);
+  const f = s.querySelector('form');
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mailCode = f.mailCode.value.replace(/\D/g, '');
+    if (mailCode.length !== 6) { const m = f.querySelector('.meldung'); m.textContent = 'Der Code hat 6 Ziffern.'; m.classList.add('fehler'); return; }
+    einladungSenden({ ...mehr, mailCode }, f, 'Wird geprüft …');
   });
+  $('einlCodeNeu').addEventListener('click', () => einladungSenden({ ...mehr, mailCode: '' }, f, 'Code wird angefordert …'));
+  f.mailCode.focus({ preventScroll: true });
+}
+
+function einladungVergeben() {
+  const s = einladungSchritt(`<div id="einlVergeben" class="formular"><h3>Diese E-Mail-Adresse ist bereits vergeben</h3>
+    <p class="hinweis">${esc(einladungForm.d.email)}</p>
+    <p>Gehört sie deinem Elternteil oder deinem Kind? Dann bekommt diese Person eine E-Mail und muss dich bestätigen.</p>
+    <button type="button" class="knopf" data-einl="kind">Ja, ich bin das Kind</button>
+    <button type="button" class="knopf" data-einl="eltern">Ja, ich bin Mama oder Papa</button>
+    <button type="button" class="knopf knopf-leise" data-einl="eigene">Das ist meine eigene Adresse</button>
+    <button type="button" class="knopf knopf-leise" data-einl="nein">Nein</button>${EINL_ANDERE}
+    <p class="hinweis klein">Vertippt? Dann nimm „Andere E-Mail-Adresse“. Bei „Nein“ ist diese Adresse für deine Einladung 24 Stunden gesperrt.</p>
+    <p class="meldung" role="status" aria-live="polite"></p></div>`);
+  s.querySelectorAll('[data-einl]').forEach((k) => k.addEventListener('click', () => einladungSenden({ familie: k.dataset.einl }, $('einlVergeben'))));
+}
+
+function einladungWartet(fertig) {
+  const s = einladungSchritt(`<div id="einlWartet" class="formular"><h3>Warten auf Bestätigung</h3>
+    <p>Wir haben eine E-Mail an ${esc(einladungForm.d.email)} geschickt. Sobald die Person bestätigt, geht es hier weiter.</p>
+    <p class="hinweis klein">Du kannst die Seite schließen und später den Einladungslink nochmals öffnen.</p>
+    <button type="button" class="knopf" id="einlNachsehen">Schon bestätigt? Nachsehen</button>${EINL_ANDERE}
+    <p class="meldung" role="status" aria-live="polite"></p></div>`);
+  const kasten = $('einlWartet'), code = einladungForm.code;
+  let laeuft = false, runden = 0;
+  const nachsehen = async (still) => {
+    if (laeuft || !kasten.isConnected) return;
+    laeuft = true;
+    const p = await api('einladungPruefen', { code }), m = kasten.querySelector('.meldung');
+    laeuft = false;
+    if (!kasten.isConnected) return;
+    const st = p.ok && p.familie ? p.familie.st : '';
+    if (st === 'ja') { einladungSenden({ fertig: true }, kasten, 'Bestätigt. Du wirst angemeldet …'); return; }
+    if (st === 'nein') { einladungZurueck(); einladungMelden('Die Person hat nicht bestätigt. Diese Adresse ist für deine Einladung 24 Stunden gesperrt.'); return; }
+    if (!still) { m.textContent = p.ok ? 'Noch nicht bestätigt.' : p.text || 'Das hat nicht geklappt.'; m.classList.toggle('fehler', !p.ok); }
+  };
+  $('einlNachsehen').addEventListener('click', () => nachsehen(false));
+  if (fertig) { nachsehen(false); return; }
+  const uhr = setInterval(() => { if (!kasten.isConnected || ++runden > 20) { clearInterval(uhr); return; } if (!document.hidden) nachsehen(true); }, 20000);   // etwa 7 Minuten, danach von Hand
+}
+
+// ── Link aus der Mail an die Person, der die E-Mail-Adresse gehört: bestätigen oder ablehnen (ohne Anmeldung) ──
+function familieLink() {
+  const m = /^#familie=([a-f0-9]{56,120})$/i.exec(location.hash || '');
+  return m ? m[1].toLowerCase() : '';
+}
+
+async function familieZeigen(link) {
+  $('ansichtApp').hidden = true; $('ansichtLeiste').hidden = true; document.body.classList.remove('mit-ansicht'); $('navi').hidden = true; $('ansichtLogin').hidden = true;
+  const v = $('ansichtEinladung');
+  v.hidden = false;
+  v.innerHTML = '<h2>Zugang bestätigen</h2><p class="hinweis">Wird geladen …</p>';
+  const zurApp = () => {
+    v.insertAdjacentHTML('beforeend', '<button type="button" class="knopf knopf-leise" id="famZurApp">Zur App</button>');
+    $('famZurApp').addEventListener('click', () => { history.replaceState(null, '', location.pathname); v.hidden = true; starten(); });
+  };
+  const r = await api('familiePruefen', { link });
+  if (!r.ok || r.st !== 'wartet') { v.innerHTML = `<h2>Zugang bestätigen</h2><p class="meldung">${esc(r.ok ? 'Das hast du schon bestätigt.' : r.text || 'Das hat nicht geklappt.')}</p>`; zurApp(); return; }
+  v.innerHTML = `<h2>Zugang bestätigen</h2>
+    <div id="famFrage" class="formular"><p><strong>${esc(r.name)}</strong> möchte in die Vereinsapp und sagt, ${r.wer === 'kind' ? 'dein Kind' : 'ein Elternteil von dir'} zu sein. Stimmt das?</p>
+    <p class="hinweis klein">Die Person bekommt einen eigenen Zugang. Deinen Zugang sieht sie nicht.</p>
+    <button type="button" class="knopf" data-fam="1">Ja, bestätigen</button><button type="button" class="knopf knopf-leise" data-fam="">Nein, ablehnen</button>
+    <p class="meldung" role="status" aria-live="polite"></p></div>`;
+  const kasten = $('famFrage');
+  kasten.querySelectorAll('[data-fam]').forEach((k) => k.addEventListener('click', async () => {
+    const m = kasten.querySelector('.meldung');
+    beschaeftigt(kasten, true); m.textContent = 'Wird gespeichert …'; m.classList.remove('fehler');
+    const a = await api('familieAntwort', { link, ja: !!k.dataset.fam });
+    beschaeftigt(kasten, false);
+    if (!a.ok) { m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
+    v.innerHTML = `<h2>Zugang bestätigen</h2><p>${esc(a.text)}</p>`; zurApp();
+  }));
 }
 
 // ── Spieler:in: Mitgliedskarte, Profil, Team, Anmeldung ──
@@ -6577,6 +6706,8 @@ async function starten() {
   geteilterLink();
   const einladung = einladungsCode();
   if (einladung) { einladungZeigen(einladung); return; }
+  const familie = familieLink();   // 0.9.130
+  if (familie) { familieZeigen(familie); return; }
   const schnupper = schnupperCode();
   if (schnupper) { schnupperZeigen(schnupper); return; }
   const fan = fanCode();   // 0.9.49
