@@ -2,6 +2,9 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <!-- 0.9.129: Nur eigene Skripte laufen, Verbindungen nur zu unserem Server und zu Firebase. Ändert sich das kleine Skript unten, muss der sha256-Wert neu berechnet werden (tests/ui-sicherheit prüft das). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/xEGGeqnkcFQ1ZBXmiBeuG6peWA+wnBA3OVvMeSwAWQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; manifest-src 'self' data:; worker-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>USC Eugendorf Volleyball</title>
   <meta name="description" content="Vereinsapp des USC Eugendorf Volleyball">
@@ -12,6 +15,11 @@
       var t = 'dunkel'; try { t = localStorage.getItem('usce.thema') || 'dunkel'; } catch (e) {}
       if (t === 'system') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'hell' : 'dunkel';
       document.documentElement.dataset.thema = t;
+      // Emblem nicht erreichbar: Vereinslogo zeigen
+      document.addEventListener('error', function (e) {
+        var b = e.target; if (!b.classList || !b.classList.contains('emblem') || b.dataset.ersatz) return;
+        b.dataset.ersatz = '1'; b.src = 'icons/icon-512.png';
+      }, true);
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -25,8 +33,7 @@
 </head>
 <body>
   <header class="kopf">
-    <img class="emblem" src="emblem/aktuell.png" alt="Emblem USC Eugendorf"
-         onerror="this.onerror=null;this.src='icons/icon-512.png'">
+    <img class="emblem" src="emblem/aktuell.png" alt="Emblem USC Eugendorf">
     <h1 class="nur-vorlesen">VereinsApp Volleyball – USC Eugendorf</h1>
     <button id="menueKnopf" class="menue-knopf" type="button" aria-label="Menü öffnen"
             aria-haspopup="true" aria-expanded="false" aria-controls="menue">
@@ -112,6 +119,7 @@
       <p>Version <strong id="infoVersion"></strong></p>
       <button type="button" class="knopf knopf-leise" id="knopfUpdate">Nach Update suchen</button>
       <p id="updateMeldung" class="hinweis" role="status" aria-live="polite"></p>
+      <div id="diagnose" hidden><button type="button" class="knopf knopf-leise" id="knopfDiagnose">Serverdiagnose</button><pre id="diagnoseText" class="hinweis klein" role="status"></pre></div>
       <p>Kontakt: <a href="mailto:usce.volleyball@gmail.com">usce.volleyball@gmail.com</a></p>
     </details>
     <div class="menue-eintrag menue-leise">Datenschutz &amp; Impressum <span>in Vorbereitung</span></div>
@@ -119,6 +127,7 @@
     <a class="menue-eintrag" id="menueKontakt" href="mailto:usce.volleyball@gmail.com?subject=Anfrage%20aus%20der%20VereinsApp">Kontakt per E-Mail</a>
 
     <button type="button" class="menue-eintrag menue-abmelden" id="knopfAbmelden" hidden>Abmelden</button>
+    <button type="button" class="menue-eintrag menue-abmelden" id="knopfUeberall" hidden>Auf allen Geräten abmelden</button>
   </nav>
 
   <main>

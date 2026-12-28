@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>PRAE · Kassier · USC Eugendorf Volleyball</title>
+<style>
+  body { margin: 0; padding: 24px; background: #000; color: #fff; font: 17px/1.5 system-ui, Arial, sans-serif; }
+  main { max-width: 440px; margin: auto; padding: 20px; background: #141414; border: 1px solid #d5ae49; border-radius: 14px; }
+  h1 { margin: 0 0 12px; color: #d5ae49; font-size: 20px; }
+  button { width: 100%; padding: 14px 20px; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; font: inherit; font-weight: 700; }
+  button:disabled { opacity: .6; }
+  .gut { color: #99cc99; } .schlecht { color: #ff9999; }
+</style>
+</head>
+<body>
+<!-- 0.9.129: Bestätigung der Überweisung durch den Kassier. Der geheime Code steht hinter dem # der Adresse. -->
+<main>
+  <h1>USC Eugendorf · PRAE</h1>
+  <p id="info">Wird geladen …</p>
+  <button type="button" id="knopf" hidden>Überweisung erledigt</button>
+  <p id="meldung" role="status"></p>
+</main>
+<script src="config.js"></script>
+<script src="kassier.js"></script>
+</body>
+</html>

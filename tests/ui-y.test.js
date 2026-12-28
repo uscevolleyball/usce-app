@@ -137,7 +137,7 @@ const zahl = (aufrufe, aktion, ab) => aufrufe.filter((a) => a.aktion === aktion 
     await ctx.addInitScript(() => { localStorage.setItem('usce.tutorial.start', '1'); localStorage.setItem('usce.wer', 'kind'); localStorage.setItem('usce.neu.gesehen', '0.9.34'); localStorage.setItem('usce.sprache', 'de'); });
     const page = await ctx.newPage();
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
-    await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, news: [], termine: [], events: [], live: [] }) }));
+    await page.route(API, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, benutzer: SP, news: [], termine: [], events: [], live: [] }) }));
     await page.goto('http://localhost:8799/');
     await page.evaluate((bb) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(bb)); localStorage.setItem('usce.mitgliedFrage', 'nein'); }, SP);
     await page.goto('http://localhost:8799/#updates'); await page.reload(); await warte(1500);

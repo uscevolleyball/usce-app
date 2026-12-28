@@ -45,7 +45,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
         kassaUeberweisen: { ok: true, erledigt: a.liste || [], fehler: [], text: (a.liste || []).length + ' als überwiesen markiert.' },
         kassaPdfs: { ok: true, name: 'PRAE_2026-10_Oktober.zip', zip: 'UEsDBA==', anzahl: 2, fehler: [] },
         kassaBank: a.name ? (a.name === 'Bammer Philipp' ? { ok: true, name: a.name, inhaber: 'Philipp Bammer', bank: '', iban: '', bic: '' } : { ok: true, name: a.name, inhaber: 'Marianne Brunthaler', bank: 'Testbank', iban: 'AT611904300234573201', bic: 'BKAUATWW' })
-          : { ok: true, liste: [], personen: [{ name: 'Bammer Philipp' }, { name: 'Brunthaler Marianne' }], konto: { inhaber: 'USC Eugendorf', iban: 'AT6119043002345732 01' } },
+          : { ok: true, liste: [], personen: [{ name: 'Bammer Philipp' }, { name: 'Brunthaler Marianne' }], konto: { inhaber: 'USC Eugendorf', iban: 'AT4832000000123458 64' } },
         kassaBelege: { ok: true, personen: [{ name: 'Ibertsberger Sebastian', belege: [{ datum: '2026-11-20', betrag: 35.9, text: 'Bälle', url: 'https://drive.google.com/file/d/ABC/view', id: 'ABC' }] }, { name: 'Bammer Philipp', belege: [] }], fehler: [] },
         kassaBeleg: { ok: true, name: 'b.pdf', mime: 'application/pdf', daten: 'JVBERg==' },
         kassaGruppen: { ok: true, gruppen: [{ gruppe: 'Sponsoren', bezeichnung: 'Sponsor / Firma', einnahmen: true, ausgaben: true }, { gruppe: 'Hallenmiete', bezeichnung: 'Halle (extern)', einnahmen: true, ausgaben: true }] },

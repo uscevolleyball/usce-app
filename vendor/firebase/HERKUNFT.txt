@@ -1,2 +1,2 @@
-Firebase JS SDK 13.4.0 (npm-Paket "firebase", CDN-Builds), Apache License 2.0, © Google LLC.
+Firebase JS SDK 13.5.1 (npm-Paket "firebase", CDN-Builds), Apache License 2.0, © Google LLC.
 firebase-messaging.js: Import auf ./firebase-app.js umgestellt, sonst unverändert.

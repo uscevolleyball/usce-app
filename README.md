@@ -12,6 +12,7 @@ Die Oberfläche liegt hier und wird über GitHub Pages ausgeliefert; Daten und L
 |---|---|
 | `index.html`, `style.css`, `app.js` | Oberfläche im Vereinsdesign: Anmeldung per Einmalcode, Navigation je Rolle |
 | `config.js` | Adresse der Schnittstelle (`apiUrl`) |
+| `kassier.html`, `kassier.js` | Seite hinter dem Link in der Kassier-Mail: Überweisung bestätigen |
 | `backend/App.gs` | Apps-Script-Schnittstelle, Einrichtung siehe `backend/EINRICHTUNG.md` |
 | `manifest.webmanifest` | macht die Seite am Handy installierbar |
 | `sw.js` | Service Worker: Offline-Start, Cache |

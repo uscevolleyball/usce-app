@@ -214,7 +214,7 @@ pruef(call({ aktion: 'schnupperPruefen', code }).fehler === 'EINLADUNG' && call(
 pruef(!call({ aktion: 'fanEinloesen', code, name: ' ' }).ok, 'Name nötig');
 r = call({ aktion: 'fanEinloesen', code, name: '=Oma', kader: ['U18', 'Gibt es nicht', 'U18'], geraet: 'x' });
 pruef(r.ok && r.benutzer.fan && r.benutzer.rollen.join() === 'fan' && r.benutzer.lieblinge.join() === 'U18' && r.benutzer.email === '', JSON.stringify(r));
-const fan = r.token; pruef(FT.z[2][1] === 'F0001' && FT.z[2][2] === ' =Oma' && FT.z[2][3] === 'sepp@example.org' && FT.z[2][0] === '', 'zugeordnet, Text keine Formel, Code gelöscht');
+const fan = r.token; pruef(FT.z[2][1] === 'F0001' && FT.z[2][2] === '＝Oma' && FT.z[2][3] === 'sepp@example.org' && FT.z[2][0] === '', 'zugeordnet, Text keine Formel, Code gelöscht');
 pruef(!obmann['App-Benutzer'].z.some(z => /fan\.usce/.test(String(z[2]))), 'steht nicht in App-Benutzer');
 pruef(!call({ aktion: 'fanEinloesen', code, name: 'Zweiter' }).ok, 'nur einmal gültig');
 pruef(pushes.length === 1 && pushes[0].an.join() === 'sepp@example.org', 'nur die einladende Person wird informiert');
@@ -309,8 +309,8 @@ pruef(/INSTAGRAM_TOKEN/.test(ctx.AppInstagramJetzt()), 'Hinweis ohne Token');
 props.INSTAGRAM_TOKEN = ' ' + TOK + ' '; pruef(ctx.appInstaFaellig_(), 'fällig');
 pruef(/3 Beiträge, davon 3 neu/.test(ctx.AppInstagramJetzt()), 'abgeholt ' + prot); pruef(!ctx.appInstaFaellig_(), 'erst in einer Stunde wieder');
 pruef(web.includes('https://cdn/vorschau') && !web.includes('https://cdn/video'), 'Video: Vorschaubild'); const IT = obmann['App-Instagram'];
-pruef(IT.z[2][1] === '17900000000000001' && IT.z[4][4] === ' =SUMME(1)' && IT.z[2][6], 'Tab');
-r = call({ aktion: 'instagram', token: sepp }); pruef(r.beitraege.length === 3 && r.beitraege[0].id === '17900000000000001' && r.beitraege[2].text === '=SUMME(1)' && r.beitraege[1].art === 'Video', JSON.stringify(r).slice(0, 300));
+pruef(IT.z[2][1] === '17900000000000001' && IT.z[4][4] === '＝SUMME(1)' && IT.z[2][6], 'Tab');
+r = call({ aktion: 'instagram', token: sepp }); pruef(r.beitraege.length === 3 && r.beitraege[0].id === '17900000000000001' && r.beitraege[2].text === '＝SUMME(1)' && r.beitraege[1].art === 'Video', JSON.stringify(r).slice(0, 300));
 pruef(call({ aktion: 'instaBild', token: sepp, id: '17900000000000001' }).bild === 'data:image/jpeg;base64,AQID' && !call({ aktion: 'instaBild', token: sepp, id: IT.z[2][6] }).ok, 'Bild nur über Beitrags-ID');
 r = call({ aktion: 'news', token: sepp, ansicht: 'spieler' }).news.filter(n => n.art === 'insta'); pruef(r.length === 1 && r[0].id === 'IG|17900000000000001' && r[0].link === '#instagram' && !r[0].insta, 'nur ein Hinweis auf den neuesten Beitrag ' + JSON.stringify(r).slice(0, 200));
 // ausblenden, gelöschte Beiträge, neuer Lauf lädt Bilder nicht nochmals

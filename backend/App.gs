@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.128',
+  VERSION: '0.9.129',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -31,6 +31,8 @@ var APP = {
   CODE_MINUTEN: 10,
   CODE_VERSUCHE: 5,
   CODES_PRO_STUNDE: 5,
+  CODES_PRO_6H: 10,            // je Adresse (0.9.129)
+  CODES_GESAMT_STUNDE: 40,     // alle Adressen zusammen: schützt die Tagesgrenze der Mails (0.9.129)
   SITZUNG_TAGE: 180,
   ABSENDER: 'USC Eugendorf Volleyball',
   APP_URL: 'https://uscevolleyball.github.io/usce-app/',
@@ -55,23 +57,50 @@ var APP_KOPF_SITZUNGEN = ['Token-Hash', 'E-Mail', 'Erstellt', 'Läuft ab', 'Zule
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.ics) return appIcsAntwort_(String(p.ics), p);
-  if (p.kassier) return appKassierSeite_(String(p.kassier));   // Verein.gs
-  if (p.fehler) {   // 0.9.27: letzter Serverfehler (nur Zeitpunkt, Aktion, Fehlertext, Code-Zeilen – keine Daten)
-    var lf = {}; try { lf = JSON.parse(PropertiesService.getScriptProperties().getProperty('LETZTER_FEHLER') || '{}'); } catch (x) { lf = {}; }
-    return appJson_({ ok: true, version: APP.VERSION, am: lf.am || '', aktion: lf.aktion || '', ansicht: lf.ansicht || '', text: lf.text || '',
-      zeilen: (String(lf.stack || '').match(/[A-Za-z]+(?:\.gs)?:\d+/g) || []).slice(0, 12) });
-  }
-  if (p.langsam) {   // 0.9.32: langsamste Anfragen (nur Aktion, Ansicht, Dauer – keine Daten)
-    var ls = []; try { ls = JSON.parse(PropertiesService.getScriptProperties().getProperty('LANGSAM') || '[]'); } catch (x) { ls = []; }
-    return appJson_({ ok: true, version: APP.VERSION, langsam: ls });
-  }
+  if (p.kassier) return appKassierUmzug_(String(p.kassier));   // Verein.gs
   return appJson_({ ok: true, dienst: 'USCE App API', version: APP.VERSION });
+}
+
+/** 0.9.129: letzter Serverfehler und langsamste Anfragen (früher exec?fehler=1 und ?langsam=1), nur für die App-Betreuung (Menü › App-Info). */
+function appDiagnose_(b) {
+  if (b.rollen.indexOf('admin') < 0) return appFehler_('ROLLE', 'Nur für die App-Betreuung.');
+  var lesen = function (k, leer) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k) || leer); } catch (x) { return JSON.parse(leer); } };
+  var lf = lesen('LETZTER_FEHLER', '{}');
+  return { ok: true, version: APP.VERSION, langsam: lesen('LANGSAM', '[]'), fehlerLetzter: { am: lf.am || '', aktion: lf.aktion || '', ansicht: lf.ansicht || '', text: lf.text || '',
+    zeilen: (String(lf.stack || '').match(/[A-Za-z]+(?:\.gs)?:\d+/g) || []).slice(0, 12) } };
+}
+
+/**
+ * 0.9.129: Text aus der App bleibt im Sheet Text. Beginnt er mit =, + oder -, kommt dafür ein gleich aussehendes Zeichen (kein Apostroph, das geht
+ * beim Lesen verloren). Zahlen und Telefonnummern bleiben, wie sie sind.
+ */
+function appOhneFormel_(x) {
+  if (typeof x !== 'string') return x;
+  var m = /^([\s\u0000-\u001f\u200b-\u200f\u2060\ufeff'’]*)([=+\-])/.exec(x);
+  if (!m) return x;
+  if (m[2] !== '=') {
+    if (/^\s*'?[+\-][\d\s()\/.,\-]*$/.test(x)) return x;                       // Zahl oder Telefonnummer
+    if (x.length > 2000 && /^[A-Za-z0-9+\/]+=*$/.test(x)) return x;             // Datei (base64)
+  }
+  return m[1].replace(/'/g, '’') + { '=': '＝', '+': '＋', '-': '–' }[m[2]] + x.slice(m[0].length);
+}
+/** Alle Texte einer Anfrage entschärfen, auch in Listen und Unterobjekten. */
+function appAnfrageSauber_(x, tiefe) {
+  tiefe = tiefe || 0;
+  if (typeof x === 'string') return appOhneFormel_(x);
+  if (!x || typeof x !== 'object') return x;
+  if (tiefe > 12) return null;
+  if (Array.isArray(x)) return x.map(function (y) { return appAnfrageSauber_(y, tiefe + 1); });
+  var aus = {};
+  Object.keys(x).forEach(function (k) { aus[k] = appAnfrageSauber_(x[k], tiefe + 1); });
+  return aus;
 }
 
 function doPost(e) {
   var anfrage;
   try {
     anfrage = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (!anfrage || typeof anfrage !== 'object' || Array.isArray(anfrage)) anfrage = {};   // 0.9.129
   } catch (err) {
     return appJson_(appFehler_('ANFRAGE', 'Ungültige Anfrage.'));
   }
@@ -83,10 +112,10 @@ function doPost(e) {
     return appJson_(erg);
   } catch (err) {
     console.error('Fehler bei ' + anfrage.aktion + ': ' + (err && err.stack || err));
-    // 0.9.27: Ursache kurz mitschicken (ohne Daten, nur Fehlertext + Zeile), weil Web-App-Protokolle anonymer Aufrufe fehlen
-    var kurz = String(err && err.message || err).slice(0, 160), wo = String(err && err.stack || '').match(/\(?([A-Za-z]+(?:\.gs)?):(\d+)/);
+    // 0.9.27: Ursache merken, weil Web-App-Protokolle anonymer Aufrufe fehlen. 0.9.129: Text und Zeile sieht nur die App-Betreuung (appDiagnose_)
+    var kurz = String(err && err.message || err).slice(0, 160);
     try { PropertiesService.getScriptProperties().setProperty('LETZTER_FEHLER', JSON.stringify({ am: new Date().toISOString(), aktion: anfrage.aktion, ansicht: anfrage.ansicht || '', text: kurz, stack: String(err && err.stack || '').slice(0, 1500) })); } catch (x) { /* egal */ }
-    return appJson_(appFehler_('SERVER', 'Interner Fehler (' + anfrage.aktion + ': ' + kurz + (wo ? ' · ' + wo[1] + ':' + wo[2] : '') + '). Bitte Screenshot an Basti.'));
+    return appJson_(appFehler_('SERVER', 'Interner Fehler (' + String(anfrage && anfrage.aktion || '').slice(0, 40) + ', ' + Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM. HH:mm') + '). Bitte Screenshot an Basti.'));
   }
 }
 
@@ -105,7 +134,7 @@ var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
-var APP_PROFIL_LESEN = ['ich', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
+var APP_PROFIL_LESEN = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
   'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau', 'beitragReminder',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
@@ -124,12 +153,13 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
   'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
-var APP_VORRAT_EGAL = ['ich', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
+var APP_VORRAT_EGAL = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'beitragReminder', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
 
 function appVerarbeiten_(a) {
+  a = appAnfrageSauber_(a && typeof a === 'object' && !Array.isArray(a) ? a : {});   // 0.9.129
   APP_AKTION = String(a.aktion || '');
   APP_MEMO = {};   // 0.9.32: Grunddaten je Anfrage frisch aus dem Cache
   APP_ANSICHT = String(a.ansicht || '');
@@ -176,6 +206,10 @@ function appAusfuehren_(a) {
       return { ok: true, benutzer: appProfil_(b) };
     });
     case 'abmelden':      return appAbmelden_(a.token);
+    case 'ueberallAbmelden': return appMitSitzung_(a.token, function (b) { return appUeberallAbmelden_(b); });   // 0.9.129
+    case 'diagnose':      return appMitSitzung_(a.token, function (b) { return appDiagnose_(b); });   // 0.9.129
+    case 'kassierInfo':   return appKassierInfo_(a.link);   // 0.9.129: Seite kassier.html, Zugang nur über den geheimen Link aus der Mail
+    case 'kassierErledigt': return appKassierErledigt_(a.link);
     case 'uebergabe':     return appMitSitzung_(a.token, function (b) { return appUebergabeErstellen_(b); });   // 0.9.32
     case 'uebergabeEinloesen': return appUebergabeEinloesen_(a.code, a.geraet);   // 0.9.32
     case 'termine':       return appMitSitzung_(a.token, function (b) { return appTermine_(b, a); });
@@ -375,20 +409,26 @@ function appCodeAnfordern_(email) {
   if (!email) return appFehler_('EMAIL', 'Bitte eine gültige E-Mail-Adresse eingeben.');
 
   var cache = CacheService.getScriptCache();
-  var rateKey = 'rate:' + appHash_(email);
-  var anzahl = Number(cache.get(rateKey) || 0);
-  if (anzahl >= APP.CODES_PRO_STUNDE) {
+  // 0.9.129: je Adresse auch über mehrere Stunden begrenzt, dazu alle verschickten Codes zusammen (gleiche Meldung für bekannte und unbekannte Adressen)
+  if (Number(cache.get('rate:gesamt') || 0) >= APP.CODES_GESAMT_STUNDE) {
+    console.error('Codes: Gesamtgrenze je Stunde erreicht');
+    return appFehler_('ZU_OFT', 'Gerade melden sich sehr viele an. Bitte in einer Stunde nochmals versuchen.');
+  }
+  if (!appZaehlerFrei_('rate:' + appHash_(email), APP.CODES_PRO_STUNDE, 3600)) {
     return appFehler_('ZU_OFT', 'Zu viele Codes angefordert. Bitte in einer Stunde nochmals versuchen.');
   }
-  cache.put(rateKey, String(anzahl + 1), 3600);
+  if (!appZaehlerFrei_('rate6:' + appHash_(email), APP.CODES_PRO_6H, 21600)) {
+    return appFehler_('ZU_OFT', 'Zu viele Codes angefordert. Bitte in ein paar Stunden nochmals versuchen.');
+  }
 
   var b = appBenutzer_(email);
   // Gleiche Antwort für bekannte und unbekannte Adressen: verrät nicht, wer Zugang hat.
   var antwort = { ok: true, minuten: APP.CODE_MINUTEN };
   if (!b || /\.invalid$/.test(email)) return antwort;   // Gast-/Kind-QR-Adressen (…@….usce.invalid) sind nicht zustellbar
+  appZaehlerFrei_('rate:gesamt', APP.CODES_GESAMT_STUNDE, 3600);
 
   var code = appZufallsCode_();
-  cache.put('code:' + appHash_(email), JSON.stringify({ h: appHash_(email + '|' + code), n: 0 }), APP.CODE_MINUTEN * 60);
+  cache.put('code:' + appHash_(email), JSON.stringify({ h: appHash_(email + '|' + code), n: 0, bis: Date.now() + APP.CODE_MINUTEN * 60000 }), APP.CODE_MINUTEN * 60);
 
   var text = 'Hallo ' + b.vorname + ',\n\n'
     + 'dein Anmeldecode für die USCE Vereinsapp lautet: ' + code + '\n\n'
@@ -405,26 +445,39 @@ function appCodeAnfordern_(email) {
   return antwort;
 }
 
+/** Zähler im Zwischenspeicher: true, solange höchstens max Aufrufe in etwa sek Sekunden waren (0.9.129). */
+function appZaehlerFrei_(name, max, sek) {
+  var c = CacheService.getScriptCache(), n = Number(c.get(name) || 0);
+  if (n >= max) return false;
+  c.put(name, String(n + 1), sek);
+  return true;
+}
+
 function appCodePruefen_(email, code, geraet) {
   email = appEmail_(email);
   code = String(code || '').replace(/\D/g, '');
   if (!email || code.length !== 6) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
 
+  // 0.9.129: Lesen und Zählen unter Sperre, sonst zählen gleichzeitige Versuche nur einmal
   var cache = CacheService.getScriptCache();
   var key = 'code:' + appHash_(email);
-  var roh = cache.get(key);
-  if (!roh) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
-  var eintrag = JSON.parse(roh);
-
-  if (eintrag.h !== appHash_(email + '|' + code)) {
-    eintrag.n++;
-    if (eintrag.n >= APP.CODE_VERSUCHE) cache.remove(key);
-    else cache.put(key, JSON.stringify(eintrag), APP.CODE_MINUTEN * 60);
-    return appFehler_('CODE', eintrag.n >= APP.CODE_VERSUCHE
-      ? 'Zu viele Fehlversuche. Bitte einen neuen Code anfordern.'
-      : 'Code falsch. Noch ' + (APP.CODE_VERSUCHE - eintrag.n) + ' Versuche.');
-  }
-  cache.remove(key);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var roh = cache.get(key);
+    if (!roh) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
+    var eintrag = JSON.parse(roh);
+    if (eintrag.h !== appHash_(email + '|' + code)) {
+      eintrag.n++;
+      var rest = Math.floor(((eintrag.bis || 0) - Date.now()) / 1000);   // Fehlversuche verlängern die Gültigkeit nicht
+      if (eintrag.n >= APP.CODE_VERSUCHE || rest <= 0) cache.remove(key);
+      else cache.put(key, JSON.stringify(eintrag), rest);
+      return appFehler_('CODE', eintrag.n >= APP.CODE_VERSUCHE
+        ? 'Zu viele Fehlversuche. Bitte einen neuen Code anfordern.'
+        : 'Code falsch. Noch ' + (APP.CODE_VERSUCHE - eintrag.n) + ' Versuche.');
+    }
+    cache.remove(key);
+  } finally { lock.releaseLock(); }
 
   var b = appBenutzer_(email);
   if (!b) return appFehler_('CODE', 'Code ungültig oder abgelaufen.');
@@ -442,7 +495,7 @@ function appSitzungAnlegen_(email, geraet) {
   try {
     var s = appTab_(APP.TAB_SITZUNGEN);
     appAbgelaufeneEntfernen_(s, jetzt);
-    s.appendRow([appHash_(token), email, jetzt, ablauf, jetzt, String(geraet || '').slice(0, 120)]);
+    s.appendRow([appHash_(token), email, jetzt, ablauf, jetzt, appOhneFormel_(String(geraet || '').slice(0, 120))]);
   } finally {
     lock.releaseLock();
   }
@@ -467,11 +520,34 @@ function appAbmelden_(token) {
   return { ok: true };
 }
 
+/** 0.9.129: „Auf allen Geräten abmelden“ – alle Sitzungen, offene Übergabe-Codes und Push-Geräte dieses Zugangs. */
+function appUeberallAbmelden_(b) {
+  // Zugänge per QR-Code (Kinder, Schnupperer, Fans) haben kein Postfach für einen neuen Code und kämen nicht mehr hinein
+  if (!b.email || /\.invalid$/.test(b.email)) return appFehler_('ROLLE', 'Dein Zugang läuft über einen QR-Code. Bitte wende dich an den Verein, wenn dein Handy verloren ist.');
+  var email = appEmail_(b.email), cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), n = 0;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = appTab_(APP.TAB_SITZUNGEN), anz = s.getLastRow() - APP.R0 + 1;
+    var z = anz > 0 ? s.getRange(APP.R0, 1, anz, 2).getValues() : [];
+    for (var i = z.length - 1; i >= 0; i--) {
+      if (appEmail_(z[i][1]) !== email) continue;
+      s.deleteRow(APP.R0 + i);
+      cache.remove('sitz:' + z[i][0]);
+      n++;
+    }
+    var alt = props.getProperty('uebTok:' + b.email);
+    if (alt) { props.deleteProperty('ueb:' + alt); props.deleteProperty('uebTok:' + b.email); }
+    if (typeof pushGeraeteSpeichern_ === 'function') pushGeraeteSpeichern_(b.email, []);
+  } finally { lock.releaseLock(); }
+  return { ok: true, anzahl: n, text: 'Du bist auf allen Geräten abgemeldet.' };
+}
+
 // ── 0.9.32: Anmeldung vom Browser in die Startbildschirm-App mitnehmen (Basti 18.12.) ──
 // iPhone/iPad: die App am Home-Bildschirm hat einen eigenen Speicher und kennt die Anmeldung aus Safari nicht.
 // Der Browser holt nach dem Login einen geheimen Übergabe-Code; die App bekommt ihn über die Startadresse (?ueb=…)
 // und löst ihn einmal gegen eine eigene Sitzung ein. Ablage: Skripteigenschaft 'ueb:<sha256(Code)>' = {e, bis}.
-var APP_UEB_TAGE = 30;
+var APP_UEB_TAGE = 7;   // 0.9.129: vorher 30
 
 function appUebergabeErstellen_(b) {
   var props = PropertiesService.getScriptProperties(), jetzt = Date.now();
@@ -1541,7 +1617,7 @@ function appSerienDatum_(v) {
   return new Date(1899, 11, 30 + tage, 0, 0, Math.round((v - tage) * 86400));
 }
 
-/** Messung je Anfrage (ms) – die langsamsten landen in der Skripteigenschaft LANGSAM (exec?langsam=1 zeigt sie). */
+/** Messung je Anfrage (ms) – die langsamsten landen in der Skripteigenschaft LANGSAM (Menü › App-Info › Serverdiagnose). */
 function appLangsamMerken_(aktion, ansicht, ms) {
   if (ms < 4000) return;
   try {
@@ -1928,6 +2004,17 @@ function appPraeUebermitteln_(b, a) {
   }
 }
 
+/** 0.9.129: Passt der Dateianfang zum angegebenen Typ? (Der Typ allein kommt vom Gerät und sagt nichts.) */
+function appDateiPasst_(bytes, mime) {
+  var kopf = '';
+  for (var i = 0; i < Math.min(bytes.length, 1024); i++) kopf += String.fromCharCode(bytes[i] & 255);
+  var iso = kopf.slice(4, 8) === 'ftyp' && /^(hei|hev|mif1|msf1|avif)/.test(kopf.slice(8, 12));
+  if (mime === 'application/pdf') return kopf.indexOf('%PDF-') >= 0;
+  // Handys geben Fotos gelegentlich unter falschem Bildtyp weiter: Hauptsache, es ist wirklich ein Bild
+  if (/^image\//.test(mime)) return iso || kopf.slice(0, 3) === '\xff\xd8\xff' || kopf.slice(0, 4) === '\x89PNG' || kopf.slice(0, 4) === 'GIF8' || (kopf.slice(0, 4) === 'RIFF' && kopf.slice(8, 12) === 'WEBP');
+  return false;
+}
+
 /** Beleg (PDF/Foto) ins Vereins-Drive legen und im Tab "Rechnungen" der Trainerdatei eintragen. */
 function appBelegHochladen_(b, a) {
   var datum = appIsoDatum_(a.datum);
@@ -1938,6 +2025,7 @@ function appBelegHochladen_(b, a) {
   var bytes;
   try { bytes = Utilities.base64Decode(String(a.daten || '')); } catch (x) { return appFehler_('EINGABE', 'Datei konnte nicht gelesen werden.'); }
   if (!bytes.length || bytes.length > APP_BELEG_MAX) return appFehler_('EINGABE', 'Die Datei darf höchstens 10 MB groß sein.');
+  if (!appDateiPasst_(bytes, mime)) return appFehler_('EINGABE', 'Die Datei ist kein lesbares PDF oder Foto.');
   var t = appTrainerdatei_(b);
   if (!t.ok) return t;
   var ss = t.ss;
@@ -1951,7 +2039,7 @@ function appBelegHochladen_(b, a) {
   try {
     var rs = appRechnungsBlatt_(ss);
     var link = '=HYPERLINK("' + datei.getUrl() + '";"' + name.replace(/"/g, '') + '")';
-    rs.appendRow([datum, Math.round(betrag * 100) / 100, text, link, new Date(), 'über die Vereinsapp hochgeladen']);
+    rs.appendRow([datum, Math.round(betrag * 100) / 100, appOhneFormel_(text), link, new Date(), 'über die Vereinsapp hochgeladen']);
   } finally {
     lock.releaseLock();
   }
@@ -3021,7 +3109,7 @@ function appZusage_(b, a) {
       spaet = pr.spaet; ampelText = pr.text || '';
     }
     if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
-    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[id, datumText, titel, b.name, b.email, antwort, antwort ? kommentar : '', new Date(), grund, spaet]]);
+    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[id, datumText, appOhneFormel_(titel), appOhneFormel_(b.name), b.email, antwort, antwort ? appOhneFormel_(kommentar) : '', new Date(), grund, spaet]]);
   } finally {
     lock.releaseLock();
   }
@@ -3050,7 +3138,7 @@ function appZusageVeranstaltung_(o, b, a, antwort, kommentar, grund) {
       if (String(z[0]).trim() === a.id && appMeineZeile_(z[4], z[3], b)) zeile = APP.R0 + i;
     });
     if (!zeile) zeile = Math.max(s.getLastRow() + 1, APP.R0);
-    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[a.id, appDeText_(appDatum_(n.datum)), n.titel, b.name, b.email, antwort, antwort ? kommentar : '', new Date(), grund, false]]);
+    s.getRange(zeile, 1, 1, APP_KOPF_ZUSAGEN.length).setValues([[a.id, appDeText_(appDatum_(n.datum)), appOhneFormel_(n.titel), appOhneFormel_(b.name), b.email, antwort, antwort ? appOhneFormel_(kommentar) : '', new Date(), grund, false]]);
   } finally {
     lock.releaseLock();
   }

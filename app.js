@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.128';
+const APP_VERSION = '0.9.129';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -119,6 +119,7 @@ menueKnopf.addEventListener('click', () => menueOeffnen(menue.hidden));
 menueHintergrund.addEventListener('click', () => menueOeffnen(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menue.hidden) { menueOeffnen(false); menueKnopf.focus(); } });
 document.getElementById('knopfAbmelden').addEventListener('click', () => { menueOeffnen(false); abmelden(); });
+document.getElementById('knopfUeberall').addEventListener('click', () => ueberallAbmelden());   // 0.9.129
 
 // Darstellung: dunkel (Standard), hell oder wie das Gerät
 const THEMA_SPEICHER = 'usce.thema';
@@ -177,7 +178,9 @@ function startansichtAnwenden(b) {
 function menueBenutzer(b) {
   if (!b) { zusageStandard = null; regelGeprueft = false; }
   standardMenue();   // 0.9.67
-  ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  ['menueStart', 'menueKalender', 'menuePush', 'knopfNeuLaden', 'knopfAbmelden', 'knopfUeberall'].forEach((id) => { document.getElementById(id).hidden = !b; });
+  if (b && (!b.email || /\.invalid$/.test(b.email))) document.getElementById('knopfUeberall').hidden = true;   // QR-Zugang: kein Postfach für einen neuen Code
+  document.getElementById('diagnose').hidden = !((b && b.rollen) || []).includes('admin');   // 0.9.129
   ['feedbackKnopf', 'knopfAnleitung'].forEach((id) => { document.getElementById(id).hidden = istFanKonto(b); });   // 0.9.49: Anleitung und Feedback sind für Mitglieder
   if (!b) return;
   if (istFanKonto(b)) { ['menueStart', 'menueKalender', 'menuePush'].forEach((id) => { document.getElementById(id).hidden = true; }); return; }   // 0.9.49
@@ -269,7 +272,7 @@ kalender.addEventListener('toggle', () => { if (kalender.open) kalenderLaden(fal
 // Benachrichtigungen (Firebase Cloud Messaging). Das SDK wird erst beim Einschalten geladen.
 const PUSH_KONFIG = (window.USCE_CONFIG || {}).firebase || null;
 const PUSH_VAPID = ((window.USCE_CONFIG || {}).vapidKey || '').trim();
-const PUSH_SDK = './vendor/firebase'; // Firebase JS SDK 13.4.0, siehe vendor/firebase/HERKUNFT.txt
+const PUSH_SDK = './vendor/firebase'; // Firebase JS SDK 13.5.1, siehe vendor/firebase/HERKUNFT.txt
 const PUSH_SPEICHER = 'usce.push', PUSH_ZEIT = 'usce.push.zeit';
 const pushMenue = document.getElementById('menuePush');
 
@@ -407,6 +410,15 @@ function zustaendigZeichnen(d, text, fehler) {
 
 // App-Info: Version, nach Update suchen
 document.getElementById('infoVersion').textContent = APP_VERSION;
+document.getElementById('knopfDiagnose').addEventListener('click', async () => {   // 0.9.129: nur für die App-Betreuung, der Server prüft die Rolle
+  const ziel = document.getElementById('diagnoseText');
+  ziel.textContent = 'Wird geladen …';
+  const r = await api('diagnose', { token: lesen(SPEICHER.token) });
+  if (!r.ok) { ziel.textContent = r.text || 'Nicht geladen.'; return; }
+  const f = r.fehlerLetzter || {}, zeit = (x) => (x ? new Date(x).toLocaleString('de-AT') : '');
+  ziel.textContent = `Server ${r.version}\n\nLetzter Fehler: ${f.am ? `${zeit(f.am)} · ${f.aktion} ${f.ansicht}\n${f.text}\n${(f.zeilen || []).join(', ')}` : 'keiner'}\n\nLangsamste Anfragen:\n${
+    (r.langsam || []).map((x) => `${zeit(x.am)} · ${x.aktion} ${x.ansicht} · ${(x.ms / 1000).toFixed(1)} s`).join('\n') || 'keine'}`;
+});
 document.getElementById('knopfUpdate').addEventListener('click', async () => {
   const m = document.getElementById('updateMeldung');
   m.textContent = 'Suche nach Updates …';
@@ -496,7 +508,7 @@ const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 
   'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
-const OHNE_FOLGEN = new Set(['zustaendig', 'beitragReminder', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
+const OHNE_FOLGEN = new Set(['diagnose', 'zustaendig', 'beitragReminder', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
   'uebergabe', 'pushAnmelden', 'pushTest', 'gast', 'kassaPdfs', 'kassaExport', 'codePruefen', 'codeAnfordern', 'feedback', 'praeVorschau', 'bankdaten',
   'einstiegFertig', 'einstiegAnfrage', 'fanListe', 'fanPruefen', 'fanQr', 'fanStatus', 'instaBild', 'wunschliste', 'wunschSetzen', 'shopFreigabe']);
 let regelGeprueft = false;
@@ -734,7 +746,7 @@ $('knopfZurueck').addEventListener('click', () => {
 
 // ── 0.9.32: Anmeldung vom Browser in die Startbildschirm-App mitnehmen (Basti 18.12.) ──
 // iPhone/iPad: die App am Home-Bildschirm hat einen eigenen Speicher. Der Browser holt nach dem Login einen geheimen,
-// einmal gültigen Übergabe-Code (30 Tage) und legt ihn (a) als Cookie ab (iOS übernimmt Cookies beim Hinzufügen)
+// einmal gültigen Übergabe-Code (7 Tage) und legt ihn (a) als Cookie ab (iOS übernimmt Cookies beim Hinzufügen)
 // und (b) in die Startadresse des Manifests (?ueb=…). Die sichtbare Adresse bleibt unverändert, damit ein geteilter
 // Link keinen Code enthält. Die App löst den Code beim ersten Start gegen eine eigene Sitzung ein.
 const IST_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -744,7 +756,7 @@ let uebergabeLaeuft = false;
 
 function uebergabeCookie(code) {
   const pfad = location.pathname.replace(/[^/]*$/, '') || '/';
-  document.cookie = `${UEB_COOKIE}=${code ? encodeURIComponent(code) : ''}; path=${pfad}; max-age=${code ? 30 * 86400 : 0}; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
+  document.cookie = `${UEB_COOKIE}=${code ? encodeURIComponent(code) : ''}; path=${pfad}; max-age=${code ? 7 * 86400 : 0}; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
 }
 
 function uebergabeAusStart() {
@@ -6491,6 +6503,17 @@ async function abmelden() {
   if (!token) return;
   if (fcm) await api('pushAbmelden', { token, fcm }); // dieses Gerät bekommt nichts mehr
   api('abmelden', { token }); // Ergebnis egal; lokal ist abgemeldet
+}
+
+/** 0.9.129: alle Sitzungen dieses Zugangs beenden, z. B. nach einem verlorenen Handy. Hier erst abmelden, wenn der Server es bestätigt hat. */
+async function ueberallAbmelden() {
+  if (!window.confirm('Wirklich auf allen Geräten abmelden? Danach brauchst du überall einen neuen Code per E-Mail.')) return;
+  menueOeffnen(false);
+  const r = await api('ueberallAbmelden', { token: lesen(SPEICHER.token) });
+  if (!r.ok) { window.alert(r.text || 'Das hat nicht geklappt. Bitte nochmals versuchen.'); return; }
+  schreiben(UEB_SPEICHER, null); uebergabeCookie('');
+  schreiben(PUSH_SPEICHER, null); schreiben(PUSH_ZEIT, null);
+  sitzungBeenden(r.text);
 }
 
 /** Start: mit gespeicherter Sitzung sofort anzeigen, dann im Hintergrund prüfen. */
