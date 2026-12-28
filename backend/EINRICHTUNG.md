@@ -100,6 +100,11 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.130 (Persönliche Einladung mit Code)
+
+`App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die exec-URL meldet danach `"version":"0.9.130"`, erst dann mergen.
+Je Einladung mit Rückfrage entsteht die Skripteigenschaft `EINF_…`. Sie verschwindet beim Einlösen oder nach Ablauf der Einladung.
+
 ## Update auf 0.9.129 (Wartung: Eingaben, Anmeldung, Kassier-Seite)
 
 1. Im Editor `App.gs`, `Verein.gs` und `Kassa.gs` ersetzen und speichern (`Push.gs` bleibt).

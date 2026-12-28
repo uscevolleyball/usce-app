@@ -147,7 +147,7 @@ const ctx = {
     Access: { PRIVATE: 1 }, Permission: { NONE: 1 } },
   UrlFetchApp: { fetch: (url) => ({ getResponseCode: () => 200, getBlob: () => blobVon([37, 80, 68, 70], 'application/pdf', 'export.pdf'), url }) },
   ScriptApp: { getOAuthToken: () => 'tok', getService: () => ({ getUrl: () => 'https://script.example/exec' }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
   HtmlService: { createHtmlOutput: h => ({ h, setTitle() { return this; }, addMetaTag() { return this; } }) },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'verein@example.org' }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -164,6 +164,8 @@ const B = obmann['App-Benutzer'], EIN = () => obmann['App-Einladungen'];
 const zeileVon = (bl, fn) => bl.z.findIndex(z => z && fn(z)) + 1;
 
 // ── 1. Einladung ──
+// 0.9.130: erst der Code an die Adresse, dann der Zugang
+const einloesen = (d) => { const x = call(Object.assign({ aktion: 'einladungEinloesen' }, d)); if (x.fehler !== 'CODE_NOETIG') return x; return call(Object.assign({ aktion: 'einladungEinloesen', mailCode: /: (\d{6})$/.exec(mails[mails.length - 1].subject)[1] }, d)); };
 assert.strictEqual(call({ aktion: 'einladungErstellen', token: sepp }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'einladungErstellen', token: toni }).fehler, 'ROLLE', '0.9.115: persönlich nur der Obmann');
 // Einladung aus der Zeit vor 0.9.115, als auch Trainer:innen persönlich einladen konnten
@@ -176,11 +178,11 @@ assert.ok(/^[a-f0-9]{64}$/.test(code), 'Token im Fragment');
 assert.ok(EIN().zelle(3, 1) !== code && EIN().zelle(3, 1) === ctx.appHash_(code), 'nur Hash gespeichert');
 assert.strictEqual(call({ aktion: 'einladungPruefen', code: 'falsch' }).fehler, 'EINLADUNG');
 r = call({ aktion: 'einladungPruefen', code });
-assert.deepStrictEqual(r, { ok: true, von: 'Toni', kader: ['Hobby Kraiwiesn'] });
-assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'Neu', nachname: 'Ling', email: 'sepp@example.org' }).fehler, 'VORHANDEN', 'bestehende Adresse');
+assert.deepStrictEqual(r, { ok: true, von: 'Toni', kader: ['Hobby Kraiwiesn'], familie: null });
+assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'Neu', nachname: 'Ling', email: 'sepp@example.org' }).fehler, 'VERGEBEN', 'bestehende Adresse');
 assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: '', nachname: 'Ling', email: 'n@example.org' }).fehler, 'EINGABE');
 assert.strictEqual(call({ aktion: 'einladungEinloesen', code, vorname: 'Nina', nachname: 'Neu', email: 'nina@example.org', geburtsdatum: '31.02.2000' }).fehler, 'EINGABE');
-r = call({ aktion: 'einladungEinloesen', code, vorname: 'Nina', nachname: 'Neu', email: 'Nina@Example.org', mobil: '0660 123 4567', geburtsdatum: '05.06.1990', geraet: 'Test' });
+r = einloesen({ code, vorname: 'Nina', nachname: 'Neu', email: 'Nina@Example.org', mobil: '0660 123 4567', geburtsdatum: '05.06.1990', geraet: 'Test' });
 assert.ok(r.ok && r.token && r.benutzer.rollen.join() === 'spieler', JSON.stringify(r));
 assert.deepStrictEqual(r.benutzer.spielt, ['Hobby Kraiwiesn']);
 const nina = r.token;
@@ -194,7 +196,7 @@ assert.ok(call({ aktion: 'ich', token: nina }).ok, 'Sitzung gültig');
 // Einladung ohne Kader → Kader zuordnen
 r = einladungToni();
 const code2 = r.link.split('#einladung=')[1];
-r = call({ aktion: 'einladungEinloesen', code: code2, vorname: 'Otto', nachname: 'Ohne', email: 'otto@example.org' });
+r = einloesen({ code: code2, vorname: 'Otto', nachname: 'Ohne', email: 'otto@example.org' });
 assert.ok(r.ok && /ordnet dich gleich/.test(r.text));
 assert.ok(pushes.some(p => /Bitte einen Kader zuordnen/.test(p.text)));
 r = call({ aktion: 'probeListe', token: toni });
@@ -218,7 +220,7 @@ assert.ok(call({ aktion: 'probeBeenden', token: toni, erstellt: pl.erstellt }).o
 assert.ok(!call({ aktion: 'probeListe', token: toni }).liste.some(x => x.status === 'offen'));
 // Mitglied mit gleicher E-Mail wird verknüpft
 r = call({ aktion: 'einladungErstellen', token: basti });
-r = call({ aktion: 'einladungEinloesen', code: r.link.split('#einladung=')[1], vorname: 'Uwe', nachname: 'Ulm', email: 'uwe@example.org' });
+r = einloesen({ code: r.link.split('#einladung=')[1], familie: 'eigene', vorname: 'Uwe', nachname: 'Ulm', email: 'uwe@example.org' });
 assert.ok(r.ok); assert.strictEqual(r.benutzer.mitgliedsId, 'M0007'); assert.deepStrictEqual(r.benutzer.spielt, ['U18']);
 
 // ── 2. Probetrainings ──

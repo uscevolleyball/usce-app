@@ -296,6 +296,7 @@ function appEinladungErstellen_(b, a) {
   try {
     var s = appEinladungTab_(o);
     // abgelaufene, nie eingelöste Einladungen aufräumen
+    appFamAufraeumen_();
     var w = appZeilenWerte_(o, APP_TAB_EINLADUNG, APP_KOPF_EINLADUNG.length);
     for (var i = w.length - 1; i >= 0; i--) {
       if (!w[i][10] && w[i][2] instanceof Date && w[i][2] < jetzt) s.deleteRow(APP.R0 + i);
@@ -337,56 +338,191 @@ function appEinladungPruefen_(a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var e = appEinladungZeile_(o, a.code);
   if (!e) return appFehler_('EINLADUNG', 'Diese Einladung ist ungültig, schon verwendet oder abgelaufen. Bitte um einen neuen QR-Code.');
-  return { ok: true, von: appVorname_(e.w[4]), kader: appListe_(e.w[9]) };
+  var f = appJsonProp_(appFamKey_(a.code));
+  return { ok: true, von: appVorname_(e.w[4]), kader: appListe_(e.w[9]), familie: f.st ? { st: f.st, email: f.mail } : null };
 }
 
+// ── 0.9.130 (Basti 28.12.): Persönliche Einladung ──
+// Jede E-Mail-Adresse wird mit einem Code bestätigt, bevor der Zugang entsteht. Gehört sie schon jemandem (Zugang oder aktives Mitglied),
+// fragt die App nach: eigene Adresse → Code, Elternteil oder Kind → die Person mit dieser Adresse bestätigt per Mail-Link, sonst ist die
+// Adresse für diese Einladung 24 Stunden gesperrt. Die normale Anmeldung mit dieser Adresse bleibt davon unberührt.
+// Ablage je Einladung in der Skripteigenschaft EINF_<Hash>: { st: wartet | ja | nein, mail, t (Hash des Mail-Links), wer, vor, nach, mobil, geb, n, bis, sperre: { Adress-Hash: bis } }
+var APP_FAM_SPERRE_H = 24, APP_FAM_ANFRAGEN = 3, APP_FAM_CODES = 6;
+var APP_FAM_WER = { eltern: 'ein Elternteil von dir', kind: 'dein Kind' };
+
+function appFamKey_(code) { return 'EINF_' + appHash_(String(code || '').replace(/[^a-f0-9]/gi, '')).slice(0, 24); }
+function appFamMail_(email) { return appHash_(email).slice(0, 16); }
+/** Eintrag unter Sperre ändern; f bekommt den frischen Stand. */
+function appFamAendern_(key, f) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { var x = appJsonProp_(key), aus = f(x); appJsonPropSetzen_(key, x); return aus; } finally { lock.releaseLock(); }
+}
+/** Einträge zu abgelaufenen Einladungen löschen. */
+function appFamAufraeumen_() {
+  var p = PropertiesService.getScriptProperties(), alle = p.getProperties(), jetzt = Date.now();
+  Object.keys(alle).forEach(function (k) {
+    if (k.indexOf('EINF_') !== 0) return;
+    try { if (!(JSON.parse(alle[k]).bis > jetzt)) p.deleteProperty(k); } catch (x) { p.deleteProperty(k); }
+  });
+}
+function appFamSperren_(x, email, bis) {
+  x.bis = bis;
+  x.sperre = x.sperre || {};
+  x.sperre[appFamMail_(email)] = Date.now() + APP_FAM_SPERRE_H * 3600000;
+}
+function appFamGesperrt_() {
+  return appFehler_('GESPERRT', 'Diese E-Mail-Adresse ist für deine Einladung 24 Stunden gesperrt. Mit deiner eigenen Adresse kannst du dich sofort eintragen.');
+}
+
+/** Bitte um Bestätigung an die Person, der die Adresse gehört. */
+function appFamAnfragen_(key, e, d) {
+  var token = key.slice(5) + appZufallsToken_(), bis = e.w[2].getTime();
+  var zuOft = appCodesVoll_();
+  if (zuOft) return zuOft;
+  var fehler = appFamAendern_(key, function (x) {
+    if ((x.n || 0) >= APP_FAM_ANFRAGEN) return appFehler_('ZU_OFT', 'Für diese Einladung wurde schon mehrmals angefragt. Bitte melde dich beim Obmann.');
+    x.n = (x.n || 0) + 1; x.st = 'wartet'; x.t = appHash_(token); x.mail = d.email; x.wer = d.wer; x.vor = d.vor; x.nach = d.nach; x.mobil = d.mobil; x.geb = d.geb; x.bis = bis;
+    return null;
+  });
+  if (fehler) return fehler;
+  appZaehlerFrei_('rate:gesamt', APP.CODES_GESAMT_STUNDE, 3600);
+  var link = APP.APP_URL + '#familie=' + token, wer = d.vor + ' ' + d.nach, frist = Utilities.formatDate(e.w[2], 'Europe/Vienna', 'dd.MM.yyyy');
+  MailApp.sendEmail({ to: d.email, name: APP.ABSENDER, subject: 'Bitte bestätigen: Zugang für ' + wer,
+    body: 'Hallo,\n\n' + wer + ' möchte sich in der USCE Vereinsapp anmelden, hat dabei deine E-Mail-Adresse angegeben und sagt, ' + APP_FAM_WER[d.wer] + ' zu sein.\n\n'
+      + 'Stimmt das? Hier bestätigst du es oder lehnst ab:\n' + link + '\n\n'
+      + 'Der Link gilt bis ' + frist + '. Ohne deine Bestätigung passiert nichts. Deinen eigenen Zugang sieht die Person auch danach nicht.\n\nUSC Eugendorf Volleyball' });
+  appPushAn_([d.email], { titel: 'Bitte bestätigen: ' + wer, text: 'Schau in deine E-Mails, dort bestätigst du den Zugang.', url: './#start', tag: 'familie' });
+  return { ok: true, familie: { st: 'wartet', email: d.email } };
+}
+
+/** Anfrage zum Link aus der Mail: { key, x } oder null. */
+function appFamZumLink_(link) {
+  link = String(link || '');
+  if (!/^[a-f0-9]{56,120}$/.test(link)) return null;
+  var key = 'EINF_' + link.slice(0, 24), x = appJsonProp_(key);
+  return x.t && x.t === appHash_(link) && x.bis > Date.now() ? { key: key, x: x } : null;
+}
+function appFamiliePruefen_(link) {
+  var f = appFamZumLink_(link);
+  if (!f) return appFehler_('LINK', 'Dieser Link ist ungültig, abgelaufen oder schon erledigt.');
+  return { ok: true, name: f.x.vor + ' ' + f.x.nach, wer: f.x.wer, st: f.x.st };
+}
+function appFamilieAntwort_(link, ja) {
+  var f = appFamZumLink_(link), alt = appFehler_('LINK', 'Dieser Link ist ungültig, abgelaufen oder schon erledigt.');
+  if (!f) return alt;
+  return appFamAendern_(f.key, function (x) {
+    if (x.t !== appHash_(String(link)) || x.st !== 'wartet') return alt;
+    x.st = ja ? 'ja' : 'nein';
+    if (!ja) { appFamSperren_(x, x.mail, x.bis); delete x.t; }
+    return { ok: true, text: ja ? 'Danke, bestätigt. ' + x.vor + ' kommt jetzt in die App.' : 'Abgelehnt. Mit dieser Einladung entsteht kein Zugang über deine Adresse.' };
+  });
+}
+
+/**
+ * Einladung einlösen. Schritte (die App ruft je Schritt nochmals auf):
+ *  1. Angaben ohne mailCode → Code an die Adresse (CODE_NOETIG) oder VERGEBEN, wenn sie schon jemandem gehört
+ *  2. a.familie: eigene | eltern | kind | nein beantwortet die Rückfrage zu VERGEBEN
+ *  3. a.mailCode → Zugang; a.fertig → Zugang nach der Bestätigung durch die Familie
+ */
 function appEinladungEinloesen_(a) {
   if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), key = appFamKey_(a.code);
+  if (a.fertig === true) return appEinladungFertig_(o, a, key);
   var vor = appText_(a.vorname, 40), nach = appText_(a.nachname, 40);
   var email = appEmail_(a.email), mobil = appTelefon_(a.mobil);
   var geb = String(a.geburtsdatum || '').trim() ? appDeDatum_(a.geburtsdatum) : null;
   if (!vor || !nach) return appFehler_('EINGABE', 'Bitte Vor- und Nachnamen eingeben.');
-  if (!email) return appFehler_('EINGABE', 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  if (!email || /\.invalid$/.test(email)) return appFehler_('EINGABE', 'Bitte eine gültige E-Mail-Adresse eingeben.');
   if (String(a.mobil || '').trim() && !mobil) return appFehler_('EINGABE', 'Die Telefonnummer sieht ungültig aus.');
   if (String(a.geburtsdatum || '').trim() && !geb) return appFehler_('EINGABE', 'Geburtsdatum bitte als TT.MM.JJJJ.');
-  var o = SpreadsheetApp.openById(APP.OBMANN_ID);
+  var e = appEinladungZeile_(o, a.code);
+  if (!e) return appFehler_('EINLADUNG', 'Diese Einladung ist ungültig, schon verwendet oder abgelaufen. Bitte um einen neuen QR-Code.');
+  if (((appJsonProp_(key).sperre || {})[appFamMail_(email)] || 0) > Date.now()) return appFamGesperrt_();
+
+  var zugang = appAlleBenutzer_().some(function (u) { return u.email === email; }), mitglied = appEinladungMitglied_(o, email), wahl = String(a.familie || '');
+  if (zugang || mitglied) {
+    if (wahl === 'nein') { appFamAendern_(key, function (x) { appFamSperren_(x, email, e.w[2].getTime()); }); return appFamGesperrt_(); }
+    if (APP_FAM_WER[wahl]) return appFamAnfragen_(key, e, { email: email, wer: wahl, vor: vor, nach: nach, mobil: mobil, geb: geb ? Utilities.formatDate(geb, 'Europe/Vienna', 'dd.MM.yyyy') : '' });
+    if (wahl !== 'eigene') return appFehler_('VERGEBEN', 'Diese E-Mail-Adresse ist bereits vergeben.');
+    if (zugang) return appFehler_('VORHANDEN', 'Mit dieser E-Mail-Adresse gibt es schon einen Zugang. Bitte normal mit E-Mail-Code anmelden.');
+  }
+  var ck = 'ecode:' + key + ':' + appHash_(email), mc = String(a.mailCode || '').replace(/\D/g, '');
+  if (!mc) {
+    var zuOft = appCodesVoll_();   // je Einladung begrenzt, nicht je Adresse: sonst könnte eine Einladung die normale Anmeldung der Person ausbremsen
+    if (zuOft) return zuOft;
+    if (!appZaehlerFrei_('ecodes:' + key, APP_FAM_CODES, 21600)) return appFehler_('ZU_OFT', 'Zu viele Codes für diese Einladung. Bitte in ein paar Stunden nochmals versuchen.');
+    appCodeSenden_(email, vor, ck);
+    return appFehler_('CODE_NOETIG', 'Wir haben einen Code an ' + email + ' geschickt. Er gilt ' + APP.CODE_MINUTEN + ' Minuten. Schau auch im Spam-Ordner nach.');
+  }
+  var falsch = appCodeFalsch_(email, mc, ck);
+  if (falsch) return falsch;
+  return appEinladungZugang_(o, a, key, { email: email, vor: vor, nach: nach, mobil: mobil, geb: geb });
+}
+
+/** Aktives Mitglied mit dieser E-Mail-Adresse oder null. */
+function appEinladungMitglied_(o, email) {
+  return appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && appEmail_(x.email) === email; })[0] || null;
+}
+
+/**
+ * Nach der Bestätigung durch Elternteil oder Kind: eigener Zugang ohne E-Mail. Steht die Person mit genau diesem Namen unter der
+ * bestätigten Adresse in der Mitgliederliste, bekommt sie den Zugang dieses Mitglieds (wie beim QR-Zugang), sonst einen Gast-Zugang.
+ */
+function appEinladungFertig_(o, a, key) {
+  var x = appJsonProp_(key);
+  if (x.st !== 'ja' || !(x.bis > Date.now())) return appFehler_('WARTET', 'Die Bestätigung fehlt noch.');
+  var name = appNorm_(x.nach + ' ' + x.vor);
+  var m = appMitgliederAlle_(o).liste.filter(function (y) { return y.id && y.status === 'Aktiv' && appEmail_(y.email) === x.mail && appNorm_(y.nachname + ' ' + y.vorname) === name; })[0] || null;
+  return appEinladungZugang_(o, a, key, { email: m ? m.id.toLowerCase() + '@' + APP_KIND_DOMAIN : '', vor: x.vor, nach: x.nach, mobil: x.mobil, geb: x.geb ? appDeDatum_(x.geb) : null, mitglied: m, familie: x.mail });
+}
+
+/** Zugang anlegen, Einladung verbrauchen, anmelden. d.email leer = Gast-Zugang. */
+function appEinladungZugang_(o, a, key, d) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  var e, kader, mitglied, name = nach + ' ' + vor;
+  var e, kader, mitglied, email = d.email, name = d.nach + ' ' + d.vor, gast = !email;
   try {
     e = appEinladungZeile_(o, a.code);
     if (!e) return appFehler_('EINLADUNG', 'Diese Einladung ist ungültig, schon verwendet oder abgelaufen. Bitte um einen neuen QR-Code.');
-    var vorhanden = appAlleBenutzer_().some(function (u) { return u.email === email; });
-    if (vorhanden) return appFehler_('VORHANDEN', 'Mit dieser E-Mail-Adresse gibt es schon einen Zugang. Bitte normal mit E-Mail-Code anmelden.');
+    if (gast) email = appGastNeu_();
+    var vorhanden = appAlleBenutzer_().filter(function (u) { return u.email === email; })[0];
+    if (vorhanden && !d.familie) return appFehler_('VORHANDEN', 'Mit dieser E-Mail-Adresse gibt es schon einen Zugang. Bitte normal mit E-Mail-Code anmelden.');
+    if (vorhanden && !appBenutzer_(email)) return appFehler_('ROLLE', 'Dieser Zugang ist gesperrt. Bitte beim Obmann melden.');
     kader = appListe_(e.w[9]);
-    // schon Mitglied? (gleiche E-Mail in der Mitgliederliste) → verknüpfen
-    mitglied = appMitgliederAlle_(o).liste.filter(function (x) { return x.status === 'Aktiv' && appEmail_(x.email) === email; })[0] || null;
-    if (mitglied && !kader.length) kader = mitglied.kader;
-    var s = appTab_(APP.TAB_BENUTZER);
-    var z = Math.max(s.getLastRow() + 1, APP.R0);
-    appKopfSpalte_(s, 12, APP_KOPF_BENUTZER[11]);
-    appKopfSpalte_(s, 11, APP_KOPF_BENUTZER[10]);
-    appKopfSpalte_(s, 10, APP_KOPF_BENUTZER[9]);
-    s.getRange(z, 1, 1, APP_KOPF_BENUTZER.length).setValues([[true, name, email, 'Spieler', '', '',
-      (mitglied ? 'Mitglied' : 'Probetraining') + ' · eingeladen von ' + e.w[4] + ' am ' + Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy'),
-      false, kader.join(', '), mitglied ? mitglied.id : '', APP_SICHTBAR_VORSTAND, '']]);
-    s.getRange(z, 1).insertCheckboxes();
-    s.getRange(z, 8).insertCheckboxes();
-    appEinladungTab_(o).getRange(e.zeile, 6, 1, 7).setValues([[name, email, mobil ? "'" + mobil : '', geb || '', kader.join(', '), new Date(),
+    // schon Mitglied? (gleiche, mit Code bestätigte E-Mail in der Mitgliederliste) → verknüpfen
+    mitglied = d.familie ? d.mitglied : appEinladungMitglied_(o, email);
+    if (mitglied && (d.familie || !kader.length)) kader = mitglied.kader;
+    if (!vorhanden) {
+      var s = appTab_(APP.TAB_BENUTZER);
+      var z = Math.max(s.getLastRow() + 1, APP.R0);
+      appKopfSpalte_(s, 12, APP_KOPF_BENUTZER[11]);
+      appKopfSpalte_(s, 11, APP_KOPF_BENUTZER[10]);
+      appKopfSpalte_(s, 10, APP_KOPF_BENUTZER[9]);
+      s.getRange(z, 1, 1, APP_KOPF_BENUTZER.length).setValues([[true, name, email, gast ? 'Gast' : 'Spieler', '', '',
+        (mitglied ? 'Mitglied' : 'Probetraining') + ' · eingeladen von ' + e.w[4] + ' am ' + Utilities.formatDate(new Date(), 'Europe/Vienna', 'dd.MM.yyyy')
+          + (d.familie ? ' · bestätigt von ' + d.familie : ''),
+        false, kader.join(', '), mitglied ? mitglied.id : '', APP_SICHTBAR_VORSTAND, '']]);
+      s.getRange(z, 1).insertCheckboxes();
+      s.getRange(z, 8).insertCheckboxes();
+    }
+    appEinladungTab_(o).getRange(e.zeile, 6, 1, 7).setValues([[name, email, d.mobil ? "'" + d.mobil : '', d.geb || '', kader.join(', '), new Date(),
       mitglied ? APP_PROBE_ST.MITGLIED : APP_PROBE_ST.PROBE]]);
+    PropertiesService.getScriptProperties().deleteProperty(key);
+    appZaehlerNeu_(['gen', 'bgen']);
   } finally {
     lock.releaseLock();
   }
   var sz = appSitzungAnlegen_(email, a.geraet);
   var b = appBenutzer_(email);
   appPushAn_([e.w[3]], {
-    titel: 'Neu in der App: ' + vor + ' ' + nach,
+    titel: 'Neu in der App: ' + d.vor + ' ' + d.nach,
     text: mitglied ? 'Bereits Mitglied (' + mitglied.kader.join(', ') + ').' : kader.length ? 'Probetraining in ' + kader.join(', ') + '.' : 'Bitte einen Kader zuordnen.',
     url: './#kader', tag: 'einladung-' + email
   });
-  appNeuAnmeldung_(vor + ' ' + nach, mitglied ? 'Mitglied, neu in der App (' + mitglied.kader.join(', ') + ')' : 'Probetraining' + (kader.length ? ' in ' + kader.join(', ') : ' – noch ohne Kader') + ' · eingeladen von ' + e.w[4], [e.w[3]], mitglied ? mitglied.kader : kader);
+  appNeuAnmeldung_(d.vor + ' ' + d.nach, mitglied ? 'Mitglied, neu in der App (' + mitglied.kader.join(', ') + ')' : 'Probetraining' + (kader.length ? ' in ' + kader.join(', ') : ' – noch ohne Kader') + ' · eingeladen von ' + e.w[4], [e.w[3]], mitglied ? mitglied.kader : kader);
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b),
-    text: 'Willkommen, ' + vor + '!' + (kader.length ? '' : ' Deine Trainerin / dein Trainer ordnet dich gleich einer Gruppe zu.') };
+    text: 'Willkommen, ' + d.vor + '!' + (kader.length ? '' : ' Deine Trainerin / dein Trainer ordnet dich gleich einer Gruppe zu.') };
 }
 
 

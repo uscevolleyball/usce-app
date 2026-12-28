@@ -79,6 +79,11 @@
     'Anmelden': 'Log in', 'E-Mail-Adresse': 'Email address', 'Code anfordern': 'Request code', 'Code aus der Mail': 'Code from the email',
     'Andere Adresse / neuer Code': 'Other address / new code', 'Code wird angefordert …': 'Requesting code …', 'Wird geprüft …': 'Checking …',
     'Bitte eine gültige E-Mail-Adresse eingeben.': 'Please enter a valid email address.', 'Der Code hat 6 Ziffern.': 'The code has 6 digits.',
+    'Code aus der E-Mail': 'Code from the email', 'Neuen Code schicken': 'Send a new code', 'Andere E-Mail-Adresse': 'Different email address', 'Diese E-Mail-Adresse ist bereits vergeben': 'This email address is already taken',
+    'Gehört sie deinem Elternteil oder deinem Kind? Dann bekommt diese Person eine E-Mail und muss dich bestätigen.': 'Does it belong to your parent or your child? They will get an email and have to confirm you.',
+    'Ja, ich bin das Kind': 'Yes, I am the child', 'Ja, ich bin Mama oder Papa': 'Yes, I am the parent', 'Das ist meine eigene Adresse': 'It is my own address',
+    'Warten auf Bestätigung': 'Waiting for confirmation', 'Schon bestätigt? Nachsehen': 'Already confirmed? Check now', 'Noch nicht bestätigt.': 'Not confirmed yet.',
+    'Zugang bestätigen': 'Confirm access', 'Ja, bestätigen': 'Yes, confirm', 'Nein, ablehnen': 'No, decline',
     'Du bekommst einen 6-stelligen Code per Mail. Danach bleibt dieses Gerät 180 Tage angemeldet.': 'You will get a 6-digit code by email. This device then stays logged in for 180 days.',
     'Anmeldung wird übernommen …': 'Taking over your login …',
     // Allgemein
