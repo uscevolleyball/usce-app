@@ -350,7 +350,7 @@ assert.strictEqual(call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponso
 assert.strictEqual(call({ aktion: 'antragStellen', token: basti, gruppe: 'Gibtsnicht', datum: '2026-12-01', betrag: '5', art: 'einnahme', bezeichnung: 'X' }).fehler, 'EINGABE');
 pushes.length = 0;
 r = call({ aktion: 'antragStellen', token: basti, gruppe: 'Sponsoren', datum: '2026-12-01', betrag: '1.250,50', art: 'einnahme', bezeichnung: 'Raiffeisen', notiz: 'Dressen',
-  name: 'foto.jpg', mime: 'image/jpeg', daten: Buffer.from('jpg').toString('base64') });
+  name: 'foto.jpg', mime: 'image/jpeg', daten: Buffer.from([255, 216, 255, 224]).toString('base64') });
 assert.ok(r.ok && r.id === 'A0001', JSON.stringify(r));
 assert.ok(!FIN.zelle(24, 2), 'vor Bestätigung nichts gebucht');
 assert.ok(pushes.some(p => p.an.includes('karl@example.org') && /Neuer Antrag A0001/.test(p.titel)), JSON.stringify(pushes));

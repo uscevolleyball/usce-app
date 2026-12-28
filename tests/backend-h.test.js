@@ -278,7 +278,7 @@ assert.ok(r.liste.some(p => p.status === 'Schnupper-QR' && p.kader.join() === 'K
 const ml = obmann['Memberlist Saison 26/27'];
 const anm = { aktion: 'anmeldungAnlegen', token: lena, selbst: true, vorname: 'Lena', nachname: 'Gast', geburtsdatum: '05.06.2015', strasse: 'Weg 9', plz: '5301', ort: 'Eugendorf' };
 assert.strictEqual(call(anm).fehler, 'EINGABE', 'E-Mail Pflicht');
-r = call(Object.assign({}, anm, { email: 'eltern.gast@example.org', pdf: Buffer.from('%PDF').toString('base64') }));
+r = call(Object.assign({}, anm, { email: 'eltern.gast@example.org', pdf: Buffer.from('%PDF-1.4').toString('base64') }));
 assert.ok(r.ok && r.wartet && !r.id && !r.benutzer, JSON.stringify(r));
 assert.ok(!ml.z.some(z => z[2] === 'Lena'), 'noch nicht in der Mitgliederliste');
 let ga = gastAnzeige(lena); assert.ok(ga.anfrage.status === 'offen' && ga.termine.length, 'bleibt Schnupperer');
