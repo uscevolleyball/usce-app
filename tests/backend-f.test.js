@@ -441,7 +441,7 @@ assert.deepStrictEqual(bilderAlle.map(b => b.c).sort(), [15, 16], 'Trainer- und 
 assert.strictEqual(S['Übermittlungen'].zelle(2, 3), 'freigegeben'); assert.strictEqual(S['Übermittlungen'].zelle(2, 8), 'philipp@example.org');
 assert.strictEqual(obmann['Eingang'].zelle(2, 4), 'freigegeben');
 const km = mails.find(m => m.to === 'karl@example.org');
-assert.ok(km && km.attachments.length === 1 && /\?kassier=[a-f0-9]{64}/.test(km.body), JSON.stringify(km));
+assert.ok(km && km.attachments.length === 1 && /kassier\.html#[a-f0-9]{64}/.test(km.body), JSON.stringify(km));
 assert.ok(mails.some(m => m.to === 'basti@example.org' && /freigegeben/.test(m.subject)));
 assert.ok(pushes.some(p => p.an.join() === 'basti@example.org' && /PRAE freigegeben/.test(p.titel)));
 const fertig = Object.values(drive).find(f => f.getName() === '11.2026_PRAE_Ibertsberger_Sebastian.pdf' && !f.trashed);
@@ -451,21 +451,22 @@ assert.strictEqual(call({ aktion: 'praeEntscheiden', token: philipp, name: 'Iber
 mails.length = 0;
 r = call({ aktion: 'praeEntscheiden', token: basti, name: 'Bammer Philipp', jahr: 2026, monat: 11, neu: 'freigegeben' });
 assert.ok(r.ok && !mails.some(m => m.to === 'karl@example.org'));
-// Kassier-Seite: Öffnen ändert nichts, Knopf bestätigt
-const kToken = km.body.match(/kassier=([a-f0-9]{64})/)[1];
-let seite = ctx.doGet({ parameter: { kassier: kToken } });
-assert.ok(/Überweisung erledigt/.test(seite.h) && /92,50 €/.test(seite.h));
+// Kassier-Seite (0.9.129: kassier.html spricht über doPost): Öffnen ändert nichts, Knopf bestätigt
+const kToken = km.body.match(/kassier\.html#([a-f0-9]{64})/)[1];
+r = call({ aktion: 'kassierInfo', link: kToken });
+assert.ok(r.ok && r.summe === '92,50 €' && r.name === 'Ibertsberger Sebastian' && !r.erledigt, JSON.stringify(r));
 assert.strictEqual(S['Übermittlungen'].zelle(2, 10), '', 'Öffnen allein bestätigt nicht');
-assert.ok(/ungültig/.test(ctx.doGet({ parameter: { kassier: 'abc' } }).h));
+assert.strictEqual(call({ aktion: 'kassierInfo', link: 'abc' }).fehler, 'LINK'); assert.strictEqual(call({ aktion: 'kassierErledigt', link: 'f'.repeat(64) }).fehler, 'LINK');
+assert.ok(ctx.doGet({ parameter: { kassier: kToken } }).t.includes('kassier.html#' + kToken), 'alter Link verweist auf die neue Seite');
 mails.length = 0; pushes.length = 0;
-const antwort = ctx.KassierErledigt(kToken);
-assert.ok(/Danke/.test(antwort), antwort);
+const antwort = call({ aktion: 'kassierErledigt', link: kToken });
+assert.ok(antwort.ok && /Danke/.test(antwort.text), JSON.stringify(antwort));
 assert.ok(S['Übermittlungen'].zelle(2, 10) instanceof Date);
 assert.strictEqual(obmann['Eingang'].zelle(2, 4), 'überwiesen');
 assert.deepStrictEqual(pushes[0].an, ['basti@example.org', 'philipp@example.org']);
 assert.deepStrictEqual(mails.map(m => m.to).sort(), ['basti@example.org', 'philipp@example.org']);
-assert.ok(/Bereits bestätigt/.test(ctx.KassierErledigt(kToken)));
-assert.ok(/Bereits als überwiesen/.test(ctx.doGet({ parameter: { kassier: kToken } }).h));
+assert.ok(/Bereits bestätigt/.test(call({ aktion: 'kassierErledigt', link: kToken }).text));
+assert.ok(call({ aktion: 'kassierInfo', link: kToken }).erledigt);
 // überwiesen → nicht mehr zurückweisbar
 assert.strictEqual(call({ aktion: 'praeEntscheiden', token: basti, name: 'Ibertsberger Sebastian', jahr: 2026, monat: 11, neu: 'zurückgewiesen', grund: 'x' }).fehler, 'STATUS');
 // Testadresse für den Kassier über Skripteigenschaft

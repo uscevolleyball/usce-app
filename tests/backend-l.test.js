@@ -274,6 +274,8 @@ pushes.length = 0;
 r = call({ aktion: 'fahrtMitfahren', token: sepp, fid: 'F0001', an: true });
 pruef(r.ok && pushes.length === 1 && pushes[0].an[0] === 'basti@example.org', 'Mitfahren + Push an Fahrer');
 r = call({ aktion: 'fahrtMitfahren', token: toni, fid: 'F0001', an: true });
+pruef(r.fehler === 'ROLLE', '0.9.129: nicht an diesem Termin beteiligt');
+r = call({ aktion: 'fahrtMitfahren', token: philipp, fid: 'F0001', an: true });
 pruef(r.fehler === 'STATUS', 'voll');
 r = call({ aktion: 'terminExtras', token: sepp, id: 'k6' });
 pruef(r.fahrten[0].frei === 0 && r.fahrten[0].binDabei && r.fahrten[0].fahrer === 'Sebastian', 'Fahrt-Anzeige');

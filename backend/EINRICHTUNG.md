@@ -100,6 +100,15 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.129 (Wartung: Eingaben, Anmeldung, Kassier-Seite)
+
+1. Im Editor `App.gs`, `Verein.gs` und `Kassa.gs` ersetzen und speichern (`Push.gs` bleibt).
+2. Bereitstellen → Bereitstellungen verwalten → Stift → **Neue Version** → Bereitstellen. Die Adresse bleibt gleich.
+3. Prüfen: die exec-URL meldet `"version":"0.9.129"`. Erst dann den Pull Request mergen.
+
+Der Link in der Kassier-Mail führt jetzt auf `kassier.html` und gilt 60 Tage. Links aus älteren Mails zeigen die neue Adresse an.
+`?fehler=1` und `?langsam=1` gibt es nicht mehr, die Werte stehen für die App-Betreuung im Menü unter App-Info › Serverdiagnose.
+
 ## Update auf 0.9.127 (Sonderregel Spieltage für eine Person)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.127"`.
@@ -390,9 +399,9 @@ nur noch einmal gelesen statt für jede Zeile im Tab Termine (News/Termine in de
 3. Prüfen: die exec-URL meldet `"version":"0.9.32"`. Erst dann den Pull Request mergen.
 
 Neu im Backend: `uebergabe`/`uebergabeEinloesen` (iPhone: Anmeldung vom Browser in die Startbildschirm-App,
-Einmal-Code 30 Tage, Skripteigenschaften `ueb:*`), `terminDurchgefuehrt`, `trikotBezahlt` (Spalte „Trikot bezahlt“
+Einmal-Code 7 Tage, Skripteigenschaften `ueb:*`), `terminDurchgefuehrt`, `trikotBezahlt` (Spalte „Trikot bezahlt“
 im Tab App-Trikots wird automatisch angehängt), Mixed-Zusatz-Befreiung (Spalte „Geschlecht“ in der Memberlist, falls vorhanden),
-schnellerer Zwischenspeicher (gzip, geteilte Termindaten). Langsame Anfragen (≥ 4 s) sieht man unter exec-URL `?langsam=1`.
+schnellerer Zwischenspeicher (gzip, geteilte Termindaten). Langsame Anfragen (≥ 4 s) sieht die App-Betreuung im Menü unter App-Info › Serverdiagnose (seit 0.9.129).
 
 ## Update auf 0.9.4 (Kassier-Ansicht, offene Mitgliedsbeiträge)
 
@@ -496,7 +505,6 @@ Optionale Skripteigenschaften:
 | Eigenschaft | Wozu |
 |---|---|
 | `KASSIER_MAIL` | Kassier-Adresse, falls sie im Tab „Trainer“ (Personen-Chip) nicht lesbar ist |
-| `WEBAPP_URL` | Adresse der Web-App für den „erledigt“-Link des Kassiers, falls `ScriptApp.getService().getUrl()` die Entwicklungsadresse liefert |
 
 Was 0.8.0 zusätzlich liest und schreibt:
 

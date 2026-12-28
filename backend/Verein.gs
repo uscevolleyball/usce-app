@@ -327,15 +327,13 @@ function appEinladungZeile_(o, code, status) {
   return null;
 }
 
-function appEinladungRate_() {
-  var c = CacheService.getScriptCache(), n = Number(c.get('einl:rate') || 0);
-  if (n > 60) return false;
-  c.put('einl:rate', String(n + 1), 600);
-  return true;
+/** 0.9.129: 60 Versuche in 10 Minuten je Code, nicht mehr für alle zusammen. Erraten lässt sich ein Code nicht (über 200 Bit Zufall). */
+function appEinladungRate_(code) {
+  return appZaehlerFrei_('einl:' + appHash_(String(code || '')).slice(0, 24), 60, 600);
 }
 
 function appEinladungPruefen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var e = appEinladungZeile_(o, a.code);
   if (!e) return appFehler_('EINLADUNG', 'Diese Einladung ist ungültig, schon verwendet oder abgelaufen. Bitte um einen neuen QR-Code.');
@@ -343,7 +341,7 @@ function appEinladungPruefen_(a) {
 }
 
 function appEinladungEinloesen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var vor = appText_(a.vorname, 40), nach = appText_(a.nachname, 40);
   var email = appEmail_(a.email), mobil = appTelefon_(a.mobil);
   var geb = String(a.geburtsdatum || '').trim() ? appDeDatum_(a.geburtsdatum) : null;
@@ -395,7 +393,7 @@ function appEinladungEinloesen_(a) {
 // ───────────────────────────── 1b. Schnupperer (Gast per Kader-QR) ─────────────────────────────
 
 function appSchnupperPruefen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var e = appEinladungZeile_(SpreadsheetApp.openById(APP.OBMANN_ID), a.code, APP_PROBE_ST.QR);
   if (!e) return appFehler_('EINLADUNG', 'Dieser QR-Code ist ungültig oder abgelaufen. Bitte um einen neuen.');
   return { ok: true, von: appVorname_(e.w[4]), kader: appListe_(e.w[9]), anzahl: APP_PROBE_ANZAHL };
@@ -409,7 +407,7 @@ function appGastNeu_() {
 }
 
 function appSchnupperEinloesen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var vor = appText_(a.vorname, 40), nach = appText_(a.nachname, 40);
   if (!vor || !nach) return appFehler_('EINGABE', 'Bitte Vor- und Nachnamen eingeben.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID);
@@ -938,6 +936,11 @@ function appAnmeldungAnlegen_(b, a) {
   if (String(a.mobil || '').trim() && !tel) return appFehler_('EINGABE', 'Die Telefonnummer sieht ungültig aus.');
   var pdf = String(a.pdf || '');
   if (pdf.length > 7 * 1024 * 1024) return appFehler_('EINGABE', 'Die PDF ist zu groß (max. 5 MB).');
+  if (pdf) {   // 0.9.129: wirklich eine PDF?
+    var kopfPdf = null;
+    try { kopfPdf = Utilities.base64Decode(pdf.slice(0, 1024)); } catch (x) { kopfPdf = null; }
+    if (!kopfPdf || !appDateiPasst_(kopfPdf, 'application/pdf')) return appFehler_('EINGABE', 'Das Formular ist keine lesbare PDF.');
+  }
   var listen = o.getSheetByName('Listen');
   var erlaubt = listen ? listen.getRange('A2:A80').getDisplayValues().map(function (z) { return String(z[0]).trim(); }).filter(String) : [];
   var einl = null;
@@ -1182,7 +1185,7 @@ function appMemberZeileEinfuegen_(bl, liste, a) {
   if (!ziel) ziel = letzte || bl.r0 - 1;
   var s = bl.s, sp = bl.sp, neu = ziel + 1;
   s.insertRowAfter(ziel);
-  var set = function (k, v, text) { if (sp[k] >= 0 && v !== '' && v != null) { var c = s.getRange(neu, sp[k] + 1); if (text) c.setNumberFormat('@'); c.setValue(v); } };
+  var set = function (k, v, text) { if (sp[k] >= 0 && v !== '' && v != null) { var c = s.getRange(neu, sp[k] + 1); if (text) c.setNumberFormat('@'); c.setValue(appOhneFormel_(v)); } };
   set('status', 'Aktiv'); set('vorname', a.vor); set('nachname', a.nach);
   if (sp.geburtsdatum >= 0 && a.geb) s.getRange(neu, sp.geburtsdatum + 1).setValue(a.geb);
   if (sp.jahrgang >= 0 && ziel >= bl.r0) {
@@ -1492,7 +1495,7 @@ function appBankdaten_(b) {
 function appBankdatenSpeichern_(b, a) {
   if (!appHatRolle_(b, 'trainer')) return appFehler_('ROLLE', 'Nur für Trainer:innen.');
   var d = { iban: String(a.iban || '').replace(/\s+/g, '').toUpperCase(), bic: String(a.bic || '').replace(/\s+/g, '').toUpperCase(),
-    bank: String(a.bank || '').replace(/\s+/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, 80) };
+    bank: String(a.bank || '').replace(/\s+/g, ' ').replace(/^[=＝+＋\-–@\s]+/, '').trim().slice(0, 80) };
   var weg = !d.iban && !d.bic && !d.bank;
   if (!weg) {
     if (!d.bank) return appFehler_('EINGABE', 'Bitte den Namen der Bank eintragen.');
@@ -1811,8 +1814,7 @@ function appEingangSetzen_(o, name, jahr, monat, status, grund, von) {
 }
 
 function appKassierUrl_(token) {
-  var basis = PropertiesService.getScriptProperties().getProperty('WEBAPP_URL') || ScriptApp.getService().getUrl();
-  return basis + '?kassier=' + token;
+  return APP.APP_URL + 'kassier.html#' + token;   // hinter dem #: steht in keinem Serverprotokoll
 }
 
 function appKassierMail_(k, name, jahr, monat, summe, pdf, token) {
@@ -1830,43 +1832,43 @@ function appKassierMail_(k, name, jahr, monat, summe, pdf, token) {
     body: text, htmlBody: html, attachments: [pdf] });
 }
 
-/** Web-Seite für den Kassier (doGet ?kassier=…): Übersicht + Knopf. Bestätigt wird erst per Knopf (nicht beim Öffnen). */
-function appKassierSeite_(token) {
+/**
+ * 0.9.129: Die Seite für den Kassier ist kassier.html auf GitHub Pages und spricht wie die App nur über doPost mit dem Server.
+ * FESTE REGEL: In diesem Projekt kein HtmlService verwenden (tests/backend-sicherheit prüft das).
+ */
+function appKassierInfo_(token) {
   var info = appKassierEintrag_(token);
-  var kopf = '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-    'body{font-family:Arial,sans-serif;background:#000;color:#fff;margin:0;padding:24px}.k{max-width:440px;margin:auto;background:#141414;border:1px solid #D5AE49;border-radius:14px;padding:20px}' +
-    'h1{color:#D5AE49;font-size:20px;margin:0 0 12px}button{background:#2E7D32;color:#fff;border:0;border-radius:10px;padding:14px 20px;font-size:17px;font-weight:bold;width:100%}' +
-    'p{line-height:1.5}.g{color:#9c9}.r{color:#f99}</style></head><body><div class="k"><h1>USC Eugendorf · PRAE</h1>';
-  var fuss = '</div></body></html>';
-  var inhalt;
-  if (!info) inhalt = '<p class="r">Dieser Link ist ungültig oder abgelaufen.</p>';
-  else if (info.erledigt) inhalt = '<p><b>' + appHtml_(info.name) + '</b> · ' + info.titel + ' · ' + appEuro_(info.summe) + '</p><p class="g">✓ Bereits als überwiesen bestätigt (' + info.erledigt + ').</p>';
-  else inhalt = '<p><b>' + appHtml_(info.name) + '</b><br>' + info.titel + '<br>Betrag: <b>' + appEuro_(info.summe) + '</b></p>' +
-    '<div id="z"><button id="k" onclick="this.disabled=true;this.textContent=\'Wird gespeichert …\';google.script.run.withSuccessHandler(function(t){document.getElementById(\'z\').innerHTML=\'<p class=g>\'+t+\'</p>\';})' +
-    '.withFailureHandler(function(e){document.getElementById(\'z\').innerHTML=\'<p class=r>Fehler: \'+e.message+\'</p>\';}).KassierErledigt(' + JSON.stringify(token) + ')">Überweisung erledigt</button></div>';
-  return HtmlService.createHtmlOutput(kopf + inhalt + fuss).setTitle('PRAE · Kassier').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  if (!info) return appFehler_('LINK', 'Dieser Link ist ungültig oder abgelaufen.');
+  return { ok: true, name: info.name, titel: info.titel, summe: appEuro_(info.summe), erledigt: info.erledigt };
 }
 
+/** Links aus älteren Mails (exec?kassier=…): nur noch der Hinweis auf die neue Seite. */
+function appKassierUmzug_(token) {
+  return ContentService.createTextOutput('Diese Seite ist umgezogen. Bitte diese Adresse kopieren und im Browser öffnen:\n\n' + appKassierUrl_(token.replace(/[^a-f0-9]/gi, '').slice(0, 80)))
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
+var APP_KASSIER_TAGE = 60;   // so lange gilt der Link aus der Mail (0.9.129: vorher 180)
 function appKassierEintrag_(token) {
   token = String(token || '').replace(/[^a-f0-9]/gi, '');
   if (token.length < 32) return null;
   var h = appHash_(token), o = SpreadsheetApp.openById(APP.OBMANN_ID);
   var p = appPraeZeilen_(o).filter(function (x) { return x.tokenHash === h; })[0];
   if (!p) return null;
-  if (p.kassierAm instanceof Date && new Date() - p.kassierAm > 180 * 86400000) return null;
+  if (p.kassierAm instanceof Date && new Date() - p.kassierAm > APP_KASSIER_TAGE * 86400000) return null;
   return { o: o, p: p, name: p.name, summe: p.summe, titel: APP_MONATE[p.monat - 1] + ' ' + p.jahr,
     erledigt: p.erledigt instanceof Date ? Utilities.formatDate(p.erledigt, 'Europe/Vienna', 'dd.MM.yyyy HH:mm') : '' };
 }
 
-/** Vom Knopf auf der Kassier-Seite aufgerufen (google.script.run, daher ohne Unterstrich). */
-function KassierErledigt(token) {
+/** Knopf „Überweisung erledigt“ auf kassier.html. */
+function appKassierErledigt_(token) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   var info;
   try {
     info = appKassierEintrag_(token);
-    if (!info) throw new Error('Link ungültig oder abgelaufen.');
-    if (info.erledigt) return 'Bereits bestätigt (' + info.erledigt + ').';
+    if (!info) return appFehler_('LINK', 'Dieser Link ist ungültig oder abgelaufen.');
+    if (info.erledigt) return { ok: true, text: 'Bereits bestätigt (' + info.erledigt + ').' };
     var o = info.o, p = info.p, t = appTrainerZu_(o, p.name), jetzt = new Date();
     if (t) {
       var ss = SpreadsheetApp.openById(t.id), st = appUebStatus_(ss, p.jahr, p.monat);
@@ -1888,13 +1890,13 @@ function KassierErledigt(token) {
   });
   CacheService.getScriptCache().remove('praefrei');
   appZaehlerNeu_(['gen', 'bgen']);
-  return '✓ Danke! Als überwiesen bestätigt. Obmann und ' + appVorname_(info.name) + ' sind informiert.';
+  return { ok: true, text: '✓ Danke! Als überwiesen bestätigt. Obmann und ' + appVorname_(info.name) + ' sind informiert.' };
 }
 
 
 // ───────────────────────────── Hilfen ─────────────────────────────
 
-function appText_(x, max) { return String(x || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 100); }
+function appText_(x, max) { return appOhneFormel_(String(x || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 100)); }   // 0.9.129: nie eine Formel
 
 /** TT.MM.JJJJ → Date (nur plausible Geburtsdaten / Daten). */
 function appDeDatum_(t) {
@@ -3248,7 +3250,7 @@ function appBuffetEintragen_(b, a) {
     if (!name) return appFehler_('EINGABE', 'Bitte einen Namen angeben.');
     if (p.frei <= 0) return appFehler_('VOLL', p.name + ' ist schon voll. Bitte einen anderen Dienst wählen.');
     if (p.eintraege.some(function (e) { return appNorm_(e.name) === appNorm_(name); })) return appFehler_('EINGABE', name + ' steht hier schon.');
-    s.appendRow([x.id, p.posten, name, String(a.notiz || '').trim().slice(0, 60), b.email, b.name, new Date(), false]);
+    s.appendRow([x.id, p.posten, appOhneFormel_(name), appOhneFormel_(String(a.notiz || '').trim().slice(0, 60)), b.email, appOhneFormel_(b.name), new Date(), false]);
   } finally {
     lock.releaseLock();
   }
@@ -3554,7 +3556,7 @@ function appKindQr_(b, a) {
 
 /** QR-Code einlösen: Zugang des Kindes anlegen (falls noch nicht da) und anmelden. */
 function appKindEinloesen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), email, vor;
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -3965,7 +3967,7 @@ function appZugaengePruefen_(b) {
 var APP_REGEL_FRIST = 24, APP_REGEL_SPAET = 3, APP_MINDEST_VORLAUF = 60;
 
 // 0.9.33: je Anfrage nur EINMAL aus den Skripteigenschaften lesen. Vorher las jede Zeile im Tab Termine die Regeln neu
-// (Ansicht Mitglied: News 17–44 s, Termine 12–18 s laut exec?langsam=1 vom 18.12.).
+// (Ansicht Mitglied: News 17–44 s, Termine 12–18 s laut Messung vom 18.12.).
 function appRegeln_() {
   if (!APP_MEMO.hasOwnProperty('_regeln')) APP_MEMO._regeln = appJsonProp_('TRAININGSREGELN');
   return APP_MEMO._regeln;
@@ -4911,10 +4913,29 @@ function appFahrtTab_(o) {
 
 function appTerminIdGueltig_(id) { return /^[\w|:.\- äöüÄÖÜß]{2,80}$/.test(String(id || '')); }
 
+/**
+ * 0.9.129: Chat und Fahrgemeinschaft nur zu Terminen, die die Person auch in ihrer eigenen Terminliste hat. Obmann und Vorstand sehen alle.
+ * Zuerst der schnelle Blick in den Tab Termine (eigenes Team), sonst entscheidet dieselbe Liste, die die App anzeigt.
+ */
+function appTerminDarf_(b, id) {
+  if (appHatRolle_(b, 'obmann') || b.rollen.indexOf('vorstand') >= 0) return true;
+  var z = appTabZeilen_(appDatei_(), 'Termine', 17).filter(function (w) { return String(w[0]).trim() === id; })[0];
+  if (z && appHatRolle_(b, 'spieler') && appListe_(z[6]).some(function (k) { return b.spielt.indexOf(k) >= 0; })) return true;
+  if (z && [z[9], z[10]].some(function (x) { return appListe_(x).some(function (n) { return appNorm_(n) === appNorm_(b.name); }); })) return true;
+  if (z && appHatRolle_(b, 'trainer') && appListe_(z[6]).some(function (k) { return b.kader.indexOf(k) >= 0; })) return true;
+  return [{ spieler: true }, {}].some(function (wie) {
+    if (wie.spieler && !appHatRolle_(b, 'spieler')) return false;
+    var r = appTermine_(b, { spieler: !!wie.spieler, saison: true, bisEnde: true });
+    return !!(r && r.ok) && r.termine.concat(r.rueckblick).some(function (t) { return t.id === id; });
+  });
+}
+function appTerminFremd_() { return appFehler_('ROLLE', 'Chat und Fahrgemeinschaft sind nur für die Beteiligten dieses Termins.'); }
+
 function appTerminExtras_(b, a) {
   if (appIstNurGast_(b)) return { ok: true, chat: [], fahrten: [] };
   var id = String(a.id || '').trim();
   if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
+  if (!appTerminDarf_(b, id)) return appTerminFremd_();
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), ich = appPersonKey_(b.email, b.name), obm = appHatRolle_(b, 'obmann') && !b.nurLesen;
   var chat = [];
   appZeilenWerte_(o, APP_TAB_CHAT, APP_KOPF_CHAT.length).forEach(function (z, i) {
@@ -4937,10 +4958,11 @@ function appChatSenden_(b, a) {
   var id = String(a.id || '').trim(), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   if (!appTerminIdGueltig_(id)) return appFehler_('EINGABE', 'Termin fehlt.');
   if (!text) return appFehler_('EINGABE', 'Bitte eine Nachricht schreiben.');
+  if (!appTerminDarf_(b, id)) return appTerminFremd_();
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appChatTab_(o);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_CHAT.length).setValues([[id, new Date(), b.name, b.email, text, false]]); }
+  try { s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_CHAT.length).setValues([[id, new Date(), appOhneFormel_(b.name), b.email, appOhneFormel_(text), false]]); }
   finally { lock.releaseLock(); }
   return { ok: true, text: 'Gesendet.' };
 }
@@ -4977,6 +4999,7 @@ function appFahrtSpeichern_(b, a) {
   if (!(plaetze >= 1 && plaetze <= 8)) return appFehler_('EINGABE', 'Freie Plätze: 1 bis 8.');
   var treff = String(a.treffpunkt || '').replace(/\s+/g, ' ').trim().slice(0, 100), text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!treff) return appFehler_('EINGABE', 'Bitte einen Treffpunkt angeben.');
+  if (!appTerminDarf_(b, id)) return appTerminFremd_();
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), s = appFahrtTab_(o), lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var fid;
@@ -4984,7 +5007,7 @@ function appFahrtSpeichern_(b, a) {
     var alle = appFahrtenLesen_(o);
     var n = alle.reduce(function (m, f) { var x = /^F(\d+)$/.exec(f.id); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
     fid = 'F' + ('000' + n).slice(-4);
-    s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FAHRT.length).setValues([[fid, id, b.name, b.email, abfahrt.replace('T', ' '), hin, rueck, plaetze, treff, text, '[]', new Date()]]);
+    s.getRange(Math.max(s.getLastRow() + 1, APP.R0), 1, 1, APP_KOPF_FAHRT.length).setValues([[fid, id, appOhneFormel_(b.name), b.email, abfahrt.replace('T', ' '), hin, rueck, plaetze, appOhneFormel_(treff), appOhneFormel_(text), '[]', new Date()]]);
   } finally {
     lock.releaseLock();
   }
@@ -4998,6 +5021,7 @@ function appFahrtMitfahren_(b, a) {
   try {
     f = appFahrtenLesen_(o).filter(function (x) { return x.id === String(a.fid || '').trim(); })[0];
     if (!f) return appFehler_('EINGABE', 'Fahrgemeinschaft nicht gefunden. Bitte neu laden.');
+    if (!appTerminDarf_(b, f.termin)) return appTerminFremd_();
     if (appPersonKey_(f.email, f.fahrer) === ich) return appFehler_('EINGABE', 'Du bist die Fahrerin bzw. der Fahrer.');
     var mit = f.mit.filter(function (m) { return appPersonKey_(m.email, m.name) !== ich; });
     dabei = a.an !== false;
@@ -7532,7 +7556,7 @@ function appFanSelbst_(b) {
 /** Weiteren Fan-Code einlösen: Der Fan folgt damit noch jemandem. */
 function appFanFolgen_(b, a) {
   if (!b.fan) return appFehler_('ROLLE', 'Nur für Fans.');
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), f;
   lock.waitLock(20000);
   try {
@@ -7582,13 +7606,13 @@ function appFanCode_(o, code) {
   return appFanZeilen_(o).filter(function (x) { return x.hash === h && x.status === APP_FAN_ST.OFFEN && x.bis instanceof Date && x.bis >= jetzt; })[0] || null;
 }
 function appFanPruefen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), f = appFanCode_(o, a.code);
   if (!f) return appFehler_('EINLADUNG', 'Dieser Fan-Code ist ungültig, abgelaufen oder schon verwendet. Bitte um einen neuen.');
   return { ok: true, von: appVorname_(f.von), kader: appFanKaderVon_(f), kaderListe: appFanKaderListe_(o) };
 }
 function appFanEinloesen_(a) {
-  if (!appEinladungRate_()) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
+  if (!appEinladungRate_(a.code)) return appFehler_('ZU_OFT', 'Zu viele Versuche. Bitte in ein paar Minuten nochmals.');
   var name = appText_(a.name, 40);
   if (!name) return appFehler_('EINGABE', 'Bitte einen Namen eingeben.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), f, id;
@@ -7605,7 +7629,7 @@ function appFanEinloesen_(a) {
   return { ok: true, token: sz.token, ablauf: sz.ablauf.toISOString(), benutzer: appProfil_(b), text: 'Willkommen, ' + name + '!' };
 }
 /** Text im Sheet nie als Formel. */
-function appFanText_(t) { return /^[=+\-@]/.test(t) ? ' ' + t : t; }
+function appFanText_(t) { return appOhneFormel_(t); }
 function appFanKaderListe_(o) { return Object.keys(appBekannteKader_(o)).sort(function (x, y) { return x.localeCompare(y, 'de', { numeric: true }); }); }
 function appFanKaderPruefen_(o, wahl) {
   var da = appBekannteKader_(o);

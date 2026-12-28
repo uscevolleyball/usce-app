@@ -502,6 +502,7 @@ function appBuchungBeleg_(a, d, gruppe) {
   var bytes;
   try { bytes = Utilities.base64Decode(String(a.daten)); } catch (x) { return appFehler_('EINGABE', 'Beleg konnte nicht gelesen werden.'); }
   if (!bytes.length || bytes.length > APP_BELEG_MAX) return appFehler_('EINGABE', 'Der Beleg darf höchstens 10 MB groß sein.');
+  if (!appDateiPasst_(bytes, mime)) return appFehler_('EINGABE', 'Der Beleg ist kein lesbares PDF oder Foto.');
   var ordner = appOrdner_(appOrdner_(appOrdner_(null, APP_KASSA_BELEG_ORDNER), String(d.datum.getFullYear())), ('0' + (d.datum.getMonth() + 1)).slice(-2) + ' ' + APP_MONATE[d.datum.getMonth()]);
   var dname = appIso_(d.datum) + '_' + gruppe.replace(/[^\wÄÖÜäöüß-]+/g, '_') + '_' + d.bez.replace(/[^\wÄÖÜäöüß-]+/g, '_').slice(0, 40) + '_' + String(a.name || 'Beleg').replace(/[^\wÄÖÜäöüß.\-]+/g, '_').slice(-40);
   return ordner.createFile(Utilities.newBlob(bytes, mime, dname));
@@ -723,8 +724,8 @@ function appAntragStellen_(b, a) {
     al.liste.forEach(function (x) { var m = /^A(\d+)$/.exec(x.id); if (m) max = Math.max(max, Number(m[1])); });
     id = 'A' + ('000' + (max + 1)).slice(-4);
     var z = al.s.getLastRow() < APP.R0 ? APP.R0 : al.s.getLastRow() + 1;
-    al.s.getRange(z, 1, 1, APP_KOPF_ANTRAEGE.length).setValues([[id, APP_ANTRAG_ST.OFFEN, t.gruppe, d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe', d.datum, d.bez,
-      d.betrag, d.notiz, beleg ? beleg.getUrl() : '', b.name, b.email, new Date(), '', '', '', '', Object.keys(d.klar).length ? JSON.stringify(d.klar) : '']]);
+    al.s.getRange(z, 1, 1, APP_KOPF_ANTRAEGE.length).setValues([[id, APP_ANTRAG_ST.OFFEN, t.gruppe, d.art === 'einnahme' ? 'Einnahme' : 'Ausgabe', d.datum, appOhneFormel_(d.bez),
+      d.betrag, appOhneFormel_(d.notiz), beleg ? beleg.getUrl() : '', b.name, b.email, new Date(), '', '', '', '', Object.keys(d.klar).length ? JSON.stringify(d.klar) : '']]);
     al.s.getRange(z, 5).setNumberFormat('dd.MM.yyyy');
     al.s.getRange(z, 7).setNumberFormat('#,##0.00 €');
     al.s.getRange(z, 12).setNumberFormat('dd.MM.yyyy HH:mm');
@@ -769,7 +770,7 @@ function appAntragEntscheiden_(b, a) {
     }
     var st = ent === 'ja' ? APP_ANTRAG_ST.JA : ent === 'nein' ? APP_ANTRAG_ST.NEIN : APP_ANTRAG_ST.ZURUECK;
     al.s.getRange(x.zeile, 2).setValue(st);
-    al.s.getRange(x.zeile, 13, 1, 4).setValues([[b.name, new Date(), kommentar, zeile]]);
+    al.s.getRange(x.zeile, 13, 1, 4).setValues([[b.name, new Date(), appOhneFormel_(kommentar), zeile]]);
     al.s.getRange(x.zeile, 14).setNumberFormat('dd.MM.yyyy HH:mm');
   } finally { lock.releaseLock(); }
   var kurz = x.id + ' · ' + appEuro_(x.betrag) + ' · ' + x.bezeichnung;

@@ -288,7 +288,7 @@ pruef(r.ok && TAB[2].ende - TAB[2].kopf === 3 && FIN.zelle(TAB[2].kopf + 2, 2) =
 pruef(FIN.zelle(TAB[2].ende + 1, 1) === 'Summe', 'Summenzeile bleibt darunter');
 r = buche({ gruppe: 'Sponsoren', art: 'einnahme', bezeichnung: '=HYPERLINK("x")', betrag: '50', extras: { Art: 'einmalig', Status: '=1+1', Unbekannt: 'x' } });
 z = TAB[0].kopf + 2;
-pruef(r.ok && FIN.zelle(z, 2)[0] === "'" && FIN.zelle(z, 6)[0] === "'", 'nie als Formel eingetragen');
+pruef(r.ok && FIN.zelle(z, 2)[0] === '＝' && FIN.zelle(z, 6)[0] === '＝', 'nie als Formel eingetragen');
 pruef(buche({ gruppe: 'Förderungen', art: 'einnahme', bezeichnung: 'Gemeinde', betrag: '300', extras: { 'beantragt am': 'quatsch' } }).fehler === 'EINGABE', 'falsches Datum abgelehnt');
 FIN.verboten = (zz, c, v) => c === 3 && v === 'Halle';
 r = buche({ gruppe: 'Förderungen', art: 'einnahme', bezeichnung: 'Gemeinde', betrag: '300', notiz: 'Jahr', extras: { Zweck: 'Halle', 'beantragt €': '400' } });

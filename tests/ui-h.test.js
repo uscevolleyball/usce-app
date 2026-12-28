@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode
 const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer', 'spieler'], kader: [], spielt: ['Hobby Kraiwiesn'], hatTrainerdatei: true };
 const sem = (n, bez) => ({ feld: 'sem' + n, text: n + '. Semester (' + (n === 1 ? 'Sep–Feb' : 'Mär–Aug') + ')', betrag: 140, standard: 140, bezahlt: bez, faellig: n === 1 ? '2026-09-15' : '2027-03-15', gemeldet: '' });
 const profil = { ok: true, name: B.name, email: B.email, sichtbar: 'vorstand', mitglied: true, id: 'M0063', vorname: 'Sebastian', nachname: 'Ibertsberger',
-  geburtsdatum: '01.01.1989', mobil: '+4366488878763', strasse: 'Martin Helmingerstraße 3', plz: '5201', ort: 'Seekirchen', kader: ['Hobby Kraiwiesn'], rollen: B.rollen, spielt: B.spielt,
+  geburtsdatum: '01.01.1990', mobil: '+436601234567', strasse: 'Musterweg 1', plz: '5301', ort: 'Eugendorf', kader: ['Hobby Kraiwiesn'], rollen: B.rollen, spielt: B.spielt,
   beitrag: { posten: [{ text: 'Saisonkarte Senior Hobby', betrag: 120 }], summe: 120 }, konto: { inhaber: 'USC Eugendorf', iban: 'AT611904300234573201', bic: '' }, trikot: { text: 'Trikot', betrag: 35 },
   karte: { art: 'saison', tarif: 'Saisonkarte Senior Hobby', zeilen: [{ text: 'Ganze Saison', betrag: 0, standard: 120, feld: 'saisonSenior', bezahlt: null }], sonder: true, offen: 0 },
   camp: { berechtigt: false }, campFreigegeben: false, kindQrIds: ['M0070'],

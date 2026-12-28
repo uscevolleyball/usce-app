@@ -65,7 +65,7 @@ async function variante(browser, name, opt) {
       ordnung: w.every((v) => v.punkte.every((p, i) => !i || kap.indexOf(v.punkte[i - 1].kapitel) <= kap.indexOf(p.kapitel))), doppelt: w.some((v) => new Set(v.punkte.map((p) => p.kapitel + p.text.slice(0, 40))).size < v.punkte.length), themen: NEU_IN[0].punkte.filter((p) => p.thema && !THEMEN.some((t) => t.id === p.thema)).map((p) => p.thema) }; });
   ok(neu.montag && neu.einmal && neu.erste && neu.ordnung && !neu.doppelt && !neu.themen.length, name + ': Regeln der Wochenkarte ' + JSON.stringify(neu));
   const titel = await page.textContent('#karteUpdate h2'), kapitel = await page.$$eval('#karteUpdate .neu-kapitel', (l) => l.map((e) => e.textContent));
-  ok(/Updates der Woche vom \d+\. \S+/.test(titel) && (await page.$$('.karte-update')).length === 1 && new Set(kapitel).size === kapitel.length, `${name}: eine Karte „${titel}“, ${kapitel.join()}`);
+  ok(/Updates der Woche vom \d+\. \S+/.test(titel) && await page.$$eval('.karte-update h2', (l) => new Set(l.map((e) => e.textContent)).size === l.length) && new Set(kapitel).size === kapitel.length, `${name}: je Woche eine Karte, oben „${titel}“, ${kapitel.join()}`);
   await page.screenshot({ path: `${OUT}/zze-${name}-updates.png` });
   // Tour zum Ferienplan: Stapel → Reiter → Umschalter
   await gehe('start'); await page.evaluate(() => tourStarten('o-ferien')); const weg = [];

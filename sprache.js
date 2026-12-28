@@ -60,7 +60,7 @@
     '📖 Anleitung': '📖 Guide', 'Auf den Startbildschirm legen': 'Add to home screen', 'App installieren': 'Install app',
     'iPhone / iPad (Safari)': 'iPhone / iPad (Safari)', 'Android (Chrome)': 'Android (Chrome)', 'App-Info': 'App info',
     'Nach Update suchen': 'Check for updates', 'Kontakt:': 'Contact:', 'Datenschutz & Impressum': 'Privacy & imprint',
-    'in Vorbereitung': 'in preparation', 'Abmelden': 'Log out', '🎨 Layout': '🎨 Layout', '🌐 Sprache / Language': '🌐 Language / Sprache',
+    'in Vorbereitung': 'in preparation', 'Abmelden': 'Log out', 'Auf allen Geräten abmelden': 'Log out on all devices', '🎨 Layout': '🎨 Layout', '🌐 Sprache / Language': '🌐 Language / Sprache',
     'Begrenzung (Strich)': 'Border (line)', 'Linien an Karten und Leisten': 'lines on cards and bars', 'Taste aktiv': 'Button active',
     'gewählte Reiter, Hauptknöpfe': 'selected tabs, main buttons', 'Taste inaktiv': 'Button inactive', 'übrige Reiter und Knöpfe': 'other tabs and buttons',
     'Stapelkarten': 'Stacked cards', 'die Karten beim Ziehen der Tasten und Reiter': 'the cards shown when dragging buttons and tabs',
