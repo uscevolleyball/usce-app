@@ -52,7 +52,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.waitForSelector('#startNaechste .tk');
     ok((await page.$$('#startNaechste .tk')).length === 3, name + ': Start zeigt 3 nächste Trainings');
     await page.screenshot({ path: `${OUT}/${name}-b0-start.png` });
-    await page.evaluate(() => { location.hash = '#termine'; }); await page.waitForSelector('#termineInhalt .tk');
+    await page.evaluate(() => { location.hash = '#termine'; }); await page.click('[data-sicht=liste]'); await page.waitForSelector('#termineInhalt .tk');
     const txt = await page.textContent('#termineInhalt');
     ok(!!(await page.$('.tk-tag.heute')), name + ': heutiger Tag hervorgehoben');
     ok(txt.includes('Weihnachtsferien') && txt.includes('Sperre MSE'), name + ': Ferien und Sperren als Hinweis');
@@ -85,7 +85,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     await page.$eval('#ansichtLeiste button[data-ansicht=obmann]', (k) => k.click()); await page.waitForSelector('.bw-dialog'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForSelector('.bw-dialog', { state: 'detached' });
     await page.waitForSelector('#navi a[data-reiter~=obmann]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Obmann-Ansicht ohne PRAE-Reiter');
-    await page.evaluate(() => { location.hash = '#termine'; }); await page.waitForFunction(() => document.querySelectorAll('.tk').length === 5);
+    await page.evaluate(() => { location.hash = '#termine'; }); await page.click('[data-sicht=liste]'); await page.waitForFunction(() => document.querySelectorAll('.tk').length === 5);
     ok(aufrufe.some(a => a.aktion === 'termine' && a.alle === true), name + ': Obmann-Ansicht zeigt alle Kader');
     ok(!(await page.$('#auswahlDetails')), name + ': Auswahl nur in der Trainer-Ansicht');
     ok((await page.$$('.tk-fremd')).length === 1, name + ': fremde Trainings abgesetzt');

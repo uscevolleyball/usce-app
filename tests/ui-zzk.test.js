@@ -42,8 +42,8 @@ const grau = (a) => zeile('ANF|' + a.id + '|' + a.datum, { anfrage: a.id, datum:
     };
     const breit = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     let s = await auf(false), p = s.page, bild = (n) => p.waitForTimeout(200).then(() => p.screenshot({ path: `${OUT}/zzk-${name}-${n}.png` }));
-    await p.goto(URL0 + '#termine'); await p.waitForSelector('#mixedPlus'); ok(!(await p.$('.karte-anfragen')), `${name}: ohne Anfragen keine Karte`);
-    await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); const knopf = () => p.$eval('.fe-speichern', (x) => x.textContent.trim());
+    await p.goto(URL0 + '#termine'); await p.click('[data-sicht=liste]'); ok(!(await p.$('.karte-anfragen')), `${name}: ohne Anfragen keine Karte`);
+    await p.click('#terminPlus'); await p.waitForSelector('#formMixed'); const knopf = () => p.$eval('.fe-speichern', (x) => x.textContent.trim());
     ok(await knopf() === 'Eintragen' && !(await p.isVisible('.mx-anfrage')), `${name}: Mixed einzeln gilt sofort`);
     // 0.9.126: Feiertag nur, wenn alle angehakten Kader Erwachsenengruppen sind
     const feld = async (k, an) => { await p.setChecked(`#formMixed [name=kader][value="${k}"]`, an); return p.textContent('#formMixed .meldung'); };
@@ -56,8 +56,8 @@ const grau = (a) => zeile('ANF|' + a.id + '|' + a.datum, { anfrage: a.id, datum:
     await p.click('.fe-speichern'); await p.waitForSelector('.fe-dialog', { state: 'detached' }); await p.waitForSelector('.karte-anfragen'); await p.waitForSelector('.tk-wartet', { state: 'attached' });
     ok(/Wartet auf die Bestätigung/.test(await p.textContent('.karte-anfragen')) && /Nicht freigegeben/.test(await p.textContent('.tk-wartet')) && !(await p.$('.tk-aus')) && await breit(p), `${name}: Anfrage und Siegel`); await bild('trainer');
     await p.$eval('.tk-wartet', (x) => x.scrollIntoView({ block: 'center' })); await bild('liste');
-    for (const q of ['woche', 'tag', 'monat']) { await p.click(`[data-sicht="${q}"]`); if (q === 'tag') await p.evaluate(() => { kalenderTag = '2027-01-12'; termineNeuZeichnen(); }); await p.waitForSelector('.tk-wartet'); await p.$eval('.tk-wartet', (x) => x.scrollIntoView({ block: 'center' })); await bild(q); }
-    ok(true, `${name}: grau in Woche, Tag und Monat`); await p.click('[data-sicht="liste"]');
+    for (const q of ['woche', 'monat']) { await p.click(`[data-sicht="${q}"]`); await p.waitForSelector('.kal-dialog .tk-wartet'); await bild(q); await p.click('[data-kal-zurueck]'); await p.waitForSelector('.kal-dialog', { state: 'detached' }); }
+    ok(true, `${name}: grau in Woche und Monat`); await p.click('[data-sicht="liste"]');
     await p.goto(URL0 + '#termine/' + encodeURIComponent('ANF|TA1|2027-01-12')); await p.waitForSelector('.td .tk-siegel'); ok(/Noch nicht freigegeben/.test(await p.textContent('.td')) && !(await p.$('#terminExtras')) && !(await p.$('.td-teilen')) && !(await p.$('.td-stift')) && !/0 Zusagen/.test(await p.textContent('.td')), `${name}: Termin ohne Aktionen`); await bild('detail');
     await p.click('[data-ta-weg="zurueck"]'); await p.waitForFunction(() => location.hash === '#termine' && !document.querySelector('.karte-anfragen') && !document.querySelector('.tk-wartet')); ok(s.aufrufe.some((x) => x.aktion === 'terminAnfrage' && x.was === 'zurueck'), `${name}: zurückgezogen`);
     s.anfragen = [anfrage('TA9', { status: 'abgelehnt', grund: 'Halle belegt' })]; await p.reload(); await p.waitForSelector('.karte-anfragen'); ok(/Nicht bestätigt: Halle belegt/.test(await p.textContent('.karte-anfragen')) && !(await p.$('[data-ta-weg]')), `${name}: Ablehnung mit Grund`);
@@ -70,7 +70,7 @@ const grau = (a) => zeile('ANF|' + a.id + '|' + a.datum, { anfrage: a.id, datum:
     s.ablehnen = ''; await p.click('[data-id=TA1] [type=submit]'); await p.waitForFunction(() => !document.querySelector('[data-id=TA1]')); ok(s.aufrufe.some((x) => x.aktion === 'terminAnfrage' && x.was === 'ja' && x.id === 'TA1'), `${name}: bestätigt`);
     await p.click('[data-id=TA2] [data-ta-nein]'); await p.fill('[data-id=TA2] [name=grund]', 'Halle belegt'); await bild('ablehnen'); await p.press('[data-id=TA2] [name=grund]', 'Enter'); ok(!s.aufrufe.some((x) => x.id === 'TA2'), `${name}: Enter im Grund bestätigt nicht`);
     await p.click('[data-id=TA2] [data-ta-weg=nein]'); await p.waitForFunction(() => !document.querySelector('[data-id=TA2]')); ok(s.aufrufe.some((x) => x.id === 'TA2' && x.was === 'nein' && x.grund === 'Halle belegt'), `${name}: abgelehnt mit Grund`);
-    await p.click('#mixedPlus'); await p.waitForSelector('#formMixed'); await p.check('#formMixed [name=kader][value="U13"]'); ok(await p.$eval('.fe-speichern', (x) => x.textContent.trim()) === 'Eintragen', `${name}: Obmann trägt direkt ein`);
+    await p.click('#terminPlus'); await p.waitForSelector('#formMixed'); await p.check('#formMixed [name=kader][value="U13"]'); ok(await p.$eval('.fe-speichern', (x) => x.textContent.trim()) === 'Eintragen', `${name}: Obmann trägt direkt ein`);
     ok(!s.fehler.length, `${name}: keine JS-Fehler Obmann ${s.fehler.join(' | ')}`); await s.zu();
   }));
   await browser.close(); srv.close();

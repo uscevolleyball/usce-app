@@ -55,7 +55,7 @@ async function seite(browser, ansicht, sw, hash) {
 
   // 2. Terminliste: beginnt „rasch“, ist gleich danach vollständig ausgelegt; Sprünge treffen den Tag genau, auch sofort nach dem Öffnen
   p = await seite(browser, 'trainer', 'block', '#start'); await p.waitForTimeout(1500);
-  await p.evaluate(() => { location.hash = '#termine'; }); await p.waitForSelector('#termineListe .tk-tag');
+  await p.evaluate(() => { location.hash = '#termine'; }); await p.waitForSelector('[data-sicht=liste]'); await p.evaluate(() => document.querySelector('[data-sicht=liste]').click()); await p.waitForSelector('#termineListe .tk-tag');
   const lage = (d) => p.evaluate((d) => { const t = document.querySelector(`#termineListe [data-tag="${d}"]`).getBoundingClientRect().top, z = document.getElementById('zeitstrahl').getBoundingClientRect().bottom; return Math.round(t - z); }, d);
   ok(await p.evaluate(() => document.getElementById('termineListe').classList.contains('rasch')), 'erstes Zeichnen: rasch');
   await p.evaluate((d) => { springeZu(d); }, iso(40)); await p.waitForTimeout(700);
@@ -65,7 +65,7 @@ async function seite(browser, ansicht, sw, hash) {
   const y = await p.evaluate(() => scrollY); await p.evaluate((d) => document.querySelector(`#termineListe [data-tag="${d}"] a`).click(), iso(41)); await p.waitForSelector('[data-zurueck]'); await p.click('[data-zurueck]'); await p.waitForSelector('#termineListe .tk-tag'); await p.waitForTimeout(300);
   const y2 = await p.evaluate(() => scrollY); ok(Math.abs(y2 - y) <= 2, `zurück aus dem Termin: gleiche Stelle (${y} und ${y2})`);
   // Ohne Sprung: nach kurzer Zeit gleiche Höhe wie ganz ausgelegt
-  await p.evaluate(() => { location.hash = '#start'; }); await p.waitForTimeout(300); await p.evaluate(() => { window.scrollTo(0, 0); location.hash = '#termine'; }); await p.waitForTimeout(1200);
+  await p.evaluate(() => { location.hash = '#start'; }); await p.waitForTimeout(300); await p.evaluate(() => { window.scrollTo(0, 0); location.hash = '#termine'; }); await p.click('[data-sicht=liste]'); await p.waitForTimeout(1200);
   ok(!(await p.evaluate(() => document.querySelector('#termineListe.rasch'))), 'nach gut einer halben Sekunde ganz ausgelegt');
   ok(!p.fehler.length, 'keine JS-Fehler ' + p.fehler.join()); await p.context().close();
 

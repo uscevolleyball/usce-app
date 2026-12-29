@@ -62,7 +62,7 @@ async function seite(browser, opt, b, init) {
     regelnOffen = true;
     // 1) Trainer: Einrichtung mit Pflichtfrage „Absage nur mit Begründung?“
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8792/#termine'); await page.reload();
     await page.waitForSelector('dialog.regel-dialog[open]', { timeout: 10000 });
     ok(/Einrichtung/.test(await page.textContent('dialog.regel-dialog h2')) && await page.$$eval('.te-punkt', l => l.length) === 4, name + ': Ersteinrichtung mit 4 freiwilligen Punkten');
@@ -78,12 +78,12 @@ async function seite(browser, opt, b, init) {
     const sp = aufrufe.find(a => a.aktion === 'trainingsRegelSpeichern');
     ok(sp && sp.grund === false && sp.erinnerung === true && sp.min === '4', name + ': gespeichert mit grund=nein, Erinnerung an');
     // 2) Heute-Knopf: Woche weiterblättern, Heute → zurück zur aktuellen Woche
-    await page.waitForSelector('.wr-wisch');
-    const kw0 = await page.textContent('.blaettern strong');
-    await page.click('[data-blaettern="1"]');
-    await page.waitForFunction((k) => document.querySelector('.blaettern strong').textContent !== k, kw0);
-    await page.click('[data-heute]');
-    await page.waitForFunction((k) => document.querySelector('.blaettern strong').textContent === k, kw0, { timeout: 5000 });
+    await page.click('[data-sicht=woche]'); await page.waitForSelector('.kal-woche');
+    const kw0 = await page.textContent('.kal-titel');
+    await page.click('[data-kal-blaettern="1"]');
+    await page.waitForFunction((k) => document.querySelector('.kal-titel').textContent !== k, kw0);
+    await page.click('[data-kal-heute]');
+    await page.waitForFunction((k) => document.querySelector('.kal-titel').textContent === k, kw0, { timeout: 5000 });
     ok(true, name + ': Heute springt zurück in die aktuelle Woche');
     await page.screenshot({ path: `${OUT}/${name}-heute-woche.png` });
     // 3) Spieltage: Heute-Linie zwischen vergangenem und nächstem Spieltag

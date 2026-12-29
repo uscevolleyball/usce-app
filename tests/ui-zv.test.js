@@ -28,12 +28,12 @@ const antwort = { ok: true, saison: false, rueckblickAb: iso(-14), von: iso(0), 
     await p.goto(`http://localhost:${PORT}/#start`); await p.waitForSelector('#startNaechste .tk');
     let t = await p.evaluate(() => document.getElementById('startNaechste').innerText);
     ok(!/FerienHeute|FerienMorgen/.test(t) && /Ferientraining KF/.test(t) && /HalleZu/.test(t), rolle + ': Startseite zeigt die nächsten drei echten Termine');
-    await p.goto(`http://localhost:${PORT}/#termine`); await p.waitForSelector('#zeitstrahl'); t = await text();
+    await p.goto(`http://localhost:${PORT}/#termine`); await p.click('[data-sicht=liste]'); await p.waitForSelector('#zeitstrahl'); t = await text();
     ok(!/FerienHeute|FerienMorgen/.test(t), rolle + ': Liste ohne Ferienausfälle');
     ok(['Ferientraining KF', 'FeiertagTag', 'HalleZu', 'VonHand', 'Normal'].every((x) => t.includes(x)), rolle + ': Ferientraining, Feiertag, Sperre und Absage von Hand bleiben');
     await p.screenshot({ path: `${OUT}/zv-${rolle}.png` });
     await p.evaluate(() => vergangenesZeigen()); t = await text(); ok(/AltNormal/.test(t) && !/AltFerien/.test(t), rolle + ': Vergangenes ohne Ferienausfälle');
-    for (const s of ['tag', 'woche', 'monat']) { await p.evaluate((x) => document.querySelector(`[data-sicht=${x}]`).click(), s); await p.waitForTimeout(150); const h = await p.evaluate(() => document.getElementById('seite').innerHTML); ok(!/FerienHeute|FerienMorgen/.test(h) && /Ferientraining KF/.test(h), `${rolle}: ${s} ohne Ferienausfälle`); }
+    for (const s of ['heute', 'woche', 'monat']) { await p.evaluate((x) => document.querySelector(`[data-sicht=${x}]`).click(), s); await p.waitForTimeout(400); const h = await p.evaluate(() => (document.querySelector('.kal-dialog') || document.getElementById('seite')).innerHTML); ok(!/FerienHeute|FerienMorgen/.test(h) && (s === 'heute' || /Ferientraining KF/.test(h)), `${rolle}: ${s} ohne Ferienausfälle`); if (s !== 'heute') { await p.click('[data-kal-zurueck]'); await p.waitForSelector('.kal-dialog', { state: 'detached' }); } }
     ok(!fehler.length, rolle + ': keine Skriptfehler ' + fehler.join(' | ')); await ctx.close();
   }
   await browser.close(); srv.close();

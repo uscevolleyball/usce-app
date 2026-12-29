@@ -47,7 +47,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     });
     await page.goto('http://localhost:8771/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); }, B);
-    await page.goto('http://localhost:8771/#termine'); await page.reload();
+    await page.goto('http://localhost:8771/#termine'); await page.reload(); await page.click('[data-sicht=liste]');
     await page.waitForSelector('.tk');
     ok((await page.$$('.tk-tag')).length >= 4, name + ': Liste nach Tagen');
     const farben = await page.$$eval('.tk', l => l.map(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor));
@@ -64,15 +64,17 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     await page.waitForSelector('.tk-tag');
     // Woche
     await page.click('[data-sicht=woche]');
-    await page.waitForSelector('.wr-raster');
-    ok((await page.$$('.wr-block')).length >= 1 && (await page.$$('.wr-spalte')).length === 7, name + ': Wochenraster');
-    ok(await page.$eval('.wr-block', e => e.textContent.includes(':')), name + ': Block mit Uhrzeit');
-    await page.screenshot({ path: `${OUT}/g-${name}-woche.png`, fullPage: true });
+    await page.waitForSelector('.kal-woche');
+    ok((await page.$$('.kal-block')).length >= 1 && (await page.$$('.kal-woche .sp-spalte')).length === 7, name + ': Wochenraster');
+    ok(await page.$eval('.kal-block', e => e.textContent.includes(':')), name + ': Block mit Uhrzeit');
+    await page.screenshot({ path: `${OUT}/g-${name}-woche.png` });
+    await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
     // Monat
     await page.click('[data-sicht=monat]');
-    await page.waitForSelector('.mb-gitter');
-    ok((await page.$$('.mb-balken')).length >= 4, name + ': Monat mit Balken');
-    await page.screenshot({ path: `${OUT}/g-${name}-monat.png`, fullPage: true });
+    await page.waitForSelector('.kal-monat');
+    ok((await page.$$('.kal-balken')).length >= 4, name + ': Monat mit Balken');
+    await page.screenshot({ path: `${OUT}/g-${name}-monat.png` });
+    await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
     await page.click('[data-sicht=liste]');
     // Spieler-Ansicht einschalten
     await page.goto('http://localhost:8771/#start');
@@ -85,6 +87,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     await page.click('#auswahlSpeichern');
     await page.waitForTimeout(1500);
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && (a.spielt || []).join() === 'Hobby Kraiwiesn'), name + ': Hobby Kraiwiesn gewählt');
+    if (await page.$('[data-sicht=liste]')) await page.click('[data-sicht=liste]');
     await page.waitForSelector('.tk[data-termin="h1"]');
     await page.click('.tk[data-termin="h1"]');
     await page.waitForSelector('.td .zl');

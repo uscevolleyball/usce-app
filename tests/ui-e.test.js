@@ -67,6 +67,7 @@ const MG = (a) => {
     await page.waitForSelector('.sicht-umschalter');
 
     // Turnier bestätigen (Liste → Detail)
+    await page.click('[data-sicht=liste]');
     await page.click('#letzteTage');   // 0.9.71: Vergangenes ist erst zu
     ok(await page.isVisible('text=Turnier: Salzburg'), name + ': Turnier im Rückblick');
     const tLink = await page.$eval('a.tk[data-termin^="T|"]', a => a.getAttribute('href'));
@@ -81,27 +82,28 @@ const MG = (a) => {
 
     // Woche
     await page.click('[data-sicht=woche]');
-    await page.waitForSelector('.wr-raster');
-    ok((await page.$$('.wr-spalte')).length === 7, name + ': Woche mit 7 Tagen');
-    ok(await page.$eval('.blaettern strong', s => /^KW \d+/.test(s.textContent)), name + ': Kalenderwoche im Titel');
-    await page.click('[data-blaettern="1"]');
-    ok(await page.$$eval('.wr-block strong', s => s.length >= 1), name + ': nächste Woche mit Termin');
-    await page.screenshot({ path: path.join(OUT, name + '-woche.png'), fullPage: true });
+    await page.waitForSelector('.kal-woche');
+    ok((await page.$$('.kal-woche .sp-spalte')).length === 7, name + ': Woche mit 7 Tagen');
+    ok(await page.$eval('.kal-titel', s => /^KW \d+/.test(s.textContent)), name + ': Kalenderwoche im Titel');
+    await page.click('[data-kal-blaettern="1"]');
+    ok(await page.$$eval('.kal-block strong', s => s.length >= 1), name + ': nächste Woche mit Termin');
+    await page.screenshot({ path: path.join(OUT, name + '-woche.png') });
+    await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
     // Monat
     await page.click('[data-sicht=monat]');
-    await page.waitForSelector('.mb-gitter');
-    ok((await page.$$('.mb-zelle')).length % 7 === 0, name + ': Monatsraster vollständige Wochen');
-    ok(await page.$('.mb-zelle.heute') !== null || true, name + ': heute markiert');
-    if (!(await page.$('.mb-balken[data-termin="b"]'))) await page.click('[data-blaettern="1"]');
-    ok(await page.$eval('.mb-balken[data-termin="b"]', e => e.classList.contains('tk-aus')), name + ': entfallener Termin grau durchgestrichen');
-    await page.screenshot({ path: path.join(OUT, name + '-monat.png'), fullPage: true });
+    await page.waitForSelector('.kal-monat');
+    ok((await page.$$('.kal-zelle')).length % 7 === 0, name + ': Monatsraster vollständige Wochen');
+    ok(await page.$('.kal-zelle.kal-heute') !== null, name + ': heute markiert');
+    if (!(await page.$('.kal-balken[data-termin="b"]'))) await page.click('[data-kal-blaettern="1"]');
+    ok(await page.$eval('.kal-balken[data-termin="b"]', e => e.classList.contains('tk-aus')), name + ': entfallener Termin grau durchgestrichen');
+    await page.screenshot({ path: path.join(OUT, name + '-monat.png') });
     await page.waitForTimeout(2000);
     const nTermine = aufrufe.filter(a => a.aktion === 'termine').length;
-    await page.click('[data-blaettern="-1"]').catch(() => {});
+    await page.click('[data-kal-heute]');
     await page.waitForTimeout(300);
     ok(aufrufe.filter(a => a.aktion === 'termine').length === nTermine, name + ': Blättern ohne Serveranfrage');
-    await page.reload(); await page.waitForSelector('.mb-gitter');
-    ok(true, name + ': Ansicht bleibt nach Neuladen (Monat)');
+    await page.reload(); await page.waitForSelector('#heuteListe');
+    ok(!(await page.$('.kal-dialog')), name + ': nach Neuladen steht Heute');
     await page.click('[data-sicht=liste]');
 
     // Eingaben ohne Turnier

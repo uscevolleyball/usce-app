@@ -60,21 +60,15 @@ async function seite(browser, opt, b, init) {
   const browser = await chromium.launch();
   for (const [name, opt] of [['iphone', devices['iPhone 13']], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
     const { ctx, page, fehler } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8793/#termine'); await page.reload();
-    await page.waitForSelector('.wr-wisch .wr-block');
-    const achse = await page.evaluate(() => [...document.querySelectorAll('.wr-wisch .wr-stunde')].map((s) => { const r = s.getBoundingClientRect(), p = s.closest('.wr-wisch').getBoundingClientRect(); return { t: s.textContent, drin: r.left >= p.left - 0.5 }; }));
-    ok(achse.length && achse[0].t === '15:00' && achse.every((a) => a.drin), name + ': Woche – Zeitachse vollständig sichtbar (' + achse.map((a) => a.t + (a.drin ? '' : '!')).join(' ') + ')');
-    ok(await page.$$eval('.wr-wisch .wr-block .wr-zahlen', (l) => l.length >= 1 && /✓ 3/.test(l[0].textContent) && /✗ 1/.test(l[0].textContent)), name + ': Woche – Zu-/Absagen im Block');
-    ok(await page.$$eval('.wr-wisch .wr-block', (l) => l.some((b) => !b.querySelector('.wr-zahlen'))), name + ': Block ohne Antworten zeigt keine Zahlen');
-    await (await page.$('#termineInhalt .wr-wisch')).screenshot({ path: `${OUT}/${name}-woche-zahlen.png` });
-    await page.click('[data-sicht="tag"]');
-    await page.waitForSelector('.wr-raster-tag .wr-block');
-    ok(!(await page.$('.tag-liste')) && !(await page.$('#termineInhalt .tk, .tk-liste')), name + ': Tag – keine Liste mehr unter dem Raster');
-    ok(await page.$$eval('.wr-raster-tag .wr-zahlen', (l) => l.length === 1), name + ': Tag – Zu-/Absagen im Block');
-    const tagAchse = await page.evaluate(() => { const s = document.querySelector('.wr-raster-tag .wr-stunde'); return s.scrollWidth <= s.parentElement.getBoundingClientRect().width + 1 && s.getBoundingClientRect().left >= s.closest('.wr-scroll').getBoundingClientRect().left - 0.5; });
-    ok(tagAchse, name + ': Tag – Zeitachse vollständig');
-    await (await page.$('#termineInhalt .wr-tag')).screenshot({ path: `${OUT}/${name}-tag-zahlen.png` });
+    await page.waitForSelector('#heuteListe'); ok(await page.$$eval('#heuteListe .tk', (l) => l.length) === 2, name + ': Heute zeigt nur heute');
+    await page.click('[data-sicht=woche]'); await page.waitForSelector('.kal-block');
+    const achse = await page.$$eval('.sp-zeiten .sp-spur span', (l) => l.map((e) => e.textContent).join());
+    ok(achse.startsWith('12,') && achse.endsWith(',22'), name + ': Woche – Zeitachse vollständig (' + achse + ')');
+    ok(await page.$$eval('.kal-block .wr-zahlen', (l) => l.length >= 1 && /✓ 3/.test(l[0].textContent) && /✗ 1/.test(l[0].textContent)), name + ': Woche – Zu-/Absagen im Block');
+    ok(await page.$$eval('.kal-block', (l) => l.some((b) => !b.querySelector('.wr-zahlen'))), name + ': Block ohne Antworten zeigt keine Zahlen');
+    await page.screenshot({ path: `${OUT}/${name}-woche-zahlen.png` });
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();
   }

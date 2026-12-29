@@ -611,19 +611,27 @@ function mixedDialog(t, r, tag) {
 
 // ── 0.9.120 (Basti 27.12.): „+ Termin“ fragt zuerst: Training oder Spieltag ──
 
+/** Was darf die Person hier anlegen? [Kürzel, Symbol, Name, öffnen(Tag)] – 0.9.133: Teamevent gehört dazu, ein Knopf für alles. */
+function terminArten(r) {
+  const training = r.mixed && r.mixed.vorlagen.length;
+  return [training && ['training', 'uhr', 'Training', (tag) => mixedDialog(null, r, tag)],
+    training && r.spieltag && ['spieltag', 'pokal', 'Spieltag', (tag) => spieltagDialog(null, r.spieltag, tag, spieltagFertig(r, ''))],
+    r.teamevent && (r.kaderListe || []).length && ['teamevent', 'gruppe', 'Teamevent', (tag) => teameventDialog(null, r, tag)]].filter(Boolean);
+}
+
 function terminArtDialog(r, tag) {
-  if (!r.spieltag) { mixedDialog(null, r, tag); return; }
+  const arten = terminArten(r);
+  if (arten.length < 2) { if (arten.length) arten[0][3](tag); return; }
   const d = document.createElement('dialog');
   d.className = 'tb-dialog fe-dialog art-dialog'; d.setAttribute('aria-label', 'Neuer Termin');
   d.innerHTML = `<div class="formular"><div class="art-kopf"><h2>Neuer Termin</h2><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
-      <div class="art-wahl"><button type="button" class="pb-knopf" data-art="training">${ikon('uhr', 24)}<span>Training</span></button>
-      <button type="button" class="pb-knopf" data-art="spieltag">${ikon('pokal', 24)}<span>Spieltag</span></button></div></div>`;
+      <div class="art-wahl">${arten.map((a) => `<button type="button" class="pb-knopf" data-art="${a[0]}">${ikon(a[1], 24)}<span>${a[2]}</span></button>`).join('')}</div></div>`;
   document.body.appendChild(d);
   const zu = () => { if (d.open) d.close(); d.remove(); window.removeEventListener('hashchange', zu); };
   d.querySelector('.fb-zu').addEventListener('click', zu);
   d.addEventListener('cancel', (e) => { e.preventDefault(); zu(); });
   window.addEventListener('hashchange', zu);
-  d.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => { zu(); if (k.dataset.art === 'training') mixedDialog(null, r, tag); else spieltagDialog(null, r.spieltag, tag, spieltagFertig(r, '')); }));
+  d.querySelectorAll('[data-art]').forEach((k) => k.addEventListener('click', () => { zu(); arten.find((a) => a[0] === k.dataset.art)[3](tag); }));
   d.showModal();
 }
 

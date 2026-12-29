@@ -58,6 +58,7 @@ async function variante(browser, t, opt) {
   await p.fill('.regel-form:not(.standard-form) input[name=min]', '6'); await p.check('.regel-form:not(.standard-form) input[value=nein]'); await p.click('.regel-form:not(.standard-form) button[type=submit]');
   await p.waitForSelector('.regel-dialog', { state: 'detached' }); ok(true, t + ': danach zu');
   // Liste der Termine zeigt sofort die automatischen Zusagen
+  await p.click('[data-sicht=liste]');
   await p.waitForFunction(() => /✓ 3/.test(document.getElementById('termineInhalt').textContent)); ok(true, t + ': Termine sofort neu');
   // Schalter im Menü
   await p.click('#menueKnopf'); await p.locator('#menueStandard').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); let x = await schalter(p);
