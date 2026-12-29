@@ -441,7 +441,7 @@ assert.ok(ctx.APP_ROLLEN.indexOf('admin') >= 0, 'Rolle admin wird aus App-Benutz
  [13, 1, 'Kader'], [13, 2, 'Bonus / h'], [13, 3, 'bezahlt'], [14, 1, 'Minivolleys'], [14, 2, 5], [14, 3, true], [15, 1, 'Hobby Mixed'], [15, 2, 0], [15, 3, false]].forEach(x => FIN.setze(x[0], x[1], x[2]));
 r = call({ aktion: 'trainergehalt', token: basti });
 assert.ok(r.ok && r.kannAendern, JSON.stringify(r));
-assert.deepStrictEqual(r.rollen.map(x => [x.zeile, x.rolle, x.stundensatz, x.turniertag]), [[3, 'Instruktor', 15, 50], [4, 'Assitent', 5, 25]]);
+assert.deepStrictEqual(r.rollen.map(x => [x.zeile, x.rolle, x.stundensatz, x.turniertag]), [[3, 'Instruktor', 15, 50], [4, 'Assitent', 5, 25], [0, 'Trainer', 0, 0]]);
 assert.deepStrictEqual(r.kader.map(x => [x.kader, x.bonus, x.bezahlt]), [['Minivolleys', 5, true], ['Hobby Mixed', 0, false]]);
 assert.strictEqual(call({ aktion: 'trainergehalt', token: karl }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Assitent', feld: 'stundensatz', wert: '20' }).fehler, 'STATUS', 'Name passt nicht zur Zeile');

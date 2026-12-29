@@ -1036,12 +1036,34 @@ function appGehaltBlock_(w, kopf) {
   return z;
 }
 
+/** Rolle „Trainer“ (0.9.131): Zeile unter der letzten Rolle anlegen, falls sie fehlt, und die Satz-Formeln daneben bis dorthin erweitern (sie suchen in $A$4:$C$8). Es wird nie eine Zeile eingefügt, sonst verrutschen die Tabellen daneben. → Zeile oder 0 (kein Platz) */
+function appGehaltRolle_(o, name) {
+  var ort = appGehaltOrt_(o); if (!ort) return 0;
+  var block = appGehaltBlock_(ort.w, ort.rolleKopf), da = block.filter(function (z) { return appNorm_(ort.w[z - 1][0]) === appNorm_(name); })[0];
+  if (da) return da;
+  var erste = ort.rolleKopf + 1, z = ort.rolleKopf + block.length + 1, leer = function (n) { return (ort.w[n - 1] || []).slice(0, 3).join('').trim() === ''; };
+  if (!block.length || !leer(z) || !leer(z + 1)) return 0;   // darunter muss eine Leerzeile bleiben, sonst zählt der Kopf „Kader“ zu den Rollen
+  if (ort.trainerKopf) {
+    var r = ort.s.getRange(ort.trainerKopf + 1, ort.trainerSpalte, Math.min(60, ort.s.getMaxRows() - ort.trainerKopf), ort.w[0].length - ort.trainerSpalte + 1), re = new RegExp('(\\$A\\$' + erste + ':\\$C\\$)(\\d+)', 'g');
+    var f = r.getFormulas(), zahl = 0, neu = f.map(function (zeile) { return zeile.map(function (x) { var y = x.replace(re, function (ganz, a, n) { return Number(n) < z ? a + z : ganz; }); if (y !== x) zahl++; return y !== x ? y : ''; }); });
+    neu.forEach(function (zeile, i) {   // je Zeile zusammenhängende Stücke in einem Schreibvorgang
+      for (var c = 0; c < zeile.length; c++) { if (!zeile[c]) continue; var e = c; while (e < zeile.length && zeile[e]) e++; ort.s.getRange(ort.trainerKopf + 1 + i, ort.trainerSpalte + c, 1, e - c).setFormulas([zeile.slice(c, e)]); c = e; }
+    });
+    if (!zahl) console.log('Rolle ' + name + ': keine Satz-Formel zum Erweitern gefunden');
+  }
+  try { ort.s.getRange(z - 1, 1, 1, 3).copyFormatToRange(ort.s, 1, 3, z, z); } catch (x) { console.log('Format: ' + x); }
+  ort.s.getRange(z, 1, 1, 3).setValues([[name, 0, 0]]);
+  SpreadsheetApp.flush();
+  return z;
+}
+
 function appTrainergehalt_(b) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), ort = appGehaltOrt_(o);
   if (!ort) return appFehler_('DATEI', 'Im Tab Finanzen fehlen die Tabellen „Trainer-Rolle / Stundensatz“ bzw. „Kader / Bonus“.');
   var zahl = function (z, c) { var v = ort.s.getRange(z, c).getValue(); return typeof v === 'number' ? v : Number(String(v).replace(/[^\d,.-]/g, '').replace(',', '.')) || 0; };
   var rollen = appGehaltBlock_(ort.w, ort.rolleKopf).map(function (z) { return { zeile: z, rolle: ort.w[z - 1][0].trim(), stundensatz: zahl(z, 2), turniertag: zahl(z, 3) }; });
+  if (!rollen.some(function (x) { return appNorm_(x.rolle) === 'trainer'; })) rollen.push({ zeile: 0, rolle: 'Trainer', stundensatz: 0, turniertag: 0 });   // 0.9.131: noch ohne Zeile im Sheet, die erste Änderung legt sie an
   var kader = appGehaltBlock_(ort.w, ort.kaderKopf).map(function (z) { return { zeile: z, kader: ort.w[z - 1][0].trim(), bonus: zahl(z, 2), bezahlt: ort.s.getRange(z, 3).getValue() === true }; });
   var trainer = null;
   if (ort.trainerKopf) {
@@ -1063,7 +1085,8 @@ function appTrainergehaltSpeichern_(b, a) {
   var spalte = { rolle: { stundensatz: 2, turniertag: 3 }, kader: { bonus: 2, bezahlt: 3 } }[art] || {};
   var c = spalte[a.feld], z = Number(a.zeile);
   if (!art || !c) return appFehler_('EINGABE', 'Ungültiges Feld.');
-  if (appGehaltBlock_(ort.w, art === 'rolle' ? ort.rolleKopf : ort.kaderKopf).indexOf(z) < 0 || ort.w[z - 1][0].trim() !== String(a.name || '').trim())
+  var anlegen = art === 'rolle' && !z && String(a.name || '').trim() === 'Trainer';
+  if (!anlegen && (appGehaltBlock_(ort.w, art === 'rolle' ? ort.rolleKopf : ort.kaderKopf).indexOf(z) < 0 || ort.w[z - 1][0].trim() !== String(a.name || '').trim()))
     return appFehler_('STATUS', 'Die Tabelle hat sich geändert – bitte neu laden.');
   var wert;
   if (a.feld === 'bezahlt') wert = !!a.wert;
@@ -1072,11 +1095,15 @@ function appTrainergehaltSpeichern_(b, a) {
     if (isNaN(wert) || wert < 0 || wert > 500 || String(a.wert).trim() === '') return appFehler_('EINGABE', 'Bitte einen Betrag zwischen 0 und 500 € eingeben.');
     wert = Math.round(wert * 100) / 100;
   }
+  if (anlegen) {
+    z = appGehaltRolle_(o, 'Trainer');
+    if (!z) return appFehler_('DATEI', 'Im Tab Finanzen ist unter den Rollen kein Platz für „Trainer“. Dort müssen über der Tabelle „Kader“ zwei Zeilen frei sein.');
+  }
   var r = ort.s.getRange(z, c);
   if (String(r.getFormulas()[0][0] || '')) return appFehler_('STATUS', 'Dieses Feld ist eine Formel und wird im Sheet berechnet.');
   r.setValue(wert);
   var feldName = { stundensatz: 'Stundensatz', turniertag: 'Turniertag', bonus: 'Bonus / h', bezahlt: 'bezahlt' }[a.feld];
-  return { ok: true, text: ort.w[z - 1][0].trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. Die Trainerdateien übernehmen das automatisch.' };
+  return { ok: true, text: String(a.name).trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. Die Trainerdateien übernehmen das automatisch.' };
 }
 
 // ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns – ein Reiter je Gruppe, Einträge in beide Richtungen ──

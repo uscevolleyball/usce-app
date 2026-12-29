@@ -22,7 +22,7 @@ function blatt(zeilen, name) {
       const setz = (i, k, v) => { while (b.z.length < r + i) b.z.push([]); b.z[r - 1 + i][c - 1 + k] = v; };
       const f = (v) => (typeof v === 'string' && v[0] === '=' ? v : '');
       const g = { getNote: () => b.notiz[r + ',' + c] || '', getNotes: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, k) => b.notiz[(r + i) + ',' + (c + k)] || '')), setNote: (v) => { b.notiz[r + ',' + c] = v; return g; }, clearNote: () => { for (let i = 0; i < nr; i++) for (let k = 0; k < nc; k++) delete b.notiz[(r + i) + ',' + (c + k)]; return g; },
-        copyFormatToRange() {}, insertCheckboxes: () => g, getValues: () => lies().map((z) => z.map((v) => (f(v) ? 7 : v))), getValue: () => g.getValues()[0][0],
+        copyFormatToRange() {}, setFormulas: (w) => g.setValues(w), getDataValidation: () => { const l = (b.regeln || {})[r + ',' + c] || b.liste, regel = (x) => ({ getCriteriaValues: () => [x, true], copy: () => ({ requireValueInList: (y) => ({ build: () => regel(y) }) }), l: x }); return l ? regel(l) : null; }, setDataValidation: (x) => { (b.regeln = b.regeln || {})[r + ',' + c] = x.l; return g; }, insertCheckboxes: () => g, getValues: () => lies().map((z) => z.map((v) => (f(v) ? 7 : v))), getValue: () => g.getValues()[0][0],
         getDisplayValues: () => lies().map((z) => z.map((v) => (v instanceof D ? de(v) : v === true ? 'TRUE' : v === false ? 'FALSE' : f(v) ? 'Öffnen' : String(v)))), getDisplayValue: () => g.getDisplayValues()[0][0],
         getFormulas: () => lies().map((z) => z.map(f)), getFormulasR1C1: () => g.getFormulas(), getFormula: () => f(lies()[0][0]), setFormula: (v) => { setz(0, 0, v); return g; }, setFormulaR1C1: (v) => { setz(0, 0, v); return g; },
         setValue: (v) => { if (b.pruefe) b.pruefe(r, c, v); setz(0, 0, v); return g; }, setValues: (w) => { assert(w.length === nr && w.every((z) => z.length === nc), 'Größe ' + b.name); w.forEach((z, i) => z.forEach((v, k) => setz(i, k, v))); return g; },
@@ -77,6 +77,7 @@ const trainings = [['USC'], [], ['Tag', 'Stundensatz', 'Training', 'Kader', 'Hau
   tr('Mittwoch', 0, 'Mixedliga', '2LL Mixed', 'Lang Lea, Muster Max', '', '20:00', '22:00', 'VS Kraiwiesen', '#546E7A'), tr('Donnerstag', 0, 'Hobby Mixed', 'Hobby Mixed', 'Muster Max', '', '20:00', '22:00', 'VS Eugendorf', '#1f74c9'),
   tr('', '', 'Ferientraining U18', 'U18', 'Probe Pia', '', '', '', 'VS Eugendorf', '#7b45cf')];
 const link = (id) => `=HYPERLINK("https://docs.google.com/spreadsheets/d/${id}/edit";"Öffnen")`;
+const satzF = (n) => `=IFERROR(VLOOKUP($F4,$A$4:$C$8,${n},FALSE),0)+IFERROR(VLOOKUP(G$3,$A$12:$C$22,2,FALSE),0)`;
 datei(OBM, 'USC Eugendorf · PRAE Obmann 2026/27', {
   'App-Benutzer': [T, K, [true, 'Obmann Otto', 'otto@example.org', 'Obmann', '', '', '', false, '', '', '', ''], [true, 'Rechte Rita', 'rita@example.org', 'Vorstand', '', '', '', false, '', '', '', ''],
     [true, 'Muster Max', 'max@example.org', 'Trainer, Spieler', 'DAT-M', '', '', false, 'Hobby Mixed', '', '', ''], [true, 'Probe Pia', 'pia@example.org', 'Trainer', 'DAT-P', '', '', false, '', '', '', ''], [true, 'Lang Lea', 'lea@example.org', 'Trainer, Spieler', 'DAT-L', '', '', false, '', '', '', '']],
@@ -86,7 +87,7 @@ datei(OBM, 'USC Eugendorf · PRAE Obmann 2026/27', {
   'Trainings': trainings, 'Termine': [T, K, ['2026-12-01_U18_1800', new D(2026, 11, 1)]], 'Sperren': [T, K, [new D(2026, 11, 1), 'VSE']], 'Eingang': [['Trainer:in', 'Jahr', 'Monat', 'Status', 'Übermittelt am', 'Summe', 'Begründung', 'Bearbeitet von', 'Bearbeitet am', 'Datei-ID'], ['Muster Max', 2026, 9, 'überwiesen', '', 100, '', '', '', '']],
   'Ferien': [T, K, ['Herbstferien', new D(2026, 9, 27), new D(2026, 9, 31), 'API']], 'JK-Daten': [['Datum', 'Kader', 'Bezeichnung', 'Halle gesperrt'], [new D(2026, 8, 1), 'U18', 'Turnier', 'VSE']],
   'Obmann-Gesamtübersicht': [['2026/27', 'Budget · Saison 2026/27 (01.09.2026–31.08.2027)'], ['', '', 'Stand: 05.12.2026 18:24'], ['', new D(2026, 8, 1)], ['', 'Jänner 2027']],
-  'Finanzen': [['USC', ...Array(16).fill(''), 2026], ['Trainergehalt'], ['Trainer-Rolle', 'Stundensatz'], ['Instruktor', 15], ['Übungsleiter', 10], ['Urgestein', 15], ['Gruppenleiter', 0], ['Assitent', 5], [], [], ['Kader'],
+  'Finanzen': [['USC', ...Array(16).fill(''), 2026], ['Trainergehalt'], ['Trainer-Rolle', 'Stundensatz', 'Turniertag', '', 'Trainer:in', 'Trainer-Rolle', 'U18', 'Turniertag'], ['Instruktor', 15, 50, '', 'Muster Max', '=ROLLE', satzF(2), satzF(3)], ['Übungsleiter', 10, 50, '', 'Probe Pia', '=ROLLE', satzF(2), satzF(3)], ['Urgestein', 15], ['Gruppenleiter', 0], ['Assitent', 5], [], [], ['Kader', 'Bonus / h', 'bezahlt'],
     ['Position', 'Sep 26', 'Jän 27'], ['IST Einnahmen', 100, '=1'], [], ['', 'Buchungen (IST)'], ['Datum', 'Turnier', 'Startgeld €', 'Ausgaben €'], [new D(2026, 9, 3), 'Turnier A', 50, '=C17'], [], ['Summe', '', '=SUM(C17:C18)'], ['Saisonkarte', 120, new D(2026, 8, 1), new D(2027, 7, 31)]],
   'Memberlist Saison 2627': [['MITGLIEDER', '', '', 'CAMP 2027'], [], ['Status', 'Vorname', 'Nachname', '1. · Sep–Feb', 'Camp angemeldet'], ['Aktiv', 'Eva', 'Erfunden', true, true], ['Aktiv', 'Udo', 'Unecht', false, '']]
 });
@@ -95,6 +96,7 @@ const trDatei = (id, name) => datei(id, 'USC Eugendorf 2026/27 · Trainingszeite
   'Minivolleys': gruppe(), 'U18': gruppe(), 'Stammdaten': [['Stammdaten', 'Wert'], ['Familien- und Vorname', name], ['Wohnanschrift', 'Geheimweg 1'], ['IBAN', 'AT00'], ['Name des Vereins / Verbands', 'USC'], ['E-Mail', 'alt@example.org'], ['Obmann-Datei-ID', OBM]], 'Übermittlungen': [K, [2026, 9, 'freigegeben', new D(2026, 9, 1), 100, '{}', '', '', '', new D(2026, 9, 5)]], 'Rechnungen': [K, ['x']],
   'Trainings-Import': Array.from({ length: 140 }, (_, i) => (i === 0 ? [`=IMPORTRANGE("${OBM}";"Trainings!A1:M80")`] : i === 99 ? ['=IMPORT', 'Trainer-Rolle'] : i === 100 ? [name, 'Übungsleiter', 10] : [''])), 'Sicherung Kalenderjahr 2027': [['x']] });
 trDatei('DAT-M', 'Muster Max'); trDatei('DAT-P', 'Probe Pia'); trDatei('DAT-L', 'Lang Lea');
+{ const t = dateien[OBM].getSheetByName('Trainer'); t.liste = ['Instruktor', 'Urgestein', 'Übungsleiter', 'Assitent', 'Gruppenleiter', '---']; t.pruefe = (r, c, v) => { if (c === 3 && r > 1 && !((t.regeln || {})[r + ',3'] || t.liste).includes(v)) throw new Error('Auswahlliste'); }; }
 ['DAT-M', 'DAT-P', 'DAT-L'].forEach((id) => { dateien[id].getSheetByName('PRAE').bilder = [bild()]; beleben(dateien[id]); });
 Object.values(drive).forEach((f) => { f.ordner = wurzel; });
 const ausloeser = [], pushes = [], props = {}, cache = new Map();
@@ -145,6 +147,16 @@ dazu({ name: 'Weg Willi', email: '' }); q = dazu({ name: 'Weg Willi', an: false 
 q = call({ aktion: 'saisonFertig', token: o, wert: true }); ok(q.ok && q.fertig.von === 'Obmann Otto' && call({ aktion: 'saisonplan', token: o }).fertig.am, 'Haken „Plan überarbeitet“');
 q = call({ aktion: 'saisonFertig', token: o, wert: false }); ok(q.ok && !call({ aktion: 'saisonplan', token: o }).fertig, 'Haken wieder weg');
 
+// Stundensatz der Rolle „Trainer“ im Finanz-Reiter: steht mit 0 € da, die erste Änderung legt die Zeile an
+{ const F = dateien[OBM].getSheetByName('Finanzen'), vor = JSON.stringify(F.z), zt = (l) => l.find((x) => x.rolle === 'Trainer'), sp = (x) => call({ aktion: 'trainergehaltSpeichern', token: o, art: 'rolle', zeile: 0, name: 'Trainer', feld: 'stundensatz', wert: '18,50', ...x });
+  q = call({ aktion: 'trainergehalt', token: o }); ok(q.ok && zt(q.rollen).zeile === 0 && zt(q.rollen).stundensatz === 0 && JSON.stringify(F.z) === vor, 'Finanzen: Rolle „Trainer“ mit 0 €, Ansehen ändert nichts');
+  ok(sp({ wert: 'x' }).fehler === 'EINGABE' && sp({ name: 'Erfunden' }).fehler === 'STATUS' && sp({ art: 'kader', feld: 'bonus' }).fehler === 'STATUS' && call({ aktion: 'trainergehaltSpeichern', token: m, art: 'rolle', zeile: 0, name: 'Trainer', feld: 'stundensatz', wert: 1 }).fehler === 'ROLLE' && JSON.stringify(F.z) === vor, 'falsche Eingaben und Trainer:innen ändern nichts');
+  q = sp(); ok(q.ok && /^Trainer: Stundensatz = 18,50/.test(q.text) && F.z[8].slice(0, 3).join() === 'Trainer,18.5,0' && F.z[3][6] === satzF(2).replace('$C$8', '$C$9') && F.z[4][6].includes('$A$12:$C$22'), 'erste Änderung: ' + q.text);
+  q = sp({ feld: 'turniertag', wert: 50 }); ok(q.ok && F.z[8].slice(0, 3).join() === 'Trainer,18.5,50' && F.z[9].join('') === '' , 'zweite Änderung ohne Neuladen trifft dieselbe Zeile');
+  q = call({ aktion: 'trainergehalt', token: o }); ok(zt(q.rollen).zeile === 9 && q.rollen.length === 6 && q.trainer.zeilen.length === 2, 'danach eine normale Zeile');
+  F.z = JSON.parse(vor); F.z.forEach((z, i) => z.forEach((v, c) => { if (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) z[c] = new D(v); }));
+  F.z[9] = ['x']; ok(sp().fehler === 'DATEI', 'kein Platz: klare Meldung statt verschobener Tabelle'); F.z[9] = []; }
+
 // Erinnerungen
 const um = (m, t, h) => { JETZT = new D(2027, m, t, h, 5).getTime(); ctx.appSaisonErinnern_(); };
 const wann = []; for (let t = 1; t <= 31; t++) for (const h of [8, 9, 9, 10, 15]) { const n0 = pushes.length; um(7, t, h); if (pushes.length > n0) wann.push(t + '/' + h); }
@@ -185,7 +197,8 @@ ok(tab('Trainings')[3][1] === F && tab('Trainings')[4][1] === 0 && tab('Training
 const nina = st().neue['neu nina'];
 ok(tab('Trainer').slice(1).map((z) => z[0] + '/' + z[2] + '/' + z[3]).join() === 'Aktiv/Assitent/Muster Max,Aktiv/Trainer/Probe Pia,Aktiv/Gruppenleiter/Lang Lea,Inaktiv/Assitent/Alt Anna,Aktiv/---/Kassa Karl,Aktiv/Assitent/Neu Nina' && tab('Trainer')[6][5] === nina && tab('Trainer')[6][6].includes(nina), 'Tab Trainer: Rollen, neue Zeile, Abgesetzte noch aktiv');
 const bn = tab('App-Benutzer'), nz = bn.find((z) => z[1] === 'Neu Nina'); ok(nz[0] === true && nz[2] === 'nina@example.org' && nz[3] === 'Trainer' && nz[4] === nina && bn.length === 8, 'App-Zugang für die neue Trainerin');
-ok(st().hinweise.some((x) => /Rolle „Trainer“.*Stundensatz/.test(x)) && st().hinweise.some((x) => /Lang Lea ist nicht mehr dabei.*Mixedliga/.test(x)) && st().hinweise.some((x) => /Neu Nina.*Zugriff erlauben/.test(x)), 'Hinweise: ' + st().hinweise.join(' '));
+ok(!st().hinweise.some((x) => /Rolle „Trainer“/.test(x)) && tab('Finanzen')[8].slice(0, 3).join() === 'Trainer,0,0' && tab('Finanzen')[10][0] === 'Kader' && tab('Finanzen')[4][7] === satzF(3).replace('$C$8', '$C$9') && tab('Finanzen')[4][5] === '=ROLLE', 'Rolle „Trainer“ steht mit 0 € im Tab Finanzen, die Satz-Formeln reichen bis dorthin');
+ok(st().hinweise.some((x) => /Lang Lea ist nicht mehr dabei.*Mixedliga/.test(x)) && st().hinweise.some((x) => /Neu Nina.*Zugriff erlauben/.test(x)), 'Hinweise: ' + st().hinweise.join(' '));
 ok(tab('Finanzen')[0][17] === 2027 && tab('Finanzen')[11].join() === 'Position,Sep 27,Jän 28' && tab('Finanzen')[12].join() === 'IST Einnahmen,0,=1' && tab('Finanzen')[16].slice(0, 4).join() === ',,,=C17' && tab('Finanzen')[18][0] === 'Summe' && tab('Finanzen')[19][3].getFullYear() === 2028 && tab('Finanzen')[3][1] === 15, 'Finanzen: Jahr genau einmal weiter, Buchungen leer, Tarife bleiben');
 ok(tab('Obmann-Gesamtübersicht')[0].join() === '2027/28,Budget · Saison 2027/28 (01.09.2027–31.08.2028)' && /2026 18:24/.test(tab('Obmann-Gesamtübersicht')[1][2]) && tab('Obmann-Gesamtübersicht')[3][1] === 'Jänner 2028', 'Übersicht');
 ok(tab('Eingang').length === 2 && tab('Termine').length === 3 && tab('App-Zusagen').length === 3 && tab('App-Sitzungen').length === 5, 'Eingang, Termine, Zusagen und Anmeldungen bleiben');

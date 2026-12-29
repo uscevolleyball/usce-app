@@ -370,7 +370,7 @@ const THEMEN = [
     tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Karte antippen: offene Beiträge abhaken, per E-Mail oder Nachricht erinnern.' },
       { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
   { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['obmann'],
-    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, Karte <strong>Trainergehalt</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
+    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, Karte <strong>Trainergehalt</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader. Zum Ändern tippst du auf den Betrag, gespeichert wird sofort im Tab Finanzen. Die Rolle <strong>Trainer</strong> beginnt mit 0 €. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#gehaltKlapp', text: 'Hier klappst du Stundensätze, Kader-Bonus und die berechneten Sätze je Trainer:in auf.' }] },
   { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung, Buffet und Streams', seiten: ['spieltage', 'buffet', 'live'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Neue trägst du mit <strong>„+ Spieltag“</strong> ein, Spieltage der Trainer:innen bestätigst du oben im Reiter Termine. Steht an einem Heimspieltag in derselben Halle noch ein Training, sagt es dir die App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
