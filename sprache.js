@@ -17,6 +17,7 @@
     // 0.9.123: zwei Bereiche der Ansicht Obmann
     'Nachwuchs und Damen': 'Youth and women', 'Mixed und Hobby': 'Mixed and hobby', 'Bereich wählen': 'Choose area', 'Schließen': 'Close',
     // 0.9.46: Updates, Fanshop-Editionen, Kassa-Stapel, PRAE/Belege, Trikot, Kalender-Zoom
+    'Neu in der App': 'New in the app', 'noch ohne Kader': 'no squad yet',   // 0.9.139
     'Keine Neuheiten': 'Nothing new', 'Kontakt per E-Mail': 'Contact by e-mail',
     'Standard': 'Standard', 'Frühling': 'Spring', 'Ostern': 'Easter', 'Sommer': 'Summer', 'Herbst': 'Autumn', 'Winter': 'Winter', 'Weihnachten': 'Christmas',
     'Sonder-Editionen': 'Special editions', 'Maskottchen': 'Mascots', 'Maskott\u00adchen': 'Mascots', 'Kollek\u00adtionen': 'Collections', 'Zur Kollektion': 'To the collection',

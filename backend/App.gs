@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.138',
+  VERSION: '0.9.139',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -527,6 +527,7 @@ function appSitzungAnlegen_(email, geraet) {
   } finally {
     lock.releaseLock();
   }
+  if (typeof appEinstiegMerken_ === 'function') appEinstiegMerken_(email);   // 0.9.139: erste Anmeldung → News für den Obmann
   return { token: token, ablauf: ablauf };
 }
 
@@ -3776,6 +3777,7 @@ function appMitgliedSpeichern_(b, a) {
       else nutzer.forEach(function (u) {
         if (u.email !== mailAlt || appListe_(u.mitgliedsId).indexOf(String(a.id)) < 0) return;
         appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 3).setValue(email);
+        appEinstiegUmzug_(mailAlt, email);   // 0.9.139
         hinweis = ' App-Zugang auf die neue Adresse umgestellt.';
       });
     } catch (x) { console.error('mitgliedSpeichern mail: ' + (x && x.message || x)); hinweis = ' App-Zugang bitte im Tab App-Benutzer prüfen.'; }

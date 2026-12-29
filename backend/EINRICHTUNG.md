@@ -100,6 +100,11 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.139 (Neue in der App unter News)
+
+Geändert: `App.gs` und `Verein.gs`, beide ersetzen und als neue Version bereitstellen. Danach den PR mergen.
+Der nächste Lauf von AppViertelstunde trägt alle nach, die sich seit 29.12.2026 zum ersten Mal angemeldet haben (Skripteigenschaften `EINGESTIEGEN` und `EINSTIEGE`).
+
 ## Update auf 0.9.138 (Kader U18 LK heißt 3LLD LK)
 
 Geändert: `App.gs` und `Verein.gs`, beide ersetzen und als neue Version bereitstellen. Danach den PR mergen.

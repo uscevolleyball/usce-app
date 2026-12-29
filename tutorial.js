@@ -384,7 +384,8 @@ const THEMEN = [
       { seite: 'buffet', ansicht: 'obmann', ziel: '#buffetInhalt', text: 'Schichtplan anlegen und Dienste befüllen.' }] },
   { id: 'o-news', kapitel: 'obmann', titel: 'News schreiben und Vereinsfeste', seiten: [],
     text: ['Startseite (Obmann-Ansicht) → <strong>+ News / Veranstaltung</strong>: Titel, Datum, Ort, für alle oder einzelne Kader. Mit Datum wird daraus ein Termin mit Zusage (z. B. Weihnachtsfeier) – er erscheint auch unter Events.',
-      'Findet eine Veranstaltung öfter statt, wähle <strong>Wiederholen</strong>: wöchentlich oder an mehreren Wochentagen, bis zu einem Tag deiner Wahl.'],
+      'Findet eine Veranstaltung öfter statt, wähle <strong>Wiederholen</strong>: wöchentlich oder an mehreren Wochentagen, bis zu einem Tag deiner Wahl.',
+      '<strong>Neu in der App</strong>: Wer sich zum ersten Mal anmeldet, steht 7 Tage lang in deinen News, je Tag ein Eintrag mit Namen und Kader. Im Bereich „Mixed und Hobby“ siehst du nur deine Leute.'],
     tour: [{ seite: 'start', ansicht: 'obmann', ziel: '#knopfNewsNeu', text: 'Hier schreibst du News für alle oder einzelne Kader. Mit Datum wird ein Termin daraus.' }] },
   { id: 'o-einladen', kapitel: 'obmann', titel: 'Einladen, Schnupperer, Anmeldungen', seiten: [],
     text: ['<strong>Spieler:in einladen</strong> (nur du, Trainer:innen laden zum Schnuppern ein): QR-Code zeigen – wer ihn scannt, trägt sich ein und bestätigt seine E-Mail-Adresse mit einem Code; du ordnest den Kader zu. Ist die Adresse schon vergeben, fragt die App nach Elternteil oder Kind, und die Person mit dieser Adresse muss per E-Mail zustimmen.',
@@ -819,12 +820,13 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.136', woche: '2026-12-28', punkte: [
+  { version: '0.9.139', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
-    { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
+    { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
+    { kapitel: 'obmann', text: 'Neu in der App: Meldet sich jemand zum ersten Mal an, steht das 7 Tage lang in deinen News auf Start, je Tag ein Eintrag mit Namen und Kader.', thema: 'o-news' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }
   ] },
   { version: '0.9.126', woche: '2026-12-21', punkte: [
