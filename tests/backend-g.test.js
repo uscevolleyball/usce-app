@@ -442,7 +442,7 @@ assert.ok(ctx.APP_ROLLEN.indexOf('admin') >= 0, 'Rolle admin wird aus App-Benutz
 r = call({ aktion: 'trainergehalt', token: basti });
 assert.ok(r.ok && r.kannAendern, JSON.stringify(r));
 assert.deepStrictEqual(r.rollen.map(x => [x.zeile, x.rolle, x.stundensatz, x.turniertag]), [[3, 'Instruktor', 15, 50], [4, 'Assitent', 5, 25], [0, 'Trainer', 0, 0]]);
-assert.deepStrictEqual(r.kader.map(x => [x.kader, x.bonus, x.bezahlt]), [['Minivolleys', 5, true], ['Hobby Mixed', 0, false]]);
+assert.deepStrictEqual(r.kader.map(x => [x.kader, x.bonus, x.bezahlt]), [['Minivolleys', 5, true], ['Hobby Mixed', 0, false], ['KF+', 5, true]]);   // 0.9.137: KF+ immer dabei
 assert.strictEqual(call({ aktion: 'trainergehalt', token: karl }).fehler, 'ROLLE');
 assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Assitent', feld: 'stundensatz', wert: '20' }).fehler, 'STATUS', 'Name passt nicht zur Zeile');
 assert.strictEqual(call({ aktion: 'trainergehaltSpeichern', token: basti, art: 'rolle', zeile: 3, name: 'Instruktor', feld: 'stundensatz', wert: 'abc' }).fehler, 'EINGABE');

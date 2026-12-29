@@ -1032,7 +1032,7 @@ function appGehaltOrt_(o) {
 
 function appGehaltBlock_(w, kopf) {
   var z = [];
-  for (var i = kopf; i < w.length && String(w[i][0]).trim(); i++) z.push(i + 1);
+  for (var i = kopf; i < w.length && String(w[i][0]).trim() && String(w[i][0]).trim().length <= 40; i++) z.push(i + 1);   // 0.9.137: der Erklärtext direkt darunter ist kein Kader
   return z;
 }
 
@@ -1057,6 +1057,119 @@ function appGehaltRolle_(o, name) {
   return z;
 }
 
+// ── 0.9.137 (Basti 29.12.): Bonus für KF+ ──
+// KF+ ist keine eigene Gruppe in den Trainerdateien, seine Stunden stehen im Blatt „Kleinfeld“. Den Zuschlag rechnet deshalb die App dazu:
+// welche Stunden KF+ waren, sagt der Tab Termine (Kader nur KF+). Übermittelte Monate bleiben, wie sie übermittelt wurden.
+var APP_KFPLUS = 'KF+', APP_KFPLUS_BONUS = 5;
+function appIstKfPlus_(kader) { var l = appListe_(kader); return l.length > 0 && l.every(function (k) { return /^kf\s*\+$/i.test(k); }); }
+
+/** Bonus und Haken „bezahlt“ je Kader; KF+ gilt mit 5 €, solange es im Tab Finanzen noch keine Zeile hat. → { norm. Name: { bonus, bezahlt } } oder null */
+function appKaderBonus_(o) {
+  var ort = appGehaltOrt_(o); if (!ort) return null;
+  var m = {}; m[appNorm_(APP_KFPLUS)] = { bonus: APP_KFPLUS_BONUS, bezahlt: true };
+  appGehaltBlock_(ort.w, ort.kaderKopf).forEach(function (z) {
+    var w = ort.s.getRange(z, 2, 1, 2).getValues()[0];
+    m[appNorm_(ort.w[z - 1][0])] = { bonus: typeof w[0] === 'number' ? w[0] : appZahlAnzeige_(w[0]), bezahlt: w[1] === true };
+  });
+  return m;
+}
+
+/** Zeile „KF+“ unter dem letzten Kader anlegen, falls sie fehlt. Keine Zeile einfügen, sonst verrutschen die Tabellen daneben; die Satz-Formeln brauchen sie nicht. → Zeile oder 0 (kein Platz) */
+function appGehaltKfPlus_(ort) {
+  var block = appGehaltBlock_(ort.w, ort.kaderKopf), da = block.filter(function (z) { return appIstKfPlus_(ort.w[z - 1][0]); })[0];
+  if (da) return da;
+  var z = ort.kaderKopf + block.length + 1;
+  if (!block.length || (ort.w[z - 1] || []).slice(0, 3).join('').trim() !== '') return 0;
+  try { ort.s.getRange(z - 1, 1, 1, 3).copyTo(ort.s.getRange(z, 1, 1, 3)); } catch (x) { console.log('Format: ' + x); }   // mit Kästchen für „bezahlt“
+  ort.s.getRange(z, 1, 1, 3).setValues([[APP_KFPLUS, APP_KFPLUS_BONUS, true]]);
+  return z;
+}
+
+/**
+ * Zuschlag je Tag für KF+-Stunden einer Trainerdatei (kal = Datei mit den Stunden). → { '2026-12-02': { gruppe, stunden, betrag, ganz } }
+ * Zählt nur, was im Gruppenblatt wirklich Stunden hat; Urlaub, Ausfall und Ferien sind dort schon null.
+ */
+function appKfPlusTage_(kal, name) {
+  var o = appDatei_(), satz = appKaderBonus_(o), out = {};
+  if (!satz) return out;
+  var gruppen = appGruppen_(kal), plus = satz[appNorm_(APP_KFPLUS)], ziel = {}, tage = {};
+  var gruppe = function (training, kader) {
+    if (gruppen.indexOf(training) >= 0) return training;
+    var k = training + '|' + kader; if (!ziel.hasOwnProperty(k)) ziel[k] = appFerienGruppe_(kader, gruppen);
+    return ziel[k];
+  };
+  var archiv = appArchivZeilen_('Termine'), ids = {};
+  archiv.forEach(function (z) { ids[z[0]] = true; });
+  archiv.concat(appTabZeilen_(o, 'Termine', 17).filter(function (z) { return !ids[z[0]]; })).forEach(function (z) {
+    var iso = appIsoAusDe_(z[1]); if (iso) (tage[iso] = tage[iso] || []).push(z);
+  });
+  var kfTage = Object.keys(tage).filter(function (iso) { return tage[iso].some(function (z) { return appIstKfPlus_(z[6]); }); });
+  // Standardzeiten für Tage, die im Tab Termine (noch) nicht vorkommen, z. B. vor November 2026
+  var v = appTrainingsTab_(o), kz = -1, regeln = [];
+  for (var i = 0; i < Math.min(v.length, 8); i++) if (v[i].indexOf('Haupttrainer:in') >= 0) { kz = i; break; }
+  if (kz >= 0) {
+    var h = v[kz].map(function (x) { return String(x).trim(); }), s = function (z, n) { var c = h.indexOf(n); return c < 0 ? '' : String(z[c]).trim(); };
+    v.slice(kz + 1).forEach(function (z) {
+      var wt = APP_WOCHENTAGE.indexOf(s(z, 'Tag'));
+      if (wt >= 0 && appIstKfPlus_(s(z, 'Kader'))) regeln.push({ wt: wt, gruppe: gruppe(s(z, 'Training'), s(z, 'Kader')), von: appZeitText_(s(z, 'Beginn')), bis: appZeitText_(s(z, 'Ende')) });
+    });
+  }
+  if (!kfTage.length && !regeln.length) return out;
+  var betroffen = {}, einsaetze = null, ich = appNorm_(name);
+  regeln.forEach(function (r) { if (r.gruppe) betroffen[r.gruppe] = true; });
+  kfTage.forEach(function (iso) { tage[iso].forEach(function (z) { if (appIstKfPlus_(z[6])) { var g = gruppe(z[5], z[6]); if (g) betroffen[g] = true; } }); });
+  var g0 = kal.getSheetByName('Gesamtübersicht').getRange(17, 1, 2, 30).getValues();
+  Object.keys(betroffen).forEach(function (g) {
+    var alt = satz[appNorm_(g)] || { bonus: 0 }, sp = g0[0].map(function (x) { return String(x).trim(); }).indexOf(g);
+    // „bezahlt“ aus: der normale Satz der Gruppe fällt für diese Stunden weg
+    var jeStunde = plus.bezahlt ? plus.bonus - alt.bonus : -(sp > 0 ? Number(g0[1][sp]) || 0 : 0);
+    if (!jeStunde) return;
+    var blatt = kal.getSheetByName(g), datum = blatt.getRange(APP_GR_R0, 1, 366, 1).getValues(), zeit = blatt.getRange(APP_GR_R0, 2, 366, 3).getDisplayValues();
+    datum.forEach(function (d, n) {
+      if (!(d[0] instanceof Date)) return;
+      var std = appStundenAnzeige_(zeit[n][2]); if (!(std > 0)) return;
+      var iso = appIso_(d[0]), von = appZeitText_(zeit[n][0]), bis = appZeitText_(zeit[n][1]), kf = 0;
+      var alle = tage[iso] || [], plusT = alle.filter(function (z) { return (z[11] || 'geplant') === 'geplant' && appIstKfPlus_(z[6]) && gruppe(z[5], z[6]) === g; });
+      if (!plusT.length) {
+        if (alle.some(function (z) { return z[5] === g || appIstKfPlus_(z[6]); })) return;   // der Plan kennt den Tag: kein KF+ oder abgesagt
+        if (regeln.some(function (r) { return r.gruppe === g && r.wt === d[0].getDay() && r.von === von && r.bis === bis; })) kf = std;
+      } else {
+        var genau = plusT.some(function (z) { return appZeitText_(z[3]) === von && appZeitText_(z[4]) === bis; });
+        if (genau || !alle.some(function (z) { return (z[11] || 'geplant') === 'geplant' && !appIstKfPlus_(z[6]) && gruppe(z[5], z[6]) === g; })) kf = std;
+        else {   // am selben Tag auch ein anderes Training derselben Gruppe: nur die KF+-Zeit, und nur wenn die Person dort eingeteilt ist
+          einsaetze = einsaetze || appEinsaetze_(o);
+          plusT.forEach(function (z) {
+            if (appFerienPersonen_(z[9], einsaetze[z[0]]).concat(appListe_(z[10])).some(function (p) { return appNorm_(p) === ich; })) kf += Math.max(0, (appMinuten_(z[4]) - appMinuten_(z[3])) / 60);
+          });
+          kf = Math.min(kf, std);
+        }
+      }
+      if (kf > 0) out[iso] = { gruppe: g, stunden: kf, betrag: Math.round(kf * jeStunde * 100) / 100, ganz: kf === std };
+    });
+  });
+  return out;
+}
+
+/** Monatsliste der Stunden: Zuschlag zum Lohn dazu. Übermittelte Monate nehmen den Betrag aus der Übermittlung (0, wenn es ihn damals nicht gab). → Summe der Zuschläge */
+function appKfPlusMonate_(kal, name, monate, uebermittelt) {
+  var tage = appKfPlusTage_(kal, name), summe = 0;
+  monate.forEach(function (m) {
+    var u = uebermittelt[m.jahr + '-' + m.nr], plus = 0, k = m.jahr + '-' + ('0' + m.nr).slice(-2);
+    if (u !== undefined) plus = u; else Object.keys(tage).forEach(function (t) { if (t.slice(0, 7) === k) plus += tage[t].betrag; });
+    if (!plus) return;
+    m.lohn = appLohnPlus_(m.lohn, plus); summe += plus;
+  });
+  return summe;
+}
+/** Betrag in einer Anzeige erhöhen, Schreibweise bleibt: „260,00 €“ + 40 → „300,00 €“ */
+function appLohnPlus_(anzeige, plus) {
+  var t = String(anzeige == null ? '' : anzeige), m = t.match(/[\d.]*\d(,\d+)?/), n = Math.round((appZahlAnzeige_(t) + plus) * 100) / 100;
+  var teile = (m && !m[1] && n % 1 === 0 ? String(n) : n.toFixed(2)).split('.');
+  if (/[€,]/.test(t)) teile[0] = teile[0].replace(/\B(?=(\d{3})+$)/g, '.');
+  var z = teile.join(',');
+  return m ? t.replace(m[0], z) : z;
+}
+
 function appTrainergehalt_(b) {
   if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), ort = appGehaltOrt_(o);
@@ -1065,13 +1178,27 @@ function appTrainergehalt_(b) {
   var rollen = appGehaltBlock_(ort.w, ort.rolleKopf).map(function (z) { return { zeile: z, rolle: ort.w[z - 1][0].trim(), stundensatz: zahl(z, 2), turniertag: zahl(z, 3) }; });
   if (!rollen.some(function (x) { return appNorm_(x.rolle) === 'trainer'; })) rollen.push({ zeile: 0, rolle: 'Trainer', stundensatz: 0, turniertag: 0 });   // 0.9.131: noch ohne Zeile im Sheet, die erste Änderung legt sie an
   var kader = appGehaltBlock_(ort.w, ort.kaderKopf).map(function (z) { return { zeile: z, kader: ort.w[z - 1][0].trim(), bonus: zahl(z, 2), bezahlt: ort.s.getRange(z, 3).getValue() === true }; });
+  // 0.9.137: KF+ steht zwischen Kleinfeld und Leistungskader; ohne Zeile im Sheet mit dem Startwert, die erste Änderung legt sie an
+  var kf = kader.filter(function (x) { return appIstKfPlus_(x.kader); })[0] || { zeile: 0, kader: APP_KFPLUS, bonus: APP_KFPLUS_BONUS, bezahlt: true };
+  kader = kader.filter(function (x) { return x !== kf; });
+  var nach = kader.map(function (x) { return appNorm_(x.kader); }).indexOf('kleinfeld');
+  kader.splice(nach < 0 ? kader.length : nach + 1, 0, kf);
   var trainer = null;
   if (ort.trainerKopf) {
     var k = ort.w[ort.trainerKopf - 1].slice(ort.trainerSpalte - 1), ende = k.length;
     for (var c = 0; c < k.length; c++) if (!String(k[c]).trim()) { ende = c; break; }
     var zeilen = [];
     for (var i = ort.trainerKopf; i < ort.w.length && String(ort.w[i][ort.trainerSpalte - 1]).trim(); i++) zeilen.push(ort.w[i].slice(ort.trainerSpalte - 1, ort.trainerSpalte - 1 + ende));
-    trainer = { kopf: k.slice(0, ende), zeilen: zeilen };
+    var kopf = k.slice(0, ende), ik = kopf.map(appNorm_).indexOf('kleinfeld'), ir = kopf.map(appNorm_).indexOf('trainer-rolle');
+    if (ik > 0 && ir > 0) {   // 0.9.137: Satz für KF+ = Rolle + Bonus, gleiche Schreibweise wie die Spalte Kleinfeld
+      kopf.splice(ik + 1, 0, APP_KFPLUS);
+      zeilen = zeilen.map(function (z) {
+        var ro = rollen.filter(function (x) { return appNorm_(x.rolle) === appNorm_(z[ir]); })[0], neu = z.slice();
+        neu.splice(ik + 1, 0, appLohnPlus_(z[ik], (kf.bezahlt ? (ro ? ro.stundensatz : 0) + kf.bonus : 0) - appZahlAnzeige_(z[ik])));
+        return neu;
+      });
+    }
+    trainer = { kopf: kopf, zeilen: zeilen };
   }
   return { ok: true, rollen: rollen, kader: kader, trainer: trainer, kannAendern: !b.nurLesen, stand: new Date().toISOString() };
 }
@@ -1086,7 +1213,8 @@ function appTrainergehaltSpeichern_(b, a) {
   var c = spalte[a.feld], z = Number(a.zeile);
   if (!art || !c) return appFehler_('EINGABE', 'Ungültiges Feld.');
   var anlegen = art === 'rolle' && !z && String(a.name || '').trim() === 'Trainer';
-  if (!anlegen && (appGehaltBlock_(ort.w, art === 'rolle' ? ort.rolleKopf : ort.kaderKopf).indexOf(z) < 0 || ort.w[z - 1][0].trim() !== String(a.name || '').trim()))
+  var anlegenKf = art === 'kader' && !z && appIstKfPlus_(a.name);   // 0.9.137
+  if (!anlegen && !anlegenKf && (appGehaltBlock_(ort.w, art === 'rolle' ? ort.rolleKopf : ort.kaderKopf).indexOf(z) < 0 || ort.w[z - 1][0].trim() !== String(a.name || '').trim()))
     return appFehler_('STATUS', 'Die Tabelle hat sich geändert – bitte neu laden.');
   var wert;
   if (a.feld === 'bezahlt') wert = !!a.wert;
@@ -1099,11 +1227,15 @@ function appTrainergehaltSpeichern_(b, a) {
     z = appGehaltRolle_(o, 'Trainer');
     if (!z) return appFehler_('DATEI', 'Im Tab Finanzen ist unter den Rollen kein Platz für „Trainer“. Dort müssen über der Tabelle „Kader“ zwei Zeilen frei sein.');
   }
+  if (anlegenKf) {
+    z = appGehaltKfPlus_(ort);
+    if (!z) return appFehler_('DATEI', 'Im Tab Finanzen ist unter der Tabelle „Kader / Bonus“ keine Zeile für KF+ frei.');
+  }
   var r = ort.s.getRange(z, c);
   if (String(r.getFormulas()[0][0] || '')) return appFehler_('STATUS', 'Dieses Feld ist eine Formel und wird im Sheet berechnet.');
   r.setValue(wert);
   var feldName = { stundensatz: 'Stundensatz', turniertag: 'Turniertag', bonus: 'Bonus / h', bezahlt: 'bezahlt' }[a.feld];
-  return { ok: true, text: String(a.name).trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. Die Trainerdateien übernehmen das automatisch.' };
+  return { ok: true, text: String(a.name).trim() + ': ' + feldName + ' = ' + (a.feld === 'bezahlt' ? (wert ? 'ja' : 'nein') : appEuro_(wert)) + ' gespeichert. ' + (art === 'kader' && appIstKfPlus_(a.name) ? 'Gilt für alle PRAE, die noch nicht übermittelt sind.' : 'Die Trainerdateien übernehmen das automatisch.') };
 }
 
 // ── 0.9.48 (Basti 19.12.): Finanzen des Obmanns – ein Reiter je Gruppe, Einträge in beide Richtungen ──

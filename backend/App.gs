@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.131',
+  VERSION: '0.9.137',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -1342,21 +1342,28 @@ function appPrae_(b) {
     summe: { stunden: summe[sp('Gesamtstunden')], lohn: summe[sp('Lohn/Monat')], turnierbetrag: summe[sp('Turnierbetrag')] },
     stand: new Date().toISOString() };
 
-  var ue = t.getSheetByName('Übermittlungen');
+  var ue = t.getSheetByName('Übermittlungen'), plusFest = {};
   if (ue && ue.getLastRow() >= 2) {
     var h = ue.getRange(1, 1, 1, ue.getLastColumn()).getDisplayValues()[0];
     var zeilen = ue.getRange(2, 1, ue.getLastRow() - 1, ue.getLastColumn()).getDisplayValues();
     var col = function (n) { return h.indexOf(n); };
+    zeilen.forEach(function (r) {   // 0.9.137: Zuschlag KF+, wie er übermittelt wurde
+      var st = r[col('Status')]; if (st !== APP_ST.UEB && st !== APP_ST.FREI) return;
+      var p = 0; try { p = Number(JSON.parse(r[col('Daten')]).bonus) || 0; } catch (x) { /* ohne Daten: kein Zuschlag */ }
+      plusFest[Number(r[col('Jahr')]) + '-' + Number(r[col('Monat')])] = p;
+    });
     erg.uebermittlungen = zeilen.filter(function (r) { return r[0]; }).map(function (r) {
       return { jahr: Number(r[col('Jahr')]), monat: Number(r[col('Monat')]), status: r[col('Status')], am: r[col('Übermittelt am')],
         summe: r[col('Summe')], begruendung: r[col('Begründung')], ueberwiesenAm: r[col('Überwiesen am')] };
     });
   }
+  try { if (typeof appKfPlusMonate_ === 'function') { var plus = appKfPlusMonate_(t, b.name, monate, plusFest); if (plus) erg.summe.lohn = appLohnPlus_(erg.summe.lohn, plus); } } catch (x) { console.error('Zuschlag KF+: ' + (x && x.stack || x)); }
   // 0.9.131: Nach dem Saisonwechsel fehlen in der Datei die Monate der vorigen Saison. Was davon noch nicht überwiesen ist (immer der August), kommt aus der Sicherung.
   try {
     var heute = appHeute_(), alt = appStundenDatei_(t, new Date(appSaisonBeginn_(heute).getTime() - 864e5));
     if (alt !== t) {
       var a0 = appPraeMonate_(alt.getSheetByName('Gesamtübersicht'));
+      if (typeof appKfPlusMonate_ === 'function') appKfPlusMonate_(alt, b.name, a0.monate, plusFest);   // 0.9.137
       var offen = a0.monate.filter(function (m) {
         var u = (erg.uebermittlungen || []).filter(function (x) { return x.jahr === m.jahr && x.monat === m.nr; })[0];
         m.ueberwiesen = !!(u && String(u.ueberwiesenAm || '').trim()); m.status = m.ueberwiesen ? 'überwiesen' : u ? u.status : '';
@@ -2365,6 +2372,7 @@ function appPraeSnapshot_(ss, monat, jahr, mitListe, kal) {   // mitListe (0.9.4
     if (String(vorher) !== String(monat)) { zelle.setValue(vorher); SpreadsheetApp.flush(); }
   }
   var leer = function (w) { return !w || /^[\s0:,.€-]*$/.test(w); };
+  var plus = typeof appKfPlusTage_ === 'function' ? appKfPlusTage_(kal || ss, appStamm_(ss, APP_STAMM.name)) : {}, bonus = 0;   // 0.9.137: Zuschlag KF+ (Kassa.gs)
   var gruppen = [], turniere = [], tage = {}, liste = [], iStd = kopf.lastIndexOf('Stunden');
   werte.forEach(function (z, zi) {
     var d = appPraeDatum_(z[0]);
@@ -2372,11 +2380,12 @@ function appPraeSnapshot_(ss, monat, jahr, mitListe, kal) {   // mitListe (0.9.4
     for (var i = 1; i < iTurnier; i++) if (!leer(anzeige[zi][i]) && kopf[i] && gruppen.indexOf(kopf[i]) < 0) gruppen.push(kopf[i]);
     var tu = leer(anzeige[zi][iTurnier]) ? '' : anzeige[zi][iTurnier].trim();
     if (tu && turniere.indexOf(tu) < 0) turniere.push(tu);
-    var betrag = Number(z[iBetrag]) || 0;
+    var betrag = Number(z[iBetrag]) || 0, kf = plus[appIso_(d)];
+    if (kf) { betrag = Math.round((betrag + kf.betrag) * 100) / 100; bonus += kf.betrag; anzeige[zi][iBetrag] = appLohnPlus_(anzeige[zi][iBetrag], kf.betrag); }
     if (betrag) tage[d.getDate()] = Math.round(((tage[d.getDate()] || 0) + betrag) * 100) / 100;
     if (mitListe) {
       var g1 = [], std = 0;
-      for (var q = 1; q < iTurnier; q++) if (!leer(anzeige[zi][q]) && kopf[q] && !/^(stunden|rechnungen?)$/i.test(kopf[q])) { g1.push(kopf[q] + ' ' + anzeige[zi][q].trim()); std += appStundenAnzeige_(anzeige[zi][q]); }
+      for (var q = 1; q < iTurnier; q++) if (!leer(anzeige[zi][q]) && kopf[q] && !/^(stunden|rechnungen?)$/i.test(kopf[q])) { g1.push((kf && kf.ganz && kf.gruppe === kopf[q] ? 'KF+' : kopf[q]) + ' ' + anzeige[zi][q].trim()); std += appStundenAnzeige_(anzeige[zi][q]); }
       if (iStd > 0 && !leer(anzeige[zi][iStd])) std = appStundenAnzeige_(anzeige[zi][iStd]);
       if (g1.length || tu || betrag) liste.push({ datum: appIso_(d), gruppen: g1, turnier: tu, stunden: Math.round(std * 100) / 100, betrag: Math.round(betrag * 100) / 100 });
     }
@@ -2404,6 +2413,7 @@ function appPraeSnapshot_(ss, monat, jahr, mitListe, kal) {   // mitListe (0.9.4
   var summe = Math.round(Object.keys(tage).reduce(function (s, t) { return s + tage[t]; }, 0) * 100) / 100;
   var snap = { name: String(appStamm_(ss, APP_STAMM.name) || ''), jahr: jahr, monat: monat, kopf: kopf, zeilen: zeilen, tage: tage,
     zweck: zweck, summe: summe, rechnungen: rech, einsatztage: einsatztage, rest: verteilung.rest };
+  if (bonus) snap.bonus = Math.round(bonus * 100) / 100;
   if (mitListe) snap.liste = liste;
   return snap;
 }
