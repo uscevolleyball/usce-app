@@ -52,7 +52,7 @@ async function seite(browser, opt, b, init) {
 
     // 2) Bestehende Nutzer:in nach dem Update (zuletzt 0.9.23 gesehen): 2 Karten (0.9.26, 0.9.24) als Karussell-Stapel, bleiben 3 Tage
     const o = await seite(browser, opt, OBMANN, () => { try { localStorage.setItem('usce.tutorial.start', '2026-12-17'); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'obmann');
-      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.129', '0.9.126', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
+      if (!localStorage.getItem('usce.neu.gesehen')) { localStorage.setItem('usce.neu.gesehen', '0.9.23'); localStorage.setItem('usce.neu.weg', JSON.stringify(['0.9.131', '0.9.129', '0.9.126', '0.9.43', '0.9.40', '0.9.35', '0.9.34', '0.9.32', '0.9.30', '0.9.29'])); } } catch (e) { /* leer */ } });
     await o.page.goto('http://localhost:8780/#updates'); await o.page.reload();
     await o.page.waitForSelector('#karteUpdate');
     const vers = await o.page.$$eval('.neu-bahn .karte-update', l => l.map(k => k.dataset.neuVersion));
@@ -105,8 +105,8 @@ async function seite(browser, opt, b, init) {
     ok(o.fehler.length === 0, name + ': keine JS-Fehler (Update) ' + o.fehler.join(' | '));
     // Reiter-Stapel (Obmann, 0.9.19): 4 Tasten mit Punkten; nach links wischen dreht zum nächsten Reiter und öffnet ihn, rechts zurück; kurzer Wisch federt zurück
     const tasten = await o.page.$$eval('#navi a', l => l.map(a => (a.dataset.stapel || '-') + ':' + a.dataset.reiter));
-    ok(tasten.join('|') === '-:updates|verein:start events instagram|kalender:termine spieltage hallen|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann fin-beitrag', name + ': Obmann-Stapel ' + tasten.join('|'));
-    ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 3, name + ': Kalender-Stapel zeigt 3 Punkte');
+    ok(tasten.join('|') === '-:updates|verein:start events instagram|kalender:termine spieltage hallen saison|mitglieder:mitglieder anwesenheit trikot|finanzen:finanzen obmann fin-beitrag', name + ': Obmann-Stapel ' + tasten.join('|'));
+    ok(await o.page.$$eval('#navi a[data-stapel=kalender] .st-punkte i', l => l.length) === 4, name + ': Kalender-Stapel zeigt 4 Punkte');
     const kal = await o.page.locator('#navi a[data-stapel=kalender]').boundingBox();
     // 0.9.32: Taste unten wischt nicht mehr – gewischt wird in der Bildschirmmitte
     const wischTaste = async (von, bis) => {
@@ -121,7 +121,7 @@ async function seite(browser, opt, b, init) {
     await o.page.click('#navi a[data-stapel=kalender]');
     await o.page.waitForFunction(() => location.hash === '#termine');
     await o.page.waitForFunction(() => /Spieltage/.test((document.querySelector('#reiterLeiste') || {}).textContent || '') && document.querySelector('#reiterLeiste a.aktiv'), null, { timeout: 8000 }).catch(() => {});
-    ok((await o.page.$$eval('#reiterLeiste a', l => l.map(a => a.textContent.replace(/\u00ad/g, '')).join('|'))) === 'Termine|Spieltage|Hallen & Ferien' && /Termine/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': Reiterleiste oben zeigt den Stapel');
+    ok((await o.page.$$eval('#reiterLeiste a', l => l.map(a => a.textContent.replace(/\u00ad/g, '')).join('|'))) .replace(/ \d\d\/\d\d/, '') === 'Termine|Spieltage|Hallen & Ferien|Saisonplan' && /Termine/.test(await o.page.textContent('#reiterLeiste a.aktiv')), name + ': Reiterleiste oben zeigt den Stapel');
     const wisch = async (von, bis, dy = 0) => {
       const vp = o.page.viewportSize(), y = Math.min(vp.height - 160, 420);
       await o.page.mouse.move(vp.width * von, y); await o.page.mouse.down();
@@ -138,8 +138,8 @@ async function seite(browser, opt, b, init) {
     await wisch(0.15, 0.85);
     await o.page.waitForFunction(() => location.hash === '#termine');
     await wisch(0.15, 0.85);
-    await o.page.waitForFunction(() => location.hash === '#hallen');
-    ok(true, name + ': nach rechts wischen → voriger Reiter, rundherum (Termine → Hallen)');
+    await o.page.waitForFunction(() => location.hash === '#saison');
+    ok(true, name + ': nach rechts wischen → voriger Reiter, rundherum (Termine → Saisonplan)');
     ok(await o.page.evaluate(() => (getSelection().toString() || '').length === 0), name + ': keine Textauswahl nach dem Wischen ' + await o.page.evaluate(() => getSelection().toString().slice(0, 80)));
     await o.page.click('#reiterLeiste a[data-reiter-sprung=spieltage]');
     await o.page.waitForFunction(() => location.hash === '#spieltage');

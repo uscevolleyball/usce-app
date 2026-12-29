@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.130',
+  VERSION: '0.9.131',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -129,13 +129,13 @@ var APP_FAN_SELBST = ['fan', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'kalenderA
 var APP_AKTION = '';
 // 0.9.6: Rolle „Vorstand“ (z. B. Rechte Hand) sieht die Obmann-Ansicht, darf dort aber nichts ändern.
 // Nur diese lesenden Aktionen laufen für sie mit Obmann-Rechten – und nur, wenn die App in der Ansicht Obmann fragt.
-var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'ferienplan', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'campPlan', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
+var APP_VORSTAND_LESEN = ['spieltage', 'events', 'terminExtras', 'obmann', 'praeFreigaben', 'praePdf', 'antraege', 'beitraegeOffen', 'sperren', 'jkHallen', 'ferienplan', 'saisonplan', 'mitglieder', 'probeListe', 'trainergehalt', 'finanzen', 'kassaCamp', 'campPlan', 'buffet', 'anwesenheit', 'zahlungAbgleich', 'zugaengePruefen', 'trikot', 'trikotBild', 'fanListe', 'instagram'];
 var APP_ANSICHT = '';
 var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zugang gerade handelt (Ansicht Mitglied)
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonUebernehmen', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau', 'beitragReminder',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -153,7 +153,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
   'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
-var APP_VORRAT_EGAL = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
+var APP_VORRAT_EGAL = ['saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonUebernehmen', 'ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'familiePruefen', 'familieAntwort', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'beitragReminder', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
@@ -289,6 +289,10 @@ function appAusfuehren_(a) {
     case 'jkHallen':      return appMitSitzung_(a.token, function (b) { return appJkHallen_(b, a); });
     case 'jkHalleSetzen': return appMitSitzung_(a.token, function (b) { return appJkHalleSetzen_(b, a); });
     case 'ferienplan':    return appMitSitzung_(a.token, function (b) { return appFerienplan_(b); });   // 0.9.59
+    case 'saisonplan':    return appMitSitzung_(a.token, function (b) { return appSaisonplan_(b); });   // 0.9.131
+    case 'saisonBlock':   return appMitSitzung_(a.token, function (b) { return appSaisonBlock_(b, a); });
+    case 'saisonTrainer': return appMitSitzung_(a.token, function (b) { return appSaisonTrainerSpeichern_(b, a); });
+    case 'saisonUebernehmen': return appMitSitzung_(a.token, function (b) { return appSaisonUebernehmen_(b, a); });
     case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
     case 'ferienSerie': return appMitSitzung_(a.token, function (b) { return appFerienSerie_(b, a); });   // 0.9.73
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });

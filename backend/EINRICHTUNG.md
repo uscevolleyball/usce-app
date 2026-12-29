@@ -511,6 +511,15 @@ Optionale Skripteigenschaften:
 |---|---|
 | `KASSIER_MAIL` | Kassier-Adresse, falls sie im Tab „Trainer“ (Personen-Chip) nicht lesbar ist |
 
+Was 0.9.131 (Saisonplan) zusätzlich liest und schreibt:
+
+| Aktion | Wer | Ziel |
+|---|---|---|
+| Wochenplan der nächsten Saison ändern | Obmann | Tab App-Saisonplan in der laufenden Obmann-Datei. Der Tab Trainings der laufenden Saison bleibt unverändert. |
+| Trainer neue Saison | Obmann | Skripteigenschaft `SAISON_<Startjahr>`; wirkt erst in den neuen Dateien |
+| Wochenplan übernehmen | Obmann | Kopien der Obmann-Datei und der Trainerdateien im Ordner „USC Eugendorf Volleyball Saison JJJJ-JJ“, geleert und mit Plan, Trainer:innen und Rollen gefüllt. Freigaben und Trigger werden nicht mitkopiert. |
+| Alte Saison archivieren | täglicher Lauf ab 1. Oktober | erst, wenn `APP.OBMANN_ID` auf die neue Obmann-Datei zeigt |
+
 Was 0.8.0 zusätzlich liest und schreibt:
 
 | Aktion | Wer | Ziel |

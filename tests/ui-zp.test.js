@@ -86,6 +86,7 @@ const ANTW = (a) => {
     instagram: { ok: true, konto: 'usc_eugendorf_volleyball', beitraege: [], liste: [] },
     kassa: { ok: true, kannUeberweisen: true, monate, stand: new Date().toISOString(), trainer: [], budget: { stand: '', gruppen: { kopf: ['Gruppe'], zeilen: [], summe: [] }, monate: { kopf: ['Monat'], zeilen: [], summe: [] } } },
     trikot: a.ansicht === 'spieler' ? { ok: true, sponsoren: [], preis: 40, karten: [{ id: 'M0001', vorname: 'Sebastian', gruppen: [{ id: 'G2', name: 'Kleinfeld', von: 1, bis: 39, groessen: ['128'], belegt: [3], nummer: 7, varianten: VAR, stimme: '', groesse: '' }] }] } : TRIKOT,
+    saisonplan: { ok: true, darf: true, saison: { jahr: 2027, kurz: '27/28', lang: '2027/28', vor: '26/27', woche: '2027-09-13' }, bloecke: [], trainer: [], rollen: [], hallen: [], hinweise: [], stand: new Date().toISOString() },
     sperren: { ok: true, sperren: [], jahreskalender: [], hallen: ['VSE', 'MSE', 'VSK'], stand: new Date().toISOString() },
     jkHallen: { ok: true, monat: iso(0).slice(0, 7), tage: [], hallen: ['VSE'], freigaben: [], stand: new Date().toISOString() }, eingaben: EING, anwesenheit: { ok: true, kaderListe: [], kader: '', stand: new Date().toISOString() }, kindQr: { ok: true, link: 'https://x.at/#k=1', gueltigBis: new Date(Date.now() + 864e5).toISOString() },
     ferienplan: { ok: true, darf: true, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(1), bis: iso(14), feiertage: { [iso(2)]: 'Christtag' } }],

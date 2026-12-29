@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.130';
+const APP_VERSION = '0.9.131';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -505,7 +505,7 @@ async function apiLesen(aktion, daten, wartezeit) {
 // im Hintergrund geladen. Obmann: nur der Stapel, in dem man gerade ist (beim Stapelwechsel der neue Stapel).
 // Jede schreibende Anfrage leert den Vorrat (danach wird er verzögert neu befüllt), damit nichts Veraltetes erscheint.
 const VORRAT_AKTIONEN = new Set(['termine', 'news', 'campHinweis', 'spieltage', 'events', 'prae', 'unterschrift', 'eingaben', 'mitglieder', 'probeListe',
-  'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
+  'praeFreigaben', 'obmann', 'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'saisonplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot',
   'finanzen', 'kassa', 'kassaBelege', 'kassaCamp', 'campPlan', 'kassaBank', 'fan', 'instagram']);
 // lesend, ohne Vorrat – leeren den Vorrat nicht
 const OHNE_FOLGEN = new Set(['diagnose', 'zustaendig', 'beitragReminder', 'bilder', 'trikotBild', 'ich', 'person', 'terminExtras', 'extras', 'trainingsRegeln', 'kassaGruppen', 'verteiler', 'anmeldeVorlage', 'kalenderAbo',
@@ -542,7 +542,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
-const FOLGEN = { campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { saisonBlock: ['saisonplan'], saisonTrainer: ['saisonplan'], saisonUebernehmen: ['saisonplan'], campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'], beitrittSetzen: ['profil', 'mitglieder'] };
 
 function vorratLeeren(aktion) {
@@ -595,6 +595,7 @@ function vorladeAnfragen(b, seite) {
     'fin-beitrag': () => (bereichAktiv(b) === 'mixed' ? [] : [['finanzen', {}, 60000]]).concat([['beitraegeOffen']]),
     'fin-camp': () => [['finanzen', {}, 60000], ['kassaCamp'], ['campPlan']],
     ferien: () => [['ferienplan']],
+    saison: () => [['saisonplan']],
     hallen: () => [['jkHallen', { monat }], ['sperren']],
     anwesenheit: () => [['anwesenheit', { alle: true }, 60000]],
     buffet: () => [['buffet']],
@@ -849,6 +850,7 @@ const SEITEN = {
   finanzen: { titel: 'Übersicht', startTitel: 'Finanzen', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: () => seiteFinanzen('finanzen'), laden: () => finanzenLaden('finanzen') },
   obmann: { titel: 'PRAE & Gehalt', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteObmann },
   ferien: { titel: 'Ferienplan', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteFerien, laden: ferienLaden },   // 0.9.59 (ferien.js)
+  saison: { get titel() { return 'Saisonplan ' + spSaisonKurz(); }, sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteSaison, laden: saisonLaden },   // 0.9.131 (saisonplan.js)
   hallen: { titel: 'Hallen & Ferien', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteHallen },
   mitglieder: { titel: 'Mitglieder', sichtbar: (b) => ansicht(b) === 'obmann', zeichnen: seiteMitglieder },
   anwesenheit: { titel: 'Anwesenheit', sichtbar: (b) => (ansicht(b) === 'trainer' && hatRolle(b, 'trainer')) || ansicht(b) === 'obmann', zeichnen: seiteAnwesenheit },
@@ -1190,7 +1192,7 @@ const STAPEL = {
   spieler: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage']]],
   trainer: [VEREIN_STAPEL, ['kalender', 'Kalender', ['termine', 'spieltage', 'anwesenheit']],
     ['team', 'Team', ['kader', 'trikot']], ['abrechnung', 'Abrechnung', ['prae', 'eingaben']]],
-  obmann: [['verein', 'Verein', ['start', 'events', 'instagram']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen']],
+  obmann: [['verein', 'Verein', ['start', 'events', 'instagram']], ['kalender', 'Kalender', ['termine', 'spieltage', 'hallen', 'saison']],
     ['mitglieder', 'Mitglieder', ['mitglieder', 'anwesenheit', 'trikot']], ['finanzen', 'Finanzen', ['finanzen', 'obmann', 'fin-beitrag']]],
   kassier: [VEREIN_STAPEL, ['kassa', 'Kassa', ['kassa', 'kassa-budget', 'kassa-belege', 'kassa-camp']]],
   fan: [VEREIN_STAPEL]
@@ -1289,7 +1291,7 @@ const REITER_BILD = {
   'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   'warehouse': '<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>'
 };
-const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'ferien': 'sun', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'fin-beitrag': 'id-card', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent'};
+const REITER_BILD_VON = {'start': 'house', 'events': 'party-popper', 'live': 'radio', 'instagram': 'camera', 'termine': 'calendar-days', 'spieltage': 'volleyball', 'buffet': 'coffee', 'eingaben': 'notebook-pen', 'anwesenheit': 'user-check', 'hallen': 'warehouse', 'ferien': 'sun', 'saison': 'calendar-days', 'prae': 'file-text', 'beleg': 'receipt', 'kader': 'users-round', 'trikot': 'shirt', 'mitglieder': 'id-card', 'finanzen': 'chart-pie', 'obmann': 'badge-check', 'fin-beitrag': 'id-card', 'kassa': 'wallet', 'kassa-antraege': 'inbox', 'kassa-budget': 'chart-column', 'kassa-belege': 'receipt', 'kassa-bank': 'credit-card', 'kassa-export': 'download', 'kassa-camp': 'tent'};
 function reiterBild(k) {
   const e = SHOP_EDITIONEN.find((x) => x[3] === k);
   if (e) return `<img src="${SHOP_BILD}embleme/${e[2]}" alt="" width="64" height="64">`;
@@ -2816,14 +2818,14 @@ function terminKarte(t, mitLeiste) {
     t.kannAbsolviert && !t.absolviert ? '<span class="tk-marke">bestätigen</span>' : '',
     t.gefuehrtVon ? `<span class="tk-marke">Vertretung ${esc(t.gefuehrtVon)}</span>` : ''
   ].join('');
-  return `<a class="tk${terminStand(t)}${t.meins === false ? ' tk-fremd' : ''}${t.vergangen ? ' tk-alt' : ''}" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}" data-termin="${esc(t.id)}">
+  return `<a class="tk${terminStand(t)}${t.meins === false ? ' tk-fremd' : ''}${t.vergangen ? ' tk-alt' : ''}" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}" data-termin="${esc(t.id)}"${mitLeiste ? '' : hallenAttr(t)}>
       <strong>${esc(t.training)}</strong><span class="tk-zeit">${esc(zeitText(t))}</span>
       ${unter ? `<span class="tk-unter">${esc(unter)}</span>` : ''}${marken ? `<span class="tk-marken">${marken}</span>` : ''}${terminWartet(t) ? SIEGEL : ''}</a>`;
 }
 
 /** 0.9.85: Karte mit „Dabei“/„Nicht dabei“ darunter, solange man antworten kann. */
 function terminKarteMitAntwort(t) {
-  return zusageMoeglich(t) ? `<div class="tk-mit" style="--farbe:${kaderFarbe(t)}">${terminKarte(t, true)}${zusageLeiste(t)}</div>` : terminKarte(t);
+  return zusageMoeglich(t) ? `<div class="tk-mit"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)}">${terminKarte(t, true)}${zusageLeiste(t)}</div>` : terminKarte(t);
 }
 
 /** Liste: Tag links (Wochentag + Zahl), rechts die farbigen Karten. antworten = mit Zu-/Absage-Knöpfen. */
@@ -2870,13 +2872,13 @@ function stundenRaster(tage, tagKnopf) {
     zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = endeMinuten(t) || b + 90; t._bahn = i; });
     const bloecke = zeit.map((t) => {
       const b = minuten(t.beginn), e = endeMinuten(t) || b + 90;
-      return `<a class="wr-block${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
+      return `<a class="wr-block${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
         <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}${terminWartet(t) ? SIEGEL : ''}</a>`;
     }).join('');
     const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
     return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
       ${tagKnopf ? `<button type="button" class="wr-kopf wr-kopf-knopf" data-tag-oeffnen="${w.iso}" aria-label="Tagesansicht ${esc(datumText(w.iso))}">${kopfText}</button>` : `<div class="wr-kopf">${kopfText}</div>`}
-      <div class="wr-ganz">${ganz.map((t) => `<a class="wr-ganztag" href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join('')}</div>
+      <div class="wr-ganz">${ganz.map((t) => `<a class="wr-ganztag"${hallenAttr(t)} href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join('')}</div>
       <div class="wr-flaeche" style="height:${hoehe}px">${bloecke}</div></div>`;
   }).join('');
   return `<div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-ganz"></div><div class="wr-flaeche" style="height:${hoehe}px">${stunden.join('')}</div></div>${spalten}`;
@@ -2921,7 +2923,7 @@ function monatsAnsicht(r) {
     const iso = isoVon(d), liste = tage[iso] || [], fremd = d.getMonth() !== erster.getMonth();
     // 0.9.32: ganzer Tag antippbar → Tagesansicht (Basti 18.12.)
     zellen.push(`<button type="button" class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}" data-tag-oeffnen="${iso}" aria-label="Tagesansicht ${esc(datumText(iso))}"><span class="zahl">${d.getDate()}</span>
-      ${liste.map((t) => `<span class="mb-balken${terminStand(t)}" data-termin="${esc(t.id)}" style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t) + (terminWartet(t) ? ' (nicht freigegeben)' : ''))}">${esc(t.training)}</span>`).join('')}</button>`);
+      ${liste.map((t) => `<span class="mb-balken${terminStand(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t) + (terminWartet(t) ? ' (nicht freigegeben)' : ''))}">${esc(t.training)}</span>`).join('')}</button>`);
   }
   const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][erster.getMonth()];
   const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
@@ -3076,7 +3078,7 @@ function termineLaden(b) {
       if (rasch) setTimeout(listeFertig, 600);
       ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
-          ${sichtUmschalter(sicht)}
+          ${sichtUmschalter(sicht)}${hallenLeiste()}
           ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
           ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Termin</button>` : ''}
           ${inhalt}
@@ -3101,6 +3103,7 @@ function termineLaden(b) {
       if (sicht === 'liste') requestAnimationFrame(reglerNachRollen);
     }
     anfragenBinden(ziel);   // 0.9.113 (ferien.js)
+    hallenBinden(ziel);   // 0.9.131 (saisonplan.js)
     if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => terminArtDialog(r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60, seit 0.9.120 zuerst „Training“ oder „Spieltag“ (ferien.js)
     if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
     ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
