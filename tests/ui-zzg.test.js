@@ -114,7 +114,7 @@ async function mama(browser, t, opt) {
   ok((await p.$$eval('#ansichtLeiste button', (l) => l.map((x) => x.textContent.trim()).join())) === 'Fan,Kinder', t + ': zwei Ansichten: Fan, Kinder');
   ok((await p.textContent('#profilKnopf')).trim() === 'M', t + ': Profilknopf zeigt Mama');
   await p.click('[data-zum-kind=M0002]'); await p.waitForFunction(() => location.hash === '#termine' && ansicht(benutzer) === 'spieler'); ok(await p.evaluate(() => localStorage.getItem('usce.kind')) === 'M0002', t + ': Knopf führt zu den Trainings des richtigen Kindes');
-  await p.waitForSelector('[data-zl]'); await bild('10-kind-termine');
+  await p.click('[data-sicht=liste]'); await p.waitForSelector('[data-zl]'); await bild('10-kind-termine');
   await p.evaluate(() => ansichtWaehlen('fan')); await p.waitForTimeout(300); ok(await s.sicht() === 'fan', t + ': zurück zu Fan');
   await p.evaluate(() => { location.hash = '#profil'; }); await p.waitForSelector('[data-profil-kind]'); await p.waitForTimeout(300); await bild('11-fan-profil');
   await p.click('[data-profil-kind]'); await p.waitForFunction(() => location.hash === '#profil' && ansicht(benutzer) === 'spieler'); ok(true, t + ': vom Fan-Profil ins Profil des Kindes');

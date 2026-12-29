@@ -110,6 +110,63 @@ function spKonflikt(v) {
   }).filter(Boolean);
 }
 
+// ── Querformat: eine Fläche, die den Bildschirm füllt und sich mitdreht (Wochenplaner hier, Woche und Monat der Termine in kalender.js) ──
+
+/** d = dialog.sp-dialog, fl = .sp-flaeche darin, ruht() = true, solange nicht gedreht werden darf (z. B. beim Ziehen). */
+function querFlaeche(d, fl, ruht = () => false) {
+  let rot = 0;
+  // Ausrichtung: Hochkant gehaltener Bildschirm → Fläche um 90° gedreht. Dreht das Gerät selbst auf quer, ist nichts zu drehen.
+  const stellen = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    rot = w > h ? 0 : spLage;
+    fl.style.width = (rot ? h : w) + 'px'; fl.style.height = (rot ? w : h) + 'px';
+    fl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    d.dataset.rot = rot; fl.classList.toggle('sp-schmal', (rot ? h : w) < 660);
+  };
+  // Lagesensor: Zeigt die rechte bzw. linke Gerätekante nach oben? (Komponente der Senkrechten entlang der Geräte-x-Achse, springt nicht wie gamma allein)
+  const sensor = (e) => {
+    if (e.gamma == null || !rot || ruht()) return;
+    const g = Math.PI / 180, oben = -Math.cos(e.beta * g) * Math.sin(e.gamma * g), neu = oben > 0.6 ? 90 : oben < -0.6 ? -90 : spLage;
+    if (neu !== spLage) { spLage = neu; stellen(); }
+  };
+  const klein = (r) => `translate(calc(-50% + ${r.left + r.width / 2 - window.innerWidth / 2}px), calc(-50% + ${r.top + r.height / 2 - window.innerHeight / 2}px)) rotate(0deg) scale(${r.width / fl.offsetWidth}, ${r.height / fl.offsetHeight})`;
+  return {
+    stellen,
+    /** Bildschirmpunkt → Punkt in der gedrehten Fläche. */
+    lokal: (x, y) => (rot === 90 ? [y, window.innerWidth - x] : rot === -90 ? [window.innerHeight - y, x] : [x, y]),
+    drehen() {
+      spLage = -spLage; stellen();
+      // iPhone mit Ausrichtungssperre: Der Lagesensor braucht eine Erlaubnis nach einem Tipp. Ohne sie bleibt dieser Knopf.
+      const S = window.DeviceOrientationEvent; if (S && S.requestPermission && !querFlaeche.gefragt) { querFlaeche.gefragt = true; S.requestPermission().catch(() => {}); }
+    },
+    /** Zeigen: Die Fläche wächst aus dem Knopf heraus (von = seine Lage; ohne: sofort da). */
+    auf(von) {
+      window.addEventListener('resize', stellen); window.addEventListener('deviceorientation', sensor);
+      d.showModal(); stellen();
+      return () => {
+        if (von && fl.animate && feBewegt()) fl.animate([{ transform: klein(von), opacity: 0.3, borderRadius: '40px' }, { transform: klein(von).replace(/scale\(.*$/, 'scale(.55)').replace('rotate(0deg)', `rotate(${rot * 0.55}deg)`), opacity: 1, offset: 0.45 }, { transform: fl.style.transform, opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.25, .8, .3, 1)' });
+        setTimeout(() => { if (d.isConnected) fl.classList.add('sp-weich'); }, 700);   // ab jetzt dreht die Fläche weich um 180°
+      };
+    },
+    /** Schließen: zurück in den Knopf r (ohne: sofort weg). */
+    zu(r) {
+      window.removeEventListener('resize', stellen); window.removeEventListener('deviceorientation', sensor);
+      const weg = () => { if (d.open) d.close(); d.remove(); };
+      if (r && fl.animate && feBewegt()) { fl.animate([{ transform: fl.style.transform, opacity: 1 }, { transform: klein(r), opacity: 0.2 }], { duration: 300, easing: 'cubic-bezier(.5, 0, .8, .4)' }).onfinish = weg; setTimeout(weg, 450); } else weg();
+    }
+  };
+}
+
+/** Gleichzeitige Blöcke teilen sich die Spalte → [{ x, i: Bahn, n: Bahnen }]. */
+function querBahnen(liste, bis = (x) => minuten(x.ende)) {
+  let gruppe = [], ende = -1, enden = []; const raus = [], fertig = () => { gruppe.forEach((g) => { g.n = enden.length; raus.push(g); }); gruppe = []; enden = []; };
+  liste.slice().sort((p, q) => minuten(p.beginn) - minuten(q.beginn)).forEach((x) => {
+    const b = minuten(x.beginn), e = bis(x); if (b >= ende) fertig();
+    let i = enden.findIndex((y) => y <= b); if (i < 0) i = enden.length; enden[i] = e; gruppe.push({ x, i }); ende = Math.max(gruppe.length > 1 ? ende : 0, e);
+  });
+  fertig(); return raus;
+}
+
 // ── Wochenplaner: füllt den Bildschirm im Querformat ──
 
 function spOeffnen(von) {
@@ -127,27 +184,12 @@ function spOeffnen(von) {
       <p class="sp-meldung" role="status" aria-live="polite" hidden></p></div>`;
   document.body.appendChild(d); spZurueck = []; spVor = [];
   const fl = d.querySelector('.sp-flaeche'), raster = d.querySelector('.sp-raster'), lager = d.querySelector('.sp-lager'), seite = d.querySelector('.sp-seite'), griff = d.querySelector('.sp-griff'), meld = d.querySelector('.sp-meldung');
-  let rot = 0, zug = null, uhr = 0, warten = false, maske = null, gezogen = false;   // gezogen: Der Klick nach dem Loslassen zählt nicht
+  let zug = null, uhr = 0, warten = false, maske = null, gezogen = false;   // gezogen: Der Klick nach dem Loslassen zählt nicht
   const darf = () => spDaten.darf && spFrisch;
 
-  // Ausrichtung: Hochkant gehaltener Bildschirm → Fläche um 90° gedreht. Dreht das Gerät selbst auf quer, ist nichts zu drehen.
-  const stellen = () => {
-    const w = window.innerWidth, h = window.innerHeight;
-    rot = w > h ? 0 : spLage;
-    fl.style.width = (rot ? h : w) + 'px'; fl.style.height = (rot ? w : h) + 'px';
-    fl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
-    d.dataset.rot = rot; fl.classList.toggle('sp-schmal', (rot ? h : w) < 660);
-  };
-  /** Bildschirmpunkt → Punkt in der gedrehten Fläche. */
-  const lokal = (x, y) => (rot === 90 ? [y, window.innerWidth - x] : rot === -90 ? [window.innerHeight - y, x] : [x, y]);
+  const quer = querFlaeche(d, fl, () => !!zug), lokal = quer.lokal;
   /** Lage eines Elements in der Fläche (ohne Drehung). */
   const lage = (el) => { let x = 0, y = 0; for (let k = el; k && k !== fl; k = k.offsetParent) { x += k.offsetLeft - (k === el ? 0 : k.scrollLeft); y += k.offsetTop - (k === el ? 0 : k.scrollTop); } return { x, y, b: el.offsetWidth, h: el.offsetHeight }; };
-  // Lagesensor: Zeigt die rechte bzw. linke Gerätekante nach oben? (Komponente der Senkrechten entlang der Geräte-x-Achse, springt nicht wie gamma allein)
-  const sensor = (e) => {
-    if (e.gamma == null || !rot || zug) return;
-    const g = Math.PI / 180, oben = -Math.cos(e.beta * g) * Math.sin(e.gamma * g), neu = oben > 0.6 ? 90 : oben < -0.6 ? -90 : spLage;
-    if (neu !== spLage) { spLage = neu; stellen(); }
-  };
 
   const block = (x, bahn, bahnen, aktiv) => {
     const b = Math.max(SP_VON, minuten(x.beginn)), e = Math.min(SP_BIS, Math.max(b + 30, minuten(x.ende))), breit = aktiv ? 86 : 100;
@@ -155,15 +197,6 @@ function spOeffnen(von) {
     const text = `<strong>${esc(x.training)}</strong><span>${esc(x.beginn)}–${esc(x.ende)}</span>${x.haupt ? `<span>${esc(spListe(x.haupt).map((n) => n.split(' ')[0]).join(', '))}</span>` : ''}`;
     return aktiv ? `<button type="button" class="sp-block${x.art === 'Blocker' ? ' sp-fremd' : ''}" data-sp="${esc(x.id)}" style="${stil}" aria-label="${esc(`${x.training}, ${x.tag} ${x.beginn} bis ${x.ende}`)}">${text}</button>`
       : `<div class="sp-block sp-aus" style="${stil}" title="${esc(x.halle)}">${text}</div>`;
-  };
-  /** Gleichzeitige Blöcke teilen sich die Spalte. */
-  const bahnen = (liste) => {
-    let gruppe = [], ende = -1, enden = []; const raus = [], fertig = () => { gruppe.forEach((g) => { g.n = enden.length; raus.push(g); }); gruppe = []; enden = []; };
-    liste.slice().sort((p, q) => minuten(p.beginn) - minuten(q.beginn)).forEach((x) => {
-      const b = minuten(x.beginn), e = minuten(x.ende); if (b >= ende) fertig();
-      let i = enden.findIndex((y) => y <= b); if (i < 0) i = enden.length; enden[i] = e; gruppe.push({ x, i }); ende = Math.max(gruppe.length > 1 ? ende : 0, e);
-    });
-    fertig(); return raus;
   };
 
   const zeichnen = () => {
@@ -175,7 +208,7 @@ function spOeffnen(von) {
       const dt = new Date(mo); dt.setDate(dt.getDate() + i);
       const l = spImPlan().filter((x) => x.tag === t);
       return `<div class="sp-spalte" data-tag="${t}"><div class="sp-tag">${t.slice(0, 2)} <b>${dt.getDate()}</b></div><div class="sp-spur">
-        ${bahnen(l.filter((x) => x.halle !== spHalle)).map((g) => block(g.x, g.i, g.n, false)).join('')}${bahnen(l.filter((x) => x.halle === spHalle)).map((g) => block(g.x, g.i, g.n, true)).join('')}</div></div>`;
+        ${querBahnen(l.filter((x) => x.halle !== spHalle)).map((g) => block(g.x, g.i, g.n, false)).join('')}${querBahnen(l.filter((x) => x.halle === spHalle)).map((g) => block(g.x, g.i, g.n, true)).join('')}</div></div>`;
     }).join('')}`;
     const frei = spDaten.bloecke.filter((x) => !x.tag);
     lager.innerHTML = `<h3>Zwischenlager</h3>${frei.map((x) => `<button type="button" class="sp-block sp-lose${x.art === 'Blocker' ? ' sp-fremd' : ''}" data-sp="${esc(x.id)}" style="--farbe:${spFarbe(x)}"><strong>${esc(x.training)}</strong><span>${x.minuten} min</span></button>`).join('') || '<p>Blöcke hierher ziehen</p>'}`;
@@ -307,14 +340,11 @@ function spOeffnen(von) {
   const zu = () => {
     if (!spPlaner) return;
     spPlaner = null; clearTimeout(uhr); if (zug && zug.geist) zug.geist.remove(); zug = null;
-    window.removeEventListener('resize', stellen); window.removeEventListener('deviceorientation', sensor); window.removeEventListener('hashchange', zu);
+    window.removeEventListener('hashchange', zu);
     window.removeEventListener('pointermove', bewegt); window.removeEventListener('pointerup', los); window.removeEventListener('pointercancel', los);
-    const weg = () => { if (d.open) d.close(); d.remove(); };
-    const k = $('spOeffnen'), r = k && k.getBoundingClientRect();
-    if (r && fl.animate && feBewegt()) { fl.animate([{ transform: fl.style.transform, opacity: 1 }, { transform: klein(r), opacity: 0.2 }], { duration: 300, easing: 'cubic-bezier(.5, 0, .8, .4)' }).onfinish = weg; setTimeout(weg, 450); } else weg();
+    const k = $('spOeffnen'); quer.zu(k && k.getBoundingClientRect());
     saisonZeichnen();
   };
-  const klein = (r) => `translate(calc(-50% + ${r.left + r.width / 2 - window.innerWidth / 2}px), calc(-50% + ${r.top + r.height / 2 - window.innerHeight / 2}px)) rotate(0deg) scale(${r.width / fl.offsetWidth}, ${r.height / fl.offsetHeight})`;
   fl.addEventListener('click', (e) => {
     const k = e.target.closest('button'); if (!k || (maske && maske.contains(k)) || gezogen) return;
     if (k.dataset.spHalle) { spHalle = k.dataset.spHalle; zeichnen(); }
@@ -323,22 +353,17 @@ function spOeffnen(von) {
     else if (k.classList.contains('sp-plus')) hinzu();
     else if (k.classList.contains('sp-zurueck')) spSchritt(true);
     else if (k.classList.contains('sp-vor')) spSchritt(false);
-    else if (k.classList.contains('sp-drehen')) {
-      spLage = -spLage; stellen();
-      // iPhone mit Ausrichtungssperre: Der Lagesensor braucht eine Erlaubnis nach einem Tipp. Ohne sie bleibt dieser Knopf.
-      const S = window.DeviceOrientationEvent; if (S && S.requestPermission && !spOeffnen.gefragt) { spOeffnen.gefragt = true; S.requestPermission().catch(() => {}); }
-    } else if (k.dataset.sp) { const x = spDaten.bloecke.find((y) => y.id === k.dataset.sp); if (x && darf()) bearbeiten(x); else if (x) melden(spDaten.darf ? 'Der Plan wird noch geladen …' : 'Den Plan ändert nur der Obmann.'); }
+    else if (k.classList.contains('sp-drehen')) quer.drehen();
+    else if (k.dataset.sp) { const x = spDaten.bloecke.find((y) => y.id === k.dataset.sp); if (x && darf()) bearbeiten(x); else if (x) melden(spDaten.darf ? 'Der Plan wird noch geladen …' : 'Den Plan ändert nur der Obmann.'); }
   });
   d.addEventListener('keydown', (e) => {   // am Computer: Strg+Z, Strg+Y
     const t = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || maske || zug || !darf() || !['z', 'y'].includes(t)) return;
     e.preventDefault(); spSchritt(t === 'z' && !e.shiftKey);
   });
   d.addEventListener('cancel', (e) => { e.preventDefault(); if (zug) ablegen(false); else if (maske) maskeZu(); else zu(); });
-  window.addEventListener('resize', stellen); window.addEventListener('deviceorientation', sensor); window.addEventListener('hashchange', zu);
+  window.addEventListener('hashchange', zu);
   spPlaner = { zeichnen, melden, zu };
-  d.showModal(); stellen(); zeichnen();
-  if (von && fl.animate && feBewegt()) fl.animate([{ transform: klein(von), opacity: 0.3, borderRadius: '40px' }, { transform: klein(von).replace(/scale\(.*$/, 'scale(.55)').replace('rotate(0deg)', `rotate(${rot * 0.55}deg)`), opacity: 1, offset: 0.45 }, { transform: fl.style.transform, opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.25, .8, .3, 1)' });
-  setTimeout(() => { if (d.isConnected) fl.classList.add('sp-weich'); }, 700);   // ab jetzt dreht die Fläche weich um 180°
+  const wachsen = quer.auf(von); zeichnen(); wachsen();
 }
 
 // ── Trainer:innen der neuen Saison ──
@@ -422,8 +447,8 @@ const hallenAttr = (t) => ` data-ht="${esc(terminHalle(t))}"`;
 function hallenLeiste() {
   return `<div class="hallen-leiste" role="group" aria-label="Halle hervorheben">${HALLEN_KNOEPFE.map(([k, n]) => `<button type="button" class="chip" data-kalender-halle="${k}" aria-pressed="${kalenderHalle === k}" aria-label="${n} hervorheben" title="${n}">${k}</button>`).join('')}</div>`;
 }
+function hallenStellen(ziel) { ziel.dataset.halle = kalenderHalle; ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => { const an = k.dataset.kalenderHalle === kalenderHalle; k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); }); }
 function hallenBinden(ziel) {
-  const stellen = () => { ziel.dataset.halle = kalenderHalle; ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => { const an = k.dataset.kalenderHalle === kalenderHalle; k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); }); };
-  ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => k.addEventListener('click', () => { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; stellen(); }));
-  stellen();
+  ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => k.addEventListener('click', () => { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; hallenStellen(ziel); }));
+  hallenStellen(ziel);
 }

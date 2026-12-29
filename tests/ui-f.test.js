@@ -205,7 +205,7 @@ async function testPdf() {
 
     // 6c) Termine ab 1. September
     await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
-    await page.goto('http://localhost:8770/#termine'); await page.reload();
+    await page.goto('http://localhost:8770/#termine'); await page.reload(); await page.click('[data-sicht=liste]');
     await page.waitForSelector('#zeitstrahl');
     await page.click('[data-anfang]');
     await page.waitForFunction(() => terminVoll && !vollLaden.laeuft && document.getElementById('zeitstrahl'));

@@ -13,7 +13,7 @@
  *   text    – Erklärung im Fenster (auch als Funktion (benutzer) => Text)
  *   klick   – true = Learning by doing: weiter geht es erst, wenn man selbst auf das Hervorgehobene tippt
  *   bis     – weiter geht es, sobald dieses Element da ist (z. B. nach dem Gedrückthalten)
- *   sicht / sichtSonst – Terminansicht, die der Schritt braucht (liste, tag, woche, monat) / nur falls das Ziel sonst fehlt
+ *   sicht / sichtSonst – Terminansicht, die der Schritt braucht (liste, heute, woche, monat) / nur falls das Ziel sonst fehlt
  *   wennDa  – Schritt auslassen, wenn es gerade nichts zu zeigen gibt
  * Den Weg (Menü, Ansicht, Stapel, Reiter) nie als eigenen Schritt schreiben: dorthin führt der Finger von selbst.
  * tests/ui-zp.test.js geht jede Tour durch.
@@ -29,7 +29,7 @@ const TUT_KAPITEL = [
 ];
 
 // Training zum Antippen: zuerst ein kommendes, das stattfindet (Liste, dann Tag/Woche), sonst irgendeines
-const TOUR_TRAINING = '.tk[data-termin]:not(.tk-alt):not(.tk-aus), .wr-block:not(.tk-aus), .tk[data-termin], .wr-block';
+const TOUR_TRAINING = '.tk[data-termin]:not(.tk-alt):not(.tk-aus), .kal-block:not(.tk-aus), .tk[data-termin], .kal-block';
 
 const THEMEN = [
   // ── Grundlagen ──
@@ -38,7 +38,7 @@ const THEMEN = [
     text: ['Beim ersten Anmelden fragt die App, wem die E-Mail-Adresse gehört: <strong>Mama, Papa oder mir selbst</strong>. Eltern nennen dann ihr Kind. Die App prüft, ob es unter dieser Adresse angemeldet ist.',
       'Mama und Papa haben zwei Ansichten: <strong>Fan</strong> (Spiele, Livestreams, Instagram) und die Ansicht mit dem <strong>Namen des Kindes</strong> (Termine, zu- und absagen, Beitrag, Trikot).',
       'Ist dein Kind mit einer anderen Adresse angemeldet, geht eine Anfrage an den Obmann. Alles noch einmal: oben auf <strong>„Einführung nochmal starten“</strong>.'],
-    tour: [{ seite: 'termine', ziel: TOUR_TRAINING + ', [data-sicht="liste"]', text: () => ein('Hier stehen alle Termine. Antippen zeigt Ort, Zeit und wer kommt.', 'All dates are here. Tap one to see place, time and who is coming.') },
+    tour: [{ seite: 'termine', sichtSonst: 'liste', ziel: TOUR_TRAINING + ', [data-sicht="liste"]', text: () => ein('Hier stehen alle Termine. Antippen zeigt Ort, Zeit und wer kommt.', 'All dates are here. Tap one to see place, time and who is coming.') },
       { seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: () => ein('Ein Tipp genügt: „Dabei“ oder „Nicht dabei“. Bei „Automatisch dabei“ musst du nur absagen.', 'One tap is enough: “I’m in” or “Can’t make it”. If it says you’re in automatically, you only need to decline.') },
       { seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: () => ein('Bei „Nicht dabei“ tippst du noch auf den Grund. In den letzten 12 Stunden ist er Pflicht.', 'When you decline, also tap the reason. In the last 12 hours it is required.') },
       { ziel: '#ansichtStapel, #ansichtLeiste .umschalter', wennDa: true, text: (b) => (elternRein(b) ? ein(`Hier wechselst du: „Fan“ bist du selbst, unter „${esc(ansichtName(b, 'spieler'))}“ sagst du zu oder ab.`, `Switch here: “Fan” is you, the other button is for accepting and declining for ${esc(b.eltern.kinder.map((k) => k.vorname).join(', '))}.`) : ein('Hier wechselst du die Ansicht.', 'Switch between your views here.')) },
@@ -75,7 +75,7 @@ const THEMEN = [
       '<strong>Kurz tippen</strong> öffnet den zuletzt genutzten Reiter des Stapels – sein Name steht unter dem Symbol.',
       '<strong>Gedrückt halten und seitlich ziehen</strong>: Die Glas-Linse wandert über die Stapel, darüber blättert ein Kartenstapel mit ihrem Inhalt mit (die vorderste Karte wandert seitlich nach hinten). Loslassen öffnet den Stapel unter dem Finger, nach oben wegziehen bricht ab. Bei der Reiter-Leiste oben geht es genauso, dort liegt der Kartenstapel mit den Reitern darunter.',
       '<strong>In der Mitte des Bildschirms nach links oder rechts wischen</strong> blättert zum nächsten bzw. vorigen Reiter des aktiven Stapels. Oben zeigt eine kleine Reiter-Leiste, wo du bist – antippen springt direkt hin. Am PC drehen die Pfeiltasten den Stapel weiter.',
-      'Wo die Seite selbst seitlich wischt (Update-Karten, Wochenansicht), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
+      'Wo die Seite selbst seitlich wischt (z. B. Update-Karten), gilt dort dieses Wischen – daneben blätterst du die Reiter.',
       'Von links nach rechts – Mitglied: Updates · Verein · Kalender · Buffet. Trainer:in: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Sondertrainings, Anwesenheit) · Team (Kader, Trikot) · Abrechnung (PRAE, Beleg). Obmann: Updates · Verein · Kalender (Termine, Spieltage, Buffet, Ferienplan, Hallen) · Mitglieder (Mitglieder, Anwesenheit, Trikot) · Finanzen. Kassier: Updates · Verein · Kassa. Fan: Updates · Verein · Kalender (nur Spiele). Das <strong>Profil</strong> öffnest du in jeder Ansicht mit deinem Profilbild oben.',
       'Die App lädt die Reiter <strong>vorab im Hintergrund</strong>: Mitglied, Trainer:in und Kassier gleich nach dem Start alle, die Obmann-Ansicht immer den Stapel, in dem du gerade bist. Beim Antippen sind die Daten dann meist schon da.',
       '<strong>Updates</strong>: Neue Funktionen stehen dort 3 Tage lang als Karten – so viele Punkte, so viele Neuheiten. Auf der Karte seitlich wischen dreht sie wie einen Würfel weiter, nach unten wischen scrollt ganz normal die Seite.'],
@@ -124,11 +124,15 @@ const THEMEN = [
       { seite: 'fanshop', ziel: '#shopWahl', text: 'Hier wechselst du die Edition.' },
       { seite: 'fanshop', ziel: '#fsRaster .fs-oeffnen', text: 'Tipp auf ein Bild öffnet den Artikel.' },
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
-  { id: 'zoom', kapitel: 'grund', titel: 'Kalender vergrößern (gedrückt halten)', seiten: [],
-    text: ['In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
+  { id: 'zoom', kapitel: 'grund', titel: 'Woche und Monat im Querformat', seiten: [],
+    text: ['Im Reiter <strong>Termine</strong> füllen <strong>Woche</strong> und <strong>Monat</strong> den ganzen Bildschirm im Querformat, dreh das Handy dazu einfach zur Seite. Steht das Bild auf dem Kopf, tippe auf den Knopf mit den zwei Pfeilen.',
+      'Oben blätterst du mit ‹ und ›, <strong>Heute</strong> springt zum heutigen Tag. <strong>‹ Zurück</strong> links oben bringt dich dorthin, woher du gekommen bist.',
+      'Im <strong>Monat</strong> stehen links die Kalenderwochen: Antippen öffnet diese Woche, ‹ Zurück führt wieder in den Monat. Tipp auf einen Tag zeigt alle seine Termine. Ist kein Platz für alle Termine, steht z. B. „+2“ dabei.',
+      'In der <strong>Woche</strong> öffnet ein Tipp das Training. Halle antippen (VSE, MSE, VSK): Ihre Termine stehen vorne, die anderen grau dahinter.',
+      'In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
       'In der <strong>Monatsansicht</strong> einen Tag gedrückt halten: alle Trainings dieses Tages im Detail.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
-    tour: [{ seite: 'termine', sicht: 'woche', ziel: '.wr-block', bis: '.kz-dialog[open]', text: 'Halte dieses Training kurz gedrückt, dann erscheint es groß.' },
-      { ziel: '.kz-dialog .kz-liste', text: 'Hier stehen Zeit, Ort, Trainer:innen und Zusagen. Ein Tipp daneben schließt es wieder.' }] },
+    tour: [{ seite: 'termine', sicht: 'woche', ziel: '.kal-block', bis: '.kal-zoom', text: 'Halte dieses Training kurz gedrückt, dann erscheint es groß.' },
+      { ziel: '.kal-zoom .kz-liste', text: 'Hier stehen Zeit, Ort, Trainer:innen und Zusagen. Ein Tipp daneben schließt es wieder.' }] },
   { id: 'zeitstrahl', kapitel: 'grund', titel: 'Zeitstrahl: durch die Saison springen', seiten: [],
     text: ['Reiter <strong>Termine</strong> → Ansicht <strong>Liste</strong>: Der Zeitstrahl geht vom 1. September bis zum 31. August. <strong>Heute</strong> ist ein Regler: Zieh ihn nach links oder rechts, dann läuft die Liste mit. Ganz oben steht der Termin, der dem Regler am nächsten ist, und auf dem Regler sein Datum.',
       'Der <strong>Knopf links</strong> springt zum Anfang der Saison und zeigt alle Termine bis heute. Der <strong>Knopf rechts</strong> springt zum letzten Termin der Saison.',
@@ -197,13 +201,13 @@ const THEMEN = [
 
   // ── Trainer:in ──
   { id: 'hallenwahl', kapitel: 'grund', titel: 'Kalender: eine Halle hervorheben', seiten: ['termine'],
-    text: ['Über dem Kalender stehen <strong>VSE</strong> (VS Eugendorf), <strong>MSE</strong> (MS Eugendorf) und <strong>VSK</strong> (VS Kraiwiesen). Tippst du eine Halle an, bleiben ihre Termine farbig und alle anderen werden grau. Noch einmal antippen zeigt wieder alles.',
-      'Das geht in Liste, Tag, Woche und Monat.'],
+    text: ['Über den Terminen stehen <strong>VSE</strong> (VS Eugendorf), <strong>MSE</strong> (MS Eugendorf) und <strong>VSK</strong> (VS Kraiwiesen). Tippst du eine Halle an, bleiben ihre Termine farbig und alle anderen werden grau. Noch einmal antippen zeigt wieder alles.',
+      'Das geht in Liste, Heute, Woche und Monat.'],
     tour: [{ seite: 'termine', ziel: '.hallen-leiste', text: 'Halle antippen: Ihre Termine bleiben farbig, der Rest wird grau. Nochmal antippen zeigt wieder alles.' }] },
-  { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
-    text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
-      'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Tag, Woche oder Monat – wie du magst.' }] },
+  { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Heute, Woche, Monat', seiten: ['termine'],
+    text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Heute, Woche und Monat wechseln. Beim Öffnen steht dort immer <strong>Heute</strong> mit den Terminen von heute.',
+      '<strong>Woche</strong> und <strong>Monat</strong> öffnen sich groß im Querformat. Ein Tipp auf die Kalenderwoche im Monat öffnet diese Woche, „‹ Zurück“ führt wieder zurück. In den Blöcken der Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl, wenn genug Platz ist.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Heute, Woche oder Monat – wie du magst.' }] },
   { id: 't-umtragen', kapitel: 'trainer', titel: 'Zu- und Absagen eintragen (ziehen)', seiten: [],
     text: ['Im Termin stehen unter den Zusagen die Absagen und darunter alle aus dem Kader, die noch <strong>ohne Antwort</strong> sind. Gibt dir z. B. ein Elternteil Bescheid, trägst du es selbst ein: Bild <strong>gedrückt halten</strong> und zu <strong>„Zusagen“</strong> oder <strong>„Absagen“</strong> ziehen, zurück genauso. Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
       'Die Person bekommt eine Nachricht, und die Änderung wird mit deinem Namen protokolliert (Tab „App-Protokoll“ in der Obmann-Datei). Der Obmann kann das bei allen Trainings.',
@@ -225,13 +229,13 @@ const THEMEN = [
       'Kannst du nicht, wählst du im Termin <strong>Ersatz</strong> oder sagst das Training ab. Neue Ferientrainings trägt der Obmann ein.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne dein Ferientraining in der Liste. Rechts oben erscheint der Stift ✏️.' }] },
   { id: 't-teamevent', kapitel: 'trainer', titel: 'Teamevent anlegen', seiten: [],
-    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht unter Liste/Tag/Woche/Monat der Knopf <strong>„+ Teamevent“</strong>. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig. Alle Mitglieder und Haupttrainer:innen der gewählten Kader bekommen sofort eine Einladung aufs Handy, wenn sie Benachrichtigungen eingeschaltet haben.',
+    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) tippst du auf <strong>„+ Termin“</strong> und wählst <strong>Teamevent</strong>. In Woche und Monat ist es das runde Plus oben. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig. Alle Mitglieder und Haupttrainer:innen der gewählten Kader bekommen sofort eine Einladung aufs Handy, wenn sie Benachrichtigungen eingeschaltet haben.',
       'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Spielst du selbst in einem der Kader, geht das auch in der Traineransicht. Stunden für die PRAE entstehen dadurch keine.',
       'Im Teamevent siehst du Zusagen, Absagen und alle <strong>ohne Antwort</strong>. Gibt dir jemand Bescheid, hältst du das Bild gedrückt und ziehst es zu „Zusagen“ oder „Absagen“.',
       'Ändern oder löschen: Teamevent öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, und der Obmann. Kommt dabei ein Kader dazu, wird nur dieser neu eingeladen.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#teameventPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#terminPlus', text: 'Hier legst du ein Teamevent für deine Kader an.' }] },
   { id: 't-mixed', kapitel: 'trainer', titel: 'Termin anlegen: Training oder Spieltag', seiten: [],
-    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht direkt unter „+ Teamevent“ der Knopf <strong>„+ Termin“</strong>. Zuerst wählst du <strong>Training</strong> oder <strong>Spieltag</strong>. Mit „Training“ legst du ein Training für jeden Kader aus dem Tab „Trainings“ an, auch für Mixed und Hobby Kraiwiesen: Training, Tag, Uhrzeit und Halle wählen, Trainer:innen und Kader anhaken und <strong>Eintragen</strong>. Es steht danach auch bei den Spieler:innen dieser Kader.',
+    text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) steht über den Terminen der Knopf <strong>„+ Termin“</strong>, in Woche und Monat das runde Plus oben. Zuerst wählst du <strong>Training</strong>, <strong>Spieltag</strong> oder <strong>Teamevent</strong>. Mit „Training“ legst du ein Training für jeden Kader aus dem Tab „Trainings“ an, auch für Mixed und Hobby Kraiwiesen: Training, Tag, Uhrzeit und Halle wählen, Trainer:innen und Kader anhaken und <strong>Eintragen</strong>. Es steht danach auch bei den Spieler:innen dieser Kader.',
       '<strong>Spieltag:</strong> Tag wählen, <strong>Heimspiel</strong> (VS oder MS Eugendorf) oder <strong>Auswärts</strong> mit dem Ort, dazu Spielbeginn, Treffpunkt und Kader, wenn du magst auch Gegner und Bezeichnung. Ein Spieltag ist immer einmalig. Spieltage bezahlter Kader bestätigt der Obmann, bis dahin stehen sie grau im Kalender. Der Spieltag steht danach bei den Terminen, im Reiter Spieltage und bei Heimspielen auch bei Events und im Buffet.',
       '<strong>Mehrere Kader gemeinsam:</strong> Du kannst beliebig viele Kader anhaken, auch aus verschiedenen Trainings, z. B. 2LL Mixed und Hobby Kraiwiesen. Der Termin heißt wie das oben gewählte Training, gilt aber nur für die Mitglieder der angehakten Kader. Ist ein bezahlter Kader dabei, zählt dessen Training: Der Obmann bestätigt, und die Stunden kommen einmal in die PRAE.',
       '<strong>Der Obmann bestätigt</strong> Termine bezahlter Kader und alle Serien. Frag vorher bei ihm nach, ob die Halle frei ist, und tippe dann auf <strong>Beim Obmann anfragen</strong>. Er bekommt eine Nachricht, prüft und bestätigt. Bis dahin steht der Termin grau mit dem Siegel „Nicht freigegeben“ im Kalender, Zu- und Absagen gehen noch nicht. Nach der Bestätigung bekommen du und der betroffene Kader eine Nachricht. Oben im Reiter Termine siehst du deine Anfragen und kannst sie zurückziehen. Einzelne Termine für Mixed und Hobby Kraiwiesen gelten sofort.',
@@ -241,7 +245,7 @@ const THEMEN = [
       'Bei Mixed und Hobby Kraiwiesen hakst du unter <strong>Trainer:innen 🔑</strong> an, wer den Hallenschlüssel hat, eine oder mehrere Personen. Sie stehen gleichberechtigt mit 🔑 im Termin und können ihn absagen. Hakst du bei Mixed niemanden an, wählst du darunter eine Haupttrainerin oder einen Haupttrainer. Stehen bei einem Mixed-Training im Tab „Trainings“ mehrere Haupttrainer:innen, sieht man alle im Termin, und jede davon kann absagen oder eine Vertretung eintragen.',
       'Termine gehen bis zum Saisonende (31. August). An <strong>Feiertagen</strong> gehen nur einzelne Termine für Erwachsenengruppen: Mixed, Hobby Mixed, Hobby Kraiwiesen, U20, 1LLD, 2LLD und 3LLD. Ist zur selben Zeit die Halle belegt, jemand eingeteilt oder der Kader schon dran, lehnt die App den Termin ab und nennt den Grund.',
       'Einzelnen Termin ändern oder löschen: Training öffnen und oben auf den Stift ✏️ tippen. Das kann, wer es angelegt hat, die Haupttrainerin bzw. der Haupttrainer, Trainer:innen mit 🔑 und der Obmann, bei Mixed auch das Mixed-Team untereinander. Änderungen bei bezahlten Kadern bestätigt wieder der Obmann, dann ziehen die Stunden in der PRAE mit. Ist schon eine Vertretung eingetragen, diese zuerst im Termin entfernen.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#mixedPlus', text: 'Hier legst du ein Training (einzeln oder als Serie) oder einen Spieltag an.' }] },
+    tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '#terminPlus', text: 'Hier legst du ein Training (einzeln oder als Serie) oder einen Spieltag an.' }] },
   { id: 't-regeln', kapitel: 'trainer', titel: 'Trainingsregeln: Mindestteilnehmer, Frist, Ampel', seiten: [],
     text: ['Termine → Karte <strong>Trainingsregeln</strong>: Mindestteilnehmer (Pflicht), <strong>Absage nur mit Begründung</strong> ja/nein (Pflicht), Maximum (optional), Anmeldefrist in Stunden, Spätmeldungen je Semester, Erinnerung an die Mitglieder, „automatisch absagen“.',
       'Beim ersten Öffnen fragt die <strong>Einrichtung</strong> das für jedes deiner Trainings ab, dazu, ob dein Kader zusagen oder absagen muss – dazu freiwillig Profilbild, Benachrichtigungen und Kalender-Abo.',
@@ -565,7 +569,7 @@ function tourWeg(s) {
       return { el: null, text: '' };
     }
   }
-  // Liste/Tag/Woche/Monat: nur umstellen lassen, wenn der Schritt es braucht (sicht) bzw. dort nichts zum Tippen ist (sichtSonst)
+  // Liste/Heute/Woche/Monat: nur umstellen lassen, wenn der Schritt es braucht (sicht) bzw. dort nichts zum Tippen ist (sichtSonst)
   const sicht = s.sicht || (s.sichtSonst && !tourZiel(s.ziel) ? s.sichtSonst : '');
   if (sicht && terminSicht() !== sicht) {
     const k = tourZiel(`[data-sicht="${sicht}"]`);
@@ -646,6 +650,7 @@ function tourFertig() {
     const erledigt = lesenJson('usce.tutorial.erledigt') || [];
     if (erledigt.indexOf(t.id) < 0) { erledigt.push(t.id); schreiben('usce.tutorial.erledigt', JSON.stringify(erledigt)); }
   }
+  kalenderWeg();   // Woche oder Monat im Querformat
   const d = document.querySelector('dialog[open]');
   if (d) { const zu = d.querySelector('.fb-zu'); if (zu) zu.click(); else d.close(); }
   if (typeof menueOeffnen === 'function') menueOeffnen(false);
@@ -813,7 +818,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.132', woche: '2026-12-28', punkte: [
+  { version: '0.9.133', woche: '2026-12-28', punkte: [
+    { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Mit VSE, MSE und VSK hebst du eine Halle hervor. Ihre Termine bleiben farbig, alle anderen werden grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
@@ -855,7 +861,7 @@ const NEU_IN = [
     { kapitel: 'trainer', text: 'Sagst du ein Training ab, bekommen jetzt auch alle Spieler:innen der Gruppe eine Nachricht. Wer noch nicht geantwortet hat, wird am Nachmittag vor der Anmeldefrist erinnert. Abschalten kannst du das in den Trainingsregeln.', thema: 't-regeln' },
     { kapitel: 'trainer', text: 'Du kannst nicht? Im Termin auf „Ich kann nicht: Vertretung suchen“ tippen. Alle freien Trainer:innen werden gefragt, die erste Zusage wird eingetragen.', thema: 't-absagen' },
     { kapitel: 'trainer', text: 'Späte Absagen gehen jetzt in allen Kadern nur mit Begründung, wenn die Person angemeldet war und es weniger als 12 Stunden bis zum Training sind. Den Grund siehst du im Termin.', thema: 't-regeln' },
-    { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
+    { kapitel: 'trainer', text: 'Neu: Lege im Reiter Termine mit „+ Termin“ und „Teamevent“ eigene Termine an, z. B. eine Weihnachtsfeier. Du wählst einen oder mehrere Kader, der Ort ist optional. Die Kader bekommen gleich eine Einladung als Benachrichtigung.', thema: 't-teamevent' },
     { kapitel: 'trainer', text: 'Zu- und Absagen direkt in der Ansicht Trainer: Bei Gruppen, in denen du selbst spielst, stehen die Knöpfe jetzt auch dort.', thema: 't-teamevent' },
     { kapitel: 'trainer', text: 'Ferientrainings: Bist du Haupttrainer:in, änderst du Ort und Uhrzeit jetzt selbst. Termin öffnen und oben rechts auf ✏️ tippen.', thema: 't-ferien' },
     { kapitel: 'trainer', text: 'Neu für Haupttrainer:innen: Du entscheidest, ob dein Kader aktiv zusagen oder nur aktiv absagen muss. Schalter im Menü ☰, gilt auch für neue Termine.', thema: 't-standard' },

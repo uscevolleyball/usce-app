@@ -56,31 +56,24 @@ async function seite(browser, opt, b, init) {
     durchgefuehrt = false;
     // 1) Trainer: Woche mit 3 Tagen, Tagesansicht per Tipp, Monat → Tag
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
-    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.terminsicht', 'woche'); });
+    await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8791/#termine'); await page.reload();
-    await page.waitForSelector('.wr-wisch .wr-spalte');
-    const w = await page.evaluate(() => { const s = document.querySelector('.wr-wisch'), sp = s.querySelector('.wr-spalte'); return { sicht: s.clientWidth, spalte: sp.getBoundingClientRect().width, breit: s.scrollWidth }; });
-    if (name === 'iphone') {
-      ok(w.breit > w.sicht + 20, name + ': Woche ist breiter als der Bildschirm (wischbar)');
-      ok(w.spalte > w.sicht / 4.2 && w.spalte < w.sicht / 2.5, name + ': etwa 3 Tage sichtbar (' + Math.round(w.spalte) + ' von ' + w.sicht + ' px)');
-    } else ok(w.breit <= w.sicht + 2, name + ': am großen Bildschirm ganze Woche sichtbar');
-    await page.screenshot({ path: `${OUT}/${name}-woche3.png` });
-    await page.click(`.wr-spalte[data-iso="${iso(2)}"] [data-tag-oeffnen]`);
-    await page.waitForSelector('.wr-raster-tag, [data-sicht-zurueck]');
-    ok(await page.evaluate(() => localStorage.getItem('usce.terminsicht') === 'tag'), name + ': Tipp auf Wochentag öffnet Tagesansicht');
-    ok(await page.$('.wr-raster-tag .wr-block') !== null, name + ': Tagesansicht zeigt den Termin des Tages');
+    await page.click('[data-sicht=woche]'); await page.waitForSelector('.kal-woche');
+    ok(await page.$eval('.kal-woche', (e) => e.scrollWidth <= e.clientWidth + 1), name + ': ganze Woche sichtbar');
+    await page.click(`[data-kal-tag="${iso(2)}"]`).catch(() => {});
+    if (!(await page.$('.kal-zoom'))) { await page.click('[data-kal-blaettern="1"]'); await page.click(`[data-kal-tag="${iso(2)}"]`); }
+    ok(await page.$('.kal-zoom .kz-karte') !== null, name + ': Tipp auf Wochentag zeigt den Termin des Tages');
     await page.screenshot({ path: `${OUT}/${name}-tag.png` });
-    await page.click('[data-sicht-zurueck]');
-    await page.waitForSelector('.wr-wisch');
-    ok(await page.evaluate(() => localStorage.getItem('usce.terminsicht') === 'woche'), name + ': Zurück führt in die Woche');
-    await page.click('[data-sicht="monat"]');
-    await page.waitForSelector(`.mb-zelle[data-tag-oeffnen="${iso(3)}"]`);
-    await page.click(`.mb-zelle[data-tag-oeffnen="${iso(3)}"]`, { position: { x: 6, y: 6 } });
-    await page.waitForSelector('[data-sicht-zurueck]');
-    ok(await page.evaluate(() => localStorage.getItem('usce.terminsicht') === 'tag'), name + ': Tipp auf Monatstag öffnet Tagesansicht');
-    await page.click('[data-sicht-zurueck]');
-    await page.waitForSelector('.mb-zelle');
-    ok(true, name + ': Zurück führt in den Monat');
+    await page.click('.kal-zoom [data-m-zu]');
+    ok(!(await page.$('.kal-zoom')) && await page.$('.kal-woche') !== null, name + ': Schließen führt in die Woche');
+    await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
+    await page.click('[data-sicht="monat"]'); await page.waitForSelector('.kal-monat');
+    if (!(await page.$(`.kal-zelle[data-kal-tag="${iso(3)}"]`))) await page.click('[data-kal-blaettern="1"]');
+    await page.click(`.kal-zelle[data-kal-tag="${iso(3)}"]`);
+    ok(await page.$('.kal-zoom') !== null, name + ': Tipp auf Monatstag zeigt den Tag');
+    await page.click('.kal-zoom [data-m-zu]');
+    ok(await page.$('.kal-monat') !== null, name + ': Schließen führt in den Monat');
+    await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
     // 2) abgesagter vergangener Termin → durchgeführt
     await page.evaluate(() => { location.hash = '#termine/x'; });
     await page.waitForSelector('form.durchgefuehrt button');

@@ -57,7 +57,7 @@ async function variante(browser, t, opt) {
   for (const ansicht of ['trainer', 'spieler', 'obmann']) {
     warten = 0; kaputt = false;
     const { p, ctx, fehler } = await seite(browser, opt, P(['obmann', 'trainer', 'spieler']), ansicht, '#termine'), T = t + '/' + ansicht;
-    await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); await foto(p, ansicht + '-1-start');
+    await p.click('[data-sicht=liste]'); await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); await foto(p, ansicht + '-1-start');
     let l = await lage(p); const soll = tage(SB.von, iso(0)) / SAISON;
     ok(l.text === 'Heute' && Math.abs(l.p - soll) < 0.02 && Math.abs(l.mitte) < 1.5 && l.ueber, `${T}: Regler steht auf Heute (${l.p.toFixed(3)} / ${soll.toFixed(3)})`);
     ok(l.alle[0] === iso(1) && !l.ausDa, T + ': Liste beginnt heute, Vergangenes zu');
@@ -107,11 +107,11 @@ async function variante(browser, t, opt) {
     // Ausblenden
     await p.evaluate(() => document.getElementById('vergangenesAus').click()); await ruhe(p); n = await lage(p); ok(!n.ausDa && n.alle[0] === iso(1) && n.text === 'Heute' && n.oben === iso(1), T + ': Vergangenes ausgeblendet');
     // andere Ansichten behalten ihren Heute-Knopf; Neustart beginnt wieder kurz
-    await p.evaluate(() => document.querySelector('[data-sicht=woche]').click()); ok(await p.locator('.sicht-zeile [data-heute]').count() === 1 && !(await p.$('#zeitstrahl')), T + ': Woche unverändert');
-    await p.evaluate(() => document.querySelector('[data-sicht=liste]').click()); aufrufe.length = 0; await p.reload(); await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); ok(!aufrufe.some((a) => a.bisEnde) && (await lage(p)).text === 'Heute', T + ': Neustart lädt nur den kurzen Zeitraum');
+    await p.evaluate(() => document.querySelector('[data-sicht=woche]').click()); ok(await p.locator('.kal-dialog [data-kal-heute]').count() === 1, T + ': Woche mit eigenem Heute-Knopf'); await p.click('[data-kal-zurueck]'); await p.waitForSelector('.kal-dialog', { state: 'detached' });
+    await p.evaluate(() => document.querySelector('[data-sicht=liste]').click()); aufrufe.length = 0; await p.reload(); await p.click('[data-sicht=liste]'); await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); ok(!aufrufe.some((a) => a.bisEnde) && (await lage(p)).text === 'Heute', T + ': Neustart lädt nur den kurzen Zeitraum');
     // Anfang direkt nach dem Öffnen: springt nach dem Laden; Serverfehler: Meldung, Liste bleibt
     await p.click('[data-anfang]'); await fertig(p); await ruhe(p); ok((await lage(p)).oben === SB.von, T + ': Anfang springt nach dem Laden');
-    await p.reload(); await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); kaputt = true; await p.click('[data-ende]'); await p.waitForSelector('.kurz-meldung.fehler'); ok((await lage(p)).alle.length > 10 && await p.evaluate(() => !terminVoll), T + ': Fehler beim Laden, Liste bleibt');
+    await p.reload(); await p.click('[data-sicht=liste]'); await p.waitForSelector('#zeitstrahl'); await p.waitForTimeout(300); kaputt = true; await p.click('[data-ende]'); await p.waitForSelector('.kurz-meldung.fehler'); ok((await lage(p)).alle.length > 10 && await p.evaluate(() => !terminVoll), T + ': Fehler beim Laden, Liste bleibt');
     ok(!fehler.length, T + ': keine Skriptfehler ' + fehler.join(' | ')); await ctx.close();
   }
 }

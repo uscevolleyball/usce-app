@@ -46,8 +46,8 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
     };
     let s = await auf(true), p = s.page;
     const meldung = (re) => p.waitForFunction((q) => new RegExp(q).test(document.querySelector('.fe-dialog .meldung').textContent), re), gespeichert = () => s.aufrufe.filter((x) => x.aktion === 'teameventSpeichern');
-    await p.goto(URL0 + '#termine'); await p.waitForSelector('#teameventPlus'); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/zza-${name}-kalender.png` });
-    await p.click('#teameventPlus'); await p.waitForSelector('#formTeamevent');
+    await p.goto(URL0 + '#termine'); await p.click('[data-sicht=liste]'); await p.waitForSelector('#terminPlus'); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/zza-${name}-kalender.png` });
+    await p.click('#terminPlus'); await p.waitForSelector('#formTeamevent');
     ok(await p.$$eval('#formTeamevent [name=kader]', (l) => l.length === 10 && l[0].value === 'U18' && l[1].value === 'Kleinfeld' && !l.some((x) => x.checked)), `${name}: alle Kader, eigene zuerst`);
     await p.click('.fe-speichern'); await meldung('Beschreibung'); await p.fill('[name=beschreibung]', 'Weihnachtsfeier');
     await p.click('.fe-speichern'); await meldung('Tag wählen'); await p.fill('[name=datum]', '2027-01-08');
@@ -94,16 +94,16 @@ const TRAINING = { id: 'r1', datum: '2027-01-14', tag: 'Do', beginn: '18:00', en
     await p.click('[data-ev="1"]'); g = await geteilt(); ok(/👥 U18\n\nZu- oder absagen.*V%7CN9$/s.test(g), `${name}: Event aus der Liste geteilt`);
     await p.goto(URL0 + '#termine/' + encodeURIComponent(id)); await p.waitForSelector('.td-stift');
     await p.click('.td-stift'); await p.click('[data-te-weg]'); ok(!s.aufrufe.some((x) => x.aktion === 'teameventLoeschen'), `${name}: Löschen fragt nach`);
-    await p.click('[data-te-weg]'); await p.waitForFunction(() => location.hash === '#termine' && document.querySelector('[data-termin="r1"]') && !document.querySelector('[data-termin^="V|"]')); ok(true, `${name}: gelöscht`);
+    await p.click('[data-te-weg]'); await p.waitForFunction(() => location.hash === '#termine'); await p.click('[data-sicht=liste]'); await p.waitForFunction(() => document.querySelector('[data-termin="r1"]') && !document.querySelector('[data-termin^="V|"]')); ok(true, `${name}: gelöscht`);
     // weit in der Zukunft: Die ganze Saison wird nachgeladen, das neue Teamevent ist zu sehen
-    await p.click('#teameventPlus'); await p.fill('[name=beschreibung]', 'Grillfest'); await p.fill('[name=datum]', '2027-06-25'); await p.check('#formTeamevent [name=kader][value="U18"]'); await p.click('.fe-speichern');
+    await p.click('#terminPlus'); await p.fill('[name=beschreibung]', 'Grillfest'); await p.fill('[name=datum]', '2027-06-25'); await p.check('#formTeamevent [name=kader][value="U18"]'); await p.click('.fe-speichern');
     await p.waitForFunction(() => /Grillfest/.test(document.querySelector('#termineListe').textContent)); ok(!s.fehler.length, `${name}: Juni-Termin sichtbar, keine JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
     // Anmeldung über einen geteilten Link: danach gleich beim Termin
     s = await auf(false); await s.page.goto(URL0); await s.page.evaluate(() => { localStorage.removeItem('usce.token'); localStorage.setItem('usce.token', ''); }); await s.page.goto(URL0 + '?geteilt=1#termine/r1');
     if (name !== 'pc') await s.page.click('[data-link-weiter]');
     await s.page.fill('#eingabeEmail', 'b@x.at'); await s.page.press('#eingabeEmail', 'Enter'); await s.page.fill('#eingabeCode', '123456'); await s.page.press('#eingabeCode', 'Enter');
     await s.page.waitForFunction(() => location.hash === '#termine/r1' && /18:00 – 20:00/.test((document.querySelector('.td') || {}).textContent || '')); ok(!s.fehler.length, `${name}: nach der Anmeldung beim Termin ${s.fehler.join()}`); await s.zu();
-    s = await auf(false); await s.page.goto(URL0 + '#termine'); await s.page.waitForSelector('[data-termin="r1"]'); ok(!(await s.page.$('#teameventPlus')) && !s.fehler.length, `${name}: ohne Recht kein Knopf`); await s.zu();
+    s = await auf(false); await s.page.goto(URL0 + '#termine'); await s.page.click('[data-sicht=liste]'); await s.page.waitForSelector('[data-termin="r1"]'); ok(!(await s.page.$('#terminPlus')) && !s.fehler.length, `${name}: ohne Recht kein Knopf`); await s.zu();
   }));
   await browser.close(); srv.close();
 })().catch((e) => { console.error(e); process.exit(1); });

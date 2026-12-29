@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.132';
+const APP_VERSION = '0.9.133';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1770,6 +1770,7 @@ function seiteZeichnen() {
     ? '<section class="karte karte-hinweis"><p class="hinweis">Nur ansehen – Änderungen in der Obmann-Ansicht macht der Obmann.</p></section>' : '')
     + unterLeisteHtml(benutzer, name) + SEITEN[name].zeichnen(benutzer);
   unterLeisteBinden();
+  kalenderSeite(name);   // 0.9.133
   $('seite').dataset.seite = name;
   window.scrollTo(0, 0);
   if (SEITEN[name].laden) SEITEN[name].laden(benutzer);
@@ -2406,6 +2407,7 @@ async function schreibAnfrage(form, aktion, daten, danach, wartezeit = 60000) {
 
 /** Kurze Meldung unten am Bildschirm – für Antworten, die erst kommen, wenn man schon weitergeblättert hat. Antippen schließt sie. */
 function kurzMeldung(text, fehler) {
+  if (kalOffen) { kalOffen.melden(text, fehler); return; }   // 0.9.133: Woche/Monat liegt darüber, die Meldung wäre dahinter
   document.querySelectorAll('.kurz-meldung').forEach((x) => x.remove());
   const m = document.createElement('button');
   m.type = 'button'; m.className = 'kurz-meldung' + (fehler ? ' fehler' : ''); m.setAttribute('role', fehler ? 'alert' : 'status'); m.textContent = text;
@@ -2599,7 +2601,7 @@ async function vollLaden() {
   if (reglerZug) { listeNeu(); reglerStellen(schauZeigen(reglerZug) || reglerZug, saisonStelle(reglerZug)); return; }
   const ziel = reglerZiel; reglerZiel = '';
   termineZeichnenWennFrei();
-  if (ziel && !seitenZusatz && terminSicht() === 'liste') reglerStellen(zumTag(ziel) || ziel, saisonStelle(ziel));
+  if (ziel && !seitenZusatz && kalGrund === 'liste') reglerStellen(zumTag(ziel) || ziel, saisonStelle(ziel));
 }
 function springeZu(iso) {
   if (iso < isoVon(new Date())) vergangenesZeigen();
@@ -2668,20 +2670,18 @@ function termineAnfrage(b, kurz) {
   return { schluessel: 'termine' + zusatz, daten: { tage: 70, ...mehr } };
 }
 
-// ── Terminansicht: Liste, Woche, Monat (Wahl bleibt am Gerät) ──
+// ── Terminansicht: Liste und Heute auf der Seite, Woche und Monat im Querformat (0.9.133, kalender.js) ──
 
 let letzteTermine = null;
-const kalenderVersatz = { woche: 0, monat: 0 };
-let kalenderTag = '';
-const SICHTEN = { liste: 'Liste', tag: 'Tag', woche: 'Woche', monat: 'Monat' };   // 0.9.32: Tagesansicht
+const SICHTEN = { liste: 'Liste', heute: 'Heute', woche: 'Woche', monat: 'Monat' };
 let listenScroll = null;   // Scrollposition der Liste, wenn man in einen Termin springt
 
-function terminSicht() { const s = lesen('usce.terminsicht'); return SICHTEN[s] ? s : 'liste'; }
+/** Was gerade zu sehen ist: die oberste Ansicht im Querformat, sonst Heute oder Liste. */
+function terminSicht() { return kalOffen && kalStapel.length ? kalStapel[kalStapel.length - 1].art : kalGrund; }
 
 function sichtUmschalter(sicht) {
-  return `<div class="sicht-zeile"><div class="umschalter umschalter-klein sicht-umschalter" role="group" aria-label="Terminansicht">
-      ${Object.keys(SICHTEN).map((k) => `<button type="button" data-sicht="${k}" class="${k === sicht ? 'aktiv' : ''}" aria-pressed="${k === sicht}">${SICHTEN[k]}</button>`).join('')}
-    </div>${sicht === 'liste' ? '' : '<button type="button" class="heute-knopf" data-heute aria-label="Zu heute springen">Heute</button>'}</div>`;   // Liste: steht am Zeitstrahl
+  return `<div class="umschalter umschalter-klein sicht-umschalter" role="group" aria-label="Terminansicht">
+      ${Object.keys(SICHTEN).map((k) => `<button type="button" data-sicht="${k}" class="${k === sicht ? 'aktiv' : ''}" aria-pressed="${k === sicht}">${SICHTEN[k]}</button>`).join('')}</div>`;
 }
 
 /** Neu zeichnen aus den zuletzt geladenen Daten (Blättern, Ansicht wechseln) – ohne Server. */
@@ -2690,7 +2690,7 @@ let termineUnterwegs = 0, termineLauf = 0, terminMeldung = null;   // Änderunge
 /** Zieht, tippt oder wählt die Person gerade etwas? Dann nicht dazwischen neu zeichnen. */
 function terminBeschaeftigt() {
   const f = document.activeElement;
-  return !!document.querySelector('.um-geist, .glas-linse, .zs-mitte.zieht, dialog[open]:not(.link-frage), #seite .tw-liste:not([hidden]), #seite .tt-frage:not([hidden])')
+  return !!document.querySelector('.um-geist, .glas-linse, .zs-mitte.zieht, dialog[open]:not(.link-frage):not(.kal-dialog), #seite .tw-liste:not([hidden]), #seite .tt-frage:not([hidden])')
     || !!(f && f.closest && f.closest('#termineInhalt') && f.matches('textarea, select, input:not([type=checkbox]):not([type=radio])'));
 }
 function termineZeichnenWennFrei() {
@@ -2857,85 +2857,7 @@ function blockZahlen(t) {
   return `<span class="wr-zahlen"><b class="wr-zu" aria-label="${(z.zu || []).length} Zusagen">✓ ${(z.zu || []).length}</b><b class="wr-ab" aria-label="${(z.ab || []).length} Absagen">✗ ${(z.ab || []).length}</b></span>`;
 }
 
-/** Stundenraster für eine Reihe von Tagen (Woche oder einzelner Tag). */
-function stundenRaster(tage, tagKnopf) {
-  const heuteIso = isoVon(new Date());
-  let von = 16 * 60, bisMin = 20 * 60;
-  tage.forEach((w) => w.liste.forEach((t) => { const b = minuten(t.beginn), e = endeMinuten(t); if (b != null) von = Math.min(von, b); if (e != null) bisMin = Math.max(bisMin, e); }));
-  von = Math.floor(von / 60) * 60; bisMin = Math.ceil(bisMin / 60) * 60;
-  const PX = 1.1;   // Pixel je Minute
-  const hoehe = (bisMin - von) * PX;
-  const stunden = [];
-  for (let m = von; m < bisMin; m += 60) stunden.push(`<div class="wr-stunde" style="top:${(m - von) * PX}px">${m / 60}:00</div>`);
-  const spalten = tage.map((w) => {
-    const zeit = w.liste.filter((t) => minuten(t.beginn) != null).sort((x, y) => minuten(x.beginn) - minuten(y.beginn));
-    const ganz = w.liste.filter((t) => minuten(t.beginn) == null);
-    // Überlappungen nebeneinander (Bahnen)
-    const bahnEnde = [];
-    zeit.forEach((t) => { const b = minuten(t.beginn); let i = bahnEnde.findIndex((e) => e <= b); if (i < 0) { i = bahnEnde.length; bahnEnde.push(0); } bahnEnde[i] = endeMinuten(t) || b + 90; t._bahn = i; });
-    const bloecke = zeit.map((t) => {
-      const b = minuten(t.beginn), e = endeMinuten(t) || b + 90;
-      return `<a class="wr-block${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)};top:${(b - von) * PX}px;height:${Math.max(28, (e - b) * PX - 2)}px;left:${t._bahn * 22}%;width:${100 - t._bahn * 22}%;z-index:${t._bahn + 1}">
-        <strong>${esc(t.training)}</strong><span>${ohneEnde(t) ? 'ab ' + esc(t.beginn) : `${esc(t.beginn)}–<wbr>${esc(t.ende)}`}</span>${t.ort ? `<span>${esc(t.ort)}</span>` : ''}${blockZahlen(t)}${terminWartet(t) ? SIEGEL : ''}</a>`;
-    }).join('');
-    const kopfText = `${WT[w.d.getDay()]} ${w.d.getDate()}.`;
-    return `<div class="wr-spalte${w.iso === heuteIso ? ' heute' : ''}" data-iso="${w.iso}">
-      ${tagKnopf ? `<button type="button" class="wr-kopf wr-kopf-knopf" data-tag-oeffnen="${w.iso}" aria-label="Tagesansicht ${esc(datumText(w.iso))}">${kopfText}</button>` : `<div class="wr-kopf">${kopfText}</div>`}
-      <div class="wr-ganz">${ganz.map((t) => `<a class="wr-ganztag"${hallenAttr(t)} href="${terminLink(t)}" style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join('')}</div>
-      <div class="wr-flaeche" style="height:${hoehe}px">${bloecke}</div></div>`;
-  }).join('');
-  return `<div class="wr-zeiten"><div class="wr-kopf"></div><div class="wr-ganz"></div><div class="wr-flaeche" style="height:${hoehe}px">${stunden.join('')}</div></div>${spalten}`;
-}
-
-/** Woche als Stundenraster wie im Trainingswochen-Blatt. 0.9.32: am Handy 3 Tage sichtbar, die übrigen seitlich wischen; Tipp auf den Tag → Tagesansicht. */
-function wochenAnsicht(r) {
-  const heute = new Date(); heute.setHours(0, 0, 0, 0);
-  const mo = new Date(heute); mo.setDate(mo.getDate() - ((mo.getDay() + 6) % 7) + 7 * (kalenderVersatz.woche || 0));
-  const tage = termineNachTag(r), bis = new Date(mo); bis.setDate(bis.getDate() + 6);
-  const titel = `KW ${kw(mo)} · ${mo.getDate()}. ${MON[mo.getMonth()]} – ${bis.getDate()}. ${MON[bis.getMonth()]}`;
-  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
-  const woche = [];
-  for (let i = 0; i < 7; i++) { const d = new Date(mo); d.setDate(d.getDate() + i); woche.push({ d, iso: isoVon(d), liste: tage[isoVon(d)] || [] }); }
-  return `${blaetterLeiste(titel, isoVon(mo) > (erstes || ''), isoVon(bis) < (r.bis || ''))}
-    <div class="wr-scroll wr-wisch" data-eigenes-wischen><div class="wr-raster">${stundenRaster(woche, true)}</div></div>
-    <p class="hinweis klein wr-tipp">Seitlich wischen für weitere Tage · Tag antippen für die Tagesansicht · Training gedrückt halten zum Vergrößern</p>`;
-}
-
-/** 0.9.32: Tagesansicht – Stundenraster eines Tages. 0.9.39: ohne Kartenliste darunter (dafür gibt es die Liste). */
-function tagesAnsicht(r) {
-  const iso = kalenderTag || isoVon(new Date());
-  const d = new Date(iso + 'T12:00:00'), liste = termineNachTag(r)[iso] || [];
-  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
-  const vorher = lesen('usce.terminsicht.vorher');
-  const zurueck = vorher === 'woche' || vorher === 'monat'
-    ? `<button type="button" class="knopf knopf-leise knopf-klein tag-zurueck" data-sicht-zurueck="${vorher}">‹ ${SICHTEN[vorher]}</button>` : '';
-  return `${zurueck}${blaetterLeiste(esc(datumText(iso)), iso > (erstes || ''), iso < (r.bis || ''))}
-    ${liste.length ? `<div class="wr-scroll wr-tag"><div class="wr-raster wr-raster-tag">${stundenRaster([{ d, iso, liste }], false)}</div></div>`
-    : '<p class="hinweis">Keine Termine an diesem Tag.</p>'}`;
-}
-
-/** Monat wie Klubraum: je Tag farbige Balken mit dem Trainingsnamen. */
-function monatsAnsicht(r) {
-  const heute = new Date(); heute.setHours(0, 0, 0, 0);
-  const erster = new Date(heute.getFullYear(), heute.getMonth() + (kalenderVersatz.monat || 0), 1);
-  const letzter = new Date(erster.getFullYear(), erster.getMonth() + 1, 0);
-  const tage = termineNachTag(r);
-  const start = new Date(erster); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  const zellen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => `<div class="monat-kopfzelle">${t}</div>`);
-  for (let d = new Date(start); d <= letzter || (d.getDay() + 6) % 7 !== 0; d.setDate(d.getDate() + 1)) {
-    const iso = isoVon(d), liste = tage[iso] || [], fremd = d.getMonth() !== erster.getMonth();
-    // 0.9.32: ganzer Tag antippbar → Tagesansicht (Basti 18.12.)
-    zellen.push(`<button type="button" class="mb-zelle${fremd ? ' fremd' : ''}${iso === isoVon(heute) ? ' heute' : ''}" data-tag-oeffnen="${iso}" aria-label="Tagesansicht ${esc(datumText(iso))}"><span class="zahl">${d.getDate()}</span>
-      ${liste.map((t) => `<span class="mb-balken${terminStand(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)}" title="${esc(t.training + ' ' + zeitText(t) + (terminWartet(t) ? ' (nicht freigegeben)' : ''))}">${esc(t.training)}</span>`).join('')}</button>`);
-  }
-  const name = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][erster.getMonth()];
-  const alle = alleTermine(r), erstes = alle.length ? alle.reduce((x, t) => (t.datum < x ? t.datum : x), r.von) : r.von;
-  return `${blaetterLeiste(name + ' ' + erster.getFullYear(), isoVon(erster) > (erstes || r.von || ''), isoVon(letzter) < (r.bis || ''))}
-    <div class="monat-gitter mb-gitter">${zellen.join('')}</div>
-    <p class="hinweis klein">Tag antippen für die Tagesansicht, gedrückt halten zum Vergrößern${terminVoll ? '' : ' · ältere Termine: Liste → Knopf am Anfang des Zeitstrahls'}. Daten bis ${esc(kurzDatum(r.bis || isoVon(heute)))}</p>`;
-}
-
-// ── 0.9.46 (Basti 21.12.): langer Druck vergrößert ein Training (Woche/Tag) bzw. einen Tag (Monat) ──
+// ── 0.9.46 (Basti 21.12.): langer Druck vergrößert ein Training (Woche) bzw. einen Tag (Monat); das Fenster dazu steht in kalender.js ──
 
 function zoomKarte(t) {
   const z = t.zusagen || {}, zu = (z.zu || []).length, ab = (z.ab || []).length;
@@ -2951,27 +2873,6 @@ function zoomKarte(t) {
       <a class="pb-knopf kz-oeffnen" href="${terminLink(t)}">Öffnen</a></article>`;
 }
 
-function zoomZeigen(titel, liste, von) {
-  const alt = document.querySelector('.kz-dialog'); if (alt) alt.remove();
-  const d = document.createElement('dialog');
-  d.className = 'kz-dialog'; d.setAttribute('aria-label', titel);
-  d.innerHTML = `<div class="kz-kopf"><h2>${esc(titel)}</h2><button type="button" class="fb-zu" aria-label="Schließen">✕</button></div>
-    <div class="kz-liste">${liste.map(zoomKarte).join('') || '<p class="hinweis">Keine Termine an diesem Tag.</p>'}</div>`;
-  document.body.appendChild(d);
-  const zu = () => { if (d.open) d.close(); d.remove(); };
-  d.querySelector('.fb-zu').addEventListener('click', zu);
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('a')) zu(); });
-  d.addEventListener('cancel', () => d.remove());
-  window.addEventListener('hashchange', zu, { once: true });
-  d.showModal();
-  if (von && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && d.animate) {   // wächst aus dem gedrückten Feld heraus
-    const r = d.getBoundingClientRect();
-    d.animate([{ transform: `translate(${von.left + von.width / 2 - r.left - r.width / 2}px, ${von.top + von.height / 2 - r.top - r.height / 2}px) scale(${Math.max(0.15, von.width / r.width)}, ${Math.max(0.1, von.height / r.height)})`, opacity: 0.4 },
-      { transform: 'none', opacity: 1 }], { duration: 230, easing: 'cubic-bezier(.2, .8, .3, 1)' });
-  }
-  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (x) { /* egal */ } }
-}
-
 function langerDruck(el, fn) {
   let uhr = null, x = 0, y = 0, ausgeloest = 0;
   const weg = () => { clearTimeout(uhr); uhr = null; el.classList.remove('kz-druck'); };
@@ -2985,18 +2886,6 @@ function langerDruck(el, fn) {
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('dragstart', (e) => e.preventDefault());
   el.addEventListener('click', (e) => { if (ausgeloest && Date.now() - ausgeloest < 1500) { e.preventDefault(); e.stopImmediatePropagation(); ausgeloest = 0; } }, true);
-}
-
-function kalenderZoomBinden(ziel, r) {
-  const alle = alleTermine(r);
-  ziel.querySelectorAll('a.wr-block, a.wr-ganztag').forEach((el) => langerDruck(el, () => {
-    const t = alle.find((x) => terminLink(x) === el.getAttribute('href'));
-    if (t) zoomZeigen(datumText(t.datum), [t], el.getBoundingClientRect());
-  }));
-  ziel.querySelectorAll('.mb-zelle[data-tag-oeffnen]').forEach((el) => langerDruck(el, () => {
-    const iso = el.dataset.tagOeffnen;
-    zoomZeigen(datumText(iso), termineNachTag(r)[iso] || [], el.getBoundingClientRect());
-  }));
 }
 
 // 0.9.81 (Basti 24.12.): jeder kommende Termin lässt sich teilen, auch Trainings und Ausfälle
@@ -3046,7 +2935,7 @@ function termineLaden(b) {
     letzteTermine = { r, ausGeraet, zeichne, b, schluessel, listeHtml: letzteTermine && letzteTermine.listeHtml };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
-    const sicht = terminSicht();
+    const sicht = kalGrund;   // Woche und Monat liegen als Fenster darüber
     const titel = a === 'obmann' ? 'Alle Trainings' : a === 'spieler' ? 'Meine Termine' : 'Meine Trainings';
     const detailId = seitenZusatz;
     if (detailId) {
@@ -3075,16 +2964,17 @@ function termineLaden(b) {
           ${offenAlt ? '<button type="button" class="knopf knopf-leise knopf-klein" id="letzteTage">Letzte 14 Tage: Assistenz oder Turnier nachtragen</button>' : ''}
           ${termineKompakt(neu, leer, true)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
       };
-      const inhalt = sicht === 'woche' ? wochenAnsicht(r) : sicht === 'monat' ? monatsAnsicht(r) : sicht === 'tag' ? tagesAnsicht(r)
-        : `<h2>${titel}</h2>`;
+      const heutige = () => termineKompakt(termineNachTag(r)[heuteIso()] || [], leer || 'Heute steht nichts am Plan.', true);
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
       ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
         <section class="karte">
-          ${sichtUmschalter(sicht)}${hallenLeiste()}
-          ${r.teamevent && mitAktionen && (r.kaderListe || []).length ? `<button type="button" class="pb-knopf mx-plus" id="teameventPlus">${ikon('plus', 20)} Teamevent</button>` : ''}
-          ${r.mixed && mitAktionen && r.mixed.vorlagen.length ? `<button type="button" class="pb-knopf mx-plus" id="mixedPlus">${ikon('plus', 20)} Termin</button>` : ''}
-          ${inhalt}
+          ${sichtUmschalter(sicht)}
+        </section>
+        <section class="karte">
+          <div class="kal-seitenkopf"><h2>${sicht === 'heute' ? 'Heute' : titel}${sicht === 'heute' ? `<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small>` : ''}</h2>${mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : ''}</div>
+          ${hallenLeiste()}
+          ${sicht === 'heute' ? `<div id="heuteListe">${heutige()}</div>` : ''}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
         </section>`;
@@ -3107,43 +2997,15 @@ function termineLaden(b) {
     }
     anfragenBinden(ziel);   // 0.9.113 (ferien.js)
     hallenBinden(ziel);   // 0.9.131 (saisonplan.js)
-    if ($('mixedPlus')) $('mixedPlus').addEventListener('click', () => terminArtDialog(r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.60, seit 0.9.120 zuerst „Training“ oder „Spieltag“ (ferien.js)
-    if ($('teameventPlus')) $('teameventPlus').addEventListener('click', () => teameventDialog(null, r, sicht === 'tag' ? kalenderTag : ''));   // 0.9.78 (ferien.js)
-    ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => { if (k.dataset.sicht === 'tag') schreiben('usce.terminsicht.vorher', null); schreiben('usce.terminsicht', k.dataset.sicht); termineNeuZeichnen(); }));
-    // 0.9.34: „Heute“ (Basti 18.12.) – Woche/Monat/Tag auf heute stellen, Liste an den heutigen Tag scrollen
-    ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => {
-      kalenderVersatz.woche = 0; kalenderVersatz.monat = 0; kalenderTag = sicht === 'tag' ? isoVon(new Date()) : '';
-      if (sicht !== 'liste') { termineNeuZeichnen(); return; }
+    if ($('terminPlus')) $('terminPlus').addEventListener('click', () => terminArtDialog(r, ''));   // Training, Spieltag oder Teamevent (ferien.js)
+    ziel.querySelectorAll('[data-sicht]').forEach((k) => k.addEventListener('click', () => kalenderSicht(k.dataset.sicht, k.getBoundingClientRect())));
+    if (!detailId) kalenderZeigen();   // offene Woche oder offener Monat: neuer Stand, bzw. zurück aus einem Termin
+    ziel.querySelectorAll('[data-heute]').forEach((k) => k.addEventListener('click', () => {   // 0.9.34: Liste an den heutigen Tag rollen
       reglerZiel = '';
       if (!zumTag(isoVon(new Date()), true)) window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
     ziel.querySelectorAll('[data-anfang]').forEach((k) => k.addEventListener('click', () => springeZu(saisonTage().von)));
     ziel.querySelectorAll('[data-ende]').forEach((k) => k.addEventListener('click', () => springeZu(saisonTage().bis)));
-    ziel.querySelectorAll('[data-blaettern]').forEach((k) => k.addEventListener('click', () => {
-      if (sicht === 'tag') {   // 0.9.32: Tagesansicht blättert tageweise
-        const d = new Date((kalenderTag || isoVon(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + Number(k.dataset.blaettern));
-        kalenderTag = isoVon(d); termineNeuZeichnen(); return;
-      }
-      kalenderVersatz[sicht] = (kalenderVersatz[sicht] || 0) + Number(k.dataset.blaettern); kalenderTag = ''; termineNeuZeichnen();
-    }));
-    // 0.9.32: Tag in Monat/Woche antippen → Tagesansicht; „‹ Woche/Monat“ führt zurück
-    ziel.querySelectorAll('[data-tag-oeffnen]').forEach((k) => k.addEventListener('click', (e) => {
-      if (e.target.closest('a.wr-block, a.wr-ganztag')) return;
-      schreiben('usce.terminsicht.vorher', sicht); kalenderTag = k.dataset.tagOeffnen; schreiben('usce.terminsicht', 'tag'); termineNeuZeichnen();
-    }));
-    ziel.querySelectorAll('[data-sicht-zurueck]').forEach((k) => k.addEventListener('click', () => {
-      const z = k.dataset.sichtZurueck, d = new Date((kalenderTag || isoVon(new Date())) + 'T12:00:00'), h = new Date(); h.setHours(12, 0, 0, 0);
-      if (z === 'monat') kalenderVersatz.monat = (d.getFullYear() - h.getFullYear()) * 12 + d.getMonth() - h.getMonth();
-      if (z === 'woche') { const mo = (x) => { const y = new Date(x); y.setDate(y.getDate() - ((y.getDay() + 6) % 7)); return y; }; kalenderVersatz.woche = Math.round((mo(d) - mo(h)) / 6048e5); }
-      schreiben('usce.terminsicht', z); termineNeuZeichnen();
-    }));
-    kalenderZoomBinden(ziel, r);   // 0.9.46: langer Druck
-    // 0.9.32: Wochenraster an den heutigen (bzw. gewählten) Tag scrollen
-    const wisch = ziel.querySelector('.wr-wisch');
-    if (wisch) {
-      const zielTag = wisch.querySelector(`.wr-spalte[data-iso="${kalenderTag}"]`) || wisch.querySelector('.wr-spalte.heute');
-      if (zielTag) requestAnimationFrame(() => { wisch.scrollLeft += zielTag.getBoundingClientRect().left - wisch.getBoundingClientRect().left - wisch.querySelector('.wr-zeiten').offsetWidth; });
-    }
     if (offen && $('auswahlDetails')) $('auswahlDetails').open = true;
     if ($('regelnDetails')) $('regelnDetails').addEventListener('toggle', () => { if ($('regelnDetails').open) regelnLaden(); });
     const neuLaden = (antwort) => {
@@ -6608,6 +6470,7 @@ SEITEN.profil.laden = profilLaden;
 
 let anmHinweis = '';
 function sitzungBeenden(text) {
+  kalenderWeg(); kalStapel = [];
   const anmMail = text && benutzer && istGast(benutzer) ? lesen(ANM_MAIL) : '';   // 0.9.115
   if (benutzer) anmHinweis = '';
   if (anmMail) { schreiben(SPEICHER.email, anmMail); anmHinweis = `Deine Anmeldung ist bearbeitet. Bitte melde dich mit ${anmMail} an, der Code kommt per E-Mail. Klappt das nicht, frag kurz beim Obmann nach.`; }

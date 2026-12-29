@@ -2,7 +2,7 @@
 // Bei jeder Änderung an den App-Dateien CACHE_NAME hochzählen, damit Geräte die neue Version laden.
 'use strict';
 
-const CACHE_NAME = 'usce-app-v147';
+const CACHE_NAME = 'usce-app-v148';
 const EMBLEM_CACHE = 'usce-emblem';   // bleibt bei einem App-Update erhalten
 const APP_DATEIEN = [
   './',
@@ -13,6 +13,7 @@ const APP_DATEIEN = [
   './fans.js',
   './ferien.js',
   './saisonplan.js',
+  './kalender.js',
   './zusage.js',
   './camp.js',
   './mitglieder.js',

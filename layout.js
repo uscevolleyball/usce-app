@@ -101,7 +101,7 @@
       const t = schrift(w.karte), l = leise(w.karte), g = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d5ae49';
       const rand = mischen(w.karte, t, 0.18);
       s(WURZEL, `--flaeche: ${w.karte};`);
-      s('.karte, .menue, dialog, .tb-dialog, .fs-dialog, .tk, .mb-zelle, .pb-fortschritt',
+      s('.karte, .menue, dialog, .tb-dialog, .fs-dialog, .tk, .kal-zelle, .pb-fortschritt',
         `--text: ${t}; --text-leise: ${l}; --rand: ${rand}; --grund-2: ${mischen(w.karte, t, 0.06)}; --gold: ${akzent(g, w.karte)}; --gold-hell: ${akzent(g, w.karte)}; --auf-gold: ${schrift(akzent(g, w.karte))}; color: ${t};`);
       s('.karte, .menue', `background: ${w.karte} !important;`);
       s('.karte h2, .karte h3', `color: ${akzent(w.linie || g, w.karte)} !important;`);
@@ -112,7 +112,7 @@
       s(':root[data-thema="hell"] .karte, :root[data-thema="hell"] .karte:nth-of-type(even)', `border-top: 5px solid ${w.linie} !important; border-left-width: 1px;`);
       s(':root:not([data-thema="hell"]) .karte, :root:not([data-thema="hell"]) .karte:nth-of-type(even)', `border-left: 4px solid ${w.linie} !important;`);
       s('.navi', `border-top: 3px solid ${w.linie} !important;`);
-      s('.wr-kopf, .wr-kopf-knopf, .umschalter', `border-color: ${w.linie} !important;`);
+      s('.wr-kopf, .umschalter', `border-color: ${w.linie} !important;`);
     }
     if (w.aktiv) {
       const t = schrift(w.aktiv);

@@ -150,12 +150,12 @@ const mitte = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingCli
     await page.gehe('beleg', '#belegeArchiv details'); await page.waitForTimeout(200);
     const b = await page.$$eval('#seite section.karte h2', (l) => l.map((x) => x.textContent)); ok(b.join('|') === 'Beleg hochladen|Aktuell eingereichte Belege|Archiv', 'Belege: Reihenfolge ' + b.join('|'));
     ok(/Bälle/.test(await page.textContent('#belegeAktuell')) && /Tape/.test(await page.textContent('#belegeArchiv')) && !/Tape/.test(await page.textContent('#belegeAktuell')), 'Belege: überwiesener Monat im Archiv'); await page.bild('beleg');
-    await page.gehe('termine'); await page.evaluate(() => { const b = [...document.querySelectorAll('#seite .umschalter button')].find((x) => /Woche/.test(x.textContent)); b.click(); }); await page.waitForSelector('.wr-block');
-    const druck = async (sel) => { const e = await page.$(sel); await e.evaluate((x) => x.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); const r = await e.boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + Math.min(r.height / 2, 30)); await page.mouse.down(); await page.waitForTimeout(750); await page.mouse.up(); await page.waitForTimeout(250); };
-    await druck('.wr-block'); ok(await page.$('.kz-dialog[open] .kz-karte'), 'Woche: langer Druck vergrößert das Training'); await page.bild('zoom-woche');
-    ok(await page.$$eval('.kz-karte', (l) => l.length) >= 1, 'Zoom zeigt überlappende Trainings'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-    await page.evaluate(() => { const b = [...document.querySelectorAll('#seite .umschalter button')].find((x) => /Monat/.test(x.textContent)); b.click(); }); await page.waitForSelector('.mb-zelle');
-    await druck(`.mb-zelle[data-tag-oeffnen="${iso(0)}"]`); await page.bild('zoom-monat'); ok(await page.$$eval('.kz-dialog[open] .kz-karte', (l) => l.length) === 2, 'Monat: langer Druck zoomt den Tag');
+    await page.gehe('termine'); await page.click('[data-sicht=woche]'); await page.waitForSelector('.sp-weich .kal-block');
+    const druck = async (sel) => { const e = await page.$(sel); const r = await e.boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.waitForTimeout(750); await page.mouse.up(); await page.waitForTimeout(250); };
+    await druck('.kal-block'); ok(await page.$('.kal-zoom .kz-karte'), 'Woche: langer Druck vergrößert das Training'); await page.bild('zoom-woche');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150); ok(!(await page.$('.kal-zoom')), 'Escape schließt die Vergrößerung'); await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
+    await page.click('[data-sicht=monat]'); await page.waitForSelector('.sp-weich .kal-zelle');
+    await druck(`.kal-zelle[data-kal-tag="${iso(0)}"]`); await page.bild('zoom-monat'); ok(await page.$$eval('.kal-zoom .kz-karte', (l) => l.length) === 2, 'Monat: langer Druck zoomt den Tag'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     ok(!page.fehler.length, 'Trainer: keine Skriptfehler ' + page.fehler.join('|')); await page.context().close(); }
 
   // ── Trikot + Tour ──

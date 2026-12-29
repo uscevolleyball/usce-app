@@ -87,7 +87,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     sag(!/Info U14/.test(await text('#startNews')) && /Info Mixed/.test(await text('#startNews')) && /Info alle/.test(await text('#startNews')), 'News passend');
     sag(/Hobby Mixed/.test(await text('#startNaechste')) && !/U14/.test(await text('#startNaechste')), 'Nächste Trainings: nur Mixed');
     await p.screenshot({ path: `${OUT}/${name}-3-mixed-start.png` });
-    await s.gehe('#termine'); let t = await text('#termineInhalt'); sag(/Hobby Mixed/.test(t) && /U14/.test(t) && /Alle Trainings/.test(t), 'Kalender auch im Bereich Mixed mit allen Kadern');
+    await s.gehe('#termine'); await s.page.click('[data-sicht=liste]'); let t = await text('#termineInhalt'); sag(/Hobby Mixed/.test(t) && /U14/.test(t) && /Alle Trainings/.test(t), 'Kalender auch im Bereich Mixed mit allen Kadern');
     await s.gehe('#spieltage'); t = await text('#stInhalt'); sag(/Hallein/.test(t) && /Salzburg/.test(t), 'Spieltage: alle Kader'); await s.gehe('#hallen'); sag(/Mixed und Hobby/.test(await text('#bereichKnopf')), 'Hallen ohne Bereichswechsel');
     await s.gehe('#mitglieder'); t = await p.textContent('#mitgliederInhalt');
     sag((await p.$$eval('#mgBereiche button', (l) => l.map((x) => x.textContent).join())) === 'Übersicht,Mixed' && /Mia/.test(t) && !/Uta/.test(t) && !(await p.$('#zugaengeKarte')), 'Mitglieder nur Mixed, ohne Vereinswerkzeuge');
@@ -104,7 +104,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     sag((await s.seiten()).split(',').length === 18, 'Bereich Damen: alle Seiten ' + (await s.seiten()).split(',').length);
     await s.gehe('#mitglieder'); t = await p.textContent('#mitgliederInhalt');
     sag((await p.$$eval('#mgBereiche button', (l) => l.map((x) => x.textContent).join())) === 'Übersicht,Damen,Herren' && /Lisa/.test(t) && !/Mia|Hugo/.test(t) && /Bea/.test(t) && !!(await p.$('#zugaengeKarte')), 'Mitglieder ohne Mixed');
-    await s.gehe('#termine'); t = await text('#termineInhalt'); sag(/Hobby Mixed/.test(t) && /U14/.test(t), 'Termine: alle');
+    await s.gehe('#termine'); await s.page.click('[data-sicht=liste]'); t = await text('#termineInhalt'); sag(/Hobby Mixed/.test(t) && /U14/.test(t), 'Termine: alle');
     await s.gehe('#fin-beitrag'); sag(!!(await p.$('#finKopf')) && !!(await p.$('#beitragMixed')), 'Finanzübersicht bleibt, Karte für Mixed dazu');
     await p.click('#beitragMixed summary'); await p.waitForTimeout(200); await p.locator('#beitragMixed').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${OUT}/${name}-6-reminder.png` });
     sag(/Sebastian erinnern/.test(await text('#formReminder')), 'Knopf nennt den Zuständigen');

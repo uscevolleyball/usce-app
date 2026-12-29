@@ -48,7 +48,7 @@ const termine = (a) => a.spieler
     });
     await page.goto('http://localhost:8775/');
     await page.evaluate((b) => { localStorage.setItem('usce.token', 'T'); localStorage.setItem('usce.benutzer', JSON.stringify(b)); localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); localStorage.setItem('usce.mitgliedFrage', '1'); }, B);
-    await page.goto('http://localhost:8775/#termine'); await page.reload();
+    await page.goto('http://localhost:8775/#termine'); await page.reload(); await page.click('[data-sicht=liste]');
     // Pflichtabfrage
     await page.waitForSelector('dialog.regel-dialog', { timeout: 8000 });
     await page.screenshot({ path: path.join(OUT, name + '-regel-pflicht.png') });
