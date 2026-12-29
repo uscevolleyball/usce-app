@@ -74,6 +74,8 @@ function AppTaeglich() {
   var r = appProbetrainingsPruefen_();
   try { r.spieltAbgleich = appSpieltAbgleich_(false).geaendert; } catch (x) { console.error('Spielt-Abgleich: ' + (x && x.message || x)); }   // 0.9.42
   try { r.ferienStunden = appFerienMarken_(false).tage; } catch (x) { console.error('Ferien in den Trainerdateien: ' + (x && x.message || x)); }   // 0.9.59
+  try { r.saisonArchiv = appSaisonArchiv_(); } catch (x) { console.error('Saison-Archiv: ' + (x && x.message || x)); }   // 0.9.131
+  try { appSaisonAusloeser_(); } catch (x) { console.error('Saison-Auslöser: ' + (x && x.message || x)); }   // 0.9.131
   try { r.praeErinnert = appPraeErinnern_(); } catch (x) { console.error('PRAE-Erinnerung: ' + (x && x.message || x)); }   // 0.9.47
   Logger.log(JSON.stringify(r));
   return r;
@@ -3746,12 +3748,13 @@ function appZahlungTab_(o) {
 /** Aktuelle Meldungen je „ID|Feld“ (letzte Zeile zählt; Status Gemeldet oder Zurückgezogen). */
 function appZahlungMeldungen_(o) { return appVorrat_('zm', function () { return appZahlungMeldungenFrisch_(o); }); }   // 0.9.62
 function appZahlungMeldungenFrisch_(o) {
-  var s = o.getSheetByName(APP_TAB_ZAHLUNG), out = {};
+  var s = o.getSheetByName(APP_TAB_ZAHLUNG), out = {}, ab = appSaisonBeginn_(appHeute_());
   if (!s || s.getLastRow() < APP.R0) return out;
   s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_ZAHLUNG.length).getValues().forEach(function (z, i) {
     var id = String(z[1] || '').trim(), feld = String(z[3] || '').trim();
     if (!id || !feld) return;
     var am = z[0] instanceof Date ? z[0] : (z[0] ? new Date(z[0]) : null);
+    if (am && am < ab) return;   // 0.9.131: Meldung aus einer früheren Saison, die Beiträge sind seit 1.9. wieder offen
     out[id + '|' + feld] = { id: id, name: String(z[2] || ''), feld: feld, text: String(z[4] || ''), betrag: Number(z[5]) || 0, von: String(z[6] || ''),
       am: am && !isNaN(am.getTime()) ? appIso_(am) : '', aktiv: !/zur(ü|ue)ck/i.test(String(z[7] || '')), zeile: APP.R0 + i };
   });
@@ -4399,6 +4402,7 @@ function appZusageStandardSpeichern_(b, a) {
 
 /** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
 function AppViertelstunde() {
+  try { if (appSaisonFaellig_()) return { saison: appSaisonWechsel_() }; } catch (x) { console.error('Saisonwechsel: ' + (x && x.stack || x)); }   // 0.9.131: in dieser Zeit nichts anderes an den Dateien ändern
   try { appKaderUmbenennen_(); } catch (x) { console.error('3DLL → 3LLD: ' + (x && x.stack || x)); }   // 0.9.117
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
@@ -4407,6 +4411,7 @@ function AppViertelstunde() {
   try { if (appInstaFaellig_()) r.instagram = appInstaAbholen_(); } catch (x) { console.error('Instagram: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.49
   try { if (appInstaStorysFaellig_()) r.storys = appInstaStorysAbholen_(); } catch (x) { console.error('Instagram-Storys: ' + appInstaOhneToken_(x && x.message || x)); }   // 0.9.82
   try { r.plan = appPlanAbgleich_(false); } catch (x) { console.error('Plan ↔ Trainerdateien: ' + (x && x.stack || x)); }   // 0.9.75
+  try { r.saisonplan = appSaisonErinnern_(); } catch (x) { console.error('Saisonplan-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.131
   // 0.9.44: einmal pro Stunde Mitgliederliste ↔ App-Benutzer abgleichen (Fehler stören die Mindest-Prüfung nicht)
   try { if (appAbgleichFaellig_()) r.abgleich = AppMitgliederAbgleich(); } catch (x) { console.error('Abgleich: ' + (x && x.stack || x)); }
   return r;
@@ -8532,3 +8537,643 @@ function appBeitrittSetzen_(b, a) {
   } finally { lock.releaseLock(); }
   return { ok: true, beitritt: { wert: wert, auto: false }, text: wert ? 'Gespeichert.' : 'Eintrag entfernt.' };
 }
+
+// ───────────────────────────── 0.9.131 Saisonplan (Basti 29.12.) ─────────────────────────────
+//
+// Der Obmann plant die Standardwoche der NÄCHSTEN Saison (1.9. bis 31.8., wird aus dem Datum erkannt). Der Plan steht im Tab „App-Saisonplan“ der Obmann-Datei;
+// bis zur ersten Änderung wird er aus dem Tab „Trainings“ gerechnet. Am 1.9. stellen sich die BESTEHENDEN Dateien selbst um (appSaisonWechsel_): zuerst eine
+// vollständige Sicherung je Datei, dann Jahr, Plan, Trainer:innen, Trainingszeiten und Mitgliedsbeiträge. Der Plan gilt, wie er dann im Planer steht, auch ohne Haken „Plan überarbeitet“.
+// PRAE-Übermittlungen, Eingang und Belege werden nicht geleert: Der August wird im September aus der Sicherung gerechnet (appSaisonAlt_) und läuft sonst wie immer.
+// Stand je Saison: Skripteigenschaft SAISON_<Startjahr> = { trainer: { name: { an, rolle, neu, name, email } }, trainerAm, fertig: { am, von }, push, ordner, obm: Sicherung der Obmann-Datei,
+// obmFertig, beitraege, dateien: { Datei-ID: { s: Sicherung, u: 1 umgestellt, f: Fehlversuche } }, neue: { name: Datei-ID }, am, hinweise, archiviert }.
+var APP_TAB_SAISON = 'App-Saisonplan';
+var APP_KOPF_SAISON = ['Saison', 'ID', 'Art', 'Training', 'Kader', 'Tag', 'Beginn', 'Ende', 'Halle', 'Haupttrainer:in', '2.Trainer:in', '1.Ersatztrainer', 'Assistent 1', 'Assistent 2', 'Farbe', 'Minuten', 'Stundensatz', 'Geändert von', 'Geändert am'];
+var APP_SAISON_ROLLEN = ['Assistent', 'Gruppenleiter', 'Übungsleiter', 'Urgestein', 'Instruktor', 'Trainer'];
+var APP_SAISON_AB = 2027;             // erster automatischer Wechsel: 1.9.2027
+var APP_SAISON_LAUF = 210000;        // so lange beginnt ein Lauf neue Schritte (Apps Script bricht nach 6 Minuten ab), der nächste macht weiter
+var APP_SAISON_VERSUCHE = 3;
+
+/** Die Saison, die gerade geplant wird: { jahr, kurz: '27/28', lang: '2027/28', vor: '26/27', woche: erster Montag nach den Sommerferien }. */
+function appSaisonNaechste_() {
+  var j = appSaisonJahr_() + 1, z = function (n) { return ('0' + n % 100).slice(-2); };
+  return { jahr: j, kurz: z(j) + '/' + z(j + 1), lang: j + '/' + z(j + 1), vor: z(j - 1) + '/' + z(j), woche: appIso_(appSaisonSchulbeginn_(j)) };
+}
+/** Salzburg: Das Schuljahr beginnt am zweiten Montag im September. */
+function appSaisonSchulbeginn_(j) { var d = new Date(j, 8, 1); return new Date(j, 8, 1 + (8 - d.getDay()) % 7 + 7); }
+function appSaisonKurz_(j) { return ('0' + j % 100).slice(-2) + '/' + ('0' + (j + 1) % 100).slice(-2); }
+function appSaisonStand_(j) { var s = appJsonProp_('SAISON_' + j); s.trainer = s.trainer || {}; s.dateien = s.dateien || {}; s.neue = s.neue || {}; return s; }
+function appSaisonStandSetzen_(j, s) { appJsonPropSetzen_('SAISON_' + j, s); }
+
+/** Plan aus dem Tab „Trainings“ (ohne Ferientrainings). Die ID hängt nur am Inhalt, damit sie bis zur ersten Änderung gleich bleibt. */
+function appSaisonAusTrainings_(o) {
+  var t = appTrainingsKopf_(appTrainingsTab_(o)), n = {};
+  if (!t) return [];
+  return t.zeilen.map(function (z) {
+    var g = t.wert(z), tag = APP_WOCHENTAGE.filter(function (w) { return g('Tag') && w.slice(0, 2).toLowerCase() === g('Tag').slice(0, 2).toLowerCase(); })[0], beginn = appZeitText_(g('Beginn')), ende = appZeitText_(g('Ende'));
+    if (!g('Training') || !tag || APP_FERIEN_RE.test(g('Training'))) return null;
+    var k = [g('Training'), g('Kader'), tag, beginn].join('|'), farbe = g('Farbe'), frei = /mixed/i.test(g('Training')) || appSpielerTraining_({ training: g('Training'), kader: g('Kader') });
+    n[k] = (n[k] || 0) + 1;
+    return { id: 't' + appHash_(k + '|' + n[k]).slice(0, 10), art: 'Training', training: g('Training'), kader: g('Kader'), tag: tag, beginn: beginn, ende: ende, halle: appHalleAusOrt_(g('Ort')), haupt: g('Haupttrainer:in'),
+      zweit: g('2.Trainer:in'), ersatz: g('1.Ersatztrainer'), assi1: g('Assistent 1'), assi2: g('Assistent 2'), farbe: /^#[0-9a-f]{6}$/i.test(farbe) ? farbe : '', minuten: Math.max(15, (appMinuten_(ende) || 0) - (appMinuten_(beginn) || 0)), satz: frei ? '0' : '' };
+  }).filter(Boolean);
+}
+function appSaisonZeile_(j, x, b) {
+  return [j, x.id, x.art, x.training, x.kader, x.tag, x.beginn, x.ende, x.halle, x.haupt, x.zweit, x.ersatz, x.assi1, x.assi2, x.farbe, x.minuten, x.satz, b ? b.name : '', b ? new Date() : '']
+    .map(function (v) { return appOhneFormel_(v); });
+}
+/** → { gespeichert, bloecke: [… mit zeile] } */
+function appSaisonPlan_(o, j) {
+  var s = o.getSheetByName(APP_TAB_SAISON), da = false, liste = [], vorher = [];
+  if (s && s.getLastRow() >= APP.R0) s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, APP_KOPF_SAISON.length).getDisplayValues().forEach(function (z, i) {
+    var alt = Number(z[0]) === j - 1 && z[2] === 'Blocker';
+    if (Number(z[0]) !== j && !alt) return;
+    if (!alt) da = true;
+    if (z[1] === '-') return;   // Merker: der Plan ist gespeichert, auch wenn kein Block mehr da ist
+    (alt ? vorher : liste).push({ zeile: APP.R0 + i, id: z[1], art: z[2] || 'Training', training: z[3], kader: z[4], tag: z[5], beginn: appZeitText_(z[6]), ende: appZeitText_(z[7]), halle: z[8], haupt: z[9], zweit: z[10], ersatz: z[11], assi1: z[12], assi2: z[13],
+      farbe: z[14], minuten: Number(z[15]) || 90, satz: z[16] });
+  });
+  return { gespeichert: da, bloecke: da ? liste : appSaisonAusTrainings_(o).concat(vorher) };   // Belegungen anderer Vereine wandern in den nächsten Plan mit
+}
+
+/** Aktive Trainer:innen (Tab Trainer, ohne Rolle „---“ wie der Kassier) mit der Auswahl für die neue Saison. Wer dort inaktiv ist, steht am Ende. */
+function appSaisonTrainer_(o, stand) {
+  var gesehen = {}, liste = appTrainerZeilen_(o).map(function (z) {
+    var n = String(z[3] || '').trim(), k = appNorm_(n), rolle = appSaisonRolle_(z[2]), w = stand.trainer[k], aktiv = z[0] === 'Aktiv';
+    if (!n || gesehen[k] || /^[-–—]+$/.test(String(z[2]).trim())) return null;
+    gesehen[k] = true;
+    return { name: n, aktiv: aktiv, rolle: rolle, an: w ? !!w.an : aktiv, neu: w && w.rolle ? w.rolle : rolle, datei: !!String(z[5] || '').trim() };
+  }).filter(Boolean);
+  Object.keys(stand.trainer).forEach(function (k) { var w = stand.trainer[k]; if (w.neu && !gesehen[k]) liste.push({ name: w.name, aktiv: true, rolle: w.rolle, an: !!w.an, neu: w.rolle, datei: false, dazu: true, email: w.email || '' }); });   // über „+“ dazugekommen
+  return liste.sort(function (x, y) { return y.aktiv - x.aktiv || x.name.localeCompare(y.name, 'de'); });
+}
+/** Schreibweise im Sheet („Assitent“) → Name in der App. */
+function appSaisonRolle_(r) { r = String(r || '').trim(); return /^ass?is?tent/i.test(r) ? 'Assistent' : APP_SAISON_ROLLEN.filter(function (x) { return appNorm_(x) === appNorm_(r); })[0] || r; }
+
+function appSaisonplan_(b) {
+  if (!appHatRolle_(b, 'obmann')) return appFehler_('ROLLE', 'Nur für Obmann / Vorstand.');
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), sa = appSaisonNaechste_(), st = appSaisonStand_(sa.jahr), plan = appSaisonPlan_(o, sa.jahr), trainer = appSaisonTrainer_(o, st);
+  plan.bloecke.forEach(function (x) { delete x.zeile; });
+  var alt = appSaisonStand_(sa.jahr - 1), mitglieder = [];   // Stand des letzten Wechsels
+  try { if (!b.nurLesen) mitglieder = appMitgliederAlle_(o).liste.filter(function (m) { return m.status === 'Aktiv'; }).map(function (m) { return { v: m.vorname, n: m.nachname, e: appEmail_(m.email) || '' }; }); } catch (x) { console.error('Saisonplan, Mitglieder: ' + (x && x.message || x)); }
+  return { ok: true, darf: !b.nurLesen, saison: sa, bloecke: plan.bloecke, gespeichert: plan.gespeichert, trainer: trainer, rollen: APP_SAISON_ROLLEN, trainerAm: st.trainerAm || '', fertig: st.fertig || null, mitglieder: mitglieder,
+    hallen: APP_HALLEN.map(function (h) { return { halle: h, name: APP_HALLEN_NAME[h] || h }; }), wechsel: sa.jahr - 1 >= APP_SAISON_AB ? { kurz: sa.vor, am: alt.am || '', hinweise: alt.hinweise || [] } : null, stand: new Date().toISOString() };
+}
+
+function appSaisonDarf_(b) { return b.nurLesen || !appHatRolle_(b, 'obmann') ? appFehler_('ROLLE', 'Den Saisonplan ändert nur der Obmann.') : null; }
+
+/** a.block = { id, art, training, kader, tag, beginn, ende, halle, haupt, farbe, minuten } – ohne tag liegt der Block im Zwischenlager. a.weg = löschen. a.jahr = Saison, für die geplant wird. */
+function appSaisonBlock_(b, a) {
+  var nein = appSaisonDarf_(b); if (nein) return nein;
+  var x = a.block && typeof a.block === 'object' ? a.block : {}, sa = appSaisonNaechste_(), o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), neu;
+  if (Number(a.jahr) !== sa.jahr) return appFehler_('EINGABE', 'Inzwischen wird die Saison ' + sa.kurz + ' geplant. Bitte neu laden.');
+  var id = String(x.id || ''), lager = !x.tag, von = appMinuten_(x.beginn), bis = appMinuten_(x.ende);
+  if (!/^[a-z0-9]{4,20}$/i.test(id)) return appFehler_('EINGABE', 'Block nicht erkannt. Bitte neu laden.');
+  if (!a.weg && !lager) {
+    if (APP_WOCHENTAGE.indexOf(x.tag) < 0) return appFehler_('EINGABE', 'Bitte einen Wochentag wählen.');
+    if (von == null || bis == null || von < 480 || bis > 1439 || bis - von < 15) return appFehler_('EINGABE', 'Das Ende muss nach dem Beginn liegen (zwischen 8 Uhr und Mitternacht).');
+    if (APP_HALLEN.indexOf(x.halle) < 0) return appFehler_('EINGABE', 'Bitte eine Halle wählen.');
+  }
+  lock.waitLock(30000);
+  try {
+    var plan = appSaisonPlan_(o, sa.jahr), s = o.getSheetByName(APP_TAB_SAISON) || appBlatt_(o, APP_TAB_SAISON, 'Wochenplan der nächsten Saison (aus der App)', APP_KOPF_SAISON,
+      [60, 100, 80, 160, 180, 90, 60, 60, 60, 180, 160, 200, 120, 120, 80, 60, 80, 150, 130]), n = APP_KOPF_SAISON.length;
+    if (!plan.gespeichert) {   // erste Änderung: den ganzen Plan ablegen
+      var r0 = Math.max(s.getLastRow() + 1, APP.R0), zeilen = [[sa.jahr, '-', 'Merker', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']].concat(plan.bloecke.map(function (y) { return appSaisonZeile_(sa.jahr, y, null); }));
+      var fehlt = r0 + zeilen.length + 40 - s.getMaxRows(); if (fehlt > 0) s.insertRowsAfter(s.getMaxRows(), fehlt);
+      s.getRange(r0, 7, zeilen.length + 40, 2).setNumberFormat('@');
+      s.getRange(r0, 1, zeilen.length, n).setValues(zeilen);
+      plan.bloecke.forEach(function (y, i) { y.zeile = r0 + 1 + i; });
+    }
+    var alt = plan.bloecke.filter(function (y) { return y.id === id; })[0];
+    if (a.weg) { if (alt) s.deleteRow(alt.zeile); return { ok: true, id: id, text: 'Block gelöscht.' }; }
+    if (!alt && !a.neu) return appFehler_('EINGABE', 'Diesen Block gibt es nicht mehr. Bitte neu laden.');
+    neu = alt || { id: id, zweit: '', ersatz: '', assi1: '', assi2: '', satz: '' };
+    if (!alt) {
+      neu.art = x.art === 'Blocker' ? 'Blocker' : 'Training'; neu.training = appText_(x.training, 60);
+      neu.kader = neu.art === 'Blocker' ? '' : appText_(x.kader, 120); neu.farbe = /^#[0-9a-f]{6}$/i.test(x.farbe || '') ? x.farbe : '';
+      if (neu.art === 'Training') {
+        var wie = plan.bloecke.concat(appSaisonAusTrainings_(o)).filter(function (y) { return y.art === 'Training' && y.training === neu.training && y.kader === neu.kader; })[0];
+        if (!wie) return appFehler_('EINGABE', 'Bitte ein Training aus der Liste wählen.');
+        neu.satz = wie.satz; neu.farbe = wie.farbe;
+      }
+    } else if (neu.art === 'Blocker' && x.training) neu.training = appText_(x.training, 60);
+    if (!neu.training) return appFehler_('EINGABE', 'Bitte einen Namen angeben.');
+    if (neu.art === 'Training' && x.haupt !== undefined) {
+      neu.haupt = appListe_(appText_(x.haupt, 200)).slice(0, 4).join(', ');
+      ['zweit', 'ersatz', 'assi1', 'assi2'].forEach(function (f) { if (x[f] !== undefined) neu[f] = appListe_(appText_(x[f], 200)).slice(0, 4).join(', '); });   // „Zurück“ im Planer bringt auch diese wieder
+      var wer = appListe_(neu.haupt).map(appNorm_); ['zweit', 'ersatz', 'assi1', 'assi2'].forEach(function (f) { neu[f] = appListe_(neu[f]).filter(function (p) { return wer.indexOf(appNorm_(p)) < 0; }).join(', '); });   // niemand doppelt
+    }
+    neu.haupt = neu.haupt || '';
+    neu.minuten = lager ? Math.min(600, Math.max(15, Number(x.minuten) || neu.minuten || 90)) : bis - von;
+    neu.tag = lager ? '' : x.tag; neu.beginn = lager ? '' : appZeitText_(x.beginn); neu.ende = lager ? '' : appZeitText_(x.ende); neu.halle = lager ? '' : x.halle;
+    var z = alt ? alt.zeile : Math.max(s.getLastRow() + 1, APP.R0);
+    if (z > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 20);
+    s.getRange(z, 7, 1, 2).setNumberFormat('@');
+    s.getRange(z, 1, 1, n).setValues([appSaisonZeile_(sa.jahr, neu, b)]);
+  } finally { lock.releaseLock(); }
+  delete neu.zeile;
+  return { ok: true, block: neu, text: 'Gespeichert.' };
+}
+
+/** „Trainer übernehmen“: a.liste = [{ name, an, rolle, neu, email }]. Gilt ab 1.9. der neuen Saison. neu = über „+“ dazugekommen (Name wie im Tab „Trainer“: Nachname Vorname). */
+function appSaisonTrainerSpeichern_(b, a) {
+  var nein = appSaisonDarf_(b); if (nein) return nein;
+  var sa = appSaisonNaechste_(), o = SpreadsheetApp.openById(APP.OBMANN_ID), lock = LockService.getScriptLock(), st, liste = Array.isArray(a.liste) ? a.liste.slice(0, 80) : [], an = 0;
+  if (Number(a.jahr) !== sa.jahr) return appFehler_('EINGABE', 'Inzwischen wird die Saison ' + sa.kurz + ' geplant. Bitte neu laden.');
+  lock.waitLock(30000);
+  try {
+    st = appSaisonStand_(sa.jahr);
+    var falsch = '', da = {}, namen = {};
+    appTrainerZeilen_(o).forEach(function (z) { if (String(z[3] || '').trim()) namen[appNorm_(z[3])] = true; });
+    for (var i = 0; i < liste.length; i++) {
+      var x = liste[i], n = x && x.neu ? appText_(x.name, 60) : '', k = appNorm_(n), mail = n ? appEmail_(x.email) : '';
+      if (!n) continue;
+      if (!/\S \S/.test(n) || /[,;|]/.test(n)) return appFehler_('EINGABE', 'Bitte Vor- und Nachname angeben.');
+      if (namen[k]) return appFehler_('EINGABE', n + ' steht schon in der Liste.');
+      if (String(x.email || '').trim() && !mail) return appFehler_('EINGABE', 'Die E-Mail-Adresse von ' + n + ' stimmt nicht.');
+      if (!x.an) { delete st.trainer[k]; continue; }
+      st.trainer[k] = { an: 1, rolle: x.rolle, neu: 1, name: n, email: mail };
+    }
+    appSaisonTrainer_(o, st).forEach(function (t) {
+      var w = liste.filter(function (x) { return x && appNorm_(x.name) === appNorm_(t.name); })[0], k = appNorm_(t.name), alt = st.trainer[k] || {};
+      if (!w) { if (t.an) an++; return; }
+      if (w.an && APP_SAISON_ROLLEN.indexOf(w.rolle) < 0) falsch = falsch || t.name;
+      st.trainer[k] = { an: w.an ? 1 : 0, rolle: APP_SAISON_ROLLEN.indexOf(w.rolle) >= 0 ? w.rolle : '' };
+      if (alt.neu) { st.trainer[k].neu = 1; st.trainer[k].name = alt.name; st.trainer[k].email = alt.email; }
+      if (w.an) an++;
+    });
+    if (falsch) return appFehler_('EINGABE', 'Bitte eine Rolle für ' + falsch + ' wählen.');
+    if (!an) return appFehler_('EINGABE', 'Bitte mindestens eine Person anhaken.');
+    st.trainerAm = new Date().toISOString();
+    appSaisonStandSetzen_(sa.jahr, st);
+  } finally { lock.releaseLock(); }
+  return { ok: true, trainer: appSaisonTrainer_(o, st), text: an + ' Trainer:innen für ' + sa.kurz + ' übernommen. Das gilt ab 1.9.' + sa.jahr + '.' };
+}
+
+/** Haken „Plan überarbeitet“ setzen oder wegnehmen (a.wert). Mit Haken kommen keine Erinnerungen mehr; der Plan bleibt bis 31.8. änderbar. */
+function appSaisonFertig_(b, a) {
+  var nein = appSaisonDarf_(b); if (nein) return nein;
+  var sa = appSaisonNaechste_(), lock = LockService.getScriptLock(), st;
+  if (Number(a.jahr) !== sa.jahr) return appFehler_('EINGABE', 'Inzwischen wird die Saison ' + sa.kurz + ' geplant. Bitte neu laden.');
+  lock.waitLock(30000);
+  try { st = appSaisonStand_(sa.jahr); st.fertig = a.wert ? { am: new Date().toISOString(), von: b.name } : null; appSaisonStandSetzen_(sa.jahr, st); } finally { lock.releaseLock(); }
+  return { ok: true, fertig: st.fertig, text: a.wert ? 'Der Plan für ' + sa.kurz + ' ist überarbeitet. Er gilt ab 1.9.' + sa.jahr + '.' : 'Haken entfernt.' };
+}
+
+/** Alle 15 Minuten geprüft: Ohne Haken bekommt der Obmann um 9 Uhr eine Nachricht, am 17.8. (zwei Wochen vor Saisonende) und vom 25. bis 31.8. täglich. */
+function appSaisonErinnern_() {
+  var h = appHeute_(), sa = appSaisonNaechste_(), tag = h.getDate(), std = Number(Utilities.formatDate(new Date(), 'Europe/Vienna', 'HH'));
+  if (std >= 9 && std < 20 && sa.jahr > APP_SAISON_AB) {   // Ergebnis des Wechsels: nicht um Mitternacht melden
+    var j = sa.jahr - 1, w = appSaisonStand_(j);
+    if (w.melden) {
+      delete w.melden; appSaisonStandSetzen_(j, w);
+      var hi = (w.hinweise || []).length;
+      appPushAn_(appObmannMails_(), w.am ? { titel: 'Saison ' + appSaisonKurz_(j) + ' ist bereit', text: 'Wochenplan und Trainer:innen sind übernommen, die Mitgliedsbeiträge stehen auf unbezahlt.' + (hi ? ' ' + (hi === 1 ? 'Ein Hinweis steht' : hi + ' Hinweise stehen') + ' im Saisonplan.' : ''), url: './#saison', tag: 'saisonwechsel-' + j }
+        : { titel: 'Saisonwechsel ' + appSaisonKurz_(j) + ' hängt', text: 'Die Umstellung hat noch nicht geklappt. Die App versucht es täglich weiter. Bitte Basti Bescheid geben.', url: './#saison', tag: 'saisonwechsel-' + j });
+    }
+  }
+  if (h.getMonth() !== 7 || !(tag === 17 || tag >= 25) || std < 9 || std > 11) return 0;
+  var st = appSaisonStand_(sa.jahr), iso = appIso_(h), rest = 32 - tag;
+  if (st.fertig || st.push === iso) return 0;
+  st.push = iso; appSaisonStandSetzen_(sa.jahr, st);
+  var z = appZustaendig_().je, an = z.nachwuchs.concat(z.erwachsen);
+  appPushAn_(an, { titel: 'Saisonplan ' + sa.kurz + ' noch offen', text: (tag === 17 ? 'In zwei Wochen' : rest === 1 ? 'Morgen' : 'In ' + rest + ' Tagen') + ' beginnt die neue Saison. Bitte Wochenplan und Trainer:innen prüfen und „Plan überarbeitet“ anhaken. Sonst gilt der Plan, wie er jetzt ist.', url: './#saison', tag: 'saisonplan-' + sa.jahr });
+  return an.length;
+}
+
+/** „2026/27“ → „2027/28“, „Sep 26“ → „Sep 27“, „2027“ → „2028“ … j = Startjahr der NEUEN Saison. */
+function appSaisonText_(t, j) {
+  var a = j - 1, z = function (n) { return ('0' + n % 100).slice(-2); }, A = String(a), B = String(j), re = new RegExp('(' + A + '|' + z(a) + ')(\\s?/\\s?)(' + B + '|' + z(j) + ')(?!\\d)|\\b(' + z(a) + z(j) + ')\\b|\\b(' + A + '|' + B + ')\\b|\\b((?:Sep|Okt|Nov|Dez|Jän|Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug)[a-zä]*\\.? )(' + z(a) + '|' + z(j) + ')(?!\\d)', 'g');
+  return String(t).replace(re, function (ganz, x, sl, y, eng, jahr, monat, kurz) {
+    if (sl) return (x.length === 4 ? B : z(j)) + sl + (y.length === 4 ? String(j + 1) : z(j + 1));
+    if (eng) return z(j) + z(j + 1);
+    if (jahr) return String(Number(jahr) + 1);
+    return monat + z(Number(kurz) + 1);
+  });
+}
+/** Feste Texte und Datumswerte der alten Saison um ein Jahr weiterstellen (Formeln bleiben). Gelesen wird aus der Sicherung, damit ein zweiter Lauf nichts doppelt weiterstellt. */
+function appSaisonWeiter_(s, alt, zeilen, spalten, j) {
+  zeilen = Math.min(zeilen, alt.getLastRow()); spalten = Math.min(spalten, alt.getLastColumn());
+  if (zeilen < 1 || spalten < 1) return;
+  var r = alt.getRange(1, 1, zeilen, spalten), w = r.getValues(), f = r.getFormulas(), jetzt = s.getRange(1, 1, zeilen, spalten).getValues(), ab = new Date(j - 1, 8, 1), bis = new Date(j, 7, 31, 23, 59);
+  w.forEach(function (z, i) { z.forEach(function (v, c) {
+    if (f[i][c] || v === '' || jetzt[i][c] === '') return;   // schon geleerte Buchungen bleiben leer
+    var n = v;
+    if (v instanceof Date) { if (v >= ab && v <= bis) n = v.getMonth() === 1 && v.getDate() >= 28 ? new Date(v.getFullYear() + 1, 2, 0) : new Date(v.getFullYear() + 1, v.getMonth(), v.getDate()); }
+    else if (typeof v === 'string' && !/^Stand/.test(v)) n = appSaisonText_(v, j);
+    if (n !== v) s.getRange(i + 1, c + 1).setValue(n);
+  }); });
+}
+
+/** Inhalt eines Tabs ab einer Zeile leeren, Formatierung bleibt. */
+function appSaisonLeeren_(ss, name, ab) {
+  var s = ss.getSheetByName(name), n = s ? s.getLastRow() - ab + 1 : 0;
+  if (n > 0) s.getRange(ab, 1, n, s.getLastColumn()).clearContent();
+}
+
+/** Schulferien Salzburg nach den gesetzlichen Regeln (Schulzeitgesetz). Semesterferien werden manchmal per Verordnung verlegt (2027 war das so) → Hinweis im Tab. */
+function appSaisonFerien_(j) {
+  var t = function (a, m, d) { return new Date(a, m, d); }, sommer = function (a) { var d = t(a, 6, 5); return t(a, 6, 5 + (6 - d.getDay() + 7) % 7); }, ostern = null, f = appFeiertage_(j + 1);
+  Object.keys(f).forEach(function (k) { if (f[k] === 'Ostersonntag') ostern = appDatum_(k); });
+  var feb = t(j + 1, 1, 1), semester = 1 + (8 - feb.getDay()) % 7 + 7, plus = function (d, n) { return t(d.getFullYear(), d.getMonth(), d.getDate() + n); }, regel = 'Regel laut Schulzeitgesetz';
+  return [['Sommerferien', sommer(j), plus(appSaisonSchulbeginn_(j), -1), regel], ['Herbstferien', t(j, 9, 27), t(j, 9, 31), regel], ['Weihnachtsferien', t(j, 11, 24), t(j + 1, 0, 6), regel],
+    ['Semesterferien', t(j + 1, 1, semester), t(j + 1, 1, semester + 5), regel + ' – BITTE PRÜFEN, kann verlegt werden'], ['Osterferien', plus(ostern, -8), plus(ostern, 1), regel], ['Pfingstferien', plus(ostern, 48), plus(ostern, 50), regel],
+    ['Sommerferien', sommer(j + 1), plus(appSaisonSchulbeginn_(j + 1), -1), regel]];
+}
+
+/**
+ * Obmann-Datei auf die neue Saison stellen: Beschriftungen, Jahre, Ferien, Buchungen und Beiträge. Mitglieder, Zugänge, Tarife, Termine, PRAE (Eingang, App-PRAE) und alle App-Tabs bleiben.
+ * alt = Sicherung (Quelle aller alten Werte). FIN_JAHR kommt zuletzt und ist die Marke „umgestellt“.
+ */
+function appSaisonObmann_(ss, alt, j, st) {
+  var s;
+  [['Obmann-Gesamtübersicht', 40, 4], ['PRAE-Übersicht', 20, 4], ['Jahreskalender', 1, 8]].forEach(function (x) { var t = ss.getSheetByName(x[0]), q = alt.getSheetByName(x[0]); if (t && q) appSaisonWeiter_(t, q, x[1], x[2], j); });
+  // Finanzen: zuerst die Buchungen leeren (Zeilen zwischen Kopf „Datum …“ und „Summe“, berechnete Spalten bleiben), dann Monate und Gültigkeiten weiterstellen
+  if ((s = ss.getSheetByName('Finanzen'))) {
+    var q = alt.getSheetByName('Finanzen'), sp = Math.min(s.getLastColumn(), 16), w = q.getRange(1, 1, q.getLastRow(), sp).getValues(), f = q.getRange(1, 1, q.getLastRow(), sp).getFormulas();
+    for (var i = 1; i < w.length; i++) {
+      if (!/^Datum/.test(String(w[i][0])) || !/Buchungen \(IST\)|Ausgaben Camp/.test(w[i - 1].join(' ') + (i > 1 ? ' ' + w[i - 2].join(' ') : ''))) continue;
+      var bis = i + 1; while (bis < w.length && !/^(Summe|Trainingscamp)/.test(String(w[bis][0]).trim()) && bis - i <= 200) bis++;
+      for (var c = 0; c < sp && String(w[i][c]).trim(); c++) {
+        for (var a = i + 1; a < bis; a++) if (!f[a][c] && w[a][c] !== '' && w[a][c] !== false) s.getRange(a + 1, c + 1).setValue(w[a][c] === true ? false : '');
+      }
+      i = bis;
+    }
+    w.forEach(function (z, i) { if (/^IST (Einnahmen|Ausgaben)$/.test(String(z[0]).trim())) for (var c = 1; c < Math.min(sp, 13); c++) if (typeof z[c] === 'number' && z[c] && !f[i][c]) s.getRange(i + 1, c + 1).setValue(0); });   // fest eingetragene Ist-Werte der alten Saison
+    SpreadsheetApp.flush();
+    appSaisonWeiter_(s, q, q.getLastRow(), 13, j);
+  }
+  if ((s = ss.getSheetByName('JK-Daten'))) {
+    var tage = []; for (var d = new Date(j, 8, 1); d <= new Date(j + 1, 7, 31); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) tage.push([d, '', '', '']);
+    var mehr = tage.length + 1 - s.getMaxRows(); if (mehr > 0) s.insertRowsAfter(s.getMaxRows(), mehr);
+    s.getRange(2, 1, tage.length, 4).setValues(tage);
+  }
+  if ((s = ss.getSheetByName('Ferien'))) {   // nur ergänzen, was fehlt: Der Tab holt sich die amtlichen Termine selbst, und eigene Einträge bleiben
+    var da = s.getLastRow() >= APP.R0 ? s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, 3).getValues().filter(function (z) { return z[1] instanceof Date && z[2] instanceof Date; }) : [];
+    var fehlt = appSaisonFerien_(j).filter(function (f) { return !da.some(function (z) { return z[1] <= f[2] && z[2] >= f[1]; }); });
+    if (fehlt.length) { var r0 = Math.max(s.getLastRow() + 1, APP.R0), zu = r0 + fehlt.length - 1 - s.getMaxRows(); if (zu > 0) s.insertRowsAfter(s.getMaxRows(), zu); s.getRange(r0, 1, fehlt.length, 4).setValues(fehlt); }
+  }
+}
+
+/** Mitgliedsbeiträge, Saisonkarten, Ligagebühr und Camp stehen ab 1.9. bei allen wieder auf unbezahlt. Läuft genau einmal (Stand „beitraege“). Der Tab behält seinen Namen, Skripte im Sheet kennen ihn so. → Anzahl der Haken */
+function appSaisonBeitraege_(ss, alt, j) {
+  var ist = function (x) { return /^Memberlist/i.test(x.getName()); }, s = ss.getSheets().filter(ist)[0], q = alt.getSheets().filter(ist)[0], weg = 0;
+  if (!s || !q) return 0;
+  var m = s.getRange(1, 1, Math.min(12, s.getLastRow()), s.getLastColumn()).getDisplayValues(), kz = -1;
+  m.forEach(function (z, i) { if (kz < 0 && z.indexOf('Vorname') >= 0 && z.indexOf('Nachname') >= 0) kz = i; });
+  if (kz < 0) throw new Error('Memberlist: Kopfzeile fehlt');
+  if (kz > 0) appSaisonWeiter_(s, q, kz, s.getLastColumn(), j);
+  if (s.getLastRow() > kz + 1) m[kz].forEach(function (h, c) {
+    if (!/^[12]\. ·|^Saisonkarte|^Ligageb|^Camp /.test(h.replace(/\s+/g, ' '))) return;
+    var r = s.getRange(kz + 2, c + 1, s.getLastRow() - kz - 1, 1), v = r.getValues(), f = r.getFormulas();
+    if (f.some(function (z) { return z[0]; })) return;
+    var n = v.filter(function (z) { return z[0] === true; }).length; weg += n;
+    if (n) r.setValues(v.map(function (z) { return [z[0] === true ? false : z[0]]; }));
+  });
+  return weg;
+}
+
+/** Plan in den Tab „Trainings“: Die Standardwoche wird ersetzt, Ferientrainings darunter bleiben. → Anzahl */
+function appSaisonTrainingsSchreiben_(ss, bloecke) {
+  var s = ss.getSheetByName('Trainings'), t = appTrainingsKopf_(s.getDataRange().getDisplayValues()), rang = function (x) { return (APP_WOCHENTAGE.indexOf(x) + 6) % 7; };
+  if (!t || t.spalte('Tag') < 0) throw new Error('Tab Trainings: Kopfzeile fehlt');
+  var plan = bloecke.filter(function (x) { return x.art === 'Training' && x.tag; }).sort(function (x, y) { return rang(x.tag) - rang(y.tag) || x.beginn.localeCompare(y.beginn) || x.training.localeCompare(y.training, 'de'); });
+  var erste = t.kz + 2, da = 0;   // 1-basiert
+  t.zeilen.some(function (z) { if (!t.wert(z)('Tag') || APP_FERIEN_RE.test(t.wert(z)('Training'))) return true; da++; return false; });
+  if (!plan.length || !da) throw new Error('Keine Trainings im Plan');
+  var sSatz = t.spalte('Stundensatz'), formel = '';
+  if (sSatz >= 0) s.getRange(erste, sSatz + 1, da, 1).getFormulasR1C1().some(function (z) { formel = z[0]; return !!formel; });
+  if (plan.length > da) s.insertRowsAfter(erste + da - 1, plan.length - da);
+  else if (plan.length < da) s.deleteRows(erste + plan.length, da - plan.length);
+  var feld = { 'Tag': 'tag', 'Training': 'training', 'Kader': 'kader', 'Haupttrainer:in': 'haupt', '2.Trainer:in': 'zweit', '1.Ersatztrainer': 'ersatz', 'Assistent 1': 'assi1', 'Assistent 2': 'assi2', 'Beginn': 'beginn', 'Ende': 'ende', 'Farbe': 'farbe' };
+  Object.keys(feld).forEach(function (n) { var c = t.spalte(n); if (c >= 0) s.getRange(erste, c + 1, plan.length, 1).setValues(plan.map(function (x) { return [x[feld[n]]]; })); });
+  if (t.spalte('Ort') >= 0) s.getRange(erste, t.spalte('Ort') + 1, plan.length, 1).setValues(plan.map(function (x) { return [APP_HALLEN_NAME[x.halle] || x.halle]; }));
+  if (sSatz >= 0) plan.forEach(function (x, i) { var c = s.getRange(erste + i, sSatz + 1); if (x.satz === '' && formel) c.setFormulaR1C1(formel); else c.setValue(Number(x.satz) || 0); });
+  if (t.spalte('Farbe') >= 0) try { s.getRange(erste, t.spalte('Farbe') + 1, plan.length, 1).setBackgrounds(plan.map(function (x) { return [x.farbe || '#FFFFFF']; })); } catch (x) { console.log('Farben: ' + x); }
+  return plan.length;
+}
+
+/** Tab „Trainer“ und „App-Benutzer“: Wer ab jetzt dabei ist, bekommt Status, Rolle und Zugang als Trainer:in; über „+“ Dazugekommene eine neue Zeile. Abgesetzte bleiben bis zur letzten PRAE (appSaisonAbsetzen_). → Hinweise */
+function appSaisonTrainerSchreiben_(ss, st) {
+  var s = ss.getSheetByName(APP.TAB_TRAINER), hinweise = [], sagen = function (t) { if (hinweise.indexOf(t) < 0) hinweise.push(t); }, da = {}, letzte = 1;
+  var fin = ss.getSheetByName('Finanzen'), rollen = fin ? fin.getRange(4, 1, 7, 1).getDisplayValues().map(function (z) { return z[0].trim(); }) : [];
+  var rolleSetzen = function (zeile, w, name) {
+    var wort = rollen.filter(function (r) { return appSaisonRolle_(r) === w.rolle; })[0];
+    if (!wort && w.rolle === 'Trainer' && appGehaltRolle_(ss, 'Trainer')) { rollen.push('Trainer'); wort = 'Trainer'; }   // neue Rolle, beginnt mit 0 €
+    if (!wort) sagen('Für die Rolle „' + w.rolle + '“ gibt es im Tab „Finanzen“ noch keinen Stundensatz.');
+    var feld = s.getRange(zeile, 3);
+    try { feld.setValue(wort || w.rolle); SpreadsheetApp.flush(); return; } catch (x) { console.log('Rolle: ' + x); }
+    try {   // Auswahlliste kennt die Rolle noch nicht: nur in dieser Zelle ergänzen, sonst verlieren die übrigen ihre Farben
+      var regel = feld.getDataValidation(), werte = regel.getCriteriaValues()[0];
+      feld.setDataValidation(regel.copy().requireValueInList(werte.concat(wort || w.rolle), true).build()).setValue(wort || w.rolle); SpreadsheetApp.flush();
+    }
+    catch (x) { sagen('Die Rolle „' + w.rolle + '“ nimmt der Tab „Trainer“ nicht an. Bitte dort in der Auswahlliste ergänzen und bei ' + name + ' setzen.'); }
+  };
+  s.getDataRange().getDisplayValues().forEach(function (z, i) {
+    var k = appNorm_(z[3]), w = st.trainer[k];
+    if (k) letzte = i + 1;
+    if (!i || !k || da[k] || /^[-–—]+$/.test(z[2].trim())) return;
+    da[k] = true;
+    if (!w || !w.an) return;
+    if (z[0] !== 'Aktiv') s.getRange(i + 1, 1).setValue('Aktiv');
+    if (w.rolle && (appSaisonRolle_(z[2]) !== w.rolle || !rollen.some(function (r) { return appSaisonRolle_(r) === w.rolle; }))) rolleSetzen(i + 1, w, z[3]);
+  });
+  Object.keys(st.trainer).forEach(function (k) {
+    var w = st.trainer[k];
+    if (!w.neu || !w.an || da[k]) return;
+    letzte++;
+    if (letzte > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 5);
+    if (letzte > 2) try { s.getRange(letzte - 1, 1, 1, 7).copyFormatToRange(s, 1, 7, letzte, letzte); } catch (x) { console.log('Format: ' + x); }
+    s.getRange(letzte, 1).setValue('Aktiv'); s.getRange(letzte, 4, 1, 2).setValues([[appOhneFormel_(w.name), w.email || '']]);
+    rolleSetzen(letzte, w, w.name);
+  });
+  appAlleBenutzer_(true).forEach(function (u) { if (u.rollen.indexOf('trainer') < 0) { var w = st.trainer[appNorm_(u.name)]; if (w && w.an) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 4).setValue(appSaisonRollenText_(u.zeile, true)); } });
+  return hinweise;
+}
+/** Rollen aus App-Benutzer mit bzw. ohne „Trainer“, Schreibweise bleibt. */
+function appSaisonRollenText_(zeile, mit) { var l = appListe_(appTab_(APP.TAB_BENUTZER).getRange(zeile, 4).getDisplayValue()).filter(function (r) { return !/^trainer$/i.test(r); }); return (mit ? l.concat('Trainer') : l).join(', '); }
+
+/** Tab „Trainings-Import“ (Tarife und Trainings aus der Obmann-Datei) in festen Werten: Sonst rechnen alte Monate mit den neuen Sätzen, und in einer Kopie fehlt die Freigabe für IMPORTRANGE. Die Formeln stehen in der Notiz von A1. */
+function appSaisonEinfrieren_(ss, werte) {
+  var s = ss.getSheetByName('Trainings-Import'); if (!s) return;
+  var formeln = []; s.getDataRange().getFormulas().forEach(function (z, i) { z.forEach(function (f, c) { if (f) formeln.push([i + 1, c + 1, f]); }); });
+  if (!formeln.length) return;   // schon eingefroren
+  var zeilen = werte.length + 5 - s.getMaxRows(), spalten = werte[0].length - s.getMaxColumns();
+  if (zeilen > 0) s.insertRowsAfter(s.getMaxRows(), zeilen); if (spalten > 0) s.insertColumnsAfter(s.getMaxColumns(), spalten);
+  s.getRange(1, 1).setNote(JSON.stringify(formeln));
+  s.getDataRange().clearContent();
+  s.getRange(1, 1, werte.length, werte[0].length).setValues(werte);
+}
+function appSaisonAuftauen_(ss) {
+  var s = ss.getSheetByName('Trainings-Import'), n = s ? String(s.getRange(1, 1).getNote() || '') : '';
+  if (n.charAt(0) !== '[') return;
+  s.getDataRange().clearContent();
+  JSON.parse(n).forEach(function (f) { s.getRange(f[0], f[1]).setFormula(f[2]); });
+  s.getRange(1, 1).setNote('');
+}
+
+/** Trainerdatei auf die neue Saison stellen. alt = Sicherung. Stammdaten, Übermittlungen, Belege und Unterschrift bleiben. A1 im Personal Calender kommt zuletzt und ist die Marke „umgestellt“. → Trainings ohne passendes Gruppenblatt */
+function appSaisonTrainerdatei_(ss, alt, j, person, bloecke, ferien) {
+  var pc = ss.getSheetByName(APP_PC), apc = alt.getSheetByName(APP_PC), von = Number(apc.getRange(1, 1).getValue());
+  if (!pc || !(von > 2000)) throw new Error('Tab „' + APP_PC + '“ passt nicht');
+  appSaisonAuftauen_(ss);
+  var tage = []; for (var d = new Date(j, 8, 1), i = 0; i < 366; i++, d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    var iso = appIso_(d), f = d <= new Date(j + 1, 7, 31) && !appFeiertag_(iso) ? ferien.filter(function (x) { return iso >= x[1] && iso <= x[2]; })[0] : null;
+    tage.push(['', '', f ? 'Ferien: ' + f[0] : '']);
+  }
+  pc.getRange(APP_PC_R0, 2, 366, 3).setValues(tage);
+  appGruppen_(ss).forEach(function (n) {
+    var g = ss.getSheetByName(n), q = alt.getSheetByName(n);
+    if (q) [2, 4, 6].forEach(function (r) { var t = String(q.getRange(r, 1).getValue()), neu = t; for (var y = von + 1; y <= j; y++) neu = appSaisonText_(neu, y); if (t && neu !== t) g.getRange(r, 1).setValue(neu); });
+    var jz = g.getRange(APP_GR_R0, 10, 366, 1), v = jz.getValues(); if (v.some(function (z) { return z[0] === true; })) jz.setValues(v.map(function () { return [false]; }));
+    g.getRange(APP_GR_R0, 2, 366, 1).clearNote();   // Zeiten der Ferientrainings
+  });
+  var ohne = appSaisonZeiten_(ss, j, person, bloecke);
+  SpreadsheetApp.flush();
+  pc.getRange(1, 1).setValue(j);
+  return ohne;
+}
+/** Trainingszeiten einer Person laut Plan in ihre Gruppenblätter, September bis Juni (wie bisher). Zählt für Haupttrainer:in, 2. Trainer:in und Assistenz. */
+function appSaisonZeiten_(ss, j, person, bloecke) {
+  var gruppen = appGruppen_(ss), nach = {}, k = appNorm_(person), ohne = [];
+  gruppen.forEach(function (n) { nach[n] = {}; });
+  bloecke.forEach(function (x) {
+    if (x.art !== 'Training' || !x.tag || !appListe_([x.haupt, x.zweit, x.assi1, x.assi2].join(',')).some(function (n) { return appNorm_(n) === k; })) return;
+    var g = [x.training].concat(appListe_(x.kader)).map(function (n) { return gruppen.filter(function (y) { return appNorm_(y) === appNorm_(n); })[0]; }).filter(Boolean)[0], w = APP_WOCHENTAGE.indexOf(x.tag);
+    if (!g) { if (ohne.indexOf(x.training) < 0) ohne.push(x.training); return; }
+    if (!nach[g][w]) nach[g][w] = [appZeitAnteil_(x.beginn), appZeitAnteil_(x.ende)];
+    else if (ohne.indexOf(x.training) < 0) ohne.push(x.training + ' (' + x.tag + ', zweite Zeit)');
+  });
+  gruppen.forEach(function (n) {
+    var zeilen = []; for (var i = 0; i < 366; i++) { var d = new Date(j, 8, 1 + i); zeilen.push(d < new Date(j + 1, 6, 1) && nach[n][d.getDay()] || ['', '']); }
+    ss.getSheetByName(n).getRange(APP_GR_R0, 2, 366, 2).setValues(zeilen);
+  });
+  return ohne;
+}
+
+/** Neue Trainerdatei: Kopie einer schon umgestellten Datei ohne alles Persönliche. Klappt das Leeren nicht vollständig, kommt die Kopie in den Papierkorb. */
+function appSaisonNeueDatei_(vorlageId, name, email, j, bloecke, ferien) {
+  var quelle = DriveApp.getFileById(vorlageId), eltern = quelle.getParents(), titel = quelle.getName().replace(/[^·]*$/, ' ' + name).trim();
+  var datei = eltern.hasNext() ? quelle.makeCopy(titel, eltern.next()) : quelle.makeCopy(titel), ohne;
+  try {
+    var ss = SpreadsheetApp.openById(datei.getId()), s = ss.getSheetByName('Stammdaten'), p = ss.getSheetByName(APP_PRAE_BLATT);
+    if (!s) throw new Error('Tab „Stammdaten“ fehlt');
+    s.getRange(1, 1, s.getLastRow(), 1).getDisplayValues().forEach(function (z, i) {
+      var f = z[0].trim(); if (!i || !f || /^(Name des Vereins|Obmann-)/.test(f)) return;
+      s.getRange(i + 1, 2).setValue(f === APP_STAMM.name ? name : f === 'E-Mail' ? email || '' : '');
+    });
+    ['Übermittlungen', 'Rechnungen'].forEach(function (n) { appSaisonLeeren_(ss, n, 2); });
+    if (p) {
+      p.getImages().forEach(function (b) { b.remove(); });   // Unterschrift
+      for (var t = 1; t <= 31; t++) p.getRange(appPraeTagZelle_(t)).setValue('');
+      ['T11', 'B18'].forEach(function (z) { p.getRange(z).setValue(''); });
+    }
+    ss.getSheets().forEach(function (x) { if (/^Sicherung /.test(x.getName())) ss.deleteSheet(x); });
+    ohne = appSaisonTrainerdatei_(ss, ss, j, name, bloecke, ferien);
+    SpreadsheetApp.flush();
+  } catch (x) { datei.setTrashed(true); throw x; }
+  return { id: datei.getId(), ohne: ohne };
+}
+
+/** Serien aus der App (TRAINING_REIHEN) gelten für die alte Saison: Zeitraum weg, „angelegt von“ bleibt, solange es das Training im neuen Plan gibt. */
+function appSaisonReihen_(bloecke, j) {
+  var alt = appReihen_(), neu = {}, ab = j + '-09-01', von = {};
+  Object.keys(alt).forEach(function (k) { if (alt[k].ab >= ab) neu[k] = alt[k]; if (alt[k].von) von[k.split('|')[0]] = alt[k].von; });
+  bloecke.forEach(function (x) { var k = appTrainingsSchluessel_(x.training, x.tag, x.beginn), w = von[k.split('|')[0]]; if (x.art === 'Training' && x.tag && !neu[k] && w) neu[k] = { ab: ab, von: w }; });
+  appJsonPropSetzen_('TRAINING_REIHEN', neu); appJsonPropSetzen_('TRAINING_NEU_AB', {});
+}
+
+/** Ist ein Wechsel offen? Liest nur Eigenschaften, damit der Aufruf alle 15 Minuten nichts kostet. */
+function appSaisonFaellig_() {
+  var j = appSaisonJahr_();
+  if (j < APP_SAISON_AB) return 0;
+  var st = appSaisonStand_(j);
+  return st.am || (st.aufgegeben && st.aufgegeben === appIso_(appHeute_())) ? 0 : j;
+}
+
+/** Eigener Auslöser um Mitternacht des 1.9.: Die Termine für September werden gleich danach neu gerechnet (TermineErzeugen, gegen 0:20). Kommt er nicht, übernimmt AppViertelstunde. */
+function AppSaisonwechsel() { var r = appSaisonFaellig_() ? appSaisonWechsel_() : { nichts: true }; Logger.log(JSON.stringify(r)); return r; }
+function appSaisonAusloeser_() {
+  var h = appHeute_(), da = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'AppSaisonwechsel'; });
+  if (h.getMonth() === 7 && h.getDate() === 31 && h.getFullYear() >= APP_SAISON_AB) { if (!da.length) ScriptApp.newTrigger('AppSaisonwechsel').timeBased().at(new Date(h.getFullYear(), 8, 1, 0, 0, 30)).create(); }
+  else da.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+}
+
+/**
+ * Saisonwechsel in den bestehenden Dateien. Jeder Schritt ist wiederholbar, weil alte Werte aus der Sicherung kommen und die Marke je Datei zuletzt gesetzt wird.
+ * 1. Obmann-Datei sichern  2. Obmann-Datei umstellen  3. je Trainerdatei sichern und umstellen  4. neue Trainerdateien  5. fertig, Nachricht an den Obmann.
+ */
+function appSaisonWechsel_() {
+  var anfang = Date.now(), j = appSaisonFaellig_(), lock = LockService.getScriptLock(), st;
+  if (!j) return { nichts: true };
+  lock.waitLock(20000);
+  try {
+    st = appSaisonStand_(j);
+    if (st.laeuft && Date.now() - st.laeuft < 390000) return { laeuft: true };
+    st.laeuft = Date.now(); appSaisonStandSetzen_(j, st);
+  } finally { lock.releaseLock(); }
+  var merken = function () { appSaisonStandSetzen_(j, st); }, dazu = function (l) { st.hinweise = (st.hinweise || []).concat(l).filter(function (x, i, y) { return y.indexOf(x) === i; }).slice(0, 15); };
+  var zeit = function () { return Date.now() - anfang < APP_SAISON_LAUF; }, titel = 'Sicherung ' + (j - 1) + '/' + ('0' + j % 100).slice(-2) + ' · ';
+  try {
+    var o = SpreadsheetApp.openById(APP.OBMANN_ID), quelle = DriveApp.getFileById(APP.OBMANN_ID), fj = o.getRangeByName('FIN_JAHR'), marke = fj ? Number(fj.getValue()) : 0;
+    if (!st.obmFertig && marke === j && st.beitraege) { st.obmFertig = 1; merken(); }   // Abbruch direkt nach der Marke
+    if (!st.obmFertig && marke !== j - 1) throw new Error('FIN_JAHR ist ' + marke + ', erwartet ' + (j - 1));
+    if (!st.ordner) { var eltern = quelle.getParents(); st.ordner = appOrdner_(eltern.hasNext() ? eltern.next() : null, 'Sicherung Saison ' + (j - 1) + '-' + ('0' + j % 100).slice(-2)).getId(); merken(); }
+    var ordner = DriveApp.getFolderById(st.ordner);
+    // Kopie anlegen oder eine schon angelegte wiederfinden (Abbruch direkt nach dem Kopieren)
+    var sichern = function (f) { var n = titel + f.getName(), it = ordner.getFilesByName(n); return (it.hasNext() ? it.next() : f.makeCopy(n, ordner)).getId(); };
+
+    if (!st.obm) { st.obm = sichern(quelle); merken(); }
+    var alt = SpreadsheetApp.openById(st.obm), ferien = appSaisonFerien_(j).map(function (f) { return [f[0], appIso_(f[1]), appIso_(f[2])]; }), werte;
+    var td = appTrainerDateienAusBlatt_(alt), fest = alt.getSheetByName('Trainings-Import');
+    if (!fest) {   // Stand der Tarife vor der Umstellung, für alle Trainerdateien gleich
+      Object.keys(td).some(function (k) {
+        try { var x = SpreadsheetApp.openById(td[k]).getSheetByName('Trainings-Import'), w = x && x.getDataRange().getDisplayValues().length ? x.getDataRange().getValues() : null; if (w && w.length > 90 && !w.some(function (z) { return /^#(REF|ERROR|N\/A|NAME)/.test(String(z[0])); })) werte = w; } catch (x) { console.log('Tarife aus ' + k + ': ' + x); }
+        return !!werte;
+      });
+      if (!werte) throw new Error('Trainings-Import ist in keiner Trainerdatei lesbar');
+      fest = alt.insertSheet('Trainings-Import'); fest.getRange(1, 1, werte.length, werte[0].length).setValues(werte); SpreadsheetApp.flush();
+    } else werte = fest.getDataRange().getValues();
+
+    var plan = appSaisonPlan_(o, j), bloecke = plan.bloecke, trainer = appSaisonTrainer_(o, st);
+    if (!st.obmFertig) {
+      if (!st.beitraege) { st.bezahlt = appSaisonBeitraege_(o, alt, j); st.beitraege = 1; merken(); }
+      appSaisonObmann_(o, alt, j, st);
+      if (plan.gespeichert && bloecke.some(function (x) { return x.art === 'Training' && x.tag; })) appSaisonTrainingsSchreiben_(o, bloecke);
+      appSaisonReihen_(bloecke, j);
+      trainer.forEach(function (t) { var k = appNorm_(t.name); if (t.an && !t.dazu && !t.aktiv && !td[k]) st.trainer[k].datei = 1; });   // war inaktiv und hatte nie eine Datei
+      merken();
+      dazu(appSaisonTrainerSchreiben_(o, st));
+      SpreadsheetApp.flush();
+      fj.setValue(j); SpreadsheetApp.flush();
+      var weg = {}; trainer.forEach(function (x) { if (!x.an) weg[appNorm_(x.name)] = x.name; });
+      bloecke.forEach(function (x) { if (x.art === 'Training' && x.tag) appListe_(x.haupt).forEach(function (p) { if (weg[appNorm_(p)]) dazu([p + ' ist nicht mehr dabei, steht aber noch als Haupttrainer:in bei ' + x.training + ' (' + x.tag + ').']); }); });
+      try { quelle.setName(appSaisonText_(alt.getName().replace(titel, ''), j)); } catch (x) { console.log('Name: ' + x); }
+      st.obmFertig = 1; merken();
+    }
+
+    // Trainerdateien: Abgesetzte werden nur eingefroren, ihre Datei bleibt die der alten Saison
+    var wer = trainer.filter(function (t) { return td[appNorm_(t.name)] && (t.an || t.aktiv); }), drin = {}; trainer.forEach(function (t) { drin[appNorm_(t.name)] = true; });
+    appTrainerZeilen_(o).forEach(function (z) { var k = appNorm_(z[3]); if (z[0] === 'Aktiv' && td[k] && !drin[k]) { drin[k] = true; wer.push({ name: String(z[3]).trim(), an: true, aktiv: true }); } });   // ohne Trainer-Rolle, z. B. Kassier mit eigener Datei
+    for (var i = 0; i < wer.length && zeit(); i++) {
+      var t = wer[i], id = td[appNorm_(t.name)], e = st.dateien[id] = st.dateien[id] || {};
+      if (e.u || (e.f || 0) >= APP_SAISON_VERSUCHE) continue;
+      try {
+        var ss = SpreadsheetApp.openById(id);
+        if (!t.an) appSaisonEinfrieren_(ss, werte);
+        else {
+          if (Number(ss.getSheetByName(APP_PC).getRange(1, 1).getValue()) !== j) {
+            if (!e.s) { e.s = sichern(DriveApp.getFileById(id)); merken(); }
+            var kopie = SpreadsheetApp.openById(e.s); appSaisonEinfrieren_(kopie, werte); SpreadsheetApp.flush();
+            var ohne = appSaisonTrainerdatei_(ss, kopie, j, t.name, bloecke, ferien);
+            if (ohne.length) dazu([t.name + ': Zeiten bitte in der Trainerdatei ergänzen (' + ohne.join(', ') + ').']);
+          }
+          try { var na = DriveApp.getFileById(e.s).getName().replace(titel, ''), nn = appSaisonText_(na, j); if (nn !== na) DriveApp.getFileById(id).setName(nn); } catch (x) { console.log('Name: ' + x); }
+        }
+        SpreadsheetApp.flush(); e.u = t.an ? 1 : 2; delete e.f;
+      } catch (x) { console.error('Saisonwechsel ' + t.name + ': ' + (x && x.stack || x)); e.f = (e.f || 0) + 1; if (e.f >= APP_SAISON_VERSUCHE) dazu(['Die Trainerdatei von ' + t.name + ' ließ sich nicht umstellen. Bitte Basti Bescheid geben.']); }
+      merken();
+    }
+    var rest = wer.filter(function (t) { var e = st.dateien[td[appNorm_(t.name)]] || {}; return !e.u && (e.f || 0) < APP_SAISON_VERSUCHE; });
+    if (rest.length) return { weiter: rest.length };
+
+    // Neue Trainer:innen: Datei und Zugang
+    var vorlage = wer.filter(function (t) { return (st.dateien[td[appNorm_(t.name)]] || {}).u === 1; })[0], neue = trainer.filter(function (t) { var w = st.trainer[appNorm_(t.name)] || {}; return t.an && !td[appNorm_(t.name)] && (w.neu || w.datei); });
+    for (var q = 0; q < neue.length; q++) {
+      var k = appNorm_(neue[q].name), w = st.trainer[k] || {};
+      if (w.ok || (w.f || 0) >= APP_SAISON_VERSUCHE) continue;
+      if (!zeit()) return { weiter: neue.length - q };
+      try {
+        if (!vorlage) throw new Error('keine Vorlage');
+        if (!st.neue[k]) { var r = appSaisonNeueDatei_(td[appNorm_(vorlage.name)], neue[q].name, w.email, j, bloecke, ferien); st.neue[k] = r.id; merken(); if (r.ohne.length) dazu([neue[q].name + ': Zeiten bitte in der Trainerdatei ergänzen (' + r.ohne.join(', ') + ').']); }
+        dazu(appSaisonZugang_(o, neue[q].name, w.email, st.neue[k]));
+        dazu(['Neue Trainerdatei von ' + neue[q].name + ': im Tab „Trainings-Import“ einmal „Zugriff erlauben“ antippen, sonst fehlen die Stundensätze.']);
+        w.ok = 1;
+      } catch (x) { console.error('Neue Trainerdatei ' + neue[q].name + ': ' + (x && x.stack || x)); w.f = (w.f || 0) + 1; if (w.f < APP_SAISON_VERSUCHE) { merken(); return { weiter: 1 }; } dazu(['Für ' + neue[q].name + ' ließ sich keine Trainerdatei anlegen. Bitte Basti Bescheid geben.']); }
+      st.trainer[k] = w; merken();
+    }
+    trainer.forEach(function (x) { if (!x.an) dazu([x.name + ' bleibt als Trainer:in eingetragen, bis die letzte PRAE erledigt ist (frühestens 1.10.).']); });
+    st.am = new Date().toISOString(); delete st.fehler; delete st.aufgegeben; st.melden = 1; merken();
+    appCacheNachSchreiben_({ email: '' }); appZaehlerNeu_(['gen', 'bgen']);
+    try { CacheService.getScriptCache().removeAll(['kassa', 'obm', 'praefrei']); } catch (x) { console.log('Vorrat: ' + x); }
+    return { fertig: true, hinweise: st.hinweise || [] };
+  } catch (x) {
+    console.error('Saisonwechsel: ' + (x && x.stack || x)); st.fehler = (st.fehler || 0) + 1;
+    if (st.fehler % 4 === 0) st.aufgegeben = appIso_(appHeute_());   // morgen wieder
+    if (st.fehler === 4) st.melden = 1;
+    return { fehler: String(x && x.message || x) };
+  } finally { st.laeuft = 0; merken(); }
+}
+
+/** Datei und App-Zugang einer neuen Trainerin / eines neuen Trainers eintragen. Verschickt nichts und gibt keine Datei frei. → Hinweise */
+function appSaisonZugang_(o, name, email, id) {
+  var s = o.getSheetByName(APP.TAB_TRAINER), k = appNorm_(name), zeile = 0, muster = '';
+  s.getDataRange().getDisplayValues().forEach(function (z, i) { if (i && appNorm_(z[3]) === k && !zeile) zeile = i + 1; });
+  s.getRange(1, 7, s.getLastRow(), 1).getFormulas().some(function (f) { muster = (/HYPERLINK\(\s*"[^"]*"\s*([;,])/.exec(f[0]) || [])[1] || ''; return !!muster; });
+  if (zeile) { s.getRange(zeile, 6).setValue(id); s.getRange(zeile, 7).setFormula('=HYPERLINK("https://docs.google.com/spreadsheets/d/' + id + '/edit"' + (muster || ';') + '"Öffnen")'); }
+  var alle = appAlleBenutzer_(true), bn = appTab_(APP.TAB_BENUTZER), u = alle.filter(function (x) { return appNorm_(x.name) === k; })[0], andere = email && alle.filter(function (x) { return x.email === appEmail_(email); })[0];
+  if (u) { bn.getRange(u.zeile, 4).setValue(appSaisonRollenText_(u.zeile, true)); bn.getRange(u.zeile, 5).setValue(id); return u.aktiv ? [] : ['Der App-Zugang von ' + name + ' ist inaktiv. Bitte im Tab „App-Benutzer“ einschalten.']; }
+  if (andere) return [name + ' hat noch keinen eigenen App-Zugang: Die E-Mail gehört schon zu ' + andere.name + '. Bitte im Tab „App-Benutzer“ klären.'];
+  if (!appEmail_(email)) return [name + ' hat keine E-Mail hinterlegt und daher noch keinen App-Zugang.'];
+  var z = Math.max(bn.getLastRow() + 1, APP.R0), neu = APP_KOPF_BENUTZER.map(function () { return ''; });
+  if (z > bn.getMaxRows()) bn.insertRowsAfter(bn.getMaxRows(), 5);
+  neu[0] = true; neu[1] = appOhneFormel_(name); neu[2] = appEmail_(email); neu[3] = 'Trainer'; neu[4] = id; neu[6] = 'Neu ab Saisonwechsel'; neu[7] = false;
+  bn.getRange(z, 1, 1, neu.length).setValues([neu]); bn.getRange(z, 1).insertCheckboxes(); bn.getRange(z, 8).insertCheckboxes();
+  return [];
+}
+
+/**
+ * Datum aus der vorigen Saison → Sicherung der Trainerdatei, sonst null. Stunden vom August stehen nach dem Wechsel nur noch dort; Übermittlungen, Belege und Stammdaten bleiben in der laufenden Datei.
+ * Vor der Umstellung und bei Abgesetzten (Datei bleibt in der alten Saison) ist es weiter die Datei selbst.
+ */
+function appSaisonAlt_(ss, datum) {
+  var j = appSaisonJahr_();
+  if (j < APP_SAISON_AB || !(datum instanceof Date) || datum >= new Date(j, 8, 1) || datum < new Date(j - 1, 8, 1)) return null;
+  var e = appSaisonStand_(j).dateien[ss.getId()];
+  return e && e.u === 1 && e.s ? SpreadsheetApp.openById(e.s) : null;
+}
+
+/** August der vorigen Saison sofort in den Tab „Eingang“ schreiben, damit Obmann und Kassier ihn nach dem Wechsel sicher sehen. Spalten wie dort: Trainer:in, Jahr, Monat, Status, Übermittelt am, Summe, Begründung, Bearbeitet von, Bearbeitet am, Datei-ID. */
+function appEingangVorsaison_(name, jahr, monat, summe, dateiId) {
+  var s = SpreadsheetApp.openById(APP.OBMANN_ID).getSheetByName('Eingang'), zeile = 0;
+  if (!s) return;
+  if (s.getLastRow() >= 2) s.getRange(2, 1, s.getLastRow() - 1, 3).getValues().forEach(function (z, i) { if (appNorm_(z[0]) === appNorm_(name) && Number(z[1]) === jahr && Number(z[2]) === monat) zeile = i + 2; });
+  if (!zeile) { zeile = s.getLastRow() + 1; if (zeile > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 50); }
+  s.getRange(zeile, 1, 1, 10).setValues([[name, jahr, monat, APP_ST.UEB, new Date(), summe, '', '', '', dateiId]]);
+}
+
+/** Täglich (AppTaeglich) ab 1. Oktober: Der Sicherungsordner wird zum Archiv, erledigte PRAE der alten Saison (auch der August) stehen auch in der gesicherten Obmann-Datei, und Abgesetzte verlieren die Trainerrolle, sobald nichts mehr offen ist. */
+function appSaisonArchiv_() {
+  var h = appHeute_(), j = appSaisonJahr_(h), st = appSaisonStand_(j), r = { nachgetragen: 0, abgesetzt: 0 };
+  if (h < new Date(j, 9, 1) || !st.am || st.archiviert) return r;
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), alt = SpreadsheetApp.openById(st.obm), s = o.getSheetByName('Eingang'), q = alt.getSheetByName('Eingang'), offen = {}, ordner = DriveApp.getFolderById(st.ordner);
+  if (ordner.getName().indexOf('Archiv') !== 0) ordner.setName('Archiv Saison ' + (j - 1) + '-' + ('0' + j % 100).slice(-2));
+  if (s && q && s.getLastRow() >= 2) {   // im laufenden Tab bleiben die Zeilen stehen, sie tragen Jahr und Monat
+    var sp = s.getLastColumn(), da = {}, key = function (z) { return appNorm_(z[0]) + '|' + Number(z[1]) + '|' + Number(z[2]); };
+    if (q.getLastRow() >= 2) q.getRange(2, 1, q.getLastRow() - 1, 4).getValues().forEach(function (z, i) { da[key(z)] = { zeile: i + 2, st: z[3] }; });
+    s.getRange(2, 1, s.getLastRow() - 1, sp).getValues().forEach(function (z) {
+      var d = new Date(Number(z[1]), Number(z[2]) - 1, 1), x = da[key(z)];
+      if (!String(z[0]).trim() || !(d < new Date(j, 8, 1)) || d < new Date(j - 1, 8, 1)) return;
+      if (z[3] === APP_ST.UEB || z[3] === APP_ST.FREI) { offen[appNorm_(z[0])] = true; return; }   // wartet noch auf Obmann oder Kassier
+      if (x && x.st === z[3]) return;
+      var ziel = x ? x.zeile : q.getLastRow() + 1;
+      if (ziel > q.getMaxRows()) q.insertRowsAfter(q.getMaxRows(), 20);
+      q.getRange(ziel, 1, 1, sp).setValues([z]); da[key(z)] = { zeile: ziel, st: z[3] }; r.nachgetragen++;
+    });
+  }
+  if (o.getSheetByName(APP_TAB_PRAE)) appPraeOffen_(o).forEach(function (x) { if (new Date(x.jahr, x.monat - 1, 1) < new Date(j, 8, 1)) offen[appNorm_(x.name)] = true; });
+  var t = o.getSheetByName(APP.TAB_TRAINER), benutzer = appAlleBenutzer_(true), warten = 0;
+  t.getDataRange().getDisplayValues().forEach(function (z, i) {
+    var k = appNorm_(z[3]), w = st.trainer[k];
+    if (!i || !k || !w || w.an || z[0] !== 'Aktiv' || /^[-–—]+$/.test(z[2].trim())) return;
+    if (offen[k]) { warten++; return; }
+    t.getRange(i + 1, 1).setValue('Inaktiv');
+    benutzer.forEach(function (u) { if (appNorm_(u.name) === k && u.rollen.indexOf('trainer') >= 0) appTab_(APP.TAB_BENUTZER).getRange(u.zeile, 4).setValue(appSaisonRollenText_(u.zeile, false) || 'Spieler'); });
+    if (z[5].trim()) try { DriveApp.getFileById(z[5].trim()).moveTo(ordner); } catch (x) { console.error('Saison-Archiv ' + z[3] + ': ' + (x && x.message || x)); }
+    r.abgesetzt++;
+  });
+  if (r.abgesetzt) { appCacheNachSchreiben_({ email: '' }); appZaehlerNeu_(['gen', 'bgen']); }
+  if (h >= new Date(j, 10, 1) && !warten && !Object.keys(offen).length) { st.archiviert = new Date().toISOString(); appSaisonStandSetzen_(j, st); }
+  return r;
+}
+function appTrainerDateienAusBlatt_(ss) { var m = {}, s = ss.getSheetByName(APP.TAB_TRAINER); if (s) s.getDataRange().getDisplayValues().slice(1).forEach(function (z) { if (String(z[5] || '').trim()) m[appNorm_(z[3])] = String(z[5]).trim(); }); return m; }

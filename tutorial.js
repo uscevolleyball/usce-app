@@ -196,6 +196,10 @@ const THEMEN = [
     text: ['Profil → <strong>„Inaktiv setzen“</strong>: die App ruht bis auf die Startseite.', 'Zurück mit <strong>„Reaktivieren“</strong> – der Obmann bestätigt und teilt dich wieder einem Kader zu. Bis dahin siehst du nur die Startseite.'] },
 
   // ── Trainer:in ──
+  { id: 'hallenwahl', kapitel: 'grund', titel: 'Kalender: eine Halle hervorheben', seiten: ['termine'],
+    text: ['Über dem Kalender stehen <strong>VSE</strong> (VS Eugendorf), <strong>MSE</strong> (MS Eugendorf) und <strong>VSK</strong> (VS Kraiwiesen). Tippst du eine Halle an, bleiben ihre Termine farbig und alle anderen werden grau. Noch einmal antippen zeigt wieder alles.',
+      'Das geht in Liste, Tag, Woche und Monat.'],
+    tour: [{ seite: 'termine', ziel: '.hallen-leiste', text: 'Halle antippen: Ihre Termine bleiben farbig, der Rest wird grau. Nochmal antippen zeigt wieder alles.' }] },
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Tag, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Tag, Woche und Monat wechseln.',
       'Die Woche zeigt 3 Tage auf einmal – seitlich wischen für die übrigen. Tipp auf einen Tag (Woche oder Monat) öffnet die <strong>Tagesansicht</strong>, „‹ Zurück“ führt wieder zurück. In den Blöcken von Tag und Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
@@ -322,6 +326,18 @@ const THEMEN = [
       'Neue Ferientrainings, ihre Kader und Farben kommen aus dem Tab „Trainings“ (Name beginnt mit „Ferientraining“), die Zeiträume aus dem Tab „Ferien“.'],
     tour: [{ seite: 'ferien', ansicht: 'obmann', ziel: '#feFerien', text: 'Welche Ferien planst du? Darunter stehen die Tage, graue sind Feiertage.' },
       { seite: 'ferien', ansicht: 'obmann', ziel: '#fePlus', text: 'Mit „+“ trägst du ein Ferientraining ein: Tag, Uhrzeit, Halle und Haupttrainer:in wählen, fertig. „Wiederholen“ macht daraus eine Serie bis Ferienende.' }] },
+  { id: 'o-saison', kapitel: 'obmann', titel: 'Saisonplan: nächste Saison vorbereiten', seiten: ['saison'],
+    text: ['Stapel <strong>Kalender</strong> → <strong>Saisonplan</strong>. Die App nimmt immer von selbst die nächste Saison. Als Start stehen alle Trainings der laufenden Saison im Plan, auch Mixed und Hobby.',
+      '<strong>Wochenplan öffnen</strong>: Der Planer füllt den Bildschirm im Querformat, Montag bis Sonntag von 12 bis 22 Uhr. Oben wählst du <strong>VSE, MSE oder VSK</strong>. Nur die Trainings dieser Halle sind farbig und lassen sich ändern, die anderen stehen grau dahinter. Drehst du das Handy um, dreht sich der Plan mit. Klappt das nicht, hilft der Knopf mit den zwei Pfeilen neben dem ✕.',
+      'Block <strong>gedrückt halten und ziehen</strong>: Er rastet alle 15 Minuten ein, die neue Uhrzeit steht an der Linie und oben ist der Tag eingekreist. Block <strong>antippen</strong>: Wochentag, Zeit, Halle und Haupttrainer:in genau festlegen oder löschen. Mit den Pfeilen oben nimmst du Änderungen <strong>zurück</strong> oder holst sie wieder <strong>vor</strong>, solange der Planer offen ist.',
+      '<strong>„+“</strong> trägt ein, wann ein anderer Verein die Halle nutzt (Fußball, Yoga, Zumba …), oder fügt ein weiteres Training ein. Belegungen anderer Vereine sind gestreift und bleiben nur im Planer.',
+      '<strong>Zwischenlager</strong> am rechten Rand: Hineingezogene Blöcke verlieren Halle und Uhrzeit. Ziehst du sie zurück in den Plan, bekommen sie die Halle, die oben gewählt ist. Der Knopf in der Mitte der Linie blendet die Spalte aus und ein.',
+      '<strong>Trainer neue Saison</strong>: Haken setzen, wer weitermacht, und die Rolle prüfen. Mit <strong>„+“</strong> gibst du neue Trainer:innen dazu, sie bekommen am 1.9. eine eigene Trainerdatei und mit E-Mail auch den Zugang zur App. Ohne Haken ist jemand nächste Saison nicht mehr Trainer:in, bleibt aber Mitglied. An der laufenden Saison ändert sich nichts.',
+      '<strong>Wochenplan übernehmen</strong> zeigt dir, was ab 1.9. gilt und was noch fehlt, und setzt den Haken <strong>Plan überarbeitet</strong>. Ohne Haken erinnert dich die App am 17. August und vom 25. bis 31. August täglich um 9 Uhr. Ändern kannst du den Plan bis 31. August.',
+      '<strong>Am 1. September</strong> stellen sich die Sheets von selbst um, auch ohne Haken. Dann gilt der Plan, wie er im Planer steht. Alle Mitgliedsbeiträge stehen wieder auf unbezahlt. Die alte Saison ist vollständig gesichert, ab Oktober liegt sie im Archiv. Die August-PRAE geht danach normal in der App: übermitteln, freigeben, überweisen.'],
+    tour: [{ seite: 'saison', ansicht: 'obmann', ziel: '#spOeffnen', text: 'Öffnet den Wochenplan im Querformat. Block gedrückt halten verschiebt ihn, antippen öffnet die Einzelheiten.' },
+      { seite: 'saison', ansicht: 'obmann', ziel: '#spTrainer', text: 'Hier legst du fest, wer nächste Saison Trainer:in ist und in welcher Rolle.' },
+      { seite: 'saison', ansicht: 'obmann', ziel: '#spUebernehmen', text: 'Steht der Plan, bestätigst du ihn hier. Am 1.9. gilt er automatisch.' }] },
   { id: 'o-hallen', kapitel: 'obmann', titel: 'Hallen sperren', seiten: ['hallen'],
     text: ['Stapel <strong>Kalender</strong> → <strong>Hallen & Ferien</strong>: Sperre mit Uhrzeit eintragen oder ganztägig (VSE/MSE/VSK). Betroffene Trainings werden sofort abgesagt; am ersten/letzten Sperrtag gibst du mögliche Trainings frei.',
       'Nach dem Eintragen zeigt ein Fenster die betroffenen Trainings. Ist eine andere Halle frei, kannst du gleich dorthin <strong>verlegen</strong>. Mit <strong>„Betroffene benachrichtigen“</strong> bekommen Spieler:innen, Eltern und Trainer:innen eine Benachrichtigung, jede Person nur eine. Was offen bleibt, steht oben bei „Hallen & Ferien“ und auf Start unter „Zu erledigen“. Hebst du eine Sperre wieder auf, kannst du „findet doch statt“ melden.',
@@ -354,7 +370,7 @@ const THEMEN = [
     tour: [{ seite: 'fin-beitrag', ansicht: 'obmann', ziel: '#beitraegeOffen', text: 'Karte antippen: offene Beiträge abhaken, per E-Mail oder Nachricht erinnern.' },
       { seite: 'fin-camp', ansicht: 'obmann', ziel: '#finCamp', text: 'Camp: Anzahlung und Rest je Mitglied abhaken.' }] },
   { id: 'o-gehalt', kapitel: 'obmann', titel: 'Trainergehalt', seiten: ['obmann'],
-    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, Karte <strong>Trainergehalt</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader – aus dem Tab Finanzen. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
+    text: ['Stapel Finanzen → <strong>PRAE & Gehalt</strong>, Karte <strong>Trainergehalt</strong> aufklappen: Stundensätze je Trainer-Rolle, Turniertag, Bonus je Kader. Zum Ändern tippst du auf den Betrag, gespeichert wird sofort im Tab Finanzen. Die Rolle <strong>Trainer</strong> beginnt mit 0 €. Was es kostet, steht in der Übersicht bei „Trainergehalt“.'],
     tour: [{ seite: 'obmann', ansicht: 'obmann', ziel: '#gehaltKlapp', text: 'Hier klappst du Stundensätze, Kader-Bonus und die berechneten Sätze je Trainer:in auf.' }] },
   { id: 'o-spieltage', kapitel: 'obmann', titel: 'Turnierplanung, Buffet und Streams', seiten: ['spieltage', 'buffet', 'live'],
     text: ['Reiter <strong>Spieltage</strong>: alle Spieltage aus Jahreskalender und App. Neue trägst du mit <strong>„+ Spieltag“</strong> ein, Spieltage der Trainer:innen bestätigst du oben im Reiter Termine. Steht an einem Heimspieltag in derselben Halle noch ein Training, sagt es dir die App. Bei jedem Heimspiel steht das Team mit Buffetdienst bzw. <strong>„Buffetdienst einteilen“</strong> – das Team bekommt dafür automatisch einen Termin.',
@@ -797,8 +813,10 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.129', woche: '2026-12-28', punkte: [
-    { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' }
+  { version: '0.9.131', woche: '2026-12-28', punkte: [
+    { kapitel: 'grund', text: 'Kalender: Mit VSE, MSE und VSK hebst du eine Halle hervor. Ihre Termine bleiben farbig, alle anderen werden grau.', thema: 'hallenwahl' },
+    { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
+    { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }
   ] },
   { version: '0.9.126', woche: '2026-12-21', punkte: [
     { kapitel: 'grund', text: 'Seit wann bist du im Verein? Trag es in deinem Profil auf der Mitgliedskarte ein. Das Jahr genügt, Eltern tragen es für ihre Kinder ein.', thema: 'profil' },

@@ -80,7 +80,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     sag(/Philipp/.test(lage.k[0].text) && /Nachwuchs und Damen/.test(lage.k[0].text) && /Sebastian/.test(lage.k[1].text) && /Mixed und Hobby/.test(lage.k[1].text), 'Bereich und Name stehen auf den Karten');
     await p.click('.bw-karte[data-bereich="mixed"]'); await p.waitForTimeout(240); await p.screenshot({ path: `${OUT}/${name}-2-zoom.png` });
     await p.waitForSelector('.bw-dialog', { state: 'detached' }); await p.waitForTimeout(300);
-    sag(await s.seiten() === 'anwesenheit,buffet,ferien,fin-beitrag,hallen,live,mitglieder,spieltage,start,termine,trikot,updates', 'Bereich Mixed: wenige Seiten ' + await s.seiten());
+    sag(await s.seiten() === 'anwesenheit,buffet,ferien,fin-beitrag,hallen,live,mitglieder,saison,spieltage,start,termine,trikot,updates', 'Bereich Mixed: wenige Seiten ' + await s.seiten());
     sag((await p.$$eval('#navi a', (l) => l.map((x) => x.querySelector('.st-sub').textContent.replace(/\u00ad/g, '').trim()).join())) === 'Updates,Start,Termine,Mitglieder,Beiträge', 'Tasten unten: ' + await p.$$eval('#navi a .st-sub', (l) => l.map((x) => x.textContent).join()));
     sag(/Mixed und Hobby/.test(await text('#bereichKnopf')), 'Leiste zeigt den Bereich');
     sag((await p.$$eval('.aufgabe strong', (l) => l.map((x) => x.textContent).join())) === 'Termin bestätigen', 'Zu erledigen: nur Mixed, keine PRAE');
@@ -101,7 +101,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
     await p.screenshot({ path: `${OUT}/${name}-5-mixed-beitraege.png` });
     // Link in den anderen Bereich
     await s.gehe('#obmann'); sag(/Nachwuchs und Damen/.test(await text('#bereichKnopf')) && /gehört zum Bereich/.test(await text('.kurz-meldung')), 'Link auf PRAE wechselt den Bereich und sagt es');
-    sag((await s.seiten()).split(',').length === 17, 'Bereich Damen: alle Seiten ' + (await s.seiten()).split(',').length);
+    sag((await s.seiten()).split(',').length === 18, 'Bereich Damen: alle Seiten ' + (await s.seiten()).split(',').length);
     await s.gehe('#mitglieder'); t = await p.textContent('#mitgliederInhalt');
     sag((await p.$$eval('#mgBereiche button', (l) => l.map((x) => x.textContent).join())) === 'Übersicht,Damen,Herren' && /Lisa/.test(t) && !/Mia|Hugo/.test(t) && /Bea/.test(t) && !!(await p.$('#zugaengeKarte')), 'Mitglieder ohne Mixed');
     await s.gehe('#termine'); t = await text('#termineInhalt'); sag(/Hobby Mixed/.test(t) && /U14/.test(t), 'Termine: alle');
@@ -121,7 +121,7 @@ const FIN = { ok: true, gruppen: [{ gruppe: 'Mitgliedsbeitrag', summe: { istEin:
 
   const klein = { viewport: { width: 390, height: 800 } };
   let s = await auf(klein, 'dunkel', { speicher: { 'usce.ansicht': 'obmann' } });
-  ok(/Bereich wählen/.test(await s.page.innerText('#bereichKnopf')) && (await s.seiten()).split(',').length === 17, 'ohne Wahl wie bisher alles'); await s.zu();
+  ok(/Bereich wählen/.test(await s.page.innerText('#bereichKnopf')) && (await s.seiten()).split(',').length === 18, 'ohne Wahl wie bisher alles'); await s.zu();
   s = await auf(klein, 'dunkel', { speicher: { 'usce.ansicht': 'spieler' }, hash: '#fin-beitrag/mixed' }); await s.page.waitForSelector('#beitraegeOffen summary');
   ok(/Mixed und Hobby/.test(await s.page.innerText('#bereichKnopf')) && s.page.url().endsWith('#fin-beitrag') && /Mia/.test(await s.page.innerText('#beitraegeOffen')), 'Reminder-Link öffnet die Beiträge im Bereich Mixed'); await s.zu();
   s = await auf(klein, 'dunkel', { ruhig: true, alt: true, rollen: ['obmann', 'trainer'] }); await s.nachObmann(); await s.page.click('.bw-karte[data-bereich="damen"]'); await s.page.waitForSelector('.bw-dialog', { state: 'detached' }); await s.gehe('#fin-beitrag'); await s.page.click('#beitragMixed summary');

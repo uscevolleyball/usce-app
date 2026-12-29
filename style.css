@@ -41,7 +41,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html, body {
+html, /* FESTE REGEL (Basti 29.12.2026): In der App lässt sich kein Text markieren, sonst stört das beim Halten und Ziehen. Ausnahme sind Eingabefelder; IBAN und Links haben eigene Kopier-Knöpfe. */
+html, body, body * { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], [contenteditable="true"] * { -webkit-user-select: text !important; user-select: text !important; }
+body {
   margin: 0;
   background: var(--grund);
   color: var(--text);
@@ -2615,3 +2618,91 @@ details.mg-weitere { border: 0; padding: 0; }
 .bm-liste small { display: block; color: var(--text-leise); }
 .bm-liste strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #trInhalt[data-bereich="mixed"] :is(#trSponsoren, #trNeueGruppe, section:has(> [data-knoten="ohne"])) { display: none; }
+
+/* ── 0.9.131: Saisonplan (saisonplan.js) ── */
+.sp-knoepfe { display: grid; gap: 12px; margin: 16px 0 14px; }
+.sp-knoepfe .pb-knopf { width: 100%; min-height: 52px; font-size: 1.02rem; }
+.sp-fertig { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--rand); border-radius: 14px; cursor: pointer; }
+.sp-fertig input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--gold); } .sp-fertig small { display: block; color: var(--text-leise); font-size: .86rem; font-weight: 400; }
+.sp-neu { font-style: normal; font-size: .75rem; padding: 2px 7px; border-radius: 999px; background: var(--gold); color: #000; } .sp-dazu { width: 100%; margin: 12px 0; }
+.sp-neuform { display: grid; gap: 12px; } .sp-neuform[hidden] { display: none; } .sp-neuform h3, .sp-neuform .meldung { margin: 0; } .sp-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sp-stand { list-style: none; margin: 0; padding: 0; color: var(--text-leise); font-size: .92rem; line-height: 1.6; }
+.sp-hinweise { margin-top: 10px; } .sp-hinweise ul, .sp-warnliste { margin: 8px 0; padding-left: 20px; line-height: 1.45; }
+.sp-warnliste { color: var(--gold-hell); }
+.sp-dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: var(--text); }
+.sp-dialog::backdrop { background: rgba(0, 0, 0, .75); }
+.sp-flaeche { position: absolute; left: 50%; top: 50%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--hintergrund, var(--flaeche)); background-color: var(--flaeche);
+  padding: 4px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sp-dialog[data-rot="90"] .sp-flaeche { padding: 4px max(6px, env(safe-area-inset-bottom)) 6px max(4px, env(safe-area-inset-top)); }
+.sp-dialog[data-rot="-90"] .sp-flaeche { padding: 4px max(6px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom)); }
+.sp-weich { transition: transform .35s cubic-bezier(.3, .8, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .sp-weich { transition: none; } }
+.sp-kopf { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; height: 44px; }
+.sp-werkzeug { display: flex; justify-content: flex-end; gap: 6px; }
+.sp-schmal .sp-hallen { gap: 4px; } .sp-schmal .sp-hallen button { min-width: 0; padding: 0 10px; } .sp-schmal .sp-werkzeug { gap: 4px; } .sp-schmal .sp-werkzeug .sp-rund { width: 34px; height: 34px; }
+.sp-titel { padding-left: 8px; color: var(--gold); white-space: nowrap; font-size: .95rem; }
+.sp-hallen { display: flex; gap: 6px; }
+.sp-hallen button, .sp-wahl button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rand); font: inherit; font-size: .88rem; font-weight: 600; color: var(--text); background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 50%, rgba(255,255,255,.07)); cursor: pointer; touch-action: manipulation; }
+.sp-hallen button { min-width: 64px; }
+.sp-hallen button.aktiv, .sp-wahl button.aktiv { color: var(--auf-gold); border-color: var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 80%, #fff), var(--gold)); }
+.sp-rund { flex: none; width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; touch-action: manipulation; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 50%, rgba(255,255,255,.09)); }
+.sp-rund[hidden] { display: none; } .sp-rund:disabled { opacity: .45; }
+.sp-dialog[data-rot="0"] .sp-drehen { display: none; }
+.sp-dialog button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sp-mitte { flex: 1; min-height: 0; display: flex; }
+.sp-raster { flex: 1; min-width: 0; display: grid; grid-template-columns: 24px repeat(7, minmax(0, 1fr)); }
+.sp-spalte, .sp-zeiten { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.sp-tag { flex: none; height: 26px; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: .78rem; font-weight: 600; color: var(--gold); }
+.sp-tag b { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; }
+.sp-spalte.sp-hier .sp-tag b { background: var(--gold); color: var(--auf-gold); }
+.sp-spur { flex: 1; position: relative; border-left: 1px solid var(--rand); margin-bottom: 7px; border-bottom: 1px solid var(--rand);
+  background: linear-gradient(to bottom, var(--rand) 1px, transparent 1px) 0 0 / 100% 10%, linear-gradient(to bottom, color-mix(in srgb, var(--rand) 45%, transparent) 1px, transparent 1px) 0 0 / 100% 5%; }
+.sp-zieht .sp-spur { background: linear-gradient(to bottom, color-mix(in srgb, var(--gold) 55%, transparent) 1px, transparent 1px) 0 0 / 100% 10%, linear-gradient(to bottom, color-mix(in srgb, var(--gold) 22%, transparent) 1px, transparent 1px) 0 0 / 100% 2.5%; }
+.sp-spalte.sp-hier .sp-spur { background-color: color-mix(in srgb, var(--gold) 9%, transparent); }
+.sp-zeiten .sp-spur { border: 0; background: none !important; }
+.sp-zeiten span { position: absolute; right: 3px; transform: translateY(-50%); font-size: .68rem; color: var(--text-leise); }
+.sp-block { position: absolute; box-sizing: border-box; margin: 0; padding: 2px 3px; border: 1px solid rgba(0, 0, 0, .4); border-radius: 5px; background: var(--farbe); color: #fff; font: inherit; font-size: .62rem; line-height: 1.15; text-align: left; overflow: hidden; display: block; overflow-wrap: anywhere; }
+.sp-block strong, .sp-block span { display: block; } .sp-block strong { font-size: .7rem; hyphens: auto; }
+button.sp-block { cursor: grab; touch-action: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 4px rgba(0, 0, 0, .4); display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.sp-fremd { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .16) 0 5px, transparent 5px 11px); }
+.sp-aus { pointer-events: none; background: color-mix(in srgb, var(--text-leise) 24%, var(--flaeche)); color: var(--text-leise); border-color: color-mix(in srgb, var(--text-leise) 35%, transparent); opacity: .75; }
+.sp-weg { opacity: .3; }
+.sp-geist { z-index: 20; pointer-events: none; opacity: .92; box-shadow: 0 10px 26px rgba(0, 0, 0, .55) !important; }
+.sp-linie { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1px dashed var(--gold); border-top: 2px solid var(--gold); border-radius: 0 0 5px 5px; z-index: 6; pointer-events: none; }
+.sp-linie b { position: absolute; left: 2px; top: -19px; padding: 1px 6px; border-radius: 999px; font-size: .7rem; background: var(--gold); color: var(--auf-gold); z-index: 21; }
+.sp-seite { flex: none; position: relative; width: 104px; margin-left: 14px; border-left: 2px solid var(--gold); transition: width .22s; }
+.sp-lager { height: 100%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 2px 6px 12px; border-radius: 0 8px 8px 0; }
+.sp-lager h3 { margin: 0; height: 26px; display: flex; align-items: center; font-size: .72rem; color: var(--gold); }
+.sp-lager p { margin: 10px 0; font-size: .72rem; color: var(--text-leise); }
+.sp-lager.sp-hier { background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.sp-lose { position: relative; width: 100%; min-height: 40px; margin-bottom: 6px; touch-action: pan-x pan-y !important; }
+.sp-griff { position: absolute; left: -15px; top: calc(50% - 26px); z-index: 7; width: 28px; height: 52px; padding: 0; border-radius: 14px; border: 1px solid var(--gold); background: var(--flaeche); color: var(--gold); font: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+.sp-griff:not([data-zahl=""])::after { content: attr(data-zahl); position: absolute; top: -8px; left: 4px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; font-size: .7rem; background: var(--gold); color: var(--auf-gold); }
+.sp-zugeklappt { width: 12px; } .sp-zugeklappt .sp-lager { visibility: hidden; }
+.sp-meldung { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; margin: 0; max-width: 80%; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--gold); background: var(--flaeche); font-size: .85rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+.sp-meldung[hidden] { display: none; } .sp-meldung.fehler { border-color: #ff6b6b; border-radius: 14px; }
+.sp-decke { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(0, 0, 0, .6); }
+.sp-maske { width: min(94%, 660px); max-height: 96%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--gold); border-radius: 16px; background: var(--flaeche); }
+.sp-mkopf { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; color: #fff; background: var(--farbe); }
+.sp-mkopf span { flex: 1; font-size: .8rem; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sp-mkopf .sp-rund { color: #fff; border-color: rgba(255, 255, 255, .6); }
+.sp-mteil { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 16px; padding: 2px 14px 0; }
+.sp-mteil > :only-child { grid-column: 1 / -1; }
+.sp-maske h4 { margin: 8px 0 5px; font-size: .78rem; color: var(--gold); }
+.sp-wahl { display: flex; flex-wrap: wrap; gap: 6px; } .sp-wahl button { padding: 0 11px; min-height: 36px; font-size: .82rem; } .sp-wahl[data-wahl="tag"] { flex-wrap: nowrap; gap: 4px; } .sp-wahl[data-wahl="tag"] button { flex: 1; min-width: 0; padding: 0; }
+.sp-namen { max-height: 178px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.sp-zeitwahl { display: flex; gap: 18px; } .sp-zeitwahl > div { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 0 7px; } .sp-zeitwahl output { min-width: 46px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; } .sp-zeitwahl small { grid-column: 1 / -1; text-align: center; color: var(--text-leise); font-size: .68rem; }
+@media (max-width: 340px), (max-height: 340px) { .sp-maske .sp-rund { width: 32px; height: 32px; } .sp-zeitwahl { gap: 8px; } .sp-zeitwahl > div { gap: 0 3px; } .sp-zeitwahl small { display: none; } .sp-wahl button { min-height: 32px; } .sp-maske h4 { margin: 5px 0 3px; } .sp-mkopf { padding-block: 3px; } .sp-mfuss { padding-block: 2px 6px; } }
+.sp-klein { margin: 6px 0 0; font-size: .74rem; color: var(--text-leise); }
+.sp-warnung { flex: none; margin: 4px 14px 0; min-height: 1.1em; font-size: .76rem; color: var(--gold-hell); }
+.sp-mfuss { flex: none; display: flex; gap: 8px; padding: 6px 14px 10px; } .sp-mfuss .pb-knopf { min-height: 40px; padding: 0 16px; font-size: .88rem; } .sp-mfuss [data-m="weg"] { margin-left: auto; }
+.sp-rot { background: #b3261e !important; color: #fff !important; border-color: #b3261e !important; }
+.sp-eigen { display: flex; gap: 8px; margin: 10px 0; } .sp-eigen input { flex: 1; min-width: 0; margin: 0; min-height: 40px; user-select: text; -webkit-user-select: text; } .sp-eigen .pb-knopf { min-height: 40px; padding: 0 14px; font-size: .85rem; }
+@media (min-width: 1000px) and (min-height: 650px) { .sp-block { font-size: .8rem; padding: 4px 7px; } .sp-block strong { font-size: .92rem; } .sp-tag { height: 34px; font-size: .95rem; } .sp-tag b { width: 30px; height: 30px; } .sp-seite { width: 170px; } .sp-zugeklappt { width: 12px; } .sp-raster { grid-template-columns: 34px repeat(7, minmax(0, 1fr)); } .sp-lager h3, .sp-lager p, .sp-zeiten span { font-size: .85rem; } .sp-namen { max-height: 300px; } }
+.sp-fkopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .sp-fkopf h2 { margin: 0; }
+.sp-trainer { list-style: none; margin: 0; padding: 0; } .sp-trainer li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rand); }
+.sp-trainer label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; min-height: 40px; } .sp-trainer input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--gold); }
+.sp-trainer select { flex: none; width: 142px; margin: 0; padding-left: 10px; padding-right: 4px; font-size: 16px; } .sp-raus label span { color: var(--text-leise); text-decoration: line-through; } .sp-raus select { opacity: .4; }
+.sp-ffuss { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 10px 18px 18px; background: var(--flaeche); border-top: 1px solid var(--rand); } .sp-ffuss .meldung { margin: 0 0 6px; min-height: 0; } .sp-ffuss .meldung:empty { display: none; } .sp-ffuss .pb-knopf, .sp-los { width: 100%; }
+/* Hallen-Knöpfe im normalen Kalender */
+.hallen-leiste { display: flex; gap: 8px; margin: 0 0 12px; } .hallen-leiste .chip { flex: 1; min-height: 40px; font-weight: 600; }
+[data-halle="VSE"] [data-ht]:not([data-ht="VSE"]), [data-halle="MSE"] [data-ht]:not([data-ht="MSE"]), [data-halle="VSK"] [data-ht]:not([data-ht="VSK"]) { --farbe: #7d8288 !important; opacity: .38; }
