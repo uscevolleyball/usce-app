@@ -1274,6 +1274,7 @@ function appAnmeldungEntscheiden_(b, a) {
   } finally {
     lock.releaseLock();
   }
+  if (neuB) appEinstiegUmzug_(x.zugang, d.mail);   // 0.9.139
   if (a.ablehnen) {
     appPushAn_([x.zugang], { titel: 'Anmeldung nicht bestätigt', text: 'Bitte melde dich kurz beim Obmann, dann klärt ihr das direkt.', url: './', tag: 'anmeldung-' + x.id });
     return { ok: true, text: 'Abgelehnt. ' + d.vor + ' ' + d.nach + ' steht nicht in der Mitgliederliste.' };
@@ -2717,6 +2718,7 @@ function appNews_(b, a) {
   if (modus === 'spieler') { try { liste = appBeitragErinnerung_(o, b).concat(liste); } catch (x) { console.error('Beitrag-Erinnerung: ' + (x && x.stack || x)); } }
   try { liste = appKaderNeuNews_(o, b, modus).concat(liste); } catch (x) { console.error('Kader-News: ' + (x && x.stack || x)); }   // 0.9.47
   if (modus === 'obmann') { try { liste = appObmannInfoNews_().concat(liste); } catch (x) { console.error('Info-News: ' + (x && x.stack || x)); } }
+  if (modus === 'obmann') { try { liste = appEinstiegNews_().concat(liste); } catch (x) { console.error('Einstieg-News: ' + (x && x.stack || x)); } }   // 0.9.139
   var aufgaben = modus === 'obmann' && a.aufgaben && !b.nurLesen;   // 0.9.84: stehen dann in „Zu erledigen“ statt in den News (ältere App-Versionen fragen nicht danach)
   if (modus === 'obmann' && !aufgaben) { try { liste = appReaktivNews_(o).concat(liste); } catch (x) { console.error('Reaktiv-News: ' + (x && x.stack || x)); } }
   if (modus === 'obmann' && !aufgaben) { try { liste = appZahlungNews_(o).concat(liste); } catch (x) { console.error('Zahlung-News: ' + (x && x.stack || x)); } }
@@ -4403,6 +4405,7 @@ function appZusageStandardSpeichern_(b, a) {
 /** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
 function AppViertelstunde() {
   try { if (appSaisonFaellig_()) return { saison: appSaisonWechsel_() }; } catch (x) { console.error('Saisonwechsel: ' + (x && x.stack || x)); }   // 0.9.131: in dieser Zeit nichts anderes an den Dateien ändern
+  try { appEinstiegEinrichten_(); } catch (x) { console.error('Einstieg einrichten: ' + (x && x.stack || x)); }   // 0.9.139
   try { appKaderUmbenennen_(); } catch (x) { console.error('Kader umbenennen: ' + (x && x.stack || x)); }   // 0.9.117, 0.9.138
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
@@ -7416,6 +7419,101 @@ function appObmannInfoNews_() {
   return appListProp_('OBMANN_INFO').filter(function (x) { return x.am >= ab; }).reverse().map(function (x) {
     return { id: 'OI|' + x.id + '|' + x.am, art: x.art, titel: x.titel, datum: x.am, text: x.text, link: '#mitglieder', sortierung: '' };
   });
+}
+
+// ── 0.9.139 (Basti 29.12.): Wer ist neu in der App? ──
+// Bei der ersten Anmeldung eines Zugangs steht 7 Tage lang ein Eintrag in den News des Obmanns, je Tag einer mit allen Namen (keine Push-Nachricht).
+// Skripteigenschaft EINGESTIEGEN = gekürzte Hashes aller Zugänge, die schon einmal angemeldet waren: Abmelden und neu Anmelden zählt nicht nochmals.
+// Skripteigenschaft EINSTIEGE = [{ am, l: [E-Mails] }]. Namen und Kader liest die Anzeige frisch aus App-Benutzer.
+// Nicht dabei: Fans, und Schnupperer (die stehen schon mit „Neu angemeldet“ in den News).
+var APP_EINSTIEG_AB = '2026-12-29';   // Start der Einladungen: Wer sich seither zum ersten Mal angemeldet hat, wird beim Einrichten nachgetragen
+
+function appEinstiegZaehlt_(email) { return !!email && !appIstFan_(email) && !appIstGast_(email); }
+function appEinstiegHash_(email) { return appHash_(appEmail_(email)).slice(0, 8); }
+function appEinstiegBekannt_() { return String(PropertiesService.getScriptProperties().getProperty('EINGESTIEGEN') || '').split(',').filter(Boolean); }
+function appEinstiegBekanntSetzen_(l) { PropertiesService.getScriptProperties().setProperty('EINGESTIEGEN', l.slice(-950).join(',') || '-'); }   // höchstens 9 KB je Eigenschaft
+
+/** Einmalig: bisherige Zugänge aus den Sitzungen übernehmen, alle seit APP_EINSTIEG_AB als neu eintragen. Nur unter Sperre aufrufen. */
+function appEinstiegAnfang_() {
+  if (PropertiesService.getScriptProperties().getProperty('EINGESTIEGEN')) return false;
+  var s = appTab_(APP.TAB_SITZUNGEN), n = s.getLastRow() - APP.R0 + 1, erst = {}, tage = {};
+  (n > 0 ? s.getRange(APP.R0, 1, n, 3).getValues() : []).forEach(function (z) {
+    var e = appEmail_(z[1]), t = new Date(z[2]);
+    if (appEinstiegZaehlt_(e) && !isNaN(t) && (!erst[e] || t < erst[e])) erst[e] = t;
+  });
+  Object.keys(erst).sort(function (x, y) { return erst[x] - erst[y]; }).forEach(function (e) {
+    var am = Utilities.formatDate(erst[e], 'Europe/Vienna', 'yyyy-MM-dd'), frueher = appEinLesen_(e).am;
+    if (am < APP_EINSTIEG_AB || (frueher && frueher < APP_EINSTIEG_AB)) return;   // war schon vorher in der App und hat sich nur neu angemeldet
+    (tage[am] = tage[am] || []).push(e);
+  });
+  appListPropSetzen_('EINSTIEGE', Object.keys(tage).sort().map(function (am) { return { am: am, l: tage[am] }; }), APP_INFO_TAGE + 1);
+  appEinstiegBekanntSetzen_(Object.keys(erst).map(appEinstiegHash_));
+  return true;
+}
+/** Aus AppViertelstunde, damit die Liste auch ohne neue Anmeldung gleich nach dem Einspielen da ist. */
+function appEinstiegEinrichten_() {
+  if (PropertiesService.getScriptProperties().getProperty('EINGESTIEGEN')) return false;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return appEinstiegAnfang_(); } finally { lock.releaseLock(); }
+}
+
+/** Nach jeder neuen Sitzung: war das die erste? Ein Fehler hier darf die Anmeldung nie stören. */
+function appEinstiegMerken_(email) {
+  try {
+    email = appEmail_(email);
+    var h = appEinstiegHash_(email);
+    if (!appEinstiegZaehlt_(email) || appEinstiegBekannt_().indexOf(h) >= 0) return;
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      if (appEinstiegAnfang_()) return;   // hat die neue Sitzung schon mitgenommen
+      var da = appEinstiegBekannt_();
+      if (da.indexOf(h) >= 0) return;
+      var l = appListProp_('EINSTIEGE'), am = Utilities.formatDate(new Date(), 'Europe/Vienna', 'yyyy-MM-dd'), tag = l.filter(function (x) { return x.am === am; })[0];
+      if (!tag) l.push(tag = { am: am, l: [] });
+      tag.l.push(email);
+      appListPropSetzen_('EINSTIEGE', l, APP_INFO_TAGE + 1);
+      appEinstiegBekanntSetzen_(da.concat(h));
+    } finally { lock.releaseLock(); }
+  } catch (x) { console.error('Einstieg merken: ' + (x && x.stack || x)); }
+}
+
+/** Der Zugang bekommt eine andere E-Mail: Wer schon in der App war (auch als Schnupperer), ist mit der neuen Adresse nicht neu. */
+function appEinstiegUmzug_(alt, neu) {
+  try {
+    alt = appEmail_(alt); neu = appEmail_(neu);
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      appEinstiegAnfang_();
+      var da = appEinstiegBekannt_(), h = appEinstiegHash_(neu);
+      if (!appIstGast_(alt) && da.indexOf(appEinstiegHash_(alt)) < 0) return;
+      if (da.indexOf(h) < 0) appEinstiegBekanntSetzen_(da.concat(h));
+      var l = appListProp_('EINSTIEGE');
+      if (!l.some(function (x) { return x.l.indexOf(alt) >= 0; })) return;
+      l.forEach(function (x) { x.l = x.l.map(function (e) { return e === alt ? neu : e; }); });
+      appListPropSetzen_('EINSTIEGE', l, APP_INFO_TAGE + 1);
+    } finally { lock.releaseLock(); }
+  } catch (x) { console.error('Einstieg Umzug: ' + (x && x.stack || x)); }
+}
+
+/** Je Tag ein News-Eintrag. leute = [{ name, kader, trainer }], daraus baut die App die Liste (im Bereich Mixed nur die eigenen). titel/text für ältere App-Versionen. */
+function appEinstiegNews_() {
+  var ab = appIso_(new Date(appHeute_().getTime() - APP_INFO_TAGE * 86400000)), l = appListProp_('EINSTIEGE').filter(function (x) { return x.am >= ab; });
+  if (!l.length) return [];
+  var schon = appListProp_('OBMANN_INFO').map(function (x) { return x.titel; }), je = {};
+  appAlleBenutzer_().forEach(function (u) { if (u.aktiv) je[u.email] = u; });
+  return l.sort(function (x, y) { return x.am < y.am ? 1 : -1; }).map(function (x) {
+    var leute = x.l.map(function (e) { return je[e]; }).filter(Boolean).map(function (u) {
+      var w = u.name.split(/\s+/), trainer = u.rollen.indexOf('trainer') >= 0;
+      return { name: w.slice(-1).concat(w.slice(0, -1)).join(' '), trainer: trainer, kader: appOhnePlatzhalter_(trainer && !u.spielt.length ? u.kader : u.spielt) };
+    }).filter(function (p) { return schon.indexOf(('Neu angemeldet: ' + p.name).slice(0, 90)) < 0; })   // persönliche Einladung: steht schon in den News
+      .sort(function (p, q) { return p.name.localeCompare(q.name, 'de'); });
+    if (!leute.length) return null;
+    return { id: 'EN|' + x.am, art: 'einstieg', titel: leute.length === 1 ? 'Neu in der App: ' + leute[0].name : leute.length + ' Personen neu in der App', datum: x.am,
+      text: leute.length === 1 ? leute[0].kader.join(', ') : leute.map(function (p) { return p.name; }).join(', '), leute: leute, link: '#mitglieder', sortierung: '' };
+  }).filter(Boolean);
 }
 
 /**

@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.138';
+const APP_VERSION = '0.9.139';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -1813,7 +1813,7 @@ function seiteStart(b) {
 
 // ── News auf der Startseite (Vereins-Veranstaltungen, Infos, Hallensperren, Ferien) ──
 
-const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋' };
+const NEWS_ICON = { veranstaltung: '🎉', info: '📣', sperre: '🚫', ferien: '🏖️', prae: '💶', absage: '⚠️', pflicht: '📝', buffet: '🥨', zahlung: '💶', beitrag: '💶', reaktiv: '🔄', live: '🔴', anmeldung: '🆕', inaktiv: '💤', kaderneu: '👋', einstieg: '📲' };
 const ABSAGE_GRUENDE = { krank: 'Krank', verletzt: 'Verletzt', schule: 'Schule / Arbeit', urlaub: 'Urlaub / Familie', sonstiges: 'Sonstiges' };
 
 function newsZeit(n) {
@@ -1823,7 +1823,20 @@ function newsZeit(n) {
   return [tag, n.von ? (n.bis ? `${n.von} – ${n.bis}` : `ab ${n.von}`) : (n.art === 'sperre' ? 'ganzer Tag' : '')].filter(Boolean).join(' · ');
 }
 
+/** 0.9.139 (Basti 29.12.): Wer sich an diesem Tag zum ersten Mal in der App angemeldet hat. Im Bereich Mixed und Hobby nur die eigenen Leute, ab 7 Namen zum Aufklappen. */
+function newsEinstieg(n) {
+  const l = n.leute.filter((p) => nurMixed(p.kader));
+  if (!l.length) return '';
+  const zeile = (p) => `<li>${esc(p.name)} <span class="hinweis klein">${[p.trainer ? 'Trainer:in' : '', (p.kader || []).join(', ')].filter(Boolean).map(esc).join(' · ') || 'noch ohne Kader'}</span></li>`;
+  const liste = (x) => `<ul class="news-leute">${x.map(zeile).join('')}</ul>`, vorne = l.length > 6 ? 5 : l.length;
+  return `<li class="news-eintrag news-einstieg"><span class="news-icon" aria-hidden="true">${NEWS_ICON.einstieg}</span>
+      <div><strong><a href="${esc(n.link)}">${l.length === 1 ? 'Neu in der App' : `${l.length} Personen neu in der App`}</a></strong>
+        <span class="news-zeit">${esc(newsZeit(n))}</span>${liste(l.slice(0, vorne))}
+        ${l.length > vorne ? `<details class="news-mehr"><summary>${l.length - vorne} weitere anzeigen&nbsp;<span aria-hidden="true">▾</span></summary>${liste(l.slice(vorne))}</details>` : ''}</div></li>`;
+}
+
 function newsEintrag(n, darf) {
+  if (n.art === 'einstieg' && n.leute) return newsEinstieg(n);
   if (n.art === 'insta') return instaHinweis(newsZeit(n));   // 0.9.82
   const ort = [n.ort, n.adresse].filter(Boolean).join(', ');
   const titel = n.termin && SEITEN.termine.sichtbar(benutzer) ? `<a href="#termine/${encodeURIComponent(n.termin)}">${esc(n.titel)}</a>` : n.art === 'prae' ? `<a href="#prae">${esc(n.titel)}</a>`
@@ -1913,7 +1926,7 @@ async function newsLaden(b) {
     const w = bereichAktiv(b);
     aufgabenZeichnen(darf && r ? (w && r.aufgabenJe && r.aufgabenJe[w]) || r.aufgaben : null);   // 0.9.123: je Bereich, ältere Server schicken nur alles
     vertretungZeichnen(a === 'trainer' && r ? r.vertretung : null, b);
-    const liste = instaNurHinweis((r && r.news) || []).filter((n) => !n.fuer || n.fuer === 'Alle' || nurMixed(n.fuer));
+    const liste = instaNurHinweis((r && r.news) || []).filter((n) => (n.leute ? n.leute.some((p) => nurMixed(p.kader)) : !n.fuer || n.fuer === 'Alle' || nurMixed(n.fuer)));
     if (!liste.length && !darf) { ziel.innerHTML = ''; return; }
     ziel.innerHTML = `<section class="karte karte-news"><h2>News</h2>
         ${liste.length ? `<ul class="news-liste">${liste.map((n) => newsEintrag(n, darf)).join('')}</ul>` : '<p class="hinweis">Gerade keine News.</p>'}
