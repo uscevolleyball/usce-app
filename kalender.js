@@ -112,6 +112,11 @@ function kalenderOeffnen(von) {
   const jetzt = () => kalStapel[kalStapel.length - 1], bisVon = (s) => (s.art === 'woche' ? kalPlus(s.ab, 6) : kalPlus(kalMonatPlus(s.ab, 1), -1));
   const melden = (text, fehler) => { meld.textContent = text; meld.hidden = !text; meld.classList.toggle('fehler', !!fehler); clearTimeout(uhr); uhr = setTimeout(() => { meld.hidden = true; }, fehler ? 9000 : 4500); };
 
+  const fuellen = (ziel, s) => {
+    ziel.innerHTML = s.art === 'woche' ? kalWocheHtml(s.ab) : kalMonatHtml(s.ab);
+    if (s.art === 'woche') kalBloeckeEinpassen(ziel); else kalEinpassen(ziel);
+  };
+  const daneben = (s, n) => (s.art === 'woche' ? kalPlus(s.ab, 7 * n) : kalMonatPlus(s.ab, n));
   const zeichnen = () => {
     const s = jetzt(), bis = bisVon(s), a = new Date(s.ab + 'T12:00:00'), b = new Date(bis + 'T12:00:00'), saison = saisonTage(), r = letzteTermine.r, woche = s.art === 'woche';
     const [oben, unten] = woche ? ['KW ' + kw(a), `${a.getDate()}. ${MON[a.getMonth()]} – ${b.getDate()}. ${MON[b.getMonth()]}`] : [KAL_MONATE[a.getMonth()], String(a.getFullYear())];
@@ -120,8 +125,7 @@ function kalenderOeffnen(von) {
     const [vor, nach] = d.querySelectorAll('[data-kal-blaettern]'); vor.disabled = s.ab <= saison.von; nach.disabled = bis >= saison.bis && bis >= (r.bis || '');
     vor.setAttribute('aria-label', woche ? 'Vorige Woche' : 'Voriger Monat'); nach.setAttribute('aria-label', woche ? 'Nächste Woche' : 'Nächster Monat');
     d.querySelector('[data-kal-neu]').hidden = !kalNeuMoeglich();
-    mitte.innerHTML = woche ? kalWocheHtml(s.ab) : kalMonatHtml(s.ab);
-    if (woche) kalBloeckeEinpassen(mitte); else kalEinpassen(mitte);
+    fuellen(mitte, s);
     hallenStellen(fl);
     mitte.querySelectorAll('a[data-termin]').forEach((el) => langerDruck(el, () => { const t = alleTermine(letzteTermine.r).find((x) => x.id === el.dataset.termin); if (t) zoomen(datumText(t.datum), [t]); }));
     mitte.querySelectorAll('[data-kal-tag]').forEach((el) => langerDruck(el, () => tagZoomen(el.dataset.kalTag)));
@@ -133,12 +137,58 @@ function kalenderOeffnen(von) {
     melden('Weitere Termine werden geladen …');
     if (!vollLaden.laeuft) vollLaden().then(() => { if (kalOffen !== ich) return; if (terminVoll) melden(''); else melden('Die übrigen Termine konnten nicht geladen werden. Bitte Internet prüfen.', true); });
   };
-  const neu = () => { maskeZu(); zeichnen(); decken(); };
+  const neu = () => { wischenWeg(); maskeZu(); zeichnen(); decken(); };
+
+  // 0.9.135 (Basti 29.12.): Wischen blättert. Die Woche bzw. der Monat daneben hängt am Finger; gemessen wird in der gedrehten Fläche.
+  let wisch = null, gewischt = 0;   // { id, x, y, t, an, dx, breit, seiten: { '-1', '1' }, fertig }
+  const LUECKE = 16;
+  const schieben = (dx) => { mitte.style.transform = dx ? `translateX(${dx}px)` : ''; for (const n in wisch.seiten) wisch.seiten[n].style.transform = `translateX(${dx + n * (wisch.breit + LUECKE)}px)`; };
+  const wischenWeg = () => { if (!wisch) return; const w = wisch; clearTimeout(w.uhr); wisch = null; mitte.style.transform = ''; fl.classList.remove('kal-gleitet'); for (const n in w.seiten) w.seiten[n].remove(); };
+  const geht = (n) => !d.querySelector(`[data-kal-blaettern="${n}"]`).disabled;
+  const nachbar = (n) => {
+    if (wisch.seiten[n] || !geht(n)) return;
+    const s = jetzt(), e = wisch.seiten[n] = document.createElement('div');
+    e.className = 'sp-mitte kal-nachbar'; e.inert = true; e.setAttribute('aria-hidden', 'true');
+    Object.assign(e.style, { left: mitte.offsetLeft + 'px', top: mitte.offsetTop + 'px', width: mitte.offsetWidth + 'px', height: mitte.offsetHeight + 'px' });
+    fl.appendChild(e); fuellen(e, { art: s.art, ab: daneben(s, n) });
+  };
+  mitte.addEventListener('pointerdown', (e) => {
+    if (wisch && wisch.fertig) wisch.fertig();   // schnell hintereinander wischen
+    wischenWeg();   // auch beim zweiten Finger
+    if (maske || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const [x, y] = quer.lokal(e.clientX, e.clientY); wisch = { id: e.pointerId, x, y, t: e.timeStamp, dx: 0, an: false, seiten: {}, spur: [] };
+  });
+  mitte.addEventListener('pointermove', (e) => {
+    if (!wisch || wisch.fertig || e.pointerId !== wisch.id) return;
+    const [x, y] = quer.lokal(e.clientX, e.clientY), dx = x - wisch.x, dy = y - wisch.y;
+    if (!wisch.an) {
+      if (maske || (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx))) { wischenWeg(); return; }
+      if (Math.abs(dx) < 12) return;
+      wisch.an = true; wisch.breit = mitte.offsetWidth; try { mitte.setPointerCapture(e.pointerId); } catch (x2) { /* Finger schon weg */ }
+    }
+    const n = dx < 0 ? 1 : -1; nachbar(n);
+    wisch.dx = geht(n) ? dx : dx * 0.2;   // Anfang oder Ende der Saison: gibt nur ein wenig nach
+    wisch.spur.push([e.timeStamp, x]); while (wisch.spur.length > 2 && e.timeStamp - wisch.spur[0][0] > 100) wisch.spur.shift();
+    schieben(wisch.dx);
+  });
+  const loslassen = (e) => {
+    if (!wisch || wisch.fertig || e.pointerId !== wisch.id) return;
+    if (!wisch.an) { wischenWeg(); return; }
+    gewischt = e.timeStamp;
+    const n = wisch.dx < 0 ? 1 : -1, [a] = wisch.spur, z = wisch.spur[wisch.spur.length - 1], tempo = z[0] > a[0] && e.timeStamp - z[0] < 80 ? (z[1] - a[1]) / (z[0] - a[0]) : 0;
+    const weiter = e.type === 'pointerup' && geht(n) && tempo * n < 0.2 && (Math.abs(wisch.dx) > wisch.breit * 0.25 || (tempo * n < -0.3 && Math.abs(wisch.dx) > 24));
+    wisch.fertig = () => { if (weiter) { jetzt().ab = daneben(jetzt(), n); neu(); } else wischenWeg(); };
+    if (!feBewegt()) { wisch.fertig(); return; }
+    fl.classList.add('kal-gleitet'); schieben(weiter ? -n * (wisch.breit + LUECKE) : 0); wisch.uhr = setTimeout(wisch.fertig, 240);
+  };
+  mitte.addEventListener('pointerup', loslassen); mitte.addEventListener('pointercancel', loslassen);
+  mitte.addEventListener('touchmove', (e) => { if (wisch && wisch.an && e.cancelable) e.preventDefault(); }, { passive: false });
+  fl.addEventListener('click', (e) => { if (gewischt && e.timeStamp - gewischt < 350 && e.target.closest('.sp-mitte')) { e.preventDefault(); e.stopPropagation(); } }, true);   // nach dem Wischen öffnet sich nichts
 
   // Vergrößern: innerhalb der Fläche, damit es mitgedreht ist
   const maskeZu = () => { if (maske) { maske.remove(); maske = null; } };
   const zoomen = (titel, liste) => {
-    maskeZu(); maske = document.createElement('div'); maske.className = 'sp-decke kal-zoom';
+    wischenWeg(); maskeZu(); maske = document.createElement('div'); maske.className = 'sp-decke kal-zoom';
     maske.innerHTML = `<div class="sp-maske" role="group" aria-label="${esc(titel)}"><div class="kal-zkopf"><strong>${esc(titel)}</strong><button type="button" class="sp-rund fb-zu" data-m-zu aria-label="Schließen">✕</button></div>
         <div class="kz-liste">${liste.map(zoomKarte).join('') || '<p class="hinweis">Keine Termine an diesem Tag.</p>'}</div></div>`;
     fl.appendChild(maske);
@@ -148,6 +198,7 @@ function kalenderOeffnen(von) {
 
   const zurueck = () => {
     if (maske) { maskeZu(); return; }
+    wischenWeg();
     if (kalStapel.length > 1) { kalStapel.pop(); zeichnen(); return; }
     const art = kalStapel[0].art; kalStapel = []; ich.zu(true, art);
   };
@@ -157,7 +208,7 @@ function kalenderOeffnen(von) {
     const k = e.target.closest('button'), s = jetzt(); if (!k) return;
     if (k.dataset.kalZurueck !== undefined) zurueck();
     else if (k.dataset.kalenderHalle) { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; zeichnen(); }
-    else if (k.dataset.kalBlaettern) { const n = Number(k.dataset.kalBlaettern); s.ab = s.art === 'woche' ? kalPlus(s.ab, 7 * n) : kalMonatPlus(s.ab, n); neu(); }
+    else if (k.dataset.kalBlaettern) { s.ab = daneben(s, Number(k.dataset.kalBlaettern)); neu(); }
     else if (k.dataset.kalHeute !== undefined) { s.ab = kalAnfang(s.art); neu(); }
     else if (k.dataset.kalNeu !== undefined) terminArtDialog(letzteTermine.r, '');   // Tag bleibt leer, damit niemand aus Versehen den falschen nimmt
     else if (k.classList.contains('sp-drehen')) quer.drehen();
@@ -165,7 +216,7 @@ function kalenderOeffnen(von) {
     else if (k.dataset.kalTag) tagZoomen(k.dataset.kalTag);
   });
   d.addEventListener('cancel', (e) => { e.preventDefault(); zurueck(); });
-  const groesse = () => { if (jetzt()) zeichnen(); };
+  const groesse = () => { wischenWeg(); if (jetzt()) zeichnen(); };
   const ich = kalOffen = {
     zeichnen, melden,
     zu(weich, art) {
