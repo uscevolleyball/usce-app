@@ -122,7 +122,7 @@
     'Vertretung entfernen': 'Remove substitute', 'Wer hat assistiert?': 'Who assisted?', 'Termin bearbeiten': 'Edit date', '✏️ Termin bearbeiten': '✏️ Edit date',
     'Nur diesen Termin': 'Only this date', 'Gilt für': 'Applies to', 'Fahrgemeinschaft und Chat werden geladen …': 'Car pool and chat are loading …',
     'Dieser Termin ist nicht (mehr) in der Liste.': 'This date is not (or no longer) in the list.', 'Dienste ansehen und eintragen': 'View and sign up for shifts',
-    'Fahrgemeinschaft': 'Car pool', 'Chat': 'Chat', 'Noch keine Fahrgemeinschaft.': 'No car pool yet.', 'Noch keine Nachrichten.': 'No messages yet.',
+    'Fahrgemeinschaft': 'Car pool', 'Chat': 'Chat', 'Noch keine Fahrgemeinschaft.': 'No car pool yet.', 'Noch keine Nachrichten.': 'No messages yet.', 'Nachricht kopiert.': 'Message copied.', 'Kopieren nicht möglich.': 'Copying is not possible.',
     'Bitte zu- oder absagen, bei einer Absage mit Grund.': 'Please accept or decline; give a reason when declining.', 'An-/Abmeldepflicht': 'Sign-up required',
     // Spieltage, Events, Live
     'Alle Spieltage aller Kader – aus dem Jahreskalender und aus der App. 🏠 = Heimspiel (VS/MS Eugendorf).': 'All match days of all squads – from the annual calendar and the app. 🏠 = home match (VS/MS Eugendorf).',
