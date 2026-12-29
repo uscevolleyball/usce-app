@@ -154,7 +154,7 @@ const THEMEN = [
     tour: [{ seite: 'termine', ansicht: 'spieler', sicht: 'liste', ziel: '[data-zl]', wennDa: true, text: 'Hier sagst du mit einem Tipp, ob du dabei bist. Mit „Ändern“ nimmst du es zurück.' }] },
   { id: 'fahrt', kapitel: 'spieler', titel: 'Fahrgemeinschaft und Chat je Termin', seiten: [],
     text: ['Im Termin unten: <strong>🚗 Fahrgemeinschaft</strong> → „+ Ich fahre“ (Abfahrt, Hin/Rück, freie Plätze, Treffpunkt) oder bei einer bestehenden Fahrt „Mitfahren“.',
-      '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin.'],
+      '<strong>💬 Chat</strong>: Nachricht an alle in diesem Termin. Halte eine Nachricht gedrückt, um sie zu <strong>kopieren</strong> oder zu <strong>löschen</strong>. Löschen kannst du deine eigenen, der Obmann alle. Am Computer geht auch die rechte Maustaste.'],
     tour: [{ seite: 'termine', ansicht: 'spieler', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '#terminExtras', text: 'Fahrgemeinschaft und Chat für genau diesen Termin.' }] },
   { id: 'profil', kapitel: 'spieler', titel: 'Profil, Profilbild, Spitzname', seiten: ['profil'],
@@ -813,9 +813,10 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.131', woche: '2026-12-28', punkte: [
+  { version: '0.9.132', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Kalender: Mit VSE, MSE und VSK hebst du eine Halle hervor. Ihre Termine bleiben farbig, alle anderen werden grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
+    { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }
   ] },
   { version: '0.9.126', woche: '2026-12-21', punkte: [

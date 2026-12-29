@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.131';
+const APP_VERSION = '0.9.132';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -7929,8 +7929,7 @@ async function extrasLaden(id) {
       ${f.meine ? `<button type="button" class="knopf knopf-klein knopf-leise" data-fahrt-weg="${esc(f.id)}">Löschen</button>`
         : `<button type="button" class="knopf knopf-klein ${f.binDabei ? 'knopf-leise' : ''}" data-fahrt="${esc(f.id)}" data-an="${f.binDabei ? '' : '1'}"${!f.binDabei && !f.frei ? ' disabled' : ''}>${f.binDabei ? 'Doch nicht' : 'Mitfahren'}</button>`}</li>`;
   const nachricht = (c) => `<li class="chat-zeile${c.meins ? ' chat-meins' : ''}"><span class="ava ava-klein" data-pk="${esc(c.k)}">${esc((c.name || '?').charAt(0))}</span>
-      <div class="chat-blase"><strong>${esc(c.name)}</strong> <span class="hinweis klein">${esc(zeitKurz(c.zeit))}</span><p>${esc(c.text)}</p>
-      ${c.darfLoeschen ? `<button type="button" class="chat-weg" data-chat-weg="${c.zeile}" aria-label="Nachricht löschen">✕</button>` : ''}</div></li>`;
+      <div class="chat-blase" tabindex="0" aria-haspopup="menu" data-zeile="${c.zeile}"><strong>${esc(c.name)}</strong> <span class="hinweis klein">${esc(zeitKurz(c.zeit))}</span><p class="chat-text">${esc(c.text)}</p></div></li>`;
   ziel.innerHTML = `<details class="extras" ${r.fahrten.length ? 'open' : ''}><summary>🚗 Fahrgemeinschaft${r.fahrten.length ? ` (${r.fahrten.length})` : ''}</summary>
       ${r.fahrten.length ? `<ul class="liste fahrt-liste">${r.fahrten.map(fahrt).join('')}</ul>` : '<p class="hinweis klein">Noch keine Fahrgemeinschaft.</p>'}
       <details class="aktion aktion-neutral"><summary>+ Ich fahre (neue Fahrgemeinschaft)</summary>
@@ -7951,8 +7950,75 @@ async function extrasLaden(id) {
   });
   ziel.querySelectorAll('[data-fahrt]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; const a = await api('fahrtMitfahren', { token: lesen(SPEICHER.token), fid: k.dataset.fahrt, an: k.dataset.an === '1' }); if (!a.ok) alertMeldung(ziel, a.text); neu(); }));
   ziel.querySelectorAll('[data-fahrt-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('fahrtLoeschen', { token: lesen(SPEICHER.token), fid: k.dataset.fahrtWeg }); neu(); }));
-  ziel.querySelectorAll('[data-chat-weg]').forEach((k) => k.addEventListener('click', async () => { k.disabled = true; await api('chatLoeschen', { token: lesen(SPEICHER.token), id, zeile: Number(k.dataset.chatWeg) }); neu(); }));
+  ziel.querySelectorAll('.chat-blase').forEach((b) => { const c = r.chat.find((x) => String(x.zeile) === b.dataset.zeile); if (c) chatHalten(b, () => chatMenue(b, c, id, neu)); });
   bilderLaden(ziel);
+}
+
+/** 0.9.132 (Basti 29.12.): Nachricht lange drücken öffnet das Menü. Am PC auch Rechtsklick, mit der Tastatur Enter. */
+function chatHalten(el, auf) {
+  let uhr = 0, x = 0, y = 0;
+  const stopp = () => { clearTimeout(uhr); uhr = 0; };
+  const oeffnen = () => {
+    stopp();
+    // Der Finger liegt noch auf: Bis er loslässt, darf er weder die Liste schieben noch zum nächsten Reiter wischen
+    const still = (e) => e.stopPropagation(), fest = (e) => { if (e.cancelable) e.preventDefault(); };
+    const ende = () => { window.removeEventListener('pointermove', still, true); document.removeEventListener('touchmove', fest); ['pointerup', 'pointercancel'].forEach((t) => window.removeEventListener(t, ende, true)); };
+    window.addEventListener('pointermove', still, true); document.addEventListener('touchmove', fest, { passive: false });
+    ['pointerup', 'pointercancel'].forEach((t) => window.addEventListener(t, ende, true));
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* egal */ } }
+    auf();
+  };
+  el.addEventListener('pointerdown', (e) => { stopp(); if (!e.isPrimary || e.button !== 0) return; x = e.clientX; y = e.clientY; uhr = setTimeout(oeffnen, 450); });
+  el.addEventListener('pointermove', (e) => { if (uhr && Math.hypot(e.clientX - x, e.clientY - y) > 10) stopp(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, stopp));
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType === 'touch') return; stopp(); auf(); });   // am Handy zählt nur die eigene Uhr
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); auf(); } });
+}
+
+/** Menü zu einer Nachricht: Kopieren immer, Löschen nur mit Recht dazu (eigene Nachrichten, Obmann alle – der Server prüft es noch einmal). */
+function chatMenue(blase, c, id, neu) {
+  if (document.querySelector('.chat-menue') || !blase.isConnected) return;
+  const d = document.createElement('dialog');
+  d.className = 'chat-menue'; d.setAttribute('aria-label', 'Nachricht');
+  d.innerHTML = `<button type="button" class="pb-knopf pb-knopf-umriss" data-m="kopie">${ikon('kopie', 18)}<span>Kopieren</span></button>
+    ${c.darfLoeschen ? `<button type="button" class="pb-knopf pb-knopf-umriss chat-m-weg" data-m="weg">${ikon('weg', 18)}<span>Löschen</span></button>` : ''}`;
+  document.body.appendChild(d);
+  blase.classList.add('gehalten');
+  d.addEventListener('close', () => { blase.classList.remove('gehalten'); d.remove(); });
+  // Das Loslassen nach dem langen Drücken zählt nicht als Tipp: erst eine neue Berührung (oder die Tastatur, detail 0) löst etwas aus
+  let bereit = false;
+  d.addEventListener('pointerdown', () => { bereit = true; });
+  d.addEventListener('contextmenu', (e) => e.preventDefault());
+  d.addEventListener('click', async (e) => {
+    if (!bereit && e.detail) return;
+    if (e.target === d) { d.close(); return; }
+    const k = e.target.closest('[data-m]');
+    if (!k) return;
+    if (k.dataset.m === 'kopie') { const gut = await textKopieren(c.text, d); d.close(); kurzMeldung(gut ? 'Nachricht kopiert.' : 'Kopieren nicht möglich.', !gut); return; }
+    d.close();
+    const zeile = blase.closest('.chat-zeile'); zeile.hidden = true;   // sofort weg, gespeichert wird dahinter
+    const a = await api('chatLoeschen', { token: lesen(SPEICHER.token), id, zeile: c.zeile });
+    if (!a.ok) { zeile.hidden = false; kurzMeldung(a.text || 'Löschen nicht möglich.', true); return; }
+    neu();
+  });
+  d.showModal();
+  // Unter der Nachricht, bei wenig Platz darüber; immer ganz im Bild
+  const b = blase.getBoundingClientRect(), m = d.getBoundingClientRect(), rand = 10;
+  const oben = b.bottom + 8 + m.height + rand <= innerHeight ? b.bottom + 8 : b.top - 8 - m.height;
+  d.style.top = Math.max(rand, Math.min(oben, innerHeight - m.height - rand)) + 'px';
+  d.style.left = Math.max(rand, Math.min(c.meins ? b.right - m.width : b.left, innerWidth - m.width - rand)) + 'px';
+}
+
+/** Text in die Zwischenablage. Ältere Browser brauchen dafür ein kurz eingeblendetes Textfeld (im offenen Fenster, sonst bekommt es keinen Fokus). */
+async function textKopieren(text, ort) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* alter Browser */ }
+  const f = document.createElement('textarea');
+  f.value = text; f.readOnly = true; f.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  (ort || document.body).appendChild(f); f.select();
+  let gut = false;
+  try { gut = document.execCommand('copy'); } catch (e) { /* geht nicht */ }
+  f.remove();
+  return gut;
 }
 
 function alertMeldung(ziel, text) {
