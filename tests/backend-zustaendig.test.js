@@ -13,7 +13,7 @@ let leute = [person('Bammer Philipp', P, ['obmann', 'trainer']), person('Ibertsb
 ctx.appAlleBenutzer_ = () => leute;
 
 // ── Bereich je Kader (alle Kader aus dem Sheet, 27.12.2026) ──
-const soll = { nachwuchs: ['Minivolleys', 'Anfänger', 'U12', 'U13', 'U14', 'U14 LK', 'U16 LK', 'U16 T1', 'U16 T2', 'U18 LK', 'U18 T1', 'U18 T2', 'Kleinfeld', 'KF+', 'Hobby Kids'],
+const soll = { nachwuchs: ['Minivolleys', 'Anfänger', 'U12', 'U13', 'U14', 'U14 LK', 'U16 LK', 'U16 T1', 'U16 T2', '3LLD LK', 'U18 LK', 'U18 T1', 'U18 T2', 'Kleinfeld', 'KF+', 'Hobby Kids'],
   erwachsen: ['U19', 'U20', '1LLD', '2LLD', '3LLD', '3DLL'], mixed: ['1LL Mixed', '2LL Mixed', 'Hobby Mixed', 'Hobby Kraiwiesn', 'Hobby Kraiwiesen'], herren: ['1LL Herren'], weitere: ['Vorstand', ''] };
 const app = vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '../mitglieder.js'), 'utf8') + '\nmgBereichVon', {});   // dieselbe Aufteilung in der App
 Object.keys(soll).forEach(b => soll[b].forEach(k => { assert.strictEqual(ctx.appKaderBereich_(k), b, k); assert.strictEqual(app(k), b, 'App: ' + k); }));

@@ -358,7 +358,7 @@ const THEMEN = [
       'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Oben den Bereich wählen, dann den Kader und die Person antippen.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
-    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14/U16/U18 LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD · 1LL Mixed · 2LL Mixed. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
+    text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14 LK, U16 LK, 3LLD LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD · 1LL Mixed · 2LL Mixed. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
       'Je Gruppe 2–4 <strong>Varianten</strong> als Bild hochladen. Mitglieder stimmen im Profil ab – die Variante mit den meisten Stimmen ist gold umrandet (Mehrheit).',
       '<strong>Trikots bestätigen</strong>: Hat ein Mitglied schon ein Trikot, übermittelt es seine Nummer. Beim Team unter „Nummernvergabe“ steht es ganz oben: <strong>Bestätigen</strong> (gilt dann als bezahlt) oder <strong>Ablehnen</strong>. Der Hinweis oben im Reiter führt direkt zum richtigen Team. Auch Nummern, die Trainer:innen bisherigen Mitgliedern neu eintragen, stehen so dort. Trägst du selbst eine Nummer ein, gilt sie als bestätigt.',
       '<strong>Mehrere Trikots</strong>: 1LL Mixed und 2LL Mixed haben je ein eigenes Trikot. Wer auch bei den Damen oder in beiden Mixed-Teams spielt, ist in der Nummernvergabe mit „2 Trikots“ und der Nummer im anderen Team markiert.',
@@ -930,7 +930,7 @@ const NEU_IN = [
   { version: '0.9.29', punkte: [
     { kapitel: 'grund', text: 'Neuer Reiter Fanshop im Stapel Verein: alle geplanten Fanartikel, nach Kategorie filterbar. Nur ein Entwurf – bestellen geht noch nicht.', thema: 'fanshop' }] },
   { version: '0.9.26', punkte: [
-    { kapitel: 'obmann', text: 'Trikots: neue Trikot-Gruppen nach den Trainings – Leistungskader (U14/U16/U18 LK), U18 (U16 T1, U18 T2), 2LLD (U18 T1, U20, 2LLD) und 3LLD, beide 2LLD/3LLD mit Nummern 1–99.', thema: 'o-trikot' },
+    { kapitel: 'obmann', text: 'Trikots: neue Trikot-Gruppen nach den Trainings – Leistungskader (U14 LK, U16 LK, 3LLD LK), U18 (U16 T1, U18 T2), 2LLD (U18 T1, U20, 2LLD) und 3LLD, beide 2LLD/3LLD mit Nummern 1–99.', thema: 'o-trikot' },
     { kapitel: 'trainer', text: 'Trikots: dein Team hat jetzt eine eigene Trikot-Gruppe – Nummern vergeben im Reiter Trikot.', thema: 't-trikot' }] },
   { version: '0.9.24', punkte: [
     { kapitel: 'grund', text: 'Update-Karten sind jetzt alle gleich hoch wie die längste – beim Drehen springt nichts mehr, mit mehr Abstand zur Karte darunter.', thema: 'stapel' }] },

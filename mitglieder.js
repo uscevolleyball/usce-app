@@ -13,13 +13,13 @@ function mgBereichVon(kader) {
   if (/mixed|kraiwies/i.test(k)) return 'mixed';
   if (/herren|\bLL\s?H\b|\dLLH\b/i.test(k)) return 'herren';
   if (u) return Number(u[1]) <= 18 ? 'nachwuchs' : 'erwachsen';
-  if (/mini|kleinfeld|^KF\b|anfänger|hobby\s?kids/i.test(k)) return 'nachwuchs';
+  if (/mini|kleinfeld|^KF\b|anfänger|hobby\s?kids|\bLK$/i.test(k)) return 'nachwuchs';
   if (/damen|LLD\b|\dDLL\b/i.test(k)) return 'erwachsen';
   return 'weitere';
 }
 
 /** Reihenfolge der Kader, die Jüngsten zuerst. */
-const mgRang = (n) => (/mini/i.test(n) ? 1 : /anfänger/i.test(n) ? 2 : /hobby\s?kids/i.test(n) ? 3 : /kleinfeld|^KF\b/i.test(n) ? 4 : /^U/i.test(n) ? 5 : 6);
+const mgRang = (n) => (/mini/i.test(n) ? 1 : /anfänger/i.test(n) ? 2 : /hobby\s?kids/i.test(n) ? 3 : /kleinfeld|^KF\b/i.test(n) ? 4 : /^U/i.test(n) ? 5 : /\bLK$/i.test(n) ? 5.5 : 6);
 const mgZahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
 const mgIn = (m, bereiche) => (m.kader || []).some((k) => bereiche.includes(mgBereichVon(k)));
 

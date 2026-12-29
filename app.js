@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.136';
+const APP_VERSION = '0.9.138';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2783,7 +2783,7 @@ function blaetterLeiste(text, links, rechts) {
 const KADER_FARBEN = [
   [/kraiwies/i, '#1aa7c4'], [/hobby\s*kids/i, '#9b59d6'], [/hobby\s*mixed|1\s*ll\s*mixed/i, '#1f74c9'], [/mixed/i, '#d33a3a'],
   [/hobby/i, '#1aa7c4'], [/minivolley/i, '#a650d8'], [/anfänger/i, '#4f92e3'], [/kf\s*\+/i, '#16a085'], [/kleinfeld/i, '#2e9a4c'],
-  [/leistung|u1[45]\s*lk/i, '#d9446a'], [/2\s*ll/i, '#e0701c'], [/3\s*ll/i, '#cc8a12'], [/u1[68]|u20/i, '#7b45cf'], [/zusatz|spezial/i, '#2196f3'],
+  [/leistung|u1[45]\s*lk|3\s*lld\s*lk/i, '#d9446a'], [/2\s*ll/i, '#e0701c'], [/3\s*ll/i, '#cc8a12'], [/u1[68]|u20/i, '#7b45cf'], [/zusatz|spezial/i, '#2196f3'],
   [/turnier/i, '#b8901a']
 ];
 const FARB_PALETTE = ['#2e9a4c', '#1f74c9', '#d9446a', '#7b45cf', '#e0701c', '#1aa7c4', '#cc8a12', '#a650d8', '#16a085', '#c0392b'];
@@ -6823,7 +6823,7 @@ function buffetFormular(r, x) {
 
 function buffetTeamOptionen(f, r, gewaehlt) {
   const belegt = (r.turniere || {})[f.datum.value] || [];
-  const istBelegt = (k) => belegt.some((t) => k === t || k.indexOf(t + ' ') === 0);
+  const istBelegt = (k) => belegt.some((t) => k === t || (/^u/i.test(t) && k.indexOf(t + ' ') === 0));
   f.team.innerHTML = '<option value="">– bitte wählen –</option>' + (r.kaderListe || []).map((k) => `<option value="${esc(k)}"${istBelegt(k) ? ' disabled' : ''}${k === gewaehlt ? ' selected' : ''}>${esc(k)}${istBelegt(k) ? ' (eigenes Turnier)' : ''}</option>`).join('');
 }
 

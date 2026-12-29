@@ -207,7 +207,7 @@ const PNG = 'data:image/png;base64,' + Buffer.from('bild').toString('base64');
 const T2 = (a) => call(Object.assign({ ansicht: 'obmann', token: basti }, a));
 let r = call({ aktion: 'trikot', token: basti, ansicht: 'obmann' });
 ok(r.ok && r.gruppen.length === 8 && r.gruppen[1].name === 'Kleinfeld' && r.darfVerwalten, 'Start: Gruppen Minivolleys + Kleinfeld, Obmann darf verwalten');
-ok(r.gruppen.slice(2).map(g => g.id + ':' + g.name + ':' + g.kader.join('/') + ':' + g.bis).join() === 'G3:Leistungskader:U14 LK/U16 LK/U18 LK:39,G4:U18:U16 T1/U18 T2:39,G5:2LLD:U18 T1/U20/2LLD:99,G6:3LLD:3LLD:99,G7:1LL Mixed:1LL Mixed:99,G8:2LL Mixed:2LL Mixed:99', '0.9.26: Gruppen nach Trainings ergänzt ' + r.gruppen.map(g => g.name).join());
+ok(r.gruppen.slice(2).map(g => g.id + ':' + g.name + ':' + g.kader.join('/') + ':' + g.bis).join() === 'G3:Leistungskader:U14 LK/U16 LK/3LLD LK:39,G4:U18:U16 T1/U18 T2:39,G5:2LLD:U18 T1/U20/2LLD:99,G6:3LLD:3LLD:99,G7:1LL Mixed:1LL Mixed:99,G8:2LL Mixed:2LL Mixed:99', '0.9.26: Gruppen nach Trainings ergänzt ' + r.gruppen.map(g => g.name).join());
 ok(JSON.parse(props.TRIKOT).ergaenzt === 'erg-0.9.26', '0.9.26: Ergänzung gespeichert (nur einmal)');
 // 0.9.28: nur Kader-Spalte, ausgeblendete Kader fehlen (direkt im Sheet geändert → 0.9.62: „Daten neu laden“)
 const neuLesen = () => call({ aktion: 'neuLesen', token: basti });
@@ -426,8 +426,17 @@ ok(!r.ok && /neues Trikot/.test(r.text), 'neues Mitglied kann kein vorhandenes T
   const T = obmann['Termine'], B = obmann['App-Benutzer'];
   T.z.push(['d1', plus(20), 'Di', '20:00', '22:00', '3LLD', '3DLL', 'VS Eugendorf', 'VSE', '', '', 'geplant', '', '', 'Regel', '', '']);
   B.z.push([true, 'Damen Dora', 'dora@example.org', 'Spieler', '', '', '', false, '3DLL, 2LL Mixed', '', '', '']);
-  delete props.KADER_3LLD;
-  ok(ctx.appKaderUmbenennen_() >= 2 && T.z.find(x => x && x[0] === 'd1')[6] === '3LLD' && B.z.find(x => x && x[2] === 'dora@example.org')[8] === '3LLD, 2LL Mixed' && props.KADER_3LLD, 'Termine und App-Benutzer umbenannt');
+  delete props.KADER_NAMEN;
+  T.z.push(['d2', plus(21), 'Mi', '17:00', '19:00', 'Leistungskader', 'U14 LK, U16 LK, U18 LK', 'VS Eugendorf', 'VSE', '', '', 'geplant', '', '', 'Regel', '', '']);
+  const vorher = z[ki]; z[ki] = 'U16 LK, U18 LK';
+  ok(ctx.appKaderUmbenennen_() >= 2 && T.z.find(x => x && x[0] === 'd1')[6] === '3LLD' && B.z.find(x => x && x[2] === 'dora@example.org')[8] === '3LLD, 2LL Mixed' && props.KADER_NAMEN, 'Termine und App-Benutzer umbenannt');
+  // 0.9.138 (Basti 29.12.): U18 LK heißt 3LLD LK und bleibt ein eigenes Team neben 3LLD
+  ok(T.z.find(x => x && x[0] === 'd2')[6] === 'U14 LK, U16 LK, 3LLD LK' && z[ki] === 'U16 LK, 3LLD LK', 'U18 LK in Termine und Memberlist umbenannt: ' + z[ki]);
+  z[ki] = vorher;
+  ok(ctx.appListe_('U16 LK, U18 LK, 3LLD LK, 3LLD').join() === 'U16 LK,3LLD LK,3LLD' && ctx.appListe_('U18 T1, U18').join() === 'U18 T1,U18', 'U18 LK wird als 3LLD LK gelesen, 3LLD und U18 bleiben');
+  props.TRIKOT = JSON.stringify({ gruppen: [{ id: 'G3', name: 'Leistungskader', kader: ['U14 LK', 'U16 LK', 'U18 LK'], von: 1, bis: 39 }], varianten: [], sponsoren: [], nr: 3, ergaenzt: 'erg-0.9.26', ergMixed: true, ausblenden: [] });
+  ok(ctx.appTrikotEinst_().gruppen[0].kader.join() === 'U14 LK,U16 LK,3LLD LK', 'gespeicherte Trikot-Gruppe Leistungskader mit neuem Namen');
+  props.TRIKOT = sp;
   T.z.find(x => x && x[0] === 'd1')[6] = '3DLL'; ok(ctx.appKaderUmbenennen_() === 0, 'läuft nur einmal'); neuLesen();
   ok(je(ctx.appZeilen_(ctx.SpreadsheetApp.openById('19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'), 'Termine', 7)).find(x => x[0] === 'd1')[6] === '3LLD', 'alter Name in Termine wird als 3LLD gelesen');
   ok(ctx.appKaderText_('3DLL U15LK') === '3DLL U15LK' && ctx.appListe_('3DLL, 3LLD, U20').join() === '3LLD,U20', 'Spieltag-Bezeichnung bleibt, keine Doppelten');
