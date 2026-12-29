@@ -212,7 +212,7 @@ function appKaderBereich_(kader) {
   if (/mixed|kraiwies/i.test(k)) return 'mixed';
   if (/herren|\bLL\s?H\b|\dLLH\b/i.test(k)) return 'herren';
   if (u) return Number(u[1]) <= 18 ? 'nachwuchs' : 'erwachsen';
-  if (/mini|kleinfeld|^KF\b|anfänger|hobby\s?kids/i.test(k)) return 'nachwuchs';
+  if (/mini|kleinfeld|^KF\b|anfänger|hobby\s?kids|\bLK$/i.test(k)) return 'nachwuchs';   // 0.9.138: „3LLD LK“ gehört zum Leistungskader
   if (/damen|LLD\b|\dDLL\b/i.test(k)) return 'erwachsen';
   return 'weitere';
 }
@@ -3290,7 +3290,7 @@ function appBuffet_(b, a) {
 function appBuffetTeamBelegt_(o, iso, team) {
   var t = appNorm_(team);
   return appJkDaten_(o).some(function (j) {
-    return appIso_(j.d) === iso && appListe_(j.kader).some(function (k) { k = appNorm_(k); return k === t || t.indexOf(k + ' ') === 0; });
+    return appIso_(j.d) === iso && appListe_(j.kader).some(function (k) { k = appNorm_(k); return k === t || /^u/.test(k) && t.indexOf(k + ' ') === 0; });   // 0.9.138: nicht „3LLD“ für „3LLD LK“
   });
 }
 
@@ -4403,7 +4403,7 @@ function appZusageStandardSpeichern_(b, a) {
 /** Alle 15 Minuten (Trigger von AppTriggerEinrichten): Mindestteilnehmer 1 h vor Beginn prüfen. */
 function AppViertelstunde() {
   try { if (appSaisonFaellig_()) return { saison: appSaisonWechsel_() }; } catch (x) { console.error('Saisonwechsel: ' + (x && x.stack || x)); }   // 0.9.131: in dieser Zeit nichts anderes an den Dateien ändern
-  try { appKaderUmbenennen_(); } catch (x) { console.error('3DLL → 3LLD: ' + (x && x.stack || x)); }   // 0.9.117
+  try { appKaderUmbenennen_(); } catch (x) { console.error('Kader umbenennen: ' + (x && x.stack || x)); }   // 0.9.117, 0.9.138
   var r = appMindestPruefen_();
   if (r.abgesagt.length) Logger.log(JSON.stringify(r));
   try { r.erinnert = appZusageErinnern_(); } catch (x) { console.error('Zusage-Erinnerung: ' + (x && x.stack || x)); }   // 0.9.85
@@ -4420,11 +4420,13 @@ function AppViertelstunde() {
 // ───────────── 0.9.117 (Basti 27.12.): Kader „3DLL“ heißt „3LLD“ ─────────────
 // Lesen kann die App beide Namen (appListe_). Diese Funktion räumt einmalig die Zellen auf, damit auch Formeln und Filter im Sheet stimmen:
 // Termine (Kader), App-Benutzer (Kader, Spielt in) und die Beitragstabelle im Tab Finanzen (Kader). Geändert werden nur betroffene Zellen.
-// Skripteigenschaft KADER_3LLD = erledigt am. Zum Wiederholen die Eigenschaft löschen.
+// 0.9.138 (Basti 29.12.): „U18 LK“ heißt „3LLD LK“. Dazu auch Trainings, Memberlist, E-Mail-Verteiler, App-Spieltage, App-Einladungen, App-Saisonplan und JK-Daten,
+// jeweils die Spalte „Kader“ laut Kopfzeile. Im Sheet am 29.12. schon von Hand umbenannt, die Funktion fängt Nachzügler ab.
+// Skripteigenschaft KADER_NAMEN = erledigt am. Zum Wiederholen die Eigenschaft löschen.
 /** → Anzahl der geänderten Zellen. */
 function appKaderUmbenennen_() {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('KADER_3LLD')) return 0;
+  if (p.getProperty('KADER_NAMEN')) return 0;
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), n = 0;
   var spalte = function (s, abZeile, nr) {
     if (!s || s.getLastRow() < abZeile) return;
@@ -4446,8 +4448,18 @@ function appKaderUmbenennen_() {
       spalte(f, i + 2, h.indexOf('Kader') + 1);
       return true;
     });
+    // 0.9.138: Spalte „Kader“ laut Kopfzeile (in den ersten 8 Zeilen)
+    o.getSheets().forEach(function (s) {
+      if (!/^(Memberlist.*|Trainings|E-Mail-Verteiler|App-Spieltage|App-Einladungen|App-Saisonplan|JK-Daten)$/.test(s.getName()) || !s.getLastRow()) return;
+      s.getRange(1, 1, Math.min(s.getLastRow(), 8), s.getLastColumn()).getValues().some(function (z, i) {
+        var k = z.map(function (x) { return String(x).trim(); }).indexOf('Kader');
+        if (k < 0) return false;
+        spalte(s, i + 2, k + 1);
+        return true;
+      });
+    });
     SpreadsheetApp.flush();
-    p.setProperty('KADER_3LLD', appIso_(appHeute_()));
+    p.setProperty('KADER_NAMEN', appIso_(appHeute_()));
   } finally {
     lock.releaseLock();
   }
@@ -6718,7 +6730,7 @@ var APP_TRIKOT_START = { gruppen: [
 // sofern es noch keine Gruppe mit diesem Namen gibt und keiner der Kader schon in einer Gruppe steckt.
 var APP_TRIKOT_ERGAENZT = 'erg-0.9.26';
 var APP_TRIKOT_NEU = [
-  { name: 'Leistungskader', kader: ['U14 LK', 'U16 LK', 'U18 LK'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59 },
+  { name: 'Leistungskader', kader: ['U14 LK', 'U16 LK', '3LLD LK'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59 },
   { name: 'U18', kader: ['U16 T1', 'U18 T2'], von: 1, bis: 39, ersatzVon: 40, ersatzBis: 59 },
   { name: '2LLD', kader: ['U18 T1', 'U20', '2LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 },
   { name: '3LLD', kader: ['3LLD'], von: 1, bis: 99, ersatzVon: 0, ersatzBis: 0 }];
@@ -6731,7 +6743,7 @@ function appTrikotEinst_() {
   e = e || JSON.parse(JSON.stringify(APP_TRIKOT_START));
   ['gruppen', 'varianten', 'sponsoren'].forEach(function (k) { if (!Array.isArray(e[k])) e[k] = []; });
   e.nr = Number(e.nr) || 0;
-  e.gruppen.forEach(function (g) { g.kader = appKaderNeu_(g.kader || []); });   // 0.9.117: 3DLL → 3LLD, nur noch eine Karte
+  e.gruppen.forEach(function (g) { g.kader = appKaderNeu_(g.kader || []); });   // 0.9.117: 3DLL → 3LLD, 0.9.138: U18 LK → 3LLD LK
   if (!Array.isArray(e.ausblenden)) {
     e.ausblenden = APP_TRIKOT_AUSBLENDEN.slice();
     try { appTrikotSpeichernEinst_(e); } catch (x) { /* beim nächsten Speichern */ }

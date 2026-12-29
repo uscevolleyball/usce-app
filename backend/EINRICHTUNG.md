@@ -100,6 +100,12 @@ Kostenlos (Firebase Spark-Tarif). Am iPhone nur, wenn die App auf dem Startbilds
 Gesendet wird bei: Training abgesagt (an Obmann-Rollen, Trainer:innen des Termins und Personen mit diesem Kader)
 und PRAE übermittelt (an Obmann-Rollen). Die auslösende Person bekommt nichts.
 
+## Update auf 0.9.138 (Kader U18 LK heißt 3LLD LK)
+
+Geändert: `App.gs` und `Verein.gs`, beide ersetzen und als neue Version bereitstellen. Danach den PR mergen.
+Der alte Name „U18 LK“ wird überall als „3LLD LK“ gelesen. Der nächste Lauf von AppViertelstunde benennt übrig gebliebene Zellen einmalig um (Skripteigenschaft `KADER_NAMEN`).
+„3LLD LK“ ist ein eigener Kader neben „3LLD“ und zählt weiter zum Nachwuchs und zur Trikot-Gruppe Leistungskader.
+
 ## Update auf 0.9.130 (Persönliche Einladung mit Code)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die exec-URL meldet danach `"version":"0.9.130"`, erst dann mergen.
@@ -145,7 +151,7 @@ Der Tab **App-Beitritt** (Mitglieds-ID, Name, Im Verein seit, Eingetragen von, E
 ## Update auf 0.9.117 (3DLL heißt 3LLD, zwei Trikots für Damen + Mixed)
 
 `App.gs` und `Verein.gs` ersetzen, bestehende Bereitstellung auf „Neue Version“ setzen. Die Web-App-Adresse zeigt danach `"version":"0.9.117"`.
-Der alte Kadername „3DLL“ wird überall als „3LLD“ gelesen. Beim nächsten Lauf von AppViertelstunde werden die Zellen in Termine, App-Benutzer und Finanzen (Beitragstabelle) einmalig umbenannt (Skripteigenschaft `KADER_3LLD`).
+Der alte Kadername „3DLL“ wird überall als „3LLD“ gelesen. Beim nächsten Lauf von AppViertelstunde werden die Zellen in Termine, App-Benutzer und Finanzen (Beitragstabelle) einmalig umbenannt (Skripteigenschaft `KADER_NAMEN`).
 Die Trikot-Gruppen **1LL Mixed** und **2LL Mixed** (Nummern 1–99) entstehen einmalig von selbst, falls die Kader noch in keiner Gruppe stecken.
 
 ## Update auf 0.9.115 (Obmann bestätigt Anmeldungen)
@@ -275,7 +281,7 @@ Geändert: **App.gs** und **Verein.gs** (Kassa.gs und Push.gs bleiben). Enthält
 
 | Was | Wer |
 |---|---|
-| Absage mit Grund (Krank, Verletzt, Schule/Arbeit, Urlaub/Familie, Sonstiges). Pflicht in U14 LK, U16 LK, U18 LK, U18 T1, U20, 2LLD (änderbar über Skripteigenschaft `PFLICHT_KADER`, Kader mit Komma). Neue Spalte „Grund“ im Tab App-Zusagen (wird automatisch angehängt) | Mitglied |
+| Absage mit Grund (Krank, Verletzt, Schule/Arbeit, Urlaub/Familie, Sonstiges). Pflicht in U14 LK, U16 LK, 3LLD LK, U18 T1, U20, 2LLD (änderbar über Skripteigenschaft `PFLICHT_KADER`, Kader mit Komma). Neue Spalte „Grund“ im Tab App-Zusagen (wird automatisch angehängt) | Mitglied |
 | Startseite: jede Absage in Pflicht-Kadern mit Grund, bis das Training vorbei ist | Haupttrainer:in bzw. Vertretung |
 | Startseite: „Bitte zu- oder absagen“ für Pflicht-Trainings der nächsten 7 Tage ohne Antwort | Mitglied |
 | Zu-/Absage auch für Turniere aus dem Jahreskalender | Mitglied |

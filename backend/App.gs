@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.131',
+  VERSION: '0.9.138',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -721,7 +721,7 @@ function appWidderVon_(m, heute) {
   var t = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(m.geburtsdatum || '').trim()), jg = /\d{4}/.exec(String(m.jahrgang || '')), alter = null;
   if (t) alter = heute.getFullYear() - Number(t[3]) - (heute.getMonth() + 1 < Number(t[2]) || heute.getMonth() + 1 === Number(t[2]) && heute.getDate() < Number(t[1]) ? 1 : 0);
   else if (jg) alter = heute.getFullYear() - Number(jg[0]);
-  if (alter === null ? (m.kader || []).some(function (k) { return /^(u\s*\d|mini|kleinfeld|kf)/i.test(k); }) : alter < 18) return 'w';
+  if (alter === null ? (m.kader || []).some(function (k) { return /^(u\s*\d|mini|kleinfeld|kf)|\bLK$/i.test(k); }) : alter < 18) return 'w';
   var g = String(m.geschlecht || '').trim();
   if (/^(m|männlich|maennlich|male|mann|herr|bub|junge)(?![a-zäöü])/i.test(g)) return 'm';
   if (/^(w|f|weiblich|female|frau|dame|mädchen|maedchen)(?![a-zäöü])/i.test(g)) return 'w';
@@ -1486,7 +1486,7 @@ function appZeilen_(o, name, spalten) {
   if (!s || s.getLastRow() < APP.R0) return [];
   return s.getRange(APP.R0, 1, s.getLastRow() - APP.R0 + 1, spalten).getDisplayValues()
     .map(function (z) { return z.map(function (x) { return String(x).trim(); }); })
-    .map(function (z) { if (name === 'Termine' && z.length > 6) z[6] = appKaderText_(z[6]); return z; });   // 0.9.117
+    .map(function (z) { if (name === 'Termine' && z.length > 6) z[6] = appKaderText_(z[6]); else if (name === 'App-Spieltage' && z.length > 2) z[2] = appKaderText_(z[2]); return z; });   // 0.9.117
 }
 
 function appHeute_() {
@@ -3230,7 +3230,7 @@ function appZusagenListe_(zs, mitGrund) {
  * Ob eine Absage begründet werden muss, legt die Haupttrainer:in je Training fest (Trainingsregel grund: true/false,
  * abgefragt bei der Ersteinrichtung). Die alte Liste dient nur noch als Vorschlag im Dialog.
  */
-var APP_PFLICHT_VORSCHLAG = ['U14 LK', 'U16 LK', 'U18 LK', 'U18 T1', 'U20', '2LLD'];
+var APP_PFLICHT_VORSCHLAG = ['U14 LK', 'U16 LK', '3LLD LK', 'U18 T1', 'U20', '2LLD'];
 function appPflichtVorschlag_(kader) {
   var norm = function (k) { return String(k).replace(/\s+/g, '').toLowerCase(); }, l = APP_PFLICHT_VORSCHLAG.map(norm);
   return appListe_(kader).some(function (k) { return l.indexOf(norm(k)) >= 0; });
@@ -3318,7 +3318,7 @@ function appJkDatenLesen_(o) {
     var iso = appIsoAusDe_(z[0]);
     var sp = String(z[3] || '');
     var bez = String(z[2] || '').trim();
-    return { d: iso ? appDatum_(iso) : null, kader: String(z[1] || '').trim(), bezeichnung: bez,
+    return { d: iso ? appDatum_(iso) : null, kader: String(appKaderText_(z[1]) || '').trim(), bezeichnung: bez,
       hallen: /alle/i.test(sp) ? APP_HALLEN.slice() : APP_HALLEN.filter(function (h) { return sp.indexOf(h) >= 0; }),
       ort: typeof appSpieltagOrt_ === 'function' ? appSpieltagOrt_(bez) : '', quelle: 'jk' };
   }).filter(function (j) { return j.d; });
@@ -3999,19 +3999,25 @@ function appEmail_(x) {
 
 function appListe_(x) {
   var l = String(x || '').split(/[,;]/).map(function (t) { return t.trim(); }).filter(String);
-  return l.some(function (t) { return APP_KADER_ALT_RE.test(t); }) ? appKaderNeu_(l) : l;
+  return l.some(appKaderAlt_) ? appKaderNeu_(l) : l;
 }
 
 // 0.9.117 (Basti 27.12.): Der Kader „3DLL“ war ein Tippfehler und heißt „3LLD“. Steht irgendwo noch der alte Name, liest ihn die App als 3LLD.
 // Nur der Kadername allein zählt: „3DLL U15LK“ ist die Bezeichnung eines Spieltags und bleibt.
-var APP_KADER_ALT_RE = /^3\s*DLL$/i, APP_KADER_NEU = '3LLD';
+// 0.9.138 (Basti 29.12.): Ebenso gibt es keinen Kader „U18 LK“, er heißt „3LLD LK“ (eigenes Team, nicht dasselbe wie „3LLD“).
+var APP_KADER_ALT = [[/^3\s*DLL$/i, '3LLD'], [/^U\s*18\s*LK$/i, '3LLD LK']];
+/** Neuer Name, wenn k ein alter Kadername ist, sonst ''. */
+function appKaderAlt_(k) {
+  var x = APP_KADER_ALT.filter(function (p) { return p[0].test(String(k).trim()); })[0];
+  return x ? x[1] : '';
+}
 /** Kaderliste mit dem richtigen Namen, ohne Doppelte. */
 function appKaderNeu_(liste) {
-  return liste.map(function (k) { return APP_KADER_ALT_RE.test(String(k).trim()) ? APP_KADER_NEU : k; }).filter(function (k, i, l) { return l.indexOf(k) === i; });
+  return liste.map(function (k) { return appKaderAlt_(k) || k; }).filter(function (k, i, l) { return l.indexOf(k) === i; });
 }
 /** Zellentext „3DLL, U18 T2“ → „3LLD, U18 T2“; ohne den alten Namen unverändert. */
 function appKaderText_(x) {
-  return String(x || '').split(/[,;]/).some(function (t) { return APP_KADER_ALT_RE.test(t.trim()); }) ? appListe_(x).join(', ') : x;
+  return String(x || '').split(/[,;]/).some(appKaderAlt_) ? appListe_(x).join(', ') : x;
 }
 
 function appHash_(text) {
