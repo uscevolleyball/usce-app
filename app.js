@@ -1832,7 +1832,7 @@ function newsEinstieg(n) {
   return `<li class="news-eintrag news-einstieg"><span class="news-icon" aria-hidden="true">${NEWS_ICON.einstieg}</span>
       <div><strong><a href="${esc(n.link)}">${l.length === 1 ? 'Neu in der App' : `${l.length} Personen neu in der App`}</a></strong>
         <span class="news-zeit">${esc(newsZeit(n))}</span>${liste(l.slice(0, vorne))}
-        ${l.length > vorne ? `<details class="news-mehr"><summary>${l.length - vorne} weitere anzeigen <span aria-hidden="true">▾</span></summary>${liste(l.slice(vorne))}</details>` : ''}</div></li>`;
+        ${l.length > vorne ? `<details class="news-mehr"><summary>${l.length - vorne} weitere anzeigen&nbsp;<span aria-hidden="true">▾</span></summary>${liste(l.slice(vorne))}</details>` : ''}</div></li>`;
 }
 
 function newsEintrag(n, darf) {
