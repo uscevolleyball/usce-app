@@ -146,7 +146,7 @@ const ANSICHT = process.env.NUR || '';
         const quer = sicht === 'woche' || sicht === 'monat', wo = quer ? '.kal-dialog ' : '#termineInhalt ';
         await p.click(`[data-sicht=${sicht}]`); await p.waitForTimeout(quer ? 500 : 150); if (!(await p.$(wo + '[data-kalender-halle].aktiv'))) await p.click(wo + '[data-kalender-halle=MSE]');
         const l = await p.$$eval(wo + '[data-ht]', (x) => x.filter((e) => e.offsetParent).map((e) => [e.dataset.ht, Number(getComputedStyle(e).opacity) < 0.5]));
-        ok(l.length > 1 && l.some((x) => !x[1]) && l.every((x) => x[1] === (x[0] !== 'MSE')), `${name}/${rolle}/${sicht}: nur MSE farbig (${l.length})`); if (rolle === 'spieler') await bild('kalender-' + sicht);
+        ok(l.some((x) => !x[1]) && (quer ? l.length > 1 && l.every((x) => x[1] === (x[0] !== 'MSE')) : l.every((x) => x[0] === 'MSE')), `${name}/${rolle}/${sicht}: nur MSE farbig (${l.length})`); if (rolle === 'spieler') await bild('kalender-' + sicht);
         if (quer) { await p.click('[data-kal-zurueck]'); await p.waitForSelector('.kal-dialog', { state: 'detached' }); }
       }
       await p.click('[data-kalender-halle=MSE]'); ok(await p.$$eval('[data-ht]', (x) => x.every((e) => getComputedStyle(e).opacity === '1')), `${name}/${rolle}: nochmal tippen zeigt alles`);

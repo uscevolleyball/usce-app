@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.133';
+const APP_VERSION = '0.9.134';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2932,7 +2932,7 @@ function termineLaden(b) {
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
     trainerListe = r.trainerListe || []; assistentenListe = r.assistentenListe || []; ohneTraining = r.ohneTraining || []; trainerBilder = r.trainerKoepfe || {};
     if (terminVoll && !r.saison && letzteTermine && letzteTermine.b === b && letzteTermine.r.saison) return;   // verspätete kurze Antwort: die ganze Saison ist schon da
-    letzteTermine = { r, ausGeraet, zeichne, b, schluessel, listeHtml: letzteTermine && letzteTermine.listeHtml };
+    letzteTermine = { r, ausGeraet, zeichne, b, schluessel, listeHtml: letzteTermine && letzteTermine.listeHtml, heuteHtml: letzteTermine && letzteTermine.heuteHtml };
     const offen = !!($('auswahlDetails') && $('auswahlDetails').open);
     const mitAktionen = !ausGeraet;   // 0.9.7: auch Obmann (Vertretung ändern); welche Aktion, entscheidet das Backend
     const sicht = kalGrund;   // Woche und Monat liegen als Fenster darüber
@@ -2957,14 +2957,14 @@ function termineLaden(b) {
       const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
       const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
       letzteTermine.listeHtml = () => {
-        const q = letzteTermine.r, heuteTag = isoVon(new Date()), liste = ohneFerienAusfall((q.rueckblick || []).slice().reverse().concat(q.termine || [])), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
+        const q = letzteTermine.r, heuteTag = isoVon(new Date()), liste = nurHalle(ohneFerienAusfall((q.rueckblick || []).slice().reverse().concat(q.termine || []))), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
         const ab14 = new Date(); ab14.setDate(ab14.getDate() - 14);
         const offenAlt = a !== 'spieler' && !vergangenesDa && alt.some((t) => t.datum >= isoVon(ab14) && ((t.kannAssistenz && !(t.assistenz || []).length) || (t.kannAbsolviert && !t.absolviert)));
         return `${vergangenesDa && alt.length ? `<div class="vergangen" id="vergangenes">${termineKompakt(alt)}<div class="vergangen-leiste"><button type="button" class="knopf knopf-leise knopf-klein" id="vergangenesAus">Vergangenes ausblenden</button></div></div>` : ''}
           ${offenAlt ? '<button type="button" class="knopf knopf-leise knopf-klein" id="letzteTage">Letzte 14 Tage: Assistenz oder Turnier nachtragen</button>' : ''}
-          ${termineKompakt(neu, leer, true)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
+          ${termineKompakt(neu, kalenderHalle ? 'In dieser Halle steht nichts am Plan.' : leer, true)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
       };
-      const heutige = () => termineKompakt(termineNachTag(r)[heuteIso()] || [], leer || 'Heute steht nichts am Plan.', true);
+      letzteTermine.heuteHtml = () => termineKompakt(nurHalle(termineNachTag(letzteTermine.r)[heuteIso()] || []), kalenderHalle ? 'Heute steht in dieser Halle nichts am Plan.' : leer || 'Heute steht nichts am Plan.', true);
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
       ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
@@ -2974,11 +2974,11 @@ function termineLaden(b) {
         <section class="karte">
           <div class="kal-seitenkopf"><h2>${sicht === 'heute' ? 'Heute' : titel}${sicht === 'heute' ? `<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small>` : ''}</h2>${mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : ''}</div>
           ${hallenLeiste()}
-          ${sicht === 'heute' ? `<div id="heuteListe">${heutige()}</div>` : ''}
+          ${sicht === 'heute' ? `<div id="heuteListe">${letzteTermine.heuteHtml()}</div>` : ''}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
         </section>`;
-      if (sicht !== 'liste') ziel.querySelectorAll('a[data-termin]').forEach((k) => k.addEventListener('click', () => { listenScroll = window.scrollY; }));
+      if (sicht !== 'liste') $('heuteListe').addEventListener('click', (e) => { if (e.target.closest('a[data-termin]')) listenScroll = window.scrollY; });
       else {
         $('termineListe').addEventListener('click', (e) => {
           if (e.target.closest('a[data-termin]')) listenScroll = window.scrollY;

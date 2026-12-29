@@ -110,7 +110,7 @@
     // Termine
     'Liste': 'List', 'Tag': 'Day', 'Woche': 'Week', 'Monat': 'Month', 'Meine Termine': 'My dates', 'Meine Trainings': 'My sessions', 'Alle Trainings': 'All sessions',
     '‹ Woche': '‹ Week', '‹ Monat': '‹ Month', 'Keine Trainings in diesem Zeitraum.': 'No sessions in this period.', 'Keine Termine an diesem Tag.': 'No dates on this day.',
-    'Heute steht nichts am Plan.': 'Nothing planned today.', 'KW': 'Wk', 'Weitere Termine werden geladen …': 'Loading more dates …', 'Die übrigen Termine konnten nicht geladen werden. Bitte Internet prüfen.': 'The remaining dates could not be loaded. Please check your connection.',
+    'Heute steht nichts am Plan.': 'Nothing planned today.', 'Heute steht in dieser Halle nichts am Plan.': 'Nothing planned in this gym today.', 'In dieser Halle steht nichts am Plan.': 'Nothing planned in this gym.', 'KW': 'Wk', 'Weitere Termine werden geladen …': 'Loading more dates …', 'Die übrigen Termine konnten nicht geladen werden. Bitte Internet prüfen.': 'The remaining dates could not be loaded. Please check your connection.',
     'Jänner': 'January', 'Februar': 'February', 'März': 'March', 'April': 'April', 'Mai': 'May', 'Juni': 'June', 'Juli': 'July', 'August': 'August', 'September': 'September', 'Oktober': 'October', 'November': 'November', 'Dezember': 'December',
     'Vergangenes ausblenden': 'Hide past dates', 'Letzte 14 Tage: Assistenz oder Turnier nachtragen': 'Last 14 days: add assistants or confirm a tournament',
     'Wo ich spiele': 'Where I play', 'Was ich sehe': 'What I see', 'Wähle oben, wo du spielst.': 'Choose above where you play.',

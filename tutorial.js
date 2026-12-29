@@ -200,10 +200,10 @@ const THEMEN = [
     text: ['Profil → <strong>„Inaktiv setzen“</strong>: die App ruht bis auf die Startseite.', 'Zurück mit <strong>„Reaktivieren“</strong> – der Obmann bestätigt und teilt dich wieder einem Kader zu. Bis dahin siehst du nur die Startseite.'] },
 
   // ── Trainer:in ──
-  { id: 'hallenwahl', kapitel: 'grund', titel: 'Kalender: eine Halle hervorheben', seiten: ['termine'],
-    text: ['Über den Terminen stehen <strong>VSE</strong> (VS Eugendorf), <strong>MSE</strong> (MS Eugendorf) und <strong>VSK</strong> (VS Kraiwiesen). Tippst du eine Halle an, bleiben ihre Termine farbig und alle anderen werden grau. Noch einmal antippen zeigt wieder alles.',
-      'Das geht in Liste, Heute, Woche und Monat.'],
-    tour: [{ seite: 'termine', ziel: '.hallen-leiste', text: 'Halle antippen: Ihre Termine bleiben farbig, der Rest wird grau. Nochmal antippen zeigt wieder alles.' }] },
+  { id: 'hallenwahl', kapitel: 'grund', titel: 'Kalender: nur eine Halle ansehen', seiten: ['termine'],
+    text: ['Über den Terminen stehen <strong>VSE</strong> (VS Eugendorf), <strong>MSE</strong> (MS Eugendorf) und <strong>VSK</strong> (VS Kraiwiesen). Tippst du eine Halle an, zeigen <strong>Liste</strong> und <strong>Heute</strong> nur mehr ihre Termine. In <strong>Woche</strong> und <strong>Monat</strong> bleiben sie farbig, alle anderen werden grau. Noch einmal antippen zeigt wieder alles.',
+      'Wechselst du in einen anderen Reiter und kommst zurück, siehst du wieder alle Hallen.'],
+    tour: [{ seite: 'termine', ziel: '.hallen-leiste', text: 'Halle antippen: Hier stehen dann nur mehr ihre Termine. Nochmal antippen zeigt wieder alles.' }] },
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Heute, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Heute, Woche und Monat wechseln. Beim Öffnen steht dort immer <strong>Heute</strong> mit den Terminen von heute.',
       '<strong>Woche</strong> und <strong>Monat</strong> öffnen sich groß im Querformat. Ein Tipp auf die Kalenderwoche im Monat öffnet diese Woche, „‹ Zurück“ führt wieder zurück. In den Blöcken der Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl, wenn genug Platz ist.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
@@ -818,9 +818,9 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.133', woche: '2026-12-28', punkte: [
+  { version: '0.9.134', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
-    { kapitel: 'grund', text: 'Kalender: Mit VSE, MSE und VSK hebst du eine Halle hervor. Ihre Termine bleiben farbig, alle anderen werden grau.', thema: 'hallenwahl' },
+    { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }
