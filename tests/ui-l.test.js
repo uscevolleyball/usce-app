@@ -30,7 +30,7 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
   const browser = await chromium.launch();
   const gehalt = (kann) => ({ ok: true, kannAendern: kann, stand: new Date().toISOString(),
     rollen: [{ zeile: 4, rolle: 'Instruktor', stundensatz: 15, turniertag: 50 }, { zeile: 6, rolle: 'Urgestein', stundensatz: 15, turniertag: 50 }, { zeile: 8, rolle: 'Assitent', stundensatz: 5, turniertag: 25 }],
-    kader: [{ zeile: 12, kader: 'Minivolleys', bonus: 5, bezahlt: true }, { zeile: 19, kader: 'Hobby Mixed', bonus: 0, bezahlt: false }],
+    kader: [{ zeile: 12, kader: 'Minivolleys', bonus: 5, bezahlt: true }, { zeile: 14, kader: 'Kleinfeld', bonus: 0, bezahlt: true }, { zeile: 0, kader: 'KF+', bonus: 5, bezahlt: true }, { zeile: 15, kader: 'Leistungskader', bonus: 0, bezahlt: true }, { zeile: 19, kader: 'Hobby Mixed', bonus: 0, bezahlt: false }],
     trainer: { kopf: ['Trainer:in', 'Trainer-Rolle', 'Minivolleys', 'Kleinfeld', 'U18', '2LLD', '3LLD', 'Hobby Mixed'], zeilen: [['Bammer Philipp', 'Instruktor', '20,00 €', '15,00 €', '15,00 €', '15,00 €', '15,00 €', '0,00 €']] } });
   const p2 = (n) => String(n).padStart(2, '0'), jetzt = new Date(), heute = `${jetzt.getFullYear()}-${p2(jetzt.getMonth() + 1)}-${p2(jetzt.getDate())}`;
   const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -66,6 +66,9 @@ const kassa = (kann) => ({ ok: true, kannUeberweisen: kann, monate, stand: new D
     await page.waitForFunction(n => [...document.querySelectorAll('body')].length && true, null);
     await page.waitForTimeout(300);
     ok(aufrufe.filter(a => a.aktion === 'trainergehaltSpeichern').pop().wert === true, name + ': Häkchen bezahlt speichert');
+    await page.fill('input[data-feld="bonus"][data-name="KF+"]', '6'); await page.press('input[data-feld="bonus"][data-name="KF+"]', 'Tab'); await page.waitForTimeout(300);   // 0.9.137
+    const kf = aufrufe.filter(a => a.aktion === 'trainergehaltSpeichern').pop();
+    ok(kf.art === 'kader' && kf.zeile === 0 && kf.name === 'KF+' && kf.wert === '6', name + ': Bonus KF+ speichert auch ohne Zeile im Sheet');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein waagrechtes Scrollen');
     await page.screenshot({ path: `${OUT}/l-${name}-gehalt.png`, fullPage: true });
     // 0.9.7: laufendes Training auf der Startseite

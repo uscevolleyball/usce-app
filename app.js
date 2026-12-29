@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.136';
+const APP_VERSION = '0.9.137';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -6633,7 +6633,7 @@ function gehaltLaden() {
         <div class="tabelle-scroll"><table class="tabelle gehalt-tabelle"><thead><tr><th>Kader</th><th>Bonus / h €</th><th>bezahlt</th></tr></thead>
         <tbody>${r.kader.map((x) => `<tr><th scope="row">${esc(x.kader)}</th><td>${feld('kader', x, x.kader, 'bonus', x.bonus)}</td>
           <td class="mitte"><input type="checkbox" class="gehalt-feld" data-art="kader" data-zeile="${x.zeile}" data-name="${esc(x.kader)}" data-feld="bezahlt" ${x.bezahlt ? 'checked' : ''} aria-label="${esc(x.kader)} bezahlt"${aus}></td></tr>`).join('')}</tbody></table></div>
-        <p class="hinweis klein">${r.kannAendern ? 'Änderung speichert sofort im Tab Finanzen; die Trainerdateien übernehmen die Sätze automatisch. „bezahlt“ aus = Trainer:innen spielen dort selbst, kein Stundensatz.' : 'Nur ansehen – ändern kann der Obmann.'}</p>`)
+        <p class="hinweis klein">${r.kannAendern ? 'Änderung speichert sofort im Tab Finanzen; die Trainerdateien übernehmen die Sätze automatisch. „bezahlt“ aus = Trainer:innen spielen dort selbst, kein Stundensatz. KF+ zählt für die Kleinfeld-Stunden, bei denen im Termin nur der Kader KF+ steht; die App rechnet den Bonus in die PRAE ein.' : 'Nur ansehen – ändern kann der Obmann.'}</p>`)
       + (tr && tr.zeilen.length ? finUnter('u:saetze', 'diagramm', 'Sätze je Trainer:in', `${tr.zeilen.length} Trainer:innen, berechnet`, `
         <div class="tabelle-scroll"><table class="tabelle"><thead><tr>${tr.kopf.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
         <tbody>${tr.zeilen.map((z) => `<tr>${z.map((v, i) => (i === 0 ? `<th scope="row">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>
