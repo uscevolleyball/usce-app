@@ -135,7 +135,7 @@ var APP_FUER = '';   // 0.9.8: Mitglieds-ID des Kindes, für das ein Eltern-Zuga
 
 // 0.9.36: Aktionen, die kein Profil verändern – alle anderen machen den Profil-Cache (Verein.gs appMeinProfil_) ungültig
 var APP_PROFIL_LESEN = ['ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'uebergabe', 'termine', 'prae', 'obmann', 'eingaben', 'sperren', 'mitglieder', 'verteiler', 'kalenderAbo', 'pushAnmelden', 'pushAbmelden',
-  'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonUebernehmen', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
+  'pushTest', 'zustaendig', 'probeListe', 'profil', 'team', 'anmeldeVorlage', 'anmeldungPdf', 'jkHallen', 'ferienplan', 'saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonFertig', 'ferienSpeichern', 'ferienSerie', 'ferienLoeschen', 'mixedSpeichern', 'mixedLoeschen', 'reiheAnlegen', 'reiheLoeschen', 'terminAnfrage', 'teameventSpeichern', 'teameventLoeschen', 'unterschrift', 'bankdaten', 'bankdatenSpeichern', 'praeFreigaben', 'praePdf', 'campHinweis', 'campPlan', 'news', 'kassa', 'kassaPdfs',
   'kassaBelege', 'kassaBeleg', 'kassaBank', 'kassaGruppen', 'antraege', 'kassaExport', 'kassaCamp', 'finanzen', 'trainergehalt', 'beitraegeOffen', 'beitraegeVorschau', 'beitragReminder',
   'anwesenheit', 'buffet', 'zugaengePruefen', 'bilder', 'person', 'spieltage', 'events', 'terminExtras', 'chatSenden', 'chatLoeschen', 'fahrtSpeichern',
   'fahrtMitfahren', 'fahrtLoeschen', 'trainingsRegeln', 'zusageStandard', 'trikot', 'trikotBild', 'status', 'codeAnfordern', 'newsSpeichern', 'newsLoeschen', 'buffetSpeichern',
@@ -153,7 +153,7 @@ var APP_VORRAT_LESEN = ['termine', 'news', 'campHinweis', 'spieltage', 'events',
   'antraege', 'beitraegeOffen', 'jkHallen', 'ferienplan', 'sperren', 'trainergehalt', 'anwesenheit', 'buffet', 'profil', 'team', 'trikot', 'finanzen', 'kassa', 'kassaBelege',
   'kassaCamp', 'campPlan', 'kassaBank', 'kassaGruppen', 'fan', 'fanListe', 'instagram', 'instaBild', 'bilder', 'trikotBild', 'person', 'terminExtras', 'trainingsRegeln', 'verteiler', 'gast', 'wunschliste'];
 // Lesen immer frisch („ich“ prüft beim Start, ob der Zugang noch gilt) oder schreiben nichts, was in den Grunddaten steht.
-var APP_VORRAT_EGAL = ['saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonUebernehmen', 'ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
+var APP_VORRAT_EGAL = ['saisonplan', 'saisonBlock', 'saisonTrainer', 'saisonFertig', 'ich', 'diagnose', 'ueberallAbmelden', 'kassierInfo', 'status', 'uebergabe', 'uebergabeEinloesen', 'codeAnfordern', 'codePruefen', 'abmelden', 'kalenderAbo', 'pushTest', 'feedback', 'neuLesen', 'social', 'bankdaten', 'bankdatenSpeichern',
   'anmeldeVorlage', 'anmeldungPdf', 'einladungPruefen', 'familiePruefen', 'familieAntwort', 'schnupperPruefen', 'fanPruefen', 'fanQr', 'fanStatus', 'fanEinloesen', 'fanKader', 'fanFolgen', 'fanEntfolgen', 'fanAustreten', 'praePdf', 'verteilerEntwurf',
   'kassaPdfs', 'kassaBeleg', 'kassaExport', 'kassaBuchung', 'kassaBuchungAendern', 'kassaBuchungLoeschen', 'antragStellen', 'antragEntscheiden',
   'beitraegeVorschau', 'beitragReminder', 'zugaengePruefen', 'livestream', 'wunschSetzen', 'shopFreigabe', 'shopEntscheiden'];
@@ -292,7 +292,7 @@ function appAusfuehren_(a) {
     case 'saisonplan':    return appMitSitzung_(a.token, function (b) { return appSaisonplan_(b); });   // 0.9.131
     case 'saisonBlock':   return appMitSitzung_(a.token, function (b) { return appSaisonBlock_(b, a); });
     case 'saisonTrainer': return appMitSitzung_(a.token, function (b) { return appSaisonTrainerSpeichern_(b, a); });
-    case 'saisonUebernehmen': return appMitSitzung_(a.token, function (b) { return appSaisonUebernehmen_(b, a); });
+    case 'saisonFertig': return appMitSitzung_(a.token, function (b) { return appSaisonFertig_(b, a); });
     case 'ferienSpeichern': return appMitSitzung_(a.token, function (b) { return appFerienSpeichern_(b, a); });
     case 'ferienSerie': return appMitSitzung_(a.token, function (b) { return appFerienSerie_(b, a); });   // 0.9.73
     case 'ferienLoeschen': return appMitSitzung_(a.token, function (b) { return appFerienLoeschen_(b, a); });
@@ -1292,17 +1292,8 @@ function appKopfSpalte_(s, spalte, text) {
 }
 
 
-/** Stunden, Lohn und PRAE-Status je Monat aus der eigenen Trainerdatei (Tab Gesamtübersicht, Zeilen 3–14). */
-function appPrae_(b) {
-  if (!b.trainerDatei) return appFehler_('KEINE_DATEI', 'Für dich ist keine Trainerdatei hinterlegt.');
-  var key = 'pr:' + appHash_(b.email);
-  var c = appCacheLesen_(key);
-  if (c) return c;
-
-  var t = SpreadsheetApp.openById(b.trainerDatei);
-  var s = t.getSheetByName('Gesamtübersicht');
-  if (!s) return appFehler_('DATEI', 'Tab „Gesamtübersicht“ in deiner Trainerdatei nicht gefunden.');
-  if (typeof appFerienMarkenSelbst_ === 'function') appFerienMarkenSelbst_(b, t);   // 0.9.75
+/** Monatszeilen (3–14) aus dem Tab Gesamtübersicht einer Trainerdatei. */
+function appPraeMonate_(s) {
   var w = s.getRange(1, 1, 15, Math.min(s.getLastColumn(), 40)).getDisplayValues();
   var kopf = w[1].map(function (x) { return String(x).trim(); });
   var sp = function (n) { return kopf.indexOf(n); };
@@ -1331,8 +1322,23 @@ function appPrae_(b) {
         .filter(function (kd) { return Number(kd.trainings) > 0; })
     });
   }
+  return { w: w, sp: sp, saison: saison, monate: monate };
+}
+
+/** Stunden, Lohn und PRAE-Status je Monat aus der eigenen Trainerdatei (Tab Gesamtübersicht, Zeilen 3–14). */
+function appPrae_(b) {
+  if (!b.trainerDatei) return appFehler_('KEINE_DATEI', 'Für dich ist keine Trainerdatei hinterlegt.');
+  var key = 'pr:' + appHash_(b.email);
+  var c = appCacheLesen_(key);
+  if (c) return c;
+
+  var t = SpreadsheetApp.openById(b.trainerDatei);
+  var s = t.getSheetByName('Gesamtübersicht');
+  if (!s) return appFehler_('DATEI', 'Tab „Gesamtübersicht“ in deiner Trainerdatei nicht gefunden.');
+  if (typeof appFerienMarkenSelbst_ === 'function') appFerienMarkenSelbst_(b, t);   // 0.9.75
+  var m0 = appPraeMonate_(s), w = m0.w, sp = m0.sp, monate = m0.monate;
   var summe = w[14];
-  var erg = { ok: true, saison: saison, monate: monate,
+  var erg = { ok: true, saison: m0.saison, monate: monate,
     summe: { stunden: summe[sp('Gesamtstunden')], lohn: summe[sp('Lohn/Monat')], turnierbetrag: summe[sp('Turnierbetrag')] },
     stand: new Date().toISOString() };
 
@@ -1346,6 +1352,20 @@ function appPrae_(b) {
         summe: r[col('Summe')], begruendung: r[col('Begründung')], ueberwiesenAm: r[col('Überwiesen am')] };
     });
   }
+  // 0.9.131: Nach dem Saisonwechsel fehlen in der Datei die Monate der vorigen Saison. Was davon noch nicht überwiesen ist (immer der August), kommt aus der Sicherung.
+  try {
+    var heute = appHeute_(), alt = appStundenDatei_(t, new Date(appSaisonBeginn_(heute).getTime() - 864e5));
+    if (alt !== t) {
+      var a0 = appPraeMonate_(alt.getSheetByName('Gesamtübersicht'));
+      var offen = a0.monate.filter(function (m) {
+        var u = (erg.uebermittlungen || []).filter(function (x) { return x.jahr === m.jahr && x.monat === m.nr; })[0];
+        m.ueberwiesen = !!(u && String(u.ueberwiesenAm || '').trim()); m.status = m.ueberwiesen ? 'überwiesen' : u ? u.status : '';
+        m.gesendet = !!u && u.status !== APP_ST.ZURUECK; m.freigegeben = !!u && u.status === APP_ST.FREI;
+        return m.status || appZahlAnzeige_(m.lohn) > 0 ? !m.ueberwiesen || (m.nr === 8 && heute.getMonth() >= 8 && heute.getMonth() < 10) : false;
+      });
+      if (offen.length) erg.vorsaison = { saison: a0.saison, monate: offen };
+    }
+  } catch (x) { console.error('PRAE Vorsaison: ' + (x && x.message || x)); }
   // 0.9.47: bisher geleistet, genau bis gestern (abgeschlossene Monate + gehaltene Tage des laufenden Monats)
   try { var bis = appPraeBisher_(t, b, monate); if (bis) erg.bisher = bis; } catch (x) { console.error('PRAE bisher: ' + (x && x.message || x)); }
   appCacheSchreiben_(key, erg);
@@ -1426,6 +1446,7 @@ function appObmann_(b) {
     if (d > heute) break;
     monate.push({ jahr: d.getFullYear(), monat: d.getMonth() + 1, key: d.getFullYear() + '-' + (d.getMonth() + 1) });
   }
+  if (typeof appSaisonAltMonate_ === 'function') monate = monate.concat(appSaisonAltMonate_(Object.keys(eintraege).map(function (k) { return { key: k.split('|').pop(), status: eintraege[k].status }; })));
   var matrix = trainer.map(function (n) {
     var zellen = {};
     monate.forEach(function (m) { if (eintraege[n + '|' + m.key]) zellen[m.key] = eintraege[n + '|' + m.key]; });
@@ -1777,8 +1798,8 @@ function appEingaben_(b) {
   var von = new Date(heute.getTime() - 31 * 86400000), bis = new Date(heute.getTime() + 150 * 86400000);
   var pc = ss.getSheetByName(APP_PC);
   var sondertage = [], freiTage = [];
-  var gk = appGruppenKalender_(ss);
-  if (pc) pc.getRange(APP_PC_R0, 1, 366, 5).getValues().forEach(function (z, i) {
+  var gk = appGruppenKalender_(ss), alt = appStundenDatei_(ss, von);   // 0.9.131: im September auch die Sondertage vom August
+  (alt === ss ? [pc] : [alt.getSheetByName(APP_PC), pc]).forEach(function (pc) { if (pc) pc.getRange(APP_PC_R0, 1, 366, 5).getValues().forEach(function (z, i) {
     if (!(z[0] instanceof Date) || z[0] < von || z[0] > bis) return;
     ['zusatz', 'turnier', 'ausfall'].forEach(function (art) {
       var text = String(z[APP_SONDER[art].spalte - 1] || '').trim();
@@ -1795,7 +1816,7 @@ function appEingaben_(b) {
       trainings.push({ gruppe: g, beginn: appZeitText_(d[0]), ende: appZeitText_(d[1]), trotzdem: w[9] === true });
     });
     if (trainings.length) freiTage.push({ datum: appIso_(z[0]), grund: [feiertag ? 'Feiertag: ' + feiertag : '', urlaub].filter(String).join(' · '), trainings: trainings });
-  });
+  }); });
   var belege = [];
   var rs = ss.getSheetByName('Rechnungen');
   if (rs && rs.getLastRow() >= 2) {
@@ -1826,6 +1847,7 @@ function appSondertag_(b, a) {
   if (!t.ok) return t;
   var ss = t.ss;
   if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  ss = appStundenDatei_(ss, datum);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1868,6 +1890,7 @@ function appSondertagEntfernen_(b, a) {
   if (!t.ok) return t;
   var ss = t.ss;
   if (appMonatGesperrt_(ss, datum)) return appFehler_('GESPERRT', 'Dieser Monat ist bereits übermittelt und gesperrt.');
+  ss = appStundenDatei_(ss, datum);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1968,7 +1991,7 @@ function appPraeVorschau_(b, a) {
   var lock = LockService.getScriptLock(), snap, ferienNamen = {};
   try { if (typeof appFerienNamen_ === 'function') ferienNamen = appFerienNamen_(appDatei_(), b.name); } catch (x) { console.error('Ferientrainings in der PRAE: ' + (x && x.message || x)); }
   lock.waitLock(30000);
-  try { snap = appPraeSnapshot_(p.ss, p.monat, p.jahr, true); } finally { lock.releaseLock(); }
+  try { snap = appPraeSnapshot_(p.ss, p.monat, p.jahr, true, p.kal); } finally { lock.releaseLock(); }
   var heute = appIso_(appHeute_()), bisher = 0;
   var tage = snap.liste.map(function (x) {
     var fertig = x.datum < heute;
@@ -1993,7 +2016,7 @@ function appPraeUebermitteln_(b, a) {
     var p = appPraePruefen_(b, a);
     if (!p.ok) return p;
     var ss = p.ss, jahr = p.jahr, monat = p.monat;
-    var snap = appPraeSnapshot_(ss, monat, jahr);
+    var snap = appPraeSnapshot_(ss, monat, jahr, false, p.kal);
     var s = appUebBlatt_(ss);
     var zeile = p.status.zeile || s.getLastRow() + 1;
     s.getRange(zeile, 1, 1, 9).setValues([[jahr, monat, APP_ST.UEB, new Date(), snap.summe, JSON.stringify(snap), '', '', '']]);
@@ -2005,6 +2028,7 @@ function appPraeUebermitteln_(b, a) {
       appCacheNachSchreiben_(b);
       return { ok: true, text: '0 € – nichts zu verrechnen. ' + titel + ' ist damit erledigt.' };
     }
+    if (p.kal !== ss) appEingangVorsaison_(b.name, jahr, monat, snap.summe, ss.getId());   // 0.9.131
     var pdfHinweis = '';
     try { if (typeof appPraeEinreichungPdf_ === 'function') pdfHinweis = appPraeEinreichungPdf_(b, ss, snap, jahr, monat); } catch (x) { console.error('PRAE-PDF: ' + (x && x.stack || x)); pdfHinweis = ' (Formular-PDF konnte nicht erstellt werden – der Obmann erstellt es beim Freigeben.)'; }
     var obm = appListe_(appStamm_(ss, APP_STAMM.obmannMails)).map(appEmail_).filter(String);
@@ -2220,6 +2244,9 @@ function appUebStatus_(ss, jahr, monat) {
   return { zeile: 0, status: '' };
 }
 
+/** 0.9.131: Datei mit den Stunden dieses Tages. Tage der vorigen Saison stehen nach dem 1.9. in der Sicherung (Verein.gs, appSaisonAlt_). */
+function appStundenDatei_(ss, datum) { return typeof appSaisonAlt_ === 'function' && appSaisonAlt_(ss, datum) || ss; }
+
 function appMonatGesperrt_(ss, datum) {
   var st = appUebStatus_(ss, datum.getFullYear(), datum.getMonth() + 1).status;
   return st === APP_ST.UEB || st === APP_ST.FREI;
@@ -2285,7 +2312,8 @@ function appPraePruefen_(b, a, vorschau) {
   var t = appTrainerdatei_(b);
   if (!t.ok) return t;
   var ss = t.ss;
-  if (appPraeJahr_(ss, monat) !== jahr) return appFehler_('EINGABE', 'Monat gehört nicht zur Saison deiner Trainerdatei.');
+  var kal = ss;
+  if (appPraeJahr_(ss, monat) !== jahr) { kal = appStundenDatei_(ss, new Date(jahr, monat - 1, 1)); if (kal === ss) return appFehler_('EINGABE', 'Monat gehört nicht zur Saison deiner Trainerdatei.'); }
   var titel = APP_MONATE[monat - 1] + ' ' + jahr;
   var zuFrueh = new Date() < new Date(jahr, monat, 1);
   if (zuFrueh && !vorschau) return appFehler_('ZU_FRUEH', 'Übermitteln ist erst ab dem 1. des Folgemonats möglich.');
@@ -2300,7 +2328,7 @@ function appPraePruefen_(b, a, vorschau) {
       ohneName ? 'Bitte zuerst in der Trainerdatei im Blatt „Stammdaten“ deinen Namen eintragen.' : ''].filter(Boolean).join(' ');
     if (!vorschau) return appFehler_('STAMMDATEN', hinweis);
   }
-  return { ok: true, ss: ss, jahr: jahr, monat: monat, status: st, zuFrueh: zuFrueh, hinweis: hinweis };
+  return { ok: true, ss: ss, kal: kal, jahr: jahr, monat: monat, status: st, zuFrueh: zuFrueh, hinweis: hinweis };
 }
 
 function appPraeWarnungen_(snap, st) {
@@ -2317,8 +2345,9 @@ function appPraeWarnungen_(snap, st) {
  * Snapshot wie uebSnapshot_ (Freigabe.gs) + praeTagesbetraege_ (PRAE.gs): Monatsansicht der Gesamtübersicht
  * kurz auf den Monat stellen, Tagesbeträge und Zeilen lesen, Auswahl zurückstellen; Rechnungen verteilen.
  */
-function appPraeSnapshot_(ss, monat, jahr, mitListe) {   // mitListe (0.9.47): zusätzlich „liste“ je Tag, nur für Vorschau/Stand – nicht im gespeicherten Schnappschuss
-  var g = ss.getSheetByName('Gesamtübersicht');
+function appPraeSnapshot_(ss, monat, jahr, mitListe, kal) {   // mitListe (0.9.47): zusätzlich „liste“ je Tag, nur für Vorschau/Stand – nicht im gespeicherten Schnappschuss
+  // kal (0.9.131): Datei mit den Stunden, falls der Monat in der Sicherung der vorigen Saison steht
+  var g = (kal || ss).getSheetByName('Gesamtübersicht');
   var hc = appLiveSpalte_(g);
   if (!hc) throw new Error('Hilfsspalte der Monatsansicht nicht gefunden.');
   var zelle = g.getRange(22, hc), vorher = zelle.getValue();
@@ -2501,6 +2530,7 @@ function appAusfallVermerken_(b, datum, beginn, ende, text, w, nurGruppen) {   /
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
     if (appMonatGesperrt_(ss, datum)) return 'Stundenliste nicht geändert: Monat ist bereits übermittelt.';
+    ss = appStundenDatei_(ss, datum);
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return 'Stundenliste nicht geändert: Datum nicht in deiner Trainerdatei.';
     if (w && appTerminFerien_(w)) {   // 0.9.59: nur dieses Ferientraining herausnehmen, andere am selben Tag zählen weiter
@@ -2532,6 +2562,7 @@ function appAusfallEntfernen_(b, datum, anfang, w) {
   try {
     var ss = SpreadsheetApp.openById(b.trainerDatei);
     if (appMonatGesperrt_(ss, datum)) return;
+    ss = appStundenDatei_(ss, datum);
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return;
     var c = pc.getRange(z, APP_SONDER.ausfall.spalte);
@@ -2824,6 +2855,7 @@ function appFerienStundenNeu_(td, e, alt, neu, hinweise) {
 /** Beginn/Ende ins Gruppenblatt schreiben, wenn dort leer. Liegt Urlaub/Feiertag am Tag, zählt es per "Training trotzdem". */
 function appStundenEintragen_(ss, gruppe, datum, beginn, ende, ferien) {
   if (appMonatGesperrt_(ss, datum)) return { ok: false, text: 'Monat ist bereits übermittelt' };
+  ss = appStundenDatei_(ss, datum);
   var gb = ss.getSheetByName(gruppe), gz = appKalenderZeile_(gb, APP_GR_R0, datum);
   if (!gz) return { ok: false, text: 'Datum im Blatt ' + gruppe + ' nicht gefunden' };
   var d = gb.getRange(gz, 2, 1, 2).getDisplayValues()[0];
@@ -2868,6 +2900,7 @@ function appStundenZurueck_(td, stunden, namen, datum, hinweise) {
     try {
       var ss = SpreadsheetApp.openById(td.dateien[appNorm_(e.name)]);
       if (appMonatGesperrt_(ss, datum)) { hinweise.push('Stunden von ' + e.name + ' bleiben (Monat bereits übermittelt).'); return false; }
+      ss = appStundenDatei_(ss, datum);
       var gb = ss.getSheetByName(e.gruppe), gz = appKalenderZeile_(gb, APP_GR_R0, datum);
       if (!gz) return false;
       if (e.ferien) { appFerienZeitWeg_(gb, gz, e.beginn, e.ende); return false; }
@@ -3504,6 +3537,7 @@ function appTurniertagEintragen_(td, person, datum, text) {
   try {
     var ss = SpreadsheetApp.openById(id);
     if (appMonatGesperrt_(ss, datum)) return { text: 'Turniertag für ' + person + ' nicht eingetragen (Monat bereits übermittelt).' };
+    ss = appStundenDatei_(ss, datum);
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return { text: 'Turniertag für ' + person + ' nicht eingetragen (Datum nicht in der Trainerdatei).' };
     var c = pc.getRange(z, APP_SONDER.turnier.spalte), alt = String(c.getValue() || '').trim();
@@ -3517,6 +3551,7 @@ function appTurniertagEntfernen_(td, person, datum, text) {
   try {
     var ss = SpreadsheetApp.openById(td.dateien[appNorm_(person)]);
     if (appMonatGesperrt_(ss, datum)) return 'Turniertag von ' + person + ' bleibt (Monat bereits übermittelt).';
+    ss = appStundenDatei_(ss, datum);
     var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, datum);
     if (!z) return '';
     var c = pc.getRange(z, APP_SONDER.turnier.spalte);

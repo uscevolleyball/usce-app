@@ -542,7 +542,7 @@ const FOLGEN_EINSATZ = ['termine', 'spieltage', 'events', 'eingaben', 'prae', 'o
 const FOLGEN_FERIEN = FOLGEN_TERMIN.concat(FOLGEN_EINSATZ.filter((x) => !FOLGEN_TERMIN.includes(x)));   // 0.9.59
 const FOLGEN_FINANZ = ['finanzen', 'antraege', 'kassa'];
 const FOLGEN_CAMP = ['campPlan', 'campHinweis', 'kassaCamp', 'profil', 'mitglieder'];   // 0.9.88
-const FOLGEN = { saisonBlock: ['saisonplan'], saisonTrainer: ['saisonplan'], saisonUebernehmen: ['saisonplan'], campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
+const FOLGEN = { saisonBlock: ['saisonplan'], saisonTrainer: ['saisonplan'], saisonFertig: ['saisonplan'], campSpeichern: FOLGEN_CAMP, campAusschreiben: FOLGEN_CAMP, ferienSpeichern: FOLGEN_FERIEN, ferienSerie: FOLGEN_FERIEN, ferienLoeschen: FOLGEN_FERIEN, mixedSpeichern: FOLGEN_FERIEN, terminSerie: FOLGEN_FERIEN, mixedLoeschen: FOLGEN_FERIEN, reiheAnlegen: FOLGEN_FERIEN, reiheLoeschen: FOLGEN_FERIEN, terminAnfrage: FOLGEN_FERIEN, teameventSpeichern: FOLGEN_TERMIN, teameventLoeschen: FOLGEN_TERMIN, zusage: FOLGEN_TERMIN, zusageSetzen: FOLGEN_TERMIN, zusageStandard: FOLGEN_TERMIN, terminErsatz: FOLGEN_EINSATZ, ersatzEntfernen: FOLGEN_EINSATZ, vertretungZusagen: FOLGEN_EINSATZ, vertretungSuchen: ['termine', 'news'], zweitTrainer: FOLGEN_EINSATZ, assistenz: FOLGEN_EINSATZ,
   kassaBuchung: FOLGEN_FINANZ, kassaBuchungAendern: FOLGEN_FINANZ, kassaBuchungLoeschen: FOLGEN_FINANZ, antragStellen: FOLGEN_FINANZ, antragEntscheiden: FOLGEN_FINANZ, bankdatenSpeichern: ['kassaBank'], beitrittSetzen: ['profil', 'mitglieder'] };
 
 function vorratLeeren(aktion) {
@@ -2607,6 +2607,8 @@ function springeZu(iso) {
   reglerStellen(zumTag(iso) || iso, saisonStelle(iso));
 }
 
+// Kein Text markieren, auch nicht durch langes Halten oder „Alles auswählen“ (Regel oben in style.css); Eingabefelder bleiben frei
+document.addEventListener('selectstart', (e) => { const z = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement); if (!z || !z.closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); });
 ['dragstart', 'selectstart', 'contextmenu'].forEach((t) => document.addEventListener(t, (e) => { if (document.querySelector('.zs-mitte.zieht')) e.preventDefault(); }));   // sonst greift der Browser den Termin unter dem Zeiger
 function reglerBinden(zs) {
   const m = zs.querySelector('.zs-mitte'), k = zs.querySelector('.zs-regler'), heute = isoVon(new Date()), { von, bis } = saisonTage();
@@ -3320,7 +3322,7 @@ function praeLaden() {
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
     const jetzt = new Date();
     const zukunft = (m) => m.jahr > jetzt.getFullYear() || (m.jahr === jetzt.getFullYear() && m.nr > jetzt.getMonth() + 1);
-    const zeilen = r.monate.map((m) => {
+    const monat = (m) => {
       const vorschau = zukunft(m);
       const abgelaufen = jetzt >= new Date(m.jahr, m.nr, 1);
       const offen = !m.status || m.status === 'zurückgewiesen';
@@ -3343,8 +3345,10 @@ function praeLaden() {
           ${kader}
           ${knopf}${ansehen}
         </li>`;
-    }).join('');
-    ziel.innerHTML = `<section class="karte">
+    };
+    const zeilen = r.monate.map(monat).join(''), alt = r.vorsaison;   // 0.9.131: nach dem 1.9. steht der August der alten Saison hier, bis er erledigt ist
+    ziel.innerHTML = `${alt ? `<section class="karte" id="praeVorsaison"><h2>Saison ${esc(alt.saison)} abschließen</h2>
+        <p class="hinweis">Aus der alten Saison noch nicht erledigt. Übermitteln geht wie gewohnt.</p><ul class="monate">${alt.monate.map(monat).join('')}</ul></section>` : ''}<section class="karte">
         <h2>Saison-Vorausschau ${esc(r.saison)}</h2>
         <div class="kennzahlen"><div><span>Stunden</span><strong>${esc(r.summe.stunden)}</strong></div><div><span>Summe lt. Kalender</span><strong>${esc(r.summe.lohn)}</strong></div></div>
         <p class="hinweis">Ganze Saison inklusive der künftigen Monate aus dem Trainingsplan.</p>
@@ -4170,7 +4174,7 @@ function obmannLaden() {
     const ziel = $('obmannInhalt');
     if (!ziel) return;
     if (!r) { ziel.innerHTML = fehlerKarte(fehler); return; }
-    const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}</th>`).join('');
+    const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}${m.vor ? ' ' + String(m.jahr).slice(-2) : ''}</th>`).join('');
     const zeilen = r.trainer.map((t) => `<tr><th scope="row">${esc(t.name)}</th>${r.monate.map((m) => {
       const z = t.zellen[m.key];
       if (!z) return '<td class="zelle-leer">–</td>';
@@ -5380,7 +5384,7 @@ function kassaOffene(r) {
 
 function kassaPraeZeichnen(ziel, r, ausGeraet) {
   const kann = !!r.kannUeberweisen;
-  const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}</th>`).join('');
+  const kopf = r.monate.map((m) => `<th scope="col">${MON[m.monat - 1]}${m.vor ? ' ' + String(m.jahr).slice(-2) : ''}</th>`).join('');
   const zeilen = r.trainer.map((t) => `<tr><th scope="row">${esc(t.name)}</th>${r.monate.map((m) => {
     const z = t.zellen[m.key];
     if (!z) return '<td class="kz-leer"></td>';

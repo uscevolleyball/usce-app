@@ -515,10 +515,15 @@ Was 0.9.131 (Saisonplan) zusätzlich liest und schreibt:
 
 | Aktion | Wer | Ziel |
 |---|---|---|
-| Wochenplan der nächsten Saison ändern | Obmann | Tab App-Saisonplan in der laufenden Obmann-Datei. Der Tab Trainings der laufenden Saison bleibt unverändert. |
-| Trainer neue Saison | Obmann | Skripteigenschaft `SAISON_<Startjahr>`; wirkt erst in den neuen Dateien |
-| Wochenplan übernehmen | Obmann | Kopien der Obmann-Datei und der Trainerdateien im Ordner „USC Eugendorf Volleyball Saison JJJJ-JJ“, geleert und mit Plan, Trainer:innen und Rollen gefüllt. Freigaben und Trigger werden nicht mitkopiert. |
-| Alte Saison archivieren | täglicher Lauf ab 1. Oktober | erst, wenn `APP.OBMANN_ID` auf die neue Obmann-Datei zeigt |
+| Wochenplan der nächsten Saison ändern | Obmann | Tab App-Saisonplan in der Obmann-Datei. Der Tab Trainings der laufenden Saison bleibt bis zum 1.9. unverändert. |
+| Trainer neue Saison, Haken „Plan überarbeitet“ | Obmann | Skripteigenschaft `SAISON_<Startjahr>`; wirkt erst am 1.9. |
+| Erinnerung ohne Haken | Viertelstundenlauf | Push an den Obmann am 17.8. und vom 25. bis 31.8. um 9 Uhr |
+| Saisonwechsel am 1.9. | einmaliger Auslöser `AppSaisonwechsel` (legt der tägliche Lauf am 31.8. selbst an), sonst der Viertelstundenlauf; setzt nach einem Abbruch fort | Zuerst vollständige Kopie jeder Datei in den Ordner „Sicherung Saison JJJJ-JJ“. Danach werden die bestehenden Dateien umgestellt: Tabs Trainings, Trainer, Finanzen (Buchungen leer), Memberlist (unbezahlt), Jahreskalender, Ferien (nur ergänzt), Trainerdateien. Datei-IDs und Freigaben bleiben. |
+| Neue Trainer:in | Saisonwechsel | Kopie einer umgestellten Trainerdatei ohne persönliche Daten, Zeile in Trainer und App-Benutzer. In der neuen Datei einmal „Zugriff erlauben“ bestätigen. |
+| August-PRAE nach dem 1.9. | Trainer:in, Obmann, Kassier in der App | Stunden und Sätze aus der Sicherung, Status wie immer in Übermittlungen und Eingang der laufenden Dateien |
+| Archiv ab 1. Oktober | täglicher Lauf | Sicherungsordner heißt dann „Archiv Saison JJJJ-JJ“. Abgesetzte verlieren die Trainerrolle, sobald ihre letzte PRAE erledigt ist, und bleiben Mitglied. |
+
+Für den Saisonplan müssen `App.gs`, `Verein.gs` und `Kassa.gs` eingespielt sein. Vor dem ersten Wechsel (1.9.2027) einmal mit Kopien der echten Dateien proben.
 
 Was 0.8.0 zusätzlich liest und schreibt:
 

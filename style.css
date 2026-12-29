@@ -41,7 +41,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html, body {
+html, /* FESTE REGEL (Basti 29.12.2026): In der App lässt sich kein Text markieren, sonst stört das beim Halten und Ziehen. Ausnahme sind Eingabefelder; IBAN und Links haben eigene Kopier-Knöpfe. */
+html, body, body * { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], [contenteditable="true"] * { -webkit-user-select: text !important; user-select: text !important; }
+body {
   margin: 0;
   background: var(--grund);
   color: var(--text);
@@ -2619,6 +2622,10 @@ details.mg-weitere { border: 0; padding: 0; }
 /* ── 0.9.131: Saisonplan (saisonplan.js) ── */
 .sp-knoepfe { display: grid; gap: 12px; margin: 16px 0 14px; }
 .sp-knoepfe .pb-knopf { width: 100%; min-height: 52px; font-size: 1.02rem; }
+.sp-fertig { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--rand); border-radius: 14px; cursor: pointer; }
+.sp-fertig input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--gold); } .sp-fertig small { display: block; color: var(--text-leise); font-size: .86rem; font-weight: 400; }
+.sp-neu { font-style: normal; font-size: .75rem; padding: 2px 7px; border-radius: 999px; background: var(--gold); color: #000; } .sp-dazu { width: 100%; margin: 12px 0; }
+.sp-neuform { display: grid; gap: 12px; } .sp-neuform[hidden] { display: none; } .sp-neuform h3, .sp-neuform .meldung { margin: 0; } .sp-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sp-stand { list-style: none; margin: 0; padding: 0; color: var(--text-leise); font-size: .92rem; line-height: 1.6; }
 .sp-hinweise { margin-top: 10px; } .sp-hinweise ul, .sp-warnliste { margin: 8px 0; padding-left: 20px; line-height: 1.45; }
 .sp-warnliste { color: var(--gold-hell); }
@@ -2696,8 +2703,6 @@ button.sp-block { cursor: grab; touch-action: none; box-shadow: inset 0 1px 0 rg
 .sp-trainer label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; min-height: 40px; } .sp-trainer input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--gold); }
 .sp-trainer select { flex: none; width: 142px; margin: 0; padding-left: 10px; padding-right: 4px; font-size: 16px; } .sp-raus label span { color: var(--text-leise); text-decoration: line-through; } .sp-raus select { opacity: .4; }
 .sp-ffuss { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 10px 18px 18px; background: var(--flaeche); border-top: 1px solid var(--rand); } .sp-ffuss .meldung { margin: 0 0 6px; min-height: 0; } .sp-ffuss .meldung:empty { display: none; } .sp-ffuss .pb-knopf, .sp-los { width: 100%; }
-.sp-balken { height: 12px; margin: 18px 0 10px; border-radius: 999px; overflow: hidden; background: var(--rand); } .sp-balken span { display: block; width: 3%; height: 100%; border-radius: 999px; background: var(--gold); transition: width .5s; }
-.sp-lauf .fehler { color: #ff8a80; }
 /* Hallen-Knöpfe im normalen Kalender */
 .hallen-leiste { display: flex; gap: 8px; margin: 0 0 12px; } .hallen-leiste .chip { flex: 1; min-height: 40px; font-weight: 600; }
 [data-halle="VSE"] [data-ht]:not([data-ht="VSE"]), [data-halle="MSE"] [data-ht]:not([data-ht="MSE"]), [data-halle="VSK"] [data-ht]:not([data-ht="VSK"]) { --farbe: #7d8288 !important; opacity: .38; }

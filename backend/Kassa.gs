@@ -35,6 +35,16 @@ function appSaisonMonate_() {
   return m;
 }
 
+/** 0.9.131: Monate der vorigen Saison, die noch auf Obmann oder Kassier warten (im September immer der August). l = [{ key: 'jahr-monat', status }] */
+function appSaisonAltMonate_(l) {
+  var ab = appSaisonBeginn_(appHeute_()), da = {}, h = appHeute_().getMonth();
+  l.forEach(function (x) {
+    var p = x.key.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+    if (d < ab && (x.status === APP_ST.UEB || x.status === APP_ST.FREI || (d.getMonth() === 7 && (h === 8 || h === 9) && ab.getFullYear() === d.getFullYear()))) da[x.key] = d;
+  });
+  return Object.keys(da).sort(function (x, y) { return da[x] - da[y]; }).map(function (k) { return { jahr: da[k].getFullYear(), monat: da[k].getMonth() + 1, key: k, name: APP_MONATE[da[k].getMonth()], vor: true }; });
+}
+
 /** Tab Eingang: letzte Zeile je Trainer:in und Monat. */
 function appKassaEingang_(o) {
   var s = o.getSheetByName('Eingang'), m = {};
@@ -85,7 +95,7 @@ function appKassa_(b, a) {
   var o = SpreadsheetApp.openById(APP.OBMANN_ID), erg;
   if (c) erg = c;
   else {
-    var td = appTrainerDateien_(o), ein = appKassaEingang_(o), monate = appSaisonMonate_(), namen = td.liste.slice();
+    var td = appTrainerDateien_(o), ein = appKassaEingang_(o), monate = appSaisonMonate_().concat(appSaisonAltMonate_(Object.keys(ein).map(function (k) { return { key: k.split('|').pop(), status: ein[k].status }; }))), namen = td.liste.slice();
     Object.keys(ein).forEach(function (k) { if (namen.indexOf(ein[k].name) < 0 && !td.namen[appNorm_(ein[k].name)]) namen.push(ein[k].name); });
     var trainer = namen.map(function (n) {
       var zellen = {};

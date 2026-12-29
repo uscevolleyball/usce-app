@@ -1,6 +1,6 @@
 // ── 0.9.131 (Basti 29.12.): Saisonplan (Ansicht Obmann, Stapel Kalender) – lädt vor app.js ──
-// Der Obmann plant die Standardwoche der nächsten Saison in einem Wochenplaner im Querformat, übernimmt sie in neue Dateien und legt fest,
-// wer nächste Saison Trainer:in ist. Regeln und Dateien: Verein.gs, Abschnitt „Saisonplan“.
+// Der Obmann plant die Standardwoche der nächsten Saison in einem Wochenplaner im Querformat und legt fest,
+// wer nächste Saison Trainer:in ist. Am 1.9. stellen sich die Sheets von selbst um. Regeln und Dateien: Verein.gs, Abschnitt „Saisonplan“.
 // Unten außerdem: die drei Hallen-Knöpfe über dem normalen Kalender.
 'use strict';
 
@@ -8,7 +8,7 @@ const SP_VON = 12 * 60, SP_BIS = 22 * 60, SP_RASTER = 15;   // sichtbare Stunden
 const SP_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const SP_VEREINE = ['Fußball', 'Yoga', 'Zumba', 'Turnen', 'Tanzen', 'Handball', 'Schule', 'Gemeinde'];
 const SP_BLOCKER_FARBE = '#5b6470';
-let spDaten = null, spFrisch = false, spPlaner = null, spUnterwegs = 0, spKette = Promise.resolve(), spHalle = 'VSE', spLagerZu = false, spLage = 90, spLauf = false;
+let spDaten = null, spFrisch = false, spPlaner = null, spUnterwegs = 0, spKette = Promise.resolve(), spHalle = 'VSE', spLagerZu = false, spLage = 90;
 
 /** Nächste Saison als „27/28“ – aus dem Datum, damit der Reiter jedes Jahr von selbst stimmt (wie appSaisonNaechste_). */
 function spSaisonKurz() { const h = new Date(), j = h.getFullYear() + (h.getMonth() >= 8 ? 1 : 0), z = (n) => String(n % 100).padStart(2, '0'); return z(j) + '/' + z(j + 1); }
@@ -19,7 +19,7 @@ function saisonLaden() {
   datenLaden('saisonplan', 'saisonplan', {}, (r, ausGeraet, fehler) => {
     if (!$('saisonInhalt')) return;
     if (!r) { if (!spDaten) $('saisonInhalt').innerHTML = fehlerKarte(fehler); else kurzMeldung(fehler, true); return; }
-    if (spUnterwegs || spLauf) return;   // der eigene Stand ist neuer
+    if (spUnterwegs) return;   // der eigene Stand ist neuer
     spDaten = r; spFrisch = !ausGeraet;
     saisonZeichnen(); if (spPlaner) spPlaner.zeichnen();
   });
@@ -34,22 +34,36 @@ const spListe = (x) => String(x || '').split(',').map((n) => n.trim()).filter(Bo
 function saisonZeichnen() {
   const ziel = $('saisonInhalt'), r = spDaten;
   if (!ziel || !r) return;
-  const an = r.trainer.filter((t) => t.an).length, lager = r.bloecke.length - spImPlan().length, aus = r.darf && spFrisch ? '' : ' disabled';
+  const an = r.trainer.filter((t) => t.an).length, lager = r.bloecke.length - spImPlan().length, aus = r.darf && spFrisch ? '' : ' disabled', w = r.wechsel;
   ziel.innerHTML = `<section class="karte sp-karte"><h2>Saisonplan ${esc(r.saison.kurz)}</h2>
       <p class="hinweis">${r.gespeichert ? `${spImPlan().filter((x) => x.art === 'Training').length} Trainings im Wochenplan${lager ? `, ${lager} im Zwischenlager` : ''}.` : `Als Start stehen alle Trainings der Standardwoche ${esc(r.saison.vor)} im Plan.`}</p>
       <div class="sp-knoepfe">
         <button type="button" class="pb-knopf" id="spOeffnen">${ikon('kalender', 20)} Wochenplan öffnen</button>
-        <button type="button" class="pb-knopf" id="spUebernehmen"${aus}>${ikon('haken', 20)} ${r.angefangen ? 'Übernehmen fortsetzen' : 'Wochenplan übernehmen'}</button>
+        <button type="button" class="pb-knopf" id="spUebernehmen"${aus}>${ikon('haken', 20)} Wochenplan übernehmen</button>
         <button type="button" class="pb-knopf" id="spTrainer"${aus}>${ikon('person', 20)} Trainer neue Saison</button>
       </div>
+      <label class="sp-fertig"><input type="checkbox" id="spFertig"${r.fertig ? ' checked' : ''}${aus}><span><strong>Plan überarbeitet</strong><small>${r.fertig ? `am ${spDatum(r.fertig.am)}${r.fertig.von ? ' von ' + esc(r.fertig.von) : ''}` : 'Ohne Haken erinnert dich die App ab 17. August.'}</small></span></label>
       <ul class="sp-stand">
         <li>${r.trainerAm ? `✓ ${an} Trainer:innen übernommen am ${spDatum(r.trainerAm)}` : 'Trainer:innen der neuen Saison noch nicht bestätigt'}</li>
-        <li>${r.uebernommen ? `✓ Neue Dateien vom ${spDatum(r.uebernommen)}${r.link ? ` · <a href="${esc(r.link)}" target="_blank" rel="noopener">Obmann-Datei öffnen</a>` : ''}` : r.angefangen ? 'Neue Dateien sind erst zum Teil angelegt' : 'Noch keine neuen Dateien angelegt'}</li></ul>
-      ${(r.hinweise || []).length ? `<details class="sp-hinweise"><summary>${r.hinweise.length === 1 ? '1 Hinweis' : r.hinweise.length + ' Hinweise'}</summary><ul>${r.hinweise.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+        <li>Plan und Trainer:innen gelten automatisch ab 1.9.${r.saison.jahr}, auch ohne Haken</li>
+        ${w && w.am ? `<li>✓ Saison ${esc(w.kurz)} umgestellt am ${spDatum(w.am)}</li>` : w ? `<li>Umstellung auf ${esc(w.kurz)} läuft noch</li>` : ''}</ul>
+      ${w && w.hinweise.length ? `<details class="sp-hinweise"><summary>${w.hinweise.length === 1 ? '1 Hinweis' : w.hinweise.length + ' Hinweise'} zur Umstellung</summary><ul>${w.hinweise.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
       ${standZeile(r, !spFrisch)}</section>`;
   $('spOeffnen').addEventListener('click', (e) => spOeffnen(e.currentTarget.getBoundingClientRect()));
   $('spUebernehmen').addEventListener('click', spUebernehmenDialog);
   $('spTrainer').addEventListener('click', spTrainerDialog);
+  $('spFertig').addEventListener('change', (e) => spFertigSetzen(e.target.checked));
+}
+
+/** Haken „Plan überarbeitet“: sofort zeigen, dahinter speichern. */
+async function spFertigSetzen(wert) {
+  const alt = spDaten.fertig; spDaten.fertig = wert ? { am: new Date().toISOString(), von: '' } : null; saisonZeichnen();
+  spUnterwegs++;
+  const a = await api('saisonFertig', { token: lesen(SPEICHER.token), ansicht: 'obmann', jahr: spDaten.saison.jahr, wert }, 60000).catch(() => ({ ok: false }));
+  spUnterwegs--; cacheVerwerfen('saisonplan');
+  if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return false; }
+  spDaten.fertig = a.ok ? a.fertig : alt; saisonZeichnen(); kurzMeldung(a.ok ? '✓ ' + a.text : 'Nicht gespeichert: ' + (a.text || 'Bitte Internet prüfen.'), !a.ok);
+  return a.ok;
 }
 
 // ── Speichern: sofort zeigen, dahinter nacheinander speichern ──
@@ -339,65 +353,64 @@ function spDialog(name, inhalt) {
 }
 
 function spTrainerDialog() {
-  const r = spDaten, zeile = (t) => `<li><label><input type="checkbox" data-name="${esc(t.name)}"${t.an ? ' checked' : ''}><span>${esc(t.name)}</span></label>
-      <select aria-label="Rolle von ${esc(t.name)}">${r.rollen.includes(t.neu) ? '' : '<option value="">Rolle wählen …</option>'}${r.rollen.map((x) => `<option${x === t.neu ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></li>`;
-  const aktiv = r.trainer.filter((t) => t.aktiv), inaktiv = r.trainer.filter((t) => !t.aktiv);
+  const r = spDaten, rollen = (wahl) => `${r.rollen.includes(wahl) ? '' : '<option value="">Rolle wählen …</option>'}${r.rollen.map((x) => `<option${x === wahl ? ' selected' : ''}>${esc(x)}</option>`).join('')}`;
+  const zeile = (t) => `<li><label><input type="checkbox" data-name="${esc(t.name)}"${t.dazu ? ` data-neu="${esc(t.email || '')}"` : ''}${t.an ? ' checked' : ''}><span>${esc(t.name)}${t.dazu ? ' <em class="sp-neu">neu</em>' : ''}</span></label>
+      <select aria-label="Rolle von ${esc(t.name)}">${rollen(t.neu)}</select></li>`;
+  const aktiv = r.trainer.filter((t) => t.aktiv), inaktiv = r.trainer.filter((t) => !t.aktiv), leute = r.mitglieder || [];
   const { d, zu } = spDialog(`Trainer Saison ${r.saison.kurz}`, `<p class="hinweis">Angehakt heißt: nächste Saison wieder dabei. Ohne Haken ist die Person dann nicht mehr Trainer:in, bleibt aber Mitglied. An der laufenden Saison ändert sich nichts.</p>
-    <form><ul class="sp-trainer">${aktiv.map(zeile).join('')}</ul>${inaktiv.length ? `<details${inaktiv.some((t) => t.an) ? ' open' : ''}><summary>Derzeit inaktiv (${inaktiv.length})</summary><ul class="sp-trainer">${inaktiv.map(zeile).join('')}</ul></details>` : ''}
+    <form class="sp-neuform" id="spNeu" hidden><h3>Neue Trainerin, neuer Trainer</h3>
+      ${leute.length ? `<label>Aus den Mitgliedern <input name="suche" list="spLeute" autocomplete="off" placeholder="Name eintippen"></label><datalist id="spLeute">${leute.map((m) => `<option value="${esc(m.n + ' ' + m.v)}">`).join('')}</datalist>` : ''}
+      <div class="sp-zwei"><label>Vorname <input name="vorname" maxlength="30" autocomplete="off" required></label><label>Nachname <input name="nachname" maxlength="30" autocomplete="off" required></label></div>
+      <label>E-Mail für die App <input name="email" type="email" maxlength="80" autocomplete="off" placeholder="kann später nachkommen"></label>
+      <label>Rolle <select name="rolle">${rollen('')}</select></label>
+      <p class="meldung" role="status" aria-live="polite"></p><div class="knopf-reihe"><button type="submit" class="pb-knopf">${ikon('plus', 18)} Dazugeben</button><button type="button" class="pb-knopf pb-knopf-umriss" data-ab>Abbrechen</button></div></form>
+    <form id="spListe"><button type="button" class="pb-knopf pb-knopf-umriss sp-dazu">${ikon('plus', 20)} Neue Trainerin, neuer Trainer</button><ul class="sp-trainer" data-aktiv>${aktiv.map(zeile).join('')}</ul>
+      ${inaktiv.length ? `<details${inaktiv.some((t) => t.an) ? ' open' : ''}><summary>Derzeit inaktiv (${inaktiv.length})</summary><ul class="sp-trainer">${inaktiv.map(zeile).join('')}</ul></details>` : ''}
       <div class="sp-ffuss"><p class="meldung" role="status" aria-live="polite"></p><button type="submit" class="pb-knopf">${ikon('haken', 20)} <span></span></button></div></form>`);
-  const f = d.querySelector('form'), haken = () => [...f.querySelectorAll('input[data-name]')], m = f.querySelector('.meldung');
+  const f = d.querySelector('#spListe'), g = d.querySelector('#spNeu'), haken = () => [...f.querySelectorAll('input[data-name]')], m = f.querySelector('.sp-ffuss .meldung'), gm = g.querySelector('.meldung');
   const zeigen = () => { haken().forEach((h) => { h.closest('li').classList.toggle('sp-raus', !h.checked); h.closest('li').querySelector('select').disabled = !h.checked; }); f.querySelector('button[type=submit] span').textContent = `Trainer übernehmen (${haken().filter((h) => h.checked).length})`; };
   f.addEventListener('change', zeigen); zeigen();
+  const maske = (auf) => { g.hidden = !auf; f.hidden = auf; gm.textContent = ''; if (auf) { g.reset(); (g.elements.suche || g.elements.vorname).focus(); } };
+  f.querySelector('.sp-dazu').addEventListener('click', () => maske(true)); g.querySelector('[data-ab]').addEventListener('click', () => maske(false));
+  if (g.elements.suche) g.elements.suche.addEventListener('input', (e) => { const p = leute.find((x) => x.n + ' ' + x.v === e.target.value); if (p) { g.elements.vorname.value = p.v; g.elements.nachname.value = p.n; g.elements.email.value = p.e || ''; } });
+  g.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const sauber = (x) => x.value.replace(/[,;|]/g, ' ').replace(/\s+/g, ' ').trim(), v = sauber(g.elements.vorname), n = sauber(g.elements.nachname), name = n + ' ' + v, rolle = g.elements.rolle.value;
+    const falsch = !v || !n ? 'Bitte Vor- und Nachname angeben.' : haken().some((h) => h.dataset.name.toLowerCase() === name.toLowerCase()) ? `${name} steht schon in der Liste.` : !rolle ? 'Bitte eine Rolle wählen.' : '';
+    gm.textContent = falsch; gm.classList.toggle('fehler', !!falsch); if (falsch) return;
+    f.querySelector('[data-aktiv]').insertAdjacentHTML('beforeend', zeile({ name, dazu: true, email: g.elements.email.value.trim(), an: true, neu: rolle }));
+    maske(false); zeigen(); f.querySelector('[data-aktiv] li:last-child').scrollIntoView({ block: 'center' });
+    m.classList.remove('fehler'); m.textContent = `${name} ist dabei. Zum Speichern „Trainer übernehmen“ antippen.`;
+  });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const liste = haken().map((h) => ({ name: h.dataset.name, an: h.checked, rolle: h.closest('li').querySelector('select').value })), ohne = liste.find((x) => x.an && !x.rolle);
+    const liste = haken().map((h) => ({ name: h.dataset.name, an: h.checked, rolle: h.closest('li').querySelector('select').value, ...(h.dataset.neu === undefined ? {} : { neu: true, email: h.dataset.neu }) })), ohne = liste.find((x) => x.an && !x.rolle);
     if (ohne) { m.textContent = `Bitte eine Rolle für ${ohne.name} wählen.`; m.classList.add('fehler'); return; }
     f.querySelectorAll('input, select, button').forEach((x) => { x.disabled = true; }); m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
     const a = await api('saisonTrainer', { token: lesen(SPEICHER.token), ansicht: 'obmann', jahr: r.saison.jahr, liste }, 120000);
     if (a.fehler === 'SITZUNG') { zu(); sitzungBeenden(a.text); return; }
     if (!a.ok) { f.querySelectorAll('input, button').forEach((x) => { x.disabled = false; }); zeigen(); m.textContent = a.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
-    spDaten.trainer.forEach((t) => { const w = liste.find((x) => x.name === t.name); if (w) { t.an = w.an; if (w.an) t.neu = w.rolle; } });
-    spDaten.trainerAm = new Date().toISOString(); (a.hinweise || []).forEach((x) => { if (!spDaten.hinweise.includes(x)) spDaten.hinweise.push(x); });
+    if (a.trainer) spDaten.trainer = a.trainer;
+    spDaten.trainerAm = new Date().toISOString();
     cacheVerwerfen('saisonplan'); zu(); saisonZeichnen(); kurzMeldung('✓ ' + a.text);
   });
 }
 
-// ── Wochenplan übernehmen: Schritt für Schritt, jederzeit fortsetzbar ──
+// ── Wochenplan übernehmen: letzter Blick auf Plan und Trainer:innen, setzt den Haken „Plan überarbeitet“ ──
 
 function spUebernehmenDialog() {
   if (spUnterwegs) { kurzMeldung('Der Plan wird gerade noch gespeichert. Bitte gleich noch einmal antippen.'); return; }
-  const r = spDaten, plan = spImPlan().filter((x) => x.art === 'Training'), lager = r.bloecke.filter((x) => !x.tag && x.art === 'Training'), an = r.trainer.filter((t) => t.an), ohne = plan.filter((x) => !x.haupt);
+  const r = spDaten, plan = spImPlan().filter((x) => x.art === 'Training'), lager = r.bloecke.filter((x) => !x.tag && x.art === 'Training'), an = r.trainer.filter((t) => t.an), ab = r.trainer.filter((t) => t.aktiv && !t.an), ohne = plan.filter((x) => !x.haupt);
+  const fort = plan.filter((x) => spListe(x.haupt).some((n) => ab.some((t) => t.name === n)));
   const warn = [lager.length ? `${lager.length === 1 ? 'Ein Training liegt' : lager.length + ' Trainings liegen'} noch im Zwischenlager und ${lager.length === 1 ? 'kommt' : 'kommen'} nicht mit: ${lager.map((x) => x.training).join(', ')}.` : '',
-    r.trainerAm ? '' : 'Du hast „Trainer neue Saison“ noch nicht bestätigt. Es werden alle aktuellen Trainer:innen mit ihrer jetzigen Rolle übernommen.', ohne.length ? `Ohne Haupttrainer:in: ${ohne.map((x) => `${x.training} (${x.tag.slice(0, 2)})`).join(', ')}.` : ''].filter(Boolean);
-  const { d, zu } = spDialog(`Saison ${r.saison.kurz} übernehmen`, `<div class="sp-frage"><p>${r.uebernommen ? `Die Dateien für ${esc(r.saison.kurz)} gibt es schon. Plan, Trainer:innen und Trainingszeiten werden darin aktualisiert. Was dort im Tab „Trainings“ von Hand geändert wurde, wird überschrieben.`
-    : `Es entstehen eine neue Obmann-Datei und ${an.filter((t) => t.datei).length} Trainerdateien für ${esc(r.saison.kurz)} mit ${plan.length} Trainings pro Woche.`}</p>
-      <p class="hinweis">Die laufende Saison ${esc(r.saison.vor)} bleibt, wie sie ist. Das dauert einige Minuten, bitte die App dabei offen lassen.</p>
+    r.trainerAm ? '' : '„Trainer neue Saison“ ist noch nicht bestätigt. Es bleiben alle aktuellen Trainer:innen mit ihrer jetzigen Rolle.', ohne.length ? `Ohne Haupttrainer:in: ${ohne.map((x) => `${x.training} (${x.tag.slice(0, 2)})`).join(', ')}.` : '',
+    fort.length ? `Haupttrainer:in ist nächste Saison nicht mehr dabei: ${fort.map((x) => `${x.training} (${x.tag.slice(0, 2)})`).join(', ')}.` : ''].filter(Boolean);
+  const { d, zu } = spDialog(`Saison ${r.saison.kurz} übernehmen`, `<div class="sp-frage"><p>Ab 1.9.${r.saison.jahr} gelten ${plan.length} Trainings pro Woche mit ${an.length} Trainer:innen. Die Sheets stellen sich in dieser Nacht von selbst um, und alle Mitgliedsbeiträge stehen wieder auf unbezahlt.</p>
+      <p class="hinweis">Die laufende Saison ${esc(r.saison.vor)} bleibt bis dahin, wie sie ist. Du kannst den Plan bis 31. August weiter ändern. Die August-PRAE geht danach normal in der App.</p>
+      ${ab.length ? `<p class="hinweis">Nicht mehr Trainer:in: ${ab.map((t) => esc(t.name)).join(', ')}.</p>` : ''}
       ${warn.length ? `<ul class="sp-warnliste">${warn.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      <button type="button" class="pb-knopf sp-los">${ikon('haken', 20)} ${r.angefangen ? 'Fortsetzen' : 'Jetzt übernehmen'}</button></div>
-    <div class="sp-lauf" hidden><div class="sp-balken"><span></span></div><p role="status" aria-live="polite">Wird vorbereitet …</p></div>`);
-  d.querySelector('.sp-los').addEventListener('click', async () => {
-    const text = d.querySelector('.sp-lauf p'), balken = d.querySelector('.sp-balken span');
-    d.querySelector('.sp-frage').hidden = true; d.querySelector('.sp-lauf').hidden = false;
-    spLauf = true;
-    let neu = !r.angefangen, fehler = 0, a = null;
-    try {
-      while (d.isConnected) {
-        a = await api('saisonUebernehmen', { token: lesen(SPEICHER.token), ansicht: 'obmann', jahr: r.saison.jahr, neu }, 390000);
-        if (a.fehler === 'SITZUNG') { zu(); sitzungBeenden(a.text); return; }
-        if (!a.ok) { if (a.fehler === 'NETZ' && ++fehler < 6) { text.textContent = 'Verbindung unterbrochen, neuer Versuch …'; await new Promise((w) => setTimeout(w, 6000)); continue; } break; }   // der Server hat den Schritt vielleicht trotzdem fertig
-        fehler = 0;
-        if (a.warten) { text.textContent = 'Ein Schritt läuft noch …'; await new Promise((w) => setTimeout(w, 8000)); continue; }
-        neu = false;
-        text.textContent = `${a.text} (${a.nr} von ${a.von})`; balken.style.width = Math.round(a.nr / a.von * 100) + '%';
-        spDaten.hinweise = a.hinweise || []; spDaten.angefangen = !!a.weiter; spDaten.link = a.link || spDaten.link; if (a.uebernommen) spDaten.uebernommen = a.uebernommen;
-        if (!a.weiter) break;
-      }
-    } finally { spLauf = false; cacheVerwerfen('saisonplan'); saisonZeichnen(); }
-    if (!d.isConnected) { if (a && a.ok && a.weiter) kurzMeldung('Angehalten. „Übernehmen fortsetzen“ macht dort weiter.'); return; }
-    if (!a.ok) { text.textContent = (a.text || 'Das hat nicht geklappt.') + ' Du kannst später fortsetzen, Fertiges bleibt.'; text.classList.add('fehler'); return; }
-    text.innerHTML = `✓ Die Dateien für ${esc(r.saison.kurz)} sind fertig. <a href="${esc(a.link)}" target="_blank" rel="noopener">Obmann-Datei öffnen</a>`;
-    if ((a.hinweise || []).length) text.insertAdjacentHTML('afterend', `<ul class="sp-warnliste">${a.hinweise.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
-  });
+      <button type="button" class="pb-knopf sp-los">${ikon('haken', 20)} Plan ist überarbeitet</button></div>`);
+  d.querySelector('.sp-los').addEventListener('click', () => { zu(); spFertigSetzen(true); });
 }
 
 // ── Hallen-Knöpfe über dem normalen Kalender (Mitglied, Trainer:in, Obmann): Halle antippen, alles andere wird grau; nochmal antippen zeigt wieder alles ──
