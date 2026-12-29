@@ -126,7 +126,7 @@ const THEMEN = [
       { seite: 'kollektionen', ziel: '#fkBilder .fs-oeffnen', text: 'Die Kollektionen: ein Komplettpaket je Edition.' }] },
   { id: 'zoom', kapitel: 'grund', titel: 'Woche und Monat im Querformat', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> füllen <strong>Woche</strong> und <strong>Monat</strong> den ganzen Bildschirm im Querformat, dreh das Handy dazu einfach zur Seite. Steht das Bild auf dem Kopf, tippe auf den Knopf mit den zwei Pfeilen.',
-      'Oben blätterst du mit ‹ und ›, <strong>Heute</strong> springt zum heutigen Tag. <strong>‹ Zurück</strong> links oben bringt dich dorthin, woher du gekommen bist.',
+      'Wische nach links oder rechts, um zur nächsten oder vorigen Woche bzw. zum nächsten Monat zu kommen. Das geht auch oben mit ‹ und ›. <strong>Heute</strong> springt zum heutigen Tag. <strong>‹ Zurück</strong> links oben bringt dich dorthin, woher du gekommen bist.',
       'Im <strong>Monat</strong> stehen links die Kalenderwochen: Antippen öffnet diese Woche, ‹ Zurück führt wieder in den Monat. Tipp auf einen Tag zeigt alle seine Termine. Ist kein Platz für alle Termine, steht z. B. „+2“ dabei.',
       'In der <strong>Woche</strong> öffnet ein Tipp das Training. Halle antippen (VSE, MSE, VSK): Ihre Termine stehen vorne, die anderen grau dahinter.',
       'In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
@@ -206,7 +206,7 @@ const THEMEN = [
     tour: [{ seite: 'termine', ziel: '.hallen-leiste', text: 'Halle antippen: Hier stehen dann nur mehr ihre Termine. Nochmal antippen zeigt wieder alles.' }] },
   { id: 't-termine', kapitel: 'trainer', titel: 'Meine Trainings: Liste, Heute, Woche, Monat', seiten: ['termine'],
     text: ['Reiter <strong>Termine</strong>: oben zwischen Liste, Heute, Woche und Monat wechseln. Beim Öffnen steht dort immer <strong>Heute</strong> mit den Terminen von heute.',
-      '<strong>Woche</strong> und <strong>Monat</strong> öffnen sich groß im Querformat. Ein Tipp auf die Kalenderwoche im Monat öffnet diese Woche, „‹ Zurück“ führt wieder zurück. In den Blöcken der Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl, wenn genug Platz ist.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
+      '<strong>Woche</strong> und <strong>Monat</strong> öffnen sich groß im Querformat, mit Wischen blätterst du weiter. Ein Tipp auf die Kalenderwoche im Monat öffnet diese Woche, „‹ Zurück“ führt wieder zurück. In den Blöcken der Woche stehen die Zu- und Absagen (✓ / ✗) als Zahl, wenn genug Platz ist.', 'Im Termin siehst du alle Zu- und Absagen mit Profilbildern.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', ziel: '.sicht-umschalter', text: 'Liste, Heute, Woche oder Monat – wie du magst.' }] },
   { id: 't-umtragen', kapitel: 'trainer', titel: 'Zu- und Absagen eintragen (ziehen)', seiten: [],
     text: ['Im Termin stehen unter den Zusagen die Absagen und darunter alle aus dem Kader, die noch <strong>ohne Antwort</strong> sind. Gibt dir z. B. ein Elternteil Bescheid, trägst du es selbst ein: Bild <strong>gedrückt halten</strong> und zu <strong>„Zusagen“</strong> oder <strong>„Absagen“</strong> ziehen, zurück genauso. Bei einer Absage kannst du einen Grund wählen. Geht auch noch bis 14 Tage nach dem Training.',
@@ -818,8 +818,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.134', woche: '2026-12-28', punkte: [
-    { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
+  { version: '0.9.135', woche: '2026-12-28', punkte: [
+    { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
