@@ -8859,8 +8859,14 @@ function appSaisonTrainerSchreiben_(ss, st) {
   var fin = ss.getSheetByName('Finanzen'), rollen = fin ? fin.getRange(4, 1, 7, 1).getDisplayValues().map(function (z) { return z[0].trim(); }) : [];
   var rolleSetzen = function (zeile, w, name) {
     var wort = rollen.filter(function (r) { return appSaisonRolle_(r) === w.rolle; })[0];
+    if (!wort && w.rolle === 'Trainer' && appGehaltRolle_(ss, 'Trainer')) { rollen.push('Trainer'); wort = 'Trainer'; }   // neue Rolle, beginnt mit 0 €
     if (!wort) sagen('Für die Rolle „' + w.rolle + '“ gibt es im Tab „Finanzen“ noch keinen Stundensatz.');
-    try { s.getRange(zeile, 3).setValue(wort || w.rolle); SpreadsheetApp.flush(); }
+    var feld = s.getRange(zeile, 3);
+    try { feld.setValue(wort || w.rolle); SpreadsheetApp.flush(); return; } catch (x) { console.log('Rolle: ' + x); }
+    try {   // Auswahlliste kennt die Rolle noch nicht: nur in dieser Zelle ergänzen, sonst verlieren die übrigen ihre Farben
+      var regel = feld.getDataValidation(), werte = regel.getCriteriaValues()[0];
+      feld.setDataValidation(regel.copy().requireValueInList(werte.concat(wort || w.rolle), true).build()).setValue(wort || w.rolle); SpreadsheetApp.flush();
+    }
     catch (x) { sagen('Die Rolle „' + w.rolle + '“ nimmt der Tab „Trainer“ nicht an. Bitte dort in der Auswahlliste ergänzen und bei ' + name + ' setzen.'); }
   };
   s.getDataRange().getDisplayValues().forEach(function (z, i) {

@@ -523,6 +523,8 @@ Was 0.9.131 (Saisonplan) zusätzlich liest und schreibt:
 | August-PRAE nach dem 1.9. | Trainer:in, Obmann, Kassier in der App | Stunden und Sätze aus der Sicherung, Status wie immer in Übermittlungen und Eingang der laufenden Dateien |
 | Archiv ab 1. Oktober | täglicher Lauf | Sicherungsordner heißt dann „Archiv Saison JJJJ-JJ“. Abgesetzte verlieren die Trainerrolle, sobald ihre letzte PRAE erledigt ist, und bleiben Mitglied. |
 
+Rolle „Trainer“: Die erste Änderung im Finanz-Reiter (Trainergehalt) oder der Saisonwechsel legt im Tab Finanzen die Zeile unter der letzten Rolle an und erweitert die Satz-Formeln daneben.
+
 Für den Saisonplan müssen `App.gs`, `Verein.gs` und `Kassa.gs` eingespielt sein. Vor dem ersten Wechsel (1.9.2027) einmal mit Kopien der echten Dateien proben.
 
 Was 0.8.0 zusätzlich liest und schreibt:
