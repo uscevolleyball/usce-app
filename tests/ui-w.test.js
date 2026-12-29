@@ -58,19 +58,20 @@ async function seite(browser, opt, b, init) {
     let { ctx, page, fehler, aufrufe } = await seite(browser, opt, OB);
     await page.evaluate(() => { localStorage.setItem('usce.startansicht', 'zuletzt'); localStorage.setItem('usce.ansicht', 'trainer'); });
     await page.goto('http://localhost:8791/#termine'); await page.reload();
-    await page.click('[data-sicht=woche]'); await page.waitForSelector('.kal-woche');
+    const halten = async (sel) => { const r = await (await page.$(sel)).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); };   // 0.9.136: kurzer Tipp markiert nur
+    await page.click('[data-sicht=woche]'); await page.waitForSelector('.sp-weich');
     ok(await page.$eval('.kal-woche', (e) => e.scrollWidth <= e.clientWidth + 1), name + ': ganze Woche sichtbar');
-    await page.click(`[data-kal-tag="${iso(2)}"]`).catch(() => {});
-    if (!(await page.$('.kal-zoom'))) { await page.click('[data-kal-blaettern="1"]'); await page.click(`[data-kal-tag="${iso(2)}"]`); }
-    ok(await page.$('.kal-zoom .kz-karte') !== null, name + ': Tipp auf Wochentag zeigt den Termin des Tages');
+    if (!(await page.$(`[data-kal-tag="${iso(2)}"]`))) await page.click('[data-kal-blaettern="1"]');
+    await halten(`[data-kal-tag="${iso(2)}"]`);
+    ok(await page.$('.kal-zoom .kz-karte') !== null, name + ': langer Druck auf Wochentag zeigt den Termin des Tages');
     await page.screenshot({ path: `${OUT}/${name}-tag.png` });
     await page.click('.kal-zoom [data-m-zu]');
     ok(!(await page.$('.kal-zoom')) && await page.$('.kal-woche') !== null, name + ': Schließen führt in die Woche');
     await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });
     await page.click('[data-sicht="monat"]'); await page.waitForSelector('.kal-monat');
     if (!(await page.$(`.kal-zelle[data-kal-tag="${iso(3)}"]`))) await page.click('[data-kal-blaettern="1"]');
-    await page.click(`.kal-zelle[data-kal-tag="${iso(3)}"]`);
-    ok(await page.$('.kal-zoom') !== null, name + ': Tipp auf Monatstag zeigt den Tag');
+    await page.waitForTimeout(400); await halten(`.kal-zelle[data-kal-tag="${iso(3)}"]`);
+    ok(await page.$('.kal-zoom') !== null, name + ': langer Druck auf Monatstag zeigt den Tag');
     await page.click('.kal-zoom [data-m-zu]');
     ok(await page.$('.kal-monat') !== null, name + ': Schließen führt in den Monat');
     await page.click('[data-kal-zurueck]'); await page.waitForSelector('.kal-dialog', { state: 'detached' });

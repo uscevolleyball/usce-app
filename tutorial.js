@@ -127,10 +127,11 @@ const THEMEN = [
   { id: 'zoom', kapitel: 'grund', titel: 'Woche und Monat im Querformat', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> füllen <strong>Woche</strong> und <strong>Monat</strong> den ganzen Bildschirm im Querformat, dreh das Handy dazu einfach zur Seite. Steht das Bild auf dem Kopf, tippe auf den Knopf mit den zwei Pfeilen.',
       'Wische nach links oder rechts, um zur nächsten oder vorigen Woche bzw. zum nächsten Monat zu kommen. Das geht auch oben mit ‹ und ›. <strong>Heute</strong> springt zum heutigen Tag. <strong>‹ Zurück</strong> links oben bringt dich dorthin, woher du gekommen bist.',
-      'Im <strong>Monat</strong> stehen links die Kalenderwochen: Antippen öffnet diese Woche, ‹ Zurück führt wieder in den Monat. Tipp auf einen Tag zeigt alle seine Termine. Ist kein Platz für alle Termine, steht z. B. „+2“ dabei.',
+      'Im <strong>Monat</strong> stehen links die Kalenderwochen: Antippen öffnet diese Woche, ‹ Zurück führt wieder in den Monat. Ist kein Platz für alle Termine, steht z. B. „+2“ dabei.',
       'In der <strong>Woche</strong> öffnet ein Tipp das Training. Halle antippen (VSE, MSE, VSK): Ihre Termine stehen vorne, die anderen grau dahinter.',
       'In der <strong>Wochenansicht</strong> ein Training gedrückt halten: Es erscheint groß mit Zeit, Ort, Trainer:innen und Zusagen – auch wenn sich Trainings überlappen.',
-      'In der <strong>Monatsansicht</strong> einen Tag gedrückt halten: alle Trainings dieses Tages im Detail.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
+      'Einen <strong>Tag</strong> gedrückt halten, in Woche oder Monat: Es öffnet sich die Übersicht mit allen Terminen dieses Tages.',
+      'Darfst du Termine anlegen? Dann markiert ein kurzer Tipp den Tag, nochmal tippen hebt es auf. Mit <strong>+</strong> rechts oben ist das Datum dann schon ausgefüllt.', '<strong>Öffnen</strong> führt in den Termin, ✕ oder ein Tipp daneben schließt.'],
     tour: [{ seite: 'termine', sicht: 'woche', ziel: '.kal-block', bis: '.kal-zoom', text: 'Halte dieses Training kurz gedrückt, dann erscheint es groß.' },
       { ziel: '.kal-zoom .kz-liste', text: 'Hier stehen Zeit, Ort, Trainer:innen und Zusagen. Ein Tipp daneben schließt es wieder.' }] },
   { id: 'zeitstrahl', kapitel: 'grund', titel: 'Zeitstrahl: durch die Saison springen', seiten: [],
@@ -818,8 +819,9 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.135', woche: '2026-12-28', punkte: [
+  { version: '0.9.136', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
+    { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
