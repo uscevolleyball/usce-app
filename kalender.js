@@ -25,7 +25,7 @@ function kalenderSicht(art, von) {
 function kalenderSeite(name) {
   const vorher = $('seite').dataset.seite;
   if (name !== 'termine' || seitenZusatz) kalenderWeg();
-  if (name === 'termine' && vorher !== 'termine' && vorher !== 'person') { kalGrund = 'heute'; kalStapel = []; }
+  if (name === 'termine' && vorher !== 'termine' && vorher !== 'person') { kalGrund = 'heute'; kalStapel = []; kalenderHalle = ''; }   // Halle zurück auf alle, damit später kein Termin zu fehlen scheint
 }
 function kalenderWeg() { if (kalOffen) kalOffen.zu(false); }
 
@@ -172,7 +172,7 @@ function kalenderOeffnen(von) {
       if (kalOffen !== ich) return;
       kalOffen = null; clearTimeout(uhr); window.removeEventListener('resize', groesse);
       const k = weich && document.querySelector(`[data-sicht="${art}"]`); quer.zu(k ? k.getBoundingClientRect() : null);
-      if ($('termineInhalt')) hallenStellen($('termineInhalt'));
+      if ($('termineInhalt') && !$('termineInhalt').querySelector('.td')) hallenListe($('termineInhalt'));
     }
   };
   const wachsen = quer.auf(von); window.addEventListener('resize', groesse);   // nach dem Hinhören der Fläche, damit die Größe schon stimmt

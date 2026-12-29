@@ -2614,7 +2614,10 @@ details.mg-weitere { border: 0; padding: 0; }
   padding: 4px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sp-dialog[data-rot="90"] .sp-flaeche { padding: 4px max(6px, env(safe-area-inset-bottom)) 6px max(4px, env(safe-area-inset-top)); }
 .sp-dialog[data-rot="-90"] .sp-flaeche { padding: 4px max(6px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom)); }
-.sp-weich { transition: transform .35s cubic-bezier(.3, .8, .3, 1); }
+.sp-weich { transition: transform .35s cubic-bezier(.3, .8, .3, 1), opacity .16s ease-out; }
+/* 0.9.134: Dreht das Handy selbst, bleibt die Fläche kurz verdeckt; die Seite dahinter scheint nicht durch */
+.sp-fest, .sp-fest::backdrop { background: var(--flaeche); }
+.sp-dreht .sp-flaeche { opacity: 0; transition: none; }
 @media (prefers-reduced-motion: reduce) { .sp-weich { transition: none; } }
 .sp-kopf { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; height: 44px; }
 .sp-werkzeug { display: flex; justify-content: flex-end; gap: 6px; }

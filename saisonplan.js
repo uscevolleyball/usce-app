@@ -114,14 +114,25 @@ function spKonflikt(v) {
 
 /** d = dialog.sp-dialog, fl = .sp-flaeche darin, ruht() = true, solange nicht gedreht werden darf (z. B. beim Ziehen). */
 function querFlaeche(d, fl, ruht = () => false) {
-  let rot = 0;
+  let rot = 0, liegt = false, uhr = 0;   // liegt: Der Bildschirm selbst steht quer
   // Ausrichtung: Hochkant gehaltener Bildschirm → Fläche um 90° gedreht. Dreht das Gerät selbst auf quer, ist nichts zu drehen.
   const stellen = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    rot = w > h ? 0 : spLage;
+    liegt = w > h; rot = liegt ? 0 : spLage;
     fl.style.width = (rot ? h : w) + 'px'; fl.style.height = (rot ? w : h) + 'px';
     fl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
     d.dataset.rot = rot; fl.classList.toggle('sp-schmal', (rot ? h : w) < 660);
+  };
+  /**
+   * Größe geändert. Dreht das Handy den Bildschirm selbst (Ausrichtungssperre aus), dreht nur das Handy: Unsere Fläche springt sofort in die neue
+   * Lage und bleibt verdeckt, bis die Drehung des Handys fertig ist. Vorher drehten beide gleichzeitig gegeneinander (Video Basti 29.12.).
+   */
+  const groesse = () => {
+    if ((window.innerWidth > window.innerHeight) === liegt) { stellen(); return; }
+    d.classList.add('sp-dreht', 'sp-fest'); fl.classList.remove('sp-weich'); if (fl.getAnimations) fl.getAnimations().forEach((a) => a.cancel());
+    stellen();
+    if (liegt) { const o = window.orientation != null ? window.orientation : ((window.screen.orientation || {}).angle || 0); spLage = o === -90 || o === 270 ? -90 : 90; }   // beim Zurückdrehen bleibt oben, wo es war
+    clearTimeout(uhr); uhr = setTimeout(() => { fl.classList.add('sp-weich'); d.classList.remove('sp-dreht'); }, 320);
   };
   // Lagesensor: Zeigt die rechte bzw. linke Gerätekante nach oben? (Komponente der Senkrechten entlang der Geräte-x-Achse, springt nicht wie gamma allein)
   const sensor = (e) => {
@@ -141,16 +152,16 @@ function querFlaeche(d, fl, ruht = () => false) {
     },
     /** Zeigen: Die Fläche wächst aus dem Knopf heraus (von = seine Lage; ohne: sofort da). */
     auf(von) {
-      window.addEventListener('resize', stellen); window.addEventListener('deviceorientation', sensor);
+      window.addEventListener('resize', groesse); window.addEventListener('deviceorientation', sensor);
       d.showModal(); stellen();
       return () => {
         if (von && fl.animate && feBewegt()) fl.animate([{ transform: klein(von), opacity: 0.3, borderRadius: '40px' }, { transform: klein(von).replace(/scale\(.*$/, 'scale(.55)').replace('rotate(0deg)', `rotate(${rot * 0.55}deg)`), opacity: 1, offset: 0.45 }, { transform: fl.style.transform, opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.25, .8, .3, 1)' });
-        setTimeout(() => { if (d.isConnected) fl.classList.add('sp-weich'); }, 700);   // ab jetzt dreht die Fläche weich um 180°
+        setTimeout(() => { if (d.isConnected && d.open) { d.classList.add('sp-fest'); fl.classList.add('sp-weich'); } }, 700);   // ab jetzt dreht die Fläche weich um 180°
       };
     },
     /** Schließen: zurück in den Knopf r (ohne: sofort weg). */
     zu(r) {
-      window.removeEventListener('resize', stellen); window.removeEventListener('deviceorientation', sensor);
+      window.removeEventListener('resize', groesse); clearTimeout(uhr); d.classList.remove('sp-fest', 'sp-dreht'); window.removeEventListener('deviceorientation', sensor);
       const weg = () => { if (d.open) d.close(); d.remove(); };
       if (r && fl.animate && feBewegt()) { fl.animate([{ transform: fl.style.transform, opacity: 1 }, { transform: klein(r), opacity: 0.2 }], { duration: 300, easing: 'cubic-bezier(.5, 0, .8, .4)' }).onfinish = weg; setTimeout(weg, 450); } else weg();
     }
@@ -438,17 +449,29 @@ function spUebernehmenDialog() {
   d.querySelector('.sp-los').addEventListener('click', () => { zu(); spFertigSetzen(true); });
 }
 
-// ── Hallen-Knöpfe über dem normalen Kalender (Mitglied, Trainer:in, Obmann): Halle antippen, alles andere wird grau; nochmal antippen zeigt wieder alles ──
+// ── Hallen-Knöpfe über dem normalen Kalender (Mitglied, Trainer:in, Obmann): Halle antippen, in Woche und Monat wird alles andere grau, in Liste und Heute fällt es weg (0.9.134); nochmal antippen zeigt wieder alles ──
 
 const HALLEN_KNOEPFE = [['VSE', 'VS Eugendorf', /VS\s*Eugendorf|\bVSE\b/i], ['MSE', 'MS Eugendorf', /(MS|NMS|Mittelschule)\s*Eugendorf|\bMSE\b/i], ['VSK', 'VS Kraiwiesen', /Kraiwiesen|\bVSK\b/i]];
 let kalenderHalle = '';
 const terminHalle = (t) => String(t.halle || '').trim().toUpperCase() || (HALLEN_KNOEPFE.find((h) => h[2].test(t.ort || '')) || [''])[0];
 const hallenAttr = (t) => ` data-ht="${esc(terminHalle(t))}"`;
+const nurHalle = (liste) => (kalenderHalle ? liste.filter((t) => terminHalle(t) === kalenderHalle) : liste);
 function hallenLeiste() {
-  return `<div class="hallen-leiste" role="group" aria-label="Halle hervorheben">${HALLEN_KNOEPFE.map(([k, n]) => `<button type="button" class="chip" data-kalender-halle="${k}" aria-pressed="${kalenderHalle === k}" aria-label="${n} hervorheben" title="${n}">${k}</button>`).join('')}</div>`;
+  return `<div class="hallen-leiste" role="group" aria-label="Halle wählen">${HALLEN_KNOEPFE.map(([k, n]) => `<button type="button" class="chip" data-kalender-halle="${k}" aria-pressed="${kalenderHalle === k}" aria-label="Nur ${n} zeigen" title="${n}">${k}</button>`).join('')}</div>`;
 }
 function hallenStellen(ziel) { ziel.dataset.halle = kalenderHalle; ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => { const an = k.dataset.kalenderHalle === kalenderHalle; k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); }); }
+/** Liste oder Heute an die gewählte Halle anpassen; wer schon weiter unten steht, bleibt beim selben Tag. */
+function hallenListe(ziel) {
+  if (ziel.dataset.halle === kalenderHalle) return;
+  hallenStellen(ziel);
+  if ($('heuteListe')) { $('heuteListe').innerHTML = letzteTermine.heuteHtml(); return; }
+  const zs = $('zeitstrahl'); if (!zs || !$('termineListe')) return;
+  const unten = zs.getBoundingClientRect().bottom + 2, tag = $('termineListe').getBoundingClientRect().top < unten - 12 && listenTage().find((x) => x.getBoundingClientRect().bottom > unten);
+  const iso = tag && (tag.id === 'heuteAnker' ? heuteIso() : tag.dataset.tag);
+  listeNeu();
+  if (iso) reglerStellen(zumTag(iso) || iso); else reglerNachRollen();
+}
 function hallenBinden(ziel) {
-  ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => k.addEventListener('click', () => { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; hallenStellen(ziel); }));
+  ziel.querySelectorAll('[data-kalender-halle]').forEach((k) => k.addEventListener('click', () => { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; hallenListe(ziel); }));
   hallenStellen(ziel);
 }
