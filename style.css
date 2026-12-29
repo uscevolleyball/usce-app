@@ -2704,7 +2704,10 @@ button.sp-block { cursor: grab; touch-action: none; box-shadow: inset 0 1px 0 rg
 .kal-woche .sp-spur { background: linear-gradient(to bottom, var(--rand) 1px, transparent 1px) 0 0 / 100% calc(100% / var(--stunden)); }
 button.sp-tag { width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .kal-heute .sp-tag b, .kal-zelle.kal-heute > b { background: var(--gold); color: var(--auf-gold); }
-.kal-heute .sp-spur { background-color: color-mix(in srgb, var(--gold) 9%, transparent); }
+/* 0.9.136: angetippter Tag */
+.kal-waehlbar .sp-spur { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sp-spalte.kal-gewaehlt { border-radius: 8px; box-shadow: inset 0 0 0 2px var(--gold); } .sp-spalte.kal-gewaehlt .sp-spur { background-color: color-mix(in srgb, var(--gold) 20%, transparent); }
+.kal-heute:not(.kal-gewaehlt) .sp-spur { background-color: color-mix(in srgb, var(--gold) 9%, transparent); }
 .kal-block { text-decoration: none; touch-action: manipulation; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 4px rgba(0, 0, 0, .4); -webkit-tap-highlight-color: transparent; }
 .kal-block.kz-druck { transform: scale(1.05); z-index: 30; } .kal-zelle.kz-druck { transform: scale(1.06); z-index: 3; }
 .kal-block.kal-hinten { background: color-mix(in srgb, var(--text-leise) 24%, var(--flaeche)) !important; color: var(--text-leise); border-color: color-mix(in srgb, var(--text-leise) 35%, transparent); box-shadow: none; opacity: .75; }
@@ -2722,6 +2725,7 @@ button.sp-tag { width: 100%; padding: 0; border: 0; background: none; font: inhe
 .kal-zelle { display: flex; align-items: stretch; gap: 2px; padding: 2px; border: 1px solid var(--rand); background: var(--grund-2); overflow: hidden; text-align: left; }
 .kal-zelle > b { flex: none; align-self: flex-start; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; font-size: .7rem; }
 .kal-zelle.fremd { opacity: .45; } .kal-zelle.kal-heute { border-color: var(--gold); }
+.kal-zelle.kal-gewaehlt { border-color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); background: color-mix(in srgb, var(--gold) 24%, var(--grund-2)); opacity: 1; }
 .kal-liste { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1px; overflow: hidden; }
 .kal-liste.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kal-mehr { font-size: .62rem; font-weight: 700; line-height: 14px; text-align: center; color: var(--text-leise); }

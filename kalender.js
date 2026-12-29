@@ -8,6 +8,7 @@ const KAL_VON = 12 * 60, KAL_BIS = 22 * 60;   // so viel zeigt die Woche immer, 
 let kalGrund = 'heute';   // 'heute' oder 'liste': was auf der Seite steht. Beim Wechsel in den Reiter immer „heute“
 let kalStapel = [];       // offene Ansichten im Querformat, die letzte ist zu sehen: { art: 'woche' | 'monat', ab: erster Tag }
 let kalOffen = null;      // das Fenster dazu
+let kalTag = '';          // 0.9.136 (Basti 29.12.): angetippter Tag, für ihn legt „+“ den Termin an
 
 const kalPlus = (iso, tage) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + tage); return isoVon(d); };
 const kalMontag = (iso) => kalPlus(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
@@ -17,7 +18,7 @@ const kalAnfang = (art) => (art === 'woche' ? kalMontag(heuteIso()) : heuteIso()
 /** Knopf in der Karte. von = Lage des Knopfs, daraus wächst das Fenster. */
 function kalenderSicht(art, von) {
   if (art === 'heute' || art === 'liste') { kalGrund = art; kalStapel = []; termineNeuZeichnen(); return; }
-  kalStapel = [{ art, ab: kalAnfang(art) }];
+  kalStapel = [{ art, ab: kalAnfang(art) }]; kalTag = '';
   kalenderZeigen(von);
 }
 
@@ -35,11 +36,13 @@ function kalenderZeigen(von) {
   if (kalOffen) kalOffen.zeichnen(); else kalenderOeffnen(von);
 }
 
+/** Wer Termine anlegt, markiert mit einem Tipp den Tag; für alle anderen öffnet der Tipp weiter die Tagesübersicht. */
+const kalMarkierbar = () => terminArten(letzteTermine.r).length > 0;
 const kalNeuMoeglich = () => terminArten(letzteTermine.r).length > 0 && !letzteTermine.ausGeraet;
 
 /** Woche als Stundenraster. Ist eine Halle gewählt, stehen die anderen Hallen wie im Wochenplaner grau dahinter. */
 function kalWocheHtml(ab) {
-  const nach = termineNachTag(letzteTermine.r), heute = heuteIso();
+  const nach = termineNachTag(letzteTermine.r), heute = heuteIso(), wahl = kalMarkierbar();
   const tage = Array.from({ length: 7 }, (_, i) => { const iso = kalPlus(ab, i); return { iso, liste: nach[iso] || [] }; });
   const zeit = (t) => minuten(t.beginn) != null, ende = (t) => Math.max(minuten(t.beginn) + 30, endeMinuten(t) || minuten(t.beginn) + 90);
   let von = KAL_VON, bis = KAL_BIS;
@@ -55,20 +58,20 @@ function kalWocheHtml(ab) {
   const leiste = (html) => (ganz ? `<div class="kal-ganz">${html}</div>` : '');
   return `<div class="sp-raster kal-woche" style="--stunden:${(bis - von) / 60}"><div class="sp-zeiten"><div class="sp-tag"></div>${leiste('')}<div class="sp-spur">${stunden.join('')}</div></div>${tage.map((w) => {
     const d = new Date(w.iso + 'T12:00:00'), l = w.liste.filter(zeit), vorne = kalenderHalle ? l.filter((t) => terminHalle(t) === kalenderHalle) : l, hinten = kalenderHalle ? l.filter((t) => terminHalle(t) !== kalenderHalle) : [];
-    return `<div class="sp-spalte${w.iso === heute ? ' kal-heute' : ''}" data-iso="${w.iso}"><button type="button" class="sp-tag" data-kal-tag="${w.iso}" aria-label="${esc(datumText(w.iso))} groß zeigen">${WT[d.getDay()]} <b>${d.getDate()}</b></button>
+    return `<div class="sp-spalte${w.iso === heute ? ' kal-heute' : ''}${wahl ? ' kal-waehlbar' : ''}${w.iso === kalTag ? ' kal-gewaehlt' : ''}" data-iso="${w.iso}"><button type="button" class="sp-tag" data-kal-tag="${w.iso}"${wahl ? ` aria-pressed="${w.iso === kalTag}"` : ''} aria-label="${esc(datumText(w.iso))}${wahl ? '' : ' groß zeigen'}">${WT[d.getDay()]} <b>${d.getDate()}</b></button>
         ${leiste(w.liste.filter((t) => !zeit(t)).map((t) => `<a class="kal-balken${terminStand(t)}" href="${terminLink(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</a>`).join(''))}
         <div class="sp-spur">${querBahnen(hinten, ende).map((g) => block(g, true, false)).join('')}${querBahnen(vorne, ende).map((g) => block(g, false, hinten.length > 0)).join('')}</div></div>`;
   }).join('')}</div>`;
 }
 
 function kalMonatHtml(ab) {
-  const nach = termineNachTag(letzteTermine.r), heute = heuteIso(), naechster = kalMonatPlus(ab, 1), wochen = [];
+  const nach = termineNachTag(letzteTermine.r), heute = heuteIso(), wahl = kalMarkierbar(), naechster = kalMonatPlus(ab, 1), wochen = [];
   for (let mo = kalMontag(ab); mo < naechster; mo = kalPlus(mo, 7)) wochen.push(mo);
   return `<div class="kal-monat" style="--wochen:${wochen.length}"><div class="kal-kopfzelle">KW</div>${SP_TAGE.map((t) => `<div class="kal-kopfzelle">${t.slice(0, 2)}</div>`).join('')}${wochen.map((mo) => {
     const nr = kw(new Date(mo + 'T12:00:00'));
     return `<button type="button" class="kal-kw" data-kal-kw="${mo}" aria-label="Kalenderwoche ${nr} öffnen">${nr}</button>${Array.from({ length: 7 }, (_, i) => {
       const iso = kalPlus(mo, i), liste = nach[iso] || [];
-      return `<button type="button" class="kal-zelle${iso < ab || iso >= naechster ? ' fremd' : ''}${iso === heute ? ' kal-heute' : ''}" data-kal-tag="${iso}" aria-label="${esc(datumText(iso))}, ${liste.length === 1 ? '1 Termin' : liste.length + ' Termine'}"><b>${Number(iso.slice(8))}</b><span class="kal-liste">${liste.map((t) =>
+      return `<button type="button" class="kal-zelle${iso < ab || iso >= naechster ? ' fremd' : ''}${iso === heute ? ' kal-heute' : ''}${iso === kalTag ? ' kal-gewaehlt' : ''}" data-kal-tag="${iso}"${wahl ? ` aria-pressed="${iso === kalTag}"` : ''} aria-label="${esc(datumText(iso))}, ${liste.length === 1 ? '1 Termin' : liste.length + ' Termine'}"><b>${Number(iso.slice(8))}</b><span class="kal-liste">${liste.map((t) =>
         `<span class="kal-balken${terminStand(t)}" data-termin="${esc(t.id)}"${hallenAttr(t)} style="--farbe:${kaderFarbe(t)}">${esc(t.training)}</span>`).join('')}</span></button>`;
     }).join('')}`;
   }).join('')}</div>`;
@@ -125,10 +128,12 @@ function kalenderOeffnen(von) {
     const [vor, nach] = d.querySelectorAll('[data-kal-blaettern]'); vor.disabled = s.ab <= saison.von; nach.disabled = bis >= saison.bis && bis >= (r.bis || '');
     vor.setAttribute('aria-label', woche ? 'Vorige Woche' : 'Voriger Monat'); nach.setAttribute('aria-label', woche ? 'Nächste Woche' : 'Nächster Monat');
     d.querySelector('[data-kal-neu]').hidden = !kalNeuMoeglich();
+    if (kalTag && (kalTag < kalMontag(s.ab) || kalTag > kalPlus(kalMontag(bis), 6))) kalTag = '';   // nicht mehr zu sehen: nicht heimlich vorauswählen
     fuellen(mitte, s);
     hallenStellen(fl);
     mitte.querySelectorAll('a[data-termin]').forEach((el) => langerDruck(el, () => { const t = alleTermine(letzteTermine.r).find((x) => x.id === el.dataset.termin); if (t) zoomen(datumText(t.datum), [t]); }));
     mitte.querySelectorAll('[data-kal-tag]').forEach((el) => langerDruck(el, () => tagZoomen(el.dataset.kalTag)));
+    mitte.querySelectorAll('.sp-spalte .sp-spur').forEach((el) => langerDruck(el, () => { if (!maske) tagZoomen(el.parentElement.dataset.iso); }));   // freie Fläche; auf einem Training hat schon das Training geöffnet
   };
   /** Geladen sind zuerst nur 14 Tage zurück und 70 voraus: Zeigt die Ansicht mehr, die ganze Saison nachholen. */
   const decken = () => {
@@ -196,6 +201,12 @@ function kalenderOeffnen(von) {
   };
   const tagZoomen = (iso) => zoomen(datumText(iso), termineNachTag(letzteTermine.r)[iso] || []);
 
+  /** Tag markieren, nochmal tippen hebt es auf. */
+  const markieren = (iso) => {
+    kalTag = kalTag === iso ? '' : iso;
+    mitte.querySelectorAll('[data-kal-tag]').forEach((el) => { const an = el.dataset.kalTag === kalTag; (el.closest('.sp-spalte') || el).classList.toggle('kal-gewaehlt', an); el.setAttribute('aria-pressed', an); });
+  };
+
   const zurueck = () => {
     if (maske) { maskeZu(); return; }
     wischenWeg();
@@ -205,15 +216,17 @@ function kalenderOeffnen(von) {
   fl.addEventListener('click', (e) => {
     if (e.target === maske || e.target.closest('[data-m-zu]')) { maskeZu(); return; }
     if (e.target.closest('a[href]')) { listenScroll = window.scrollY; return; }   // in den Termin; seiteZeichnen schließt das Fenster
-    const k = e.target.closest('button'), s = jetzt(); if (!k) return;
+    const k = e.target.closest('button'), s = jetzt(), spur = !maske && !k && e.target.closest('.sp-spalte .sp-spur');
+    if (spur && kalMarkierbar()) markieren(spur.parentElement.dataset.iso);
+    if (!k) return;
     if (k.dataset.kalZurueck !== undefined) zurueck();
     else if (k.dataset.kalenderHalle) { kalenderHalle = kalenderHalle === k.dataset.kalenderHalle ? '' : k.dataset.kalenderHalle; zeichnen(); }
     else if (k.dataset.kalBlaettern) { s.ab = daneben(s, Number(k.dataset.kalBlaettern)); neu(); }
     else if (k.dataset.kalHeute !== undefined) { s.ab = kalAnfang(s.art); neu(); }
-    else if (k.dataset.kalNeu !== undefined) terminArtDialog(letzteTermine.r, '');   // Tag bleibt leer, damit niemand aus Versehen den falschen nimmt
+    else if (k.dataset.kalNeu !== undefined) terminArtDialog(letzteTermine.r, kalTag);   // ohne markierten Tag bleibt das Datum leer, damit niemand aus Versehen den falschen nimmt
     else if (k.classList.contains('sp-drehen')) quer.drehen();
     else if (k.dataset.kalKw) { kalStapel.push({ art: 'woche', ab: k.dataset.kalKw }); neu(); }
-    else if (k.dataset.kalTag) tagZoomen(k.dataset.kalTag);
+    else if (k.dataset.kalTag) { if (kalMarkierbar()) markieren(k.dataset.kalTag); else tagZoomen(k.dataset.kalTag); }
   });
   d.addEventListener('cancel', (e) => { e.preventDefault(); zurueck(); });
   const groesse = () => { wischenWeg(); if (jetzt()) zeichnen(); };
