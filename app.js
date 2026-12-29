@@ -1256,6 +1256,7 @@ const IKON = {   // steht vor starten(), weil Seiten aus dem Gerätespeicher sof
   zitat: '<path d="M5 8h5v5H7l-1 4M14 8h5v5h-3l-1 4"/>',
   linie: '<path d="M3 12h18M7 7h10M7 17h10" opacity=".9"/>',
   radieren: '<path d="M4 7V5h12v2M10 5 7 19M5 19h6M15 13l6 6M21 13l-6 6"/>',
+  drehen: '<path d="M20 11a8 8 0 0 0-14.3-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4l1.7-2"/><path d="M20 20v-5h-5"/>',   // 0.9.131
   rueck: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   vor: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'
 };

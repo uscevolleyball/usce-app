@@ -54,8 +54,19 @@ function saisonZeichnen() {
 
 // ── Speichern: sofort zeigen, dahinter nacheinander speichern ──
 
-function spSpeichern(neu, art) {   // art: '' ändern, 'neu', 'weg'
+// Zurück und Vorwärts im Planer: je Änderung der Block davor und danach (null = gab es nicht). Gilt, solange der Planer offen ist.
+let spZurueck = [], spVor = [];
+function spSchritt(zurueck) {
+  const s = (zurueck ? spZurueck : spVor).pop(); if (!s) return;
+  (zurueck ? spVor : spZurueck).push(s);
+  const ziel = zurueck ? s.vor : s.nach, da = spDaten.bloecke.some((x) => x.id === s.id);
+  if (ziel && ziel.tag) spHalle = ziel.halle; else if (ziel) spLagerZu = false;   // die Änderung soll man sehen
+  if (ziel) spSpeichern(Object.assign({}, ziel), da ? '' : 'neu', true); else if (da) spSpeichern(spDaten.bloecke.find((x) => x.id === s.id), 'weg', true);
+}
+
+function spSpeichern(neu, art, schritt) {   // art: '' ändern, 'neu', 'weg'; schritt: kommt von Zurück/Vorwärts
   const alt = spDaten.bloecke.find((x) => x.id === neu.id), i = spDaten.bloecke.indexOf(alt);
+  if (!schritt) { spZurueck.push({ id: neu.id, vor: alt ? Object.assign({}, alt) : null, nach: art === 'weg' ? null : Object.assign({}, neu) }); spVor = []; }
   if (art === 'weg') spDaten.bloecke.splice(i, 1); else if (alt) spDaten.bloecke[i] = neu; else spDaten.bloecke.push(neu);
   spDaten.gespeichert = true; spUnterwegs++;
   if (spPlaner) spPlaner.zeichnen();
@@ -65,6 +76,7 @@ function spSpeichern(neu, art) {   // art: '' ändern, 'neu', 'weg'
     if (r.fehler === 'SITZUNG') { if (spPlaner) spPlaner.zu(); sitzungBeenden(r.text); return; }
     if (r.ok) { const k = spDaten.bloecke.findIndex((x) => x === neu); if (k >= 0 && r.block) spDaten.bloecke[k] = r.block; }   // nur, wenn inzwischen nichts Neueres da ist
     else {
+      spZurueck = spZurueck.filter((s) => s.id !== neu.id); spVor = spVor.filter((s) => s.id !== neu.id);   // die Schritte dieses Blocks stimmen nicht mehr
       const k = spDaten.bloecke.findIndex((x) => x.id === neu.id);
       if (k >= 0 && spDaten.bloecke[k] !== neu) { /* schon wieder geändert */ } else { if (k >= 0) spDaten.bloecke.splice(k, 1); if (alt) spDaten.bloecke.push(alt); }
       spMelden('Nicht gespeichert: ' + (r.text || 'Bitte Internet prüfen und noch einmal versuchen.'), true);
@@ -92,12 +104,14 @@ function spOeffnen(von) {
   d.className = 'sp-dialog'; d.setAttribute('aria-label', 'Wochenplan ' + spDaten.saison.kurz);
   d.innerHTML = `<div class="sp-flaeche"><header class="sp-kopf"><strong class="sp-titel">Saison ${esc(spDaten.saison.kurz)}</strong>
         <div class="sp-hallen" role="group" aria-label="Halle">${spDaten.hallen.map((h) => `<button type="button" data-sp-halle="${esc(h.halle)}" aria-label="${esc(h.name)}">${esc(h.halle)}</button>`).join('')}</div>
-        <button type="button" class="sp-rund sp-plus" aria-label="Block hinzufügen">${ikon('plus', 20)}</button>
-        <button type="button" class="sp-rund sp-drehen" aria-label="Anzeige um 180 Grad drehen">${ikon('rueck', 18)}</button>
-        <button type="button" class="sp-rund sp-zu" aria-label="Wochenplan schließen">✕</button></header>
+        <div class="sp-werkzeug"><button type="button" class="sp-rund sp-plus" aria-label="Block hinzufügen">${ikon('plus', 20)}</button>
+          <button type="button" class="sp-rund sp-zurueck" aria-label="Zurück: letzte Änderung rückgängig machen">${ikon('rueck', 18)}</button>
+          <button type="button" class="sp-rund sp-vor" aria-label="Vorwärts: Änderung wiederholen">${ikon('vor', 18)}</button>
+          <button type="button" class="sp-rund sp-drehen" aria-label="Anzeige um 180 Grad drehen">${ikon('drehen', 18)}</button>
+          <button type="button" class="sp-rund sp-zu" aria-label="Wochenplan schließen">✕</button></div></header>
       <div class="sp-mitte"><div class="sp-raster"></div><div class="sp-seite"><button type="button" class="sp-griff"></button><div class="sp-lager"></div></div></div>
       <p class="sp-meldung" role="status" aria-live="polite" hidden></p></div>`;
-  document.body.appendChild(d);
+  document.body.appendChild(d); spZurueck = []; spVor = [];
   const fl = d.querySelector('.sp-flaeche'), raster = d.querySelector('.sp-raster'), lager = d.querySelector('.sp-lager'), seite = d.querySelector('.sp-seite'), griff = d.querySelector('.sp-griff'), meld = d.querySelector('.sp-meldung');
   let rot = 0, zug = null, uhr = 0, warten = false, maske = null, gezogen = false;   // gezogen: Der Klick nach dem Loslassen zählt nicht
   const darf = () => spDaten.darf && spFrisch;
@@ -108,7 +122,7 @@ function spOeffnen(von) {
     rot = w > h ? 0 : spLage;
     fl.style.width = (rot ? h : w) + 'px'; fl.style.height = (rot ? w : h) + 'px';
     fl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
-    d.dataset.rot = rot;
+    d.dataset.rot = rot; fl.classList.toggle('sp-schmal', (rot ? h : w) < 660);
   };
   /** Bildschirmpunkt → Punkt in der gedrehten Fläche. */
   const lokal = (x, y) => (rot === 90 ? [y, window.innerWidth - x] : rot === -90 ? [window.innerHeight - y, x] : [x, y]);
@@ -156,6 +170,7 @@ function spOeffnen(von) {
     griff.dataset.zahl = spLagerZu && frei.length ? frei.length : '';
     d.querySelectorAll('[data-sp-halle]').forEach((k) => { const an = k.dataset.spHalle === spHalle; k.classList.toggle('aktiv', an); k.setAttribute('aria-pressed', String(an)); });
     d.querySelector('.sp-plus').hidden = !spDaten.darf; d.querySelector('.sp-plus').disabled = !darf();
+    [['.sp-zurueck', spZurueck], ['.sp-vor', spVor]].forEach(([k, l]) => { d.querySelector(k).hidden = !spDaten.darf; d.querySelector(k).disabled = !darf() || !l.length; });
   };
   const melden = (text, fehler) => { meld.textContent = text; meld.hidden = false; meld.classList.toggle('fehler', !!fehler); clearTimeout(melden.uhr); melden.uhr = setTimeout(() => { meld.hidden = true; }, fehler ? 9000 : 4500); };
 
@@ -292,11 +307,17 @@ function spOeffnen(von) {
     else if (k.classList.contains('sp-zu')) zu();
     else if (k.classList.contains('sp-griff')) { spLagerZu = !spLagerZu; zeichnen(); }
     else if (k.classList.contains('sp-plus')) hinzu();
+    else if (k.classList.contains('sp-zurueck')) spSchritt(true);
+    else if (k.classList.contains('sp-vor')) spSchritt(false);
     else if (k.classList.contains('sp-drehen')) {
       spLage = -spLage; stellen();
       // iPhone mit Ausrichtungssperre: Der Lagesensor braucht eine Erlaubnis nach einem Tipp. Ohne sie bleibt dieser Knopf.
       const S = window.DeviceOrientationEvent; if (S && S.requestPermission && !spOeffnen.gefragt) { spOeffnen.gefragt = true; S.requestPermission().catch(() => {}); }
     } else if (k.dataset.sp) { const x = spDaten.bloecke.find((y) => y.id === k.dataset.sp); if (x && darf()) bearbeiten(x); else if (x) melden(spDaten.darf ? 'Der Plan wird noch geladen …' : 'Den Plan ändert nur der Obmann.'); }
+  });
+  d.addEventListener('keydown', (e) => {   // am Computer: Strg+Z, Strg+Y
+    const t = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || maske || zug || !darf() || !['z', 'y'].includes(t)) return;
+    e.preventDefault(); spSchritt(t === 'z' && !e.shiftKey);
   });
   d.addEventListener('cancel', (e) => { e.preventDefault(); if (zug) ablegen(false); else if (maske) maskeZu(); else zu(); });
   window.addEventListener('resize', stellen); window.addEventListener('deviceorientation', sensor); window.addEventListener('hashchange', zu);

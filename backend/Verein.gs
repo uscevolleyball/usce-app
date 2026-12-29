@@ -8650,6 +8650,7 @@ function appSaisonBlock_(b, a) {
     if (!neu.training) return appFehler_('EINGABE', 'Bitte einen Namen angeben.');
     if (neu.art === 'Training' && x.haupt !== undefined) {
       neu.haupt = appListe_(appText_(x.haupt, 200)).slice(0, 4).join(', ');
+      ['zweit', 'ersatz', 'assi1', 'assi2'].forEach(function (f) { if (x[f] !== undefined) neu[f] = appListe_(appText_(x[f], 200)).slice(0, 4).join(', '); });   // „Zurück“ im Planer bringt auch diese wieder
       var wer = appListe_(neu.haupt).map(appNorm_); ['zweit', 'ersatz', 'assi1', 'assi2'].forEach(function (f) { neu[f] = appListe_(neu[f]).filter(function (p) { return wer.indexOf(appNorm_(p)) < 0; }).join(', '); });   // niemand doppelt
     }
     neu.haupt = neu.haupt || '';

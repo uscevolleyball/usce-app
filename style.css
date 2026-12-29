@@ -2630,8 +2630,10 @@ details.mg-weitere { border: 0; padding: 0; }
 .sp-dialog[data-rot="-90"] .sp-flaeche { padding: 4px max(6px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom)); }
 .sp-weich { transition: transform .35s cubic-bezier(.3, .8, .3, 1); }
 @media (prefers-reduced-motion: reduce) { .sp-weich { transition: none; } }
-.sp-kopf { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; }
-.sp-titel { flex: 1; padding-left: 8px; color: var(--gold); white-space: nowrap; font-size: .95rem; }
+.sp-kopf { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; height: 44px; }
+.sp-werkzeug { display: flex; justify-content: flex-end; gap: 6px; }
+.sp-schmal .sp-hallen { gap: 4px; } .sp-schmal .sp-hallen button { min-width: 0; padding: 0 10px; } .sp-schmal .sp-werkzeug { gap: 4px; } .sp-schmal .sp-werkzeug .sp-rund { width: 34px; height: 34px; }
+.sp-titel { padding-left: 8px; color: var(--gold); white-space: nowrap; font-size: .95rem; }
 .sp-hallen { display: flex; gap: 6px; }
 .sp-hallen button, .sp-wahl button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rand); font: inherit; font-size: .88rem; font-weight: 600; color: var(--text); background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 50%, rgba(255,255,255,.07)); cursor: pointer; touch-action: manipulation; }
 .sp-hallen button { min-width: 64px; }
