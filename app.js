@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.139';
+const APP_VERSION = '0.9.140';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -4869,9 +4869,10 @@ function anmeldeFormular(ziel, r, selbst) {
       </fieldset>
       <label>Gruppe<input name="gruppe" readonly value="${esc((r.kader || []).join(', ') || 'wird vom Trainer zugeordnet')}"></label>
       <label>Bisheriger Verein / Erfahrung (optional)<input name="erfahrung" maxlength="120"></label>
-      <fieldset class="hallen-wahl"><legend>Fotos</legend>
-        <label class="auswahl"><input type="radio" name="foto" value="ja" checked> Fotos vom Training/Turnier dürfen veröffentlicht werden</label>
-        <label class="auswahl"><input type="radio" name="foto" value="nein"> Keine Fotos veröffentlichen</label></fieldset>
+      <fieldset class="hallen-wahl" id="anmFoto"><legend>Fotos (bitte auswählen)</legend>
+        <label class="auswahl"><input type="radio" name="foto" value="ja"> Ja, ich willige ein: Fotos vom Training und von Turnieren dürfen veröffentlicht werden (z. B. Instagram, Vereinsberichte)</label>
+        <label class="auswahl"><input type="radio" name="foto" value="nein"> Nein, keine Fotos veröffentlichen</label>
+        <p class="hinweis klein">Freiwillig. Die Einwilligung kannst du jederzeit per E-Mail an den Verein widerrufen.</p></fieldset>
       <label class="auswahl"><input type="checkbox" name="regeln" required> Trainingsregeln gelesen und akzeptiert</label>
       <label class="auswahl"><input type="checkbox" name="gesundheit" required> Hinweise zu Gesundheit und Aufsicht zur Kenntnis genommen</label>
       <label class="auswahl"><input type="checkbox" name="verbindlich" required> Ich melde mich verbindlich beim USC Eugendorf Volleyball an</label>
@@ -4893,6 +4894,7 @@ function anmeldeFormular(ziel, r, selbst) {
     if (alter === null) return fehler('Geburtsdatum bitte als TT.MM.JJJJ.');
     if (!f.strasse.value.trim() || !f.plz.value.trim() || !f.ort.value.trim()) return fehler('Bitte die Adresse vollständig eingeben.');
     if (kind && !f.eltern.value.trim()) return fehler('Bitte den Namen einer/eines Erziehungsberechtigten eingeben.');
+    if (!f.querySelector('input[name=foto]:checked')) return fehler('Bitte bei Fotos „Ja“ oder „Nein“ auswählen.');
     if (!f.regeln.checked || !f.gesundheit.checked || !f.verbindlich.checked) return fehler('Bitte die drei Bestätigungen ankreuzen.');
     if (istGast(benutzer) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kind ? (f.elternMail.value.trim() || f.email.value.trim()) : f.email.value.trim())) return fehler('Bitte eine E-Mail-Adresse angeben – damit meldest du dich künftig in der App an.');
     const png = sig.png();
