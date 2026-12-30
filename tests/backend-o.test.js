@@ -234,3 +234,33 @@ assert.ok(TM.z.some(z => z && String(z[0]).startsWith(isoD(vorVor))), 'Termin wi
 assert.ok(ZS.z.some(z => z && String(z[0]).startsWith(isoD(vorVor))), 'Zusage wieder da');
 assert.strictEqual(A['Termine'].z.slice(2).filter(z => z && z[0]).length, 0, 'Archiv leer');
 console.log('0.9.38 Archiv: alle Prüfungen bestanden');
+
+// 0.9.141: Zu-/Absagen, Chat und Fahrten nach 1 Jahr löschen (Obmann-Datei, Archiv, Sicherung vom Saisonwechsel)
+{
+  const h = ctx.appHeute_(), g = ctx.appLoeschGrenze_(h), tag = n => { const p = g.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2] + n); };
+  const alt = isoD(tag(-1)), rand = isoD(tag(0)), neu = isoD(tag(1));
+  assert.strictEqual(ctx.appLoeschGrenze_(new Date(2027, 11, 30)), '2026-12-30');
+  const tabs = () => ({
+    'App-Zusagen': blatt([T, K, [alt + '_A_1800', tag(-1)], [rand + '_A_1800', tag(0)], [alt + '_B_1800', ''], ['ohne', ''], [neu + '_A_1800', tag(1)]]),
+    'App-Chat': blatt([T, K, [alt + '_A_1800', new Date(), 'N', 'e', 'weg'], [neu + '_A_1800', tag(1), 'N', 'e', 'bleibt'], ['X1', tag(-5), 'N', 'e', 'weg']]),
+    'App-Fahrten': blatt([T, K, ['F1', alt + '_A_1800'], ['F2', neu + '_A_1800']]),
+    'Termine': blatt([T, K, [alt + '_A_1800', tag(-1)]]),
+  });
+  const quelle = dateien['19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc'] || obmann, j = ctx.appSaisonJahr_(h);
+  Object.assign(quelle, tabs()); Object.assign(dateien['ARCHIV1'], tabs()); dateien['SICH1'] = tabs();
+  props['SAISON_' + j] = JSON.stringify({ obm: 'SICH1' }); vm.runInContext('APP_MEMO = {}', ctx);
+  const ids = b => b.z.slice(2).filter(z => z && z[0]).map(z => z[0]);
+  let r = JSON.parse(JSON.stringify(ctx.AppLoeschVorschau()));
+  assert.strictEqual(r.gesamt, 15, JSON.stringify(r)); assert.strictEqual(ids(dateien['ARCHIV1']['App-Zusagen']).length, 5, 'Vorschau löscht nichts');
+  r = JSON.parse(JSON.stringify(ctx.appAlteDatenLoeschen_(false)));
+  assert.strictEqual(r.gesamt, 15, JSON.stringify(r)); assert.ok(!Object.values(r.dateien).some(e => e.fehler), JSON.stringify(r));
+  [quelle, dateien['ARCHIV1'], dateien['SICH1']].forEach(d => {
+    assert.deepStrictEqual(ids(d['App-Zusagen']), [rand + '_A_1800', 'ohne', neu + '_A_1800'], 'genau 1 Jahr alt und ohne Datum bleiben');
+    assert.deepStrictEqual(ids(d['App-Chat']), [neu + '_A_1800']);
+    assert.deepStrictEqual(ids(d['App-Fahrten']), ['F2']);
+    assert.strictEqual(ids(d['Termine']).length, 1, 'Termine bleiben');
+    assert.strictEqual(d['App-Chat'].z[0][0], 'Titel', 'Kopf bleibt');
+  });
+  assert.strictEqual(ctx.appAlteDatenLoeschen_(false).gesamt, 0, 'zweiter Lauf: nichts mehr');
+  console.log('0.9.141 Löschen nach 1 Jahr: alle Prüfungen bestanden');
+}
