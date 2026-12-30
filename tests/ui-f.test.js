@@ -122,11 +122,16 @@ async function testPdf() {
     await page.$eval('#anmSig', e => e.scrollIntoView({ block: 'center' }));
     const box = await (await page.$('#anmSig')).boundingBox();
     await page.mouse.move(box.x + 20, box.y + 40); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 90, { steps: 8 }); await page.mouse.move(box.x + 200, box.y + 30, { steps: 8 }); await page.mouse.up();
+    ok(!(await page.$('#formAnmeldung input[name=foto]:checked')), name + ': Foto-Einwilligung nicht vorausgewählt');
+    await page.click('#formAnmeldung button[type=submit]');
+    await page.waitForTimeout(300);
+    ok(/Fotos/.test(await page.textContent('#formAnmeldung .meldung')) && !aufrufe.some(a => a.aktion === 'anmeldungAnlegen'), name + ': ohne Foto-Auswahl keine Anmeldung');
+    await page.check('#formAnmeldung input[name=foto][value=ja]');
     await page.screenshot({ path: `${OUT}/f-${name}-anmeldung.png`, fullPage: true });
     await page.click('#formAnmeldung button[type=submit]');
     await page.waitForSelector('text=ist beim Obmann', { timeout: 20000 });
     const an = aufrufe.find(a => a.aktion === 'anmeldungAnlegen');
-    ok(an && an.selbst && /^JVBER/.test(an.pdf) && /Erziehungsberechtigt: Eva Neu/.test(an.notiz) && an.kader.join() === 'Kleinfeld', name + ': Anmeldung mit PDF + Notiz gesendet');
+    ok(an && an.selbst && /^JVBER/.test(an.pdf) && /Erziehungsberechtigt: Eva Neu/.test(an.notiz) && /Foto-Veröffentlichung: JA/.test(an.notiz) && an.kader.join() === 'Kleinfeld', name + ': Anmeldung mit PDF + Notiz gesendet');
 
     // 3) Trainer:in: QR-Einladung + Probe-Liste (Kader-Seite)
     ich = B;

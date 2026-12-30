@@ -99,6 +99,7 @@ const termin = (id, n, antwort) => ({ id, datum: iso(n), tag: 'Mo', beginn: '18:
     await page.fill('#formAnmeldung input[name=strasse]', 'Weg 9'); await page.fill('#formAnmeldung input[name=plz]', '5301'); await page.fill('#formAnmeldung input[name=ort]', 'Eugendorf');
     await page.fill('#formAnmeldung input[name=eltern]', 'Eva Gast');
     for (const n of ['regeln', 'gesundheit', 'verbindlich']) await page.check(`#formAnmeldung input[name=${n}]`);
+    await page.check('#formAnmeldung input[name=foto][value=nein]');
     const c = await page.$('#anmSig'); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();
     await page.mouse.move(bb.x + 20, bb.y + 20); await page.mouse.down(); await page.mouse.move(bb.x + 120, bb.y + 50, { steps: 8 }); await page.mouse.up();
     await page.click('#formAnmeldung button[type=submit]');
