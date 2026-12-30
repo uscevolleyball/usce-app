@@ -77,6 +77,7 @@ function AppTaeglich() {
   try { r.saisonArchiv = appSaisonArchiv_(); } catch (x) { console.error('Saison-Archiv: ' + (x && x.message || x)); }   // 0.9.131
   try { appSaisonAusloeser_(); } catch (x) { console.error('Saison-Auslöser: ' + (x && x.message || x)); }   // 0.9.131
   try { r.praeErinnert = appPraeErinnern_(); } catch (x) { console.error('PRAE-Erinnerung: ' + (x && x.message || x)); }   // 0.9.47
+  try { r.geloescht = appAlteDatenLoeschen_(false).gesamt; } catch (x) { console.error('Alte Daten löschen: ' + (x && x.message || x)); }   // 0.9.141
   Logger.log(JSON.stringify(r));
   return r;
 }
@@ -7315,7 +7316,9 @@ function appArchivieren_(vorschau, heute) {
       if (vorschau || !raus.length) return;
       // 1. ins Archiv anhängen …
       var t = appArchivTab_(a, s, sp.tab), zeilen = raus.map(function (i) { return w[i]; });
-      t.getRange(Math.max(t.getLastRow(), APP.R0 - 1) + 1, 1, zeilen.length, sp2).setValues(zeilen);
+      var ab = Math.max(t.getLastRow(), APP.R0 - 1) + 1, fehlt = ab + zeilen.length - 1 - t.getMaxRows();
+      if (fehlt > 0) t.insertRowsAfter(t.getMaxRows(), fehlt);   // 0.9.141: neue Tabs haben nur 1000 Zeilen
+      t.getRange(ab, 1, zeilen.length, sp2).setValues(zeilen);
       SpreadsheetApp.flush();
       // 2. … dann aus der Obmann-Datei entfernen
       if (sp.loeschen) {
@@ -7339,6 +7342,69 @@ function appArchivieren_(vorschau, heute) {
   } finally {
     if (!vorschau) lock.releaseLock();
   }
+  return out;
+}
+
+// ── 0.9.141 (Basti 30.12.2026): Zu-/Absagen, Chat und Fahrgemeinschaften nach 1 Jahr endgültig löschen ──
+// Läuft täglich in AppTaeglich: in der Obmann-Datei, in „USCE App Archiv“ und in den Sicherungen der Obmann-Datei vom Saisonwechsel.
+// Es zählt das Datum des Termins (Termin-ID), ohne Datum der Zeitpunkt des Eintrags; Zeilen ganz ohne Datum bleiben stehen.
+// Die Frist steht in der Datenschutzerklärung (Punkt 6). Saison-Auswertungen reichen höchstens bis zum letzten 1. September zurück und bleiben vollständig.
+// AppLoeschVorschau – zählt nur, löscht nichts
+var APP_LOESCH_TABS = [
+  { tab: 'App-Zusagen', datum: [1, 0] },
+  { tab: 'App-Chat', datum: [0, 1] },
+  { tab: 'App-Fahrten', datum: [1, 11] }
+];
+
+function AppLoeschVorschau() { var r = appAlteDatenLoeschen_(true); Logger.log(JSON.stringify(r, null, 1)); return r; }
+
+/** Heute vor einem Jahr (ISO): Alles davor wird gelöscht. */
+function appLoeschGrenze_(heute) {
+  heute = heute || appHeute_();
+  return appIso_(new Date(heute.getFullYear() - 1, heute.getMonth(), heute.getDate()));
+}
+
+/** Dateien mit diesen Tabs: Obmann-Datei, Archiv, Sicherungen der letzten zwei Saisonwechsel (ältere sind dann schon geleert). */
+function appLoeschDateien_(heute) {
+  var l = [{ name: 'Obmann-Datei', id: APP.OBMANN_ID }], archiv = PropertiesService.getScriptProperties().getProperty('ARCHIV_ID'), j = appSaisonJahr_(heute);
+  if (archiv) l.push({ name: 'Archiv', id: archiv });
+  [j, j - 1].forEach(function (x) { var id = appSaisonStand_(x).obm; if (id && id !== APP.OBMANN_ID) l.push({ name: 'Sicherung ' + x, id: id }); });
+  return l;
+}
+
+function appAlteDatenLoeschen_(vorschau, heute) {
+  heute = heute || appHeute_();
+  var grenze = appLoeschGrenze_(heute), out = { vorschau: !!vorschau, vor: grenze, gesamt: 0, dateien: {} }, lock = LockService.getScriptLock();
+  if (!vorschau) lock.waitLock(30000);
+  try {
+    appLoeschDateien_(heute).forEach(function (f) {
+      var e = out.dateien[f.name] = {};
+      try {
+        var d = SpreadsheetApp.openById(f.id);
+        APP_LOESCH_TABS.forEach(function (sp) {
+          var s = d.getSheetByName(sp.tab), n = s ? s.getLastRow() - APP.R0 + 1 : 0, laeufe = [], zahl = 0;
+          if (n < 1) return;
+          s.getRange(APP.R0, 1, n, Math.max.apply(null, sp.datum) + 1).getValues().forEach(function (z, i) {
+            var iso = '';
+            sp.datum.some(function (c) { iso = appArchivIso_(z[c]); return !!iso; });
+            if (!iso || iso >= grenze) return;
+            var l = laeufe[laeufe.length - 1]; zahl++;
+            if (l && l[0] + l[1] === i) l[1]++; else laeufe.push([i, 1]);
+          });
+          e[sp.tab] = zahl; out.gesamt += zahl;
+          if (vorschau || !zahl) return;
+          if (s.getMaxRows() - zahl < APP.R0) s.insertRowsAfter(s.getMaxRows(), 1);   // Google lässt nicht alle Zeilen unter dem fixierten Kopf löschen
+          laeufe.reverse().forEach(function (l) { s.deleteRows(APP.R0 + l[0], l[1]); });
+        });
+      } catch (x) { e.fehler = String(x && x.message || x); console.error('Alte Daten löschen, ' + f.name + ': ' + e.fehler); }   // die anderen Dateien trotzdem
+    });
+    if (!vorschau && out.gesamt) {
+      SpreadsheetApp.flush();
+      var g = Date.now() + '-geloescht';
+      CacheService.getScriptCache().putAll({ gen: g, bgen: g, pfgen: g }, 21600);
+      APP_MEMO = {};
+    }
+  } finally { if (!vorschau) lock.releaseLock(); }
   return out;
 }
 
