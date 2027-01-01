@@ -618,6 +618,7 @@ function storyOeffnen(l, danach) {
   const sicht = () => (document.hidden ? halt() : lauf()), schliessen = () => d.close();
   document.addEventListener('visibilitychange', sicht); window.addEventListener('hashchange', schliessen);
   d.addEventListener('close', () => { clearTimeout(uhr); document.removeEventListener('visibilitychange', sicht); window.removeEventListener('hashchange', schliessen); d.remove(); danach(); });
-  d.showModal();
+  d.tabIndex = -1; d.showModal();
+  d.focus();   // 0.9.147: sonst fokussiert showModal die Tippfläche „zurück“, am iPhone mit Goldrahmen mitten im Bild
   zeige(i);
 }
