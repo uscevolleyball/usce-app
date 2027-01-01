@@ -823,13 +823,13 @@ const NEU_IN = [
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
   { version: '0.9.142', woche: '2026-12-28', punkte: [
-    { kapitel: 'trainer', text: 'Eigene Trainings ändern: Als Haupttrainer:in tippst du im Termin auf ✏️ und änderst Ort oder Uhrzeit, nur für diesen Tag oder für alle künftigen. Bezahlte Kader und Serien bestätigt der Obmann.', thema: 't-ferien' },
-    { kapitel: 'obmann', text: 'Anmeldeformular: Bei „Fotos“ ist nichts mehr vorausgewählt. Wer sich anmeldet, muss Ja oder Nein selbst antippen, erst dann zählt die Einwilligung.', thema: 'o-einladen' },
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
+    { kapitel: 'trainer', text: 'Eigene Trainings ändern: Als Haupttrainer:in tippst du im Termin auf ✏️ und änderst Ort oder Uhrzeit, nur für diesen Tag oder für alle künftigen. Bezahlte Kader und Serien bestätigt der Obmann.', thema: 't-ferien' },
     { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
+    { kapitel: 'obmann', text: 'Anmeldeformular: Bei „Fotos“ ist nichts mehr vorausgewählt. Wer sich anmeldet, muss Ja oder Nein selbst antippen, erst dann zählt die Einwilligung.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Neu in der App: Meldet sich jemand zum ersten Mal an, steht das 7 Tage lang in deinen News auf Start, je Tag ein Eintrag mit Namen und Kader.', thema: 'o-news' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }
   ] },
