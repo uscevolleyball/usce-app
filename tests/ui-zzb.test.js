@@ -41,6 +41,8 @@ const NEWS = POSTS.map((p) => ({ id: 'IG|' + p.id, art: 'insta', titel: 'Neu auf
     await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/zzb-${t}-start.png` });
     await page.click('.story-kreis'); await page.waitForSelector('.story-bild:not([hidden])');
     ok(await page.evaluate(() => { const d = document.querySelector('.story-dialog').getBoundingClientRect(); return d.left === 0 && d.top === 0 && d.width === innerWidth && d.height === innerHeight; }), t + ': öffnet im Vollbild');
+    // 0.9.147: Safari zeigt den Fokusrahmen auch beim automatischen Fokus – auf den Tippflächen läge er mitten im Bild
+    ok(await page.evaluate(() => document.activeElement.className === 'story-dialog' && getComputedStyle(document.activeElement).outlineStyle === 'none'), t + ': beim Öffnen kein Rahmen im Bild');
     ok(await page.textContent('.story-zeit') === 'vor 7 Std.' && await page.getAttribute('.story-unten a', 'href') === link(1) && await page.textContent('.story-unten a') === 'Auf Instagram ansehen', t + ': Zeit und Link');
     await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/zzb-${t}-story.png` });
     const { width: b, height: h } = page.viewportSize(), jetzt = () => page.$$eval('.story-balken i', (l) => l.map((x) => x.className || '-').join());
@@ -57,6 +59,9 @@ const NEWS = POSTS.map((p) => ({ id: 'IG|' + p.id, art: 'insta', titel: 'Neu auf
     ok(await page.$('.story-kreis:not(.neu)') && await page.textContent('.story-name') === 'Story', t + ': nach der letzten zu, Ring grau');
     ok(aufrufe.filter((a) => a.aktion === 'instaBild' && a.id === '1').length === 1, t + ': Bild nur einmal geladen');
     await page.click('.story-kreis'); await page.click('.story-zu'); await page.waitForSelector('.story-dialog', { state: 'detached' }); ok(true, t + ': Schließen-Knopf');
+    await page.focus('.story-kreis'); await page.keyboard.press('Enter'); await page.waitForSelector('.story-bild:not([hidden])');
+    ok(!(await page.$('.story-seite:focus-visible')), t + ': auch mit der Tastatur geöffnet kein Rahmen im Bild'); await page.screenshot({ path: `${OUT}/zzb-${t}-tastatur.png` });
+    await page.keyboard.press('Tab'); ok(await page.$('.story-zurueck:focus-visible'), t + ': Tab erreicht die Tippflächen weiter'); await page.click('.story-zu'); await page.waitForSelector('.story-dialog', { state: 'detached' });
     await page.click('.story-kreis'); await page.keyboard.press('Escape'); await page.waitForSelector('.story-dialog', { state: 'detached' }); ok(true, t + ': Escape schließt');
     for (const s of ['instagram']) { await page.evaluate((x) => { location.hash = '#' + x; }, s); await page.waitForFunction((x) => document.querySelector('#seite').dataset.seite === x && document.querySelector('.story-kreis'), s); ok(await page.$eval('#seite', (e) => e.firstElementChild.classList.contains('story-platz')), `${t}: Kreis oben in ${s}`); }
     // abgelaufen: verschwindet, auch wenn das Gerät noch die alte Liste hat

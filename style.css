@@ -2411,6 +2411,7 @@ body.tour-laeuft .zeitstrahl { position: static; }   /* in der Anleitung nichts 
 .story-kreis:focus-visible .story-ring { outline: 2px solid var(--gold); outline-offset: 3px; }
 .story-name { font-size: .8rem; line-height: 1.2; }
 .story-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.story-dialog:focus { outline: none; }
 .story-dialog::backdrop { background: #000; }
 .story-buehne { position: absolute; inset: 0; display: grid; place-items: center; touch-action: manipulation; }
 .story-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
