@@ -16,7 +16,7 @@ const B = { name: 'Bammer Philipp', vorname: 'Philipp', email: 'p@x.at', rollen:
 const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['U18'] };
 const termin = (id, n) => ({ id, datum: iso(n), beginn: '18:00', ende: '20:00', training: 'U18', kader: 'U18', ort: 'MS Eugendorf', halle: 'MSE', haupt: 'Bammer Philipp',
   status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: '', trainer: [{ funktion: 'Haupttrainer:in', name: 'Bammer Philipp' }] });
-const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp', 'Ibertsberger Sebastian', 'Walter Wolf'], rueckblick: [termin('alt', -3)], termine: [termin('a1', 1), termin('a2', 8), Object.assign(termin('ft', 3), { training: 'Ferientraining U18', ende: '24:00', ferientraining: true, kannBearbeiten: true })] });
+const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp', 'Ibertsberger Sebastian', 'Walter Wolf'], rueckblick: [termin('alt', -3)], termine: [termin('a1', 1), termin('a2', 8), Object.assign(termin('st', 2), { kannBearbeiten: true }), Object.assign(termin('ft', 3), { training: 'Ferientraining U18', ende: '24:00', ferientraining: true, kannBearbeiten: true })] });
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -30,7 +30,7 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     await page.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.USCE_CONFIG={apiUrl:'${API}'};` }));
     await page.route(API, r => {
       const a = JSON.parse(r.request().postData()); aufrufe.push(a);
-      const tb = a.vorschau ? { ok: true, vorschau: true, anzahl: a.zukunft ? 12 : 1, was: 'Ort → VS Eugendorf, Beginn → 18:30' } : { ok: true, anzahl: a.zukunft ? 12 : 1, text: a.zukunft ? '12 Termine geändert (dieser und 11 künftige): Ort → VS Eugendorf.' : 'Termin geändert: Ort → VS Eugendorf.' };
+      const tb = a.id === 'st' ? (a.vorschau ? { ok: true, vorschau: true, anfrage: true, anzahl: 12, was: 'Beginn → 17:00', hinweise: [] } : { ok: true, anfrage: 'TA1', text: 'Anfrage an den Obmann geschickt.' }) : a.vorschau ? { ok: true, vorschau: true, anzahl: a.zukunft ? 12 : 1, was: 'Ort → VS Eugendorf, Beginn → 18:30' } : { ok: true, anzahl: a.zukunft ? 12 : 1, text: a.zukunft ? '12 Termine geändert (dieser und 11 künftige): Ort → VS Eugendorf.' : 'Termin geändert: Ort → VS Eugendorf.' };
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(), news: { ok: true, news: [] }, trainingsRegeln: { ok: true, trainings: [], offen: [], standard: { frist: 24, spaet: 3 } },
         terminExtras: { ok: true, chat: [], fahrten: [] }, bilder: { ok: true, bilder: {} }, terminBearbeiten: tb }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
@@ -93,6 +93,12 @@ const termine = () => Object.assign({}, basis, { trainerListe: ['Bammer Philipp'
     await page.screenshot({ path: `${OUT}/${name}-tb-ferien.png` });
     await page.fill('#formTerminBearbeiten [name=ende]', '21:00'); await page.click('#formTerminBearbeiten button[type=submit]'); await page.waitForSelector('.tb-frage:not([hidden]) [data-ja]'); await page.click('.tb-frage [data-ja]'); await page.waitForSelector('.tb-frage [data-ok]');
     const s3 = aufrufe.filter(a => a.aktion === 'terminBearbeiten' && !a.vorschau).pop(); ok(s3.id === 'ft' && s3.ende === '21:00' && s3.zukunft === false, name + ': Ferientraining gespeichert'); await page.click('.tb-frage [data-ok]');
+    // 0.9.142: eigenes Standardtraining als Serie ändern, geht an den Obmann
+    await page.evaluate(() => { location.hash = '#termine/st'; }); await page.waitForSelector('.td-stift[data-bearbeiten=st]'); await page.click('.td-stift'); await page.waitForSelector('dialog.tb-dialog[open]');
+    ok(!(await page.isVisible('#formTerminBearbeiten [name=haupt]')) && await page.isVisible('.tb-umfang'), name + ': Haupttrainer:in wählt einzeln oder alle künftigen');
+    await page.fill('#formTerminBearbeiten [name=beginn]', '17:00'); await page.check('#formTerminBearbeiten [value=zukunft]'); await page.screenshot({ path: `${OUT}/${name}-tb-serie.png` }); await page.click('#formTerminBearbeiten button[type=submit]'); await page.waitForSelector('.tb-frage:not([hidden]) [data-ja]');
+    ok(/Beim Obmann anfragen\?.*12 Termine/s.test(await page.innerText('.tb-frage')), name + ': Anfrage angekündigt'); await page.screenshot({ path: `${OUT}/${name}-tb-anfrage.png` }); await page.click('.tb-frage [data-ja]'); await page.waitForSelector('.tb-frage [data-ok]');
+    const s4 = aufrufe.filter(a => a.aktion === 'terminBearbeiten' && !a.vorschau).pop(); ok(s4.id === 'st' && s4.zukunft === true && s4.sicher === true && /Angefragt/.test(await page.innerText('.tb-frage')), name + ': Serie angefragt'); await page.click('.tb-frage [data-ok]');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), name + ': kein Überlauf');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' / '));
     await ctx.close();

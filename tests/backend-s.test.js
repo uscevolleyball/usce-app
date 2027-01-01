@@ -335,7 +335,7 @@ r = call(zweit('')); pruef(r.ok && std(P, 'Kleinfeld', '2027-01-05') === '-', '2
 { const tid = call(Object.assign({}, g5, { training: 'Ferientraining X', kader: 'U14 LK', beginn: '10:00', ende: '12:00' })).id, vonToni = () => beiTrainer(toni).find((x) => x.id === tid);
   TM.z.find((x) => x[0] === tid)[9] = 'Trainer Toni'; call({ aktion: 'neuLesen', token: philipp, ansicht: 'obmann' });
   const B = (x) => call(Object.assign({ aktion: 'terminBearbeiten', token: toni, ansicht: 'trainer', id: tid, ort: 'VS Eugendorf', beginn: '10:00', ende: '12:00' }, x)), vorher = JSON.stringify(zeile(tid));
-  pruef(vonToni().kannBearbeiten && beiTrainer(toni).every((x) => x.id === tid || !x.kannBearbeiten) && beiTrainer(basti).every((x) => !x.kannBearbeiten || x.ferientraining), 'Stift nur beim eigenen Ferientraining');
+  pruef(vonToni().kannBearbeiten && beiTrainer(toni).every((x) => x.id === tid || !x.kannBearbeiten), 'Stift nur beim eigenen Ferientraining');
   const nein = (x, f, re) => { const a = B(x); pruef(!a.ok && a.fehler === f && re.test(a.text) && JSON.stringify(zeile(tid)) === vorher, JSON.stringify([x, a])); };
   nein({ token: sepp, beginn: '09:00' }, 'ROLLE', /Obmann/); nein({ id: 'v1', beginn: '17:00', ende: '19:00' }, 'ROLLE', /Obmann/); nein({ id: kf, beginn: '17:00', ende: '19:00' }, 'ROLLE', /Obmann/);
   nein({ beginn: '07:00' }, 'EINGABE', /8 und 24/); nein({ beginn: '09:00', zukunft: true, sicher: true }, 'STATUS', /einzeln/); nein({ haupt: 'Obermann Paul' }, 'EINGABE', /nichts geändert/);
@@ -724,5 +724,36 @@ cache.clear(); r = call({ aktion: 'anwesenheit', token: philipp, ansicht: 'obman
   ctx.appJsonPropSetzen_('TRAINING_REIHEN', Object.assign(ctx.appReihen_(), { [ctx.appTrainingsSchluessel_('Hobby Mixed', 'Fr', '09:00')]: { ab: '2027-01-01', bis: '2027-02-01', von: 'Trainer Toni' } }));
   pruef(!sieht(a.id) && !an(a.id), 'Serie über „+ Termin“: ebenfalls nur die Kader'); w[14] = q; spielt(vorher); cache.clear();
   pruef(call({ aktion: 'mixedLoeschen', token: toni, ansicht: 'trainer', id: a.id }).ok, 'aufgeräumt');
+}
+// 0.9.142 (Basti 1.1.): Haupttrainer:in ändert das eigene Standardtraining, einzeln oder alle künftigen; bezahlt und Serie mit Bestätigung vom Obmann
+{
+  const TT = obmann['Trainings'], kopf = TT.z[2], sp = (n) => kopf.indexOf(n), zl = (x) => { const n = kopf.map(() => ''); Object.entries(x).forEach(([k, v]) => { n[sp(k)] = v; }); TT.z.push(n); return n; };
+  const serie = (name, kader, satz, haupt, tage) => { const t = zl({ Tag: 'Montag', Stundensatz: satz, Training: name, Kader: kader, 'Haupttrainer:in': haupt, Beginn: '18:00', Ende: '19:30', Ort: 'VS Eugendorf' });
+    const ids = tage.map((d) => { const id = d + '_' + name + '_1800'; TM.z.push([id, new Date(d + 'T00:00'), 'Mo', '18:00', '19:30', name, kader, 'VS Eugendorf', 'VSE', haupt, '', 'geplant', '', '', 'Regel', '', '']); return id; }); return { t, ids }; };
+  const tage = ['2027-06-07', '2027-06-14', '2027-06-21'], P1 = serie('Lenitraining', 'U13', 20, 'Trainer Toni', tage), M1 = serie('Gratistraining', '1LL Mixed', 0, 'Rechte Rita', ['2027-06-28', '2027-07-05']);
+  const li = (token, x = {}) => { cache.clear(); return call({ aktion: 'termine', token, ansicht: 'trainer', bisEnde: true, ...x }); }, ob = () => li(philipp, { ansicht: 'obmann', alle: true });
+  const B = (x) => call({ aktion: 'terminBearbeiten', token: toni, ansicht: 'trainer', id: P1.ids[0], ort: 'VS Eugendorf', beginn: '17:00', ende: '18:30', ...x }), tu = (id, was) => call({ aktion: 'terminAnfrage', token: philipp, ansicht: 'obmann', id, was });
+  const stand = () => JSON.stringify([TM.z, TT.z]), vorher = stand(), kann = (tok) => li(tok).termine.filter((x) => x.kannBearbeiten && !x.ferientraining).map((x) => x.id);
+  pruef(P1.ids.every((i) => kann(toni).includes(i)) && !kann(rita).includes(P1.ids[0]) && !kann(sepp).length, 'Stift bei der Haupttrainerin ' + kann(toni));
+  pruef(B({ token: sepp }).fehler === 'ROLLE' && B({ token: rita, zukunft: true, sicher: true }).fehler === 'ROLLE' && B({ beginn: '07:00' }).fehler === 'EINGABE' && B({ zukunft: true }).fehler === 'EINGABE' && stand() === vorher, 'Rechte und Eingaben');
+  // Serie, bezahlt: Anfrage, erst die Bestätigung ändert Termine und Tab Trainings
+  const v = B({ zukunft: true, vorschau: true, haupt: 'Muster Max' }); pruef(v.ok && v.anfrage && v.anzahl === 3 && !/Haupt/.test(v.was) && !v.hinweise.length, JSON.stringify(v));
+  pushes.length = 0; let a = B({ zukunft: true, sicher: true }); pruef(a.ok && a.anfrage && !a.melden && stand() === vorher && pushes.length === 1 && /^Terminänderung bestätigen: Lenitraining$/.test(pushes[0].titel) && /und alle künftigen, 17:00–18:30, VS Eugendorf/.test(pushes[0].text), JSON.stringify([a, pushes]));
+  const o1 = ob(), f = o1.anfragen.find((x) => x.id === a.anfrage); pruef(f.zukunft && f.anzahl === 3 && /und alle künftigen, 18:00–19:30/.test(f.bisher) && o1.termine.filter((x) => x.anfrage === a.anfrage).length === 3, JSON.stringify(f));
+  pushes.length = 0; let j = tu(a.anfrage, 'ja'); const neu = tage.map((d) => d + '_Lenitraining_1700'); pruef(j.ok && j.id === neu[0] && neu.every((i) => zeile(i) && zeile(i)[3] === '17:00' && zeile(i)[4] === '18:30' && zeile(i)[9] === 'Trainer Toni') && !zeile(P1.ids[0]) && P1.t[sp('Beginn')] === '17:00', JSON.stringify(j));
+  pruef(pushes.some((x) => /^Termin geändert: Lenitraining/.test(x.titel) && x.an.includes('kim@example.org')) && pushes.some((x) => /^Bestätigt/.test(x.titel) && x.an.join() === 'toni@example.org'), JSON.stringify(pushes));
+  // einzeln, bezahlt: nur dieser Tag, Tab Trainings bleibt
+  a = B({ id: neu[1], ort: 'MS Eugendorf' }); pruef(a.ok && a.anfrage, JSON.stringify(a)); j = tu(a.anfrage, 'ja'); pruef(j.ok && zeile(neu[1])[8] === 'MSE' && zeile(neu[1])[15] === 'Trainer Toni' && zeile(neu[2])[8] === 'VSE' && P1.t[sp('Ort')] === 'VS Eugendorf', JSON.stringify([j, zeile(neu[1])]));
+  // erster Tag bis zur Bestätigung vorbei: ab dem nächsten; abgelehnt: nichts passiert
+  a = B({ id: neu[0], beginn: '16:30', ende: '18:00', zukunft: true, sicher: true }); pruef(a.ok, JSON.stringify(a)); const s0 = stand(); pruef(tu(a.anfrage, 'nein').ok && stand() === s0, 'abgelehnt');
+  a = B({ id: neu[0], beginn: '16:30', ende: '18:00', zukunft: true, sicher: true }); const AT = obmann['App-Terminanfragen'].z.find((x) => x[0] === a.anfrage), d = JSON.parse(AT[15]); d.tage[0] = d.datum = '2026-12-01'; AT[15] = JSON.stringify(d); cache.clear();
+  j = tu(a.anfrage, 'ja'); pruef(j.ok && zeile(neu[0]) && zeile('2027-06-14_Lenitraining_1630') && zeile('2027-06-21_Lenitraining_1630'), JSON.stringify(j));
+  // Halle belegt: einzeln abgelehnt, bei der Serie als Hinweis; Überschneidungen von vorher zählen nicht
+  TM.z.push(['stoer', new Date('2027-06-28T00:00'), 'Mo', '19:00', '21:00', 'Anderes', 'U99', 'MS Eugendorf', 'MSE', 'Muster Max', '', 'geplant', '', '', 'Regel', '', '']); TM.z.push(['geteilt', new Date('2027-06-28T00:00'), 'Mo', '18:00', '20:00', 'Geteilt', 'U98', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Regel', '', '']);
+  const R = (x) => B({ token: rita, id: M1.ids[0], ort: 'VS Eugendorf', beginn: '18:30', ende: '19:30', ...x });
+  let q = R({ ort: 'MS Eugendorf' }); pruef(q.fehler === 'BELEGT' && /In dieser Halle.*Anderes/.test(q.text), JSON.stringify(q));
+  q = R({ ort: 'MS Eugendorf', zukunft: true, vorschau: true }); pruef(q.ok && q.anfrage && q.anzahl === 2 && /An einem Tag.*28\.06\.2027/.test(q.hinweise.join()), JSON.stringify(q));
+  // unbezahlt, einzeln: gilt sofort; Serie: Anfrage
+  q = R({}); pruef(q.ok && !q.anfrage && zeile(M1.ids[0])[3] === '18:30' && zeile(M1.ids[0])[15] === 'Rechte Rita', JSON.stringify(q)); q = R({ id: M1.ids[1], zukunft: true, sicher: true }); pruef(q.ok && q.anfrage && zeile(M1.ids[1])[3] === '18:00', JSON.stringify(q));
 }
 console.log('backend-s: ' + ok + ' Prüfungen ok');

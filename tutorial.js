@@ -224,11 +224,13 @@ const THEMEN = [
       'Abgesagt, aber doch trainiert? Im abgesagten Termin <strong>✓ Hat doch stattgefunden</strong> – geht auch rückwirkend und ohne Anmeldungen.'],
     tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Tipp auf ein Training, um es zu öffnen.', klick: true },
       { ziel: '.tt-haupt', text: 'Haupttrainer: „Ersatz“ wählt, wer übernimmt. Der Haken „2. Trainer“ holt eine zweite Person dazu.' }] },
-  { id: 't-ferien', kapitel: 'trainer', titel: 'Eigenes Ferientraining ändern', seiten: [],
-    text: ['Bist du bei einem Ferientraining Haupttrainer:in, öffne den Termin und tippe oben rechts auf <strong>✏️</strong>.',
-      'Dort änderst du Ort, Beginn und Ende. Vor dem Speichern prüft die App, ob die Halle frei ist und niemand gleichzeitig woanders eingeteilt ist. Deine Stunden ziehen von selbst mit.',
+  { id: 't-ferien', kapitel: 'trainer', titel: 'Eigenes Training ändern: Ort und Uhrzeit, auch als Serie', seiten: [],
+    text: ['Bist du bei einem Training Haupttrainer:in, öffne den Termin und tippe oben rechts auf <strong>✏️</strong>. Dort änderst du Ort, Beginn und Ende.',
+      '<strong>Serie ändern:</strong> Unter „Gilt für“ wählst du <strong>Nur diesen Termin</strong> oder <strong>Diesen und alle künftigen</strong> am selben Wochentag zur selben Uhrzeit.',
+      '<strong>Der Obmann bestätigt</strong> Änderungen bei bezahlten Kadern und alle Serien. Bis dahin bleibt der alte Termin gültig, die neue Zeit steht grau daneben. Nach der Bestätigung bekommen du und der Kader eine Nachricht, und die Stunden ziehen in den Trainerdateien mit. Oben im Reiter Termine siehst du deine Anfrage und kannst sie zurückziehen.',
+      '<strong>Ferientrainings</strong> änderst du einzeln, das gilt sofort. Vor dem Speichern prüft die App, ob die Halle frei ist und niemand gleichzeitig woanders eingeteilt ist. Deine Stunden ziehen von selbst mit.',
       'Kannst du nicht, wählst du im Termin <strong>Ersatz</strong> oder sagst das Training ab. Neue Ferientrainings trägt der Obmann ein.'],
-    tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne dein Ferientraining in der Liste. Rechts oben erscheint der Stift ✏️.' }] },
+    tour: [{ seite: 'termine', ansicht: 'trainer', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne dein Training in der Liste. Rechts oben erscheint der Stift ✏️.' }] },
   { id: 't-teamevent', kapitel: 'trainer', titel: 'Teamevent anlegen', seiten: [],
     text: ['Im Reiter <strong>Termine</strong> (Ansicht Trainer oder Obmann) tippst du auf <strong>„+ Termin“</strong> und wählst <strong>Teamevent</strong>. In Woche und Monat ist es das runde Plus oben. Beschreibung (z. B. Weihnachtsfeier), Tag und Beginn eintragen, einen oder mehrere Kader anhaken und <strong>Anlegen</strong>. Ende und Ort sind freiwillig. Alle Mitglieder und Haupttrainer:innen der gewählten Kader bekommen sofort eine Einladung aufs Handy, wenn sie Benachrichtigungen eingeschaltet haben.',
       'Das Teamevent steht danach im Kalender aller gewählten Kader, in den 30 Tagen davor auch in deren News. Die Mitglieder sagen dort zu oder ab. Spielst du selbst in einem der Kader, geht das auch in der Traineransicht. Stunden für die PRAE entstehen dadurch keine.',
@@ -400,7 +402,7 @@ const THEMEN = [
   { id: 'o-bearbeiten', kapitel: 'obmann', titel: 'Termin bearbeiten: Ort, Uhrzeit, Haupttrainer:in', seiten: [],
     text: ['In der Obmann-Ansicht einen Termin öffnen → oben rechts <strong>✏️</strong>.',
       'Ort (Auswahl: VS Eugendorf, MS Eugendorf, VS Kraiwiesen), Beginn, Ende oder Haupttrainer:in ändern und wählen: <strong>nur dieser Termin</strong> (eine Bestätigung) oder <strong>auch alle künftigen</strong> Termine dieses Trainings am selben Wochentag zur selben Uhrzeit (zwei Bestätigungen, die zweite: „Bist du dir 100 % sicher?“).',
-      'Auch <strong>vergangene</strong> Termine lassen sich bearbeiten (nur dieser Termin). Bei kommenden Ferientrainings führt der Stift in den <strong>Ferienplan</strong>. Ort und Uhrzeit des eigenen Ferientrainings ändern auch die Haupttrainer:innen selbst.',
+      'Auch <strong>vergangene</strong> Termine lassen sich bearbeiten (nur dieser Termin). Bei kommenden Ferientrainings führt der Stift in den <strong>Ferienplan</strong>. Ort und Uhrzeit ihrer eigenen Trainings ändern auch die Haupttrainer:innen. Bei bezahlten Kadern und Serien kommt das als Anfrage zu dir in den Reiter Termine.',
       'Alles zieht mit: Beginn/Ende in den Trainerdateien aller Trainer:innen des Termins (bei neuer Haupttrainer:in wandern die Stunden in deren Datei), bei „künftige“ auch der Tab Trainings. Schon übermittelte PRAE-Monate bleiben unangetastet – die Vorschau sagt dir vorher, was betroffen ist.'],
     tour: [{ seite: 'termine', ansicht: 'obmann', sichtSonst: 'liste', ziel: TOUR_TRAINING, text: 'Öffne einen Termin – tipp drauf!', klick: true },
       { ziel: '.td-stift', text: 'Mit dem Stift kommst du in den Bearbeitungsmodus dieses Termins.' }] },
@@ -820,7 +822,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.140', woche: '2026-12-28', punkte: [
+  { version: '0.9.142', woche: '2026-12-28', punkte: [
+    { kapitel: 'trainer', text: 'Eigene Trainings ändern: Als Haupttrainer:in tippst du im Termin auf ✏️ und änderst Ort oder Uhrzeit, nur für diesen Tag oder für alle künftigen. Bezahlte Kader und Serien bestätigt der Obmann.', thema: 't-ferien' },
     { kapitel: 'obmann', text: 'Anmeldeformular: Bei „Fotos“ ist nichts mehr vorausgewählt. Wer sich anmeldet, muss Ja oder Nein selbst antippen, erst dann zählt die Einwilligung.', thema: 'o-einladen' },
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
