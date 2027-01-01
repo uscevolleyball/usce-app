@@ -357,7 +357,8 @@ const THEMEN = [
       'Wer keinen Kader hat, steht ganz oben unter <strong>„Nicht zugewiesen“</strong>, zum Beispiel neue oder reaktivierte Mitglieder. Sind alle zugewiesen, fehlt die Karte.',
       'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail).',
       'Will jemand nach einer Pause wieder mitmachen, steht die Person oben unter <strong>„Nicht zugewiesen“</strong> mit „möchte wieder mitmachen“: antippen, Kader prüfen und bestätigen (oder ablehnen). Erst danach sieht das Mitglied wieder alles. Neuanmeldungen und Inaktiv-Meldungen stehen 7 Tage auf deiner Startseite.',
-      'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
+      'Beitrag in der Liste: ✓ oder ✗ für das aktuelle Semester, ab 15.3. für das zweite, ab 1.9. wieder für das erste. Saisonkarten haben eine Spalte für die ganze Saison. Beide Semester und offene Fälligkeiten stehen im Menü der Person unter „Daten, Beitrag und Zugang“.',
+      'Spalte <strong>App</strong> (sieht nur der Obmann): ✓ = schon einmal in der App angemeldet, ✗ = noch nie. Bei Kindern zählt auch der Zugang der Eltern. Wie viele es im Kader sind, steht auf der Karte des Kaders.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Oben den Bereich wählen, dann den Kader und die Person antippen.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
     text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14 LK, U16 LK, 3LLD LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD · 1LL Mixed · 2LL Mixed. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
@@ -822,13 +823,14 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.142', woche: '2026-12-28', punkte: [
+  { version: '0.9.143', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
     { kapitel: 'trainer', text: 'Eigene Trainings ändern: Als Haupttrainer:in tippst du im Termin auf ✏️ und änderst Ort oder Uhrzeit, nur für diesen Tag oder für alle künftigen. Bezahlte Kader und Serien bestätigt der Obmann.', thema: 't-ferien' },
     { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
+    { kapitel: 'obmann', text: 'Wer hat die App schon? In der Mitgliederliste zeigt die Spalte „App“ mit ✓ oder ✗, wer sich schon angemeldet hat. Bei jedem Kader steht die Anzahl. Beim Beitrag siehst du nur noch das aktuelle Semester.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Anmeldeformular: Bei „Fotos“ ist nichts mehr vorausgewählt. Wer sich anmeldet, muss Ja oder Nein selbst antippen, erst dann zählt die Einwilligung.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Neu in der App: Meldet sich jemand zum ersten Mal an, steht das 7 Tage lang in deinen News auf Start, je Tag ein Eintrag mit Namen und Kader.', thema: 'o-news' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }

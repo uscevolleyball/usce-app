@@ -112,7 +112,7 @@ const mixed = { zeile: 10, id: 'M0002', status: 'Aktiv', vorname: 'Lisa', nachna
     await page.$eval('.mg-kader ul.mitglieder', e => e.scrollIntoView()); await page.locator('.mg-kader ul.mitglieder').screenshot({ path: OUT + '/' + name + '-zahlspalten.png' });
     const sums = await page.$$eval('.mg-kader .mg-person', l => l.map(e => ({ t: e.textContent, sp: e.querySelectorAll('.bz-spalte').length })));
     ok(/✗/.test(sums[1].t) && /Saison/.test(sums[1].t) && !/fällig/.test(sums[1].t) && /gemeldet/.test(sums[1].t), name + ': Liste ohne Fälligkeit, Spalte Saison + gemeldet');
-    ok(sums.some(x => x.sp === 2 && /1\. S/.test(x.t) && /15\.9\./.test(x.t) && /2\. S/.test(x.t) && /15\.3\./.test(x.t)), name + ': Semesterkarte = 2 Spalten');
+    ok(sums.some(x => x.sp === 1 && /1\. S15\.9\.|2\. S15\.3\./.test(x.t)), name + ': Semesterkarte = nur das aktuelle Semester');
     ok(/fällig 15\.09\.2026/.test(karten[1]), name + ': Fälligkeit in der aufgeklappten Karte');
     ok(/Mitglied meldet bezahlt · 10\.12\.2026/.test(karten[1]), name + ': Meldung beim Obmann-Haken');
     ok(await page.$eval('#nichtZugewiesen', e => e.open && /Rück Rita/.test(e.textContent)), name + ': Reaktivierte ganz oben'); await page.click('#nichtZugewiesen .mg-person');

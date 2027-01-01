@@ -7619,6 +7619,17 @@ function appEinstiegUmzug_(alt, neu) {
   } catch (x) { console.error('Einstieg Umzug: ' + (x && x.stack || x)); }
 }
 
+/** 0.9.143: Mitglieds-IDs, zu denen sich schon jemand angemeldet hat ({ M0001: true }), auch über den Zugang der Eltern oder den eigenen QR-Code. null = noch nicht eingerichtet. */
+function appEinstiegIds_() {
+  if (!PropertiesService.getScriptProperties().getProperty('EINGESTIEGEN')) return null;
+  var da = {}, ids = {};
+  appEinstiegBekannt_().forEach(function (h) { da[h] = true; });
+  appAlleBenutzer_().forEach(function (u) {
+    if (u.aktiv && u.email && da[appEinstiegHash_(u.email)]) appListe_(u.mitgliedsId).forEach(function (id) { ids[id] = true; });
+  });
+  return ids;
+}
+
 /** Je Tag ein News-Eintrag. leute = [{ name, kader, trainer }], daraus baut die App die Liste (im Bereich Mixed nur die eigenen). titel/text für ältere App-Versionen. */
 function appEinstiegNews_() {
   var ab = appIso_(new Date(appHeute_().getTime() - APP_INFO_TAGE * 86400000)), l = appListProp_('EINSTIEGE').filter(function (x) { return x.am >= ab; });

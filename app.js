@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.142';
+const APP_VERSION = '0.9.143';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -3657,16 +3657,22 @@ function bezahltFelder(m) {
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
 }
 
-/** Obmann-Liste (0.9.18): eine Spalte je Zahlung – Semesterkarte 2 Spalten (1. S · 15.9. / 2. S · 15.3.), Saisonkarte 1 Spalte.
- *  Nur ✓ oder ✗, keine Fälligkeit (die steht erst in der aufgeklappten Karte). */
+/** Semester, dessen Beitrag die Obmann-Liste zeigt: vom 15.3. (Fälligkeit) bis 31.8. das zweite, sonst das erste. */
+function beitragSemester(d = new Date()) {
+  const t = (d.getMonth() + 1) * 100 + d.getDate();
+  return t >= 315 && t < 901 ? 'sem2' : 'sem1';
+}
+
+/** Obmann-Liste: ✓ oder ✗ je Spalte. 0.9.143 (Basti 1.1.): bei Semesterkarten nur das aktuelle Semester (beide stehen im Menü der Person),
+ *  dazu „App“ = schon einmal angemeldet. inApp schickt der Server nur dem Obmann, sonst fehlt die Spalte. */
 function mitgliedZahlMarke(m) {
-  const k = m.karte;
-  if (!k || k.sonder || !k.zeilen.length) return '';
+  const k = m.karte && !m.karte.sonder ? m.karte : { zeilen: [] }, sem = beitragSemester();
+  const zelle = (kopf, ja, titel) => `<span class="bz-spalte"><span class="bz-kopf">${kopf}</span><span class="bz-status ${ja ? 'bz-ok' : 'bz-x'}" role="img" aria-label="${esc(titel)}" title="${esc(titel)}">${ja ? '✓' : '✗'}</span></span>`;
   const kopf = (z) => k.art === 'saison' && z === k.zeilen[0] ? ['Saison', '15.9.'] : z.feld === 'sem1' ? ['1. S', '15.9.'] : z.feld === 'sem2' ? ['2. S', '15.3.'] : z.feld === 'liga' ? ['Liga', ''] : ['Beitrag', ''];
-  const zellen = k.zeilen.filter((z) => z.bezahlt === true || z.bezahlt === false).map((z) => {
+  const zellen = k.zeilen.filter((z) => (z.bezahlt === true || z.bezahlt === false) && !(k.art === 'semester' && /^sem[12]$/.test(z.feld) && z.feld !== sem)).map((z) => {
     const [t, d] = kopf(z);
-    return `<span class="bz-spalte"><span class="bz-kopf">${t}${d ? `<br>${d}` : ''}</span><span class="bz-status ${z.bezahlt ? 'bz-ok' : 'bz-x'}" title="${esc(z.text || t)}: ${z.bezahlt ? 'bezahlt' : 'offen'}">${z.bezahlt ? '✓' : '✗'}</span></span>`;
-  }).join('');
+    return zelle(t + (d ? `<br>${d}` : ''), z.bezahlt, `${z.text || t}: ${z.bezahlt ? 'bezahlt' : 'offen'}`);
+  }).join('') + (typeof m.inApp === 'boolean' ? zelle('App', m.inApp, m.inApp ? 'App: angemeldet' : 'App: noch nicht angemeldet') : '');
   const gem = k.zeilen.some((z) => z.bezahlt === false && z.gemeldet);
   return zellen ? `<span class="bz-spalten">${zellen}${gem ? '<span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}</span>` : '';
 }
@@ -3761,9 +3767,10 @@ function mgListen(r, personen) {
     .concat(alle.filter((m) => !(m.kader || []).length && !drin.has(m.id)).map((m) => ({ m })));
   if (offen.length && !offeneVonSelbst) { offeneVonSelbst = true; finOffen.add('m:–'); }   // beim ersten Öffnen gleich aufgeklappt
   const zahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
+  const inApp = (k) => { const l = alle.filter((m) => (m.kader || []).includes(k) && typeof m.inApp === 'boolean'); return l.length ? ` · ${l.filter((m) => m.inApp).length} in der App` : ''; };   // 0.9.143
   return {
     offen: offen.length ? finKlapp('m:–', 'person', 'Nicht zugewiesen', `${zahl(offen.length)} · Kader wählen`, liste(offen), { id: 'nichtZugewiesen', gold: true }) : '',
-    kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
+    kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl) + inApp(k.name),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
       r.mitglieder ? mgKaderListe(k.name, alle.filter((m) => (m.kader || []).includes(k.name)), (l) => liste(l.map((m) => ({ m })))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' }))
   };
 }

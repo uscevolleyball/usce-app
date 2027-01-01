@@ -458,6 +458,10 @@ Neu:
 - **News auf der Startseite** (unter der Begrüßung): Veranstaltungen der nächsten 30 Tage, Infos, Hallensperren und Ferien der nächsten 14 Tage. In der Obmann-Ansicht: anlegen, bearbeiten, löschen.
 - **Ansichten**: Reihenfolge Mitglied – Trainer:in – Obmann, „Mitglied“ ist die Standardansicht. Die Karte zum Dazunehmen der Mitgliederansicht verschwindet, sobald sie aktiv ist; Trainer:innen ohne Mitgliederansicht werden einmal gefragt (Ja/Nein).
 
+## Update auf 0.9.143 (Mitgliederliste: aktuelles Semester und Spalte „App“)
+
+`App.gs` und `Verein.gs` ersetzen, neue Version bereitstellen, danach den Pull Request mergen. Keine neuen Tabs oder Berechtigungen.
+
 ## Update auf 0.9.142 (Haupttrainer:innen ändern eigene Trainings, auch als Serie)
 
 `App.gs` und `Verein.gs` ersetzen, neue Version bereitstellen, danach den Pull Request mergen. Keine neuen Tabs oder Berechtigungen.
