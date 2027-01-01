@@ -2179,11 +2179,43 @@ function AppMitgliederAbgleich() {
   out.mail = appMailAbgleich_(true);   // zuerst: sonst legt Schritt 1 für die neue Adresse einen zweiten Zugang an
   var k = appKartenKern_(true);
   out.karten = k.ok ? { idsNeu: k.idsNeu, neu: k.neu, verknuepft: k.verknuepft } : k;
+  try { out.zusagen = appZusagenMail_(); } catch (x) { out.zusagen = 'Fehler: ' + (x && x.message || x); }   // 0.9.148
   try { out.spielt = appSpieltAbgleich_(false).geaendert; } catch (x) { out.spielt = 'Fehler: ' + (x && x.message || x); }
   try { out.ferienKader = appFerienKaderAbgleich_(); } catch (x) { out.ferienKader = 'Fehler: ' + (x && x.message || x); }   // 0.9.69
   try { out.mixed = appMixedVerknuepfen_(); } catch (x) { out.mixed = 'Fehler: ' + (x && x.message || x); }   // 0.9.111
   Logger.log(JSON.stringify(out));
   return out;
+}
+
+/**
+ * 0.9.148 (Basti 2.1.): Zu-/Absagen unter einer Adresse, die zu keinem Zugang mehr gehört, auf den heutigen Zugang der Person umstellen
+ * (sonst gehen Nachrichten an die alte Adresse). Nur bei einmaligem Namen und genau einem eigenen Zugang. → Anzahl Zeilen
+ */
+function appZusagenMail_() {
+  var o = SpreadsheetApp.openById(APP.OBMANN_ID), n = 0, lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var da = {}, zugang = {};
+    appAlleBenutzer_().forEach(function (u) {
+      if (!u.email) return;
+      da[u.email] = true;
+      var ids = appListe_(u.mitgliedsId);
+      if (u.aktiv && ids.length === 1) (zugang[ids[0]] = zugang[ids[0]] || []).push(u);
+    });
+    var s = o.getSheetByName(APP_TAB_ZUSAGEN);
+    appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
+      var alt = appEmail_(z[4]);
+      if (!alt || da[alt] || appIstGast_(alt)) return;
+      var l = (zugang[appMitgliedNachName_(z[3])] || []).filter(function (u) { return appNameKey_(u.name) === appNameKey_(z[3]); });
+      if (l.length !== 1) return;
+      s.getRange(APP.R0 + i, 5).setValue(l[0].email);
+      n++;
+    });
+    if (n) appZaehlerNeu_(['gen', 'bgen']);
+  } finally {
+    lock.releaseLock();
+  }
+  return n;
 }
 
 /** E-Mail-Änderungen aus der Memberlist in App-Benutzer Spalte C übernehmen. los = false → nur zählen. */
