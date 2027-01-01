@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.143',
+  VERSION: '0.9.148',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -2713,11 +2713,49 @@ function appZusagenLesen_(o, mitArchiv) {
   alt.concat(appTabWerte_('zu', function () { return appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length); })).forEach(function (z, j) {
     var i = j - alt.length;
     var id = String(z[0]).trim(), antwort = String(z[5] || '').trim();
-    if (!id || (antwort !== 'zu' && antwort !== 'ab')) return;
+    if (!id) return;
+    if (antwort !== 'zu' && antwort !== 'ab') antwort = '';
     (m[id] = m[id] || []).push({ zeile: i >= 0 ? APP.R0 + i : 0, name: String(z[3]).trim(), email: String(z[4]).trim(), antwort: antwort, kommentar: String(z[6] || ''),
       grund: antwort === 'ab' ? String(z[8] || '').trim() : '', zeit: z[7], training: String(z[2] || '').trim(), spaet: z[9] === true || String(z[9]).toUpperCase() === 'TRUE' });
   });
+  Object.keys(m).forEach(function (id) {
+    m[id] = appZusagenEinmal_(m[id]).filter(function (x) { return x.antwort; });   // erst danach filtern: eine zurückgenommene Antwort hebt auch die ältere auf
+    if (!m[id].length) delete m[id];
+  });
   return m;
+}
+
+/**
+ * 0.9.148 (Basti 2.1.): Jede Person steht je Termin nur einmal da. Nach einem E-Mail-Wechsel (oder mit eigenem Zugang neben dem der Eltern)
+ * gab es zwei Zeilen mit demselben Namen und verschiedener Adresse. Es gilt die neuere. Echte Namensgleiche bleiben getrennt.
+ */
+function appZusagenEinmal_(l) {
+  var je = {}, weg = [];
+  l.forEach(function (x) {
+    var k = appNameKey_(x.name), alt = je[k];
+    if (!k || (typeof appIstGast_ === 'function' && appIstGast_(x.email))) return;
+    if (!alt) { je[k] = x; return; }
+    if (appEmail_(alt.email) !== appEmail_(x.email) && !appMitgliedNachName_(x.name)) return;
+    var neuer = appZeitMs_(x.zeit) >= appZeitMs_(alt.zeit);
+    weg.push(neuer ? alt : x);
+    if (neuer) je[k] = x;
+  });
+  return weg.length ? l.filter(function (x) { return weg.indexOf(x) < 0; }) : l;
+}
+
+function appNameKey_(n) { return appNorm_(n).split(' ').filter(String).sort().join(' '); }
+function appZeitMs_(x) { var t = x instanceof Date ? x.getTime() : Date.parse(String(x || '')); return isNaN(t) ? 0 : t; }
+
+/** Mitglieds-ID zu einem Namen, aber nur wenn er in der Mitgliederliste genau einmal vorkommt (sonst ''). */
+function appMitgliedNachName_(name) {
+  if (!APP_MEMO._nameId) {
+    var m = {};
+    try {
+      appMitgliederAlle_(appDatei_()).liste.forEach(function (x) { var k = appNameKey_(x.nachname + ' ' + x.vorname); m[k] = k in m ? '' : x.id; });
+    } catch (e) { console.error('Namen: ' + (e && e.message || e)); m = {}; }   // Memberlist nicht lesbar: nur gleiche E-Mail zählt
+    APP_MEMO._nameId = m;
+  }
+  return APP_MEMO._nameId[appNameKey_(name)] || '';
 }
 
 /** Datenzeilen ab Zeile 3 als echte Werte; fehlender Tab → []. */
@@ -3155,7 +3193,7 @@ function appZusage_(b, a) {
     }
     var s = appZusagenTab_(o), zeile = 0, alteZeile = null;
     appZeilenWerte_(o, APP_TAB_ZUSAGEN, APP_KOPF_ZUSAGEN.length).forEach(function (z, i) {
-      if (String(z[0]).trim() === id && appMeineZeile_(z[4], z[3], b)) { zeile = APP.R0 + i; alteZeile = z; }
+      if (String(z[0]).trim() === id && appMeineZeile_(z[4], z[3], b) && (!alteZeile || appZeitMs_(z[7]) >= appZeitMs_(alteZeile[7]))) { zeile = APP.R0 + i; alteZeile = z; }
     });
     var alteAntwort = alteZeile ? String(alteZeile[5]) : '';
     if (termin && !appIstNurGast_(b) && appSpaeteAbsage_(termin, antwort, alteAntwort, alteZeile ? String(alteZeile[8] || '').trim() : '', standard)) {
@@ -3180,8 +3218,17 @@ function appZusage_(b, a) {
   return { ok: true, antwort: antwort, spaet: spaet, text: antwort === 'zu' ? 'Zugesagt.' + (ampelText ? ' ' + ampelText : '') : antwort === 'ab' ? 'Abgesagt' + (grund ? ' (' + APP_ABSAGE_GRUENDE[grund] + ')' : '') + '.' : 'Antwort zurückgenommen.' };
 }
 
-/** Gehört eine Zusage-Zeile dieser Person? Gleiche E-Mail UND gleicher Name (Geschwister teilen sich die Eltern-Adresse). */
-function appMeineZeile_(email, name, b) { return appEmail_(email) === b.email && appNorm_(name) === appNorm_(b.name); }
+/**
+ * Gehört eine Zusage-Zeile dieser Person? Gleicher Name UND gleiche E-Mail (Geschwister teilen sich die Eltern-Adresse).
+ * 0.9.148: Andere E-Mail (Adresse gewechselt) zählt nur, wenn der Name einmalig ist und die Mitglieds-ID zu diesem Zugang gehört.
+ */
+function appMeineZeile_(email, name, b) {
+  if (appNameKey_(name) !== appNameKey_(b.name)) return false;
+  if (appEmail_(email) === b.email) return true;
+  if (typeof appIstGast_ === 'function' && (appIstGast_(email) || appIstGast_(b.email))) return false;
+  var id = appMitgliedNachName_(name);
+  return !!id && (b.kindAktiv ? b.kindAktiv === id : appListe_(b.mitgliedsId).indexOf(id) >= 0);
+}
 
 function appIstNurGast_(b) { return b.rollen.length === 1 && b.rollen[0] === 'gast'; }
 

@@ -828,4 +828,31 @@ console.log('0.9.37 Aufwärmen: alle Prüfungen bestanden ' + JSON.stringify(aw)
   console.log('0.9.44 Memberlist → App-Benutzer: alle Prüfungen bestanden');
 }
 
+// ── 0.9.148: dieselbe Person steht je Termin nur einmal da (E-Mail gewechselt, Basti 2.1.) ──
+{
+  const id = 'X-DOPPELT', d = plus(5), t = n => new Date(Date.now() + n * 1000), zl = mail => zeileVon(Zs, z => z[0] === id && z[4] === mail);
+  const zs = () => { ctx.APP_MEMO = {}; cache.clear(); return ctx.appZusagenLesen_(ctx.appDatei_())[id] || []; };
+  const zeile = (name, mail, antwort, sek) => Zs.appendRow([id, d, 'U18', name, mail, antwort, '', t(sek), '', false]);
+  zeile('Neumann Neo', 'neo@example.org', 'zu', -60); zeile('Neumann Neo', 'neo.neu@example.org', 'ab', 0);
+  let l = zs();
+  assert.ok(l.length === 1 && l[0].antwort === 'ab' && l[0].email === 'neo.neu@example.org', 'nur die neuere Antwort: ' + JSON.stringify(l));
+  Zs.setze(zl('neo.neu@example.org'), 6, '');
+  assert.strictEqual(zs().length, 0, 'zurückgenommen: die ältere Antwort taucht nicht wieder auf');
+  Zs.setze(zl('neo.neu@example.org'), 6, 'ab');
+  // die Person findet ihre eigene alte Zeile wieder, fremde Zugänge und Schnupperer nicht
+  const neoId = ML.zelle(zeileVon(ML, z => z[2] === 'Neo'), 19), ich = { email: 'neo.neu@example.org', name: 'Neumann Neo', mitgliedsId: neoId };
+  assert.strictEqual(ctx.appMeineZeile_('neo@example.org', 'Neumann Neo', ich), true);
+  assert.strictEqual(ctx.appMeineZeile_('neo@example.org', 'Neumann Neo', { ...ich, mitgliedsId: '' }), false);
+  assert.strictEqual(ctx.appMeineZeile_('neo@example.org', 'Neumann Neo', { ...ich, email: 'q1@' + ctx.APP_GAST_DOMAIN }), false);
+  // Abgleich: alte Adresse ohne Zugang → heutiger Zugang
+  ctx.AppMitgliederAbgleich();
+  assert.ok(!zl('neo@example.org') && Zs.z.filter(z => z && z[0] === id && z[4] === 'neo.neu@example.org').length === 2);
+  assert.strictEqual(zs().length, 1);
+  // zwei verschiedene Mitglieder mit gleichem Namen bleiben zwei
+  ML.appendRow(['Aktiv', true, 'Neo', 'Neumann', 2014, '', 'U18', '', 'anderer.neo@example.org', '', '', '', '', false, false, false, false, false, '', '']);
+  zeile('Neumann Neo', 'anderer.neo@example.org', 'zu', 5);
+  assert.strictEqual(zs().length, 2, 'Namensgleiche bleiben getrennt');
+  console.log('0.9.148 Zu-/Absagen je Person einmal: alle Prüfungen bestanden');
+}
+
 console.log('Backend 0.8.x (Einladung, Probe, Profil, Anmeldung, JK-Sperren, Unterschrift, PRAE-Freigabe, Kassier, Mitgliederkarten): alle Prüfungen bestanden');
