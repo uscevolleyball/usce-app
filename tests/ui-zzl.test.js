@@ -13,9 +13,9 @@ const API = 'https://script.google.com/macros/s/TEST/exec', URL0 = `http://local
 const ok = (c, m) => { if (!c) { console.error('FEHLER: ' + m); process.exitCode = 1; } else console.log('ok  ' + m); };
 const KADER = ['1LL Mixed', '2LL Mixed', '2LLD', '3DLL', 'Anfänger', 'Kleinfeld', 'Minivolleys', 'U13', 'U14', 'U14 LK', 'U16 LK', 'U16 T1'];
 const zeile = (feld, text, bezahlt) => ({ feld, text, betrag: 140, bezahlt, faellig: '2026-09-15', gemeldet: '' });
-const M = (nr, vorname, nachname, jahrgang, kader, x = {}) => Object.assign({ zeile: 4 + nr, id: 'M' + String(nr).padStart(4, '0'), status: 'Aktiv', vorname, nachname, jahrgang, geburtsdatum: '01.02.' + jahrgang, kader, mobil: '+43 660 000000' + nr, email: vorname.toLowerCase() + '@example.org',
+const M = (nr, vorname, nachname, jahrgang, kader, x = {}) => Object.assign({ zeile: 4 + nr, id: 'M' + String(nr).padStart(4, '0'), status: 'Aktiv', vorname, nachname, jahrgang, geburtsdatum: '01.02.' + jahrgang, kader, mobil: '+43 660 000000' + nr, email: vorname.toLowerCase() + '@example.org', inApp: true,
   strasse: 'Weg 1', plz: 'D-83395', ort: 'Freilassing', kopf: { k: String(nr).repeat(24).slice(0, 24), n: vorname }, karte: { art: 'semester', tarif: 'Kleinfeld', zeilen: [zeile('sem1', '1. Semester', true), zeile('sem2', '2. Semester', false)], sonder: false } }, x);
-const stand = () => [M(1, 'Anna', 'Berger', '2014', ['U14', 'Kleinfeld']), M(2, 'Ben', 'Adam', '2013', ['U14'], { kopf: null, email: '' }), M(3, 'Clara', 'Huber-Mitterlechner', '2012', ['U14', 'U14 LK']), M(4, 'Dora', 'Neu', '2015', [])];
+const stand = () => [M(1, 'Anna', 'Berger', '2014', ['U14', 'Kleinfeld']), M(2, 'Ben', 'Adam', '2013', ['U14'], { kopf: null, email: '', inApp: false, karte: { art: 'semester', tarif: 'Kleinfeld', zeilen: [zeile('sem1', '1. Semester', false), zeile('sem2', '2. Semester', false)], sonder: false } }), M(3, 'Clara', 'Huber-Mitterlechner', '2012', ['U14', 'U14 LK']), M(4, 'Dora', 'Neu', '2015', [])];
 const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kader: [], kaderAlt: ['U13', 'Kein aktiver Kader'], am: '2026-12-20', wartet: true };
 (async () => {
   const browser = await chromium.launch();
@@ -31,7 +31,7 @@ const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kade
         const a = JSON.parse(r.request().postData()); s.aufrufe.push(a);
         let x = { ok: true };
         if (a.aktion === 'ich') x = { ok: true, benutzer: U };
-        if (a.aktion === 'mitglieder') x = { ok: true, obmann: true, alle: a.alle, kaderListe: KADER.map((n) => ({ name: n, anzahl: s.ml.filter((m) => m.kader.includes(n)).length })).filter((k) => k.anzahl), kaderAlle: KADER.concat(['Kein aktiver Kader', 'Ferientraining M+K']), ohneKader: s.ml.filter((m) => !m.kader.length).length, reaktiviert: s.reakt, zahlungenOffen: [], mitglieder: a.alle ? s.ml : undefined };
+        if (a.aktion === 'mitglieder') x = { ok: true, obmann: true, alle: a.alle, kaderListe: KADER.map((n) => ({ name: n, anzahl: s.ml.filter((m) => m.kader.includes(n)).length })).filter((k) => k.anzahl), kaderAlle: KADER.concat(['Kein aktiver Kader', 'Ferientraining M+K']), ohneKader: s.ml.filter((m) => !m.kader.length).length, reaktiviert: s.reakt, zahlungenOffen: [], mitglieder: a.alle ? s.ml.map((m) => (rollen.includes('obmann') ? m : Object.assign({}, m, { inApp: undefined }))) : undefined };
         if (a.aktion === 'verteiler') x = { ok: true, verteiler: [] };
         if (a.aktion === 'probeListe') x = { ok: true, kaderListe: KADER, liste: [] };
         if (a.aktion === 'bilder') x = { ok: true, bilder: {} };
@@ -52,6 +52,12 @@ const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kade
     ok(/2 Mitglieder/.test(await p.textContent('#nichtZugewiesen summary')) && /Rück Rita.*möchte wieder mitmachen.*Neu Dora/s.test(await p.textContent('#nichtZugewiesen')), `${name}: Reaktivierte und Neue ohne Kader`);
     ok((await p.$$eval('.mg-kader .fin-name', (l) => l.map((x) => x.firstChild.textContent.trim()).join())) === 'Kleinfeld,U14,U14 LK' && !(await p.$('.mg-kader[open]')) && !(await p.$('#mitgliederInhalt .kader-liste')), `${name}: je Kader eine Karte, zu`); await bild('liste');
     await p.click(karte('U14') + ' > summary'); ok((await p.$$(karte('U14') + ' .mg-person')).length === 3 && await breit(), `${name}: alle Namen im Kader`); await p.$eval(karte('U14'), (e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 330)); await bild('offen');
+    // 0.9.143: nur das aktuelle Semester und die Spalte „App“
+    const spalten = (n) => p.$$eval(karte('U14') + ' .mg-person', (l, x) => [...l.find((e) => e.textContent.includes(x)).querySelectorAll('.bz-spalte')].map((e) => e.textContent).join('|'), n);
+    const sem = await p.evaluate(() => beitragSemester()), sp = sem === 'sem1' ? '1. S15.9.' : '2. S15.3.';
+    ok(await p.evaluate(() => [[2027, 0, 1], [2027, 2, 14], [2027, 2, 15], [2027, 7, 31], [2027, 8, 1], [2026, 11, 31]].map((d) => beitragSemester(new Date(...d)).slice(3)).join('')) === '112211', `${name}: Semesterwechsel am 15.3. und 1.9.`);
+    ok(await spalten('Berger') === sp + (sem === 'sem1' ? '✓' : '✗') + '|App✓' && await spalten('Adam') === sp + '✗|App✗', `${name}: ein Semester und App ${await spalten('Berger')}`);
+    ok(/3 Mitglieder · 2 in der App/.test(await p.textContent(karte('U14') + ' > summary')), `${name}: Anzahl in der App je Kader`);
     // Kader umstellen
     await p.click(karte('U14') + ' .mg-person >> text=Berger'); await p.waitForSelector('.mg-dialog');
     ok(await p.$$eval('.mg-form [aria-pressed=true]', (l) => l.map((x) => x.dataset.wahl).join()) === 'Kleinfeld,U14' && await p.isDisabled('.mg-form [type=submit]') && await breit(), `${name}: Menü mit bisherigem Kader`);
@@ -63,8 +69,8 @@ const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kade
     s.stoerung = true; await p.click(karte('U14') + ' .mg-person >> text=Adam'); await p.click('.mg-form [data-wahl="Kleinfeld"]'); await mitSpeichern(); ok(/inzwischen geändert/.test(await p.textContent('.kurz-meldung.fehler')), `${name}: Hinweis und Liste neu`); s.stoerung = false; await p.click(karte('U14') + ' .mg-person >> text=Adam');
     // Daten, Beitrag, Stammdaten
     await p.click('.mg-dialog .fin-unter > summary'); ok(/kein App-Zugang/i.test(await p.textContent('.mg-dialog')) && await p.isVisible('.mg-dialog .kind-qr') && await p.isVisible('.mg-dialog .familie-form') && await breit(), `${name}: Daten, Familie und QR im Menü`); await bild('daten');
-    await p.check('.mg-dialog .bezahlt-haken[data-feld=sem2]'); await p.waitForFunction(() => /gespeichert/.test(document.querySelector('.mg-dialog .bezahlt .meldung').textContent)); await p.click('.mg-dialog [data-zu]'); await weg();
-    await p.waitForFunction((q) => { const e = [...document.querySelectorAll(q + ' .mg-person')].find((x) => /Adam/.test(x.textContent)); return e && e.querySelectorAll('.bz-ok').length === 2; }, karte('U14')); ok(true, `${name}: Beitrag abgehakt, Liste zeigt es`);
+    await p.check('.mg-dialog .bezahlt-haken[data-feld=' + sem + ']'); await p.waitForFunction(() => /gespeichert/.test(document.querySelector('.mg-dialog .bezahlt .meldung').textContent)); await p.click('.mg-dialog [data-zu]'); await weg();
+    await p.waitForFunction((q) => { const e = [...document.querySelectorAll(q + ' .mg-person')].find((x) => /Adam/.test(x.textContent)); return e && e.querySelectorAll('.bz-ok').length === 1; }, karte('U14')); ok(true, `${name}: Beitrag abgehakt, Liste zeigt es`);
     // zuweisen und Reaktivierung
     await p.click('#nichtZugewiesen .mg-person >> text=Neu'); await p.click('.mg-form [data-wahl="U14"]'); await mitSpeichern(); ok(s.zuletzt('kaderSetzen').vorher.length === 0 && !/Dora/.test(await p.textContent('#nichtZugewiesen')), `${name}: Neue zugewiesen`);
     await p.click('#nichtZugewiesen .mg-person'); ok(/20\.12\.2026.*Vorher: U13\./s.test(await p.textContent('.mg-form')) && await p.getAttribute('[data-wahl="U13"]', 'aria-pressed') === 'true' && !(await p.$('.mg-dialog .fin-unter')), `${name}: Reaktivierung mit früherem Kader`); await bild('reaktiv');
@@ -73,7 +79,8 @@ const REAKT = { id: 'M0080', zeile: 20, vorname: 'Rita', nachname: 'Rück', kade
     ok(!s.fehler.length, `${name}: keine JS-Fehler ${s.fehler.join(' | ')}`); await s.zu();
     // Vorstand: nur lesen
     s = await auf(['vorstand']); p = s.page; await p.click(karte('U14') + ' > summary'); await p.click(karte('U14') + ' .mg-person'); await p.waitForSelector('.mg-dialog');
-    ok(!(await p.$('.mg-form')) && !(await p.$('.mitglied-bearbeiten')) && !s.fehler.length, `${name}: Vorstand kann nichts umstellen ${s.fehler.join(' | ')}`); await s.zu();
+    ok(!(await p.$('.mg-form')) && !(await p.$('.mitglied-bearbeiten')) && !s.fehler.length, `${name}: Vorstand kann nichts umstellen ${s.fehler.join(' | ')}`);
+    ok(!/App[✓✗]|in der App/.test(await p.textContent('#mgKader')), `${name}: Vorstand ohne Spalte App`); await s.zu();
   }));
   await browser.close(); srv.close();
 })().catch((e) => { console.error(e); process.exit(1); });
