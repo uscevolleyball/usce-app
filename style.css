@@ -349,6 +349,11 @@ h3.tag:first-of-type { margin-top: 4px; }
 .status-leise { color: var(--text-leise); border-style: dashed; }
 
 .karte-hinweis { border-color: var(--hinweis-rand); background: var(--hinweis-grund); }
+.karte-ferien { padding: 8px 14px; }
+.ferien-zeile { margin: 0; font-size: 0.85rem; line-height: 1.4; }
+#profilSpielt { display: grid; gap: 10px; }
+.spielt-karte { padding-top: 8px; padding-bottom: 8px; }
+.spielt-karte details { border: 0; margin: 0; padding: 0; }
 .stand { margin-top: 12px; font-size: 0.8rem; color: var(--text-leise); text-align: right; }
 
 .umschalter { display: flex; border: 1px solid var(--gold); border-radius: 10px; overflow: hidden; }
@@ -2740,3 +2745,11 @@ button.sp-tag { width: 100%; padding: 0; border: 0; background: none; font: inhe
   button.sp-tag { font-size: .95rem; } .kal-balken { height: 21px; font-size: .82rem; line-height: 21px; padding: 0 6px; } .kal-ganz { height: 44px; } .kal-mehr { font-size: .82rem; line-height: 21px; }
   .kal-monat { grid-template-columns: 56px repeat(7, minmax(0, 1fr)); grid-template-rows: 32px repeat(var(--wochen), minmax(0, 1fr)); } .kal-kopfzelle { font-size: .95rem; } .kal-zelle > b { width: 28px; height: 28px; font-size: .92rem; }
 }
+
+/* 0.9.145 (Basti 1.1.): „Heute“ im Format der Ansichts-Knöpfe, die drei Hallen daneben in derselben Zeile */
+.heute-zeile { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 3fr); gap: 8px; margin-bottom: 12px; }
+.heute-zeile .hallen-leiste { margin: 0; gap: 6px; } .heute-zeile .hallen-leiste .chip { min-width: 0; padding: 0 4px; }
+.heute-feld { margin: 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 9px; font-size: .95rem; line-height: 1.15;
+  color: var(--auf-gold); background: linear-gradient(135deg, var(--gold-hell), var(--gold)); box-shadow: var(--glas); }
+.heute-feld small { font-size: .68rem; font-weight: 600; white-space: nowrap; }
+.heute-plus { display: flex; justify-content: flex-end; margin-bottom: 12px; } .heute-plus .pb-knopf { min-height: 40px; padding: 0 16px; font-size: .92rem; }

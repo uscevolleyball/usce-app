@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.142',
+  VERSION: '0.9.143',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -3667,11 +3667,13 @@ function appMitglieder_(b, a) {
   if (obmann && a.alle === true && !kader) r.alle = true;
   if (kader || r.alle) {
     var tarife = obmann ? appBeitraege_(o) : null, meld = obmann ? appZahlungMeldungen_(o) : {};
+    var inApp = null;   // 0.9.143 (Basti 1.1.): wer war schon angemeldet? Nur für den Obmann, nicht für den lesenden Vorstand
+    if (obmann && !b.nurLesen) { try { inApp = appEinstiegIds_(); } catch (x) { console.error('inApp: ' + (x && x.stack || x)); } }
     r.mitglieder = aktiv.filter(function (x) { return r.alle ? true : kader === '–' ? !x.kader.length : x.kader.indexOf(kader) >= 0; })
       .sort(function (x, y) { return (x.nachname + x.vorname).localeCompare(y.nachname + y.vorname, 'de'); })
       .map(function (x) {
         var kopf = typeof appKopfNachId_ === 'function' ? appKopfNachId_(x.id, aktiv) : null;   // 0.9.34
-        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; x.beitritt = appBeitrittVon_(o, x.id); if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
+        if (obmann) { x.karte = appKarteZahlung_(appBeitragKarte_(o, x, tarife), x.id, meld); x.kopf = kopf; x.beitritt = appBeitrittVon_(o, x.id); if (inApp) x.inApp = !!inApp[x.id]; if (!x.kader.length && vorschlag[x.id]) x.kaderVorschlag = vorschlag[x.id]; return x; }
         var t = { kopf: kopf };
         if (!kopf) t.ohneMail = !appEmail_(x.email);   // 0.9.107: nur ob die E-Mail fehlt, nicht die Adresse
         APP_ML_TRAINER.forEach(function (k) { t[k] = x[k]; });

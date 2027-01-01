@@ -15,7 +15,7 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
 const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at', rollen: ['obmann', 'trainer'], kader: [], hatTrainerdatei: true };
 const termin = (id, d, b, e, tr, ort, halle, st, grund, meins, hinweis) => ({ id, datum: iso(d), tag: '', beginn: b, ende: e, training: tr, kader: tr, ort, halle, haupt: 'Ibertsberger Sebastian', status: st, grund, hinweis: hinweis || '', meins, grundAnzeige: meins ? (id === '3' ? 'kader' : 'haupt') : '',
   trainer: [{ funktion: 'Haupttrainer:in', name: 'Ibertsberger Sebastian' }, { funktion: '2. Trainer:in', name: 'Zöschg Jakob' }] });
-const TERMINE = { ok: true, alle: false, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(10), bis: iso(24) }], sperren: [{ datum: iso(1), halle: 'MSE', von: '', bis: '', grund: 'Weihnachtsfeier <b>' }],
+const TERMINE = { ok: true, alle: false, stand: new Date().toISOString(), ferien: [{ name: 'Weihnachtsferien', von: iso(7), bis: iso(20) }, { name: 'Semesterferien', von: iso(8), bis: iso(24) }, { name: 'Herbstferien', von: iso(-9), bis: iso(-1) }, { name: 'Testferien', von: iso(-3), bis: iso(0) }], sperren: [{ datum: iso(1), halle: 'MSE', von: '', bis: '', grund: 'Weihnachtsfeier <b>' }],
   termine: [termin('1', 0, '16:30', '18:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true), termin('2', 0, '18:00', '20:00', 'Kleinfeld', 'VS Eugendorf', 'VSE', 'geplant', '', true, 'Turnier Sa'),
     termin('3', 1, '17:00', '19:00', 'U18', 'MS Eugendorf', 'MSE', 'entfällt', 'Sperre MSE: Weihnachtsfeier', true), termin('4', 3, '15:30', '17:00', 'Minivolleys', 'VS Eugendorf', 'VSE', 'geplant', '', true)] };
 TERMINE.kaderListe = ['Kleinfeld', 'Minivolleys', 'U18']; TERMINE.auswahl = { kader: ['U18'], coTrainings: false };
@@ -56,6 +56,7 @@ const OBM = { ok: true, stand: new Date().toISOString(), monate: [{ jahr: 2026, 
     const txt = await page.textContent('#termineInhalt');
     ok(!!(await page.$('.tk-tag.heute')), name + ': heutiger Tag hervorgehoben');
     ok(txt.includes('Weihnachtsferien') && txt.includes('Sperre MSE'), name + ': Ferien und Sperren als Hinweis');
+    ok((await page.$$eval('.ferien-zeile strong', l => l.map(x => x.textContent).join())) === 'Weihnachtsferien,Testferien', name + ': Ferien nur von 7 Tage vorher bis zum letzten Ferientag (0.9.145)');
     ok((await page.innerHTML('#termineInhalt')).includes('&lt;b&gt;'), name + ': Text wird maskiert (kein HTML aus dem Sheet)');
     ok((await page.$$('.tk-aus')).length === 1, name + ': entfallenes Training markiert');
     await page.screenshot({ path: `${OUT}/${name}-b1-termine.png`, fullPage: true });

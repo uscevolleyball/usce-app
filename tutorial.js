@@ -150,7 +150,7 @@ const THEMEN = [
 
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Dabei oder nicht dabei', seiten: ['termine'],
-    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag. Ist heute frei, steht darunter gleich dein nächster Termin.',
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Fehlt deine Antwort, erinnert dich die App am Nachmittag vor der Anmeldefrist mit einer Nachricht, wenn deine Haupttrainer:in das eingeschaltet hat. Dafür müssen im Menü ☰ die Benachrichtigungen an sein.',
@@ -167,6 +167,7 @@ const THEMEN = [
       'Nach dem Auswählen schiebst du das Foto im runden Rahmen zurecht: ein Finger verschiebt, zwei Finger oder der Regler zoomen. Dann <strong>Übernehmen</strong>.',
       'Unter dem Bild steht bei <strong>Sichtbarkeit</strong>, ob du zugestimmt hast. Antippen klappt den Hinweis auf oder zu. Nimmst du den Haken weg, wird dein Bild nach einer Rückfrage entfernt.',
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.',
+      'Unter der Mitgliedskarte stehen <strong>Mein Trainingskader</strong> (z. B. Kleinfeld, Minivolleys, Leistungskader) und <strong>Mein Turnierkader</strong> (U-Kader und Landesliga): antippen, deine Gruppen anhaken, speichern. Danach richten sich deine Termine.',
       'Auf der Mitgliedskarte trägst du ein, <strong>seit wann du im Verein bist</strong>. Das Jahr genügt, der Monat ist freiwillig. Sehen können es nur du und der Vorstand.',
       '<strong>Social Media</strong> (freiwillig): Link zu Instagram, TikTok & Co. einfügen – die App erkennt die Plattform und zeigt Logo und Kontonamen. Andere Mitglieder sehen das nur, wenn du unter „Wer sieht mich?“ auch andere Mitglieder erlaubst.'],
     tour: [{ seite: 'profil', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
@@ -357,7 +358,8 @@ const THEMEN = [
       'Wer keinen Kader hat, steht ganz oben unter <strong>„Nicht zugewiesen“</strong>, zum Beispiel neue oder reaktivierte Mitglieder. Sind alle zugewiesen, fehlt die Karte.',
       'Familie verknüpfen, Mitgliederkarten anlegen (schickt keine Mail).',
       'Will jemand nach einer Pause wieder mitmachen, steht die Person oben unter <strong>„Nicht zugewiesen“</strong> mit „möchte wieder mitmachen“: antippen, Kader prüfen und bestätigen (oder ablehnen). Erst danach sieht das Mitglied wieder alles. Neuanmeldungen und Inaktiv-Meldungen stehen 7 Tage auf deiner Startseite.',
-      'Beitrag in der Liste: Semesterkarte = 2 Spalten (1. S · fällig 15.9., 2. S · fällig 15.3.), Saisonkarte = 1 Spalte, jeweils ✓ oder ✗. Das genaue Fälligkeitsdatum steht erst in der aufgeklappten Karte.'],
+      'Beitrag in der Liste: ✓ oder ✗ für das aktuelle Semester, ab 15.3. für das zweite, ab 1.9. wieder für das erste. Saisonkarten haben eine Spalte für die ganze Saison. Beide Semester und offene Fälligkeiten stehen im Menü der Person unter „Daten, Beitrag und Zugang“.',
+      'Spalte <strong>App</strong> (sieht nur der Obmann): ✓ = schon einmal in der App angemeldet, ✗ = noch nie. Bei Kindern zählt auch der Zugang der Eltern. Wie viele es im Kader sind, steht auf der Karte des Kaders.'],
     tour: [{ seite: 'mitglieder', ansicht: 'obmann', ziel: '#mitgliederInhalt', text: 'Oben den Bereich wählen, dann den Kader und die Person antippen.' }] },
   { id: 'o-trikot', kapitel: 'obmann', titel: 'Trikots, Sponsoren, Design-Anträge', seiten: ['trikot'],
     text: ['Reiter <strong>Trikot</strong> (Stapel Mitglieder): je <strong>Trikot-Gruppe</strong> ein Trikot für mehrere Kader, wie die Trainings im Obmann-Sheet: Minivolleys · Kleinfeld (U13, U14, U16 T2) · Leistungskader (U14 LK, U16 LK, 3LLD LK) · U18 (U16 T1, U18 T2) · 2LLD (U18 T1, U20, 2LLD) · 3LLD · 1LL Mixed · 2LL Mixed. „Gruppe bearbeiten“: Kader, Nummernbereich (Standard 1–39, Ersatz 40–59 ohne Namen; 2LLD/3LLD z. B. 1–99), optionale Größen (dann Pflicht für Kinder/Eltern) und „ohne Nummern“ (Hobby).',
@@ -822,7 +824,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.144', woche: '2026-12-28', punkte: [
+  { version: '0.9.146', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Datenschutz & Impressum: Im Menü ☰ liest du jetzt nach, welche Daten der Verein speichert, wer sie sieht und wann sie gelöscht werden.', thema: 'menue' },
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
@@ -830,6 +832,7 @@ const NEU_IN = [
     { kapitel: 'spieler', text: 'Chat im Termin: Halte eine Nachricht gedrückt, dann kannst du sie kopieren. Eigene Nachrichten löschst du dort auch.', thema: 'fahrt' },
     { kapitel: 'trainer', text: 'Eigene Trainings ändern: Als Haupttrainer:in tippst du im Termin auf ✏️ und änderst Ort oder Uhrzeit, nur für diesen Tag oder für alle künftigen. Bezahlte Kader und Serien bestätigt der Obmann.', thema: 't-ferien' },
     { kapitel: 'trainer', text: 'Termin für einen bestimmten Tag: In Woche oder Monat den Tag antippen, dann auf +. Das Datum ist schon ausgefüllt. Tag gedrückt halten zeigt alle seine Termine.', thema: 'zoom' },
+    { kapitel: 'obmann', text: 'Wer hat die App schon? In der Mitgliederliste zeigt die Spalte „App“ mit ✓ oder ✗, wer sich schon angemeldet hat. Bei jedem Kader steht die Anzahl. Beim Beitrag siehst du nur noch das aktuelle Semester.', thema: 'o-mitglieder' },
     { kapitel: 'obmann', text: 'Anmeldeformular: Bei „Fotos“ ist nichts mehr vorausgewählt. Wer sich anmeldet, muss Ja oder Nein selbst antippen, erst dann zählt die Einwilligung.', thema: 'o-einladen' },
     { kapitel: 'obmann', text: 'Neu in der App: Meldet sich jemand zum ersten Mal an, steht das 7 Tage lang in deinen News auf Start, je Tag ein Eintrag mit Namen und Kader.', thema: 'o-news' },
     { kapitel: 'obmann', text: 'Saisonplan: Plane die Standardwoche der nächsten Saison im Querformat, lege fest, wer Trainer:in ist, und gib neue dazu. Am 1.9. stellt sich alles von selbst um. Du findest ihn im Stapel Kalender.', thema: 'o-saison' }

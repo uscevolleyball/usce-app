@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.144';
+const APP_VERSION = '0.9.146';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -2442,11 +2442,15 @@ function meldungRueckgaengig(text, tun) {
 
 function cacheVerwerfen(...schluessel) { schluessel.forEach((k) => ['', '-voll'].forEach((z) => schreiben(DATEN_PREFIX + k + z, null))); }
 
-function hinweiseSperrenFerien(r) {
-  const teile = [];
-  (r.ferien || []).forEach((f) => teile.push(`<li><strong>${esc(f.name)}</strong> ${kurzDatum(f.von)}–${kurzDatum(f.bis)} · Ferientrainings statt Regeltraining</li>`));
-  (r.sperren || []).forEach((s) => teile.push(`<li><strong>Sperre ${esc(s.halle)}</strong> ${kurzDatum(s.datum)}${s.von ? ' ' + esc(s.von) + '–' + esc(s.bis) : ''}${s.grund ? ' · ' + esc(s.grund) : ''}</li>`));
-  return teile.length ? `<section class="karte karte-hinweis"><ul class="liste">${teile.join('')}</ul></section>` : '';
+/** 0.9.145 (Basti 1.1.): Ferien nur als eine Zeile, von 7 Tage vor Beginn bis zum letzten Ferientag. Hallensperren sehen Mitglieder nur noch am entfallenen Termin selbst. */
+const FERIEN_VORLAUF = 7;
+function hinweiseSperrenFerien(r, spieler) {
+  const heute = heuteIso(), ab = new Date(); ab.setDate(ab.getDate() + FERIEN_VORLAUF);
+  const ferien = (r.ferien || []).filter((f) => f.von <= isoVon(ab) && f.bis >= heute)
+    .map((f) => `<p class="ferien-zeile"><strong>${esc(f.name)}</strong> ${kurzDatum(f.von)}–${kurzDatum(f.bis)} · <span>nur Ferientraining</span></p>`);
+  const sperren = spieler ? [] : (r.sperren || []).map((s) => `<li><strong>Sperre ${esc(s.halle)}</strong> ${kurzDatum(s.datum)}${s.von ? ' ' + esc(s.von) + '–' + esc(s.bis) : ''}${s.grund ? ' · ' + esc(s.grund) : ''}</li>`);
+  return (ferien.length ? `<section class="karte karte-hinweis karte-ferien">${ferien.join('')}</section>` : '')
+    + (sperren.length ? `<section class="karte karte-hinweis"><ul class="liste">${sperren.join('')}</ul></section>` : '');
 }
 
 // ── Termine ──
@@ -2471,16 +2475,55 @@ function auswahlKarte(r) {
     </details></section>`;
 }
 
-/** Auswahl für die Spieler-Ansicht: in welchen Gruppen ich spiele. Gespeichert im Tab App-Benutzer (Spalte „Spielt in“). */
-function spielerAuswahlKarte(r) {
-  const gewaehlt = (r.auswahl && r.auswahl.spielt) || [];
-  const boxen = (r.kaderListe || []).map((k) => `<label class="auswahl"><input type="checkbox" name="spielt" value="${esc(k)}"${gewaehlt.indexOf(k) >= 0 ? ' checked' : ''}> ${esc(k)}</label>`).join('');
-  return `<section class="karte"><details id="auswahlDetails"${gewaehlt.length ? '' : ' open'}>
-      <summary>Wo ich spiele${gewaehlt.length ? ' · ' + gewaehlt.map(esc).join(', ') : ''}</summary>
+/**
+ * 0.9.145 (Basti 1.1.): In welchen Gruppen ich spiele, steht im Profil statt über den Terminen, als zwei Karten.
+ * Turnierkader = die einzelnen U-Kader und die Landesligen (LLD, LL Mixed); alles andere (Leistungskader, Kleinfeld, Minivolleys, Hobby …) ist Trainingskader.
+ * Gespeichert wird beides gemeinsam im Tab App-Benutzer (Spalte „Spielt in“).
+ */
+const istTurnierkader = (k) => /^U\s?\d|\d\s*LL/i.test(k);
+const SPIELT_KARTEN = [['training', 'Mein Trainingskader', (k) => !istTurnierkader(k)], ['turnier', 'Mein Turnierkader', istTurnierkader]];
+const spieltText = (liste) => ' · ' + (liste.join(', ') || 'keiner');
+function spielerAuswahlKarten(r) {
+  const gewaehlt = (r.auswahl && r.auswahl.spielt) || [], alle = r.kaderListe || [];
+  const liste = alle.concat(gewaehlt.filter((k) => !alle.includes(k)));
+  return SPIELT_KARTEN.map(([art, titel, passt]) => {
+    const boxen = liste.filter(passt).map((k) => `<label class="auswahl"><input type="checkbox" name="spielt" value="${esc(k)}"${gewaehlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('');
+    return `<section class="karte spielt-karte" data-spielt="${art}"><details${gewaehlt.length ? '' : ' open'}>
+      <summary><span><span>${titel}</span><span class="spielt-wo">${esc(spieltText(gewaehlt.filter(passt)))}</span></span></summary>
       <div class="auswahl-gitter">${boxen || '<span class="hinweis">Keine Gruppen gefunden.</span>'}</div>
-      <button type="button" class="knopf" id="auswahlSpeichern">Speichern</button>
-      <p class="meldung" id="auswahlMeldung" role="status" aria-live="polite"></p>
+      <button type="button" class="knopf spielt-speichern">Speichern</button>
+      <p class="meldung" role="status" aria-live="polite"></p>
     </details></section>`;
+  }).join('');
+}
+
+/** Die Gruppen zur Auswahl stehen in der Antwort der Termine (Ansicht Mitglied); die liegt meist schon am Gerät. */
+function spieltLaden() {
+  let angefasst = false;   // nach dem ersten Haken ersetzt eine spätere Antwort die Karten nicht mehr
+  datenLaden('termine-spieler', 'termine', { spieler: true, tage: 70, saison: false }, (r, ausGeraet, fehler) => {
+    const platz = $('profilSpielt');
+    if (!platz || angefasst) return;
+    if (!r) { platz.innerHTML = fehlerKarte(fehler || 'Nicht geladen.'); return; }
+    const offen = Array.from(platz.querySelectorAll('.spielt-karte')).filter((k) => k.querySelector('details').open).map((k) => k.dataset.spielt);
+    platz.innerHTML = spielerAuswahlKarten(r);
+    const karten = Array.from(platz.querySelectorAll('.spielt-karte')), knoepfe = platz.querySelectorAll('.spielt-speichern');
+    karten.forEach((k) => { if (offen.includes(k.dataset.spielt)) k.querySelector('details').open = true; });
+    platz.querySelectorAll('input[name=spielt]').forEach((x) => x.addEventListener('change', () => { angefasst = true; }));
+    karten.forEach((karte) => karte.querySelector('.spielt-speichern').addEventListener('click', async () => {
+      const m = karte.querySelector('.meldung');
+      angefasst = true; knoepfe.forEach((x) => { x.disabled = true; }); m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
+      const a = await api('einstellungen', { token: lesen(SPEICHER.token), spielt: Array.from(platz.querySelectorAll('input[name=spielt]:checked')).map((x) => x.value) });
+      knoepfe.forEach((x) => { x.disabled = false; });
+      if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
+      if (!a.ok) { m.textContent = a.text || 'Speichern hat nicht geklappt.'; m.classList.add('fehler'); return; }
+      cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
+      letzteTermine = null;
+      if (benutzer) { benutzer = Object.assign({}, benutzer, a.auswahl); schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); }
+      m.textContent = 'Gespeichert.';
+      const neu = (a.auswahl && a.auswahl.spielt) || [];
+      karten.forEach((k, i) => { k.querySelector('.spielt-wo').textContent = spieltText(neu.filter(SPIELT_KARTEN[i][2])); });
+    }));
+  });
 }
 
 /** Abfrage-Parameter der Termine je Ansicht. */
@@ -2967,8 +3010,8 @@ function termineLaden(b) {
         'zusageSetzen', { k: p.k, antwort, grund }));
       if (extrasAlt && $('terminExtras') && extrasAlt.dataset.id === detailId && extrasAlt.querySelector('#formChat')) $('terminExtras').replaceWith(extrasAlt);
     } else {
-      const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'obmann' ? '' : a === 'spieler' ? spielerAuswahlKarte(r) : auswahlKarte(r));
-      const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? 'Wähle oben, wo du spielst.' : '';
+      const auswahl = (a === 'spieler' ? '' : regelnKarte()) + (a === 'trainer' ? auswahlKarte(r) : '');
+      const leer = a === 'spieler' && !(r.auswahl && (r.auswahl.spielt || []).length) ? '<a href="#profil">Wähle in deinem Profil, wo du spielst.</a>' : '';
       letzteTermine.listeHtml = () => {
         const q = letzteTermine.r, heuteTag = isoVon(new Date()), liste = nurHalle(ohneFerienAusfall((q.rueckblick || []).slice().reverse().concat(q.termine || []))), alt = liste.filter((t) => t.datum < heuteTag), neu = liste.filter((t) => t.datum >= heuteTag);
         const ab14 = new Date(); ab14.setDate(ab14.getDate() - 14);
@@ -2977,16 +3020,24 @@ function termineLaden(b) {
           ${offenAlt ? '<button type="button" class="knopf knopf-leise knopf-klein" id="letzteTage">Letzte 14 Tage: Assistenz oder Turnier nachtragen</button>' : ''}
           ${termineKompakt(neu, kalenderHalle ? 'In dieser Halle steht nichts am Plan.' : leer, true)}${neu.length && q.bis >= saisonTage().bis ? `<p class="hinweis klein" id="saisonEnde">Das sind alle Termine bis ${saisonTagKurz(saisonTage().bis)}.</p>` : ''}`;
       };
-      letzteTermine.heuteHtml = () => termineKompakt(nurHalle(termineNachTag(letzteTermine.r)[heuteIso()] || []), kalenderHalle ? 'Heute steht in dieser Halle nichts am Plan.' : leer || 'Heute steht nichts am Plan.', true);
+      letzteTermine.heuteHtml = () => {
+        const q = letzteTermine.r, heuteTag = heuteIso(), heute = nurHalle(termineNachTag(q)[heuteTag] || []);
+        const html = termineKompakt(heute, kalenderHalle ? 'Heute steht in dieser Halle nichts am Plan.' : leer || 'Heute steht nichts am Plan.', true);
+        // 0.9.145 (Basti 1.1.): An freien Tagen steht für Mitglieder gleich der nächste Termin da
+        const danach = a === 'spieler' && !heute.length ? nurHalle(ohneFerienAusfall(q.termine)).filter((t) => t.datum > heuteTag && !terminAus(t)).sort((x, y) => (x.datum + (x.beginn || '')).localeCompare(y.datum + (y.beginn || '')))[0] : null;
+        return html + (danach ? termineKompakt([danach], '', true) : '');
+      };
+      const plus = mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : '';
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
-      ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r)}
+      ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r, a === 'spieler')}
         <section class="karte">
           ${sichtUmschalter(sicht)}
         </section>
         <section class="karte">
-          <div class="kal-seitenkopf"><h2>${sicht === 'heute' ? 'Heute' : titel}${sicht === 'heute' ? `<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small>` : ''}</h2>${mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : ''}</div>
-          ${hallenLeiste()}
+          ${sicht === 'heute'
+    ? `<div class="heute-zeile"><h2 class="heute-feld">Heute<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small></h2>${hallenLeiste()}</div>${plus ? `<div class="heute-plus">${plus}</div>` : ''}`
+    : `<div class="kal-seitenkopf"><h2>${titel}</h2>${plus}</div>${hallenLeiste()}`}
           ${sicht === 'heute' ? `<div id="heuteListe">${letzteTermine.heuteHtml()}</div>` : ''}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}
@@ -3073,9 +3124,7 @@ function termineLaden(b) {
     ziel.querySelectorAll('form.assistenz-grenze').forEach((f) => f.dispatchEvent(new Event('change')));
     if ($('auswahlSpeichern')) $('auswahlSpeichern').addEventListener('click', async () => {
       const knopf = $('auswahlSpeichern');
-      const daten = a === 'spieler'
-        ? { spielt: Array.from(ziel.querySelectorAll('input[name=spielt]:checked')).map((x) => x.value) }
-        : { kader: Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value), coTrainings: $('auswahlCo').checked };
+      const daten = { kader: Array.from(ziel.querySelectorAll('input[name=kader]:checked')).map((x) => x.value), coTrainings: $('auswahlCo').checked };
       knopf.disabled = true;
       $('auswahlMeldung').textContent = 'Wird gespeichert …';
       const antwort = await api('einstellungen', Object.assign({ token: lesen(SPEICHER.token) }, daten));
@@ -3121,7 +3170,7 @@ function startKnoepfe() {
     const an = fs.dataset.wert === '1';
     schreibAnfrage(fs, 'spielerRolle', { wert: an }, (r) => {
       schreiben(SPEICHER.benutzer, JSON.stringify(r.benutzer));
-      if (an) { schreiben('usce.ansicht', 'spieler'); location.hash = '#termine'; }
+      if (an) { schreiben('usce.ansicht', 'spieler'); location.hash = (r.benutzer.spielt || []).length ? '#termine' : '#profil'; }   // 0.9.145: zuerst die Gruppe wählen
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
       setTimeout(() => appZeigen(r.benutzer), 600);
     });
@@ -3657,16 +3706,22 @@ function bezahltFelder(m) {
   return [['sem1', '1. Semester (Sep–Feb)', m.sem1], ['sem2', '2. Semester (Mär–Aug)', m.sem2]];
 }
 
-/** Obmann-Liste (0.9.18): eine Spalte je Zahlung – Semesterkarte 2 Spalten (1. S · 15.9. / 2. S · 15.3.), Saisonkarte 1 Spalte.
- *  Nur ✓ oder ✗, keine Fälligkeit (die steht erst in der aufgeklappten Karte). */
+/** Semester, dessen Beitrag die Obmann-Liste zeigt: vom 15.3. (Fälligkeit) bis 31.8. das zweite, sonst das erste. */
+function beitragSemester(d = new Date()) {
+  const t = (d.getMonth() + 1) * 100 + d.getDate();
+  return t >= 315 && t < 901 ? 'sem2' : 'sem1';
+}
+
+/** Obmann-Liste: ✓ oder ✗ je Spalte. 0.9.143 (Basti 1.1.): bei Semesterkarten nur das aktuelle Semester (beide stehen im Menü der Person),
+ *  dazu „App“ = schon einmal angemeldet. inApp schickt der Server nur dem Obmann, sonst fehlt die Spalte. */
 function mitgliedZahlMarke(m) {
-  const k = m.karte;
-  if (!k || k.sonder || !k.zeilen.length) return '';
+  const k = m.karte && !m.karte.sonder ? m.karte : { zeilen: [] }, sem = beitragSemester();
+  const zelle = (kopf, ja, titel) => `<span class="bz-spalte"><span class="bz-kopf">${kopf}</span><span class="bz-status ${ja ? 'bz-ok' : 'bz-x'}" role="img" aria-label="${esc(titel)}" title="${esc(titel)}">${ja ? '✓' : '✗'}</span></span>`;
   const kopf = (z) => k.art === 'saison' && z === k.zeilen[0] ? ['Saison', '15.9.'] : z.feld === 'sem1' ? ['1. S', '15.9.'] : z.feld === 'sem2' ? ['2. S', '15.3.'] : z.feld === 'liga' ? ['Liga', ''] : ['Beitrag', ''];
-  const zellen = k.zeilen.filter((z) => z.bezahlt === true || z.bezahlt === false).map((z) => {
+  const zellen = k.zeilen.filter((z) => (z.bezahlt === true || z.bezahlt === false) && !(k.art === 'semester' && /^sem[12]$/.test(z.feld) && z.feld !== sem)).map((z) => {
     const [t, d] = kopf(z);
-    return `<span class="bz-spalte"><span class="bz-kopf">${t}${d ? `<br>${d}` : ''}</span><span class="bz-status ${z.bezahlt ? 'bz-ok' : 'bz-x'}" title="${esc(z.text || t)}: ${z.bezahlt ? 'bezahlt' : 'offen'}">${z.bezahlt ? '✓' : '✗'}</span></span>`;
-  }).join('');
+    return zelle(t + (d ? `<br>${d}` : ''), z.bezahlt, `${z.text || t}: ${z.bezahlt ? 'bezahlt' : 'offen'}`);
+  }).join('') + (typeof m.inApp === 'boolean' ? zelle('App', m.inApp, m.inApp ? 'App: angemeldet' : 'App: noch nicht angemeldet') : '');
   const gem = k.zeilen.some((z) => z.bezahlt === false && z.gemeldet);
   return zellen ? `<span class="bz-spalten">${zellen}${gem ? '<span class="marke marke-klein marke-gemeldet">gemeldet</span>' : ''}</span>` : '';
 }
@@ -3761,9 +3816,10 @@ function mgListen(r, personen) {
     .concat(alle.filter((m) => !(m.kader || []).length && !drin.has(m.id)).map((m) => ({ m })));
   if (offen.length && !offeneVonSelbst) { offeneVonSelbst = true; finOffen.add('m:–'); }   // beim ersten Öffnen gleich aufgeklappt
   const zahl = (n) => `${n} Mitglied${n === 1 ? '' : 'er'}`;
+  const inApp = (k) => { const l = alle.filter((m) => (m.kader || []).includes(k) && typeof m.inApp === 'boolean'); return l.length ? ` · ${l.filter((m) => m.inApp).length} in der App` : ''; };   // 0.9.143
   return {
     offen: offen.length ? finKlapp('m:–', 'person', 'Nicht zugewiesen', `${zahl(offen.length)} · Kader wählen`, liste(offen), { id: 'nichtZugewiesen', gold: true }) : '',
-    kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
+    kader: mgBereicheHtml(r, (k) => finKlapp('m:' + k.name, 'gruppe', esc(k.name), zahl(k.anzahl) + inApp(k.name),   // 0.9.118: Damen, Herren, Mixed (mitglieder.js)
       r.mitglieder ? mgKaderListe(k.name, alle.filter((m) => (m.kader || []).includes(k.name)), (l) => liste(l.map((m) => ({ m })))) : '<p class="hinweis">Der Server hat noch die alte Version. Bitte App.gs einspielen.</p>', { klasse: 'mg-kader' }))
   };
 }
@@ -4722,6 +4778,7 @@ async function profilLaden(b) {
       ${campBlock(r.camp, r.id, r.vorname)}
       ${(r.kindQrIds || []).includes(r.id) ? kindQrHtml(r.id, r.vorname) : ''}
     </section>
+    ${ansichtMoeglich(benutzer, 'spieler') ? '<div id="profilSpielt"></div>' : ''}
     ${(r.weitere || []).length ? `<h2 class="familie-titel">Familie</h2>` : ''}
     ${(r.weitere || []).map((w) => `<section class="karte mitgliedskarte mk-familie">
       <div class="mk-kopf"><img src="icons/icon-192.png" alt=""><div><strong>${esc(w.vorname)} ${esc(w.nachname)}</strong><span>Mitglied · ${esc(w.id)}</span></div></div>
@@ -4758,6 +4815,7 @@ async function profilLaden(b) {
     ${mitUnterschrift(benutzer) ? unterschriftKarte() : ''}`;
   ziel.insertAdjacentHTML('afterbegin', profilBildKarte(r));   // 0.9.15
   profilBildBinden(r);
+  if ($('profilSpielt')) spieltLaden();   // 0.9.145
   if ($('bankKarte')) bankKarteLaden();   // 0.9.65
   unterschriftLaden();
   if (r.social && $('profilBildKarte')) { $('profilBildKarte').insertAdjacentHTML('afterend', '<section class="karte" id="socialKarte"></section>'); socialKarte(r.social); }   // 0.9.47
