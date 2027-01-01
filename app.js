@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.140';
+const APP_VERSION = '0.9.142';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -8190,7 +8190,7 @@ function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + Strin
 
 const TB_HALLEN = ['VS Eugendorf', 'MS Eugendorf', 'VS Kraiwiesen'];
 function terminBearbeitenDialog(t, alle, fertig) {
-  const selbst = !darfTerminBearbeiten(t);   // 0.9.75 (Basti 23.12.): Haupttrainer:in ändert das eigene Ferientraining; für jemand anderen gibt es „Ersatz“
+  const selbst = !darfTerminBearbeiten(t);   // 0.9.75/0.9.142: Haupttrainer:in ändert Ort und Zeit der eigenen Trainings (Ferientrainings nur einzeln); für jemand anderen gibt es „Ersatz“
   // 0.9.23 (Basti 18.12.): Ort als Auswahl wie Haupttrainer:in – die drei Trainingshallen; ein abweichender bisheriger Ort bleibt wählbar.
   const orte = [...new Set(TB_HALLEN.concat(t.ort ? [t.ort] : []))];
   const trainer = [...new Set((trainerListe || []).concat(t.haupt ? [t.haupt] : []))].sort((x, y) => x.localeCompare(y, 'de'));
@@ -8204,7 +8204,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
       <div class="feld-reihe"><label>Beginn <input type="time" name="beginn" required value="${esc(t.beginn || '')}"></label>
         <label>Ende <input type="time" name="ende" required value="${esc(t.ende === '24:00' ? '00:00' : t.ende || '')}"></label></div>
       <label${selbst ? ' hidden' : ''}>Haupttrainer:in <select name="haupt">${trainer.map((n) => `<option value="${esc(n)}"${n === t.haupt ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <fieldset class="tb-umfang"${selbst || t.datum < heuteIso() ? ' hidden' : ''}><legend>Gilt für</legend>
+      <fieldset class="tb-umfang"${t.ferientraining || t.datum < heuteIso() ? ' hidden' : ''}><legend>Gilt für</legend>
         <label class="auswahl"><input type="radio" name="umfang" value="einzeln" checked> Nur diesen Termin</label>
         <label class="auswahl"><input type="radio" name="umfang" value="zukunft"> Diesen und alle künftigen „${esc(t.training)}“ am ${esc(tag)} um ${esc(t.beginn || '')}</label></fieldset>
       <div class="tour-knoepfe"><button type="button" class="knopf knopf-klein knopf-leise" value="abbrechen">Abbrechen</button>
@@ -8234,11 +8234,13 @@ function terminBearbeitenDialog(t, alle, fertig) {
     m.textContent = '';
     const zukunft = f.umfang.value === 'zukunft';
     const folgen = `${(v.dateien || []).length ? `<p class="hinweis klein">Trainerdateien, die mitgeändert werden: ${v.dateien.map(esc).join(', ')}</p>` : ''}${zukunft ? `<p class="hinweis klein">${v.trainings ? 'Der Tab Trainings wird ebenfalls angepasst.' : 'Der Tab Trainings bleibt unverändert.'}</p>` : ''}${(v.hinweise || []).length ? `<ul class="hinweis klein warn-text tb-hinweise">${v.hinweise.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}`;
-    const ja1 = await fragen(zukunft
+    const ja1 = await fragen(v.anfrage   // 0.9.142: bezahlte Kader und Serien bestätigt der Obmann
+      ? `<h2>Beim Obmann anfragen?</h2><p><strong>${esc(v.was)}</strong></p><p>${zukunft && v.anzahl > 1 ? `Das betrifft ab ${esc(datumText(t.datum))} <strong>${v.anzahl} Termine</strong> von „${esc(t.training)}“.` : `Nur für diesen Termin am ${esc(datumText(t.datum))}.`} Die Änderung gilt, sobald der Obmann sie bestätigt.</p>${(v.hinweise || []).length ? `<ul class="hinweis klein warn-text tb-hinweise">${v.hinweise.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}`
+      : zukunft
       ? `<h2>Auch künftige Termine ändern?</h2><p><strong>${esc(v.was)}</strong></p><p>Das betrifft diesen und <strong>${v.anzahl - 1} künftige</strong> Termine von „${esc(t.training)}“.</p>${folgen}`
-      : `<h2>Änderung speichern?</h2><p><strong>${esc(v.was)}</strong></p><p>Nur für diesen Termin am ${esc(datumText(t.datum))}.</p>${folgen}`, zukunft ? 'Ja, weiter' : 'Ja, speichern');
+      : `<h2>Änderung speichern?</h2><p><strong>${esc(v.was)}</strong></p><p>Nur für diesen Termin am ${esc(datumText(t.datum))}.</p>${folgen}`, v.anfrage ? 'Anfragen' : zukunft ? 'Ja, weiter' : 'Ja, speichern');
     if (!ja1) { zurueck(); return; }
-    if (zukunft) {
+    if (zukunft && !v.anfrage) {
       const ja2 = await fragen(`<h2>⚠️ Bist du dir 100 % sicher?</h2><p>Du änderst <strong>${v.anzahl} Termine</strong> auf einmal. Das lässt sich nicht mit einem Knopf rückgängig machen – nur, indem du sie wieder einzeln oder gesammelt zurückänderst.</p>`, 'Ja, alle ändern', true);
       if (!ja2) { zurueck(); return; }
     }
@@ -8246,7 +8248,7 @@ function terminBearbeitenDialog(t, alle, fertig) {
     const r = await api('terminBearbeiten', Object.assign(daten(), { sicher: zukunft }), 180000);
     if (r.fehler === 'SITZUNG') { zu(); sitzungBeenden(r.text); return; }
     if (!r.ok) { zurueck(); m.textContent = r.text || 'Das hat nicht geklappt.'; m.classList.add('fehler'); return; }
-    frage.innerHTML = `<h2>✓ Gespeichert</h2><p>${esc(r.text)}</p><div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" data-ok>OK</button></div>`;
+    frage.innerHTML = `<h2>✓ ${r.anfrage ? 'Angefragt' : 'Gespeichert'}</h2><p>${esc(r.text)}</p><div class="tour-knoepfe"><button type="button" class="knopf knopf-klein" data-ok>OK</button></div>`;
     frage.querySelector('[data-ok]').addEventListener('click', zu);
     fertig(r);
   });

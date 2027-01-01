@@ -458,6 +458,11 @@ Neu:
 - **News auf der Startseite** (unter der Begrüßung): Veranstaltungen der nächsten 30 Tage, Infos, Hallensperren und Ferien der nächsten 14 Tage. In der Obmann-Ansicht: anlegen, bearbeiten, löschen.
 - **Ansichten**: Reihenfolge Mitglied – Trainer:in – Obmann, „Mitglied“ ist die Standardansicht. Die Karte zum Dazunehmen der Mitgliederansicht verschwindet, sobald sie aktiv ist; Trainer:innen ohne Mitgliederansicht werden einmal gefragt (Ja/Nein).
 
+## Update auf 0.9.142 (Haupttrainer:innen ändern eigene Trainings, auch als Serie)
+
+`App.gs` und `Verein.gs` ersetzen, neue Version bereitstellen, danach den Pull Request mergen. Keine neuen Tabs oder Berechtigungen.
+Änderungen bei bezahlten Kadern und alle Serien stehen als Zeile „Änderung“ im Tab App-Terminanfragen, bis der Obmann sie bestätigt.
+
 ## Update auf 0.9.88 (Camp anlegen und ausschreiben)
 
 1. `App.gs` und `Verein.gs` je in die gleichnamige Datei kopieren, dazu alle Dateien, die der Pull Request sonst nennt. Speichern, neue Version bereitstellen.

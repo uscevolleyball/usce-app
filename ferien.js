@@ -734,7 +734,7 @@ function spieltagDialog(x, wahl, tag, fertig) {
 function anfragenKarte(r, obmann) {
   const liste = r.anfragen || [];
   if (!liste.length) return '';
-  const tag = (x) => (x.wochentage ? `${x.wochentage.map((w) => FE_TAG[w]).join(' und ')}, ${feTag(x.datum)} bis ${feTag(x.bis)}${x.anzahl ? ` (${x.anzahl} ${x.anzahl === 1 ? 'Termin' : 'Termine'})` : ''}` : datumText(x.datum));
+  const tag = (x) => (x.wochentage ? `${x.wochentage.map((w) => FE_TAG[w]).join(' und ')}, ${feTag(x.datum)} bis ${feTag(x.bis)}${x.anzahl ? ` (${x.anzahl} ${x.anzahl === 1 ? 'Termin' : 'Termine'})` : ''}` : datumText(x.datum) + (x.zukunft ? ` und alle künftigen (${x.anzahl} ${x.anzahl === 1 ? 'Termin' : 'Termine'})` : ''));
   return `<section class="karte karte-hinweis karte-anfragen"><h2>${obmann ? 'Termine bestätigen' : 'Deine Terminanfragen'}</h2>${liste.map((x) => `<form class="vt-anfrage ta-anfrage" data-id="${esc(x.id)}">
       <strong>${esc(x.training)}${x.kader && x.kader !== x.training ? ` · ${esc(x.kader)}` : ''}</strong>
       <span>${x.art === 'reihe' ? 'Serie: ' : x.art === 'aendern' ? 'Änderung: ' : ''}${esc(tag(x))}${x.beginn ? ` · ${x.ende ? `${esc(x.beginn)}–${esc(x.ende)}` : `ab ${esc(x.beginn)}`}` : ''}</span>

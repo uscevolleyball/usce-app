@@ -22,7 +22,7 @@
  */
 
 var APP = {
-  VERSION: '0.9.139',
+  VERSION: '0.9.142',
   OBMANN_ID: '19Y8WkWG_3q2gkTK2r_5xdyY40YGnw3jGu3Sb8MopUdc',
   TAB_BENUTZER: 'App-Benutzer',
   TAB_SITZUNGEN: 'App-Sitzungen',
@@ -225,7 +225,7 @@ function appAusfuehren_(a) {
     case 'praeUebermitteln': return appMitSitzung_(a.token, function (b) { return appPraeUebermitteln_(b, a); });
     case 'trotzdem':      return appMitSitzung_(a.token, function (b) { return appTrotzdem_(b, a); });
     case 'terminErsatz':  return appMitSitzung_(a.token, function (b) { return appTerminErsatz_(b, a); });
-    case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appTerminBearbeiten_(b, a); });
+    case 'terminBearbeiten': return appMitSitzung_(a.token, function (b) { return appAnfrageMelden_(b, appTerminBearbeiten_(b, a)); });
     case 'terminDurchgefuehrt': return appMitSitzung_(a.token, function (b) { return appTerminDurchgefuehrt_(b, a); });   // 0.9.32
     case 'ersatzEntfernen': return appMitSitzung_(a.token, function (b) { return appErsatzEntfernen_(b, a); });
     case 'vertretungSuchen': return appMitSitzung_(a.token, function (b) { return appVertretungSuchen_(b, a); });   // 0.9.84
@@ -1068,7 +1068,7 @@ function appTermine_(b, a) {
       if (vs && vs.status === 'offen') t.vertretungGesucht = { von: vs.von, text: vs.text };
       t.kannVertretung = binHaupt || obmannDarf;
     }
-    t.kannBearbeiten = !!t.ferientraining && offen && (binHaupt || (sp && ich.length > 0));   // 0.9.75 (Basti 23.12.): Zeit und Ort des eigenen Ferientrainings
+    t.kannBearbeiten = offen && !ausApp && (binHaupt || (sp && ich.length > 0));   // 0.9.75 (Basti 23.12.): Zeit und Ort des eigenen Ferientrainings; 0.9.142 (Basti 1.1.): auch Standardtrainings, einzeln oder alle künftigen
     t.kannErsatzEntfernen = geplant && !spieler && !!t.gefuehrtVon && (binHaupt || obmannDarf || appNorm_(e.geaendertVon) === name);
     t.kannAssistenz = !spieler && !sp && geplant && binLeitung && appTerminBegonnen_(t) && d >= ab14;
     if (t.kannErsatz || t.kannAssistenz) t.belegt = belegt(t);   // 0.9.53: wer zur selben Zeit ein anderes Training leitet
