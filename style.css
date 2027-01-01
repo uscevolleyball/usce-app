@@ -349,6 +349,11 @@ h3.tag:first-of-type { margin-top: 4px; }
 .status-leise { color: var(--text-leise); border-style: dashed; }
 
 .karte-hinweis { border-color: var(--hinweis-rand); background: var(--hinweis-grund); }
+.karte-ferien { padding: 8px 14px; }
+.ferien-zeile { margin: 0; font-size: 0.85rem; line-height: 1.4; }
+#spieltKarte { padding-top: 8px; padding-bottom: 8px; }
+#spieltDetails { border: 0; margin: 0; padding: 0; }
+.naechster-titel { margin: 16px 0 8px; font-size: 1rem; }
 .stand { margin-top: 12px; font-size: 0.8rem; color: var(--text-leise); text-align: right; }
 
 .umschalter { display: flex; border: 1px solid var(--gold); border-radius: 10px; overflow: hidden; }

@@ -28,6 +28,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     const aufrufe = [];
     const B = JSON.parse(JSON.stringify(B0));
     let antwort = '';
+    const PROFIL = { ok: true, name: B.name, vorname: 'Sebastian', nachname: 'Ibertsberger', email: B.email, kader: [], weitere: [], rollen: B.rollen };
     const termine = (a) => ({ ok: true, stand: new Date().toISOString(), von: iso(0), bis: iso(69), ferien: [], sperren: [], kaderListe: ['Hobby Kraiwiesn', 'Kleinfeld', 'Minivolleys', 'U18'],
       auswahl: { kader: [], coTrainings: false, spielt: B.spielt }, trainerListe: ['Bammer Philipp', B.name],
       rueckblick: [T('alt', -3, 'Kleinfeld', '18:00', '20:00', 'VS Eugendorf', { vergangen: true, kannAssistenz: !a.spieler, haupt: B.name })],
@@ -42,7 +43,7 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
       if (a.aktion === 'einstellungen' && a.spielt) B.spielt = a.spielt;
       if (a.aktion === 'zusage') antwort = a.antwort;
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(a), spielerRolle: { ok: true, benutzer: B, text: 'Spieler-Ansicht eingeschaltet.' },
-        einstellungen: { ok: true, auswahl: { kader: [], coTrainings: false, spielt: B.spielt } }, zusage: { ok: true, text: 'Zugesagt.' } }[a.aktion];
+        einstellungen: { ok: true, auswahl: { kader: [], coTrainings: false, spielt: B.spielt } }, zusage: { ok: true, text: 'Zugesagt.' }, profil: PROFIL, team: { ok: true, gruppen: [] } }[a.aktion];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw || { ok: false, text: 'unbekannt' }) });
     });
     await page.goto('http://localhost:8771/');
@@ -80,14 +81,14 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     await page.goto('http://localhost:8771/#start');
     await page.waitForSelector('#formSpielerRolle');
     await page.click('#formSpielerRolle button');
-    await page.waitForSelector('#auswahlDetails', { timeout: 6000 });
+    await page.waitForSelector('#spieltDetails[open]', { timeout: 6000 });   // 0.9.145: Auswahl im Profil
     ok(aufrufe.some(a => a.aktion === 'spielerRolle' && a.wert === true), name + ': Spieler-Ansicht eingeschaltet');
     ok(await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'spieler', name + ': Ansicht Spieler:in aktiv');
-    await page.check('#auswahlDetails input[value="Hobby Kraiwiesn"]');
-    await page.click('#auswahlSpeichern');
-    await page.waitForTimeout(1500);
+    await page.check('#spieltDetails input[value="Hobby Kraiwiesn"]');
+    await page.click('#spieltSpeichern');
+    await page.waitForFunction(() => document.getElementById('spieltMeldung').textContent === 'Gespeichert.');
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && (a.spielt || []).join() === 'Hobby Kraiwiesn'), name + ': Hobby Kraiwiesn gewählt');
-    if (await page.$('[data-sicht=liste]')) await page.click('[data-sicht=liste]');
+    await page.goto('http://localhost:8771/#termine'); await page.click('[data-sicht=liste]');
     await page.waitForSelector('.tk[data-termin="h1"]');
     await page.click('.tk[data-termin="h1"]');
     await page.waitForSelector('.td .zl');

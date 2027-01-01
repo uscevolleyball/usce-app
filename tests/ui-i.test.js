@@ -115,7 +115,7 @@ const news = [
     await page.reload();
     await page.waitForSelector('#mitgliedFrage');
     await page.click('#formSpielerRolle button[type=submit]');
-    await page.waitForFunction(() => location.hash === '#termine');
+    await page.waitForFunction(() => location.hash === '#profil');   // 0.9.145: dort die Gruppe wählen
     ok(aufrufe.some(a => a.aktion === 'spielerRolle' && a.wert === true), name + ': Ja schaltet die Mitgliederansicht ein');
     ok(fehler.length === 0, name + ': keine JS-Fehler ' + fehler.join(' | '));
     await ctx.close();

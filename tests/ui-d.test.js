@@ -16,7 +16,7 @@ const B = { name: 'Ibertsberger Sebastian', vorname: 'Sebastian', email: 'b@x.at
 const HT = (n) => [{ funktion: 'Haupttrainer:in', name: n }, { funktion: '2. Trainer:in', name: 'Bammer Philipp' }];
 const LISTE = ['Bammer Philipp', 'Ibertsberger Sebastian', 'Huber Sepp', 'Zöschg Jakob'];
 let ersatz = '', antwort = '';
-const basis = { ok: true, stand: new Date().toISOString(), ferien: [], sperren: [], kaderListe: ['Hobby Kraiwiesn', 'Kleinfeld', 'U18'] };
+const basis = { ok: true, stand: new Date().toISOString(), ferien: [{ name: 'Testferien', von: iso(-2), bis: iso(5) }, { name: 'Semesterferien', von: iso(40), bis: iso(45) }], sperren: [{ datum: iso(1), halle: 'MSE', von: '', bis: '', grund: 'Fest' }], kaderListe: ['Hobby Kraiwiesn', 'Kleinfeld', 'U18'] };
 const e1 = () => ({ id: 'e1', datum: iso(1), beginn: '18:00', ende: '20:00', training: 'Kleinfeld', kader: 'Kleinfeld', ort: 'VS Eugendorf', halle: 'VSE', haupt: B.name,
   status: 'geplant', grund: '', hinweis: '', meins: true, grundAnzeige: 'haupt', trainer: HT(B.name), gefuehrtVon: ersatz, assistenz: [],
   kannAbsagen: !ersatz, kannErsatz: true, kannErsatzEntfernen: !!ersatz });
@@ -50,7 +50,8 @@ const termine = (a) => {
       const antw = { ich: { ok: true, benutzer: B }, termine: termine(a),
         terminErsatz: { ok: true, text: 'Vertretung durch ' + a.ersatz + ' eingetragen.' }, ersatzEntfernen: { ok: true, text: 'Vertretung entfernt.' },
         assistenz: { ok: true, text: 'Assistenz: ' + (a.namen || []).join(', ') + '.' }, zusage: { ok: true, text: 'Gespeichert.' },
-        einstellungen: { ok: true, auswahl: { kader: [], coTrainings: false, spielt: a.spielt || [] } } }[a.aktion];
+        profil: { ok: true, name: B.name, vorname: 'Sebastian', nachname: 'Ibertsberger', email: B.email, kader: [], weitere: [], rollen: B.rollen }, team: { ok: true, gruppen: [] },
+        einstellungen: { ok: true, auswahl: { kader: [], coTrainings: false, spielt: a.spielt || [] } } }[a.aktion] || { ok: false, text: 'unbekannt' };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(antw) });
     });
     await page.goto('http://localhost:8768/');
@@ -104,7 +105,13 @@ const termine = (a) => {
     await page.waitForSelector('.tk[data-termin=k1]');
     ok(!(await page.$('#navi a[data-reiter~=prae]')), name + ': Spieler-Ansicht ohne PRAE');
     ok(aufrufe.some(a => a.aktion === 'termine' && a.spieler === true), name + ': fragt Spieler-Termine an');
-    ok(await page.isVisible('text=Wo ich spiele'), name + ': Auswahl „Wo ich spiele“');
+    // 0.9.145: über den Terminen nur noch die laufenden Ferien als eine Zeile, an freien Tagen gleich der nächste Termin
+    ok(!(await page.$('text=Wo ich spiele')) && !(await page.$('#auswahlDetails')) && !/Sperre MSE|Semesterferien/.test(await page.textContent('#termineInhalt')), name + ': Auswahl, Sperren und spätere Ferien weg');
+    const fz = await page.$eval('.karte-ferien', k => ({ h: k.offsetHeight, n: k.querySelectorAll('.ferien-zeile').length }));
+    ok(fz.n === 1 && fz.h <= 40, name + ': Ferien in einer Zeile ' + JSON.stringify(fz));
+    await page.click('[data-sicht=heute]');
+    ok(/Heute steht nichts am Plan/.test(await page.textContent('#heuteListe')) && /Nächster Termin/.test(await page.textContent('#heuteListe')) && !!(await page.$('#heuteListe [data-termin=k1]')), name + ': Heute frei → nächster Termin');
+    await page.screenshot({ path: path.join(OUT, name + '-heute.png') });
     await page.click('.tk[data-termin=k1]');
     await page.waitForSelector('.td .zl');
     ok(/🔑\s*Huber Sepp/.test(await page.textContent('.td')), name + ': Kraiwiesen mit Verantwortlichen (🔑)');
@@ -119,13 +126,14 @@ const termine = (a) => {
     await page.click('.td [data-zw=aendern]'); await page.click('.td [data-zw=weg]');
     await page.waitForFunction(() => !document.querySelector('.td [data-zl-laeuft]') && !document.querySelector('.td .zl-stand'), null, { timeout: 5000 });
     ok(aufrufe.filter(a => a.aktion === 'zusage').pop().antwort === '', name + ': zurücknehmen löscht Antwort zurück');
-    await page.click('.td-zurueck'); await page.waitForSelector('#auswahlDetails');
-    await page.click('#auswahlDetails summary').catch(() => {});
-    if (!(await page.$eval('#auswahlDetails', d => d.open))) await page.click('#auswahlDetails summary');
+    await page.evaluate(() => { location.hash = '#profil'; }); await page.waitForSelector('#spieltDetails');
+    ok(/Wo ich spiele · Hobby Kraiwiesn/.test(await page.textContent('#spieltKarte summary')), name + ': „Wo ich spiele“ im Profil');
+    await page.waitForTimeout(400); await page.$eval('#spieltKarte', k => k.scrollIntoView({ block: 'center' })); await page.screenshot({ path: path.join(OUT, name + '-profil.png') });
+    await page.click('#spieltDetails summary');
     await page.uncheck('input[name=spielt][value="Hobby Kraiwiesn"]');
     await page.check('input[name=spielt][value="U18"]');
-    await page.click('#auswahlSpeichern');
-    await page.waitForFunction(() => true);
+    await page.click('#spieltSpeichern');
+    await page.waitForFunction(() => document.getElementById('spieltMeldung').textContent === 'Gespeichert.');
     await page.waitForTimeout(300);
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && a.spielt && a.spielt.join() === 'U18' && a.kader === undefined), name + ': Spieler-Auswahl gespeichert, Trainer-Auswahl unberührt');
 
