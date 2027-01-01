@@ -2475,34 +2475,45 @@ function auswahlKarte(r) {
     </details></section>`;
 }
 
-/** In welchen Gruppen ich spiele. Gespeichert im Tab App-Benutzer (Spalte „Spielt in“). 0.9.145 (Basti 1.1.): steht im Profil statt über den Terminen. */
-function spielerAuswahlKarte(r) {
+/**
+ * 0.9.145 (Basti 1.1.): In welchen Gruppen ich spiele, steht im Profil statt über den Terminen, als zwei Karten.
+ * Turnierkader = die einzelnen U-Kader und die Landesligen (LLD, LL Mixed); alles andere (Leistungskader, Kleinfeld, Minivolleys, Hobby …) ist Trainingskader.
+ * Gespeichert wird beides gemeinsam im Tab App-Benutzer (Spalte „Spielt in“).
+ */
+const istTurnierkader = (k) => /^U\s?\d|\d\s*LL/i.test(k);
+const SPIELT_KARTEN = [['training', 'Mein Trainingskader', (k) => !istTurnierkader(k)], ['turnier', 'Mein Turnierkader', istTurnierkader]];
+const spieltText = (liste) => ' · ' + (liste.join(', ') || 'keiner');
+function spielerAuswahlKarten(r) {
   const gewaehlt = (r.auswahl && r.auswahl.spielt) || [], alle = r.kaderListe || [];
-  const boxen = alle.concat(gewaehlt.filter((k) => !alle.includes(k))).map((k) => `<label class="auswahl"><input type="checkbox" name="spielt" value="${esc(k)}"${gewaehlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('');
-  return `<section class="karte" id="spieltKarte"><details id="spieltDetails"${gewaehlt.length ? '' : ' open'}>
-      <summary><span><span>Wo ich spiele</span><span id="spieltWo">${gewaehlt.length ? ' · ' + gewaehlt.map(esc).join(', ') : ''}</span></span></summary>
+  const liste = alle.concat(gewaehlt.filter((k) => !alle.includes(k)));
+  return SPIELT_KARTEN.map(([art, titel, passt]) => {
+    const boxen = liste.filter(passt).map((k) => `<label class="auswahl"><input type="checkbox" name="spielt" value="${esc(k)}"${gewaehlt.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('');
+    return `<section class="karte spielt-karte" data-spielt="${art}"><details${gewaehlt.length ? '' : ' open'}>
+      <summary><span><span>${titel}</span><span class="spielt-wo">${esc(spieltText(gewaehlt.filter(passt)))}</span></span></summary>
       <div class="auswahl-gitter">${boxen || '<span class="hinweis">Keine Gruppen gefunden.</span>'}</div>
-      <button type="button" class="knopf" id="spieltSpeichern">Speichern</button>
-      <p class="meldung" id="spieltMeldung" role="status" aria-live="polite"></p>
+      <button type="button" class="knopf spielt-speichern">Speichern</button>
+      <p class="meldung" role="status" aria-live="polite"></p>
     </details></section>`;
+  }).join('');
 }
 
 /** Die Gruppen zur Auswahl stehen in der Antwort der Termine (Ansicht Mitglied); die liegt meist schon am Gerät. */
 function spieltLaden() {
-  let angefasst = false;   // nach dem ersten Haken ersetzt eine spätere Antwort die Karte nicht mehr
+  let angefasst = false;   // nach dem ersten Haken ersetzt eine spätere Antwort die Karten nicht mehr
   datenLaden('termine-spieler', 'termine', { spieler: true, tage: 70, saison: false }, (r, ausGeraet, fehler) => {
     const platz = $('profilSpielt');
     if (!platz || angefasst) return;
     if (!r) { platz.innerHTML = fehlerKarte(fehler || 'Nicht geladen.'); return; }
-    const war = $('spieltDetails') && $('spieltDetails').open;
-    platz.innerHTML = spielerAuswahlKarte(r);
-    if (war) $('spieltDetails').open = true;
+    const offen = Array.from(platz.querySelectorAll('.spielt-karte')).filter((k) => k.querySelector('details').open).map((k) => k.dataset.spielt);
+    platz.innerHTML = spielerAuswahlKarten(r);
+    const karten = Array.from(platz.querySelectorAll('.spielt-karte')), knoepfe = platz.querySelectorAll('.spielt-speichern');
+    karten.forEach((k) => { if (offen.includes(k.dataset.spielt)) k.querySelector('details').open = true; });
     platz.querySelectorAll('input[name=spielt]').forEach((x) => x.addEventListener('change', () => { angefasst = true; }));
-    $('spieltSpeichern').addEventListener('click', async () => {
-      const knopf = $('spieltSpeichern'), m = $('spieltMeldung');
-      angefasst = true; knopf.disabled = true; m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
+    karten.forEach((karte) => karte.querySelector('.spielt-speichern').addEventListener('click', async () => {
+      const m = karte.querySelector('.meldung');
+      angefasst = true; knoepfe.forEach((x) => { x.disabled = true; }); m.classList.remove('fehler'); m.textContent = 'Wird gespeichert …';
       const a = await api('einstellungen', { token: lesen(SPEICHER.token), spielt: Array.from(platz.querySelectorAll('input[name=spielt]:checked')).map((x) => x.value) });
-      knopf.disabled = false;
+      knoepfe.forEach((x) => { x.disabled = false; });
       if (a.fehler === 'SITZUNG') { sitzungBeenden(a.text); return; }
       if (!a.ok) { m.textContent = a.text || 'Speichern hat nicht geklappt.'; m.classList.add('fehler'); return; }
       cacheVerwerfen('termine', 'termine-alle', 'termine-spieler');
@@ -2510,8 +2521,8 @@ function spieltLaden() {
       if (benutzer) { benutzer = Object.assign({}, benutzer, a.auswahl); schreiben(SPEICHER.benutzer, JSON.stringify(benutzer)); }
       m.textContent = 'Gespeichert.';
       const neu = (a.auswahl && a.auswahl.spielt) || [];
-      $('spieltWo').textContent = neu.length ? ' · ' + neu.join(', ') : '';
-    });
+      karten.forEach((k, i) => { k.querySelector('.spielt-wo').textContent = spieltText(neu.filter(SPIELT_KARTEN[i][2])); });
+    }));
   });
 }
 
@@ -3014,8 +3025,9 @@ function termineLaden(b) {
         const html = termineKompakt(heute, kalenderHalle ? 'Heute steht in dieser Halle nichts am Plan.' : leer || 'Heute steht nichts am Plan.', true);
         // 0.9.145 (Basti 1.1.): An freien Tagen steht für Mitglieder gleich der nächste Termin da
         const danach = a === 'spieler' && !heute.length ? nurHalle(ohneFerienAusfall(q.termine)).filter((t) => t.datum > heuteTag && !terminAus(t)).sort((x, y) => (x.datum + (x.beginn || '')).localeCompare(y.datum + (y.beginn || '')))[0] : null;
-        return html + (danach ? `<h3 class="naechster-titel">Nächster Termin</h3>${termineKompakt([danach], '', true)}` : '');
+        return html + (danach ? termineKompakt([danach], '', true) : '');
       };
+      const plus = mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : '';
       const rasch = sicht === 'liste' && listenScroll == null && !vergangenesDa && !reglerZiel && window.scrollY < 2;
       if (rasch) setTimeout(listeFertig, 600);
       ziel.innerHTML = `${mitAktionen ? anfragenKarte({ anfragen: (r.anfragen || []).filter((x) => nurMixed(x.kader)) }, a === 'obmann') : ''}${auswahl}${hinweiseSperrenFerien(r, a === 'spieler')}
@@ -3023,8 +3035,9 @@ function termineLaden(b) {
           ${sichtUmschalter(sicht)}
         </section>
         <section class="karte">
-          <div class="kal-seitenkopf"><h2>${sicht === 'heute' ? 'Heute' : titel}${sicht === 'heute' ? `<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small>` : ''}</h2>${mitAktionen && terminArten(r).length ? `<button type="button" class="pb-knopf" id="terminPlus">${ikon('plus', 18)} Termin</button>` : ''}</div>
-          ${hallenLeiste()}
+          ${sicht === 'heute'
+    ? `<div class="heute-zeile"><h2 class="heute-feld">Heute<small>${esc(datumText(heuteIso()).replace(/^Heute · /, ''))}</small></h2>${hallenLeiste()}</div>${plus ? `<div class="heute-plus">${plus}</div>` : ''}`
+    : `<div class="kal-seitenkopf"><h2>${titel}</h2>${plus}</div>${hallenLeiste()}`}
           ${sicht === 'heute' ? `<div id="heuteListe">${letzteTermine.heuteHtml()}</div>` : ''}
           ${sicht === 'liste' ? `${zeitstrahl()}<div id="termineListe"${rasch ? ' class="rasch"' : ''}>${letzteTermine.listeHtml()}</div>` : ''}
           ${standZeile(r, ausGeraet)}

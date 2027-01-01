@@ -81,12 +81,12 @@ const T = (id, n, training, b, e, ort, extra) => Object.assign({ id, datum: iso(
     await page.goto('http://localhost:8771/#start');
     await page.waitForSelector('#formSpielerRolle');
     await page.click('#formSpielerRolle button');
-    await page.waitForSelector('#spieltDetails[open]', { timeout: 6000 });   // 0.9.145: Auswahl im Profil
+    await page.waitForSelector('.spielt-karte details[open]', { timeout: 6000 });   // 0.9.145: Auswahl im Profil
     ok(aufrufe.some(a => a.aktion === 'spielerRolle' && a.wert === true), name + ': Spieler-Ansicht eingeschaltet');
     ok(await page.evaluate(() => localStorage.getItem('usce.ansicht')) === 'spieler', name + ': Ansicht Spieler:in aktiv');
-    await page.check('#spieltDetails input[value="Hobby Kraiwiesn"]');
-    await page.click('#spieltSpeichern');
-    await page.waitForFunction(() => document.getElementById('spieltMeldung').textContent === 'Gespeichert.');
+    await page.check('[data-spielt=training] input[value="Hobby Kraiwiesn"]');
+    await page.click('[data-spielt=training] .spielt-speichern');
+    await page.waitForFunction(() => document.querySelector('[data-spielt=training] .meldung').textContent === 'Gespeichert.');
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && (a.spielt || []).join() === 'Hobby Kraiwiesn'), name + ': Hobby Kraiwiesn gewählt');
     await page.goto('http://localhost:8771/#termine'); await page.click('[data-sicht=liste]');
     await page.waitForSelector('.tk[data-termin="h1"]');

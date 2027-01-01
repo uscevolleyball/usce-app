@@ -167,7 +167,7 @@ const THEMEN = [
       'Nach dem Auswählen schiebst du das Foto im runden Rahmen zurecht: ein Finger verschiebt, zwei Finger oder der Regler zoomen. Dann <strong>Übernehmen</strong>.',
       'Unter dem Bild steht bei <strong>Sichtbarkeit</strong>, ob du zugestimmt hast. Antippen klappt den Hinweis auf oder zu. Nimmst du den Haken weg, wird dein Bild nach einer Rückfrage entfernt.',
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.',
-      '<strong>Wo ich spiele</strong> steht unter der Mitgliedskarte: Antippen, deine Gruppen anhaken, speichern. Danach richten sich deine Termine.',
+      'Unter der Mitgliedskarte stehen <strong>Mein Trainingskader</strong> (z. B. Kleinfeld, Minivolleys, Leistungskader) und <strong>Mein Turnierkader</strong> (U-Kader und Landesliga): antippen, deine Gruppen anhaken, speichern. Danach richten sich deine Termine.',
       'Auf der Mitgliedskarte trägst du ein, <strong>seit wann du im Verein bist</strong>. Das Jahr genügt, der Monat ist freiwillig. Sehen können es nur du und der Vorstand.',
       '<strong>Social Media</strong> (freiwillig): Link zu Instagram, TikTok & Co. einfügen – die App erkennt die Plattform und zeigt Logo und Kontonamen. Andere Mitglieder sehen das nur, wenn du unter „Wer sieht mich?“ auch andere Mitglieder erlaubst.'],
     tour: [{ seite: 'profil', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },

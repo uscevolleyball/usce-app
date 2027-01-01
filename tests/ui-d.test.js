@@ -110,7 +110,9 @@ const termine = (a) => {
     const fz = await page.$eval('.karte-ferien', k => ({ h: k.offsetHeight, n: k.querySelectorAll('.ferien-zeile').length }));
     ok(fz.n === 1 && fz.h <= 40, name + ': Ferien in einer Zeile ' + JSON.stringify(fz));
     await page.click('[data-sicht=heute]');
-    ok(/Heute steht nichts am Plan/.test(await page.textContent('#heuteListe')) && /Nächster Termin/.test(await page.textContent('#heuteListe')) && !!(await page.$('#heuteListe [data-termin=k1]')), name + ': Heute frei → nächster Termin');
+    ok(/Heute steht nichts am Plan/.test(await page.textContent('#heuteListe')) && !/Nächster Termin/.test(await page.textContent('#heuteListe')) && !!(await page.$('#heuteListe [data-termin=k1]')), name + ': Heute frei → nächster Termin');
+    const hz = await page.$$eval('.heute-feld, .heute-zeile .chip', l => l.map(x => { const r = x.getBoundingClientRect(); return { t: Math.round(r.top), h: Math.round(r.height), zu: x.scrollWidth > x.clientWidth + 1 }; }));
+    ok(hz.length === 4 && hz.every(x => x.t === hz[0].t && x.h === hz[0].h && !x.zu), name + ': Heute und die drei Hallen in einer Zeile ' + JSON.stringify(hz));
     await page.screenshot({ path: path.join(OUT, name + '-heute.png') });
     await page.click('.tk[data-termin=k1]');
     await page.waitForSelector('.td .zl');
@@ -126,14 +128,17 @@ const termine = (a) => {
     await page.click('.td [data-zw=aendern]'); await page.click('.td [data-zw=weg]');
     await page.waitForFunction(() => !document.querySelector('.td [data-zl-laeuft]') && !document.querySelector('.td .zl-stand'), null, { timeout: 5000 });
     ok(aufrufe.filter(a => a.aktion === 'zusage').pop().antwort === '', name + ': zurücknehmen löscht Antwort zurück');
-    await page.evaluate(() => { location.hash = '#profil'; }); await page.waitForSelector('#spieltDetails');
-    ok(/Wo ich spiele · Hobby Kraiwiesn/.test(await page.textContent('#spieltKarte summary')), name + ': „Wo ich spiele“ im Profil');
-    await page.waitForTimeout(400); await page.$eval('#spieltKarte', k => k.scrollIntoView({ block: 'center' })); await page.screenshot({ path: path.join(OUT, name + '-profil.png') });
-    await page.click('#spieltDetails summary');
+    await page.evaluate(() => { location.hash = '#profil'; }); await page.waitForSelector('.spielt-karte');
+    const wo = () => page.$$eval('.spielt-karte summary', l => l.map(x => x.textContent.trim()).join('|'));
+    ok(await wo() === 'Mein Trainingskader · Hobby Kraiwiesn|Mein Turnierkader · keiner', name + ': Trainings- und Turnierkader im Profil');
+    ok((await page.$$eval('.spielt-karte', l => l.map(k => Array.from(k.querySelectorAll('input')).map(i => i.value).join()).join('|'))) === 'Hobby Kraiwiesn,Kleinfeld|U18' && await page.evaluate(() => ['U14', 'U14 LK', '1LLD', '3LLD LK', '2LL Mixed'].every(istTurnierkader) && !['Leistungskader', 'Kleinfeld', 'KF+', 'Minivolleys', 'Anfänger', 'Hobby Mixed'].some(istTurnierkader)), name + ': Kader richtig aufgeteilt');
+    await page.waitForTimeout(400); await page.$eval('#profilSpielt', k => k.scrollIntoView({ block: 'center' })); await page.screenshot({ path: path.join(OUT, name + '-profil.png') });
+    await page.click('[data-spielt=training] summary'); await page.click('[data-spielt=turnier] summary');
     await page.uncheck('input[name=spielt][value="Hobby Kraiwiesn"]');
     await page.check('input[name=spielt][value="U18"]');
-    await page.click('#spieltSpeichern');
-    await page.waitForFunction(() => document.getElementById('spieltMeldung').textContent === 'Gespeichert.');
+    await page.click('[data-spielt=turnier] .spielt-speichern');
+    await page.waitForFunction(() => document.querySelector('[data-spielt=turnier] .meldung').textContent === 'Gespeichert.');
+    ok(await wo() === 'Mein Trainingskader · keiner|Mein Turnierkader · U18', name + ': beide Karten nach dem Speichern aktuell');
     await page.waitForTimeout(300);
     ok(aufrufe.some(a => a.aktion === 'einstellungen' && a.spielt && a.spielt.join() === 'U18' && a.kader === undefined), name + ': Spieler-Auswahl gespeichert, Trainer-Auswahl unberührt');
 
