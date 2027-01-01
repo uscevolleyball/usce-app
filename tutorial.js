@@ -822,7 +822,7 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.143', woche: '2026-12-28', punkte: [
+  { version: '0.9.144', woche: '2026-12-28', punkte: [
     { kapitel: 'grund', text: 'Datenschutz & Impressum: Im Menü ☰ liest du jetzt nach, welche Daten der Verein speichert, wer sie sieht und wann sie gelöscht werden.', thema: 'menue' },
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },

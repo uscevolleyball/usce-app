@@ -1,5 +1,5 @@
 // Aufruf: node tests/ui-recht.test.js <app-ordner> [bilder-ordner]
-// 0.9.143: Impressum und Datenschutz als eigene Seite, erreichbar ohne Anmeldung aus dem Menü
+// 0.9.144: Impressum und Datenschutz als eigene Seite, erreichbar ohne Anmeldung aus dem Menü
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const DIR = path.resolve(process.argv[2] || '.'), BILD = process.argv[3];
 const ART = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webmanifest': 'application/json' };
@@ -23,5 +23,5 @@ const srv = http.createServer((q, a) => { const u = decodeURIComponent(new URL(q
     await p.click('nav a'); await p.waitForSelector('#menueKnopf'); assert.deepStrictEqual(fehler, []);
     await c.close(); console.log('ok ' + schema);
   }
-  await b.close(); srv.close(); console.log('0.9.143 Impressum und Datenschutz: alle Prüfungen bestanden');
+  await b.close(); srv.close(); console.log('0.9.144 Impressum und Datenschutz: alle Prüfungen bestanden');
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
