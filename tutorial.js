@@ -150,7 +150,7 @@ const THEMEN = [
 
   // ── Mitglied ──
   { id: 'zusagen', kapitel: 'spieler', titel: 'Dabei oder nicht dabei', seiten: ['termine'],
-    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag.',
+    text: ['Reiter <strong>Kalender</strong>: Termine und Spieltage. Auf jeder Terminkarte tippst du auf <strong>Dabei</strong> oder <strong>Nicht dabei</strong>. Bei „Nicht dabei“ tippst du noch auf den Grund, dann ist die Absage schon verschickt. Nur bei „Sonstiges“ schreibst du kurz dazu, warum. Mit <strong>Ändern</strong> überlegst du es dir anders. Die Knöpfe stehen auch auf der Startseite und im geöffneten Termin. Der Knopf <strong>Heute</strong> springt zum heutigen Tag. Ist heute frei, steht darunter gleich dein nächster Termin.',
       'Je nach Einstellung der Haupttrainer:in bist du bei Terminen schon <strong>automatisch zugesagt</strong>, dann musst du nur absagen, wenn du nicht kommst. Das steht direkt bei den Knöpfen. Sonst bleibst du uneingetragen, bis du selbst zu- oder absagst.',
       'Manche Trainings haben eine Anmeldefrist (meist 24 h). Danach gilt es als Spätmeldung – die Ampel zeigt, wie viele du im Semester noch hast.',
       'Fehlt deine Antwort, erinnert dich die App am Nachmittag vor der Anmeldefrist mit einer Nachricht, wenn deine Haupttrainer:in das eingeschaltet hat. Dafür müssen im Menü ☰ die Benachrichtigungen an sein.',
@@ -167,6 +167,7 @@ const THEMEN = [
       'Nach dem Auswählen schiebst du das Foto im runden Rahmen zurecht: ein Finger verschiebt, zwei Finger oder der Regler zoomen. Dann <strong>Übernehmen</strong>.',
       'Unter dem Bild steht bei <strong>Sichtbarkeit</strong>, ob du zugestimmt hast. Antippen klappt den Hinweis auf oder zu. Nimmst du den Haken weg, wird dein Bild nach einer Rückfrage entfernt.',
       'Der Spitzname erscheint in den Zu-/Absagelisten statt deines Vornamens.',
+      'Unter der Mitgliedskarte stehen <strong>Mein Trainingskader</strong> (z. B. Kleinfeld, Minivolleys, Leistungskader) und <strong>Mein Turnierkader</strong> (U-Kader und Landesliga): antippen, deine Gruppen anhaken, speichern. Danach richten sich deine Termine.',
       'Auf der Mitgliedskarte trägst du ein, <strong>seit wann du im Verein bist</strong>. Das Jahr genügt, der Monat ist freiwillig. Sehen können es nur du und der Vorstand.',
       '<strong>Social Media</strong> (freiwillig): Link zu Instagram, TikTok & Co. einfügen – die App erkennt die Plattform und zeigt Logo und Kontonamen. Andere Mitglieder sehen das nur, wenn du unter „Wer sieht mich?“ auch andere Mitglieder erlaubst.'],
     tour: [{ seite: 'profil', ziel: '#profilBildKarte', text: 'Profilbild hochladen und Spitzname eintragen.' },
