@@ -1,7 +1,7 @@
 // USCE Vereinsapp – Startseite, Installation, Anmeldung
 'use strict';
 
-const APP_VERSION = '0.9.142';
+const APP_VERSION = '0.9.143';
 document.getElementById('version').textContent = APP_VERSION;
 
 // Emblem: beim Start sofort aus dem Gerät (sw.js). Danach und jedes Mal, wenn die App wieder in den Vordergrund kommt,
@@ -4876,6 +4876,7 @@ function anmeldeFormular(ziel, r, selbst) {
       <label class="auswahl"><input type="checkbox" name="regeln" required> Trainingsregeln gelesen und akzeptiert</label>
       <label class="auswahl"><input type="checkbox" name="gesundheit" required> Hinweise zu Gesundheit und Aufsicht zur Kenntnis genommen</label>
       <label class="auswahl"><input type="checkbox" name="verbindlich" required> Ich melde mich verbindlich beim USC Eugendorf Volleyball an</label>
+      <p class="hinweis klein">Was mit deinen Daten passiert, steht in der <a href="datenschutz.html#datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
       <p class="label">Unterschrift <span class="leise klein" id="anmSigWer">(Mitglied)</span></p>
       <canvas class="unterschrift-feld" id="anmSig" aria-label="Unterschriftsfeld"></canvas>
       <button type="button" class="knopf-mini" id="anmSigLeeren">Unterschrift leeren</button>

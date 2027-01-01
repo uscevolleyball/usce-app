@@ -82,7 +82,7 @@ const THEMEN = [
     tour: [{ ziel: '#navi a.stapel', klick: true, text: 'Ein Stapel: Tipp drauf, dann öffnet er sich. Gedrückt halten und ziehen schiebt dich zu den anderen Stapeln.' },
       { ziel: '#reiterLeiste', text: 'Die Reiter des aktiven Stapels – antippen springt direkt hin.' }] },
   { id: 'menue', kapitel: 'grund', titel: 'Menü: Darstellung, Kalender-Abo, Benachrichtigungen', seiten: [],
-    text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten, Stapelkarten und Hintergrund – die Schrift passt sich automatisch an; die Vorlagen gibt es in Hell und Dunkel), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, <strong>Kontakt per E-Mail</strong> an den Verein, Abmelden.', 'Handy verloren oder verborgt? <strong>Auf allen Geräten abmelden</strong> beendet deine Anmeldung überall. Danach meldest du dich mit einem neuen Code per E-Mail wieder an.', 'Ganz unten links führt der runde Knopf zum <strong>Instagram</strong>-Profil des Vereins.'],
+    text: ['☰ oben rechts: <strong>Sprache</strong> (Deutsch/English), hell/dunkel, <strong>Layout</strong> (eigene Farben für Linien, Tasten, Karten, Stapelkarten und Hintergrund – die Schrift passt sich automatisch an; die Vorlagen gibt es in Hell und Dunkel), Startseite, <strong>Kalender-Abo</strong> (kostenlos – Termine im Handy-Kalender, mit Link zum Zu-/Absagen), Benachrichtigungen, <strong>Datenschutz &amp; Impressum</strong>, <strong>Kontakt per E-Mail</strong> an den Verein, Abmelden.', 'Handy verloren oder verborgt? <strong>Auf allen Geräten abmelden</strong> beendet deine Anmeldung überall. Danach meldest du dich mit einem neuen Code per E-Mail wieder an.', 'Ganz unten links führt der runde Knopf zum <strong>Instagram</strong>-Profil des Vereins.'],
     tour: [{ ziel: '#menueKalender', text: 'Kalender-Abo: Termine erscheinen automatisch in deinem Kalender (stündlich aktuell).' },
       { ziel: '#menuePush', text: 'Benachrichtigungen einschalten, damit du Absagen sofort erfährst.' },
       { ziel: '#menueLayout', text: 'Layout: Farben nach deinem Geschmack, mit Vorlagen (jede in Hell und Dunkel) und „Zurücksetzen“.' }] },
@@ -822,7 +822,8 @@ const NEU_IN = [
   // „woche“ ist dieser Montag, daraus entsteht der Titel. Neues in derselben Woche: Punkt hier ergänzen und „version“ auf die neue
   // App-Version setzen (dann sehen die Karte auch alle, die sie schon ausgeblendet haben). Sagt ein neuer Punkt dasselbe wie ein
   // alter, bleibt nur der neue. Ab Montag 5:00 eine neue Karte anlegen. Punkte nach Kapitel ordnen, das Neueste zuerst.
-  { version: '0.9.142', woche: '2026-12-28', punkte: [
+  { version: '0.9.143', woche: '2026-12-28', punkte: [
+    { kapitel: 'grund', text: 'Datenschutz & Impressum: Im Menü ☰ liest du jetzt nach, welche Daten der Verein speichert, wer sie sieht und wann sie gelöscht werden.', thema: 'menue' },
     { kapitel: 'grund', text: 'Termine neu: Oben wählst du Liste, Heute, Woche oder Monat, los geht es immer mit Heute. Woche und Monat öffnen sich groß im Querformat, Wischen blättert weiter. Tippst du im Monat auf eine Kalenderwoche, geht genau diese Woche auf.', thema: 'zoom' },
     { kapitel: 'grund', text: 'Kalender: Tippe auf VSE, MSE oder VSK, dann zeigt die Liste nur diese Halle. In Woche und Monat werden die anderen Termine grau.', thema: 'hallenwahl' },
     { kapitel: 'grund', text: 'Handy verloren oder verborgt? Im Menü ☰ ganz unten meldest du dich jetzt mit einem Tipp auf allen Geräten ab.', thema: 'menue' },
