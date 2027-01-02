@@ -5456,7 +5456,7 @@ function appTerminStoert_(o, alle, mit, pruefen, aend, einsaetze) {
 /**
  * 0.9.32: Abgesagten/entfallenen Termin rückwirkend als durchgeführt markieren (Basti 18.12.: Training fand statt,
  * obwohl sich niemand anmelden konnte). Status → „geplant“ (= hat stattgefunden), Grund „Durchgeführt (nachgetragen)“,
- * „geändert von“ gesetzt, damit TermineErzeugen die Zeile behält. Ausfall-Vermerk der Haupttrainer:in wird entfernt
+ * „geändert von“ gesetzt, damit TermineErzeugen die Zeile behält. Ausfall-Vermerke in den Trainerdateien werden entfernt
  * (nicht in übermittelten Monaten). Erlaubt: Obmann (Ansicht Obmann) oder Haupttrainer:in bzw. Verantwortliche.
  */
 function appTerminDurchgefuehrt_(b, a) {
@@ -5479,10 +5479,47 @@ function appTerminDurchgefuehrt_(b, a) {
   } finally {
     lock.releaseLock();
   }
-  var td = appTrainerDateien_(o), id = td.dateien[appNorm_(t[9])];
-  if (id && !appSpielerTraining_({ training: t[5], kader: t[6], halle: t[8], quelle: t[14] })) appAusfallEntfernen_({ trainerDatei: id }, t[1], 'Abgesagt: ' + t[5], t);
+  if (!appSpielerTraining_({ training: t[5], kader: t[6], halle: t[8], quelle: t[14] })) appNachtragStunden_(o, t);
   appCacheNachSchreiben_(b);
   return { ok: true, text: 'Als durchgeführt eingetragen.' };
+}
+
+var APP_AUSFALL_VERMERKE = ['Abgesagt: ', 'Ausgefallen (zu wenige Anmeldungen): '];
+
+/**
+ * 0.9.149 (Basti 2.1.): Nachgetragenes Training zählt wieder in den Trainerdateien aller, bei denen sein Ausfall vermerkt ist.
+ * Bleibt am selben Tag der Vermerk eines anderen Trainings stehen, bekommt dieses den Haken „Training trotzdem“ (J) – sonst
+ * streicht der fremde Vermerk es mit. Eigene Einträge (Urlaub …), Ferien und Feiertage bleiben Entscheidung der Trainer:in.
+ */
+function appNachtragStunden_(o, w) {
+  var td = appTrainerDateien_(o), e = appEinsaetze_(o)[String(w[0]).trim()], name = String(w[5] || '').trim(), gesehen = {};
+  var leitung = (e && e.gefuehrtVon) || String(w[9] || '').trim(), gruppen = [name].concat(appListe_(w[6])).map(appNorm_);
+  appFerienPersonen_(w[9], e).concat(appListe_(w[10])).forEach(function (p) {
+    var k = appNorm_(p), id = td.dateien[k];
+    if (!k || !id || gesehen[k] || (e && e.gefuehrtVon && k === appNorm_(w[9]))) return;
+    gesehen[k] = true;
+    try {
+      if (!appAusfallSteht_(id, w[1], name)) return;
+      APP_AUSFALL_VERMERKE.forEach(function (v) { appAusfallEntfernen_({ trainerDatei: id }, w[1], v + name, w); });
+      if (!appTerminFerien_(w)) appNachtragHaken_(id, w, k === appNorm_(leitung) ? null : gruppen);
+    } catch (x) { console.error('Nachtragen ' + p + ': ' + (x && x.message || x)); }
+  });
+}
+
+/** Haken J setzen, wenn in Spalte „Urlaub/Ausfälle“ nur noch Vermerke der App zu anderen Trainings stehen. */
+function appNachtragHaken_(dateiId, w, nurGruppen) {
+  var ss = SpreadsheetApp.openById(dateiId);
+  if (appMonatGesperrt_(ss, w[1])) return;
+  ss = appStundenDatei_(ss, w[1]);
+  var pc = ss.getSheetByName(APP_PC), z = appKalenderZeile_(pc, APP_PC_R0, w[1]);
+  if (!z) return;
+  var rest = String(pc.getRange(z, APP_SONDER.ausfall.spalte).getValue() || '').split(' · ').filter(function (x) { return x.trim(); });
+  if (!rest.length || !rest.every(function (x) { return /^(Abgesagt|Ausgefallen \(zu wenige Anmeldungen\)|Vertretung|2\. Trainer:in): /.test(x.trim()); })) return;
+  if (String(pc.getRange(z, 5).getValue() || '').trim()) return;   // Feiertag
+  appTagTrainings_(ss, w[1]).forEach(function (g) {
+    if (g.beginn === appZeitText_(w[3]) && g.ende === appZeitText_(w[4]) && !g.trotzdem && (!nurGruppen || nurGruppen.indexOf(appNorm_(g.gruppe)) >= 0))
+      ss.getSheetByName(g.gruppe).getRange(g.zeile, 10).setValue(true);
+  });
 }
 
 function appTagText_(d) { return d instanceof Date ? ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() : String(d || ''); }

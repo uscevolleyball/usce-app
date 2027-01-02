@@ -383,6 +383,17 @@ r = call(zweit('')); pruef(r.ok && std(P, 'Kleinfeld', '2027-01-05') === '-', '2
   // Datei nicht erreichbar → nächster Lauf holt es nach
   w[11] = 'abgesagt'; w[12] = 'X'; delete dateien['DATEI-P']; lauf(); dateien['DATEI-P'] = P; lauf(); pruef(vm(P) === 'Abgesagt: Kleinfeld – X' && vm(S) === vm(P), 'nachgeholt ' + vm(P)); w[11] = 'geplant'; w[12] = ''; lauf();
   TM.z.splice(TM.z.indexOf(w), 1); TM.z.splice(TM.z.indexOf(fe), 1); [S, P].forEach((x, i) => { const [a, b, c] = JSON.parse(sichern[i]); const alt = (z, y) => z.forEach((v, k) => { if (k) y[k] = v == null ? '' : v; }); alt(a, x['Kleinfeld'].z[14 + nr(d)]); alt(b, x['U18'].z[14 + nr(d)]); alt(c, x['Personal Calender'].z[2 + nr(d)]); });
+  // 0.9.149 (Basti 2.1.): Nachtragen nimmt auch „Ausgefallen (zu wenige Anmeldungen)“ weg, und das Training zählt trotz zweiter Absage am selben Tag
+  { const h = iso(heute), r = 15 + nr(h), vh = (x) => String(vermerk(x, h) || ''), jh = (x, g) => x[g].zelle(r, 10) === true, halt = [S, P].map((x) => JSON.stringify([x['Kleinfeld'].z[r - 1], x['U18'].z[r - 1], x['Personal Calender'].z[2 + nr(h)]]));
+    const zeit = (x, g, von, bis) => { x[g].setze(r, 2, von / 24); x[g].setze(r, 3, bis / 24); x[g].setze(r, 10, false); }, pcs = (x, t) => x['Personal Calender'].setze(3 + nr(h), 4, t), w = ['nach1', heute, 'Mi', '16:00', '18:00', 'U18', 'U18', 'VS Eugendorf', 'VSE', 'Muster Max', 'Obermann Paul', 'abgesagt', 'Zu wenige Anmeldungen', '', 'Regel', '', '']; TM.z.push(w);
+    const nach = (s, p) => { [S, P].forEach((x) => { zeit(x, 'Kleinfeld', 18, 20); zeit(x, 'U18', 16, 18); }); pcs(S, s); pcs(P, p); w[11] = 'abgesagt'; return call({ aktion: 'terminDurchgefuehrt', token: basti, ansicht: 'trainer', id: 'nach1' }); };
+    let a = nach('Abgesagt: Kleinfeld – Weihnachtsfeier · Ausgefallen (zu wenige Anmeldungen): U18', 'Abgesagt: Kleinfeld – Weihnachtsfeier · Abgesagt: U18 – Zu wenige Anmeldungen');
+    pruef(a.ok && vh(S) === 'Abgesagt: Kleinfeld – Weihnachtsfeier' && jh(S, 'U18') && !jh(S, 'Kleinfeld'), 'Nachtragen neben zweiter Absage ' + JSON.stringify([a, vh(S), jh(S, 'U18')]));
+    pruef(vh(P) === vh(S) && jh(P, 'U18') && !jh(P, 'Kleinfeld'), 'Nachtragen auch bei weiteren Trainer:innen ' + vh(P));
+    a = nach('Ausgefallen (zu wenige Anmeldungen): U18', 'Urlaub · Abgesagt: U18 – Zu wenige Anmeldungen');
+    pruef(a.ok && !vh(S) && !jh(S, 'U18'), 'nur dieser Vermerk: weg, kein Haken nötig ' + vh(S)); pruef(vh(P) === 'Urlaub' && !jh(P, 'U18'), 'eigener Urlaub bleibt, kein Haken');
+    a = nach('Abgesagt: U18 – x', 'Urlaub'); pruef(a.ok && !vh(S) && vh(P) === 'Urlaub' && !jh(P, 'U18'), 'ohne Vermerk bei anderen nichts geändert');
+    TM.z.splice(TM.z.indexOf(w), 1); [S, P].forEach((x, i) => { const [k, u, c] = JSON.parse(halt[i]); [[x['Kleinfeld'], r - 1, k], [x['U18'], r - 1, u], [x['Personal Calender'], 2 + nr(h), c]].forEach(([b, z, alt]) => { b.z[z] = (alt || []).map((v, q) => q ? (v == null ? '' : v) : b.z[z][0]); }); }); }
   // Ferientraining direkt im Sheet eingetragen und verschoben
   const f = ['planF', new Date(2027, 0, 4), 'Mo', '10:00', '12:00', 'Ferientraining KF', 'U13, U14', 'VS Eugendorf', 'VSE', 'Muster Max', '', 'geplant', '', '', 'Ferientraining (Weihnachtsferien)', 'Hand', ''], vorF = std(S, 'Kleinfeld', '2027-01-04'); TM.z.push(f);
   lauf(); pruef(std(S, 'Kleinfeld', '2027-01-04') === '10:00-12:00 J' && lauf().aenderungen.length === 0, 'Ferientraining im Sheet: Stunden da ' + std(S, 'Kleinfeld', '2027-01-04'));
